@@ -28,15 +28,17 @@ names a reader understands without the RFC beside them.
 - **HPKE in `crypto::public_key_encryption::hpke`**, beside the boxes:
   `<webcpp/crypto/public_key_encryption/hpke.hpp>` and its parts
   `hpke/key_encapsulation.hpp`, `hpke/key_derivation.hpp` and `hpke/context.hpp`. No new backend:
-  the key encapsulation is X25519's or P-256's agreement, the key schedule is HKDF over
-  webcpp::hash's HMAC, the encryption is crypto's AES-GCM or ChaCha20-Poly1305.
-  `crypto::hybrid` stays reserved for post-quantum hybrids.
+  the key encapsulation is X25519's or P-256's agreement, the key schedule is webcpp::hash's
+  HKDF over input pieces (hash's change `hkdf-pieces`), the encryption is crypto's AES-GCM or
+  ChaCha20-Poly1305 (`crypto::ciphers`, through the `secret_key_encryption::aead::cipher`
+  concept). `crypto::hybrid` stays reserved for post-quantum hybrids.
 - **Suites as types**, `hpke::suite<KeyEncapsulation, KeyDerivation, Cipher[, Backend]>`, each
   parameter checked by a concept: `key_encapsulation::x25519_hkdf_sha256`,
   `key_encapsulation::p256_hkdf_sha256`; `key_derivation::hkdf_sha256`,
   `key_derivation::hkdf_sha512`; `cipher::aes128_gcm`, `cipher::aes256_gcm`,
-  `cipher::chacha20_poly1305`, `cipher::export_only`. Every combination is RFC 9180's, and MLS
-  suite 0x0001 is `hpke::suite<x25519_hkdf_sha256, hkdf_sha256, aes128_gcm>`.
+  `cipher::chacha20_poly1305`, `cipher::export_only` (the first three wrapping `ciphers::`
+  types). Every combination is RFC 9180's, and MLS suite 0x0001 is
+  `hpke::suite<x25519_hkdf_sha256, hkdf_sha256, aes128_gcm>`.
 - **Readable names**: `associated_data` (aad), `application_info` (info),
   `hpke::pre_shared_key{key, id}` (psk, psk_id), `encapsulated_key` (enc),
   `recipient_public_key` and `recipient_keypair` (pkR, skR), `sender_keypair` and
@@ -51,8 +53,9 @@ names a reader understands without the RFC beside them.
   misuse (a sender's key on the receiving side, a key of another suite, an export-only suite's
   `seal`) does not compile.
 - **No size caps** on `application_info`, `associated_data`, the pre-shared key, its id, or an
-  export's purpose: the labeled HKDF reads its inputs in pieces, never copying them into a
-  buffer, so a Welcome's kilobytes of context cost no allocation. The sequence number is
+  export's purpose: the labeled HKDF passes its inputs as pieces to webcpp::hash's HKDF, never
+  copying them into a buffer, so a Welcome's kilobytes of context cost no allocation. A
+  pre-shared key and a seed shorter than 32 bytes are refused. The sequence number is
   internal, never exposed; its overflow is an error result, `message_limit_reached`, a new value
   of `crypto::error`.
 - **crypto's conventions**: `result<>` errors, the four mirrored forms (member and free,
@@ -78,13 +81,15 @@ None.
 
 - **Kind:** a wrapper (`"port-of": null`), as the genesis.
 - **Breaking:** no; new names only, and one new error value (21). Order: after
-  crypto/uniform-types, whose typed X25519 keys and factory names it builds on; it does not wait
-  for crypto's formats or backend-concepts, and rebases on whichever merges first.
+  crypto/uniform-types, whose typed X25519 keys, AEAD names and factory names it builds on, and
+  after webcpp::hash's `hkdf-pieces` (`libraries/hash/openspec/changes/hkdf-pieces/`), whose HKDF
+  over pieces it calls; it does not wait for crypto's formats or backend-concepts, and rebases on
+  whichever merges first.
 - **Implementation:** webcpporg/crypto (`include/webcpp/crypto/public_key_encryption/hpke.hpp`,
   `hpke/*.hpp`, `async.hpp`, `error.hpp`, tests, message tests, the constant-time lane's paths,
   an example, `doc/`, `doc/tables/crypto.json` and the generated files), the superproject (the
   RFC 9180 test vectors as a test-data submodule, its `third_party/Jamfile` entry and
   CODING-GUIDELINES.md's third-party table, the pointer).
-- **Status:** written after the owner's decisions of 2026-11-23; `proposed` until the owner
-  answers the open questions in `design.md` and approves it (`decided`), then `accepted` once
-  `reference/plan.md` carries the plan's code, which `tools/proposals.py` requires.
+- **Status:** approved by the owner on 2026-11-23 (`decided`), the open questions answered
+  (design.md, owner decisions 10 to 14); `proposed` until `reference/plan.md` carries the plan's
+  code, then `accepted`, which `tools/proposals.py` requires.

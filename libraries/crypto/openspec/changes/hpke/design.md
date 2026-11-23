@@ -9,10 +9,14 @@ This change builds on crypto/uniform-types as merged (`libraries/crypto/openspec
   curve, `uncompressed()`, 65 bytes) and `basic_keypair<B>` (`from_secret`, refusing a scalar 0 or
   not below n with `invalid_secret_key`, `generate`, `agree(peer)` returning the raw x coordinate,
   `result<secret<32>>`);
-- the AEAD concepts of `<webcpp/crypto/aead.hpp>`: `ciphers::aes128_gcm` and `aes256_gcm`
-  (`gcm<aesN<B>>`, a `streaming_aead`) and `ciphers::chacha20_poly1305` (an `aead`), each made by
-  `from_key(key)`, sealing in place with `seal(iv, additional_data, data)` returning the 16-byte
-  tag and opening in place with `open(iv, additional_data, data, tag)`, `data` zeroed on failure;
+- the AEADs as the crypto-wide naming decisions going into uniform-types put them: the concepts
+  and the free forms in `crypto::secret_key_encryption::aead` (the concept `aead::cipher`), the
+  algorithm types in `crypto::ciphers` (`ciphers::aes128_gcm` and `aes256_gcm`, that is
+  `gcm<aesN<B>>`, and `ciphers::chacha20_poly1305`), each made by `from_key(key)`,
+  sealing in place with `seal(nonce, associated_data, data)` returning the 16-byte tag and opening
+  in place with `open(nonce, associated_data, data, tag)`, `data` zeroed on failure (`iv` is
+  `nonce` and `additional_data` is `associated_data` everywhere; the secret box moves to
+  `crypto::secret_key_encryption::secretbox`, which HPKE does not use);
 - the factory names (`from_secret`, `from_bytes`, `from_key`, `generate`, kx's
   `derive_from_seed`), the four mirrored forms (member and free, synchronous and asynchronous,
   the asynchronous members declared in each class and defined in `async.hpp`), and the rule that a
@@ -22,10 +26,15 @@ This change builds on crypto/uniform-types as merged (`libraries/crypto/openspec
   `crypto::hybrid` is reserved for post-quantum hybrids.
 
 webcpp::hash, which crypto already depends on (Ed25519ph's and ECDSA's hashes), offers HKDF
-(`hash::hkdf_extract`, `hkdf_expand`, `hkdf`, each over one contiguous span per input, with
-`hkdf_max_info_size`, 32,768 bytes, on Expand's info) and Boost.Hash2's HMAC under its own names
-(`hash::hmac_sha2_256`, `hash::hmac_sha2_512`), which takes its message in pieces through
-`update`.
+over Boost.Hash2's HMAC types (`hash::hmac_sha2_256`, `hash::hmac_sha2_512`). Its change
+`hkdf-pieces` (`libraries/hash/openspec/changes/hkdf-pieces/`, decided by the owner on
+2026-11-23 for HPKE and landing before this change) adds the overloads HPKE calls:
+`hash::hkdf_extract(salt, byte_pieces input_key_material)` and
+`hash::hkdf_expand(output_key_material, pseudorandom_key, byte_pieces application_info)`, where
+`byte_pieces` is a list of byte spans written `{a, b, c}`, fed one after another to the streaming
+HMAC, with no cap on the input keying material or the application info and no allocation, on
+every hash backend. The single-buffer forms keep their 32,768-byte cap
+(`hkdf_max_application_info_size`); the pieces forms have none.
 
 The research behind this change (2026-11-23) read RFC 9180, RFC 9420's uses of HPKE, Marmot's
 specification at marmot-protocol/marmot @ 36757fe, OpenSSL's `OSSL_HPKE_*` (3.2 and later; the
@@ -35,7 +44,7 @@ cfrg/draft-irtf-cfrg-hpke @ 5f503c5 (`test-vectors.json`, 128 entries, byte-iden
 
 | Finding | Consequence here |
 |---|---|
-| MLS puts the serialized `EncryptContext` in HPKE's `info`; a Welcome's is the whole encrypted GroupInfo, kilobytes | no cap on `application_info`; the labeled HKDF streams its inputs (D4) |
+| MLS puts the serialized `EncryptContext` in HPKE's `info`; a Welcome's is the whole encrypted GroupInfo, kilobytes | no cap on `application_info`; the labeled HKDF passes its inputs as pieces to webcpp::hash's HKDF (D4) |
 | OpenSSL caps `info` at 1024 bytes, psk, psk_id, ikm and the export context at 66, psk_id NUL-terminated | OpenSSL serves as a cross-check within those limits only (D11) |
 | BoringSSL has no psk modes, no HKDF-SHA512, no export-only AEAD | not a model; RFC 9180 in full |
 | the DHKEM uses its own KDF (HKDF-SHA256 for X25519 and P-256), which may differ from the suite's (the vectors pair DHKEM(X25519) with HKDF-SHA512) | the key encapsulation carries its own key derivation (D2) |
@@ -86,7 +95,7 @@ those suites passing; OpenSSL agreeing within its limits.
 ## Owner decisions (2026-11-23, binding)
 
 1. **Full RFC 9180, composed from crypto's own primitives**: ECDH of X25519 and P-256,
-   webcpp::hash's HKDF, `ciphers::` AEADs. No new backend. OpenSSL's HPKE appears only in the
+   webcpp::hash's HKDF, the `ciphers::` AEADs. No new backend. OpenSSL's HPKE appears only in the
    tests, as a cross-check within its limits.
 2. **Headers and namespace**: `<webcpp/crypto/public_key_encryption/hpke.hpp>` and
    `public_key_encryption/hpke/{key_encapsulation,key_derivation,context}.hpp`; namespace
@@ -124,6 +133,25 @@ those suites passing; OpenSSL agreeing within its limits.
    handled), all four modes, export; OpenSSL's HPKE as a cross-check within its limits; a long
    `application_info` (several kilobytes).
 
+The owner answered this change's open questions and approved it on 2026-11-23 (binding):
+
+10. **HKDF from webcpp::hash, over pieces** (was open question 1): webcpp::hash first gains an
+    HKDF whose input keying material and application info are read in pieces, with no cap and no
+    heap, on every hash backend (hash's change `hkdf-pieces`, which lands before this one), and
+    HPKE's labeled HKDF calls it. HKDF computed in crypto on HMAC is dropped (R1).
+11. **The free forms stay in `hpke::`** (was open question 2): `hpke::begin_sending<Suite>(...)`,
+    `hpke::seal(sender, ...)` and the rest, not `crypto::` (R2).
+12. **`export_secret<N>(purpose)` returns `secret<N>`**, with the caller-buffer form
+    `export_secret(purpose, output)` for a length known at run time (was open question 3, R3).
+13. **Minimum lengths** (was open question 4): a pre-shared key and a seed shorter than 32 bytes
+    are refused (R6).
+14. **AEAD names, crypto-wide** (the decisions going into uniform-types): the AEAD concepts and
+    free forms live in `crypto::secret_key_encryption::aead` (concept `aead::cipher`); algorithm
+    types stay in `crypto::ciphers` (`gcm<aes128<B>>`, `chacha20_poly1305<B>`, ...); the secret
+    box moves to `crypto::secret_key_encryption::secretbox`; `iv` is `nonce` and
+    `additional_data` is `associated_data` everywhere. HPKE's `hpke::cipher::` suite parameters
+    wrap `ciphers::` types (D2).
+
 ## Approaches
 
 **Composition.** (a) Wrap OpenSSL's `OSSL_HPKE_*` as a backend: its 1024-byte `info` cap breaks
@@ -143,9 +171,10 @@ a mode needs are the inputs it takes, so no mode can be given the wrong ones.
 
 **Variable-length inputs.** (a) Copy each labeled input into a contiguous buffer and call
 `hash::hkdf_extract` and `hkdf_expand`: a heap allocation, or a fixed cap, for `info` and the
-export purpose, and `hkdf_expand`'s 32,768-byte cap on its info. (b) Feed the HMAC in pieces
-(chosen, R1): HKDF is two HMAC loops over concatenations, and webcpp::hash's HMAC takes pieces, so
-no input is copied and none is capped.
+export purpose, and `hkdf_expand`'s 32,768-byte cap on its info. (b) Compute HKDF in crypto on
+webcpp::hash's HMAC, fed in pieces: no cap and no copy, but HKDF in two libraries. (c) webcpp::hash
+gains an HKDF over input pieces, which HPKE calls (chosen by the owner, R1; hash's change
+`hkdf-pieces`): no input is copied, none is capped, and HKDF stays in one place.
 
 ## Decisions
 
@@ -168,17 +197,19 @@ calls no backend of its own, and its suites are supported where their curve and 
 ### D2. The suite parameters and their concepts
 
 Each parameter is an empty tag type with `static constexpr` members, as the format and scheme
-tags are; the sizes keep RFC 9180's values under readable names.
+tags are; the sizes keep RFC 9180's values under readable names. A cipher parameter
+(`hpke::cipher::`) wraps an algorithm type of `crypto::ciphers` (its `aead_type<B>`); it is not one,
+so a `ciphers::` type cannot be given where a suite's cipher is expected.
 
 | Tag | `id` | Sizes |
 |---|---|---|
-| `key_derivation::hkdf_sha256` | 0x0001 | `hash_size` 32 (Nh); `hmac_type` = `hash::hmac_sha2_256` |
+| `key_derivation::hkdf_sha256` | 0x0001 | `hash_size` 32 (Nh); `hmac_type` = `hash::hmac_sha2_256`, the HMAC webcpp::hash's HKDF runs over |
 | `key_derivation::hkdf_sha512` | 0x0003 | `hash_size` 64; `hmac_type` = `hash::hmac_sha2_512` |
 | `key_encapsulation::p256_hkdf_sha256` | 0x0010 | `shared_secret_size` 32 (Nsecret), `encapsulated_key_size` 65 (Nenc), `public_key_size` 65 (Npk), `secret_key_size` 32 (Nsk); `key_derivation_type` = `hkdf_sha256` |
 | `key_encapsulation::x25519_hkdf_sha256` | 0x0020 | 32, 32, 32, 32; `key_derivation_type` = `hkdf_sha256` |
 | `cipher::aes128_gcm` | 0x0001 | `key_size` 16 (Nk), `nonce_size` 12 (Nn), `tag_size` 16 (Nt); `aead_type<B>` = `ciphers::gcm<ciphers::aes128<B>>` |
 | `cipher::aes256_gcm` | 0x0002 | 32, 12, 16; `ciphers::gcm<ciphers::aes256<B>>` |
-| `cipher::chacha20_poly1305` | 0x0003 | 32, 12, 16; `ciphers::aead<families::chacha20_poly1305, B>` |
+| `cipher::chacha20_poly1305` | 0x0003 | 32, 12, 16; `ciphers::chacha20_poly1305<B>` |
 | `cipher::export_only` | 0xFFFF | none; no `aead_type` |
 
 `id` is a `std::uint16_t`, the IANA code point, which goes into the suite identifier (D4) and lets
@@ -190,13 +221,15 @@ backend: `keypair_type<B>` (`x25519::basic_keypair<B>`, `p256::basic_keypair<B>`
 The concepts, in the header of their parameter:
 
 - `hpke::key_derivation_function<D>`: `D::id`, `D::hash_size`, `typename D::hmac_type`, a
-  webcpp::hash HMAC whose result is `hash_size` bytes.
+  webcpp::hash HMAC whose result is `hash_size` bytes and over which `hash::hkdf_extract` and
+  `hash::hkdf_expand` take pieces.
 - `hpke::key_encapsulation_mechanism<K>`: `K::id`, the four sizes, `typename
   K::key_derivation_type` a `key_derivation_function`, `typename K::family_type`, and the
   `keypair_type` and `public_key_type` templates, the key pair an `agreement_keypair` whose
   `agree` takes the public key.
 - `hpke::suite_cipher<C>`: `C::id`, and either `C::key_size`, `C::nonce_size`, `C::tag_size` and
-  an `aead_type<B>` that is a `crypto::aead` with those sizes, or `C` is `cipher::export_only`.
+  an `aead_type<B>` that satisfies `secret_key_encryption::aead::cipher` with those sizes, or `C`
+  is `cipher::export_only`.
 - `hpke::sealing_cipher<C>`: `suite_cipher<C>` and not `export_only`; it gates every `seal` and
   `open` (D6, D7).
 
@@ -269,25 +302,27 @@ LabeledExpand(prk, label, info, L)   = Expand(prk, I2OSP(L, 2) || "HPKE-v1" || s
 
 `detail::hpke_labeled_extract<D>(salt, suite_id, label, ikm)` returns `secret<D::hash_size>`;
 `detail::hpke_labeled_expand<D>(prk, suite_id, label, info, output)` fills `output` (1 to
-`255 * D::hash_size` bytes, which also fits `I2OSP(L, 2)`). Both are HKDF (RFC 5869) computed on
-`D::hmac_type`, webcpp::hash's HMAC, whose `update` takes each piece in turn:
+`255 * D::hash_size` bytes, which also fits `I2OSP(L, 2)`). Both call webcpp::hash's HKDF over
+pieces (hash's change `hkdf-pieces`) on `D::hmac_type` and webcpp::hash's default HKDF backend,
+`backends::hash2`:
 
-- Extract: `HMAC(salt or hash_size zero bytes, "HPKE-v1", suite_id, label, ikm)`.
-- Expand: `T(i) = HMAC(prk, T(i - 1), I2OSP(L, 2), "HPKE-v1", suite_id, label, info, i)`, the
-  first `L` bytes of `T(1) || T(2) || ...`.
+- Extract: `hash::hkdf_extract<D::hmac_type>(salt, {"HPKE-v1", suite_id, label, ikm})`, its
+  result copied into the `secret<D::hash_size>` and wiped.
+- Expand: `hash::hkdf_expand<D::hmac_type>(output, prk, {length, "HPKE-v1", suite_id, label,
+  info})`, `length` the two bytes of `I2OSP(L, 2)` on the stack.
 
 `info`, `ikm` and every piece are `std::span<std::uint8_t const>` of any length: nothing is
 copied, so `application_info`, a pre-shared key's id and an export's purpose have no cap, and
-nothing is allocated. The HMAC's internal state and every `T(i)` are wiped
-(`erase_secret` on the HMAC object's bytes once its result is taken, B5). RFC 9180's hash-input
+nothing is allocated; webcpp::hash wipes its HMAC states and blocks (hkdf-pieces D2). A refusal of
+webcpp::hash cannot occur for HPKE's sizes (the output is checked here first, the pseudorandom key
+is `hash_size` bytes); a backend failure of hash maps to `backend_failure`. RFC 9180's hash-input
 limits (2^61 - 88 bytes and more) are beyond any `std::span` a program holds.
 
 `suite_id` is `"KEM" || I2OSP(kem_id, 2)` inside the key encapsulation and `"HPKE" ||
 I2OSP(kem_id, 2) || I2OSP(kdf_id, 2) || I2OSP(aead_id, 2)` elsewhere (0xFFFF for export-only),
 both `constexpr` arrays of their suite.
 
-This is webcpp::hash's HKDF computed in pieces rather than through `hash::hkdf_extract` and
-`hkdf_expand`, which take each input whole (R1); the tests check the two agree (D11).
+HKDF is webcpp::hash's alone (R1); crypto adds the labels and the suite identifier.
 
 ### D5. The key schedule (RFC 9180 section 5.1)
 
@@ -496,8 +531,9 @@ as its nonce allows", joins the category's fixed values, never reused, with `err
 - **Long inputs**: an `application_info` of 4 KiB, 64 KiB and 1 MiB, an associated data and a
   pre-shared key id of 64 KiB, and an export purpose of 64 KiB round-trip with no allocation; for
   each, the key schedule's values match a second computation in the test that concatenates the
-  labeled input on the heap and calls `hash::hkdf_extract` and `hash::hkdf_expand` (within
-  `hkdf_max_info_size` for Expand's info), so the streamed HKDF agrees with webcpp::hash's.
+  labeled input on the heap and calls webcpp::hash's single-buffer `hkdf_extract` and
+  `hkdf_expand` (within `hkdf_max_application_info_size` for Expand's info, and beyond it its
+  pieces forms on one concatenated piece), so the labels and their order are pinned.
 - **OpenSSL's HPKE as a cross-check** (`OSSL_HPKE_*`, OpenSSL 3.5.9, wherever the superproject
   builds OpenSSL), within its limits: `application_info` at most 1024 bytes, a pre-shared key, its
   id and an export purpose of 32 to 66 bytes, the id with no zero byte. For each of the 64 suites
@@ -561,23 +597,22 @@ as its nonce allows", joins the category's fixed values, never reused, with `err
 
 ## Rulings
 
-- **R1: the labeled HKDF is HKDF computed on webcpp::hash's HMAC, fed in pieces**, not a call to
-  `hash::hkdf_extract` and `hkdf_expand`. Those take each input whole: calling them would copy
-  `"HPKE-v1" || suite_id || label || info` into one buffer, a heap allocation or a cap for a
-  Welcome's `info`, and `hkdf_expand` refuses an info over 32,768 bytes, which an export purpose
-  may pass. HKDF is RFC 5869's two loops over HMAC, and the HMAC is webcpp::hash's; the tests
-  check the result against `hash::hkdf_*` (D11). This follows owner decision 1's intent (our own
-  primitives, no new backend) while keeping decision 6 (no caps); it is the first open question.
+- **R1: the labeled HKDF is webcpp::hash's HKDF over pieces** (owner decision 10): HPKE calls
+  `hash::hkdf_extract` and `hash::hkdf_expand` with `"HPKE-v1"`, the suite identifier, the label
+  and the input as pieces, so nothing is concatenated, nothing capped and nothing allocated, and
+  HKDF is computed in one library. This change depends on hash's `hkdf-pieces`, which lands
+  first.
 - **R2: the free forms live in `hpke`**: `hpke::begin_sending<Suite>(...)`, `hpke::seal<Suite>(...)`,
-  `hpke::seal(sender, ...)`. `crypto::seal` and `crypto::open` stay the AEADs' and boxes'
-  generic forms, constrained by their concepts; an HPKE context is not an AEAD (no nonce
-  argument, a counter inside), and `begin_sending` means nothing outside HPKE.
+  `hpke::seal(sender, ...)`. The AEADs' free `seal` and `open` live in
+  `crypto::secret_key_encryption::aead`, the boxes' in `public_key_encryption`, each constrained
+  by its concept; an HPKE context is not an AEAD (no nonce argument, a counter inside), and
+  `begin_sending` means nothing outside HPKE. Confirmed by the owner (owner decision 11).
 - **R3: `export_secret` has a template length and a span form.** Owner decision 4 names it
   `export_secret(purpose, length)`. With no heap, a run-time length needs the caller's buffer or a
   result as large as `255 * hash_size` (16,320 bytes for HKDF-SHA512) on the stack; so the length
   is a template argument where it is known at compile time, as every use in MLS and Marmot is
   (`export_secret<32>(purpose)`, returning a `secret<32>`), and the output span's size where it is
-  not (`export_secret(purpose, output)`). Open question 3 asks the owner to confirm.
+  not (`export_secret(purpose, output)`). Confirmed by the owner (owner decision 12).
 - **R4: `begin_sending` returns the context, which holds the encapsulated key**
   (`sender.encapsulated_key()`), rather than a pair: one value to keep, and the key to send is
   where the context that needs it to be sent is.
@@ -590,8 +625,8 @@ as its nonce allows", joins the category's fixed values, never reused, with `err
   bytes of entropy; OpenSSL refuses below 32 too), an empty id is `invalid_input_size`
   (`VerifyPSKInputs`: a key without an id is inconsistent), a seed shorter than `secret_key_size`
   is `invalid_input_size` (section 7.1.3: it SHOULD have at least `Nsk` bytes of entropy; MLS and
-  Marmot pass 32 or 64). These are minimums, not the caps owner decision 6 excludes; open
-  question 4 asks the owner to confirm the two that RFC 9180 states as SHOULD.
+  Marmot pass 32 or 64). These are minimums, not the caps owner decision 6 excludes; the owner
+  confirmed refusing both (owner decision 13).
 - **R7: an X25519 key pair from `derive_from_seed` keeps the unclamped secret.** `secret()`
   returns the 32 bytes `LabeledExpand` gave, which are the CFRG vectors' `skRm`; RFC 9180's
   `SerializePrivateKey` would clamp them, but every conforming `DeserializePrivateKey` clamps its
@@ -614,8 +649,9 @@ as its nonce allows", joins the category's fixed values, never reused, with `err
 - **R11: the suite parameters are closed in practice**: the concepts accept any tag that meets
   them, but the guide documents, and the tests cover, only D2's tags; another tag is the
   program's responsibility.
-- **R12: the order**: after crypto/uniform-types (its typed X25519 keys, `aead` concepts and
-  factory names); independent of crypto/formats and crypto/backend-concepts (HPKE adds no engine
+- **R12: the order**: after crypto/uniform-types (its typed X25519 keys, the
+  `secret_key_encryption::aead` concepts and the factory names) and after hash's `hkdf-pieces`
+  (R1); independent of crypto/formats and crypto/backend-concepts (HPKE adds no engine
   and uses no format), rebasing on whichever merges first.
 
 ## Builder's calls
@@ -645,10 +681,9 @@ returning to the owner.
 - **B4: the Marmot vector** is copied into the test as constants with its source and commit in a
   comment (a few hex strings, facts); if the document at 36757fe prints no public key, the test
   checks the derived key pair against OpenSSL's `OSSL_HPKE_keygen` with the same seed instead.
-- **B5: wiping the HMAC's state.** Boost.Hash2's HMAC holds the keyed inner and outer states as
-  members; the labeled HKDF keeps each HMAC object local and wipes it with `erase_secret` over its
-  object representation once its result is taken (it is trivially copyable); if a Hash2 version
-  makes it not so, a small wrapper with its own wipe replaces it, and the plan says which.
+- **B5: wiping.** The HMAC states and blocks are webcpp::hash's to wipe (hkdf-pieces D2); the
+  labeled Extract's result, a `hash::hmac_*::result_type`, is copied into a `secret<hash_size>`
+  and wiped with `erase_secret` at once, and the stack copy of `I2OSP(L, 2)` is public.
 - **B6: timing coverage and the constant-time lane.** The coverage tests of libsodium and
   BearSSL gain the HPKE functions of the suites on them; the constant-time lane's paths gain one
   sealing and one opening path per key encapsulation (X25519 with ChaCha20-Poly1305 on libsodium,
@@ -682,34 +717,18 @@ returning to the owner.
 
 ## Risks / Trade-offs
 
-- **HKDF in two places** (R1): crypto computes HKDF on HMAC, beside webcpp::hash's own HKDF. The
-  code is short and the agreement test pins it to `hash::hkdf_*` and to the RFC vectors; the cost
-  is that a webcpp::hash HKDF backend (OpenSSL, libsodium) is not used for HPKE, which matters
-  only for speed, and HPKE's HMACs are few per message.
+- **A dependency on a hash change** (R1): HPKE cannot start before `hkdf-pieces` merges; that
+  change is small and lands first.
 - **The mode by overload** puts eight `begin_*` overloads and eight single-shot ones on each
   suite; the catch-all (B2) keeps a wrong call's diagnostic to one message.
 - **A 64-bit sequence number** where RFC 9180 allows 96 bits: 2^64 messages per context are
   beyond any use, and both major libraries do the same.
 - **OpenSSL's limits** confine the cross-check to short inputs; the long-input path rests on the
-  RFC vectors (64-byte inputs) and the agreement with `hash::hkdf_*` on long ones.
+  RFC vectors (64-byte inputs), webcpp::hash's own tests of its pieces forms, and the agreement
+  with `hash::hkdf_*` on long ones.
 
 ## Migration Plan
 
-Nothing migrates: HPKE is new. After crypto/uniform-types merges: branches `crypto/hpke` of
-webcpporg/crypto, webcpporg/proposals and the superproject (the vectors submodule); local
-verification on every lane; merged by the controller; one CI at the end.
-
-## Open Questions
-
-For the owner, most important first; each has the default this change takes until answered.
-
-1. **HKDF from webcpp::hash's HMAC (R1)**: is HKDF computed in pieces on `hash::hmac_*`
-   acceptable as "webcpp::hash's HKDF", or should webcpp::hash first gain an HKDF that takes its
-   inputs in pieces, with no cap on Expand's info, which HPKE would then call (a webcpp::hash
-   change before this one)? Default: R1.
-2. **The free forms in `hpke` (R2)** rather than `crypto::` (`crypto::seal(sender, ...)` beside
-   the AEADs'). Default: `hpke::`.
-3. **`export_secret`'s length (R3)**: a template argument (`export_secret<32>(purpose)`) and a
-   span form, rather than a run-time `length` argument. Default: R3.
-4. **The SHOULD minimums (R6)**: refuse a seed shorter than 32 bytes (RFC 9180 says SHOULD), as
-   well as a pre-shared key shorter than 32 (MUST). Default: both refused.
+Nothing migrates: HPKE is new. After crypto/uniform-types and hash's `hkdf-pieces` merge:
+branches `crypto/hpke` of webcpporg/crypto, webcpporg/proposals and the superproject (the vectors
+submodule); local verification on every lane; merged by the controller; one CI at the end.

@@ -1,7 +1,7 @@
 # Tasks
 
-Implemented after crypto/uniform-types merges; independent of crypto/formats and
-crypto/backend-concepts (design R12). Each task writes its tests first; the library builds at the
+Implemented after crypto/uniform-types and webcpp::hash's `hkdf-pieces` merge; independent of
+crypto/formats and crypto/backend-concepts (design R12). Each task writes its tests first; the library builds at the
 end of every task. A plan with code goes in `reference/plan.md` when the proposal is accepted.
 
 ## 1. Test data and the error value
@@ -11,7 +11,7 @@ end of every task. A plan with code goes in `reference/plan.md` when the proposa
 
 ## 2. The labeled key derivation
 
-- [ ] 2.1 `hpke/key_derivation.hpp`: `hkdf_sha256`, `hkdf_sha512`, the concept `key_derivation_function`, `detail::hpke_labeled_extract` and `hpke_labeled_expand` on webcpp::hash's HMAC fed in pieces, the HMAC state wiped; tests against `hash::hkdf_extract` and `hkdf_expand` on concatenated inputs, short and long, and a counting `operator new` test (D4, R1, B5)
+- [ ] 2.1 `hpke/key_derivation.hpp`: `hkdf_sha256`, `hkdf_sha512`, the concept `key_derivation_function`, `detail::hpke_labeled_extract` and `hpke_labeled_expand` over webcpp::hash's `hkdf_extract` and `hkdf_expand` taking pieces, the extracted key wiped; tests against the single-buffer `hash::hkdf_extract` and `hkdf_expand` on concatenated inputs, short and long, and a counting `operator new` test (D4, R1, B5)
 
 ## 3. The key encapsulations
 
