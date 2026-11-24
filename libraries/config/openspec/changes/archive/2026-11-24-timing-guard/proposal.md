@@ -1,3 +1,7 @@
+> **Withdrawn on 2026-11-24.** Superseded by webcpp::secure's genesis
+> (`libraries/secure/openspec/changes/genesis/`): the guard lives in a library of its own, and
+> webcpp::config stays macros only. Nothing of this change was pushed or merged.
+
 ## Why
 
 webcpp::crypto and webcpp::hash each hold a copy of the same RAII guard that sets 64-bit ARM's
@@ -60,9 +64,15 @@ None.
   webcpporg/hash (their guards' users, tests, harness and benches), the superproject's pointers
   and `CODING-GUIDELINES.md` (config's section in chapter 15, chapter 3's note that config's
   `webcpp/detail/` is the one `detail` a library may include from another, the reserved names).
-- **Status:** approved by the owner on 2026-11-24 (`decided`); it stays `proposed` in the
-  metadata until `reference/plan.md` carries the plan's code, which `tools/proposals.py` requires
-  of an `accepted` proposal, and then becomes `accepted`.
+- **Status:** withdrawn on 2026-11-24 by the owner (`decided` is the day of both the approval and
+  the withdrawal). It was approved, built on local branches (config, hash, crypto, the
+  superproject) and verified natively and once on the Windows ARM64 VM, then withdrawn before any
+  push, in favour of a new library, webcpp::secure
+  (`libraries/secure/openspec/changes/genesis/`), which holds the guard as a public API with
+  crypto's `erase_secret`, `constant_time_equal`, `secret<N>` and declassify marker; config stays
+  macros only. Archived unchanged otherwise, so the reasons and the design stay readable; its
+  design (D1 to D8) is carried into secure's, renamed to `webcpp::secure` and `WEBCPP_SECURE_*`,
+  and its config-only parts (the internal header, the reserved names) are dropped.
 - **Other proposals:** lands before `libraries/codecs`'s genesis is implemented (codecs uses this
   guard and keeps no copy). The requirements of crypto's and hash's `data-independent-timing`
   changes stand as they are, with config's guard and seam in place of theirs; those proposals'
