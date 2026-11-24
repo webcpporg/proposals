@@ -1,0 +1,127 @@
+## Why
+
+Every webcpp library that turns bytes into text writes its own encoder. webcpp::trystero has
+`to_hex`, `from_hex`, `base64_encode` and `base64_decode` in
+`libs/trystero/include/webcpp/trystero/protocol/text.hpp`; webcpp::document has its `base64` and
+`base64url` byte policies in `libs/document/include/webcpp/document/traits.hpp`; webcpp::crypto's
+`formats` change gives keys and signatures an `encode` and a `decode` of their own, and its PEM an
+armour of its own; webcpp::hash will need base58check for Bitcoin's addresses and keys. Each copy
+has its own error values, its own buffer rules, its own idea of padding and case, and none of them
+is constant time where it carries a secret.
+
+There is no library to reuse. Boost has no general codec library: `boost/algorithm/hex.hpp`
+(hex only, iterators, exceptions), Boost.Serialization's base64 dataflow iterators, a `detail`
+base64 inside Boost.Beast, and Boost.URL's percent-encoding, which is the one good model (a
+size function, a buffer form and a token form, `encoded_size`, `encode`, `decode`). WG21 has no
+`std::base64` proposal. Outside Boost, cppcodec (header-only, one class per variant),
+@scure/base (composable coders, the noble family's) and RustCrypto's `der` (`Encode` and `Decode`
+traits a type implements) each solve part of it.
+
+On 2026-11-24 the owner decided that webcpp gets one vocabulary for converting bytes and typed
+values to and from text or bytes: a core header that defines the contract and depends on nothing,
+one header per format, results through tokens as Boost.URL's, no heap where the size is known at
+compile time, secrecy carried by the types, and constant time where secrets pass. He approved the
+design the same day.
+
+## What Changes
+
+- **New library `webcpp::codecs`**, of webcpp's own design, header-only C++20,
+  `/webcpp/codecs//codecs`, repository `webcpporg/codecs` (the owner creates it), submodule
+  `libs/codecs`, BSL-1.0.
+- **The core, `<webcpp/codecs.hpp>`**, with no dependency beyond Boost's headers and
+  `/webcpp/config//config`, registering no format:
+  - the specialization points `codecs::codec<Format>` (bytes to text and back) and
+    `codecs::value_codec<Format, Value>` (a typed value to bytes or text and back);
+  - the concepts `codecs::format<F>`, `codecs::encodable<V, F>` and `codecs::decodable<V, F>`;
+  - `encoded_size(format, input)` (exact) and `max_decoded_size(format, text)` (a bound);
+  - the buffer forms `encode(format, input, std::span<char> output) -> result<std::size_t>` and
+    `decode(format, text, std::span<std::uint8_t> output) -> result<std::size_t>`;
+  - the token forms `encode(format, input, token = {})` and `decode(format, text, token = {})`;
+  - the typed form `decode<Value>(format, input) -> result<Value>`;
+  - the tokens of `codecs::tokens`: `append_to`, `assign_to`, `fixed<N>`, `secret` and
+    `return_string`, under a contract that a Boost.URL `StringToken` also satisfies;
+  - `codecs::error`, an error code enumeration in the category `webcpp.codecs`
+    (`invalid_character`, `invalid_length`, `invalid_padding`, `checksum_mismatch`,
+    `invalid_prefix`, `mixed_case`, `output_too_small`, `input_too_long`);
+  - composition, `codecs::over<Outer, Inner>` (PEM is an armour over base64 over DER).
+- **The default result** when no token is passed: when the input's size is known at compile time
+  (`std::array`, `std::span<T, N>`, `crypto::secret<N>`, a fixed-size typed value) a fixed-capacity
+  result with no heap, `codecs::text<N>` or `codecs::bytes<N>` (a capacity, an actual size, a view
+  as `std::string_view` or `std::span`); otherwise `std::string` or `std::vector<std::uint8_t>`.
+- **Secrecy in the types.** An output is secret when `codecs::is_secret_v<Value>` is true (a trait
+  a library specializes, as crypto will for `crypto::secret<N>`) or when
+  `value_codec<F, V>::secret` is true (a format that writes a secret, as PKCS#8 of a key pair).
+  Secret outputs are `codecs::secret_text<N>` and `codecs::secret_bytes<N>` (no heap, wiped on
+  destruction), or `codecs::secret_string` and `codecs::secret_byte_vector` (heap, wiped) when the
+  size is known only at run time. Decoding follows the requested type: `decode<crypto::secret<32>>`
+  is secret.
+- **Six format headers, in namespace `codecs::formats`**, each included only by the program that
+  uses it, so that a forgotten header is an undeclared name:
+  - `<webcpp/codecs/hex.hpp>`: `hex`, lower or upper case;
+  - `<webcpp/codecs/base32.hpp>`: `base32` and `base32hex` (RFC 4648 sections 6 and 7), padding
+    optional;
+  - `<webcpp/codecs/base58.hpp>`: `base58`, Bitcoin's alphabet by default;
+  - `<webcpp/codecs/base64.hpp>`: `base64` and `base64url` (RFC 4648 sections 4 and 5), padding
+    optional;
+  - `<webcpp/codecs/bech32.hpp>`: `bech32` and `bech32m` (BIP-173, BIP-350) with their
+    human-readable part; decoding yields the human-readable part and the data;
+  - `<webcpp/codecs/percent.hpp>`: `percent`, an adapter over Boost.URL's `encoded_size`,
+    `encode` and `decode` that takes any Boost.URL `CharSet` (`unreserved_chars`, `pchars`, ...)
+    and `boost::urls::encoding_opts`; the only header that depends on Boost.URL, as
+    webcpp::lexical already does, through its own target `/webcpp/codecs//percent`.
+- **Constant time, always, for hex, base64 and bech32**: no table lookup indexed by a secret and
+  no branch on one (libsodium's `sodium_bin2hex` and `sodium_bin2base64` are the reference),
+  tested on a constant-time lane (memcheck's client requests and dudect, with a planted leak that
+  must fail) as webcpp::crypto's.
+- **Tests**: RFC 4648 section 10's vectors; BIP-173's and BIP-350's valid and invalid lists;
+  Bitcoin Core's base58 vectors; Boost.URL's own functions as the oracle of `percent`; a counting
+  `operator new` that proves the buffer, fixed and secret fixed forms allocate nothing; the
+  constant-time lane; a fuzz target per decoder; every lane, with exceptions on and off.
+- **Documentation**: the library's page, one section per format (what it is, an example, its
+  pitfalls), a chapter on tokens (Boost.URL's tokens included), one on writing a format, and the
+  changelog.
+
+Not in this change, and stated as its consumers: webcpp::trystero's and webcpp::document's own
+encoders move to codecs; webcpp::hash registers `hash::formats::base58check` (double SHA-256) in
+`<webcpp/hash/base58check.hpp>`; webcpp::crypto registers its key formats
+(`crypto::formats::spki`, `pkcs8`, `der`, `raw` with its point forms, `pem(...)`) through
+`value_codec` in each curve's formats header, and `crypto::encode` and `crypto::decode` no longer
+exist. Each is a change of that library, written after this one is accepted.
+
+## Capabilities
+
+### New Capabilities
+
+- `codecs`: webcpp::codecs, the codec contract (`codec`, `value_codec`, the concepts, the sizes,
+  the buffer, token and typed forms, the tokens, the fixed and secret results, the errors,
+  composition), the six formats, constant time for hex, base64 and bech32, with their build,
+  tests, lanes and documentation.
+
+### Modified Capabilities
+
+None.
+
+## Impact
+
+- **Kind:** own (`"port-of": null`): webcpp's own design. `percent` is an adapter over Boost.URL's
+  percent-encoding and follows Boost.URL's behaviour exactly; every other format is written by
+  webcpp from its RFC or BIP. Repository `webcpporg/codecs` (not created; the owner creates it),
+  checked out as the submodule `libs/codecs`, BSL-1.0, "Copyright (c) 2026 WebCpp.org".
+- **Implementation:** nothing is built. The library's repository, its `build.jam`
+  (`/webcpp/codecs//codecs` and `/webcpp/codecs//percent`), `include/webcpp/codecs.hpp`,
+  `include/webcpp/codecs/*.hpp`, tests, the constant-time and fuzz lanes, examples, `doc/`, and
+  the superproject's pointer, `CODING-GUIDELINES.md` chapter 17's entry and the index page.
+- **Dependencies:** Boost 1.92's headers (System's `result` and `error_code`, Core's
+  `lightweight_test` in tests) and `/webcpp/config//config`; Boost.URL 1.92 through
+  `/webcpp//boost_url` for `percent.hpp` alone. For tests: RFC 4648, BIP-173 and BIP-350's
+  vectors, Bitcoin Core's `base58_encode_decode.json` (MIT, with its notice), valgrind and dudect
+  as webcpp::crypto's constant-time lane uses them, a fuzzing engine as crypto's fuzz targets use.
+- **Status:** approved by the owner on 2026-11-24 (`decided`); it stays `proposed` in the
+  metadata until `reference/plan.md` carries the plan's code, which `tools/proposals.py` requires
+  of an `accepted` proposal, and then becomes `accepted`.
+- **Other proposals:** follow-up changes, none of them part of this genesis: `libraries/trystero`
+  (its `protocol/text.hpp` encoders replaced by codecs), `libraries/document` (its byte policies
+  over codecs' base64 and base64url), `libraries/hash` (`<webcpp/hash/base58check.hpp>`, which
+  makes hash depend on codecs) and `libraries/crypto` (its `formats` change, approved on
+  2026-11-22, revised so that its formats register through `value_codec` and `crypto::encode` and
+  `crypto::decode` are removed; crypto specializes `codecs::is_secret` for `crypto::secret<N>`).
