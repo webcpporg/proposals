@@ -11,7 +11,7 @@ webcpp converts bytes to text in four places today, each its own way:
   their own alphabet constant.
 - webcpp::crypto's `formats` change (approved 2026-11-22, not built): `crypto::encode(format,
   value)` and `crypto::decode<T>(format, input)` with the format as a value, a fixed result
-  `crypto::encoded<N, Form>`, a PEM armour of crypto's own.
+  `crypto::encoded<N, Form>`, a PEM armor of crypto's own.
 - webcpp::hash has no base58check yet; Bitcoin's addresses, WIF keys and BIP-32 extended keys need
   it.
 
@@ -30,17 +30,17 @@ and `Decode`, which is `value_codec` here.
 in webcpp; formats as values, each in its own header; results through tokens that interoperate
 with Boost.URL; no heap when sizes are known at compile time; secrecy carried by the types and
 honoured by every buffer the library touches; constant time where a secret passes through hex,
-base64 or bech32; errors as values; every target webcpp builds for.
+base32, base64, bech32 or the armor, and through base58 when the operation is secret; errors as values; every target webcpp builds for.
 
 **Non-goals:** streaming (an encoder fed in pieces; a later change if a consumer needs it);
-line-wrapped base64 (MIME's 76 columns, PEM's 64), which is an armour's work, done by whoever
-registers the armour; base58check, crypto's key formats and an RFC 7468 armour, which are their
-libraries' follow-ups; ASN.1 in general; the migration of trystero, document, hash and crypto,
+MIME's line-wrapped base64 (76 columns); RFC 7468's explanatory text and RFC 1421's headers
+around an armor; base58check and crypto's key formats, which are their libraries' follow-ups; ASN.1 in general; the migration of trystero, document, hash and crypto,
 each a change of its own library.
 
 **Anti-goals:** a format registered by the core header; a format reachable without its header; a
 heap allocation where the size is known at compile time; a secret in an unwiped buffer of the
-library's; a table lookup or a branch on secret data in hex, base64 or bech32.
+library's; a table lookup or a branch on secret data in hex, base32, base64, bech32 or the armor, or in
+base58 when the operation is secret; a timing guard of codecs' own.
 
 ## Owner decisions (2026-11-24, binding)
 
@@ -92,6 +92,21 @@ library's; a table lookup or a branch on secret data in hex, base64 or bech32.
    lanes, the documentation page, CODING-GUIDELINES, public names spelled out except an
    algorithm's proper name), as hash's and crypto's genesis followed them.
 
+## Owner answers to the open questions (2026-11-24, binding)
+
+10. **Order (O1):** codecs comes before crypto's `formats` change, which is revised onto codecs
+    when its work starts (not in this genesis).
+11. **More constant time (O2):** base32 is constant time always, as hex, base64 and bech32;
+    base58 is constant time when the operation is secret (a secret input or a secret
+    destination, D10). This widens decision 6.
+12. **One DIT guard (O3):** the guard moves into webcpp::config, shared by crypto, hash and codecs,
+    by config's change `timing-guard`, which lands before codecs is implemented. codecs uses
+    config's guard and keeps no copy.
+13. **The armor (O4):** RFC 7468's textual encoding is a codecs format, `formats::armor(label)`, in
+    its own header `<webcpp/codecs/armor.hpp>`, composable; crypto's `pem(spki)` becomes
+    `over<armor, der>` in its `formats` change. This narrows decision 7: crypto registers DER and
+    its other key formats, not the armor.
+
 ## Decisions
 
 ### D1. The library, its targets and its headers
@@ -111,7 +126,8 @@ include/webcpp/codecs/base58.hpp     formats::base58
 include/webcpp/codecs/base64.hpp     formats::base64, formats::base64url
 include/webcpp/codecs/bech32.hpp     formats::bech32, formats::bech32m, bech32_parts
 include/webcpp/codecs/percent.hpp    formats::percent (Boost.URL)
-include/webcpp/codecs/detail/...     wipe, timing guard, constant-time primitives, the operations
+include/webcpp/codecs/armor.hpp      formats::armor, armor_parts (RFC 7468)
+include/webcpp/codecs/detail/...     wipe, constant-time primitives, the operations
 ```
 
 `build.jam` declares two targets: `codecs` (`<include>include`, Boost's headers and config's
@@ -122,7 +138,7 @@ that needs Boost.URL names it). A program that includes `percent.hpp` names
 **A recorded departure from chapter 3's convenience header.** `<webcpp/codecs.hpp>` is the core and
 includes no format header: owner decision 2 makes it register nothing, and owner decision 5 makes a
 forgotten format header an undeclared name. Chapter 3 lets a convenience header leave out a header
-that brings a heavy dependency; this one leaves out all six for a different reason, which the
+that brings a heavy dependency; this one leaves out all seven for a different reason, which the
 library's entry in chapter 17 records with the owner's decision. There is no `formats.hpp` that
 includes them all (builder's call, B1).
 
@@ -314,7 +330,7 @@ or the requested type of a typed decode is secret (`is_secret_v`, or `secret_byt
 - holds the timing guard (D12).
 
 The core's wipe is codecs' own `detail::wipe`, volatile stores as crypto's and hash's; codecs
-includes no other webcpp library.
+includes no other webcpp library but config, whose timing guard it uses (D12).
 
 ### D11. Composition: `over<Outer, Inner>`
 
@@ -325,24 +341,38 @@ codec or a value codec's format; `Outer` is a codec (text is read as bytes when 
 values, `codecs::over{formats::base64, crypto::formats::der}`. A chain is constant time when every
 link is, secret when any link's operation is. The intermediate is held in place when its bound is
 known at compile time and on the heap otherwise, and wiped when the chain is secret. PEM is
-`over<armour, over<base64, der>>`; the armour itself (RFC 7468's lines and label) is crypto's, in
-its follow-up.
+`over<armor, der>`: the armor writes base64 itself (D13), and crypto's `pem(spki)` becomes
+`over{formats::armor("PUBLIC KEY"), crypto::formats::spki}` in its follow-up (owner decision 13).
 
-### D12. Constant time for hex, base64 and bech32
+### D12. Constant time
 
-Each of these computes its alphabet by arithmetic on masks, never by indexing a table with a data
+hex, base32, base32hex, base64, base64url, bech32, bech32m and the armor are constant time on
+every call; base58 is constant time when the operation is secret (owner decisions 6 and 11).
+
+Each of the first computes its alphabet by arithmetic on masks, never by indexing a table with a data
 byte, and never branches on a data byte; decoding accumulates an error mask over the whole input
 and reports it once at the end, so the position of a bad character is not revealed (only its
-kind). What is public: the input's length, the format's options, bech32's human-readable part and
-the result's success. bech32's checksum (BIP-173's `polymod`) replaces its conditional XOR by a
+kind). What is public: the input's length, the format's options, bech32's human-readable part, the
+armor's label and line structure (a function of the length alone) and the result's success. bech32's checksum (BIP-173's `polymod`) replaces its conditional XOR by a
 mask. libsodium's `sodium_bin2hex`, `sodium_hex2bin`, `sodium_bin2base64` and `sodium_base642bin`
 are the reference for the arithmetic.
 
-These formats are constant time on every call, secret or not (owner decision 6); the cost is a few
-operations a byte. On arm64 a secret operation also sets DIT for its duration through codecs' own
-copy of the timing guard, `detail::timing_guard`, engaged only when the operation is secret, as
-hash's copy is engaged only for a keyed call (builder's call B11). base32, base58 and percent are
-not constant time in this genesis (open question O2).
+These formats are constant time on every call, secret or not; the cost is a few operations a byte.
+base32's 5-bit groups are computed with the same masks as base64's 6-bit groups.
+
+base58, secret: the conversion runs over the whole input whatever its value, a fixed number of
+limb operations for the input's length (no early exit at the most significant non-zero limb, no
+skip of leading zeros), and its alphabet is computed by masks; the count of leading zero bytes is
+found by a mask scan. The output's length depends on the value (leading zeros and magnitude),
+which is inherent to base58: that length is public, as the text itself is. base58, not secret:
+Bitcoin Core's algorithm, quadratic, with its early exits. `codec<formats::base58_t>::constant_time`
+is false; the base58 codec has a second flag, `constant_time_when_secret`, true, which the
+constant-time lane reads (builder's call B24).
+
+On arm64 a secret operation also sets DIT for its duration through config's timing guard
+(`webcpp::detail::timing_guard`, config's change `timing-guard`, owner decision 12), engaged only
+when the operation is secret, as hash engages it only for a keyed call. percent is not constant
+time.
 
 ### D13. The formats
 
@@ -388,6 +418,23 @@ not constant time in this genesis (open question O2).
   the result is Boost.URL's, byte for byte, and Boost.URL's errors map to `invalid_character` (a
   bad hex digit) and `invalid_length` (a truncated escape), builder's call B20. As Boost.URL's
   `decode`, it does not check that unescaped characters are in the `CharSet`.
+- **armor** (`armor.hpp`, RFC 7468): `formats::armor` configured with a label,
+  `formats::armor("PUBLIC KEY")`, held in the format value (up to 64 characters of RFC 7468's
+  `label` grammar, in place; builder's call B25). Its input is the bytes (the DER), not base64: it
+  writes `-----BEGIN <label>-----`, the base64 of the bytes (RFC 4648 section 4, padded) in lines
+  of 64 characters with the last line shorter, and `-----END <label>-----`, each line ended by a
+  line feed, the strict form of RFC 7468 section 3 (`stricttextualmsg`), which is what OpenSSL
+  writes. Decode reads the strict form, each line ended by a line feed or a carriage return and a
+  line feed, the final line ending optional (builder's call B26); it refuses explanatory text
+  before or after the boundaries, RFC 1421's headers, whitespace inside a line and a line of base64
+  longer than 64 or short before the last (`invalid_length`), a missing or malformed boundary, an
+  END label other than the BEGIN label, or a label other than the format's (`invalid_prefix`), and
+  base64's own errors as base64 does. The typed decode `decode<formats::armor_parts>(formats::armor,
+  text)` with no label in the format accepts any and yields `armor_parts{label, data}` (a
+  `text<64>` and a `std::vector<std::uint8_t>`). Encoding with no label is `invalid_prefix`. Its
+  bound counts the longest label. Composable: `over<armor, Inner>` armors any bytes format's output
+  (`over{formats::armor("PRIVATE KEY"), crypto::formats::pkcs8}`), and `armor` is secret when its
+  input is, as every link (D11).
 
 ### D14. Errors
 
@@ -401,7 +448,8 @@ output shorter than the exact size with `output_too_small` and write nothing on 
 
 ### D15. Tests
 
-- **Vectors:** RFC 4648 section 10 for base16 (hex, upper case), base32, base32hex and base64;
+- **Vectors:** RFC 7468's examples and, natively, OpenSSL's `PEM_write_bio` of the same DER as
+  the armor's oracle; RFC 4648 section 10 for base16 (hex, upper case), base32, base32hex and base64;
   base64url and the unpadded forms derived from them; BIP-173's and BIP-350's valid and invalid
   strings (checksums, mixed case, human-readable parts, lengths, padding); Bitcoin Core's
   `src/test/data/base58_encode_decode.json`, copied into `test/data/` with its MIT notice; for
@@ -417,11 +465,12 @@ output shorter than the exact size with `output_too_small` and write nothing on 
 - **Wiping:** a secret result's storage, `over`'s intermediate and a decode's temporaries read zero
   after destruction, through a test seam as crypto's wipe tests do.
 - **Constant time:** the own lane `constant-time` (`test/constant_time/`): memcheck with the
-  secret marked undefined (ctgrind) over hex, base64 and bech32 encode and decode, MemorySanitizer
+  secret marked undefined (ctgrind) over hex, base32, base64, bech32 and armor encode and decode
+  and base58's secret operation, MemorySanitizer
   where crypto runs it, dudect natively with its A/A control, and a planted leak (a table-indexed
   hex) that must fail, as webcpp::crypto's lane.
 - **Fuzzing:** the own lane `fuzz`, one target per decoder (hex, base32, base32hex, base58, base64,
-  base64url, bech32, bech32m, percent) and one over `over`, each asserting no crash, no heap in the
+  base64url, bech32, bech32m, percent, armor) and one over `over`, each asserting no crash, no heap in the
   buffer form, and that what decodes encodes back to the same text (case folded where decode
   takes either case), seeded with the vectors and run for a bounded time.
 
@@ -450,8 +499,7 @@ to the owner.
 - **B8:** `text<N>` and `bytes<N>`'s members, `view()` and the deleted rvalue conversion (D9).
 - **B9:** `fixed_byte_storage<T>` lets a library's fixed type be a decode's target (D9).
 - **B10:** the heap bytes type is `secret_byte_vector`, beside the owner's `secret_string` (D10).
-- **B11:** codecs' own copy of the DIT guard, engaged for secret operations only (D12); its
-  interoperation with crypto's and hash's copies is tested as hash's is with crypto's.
+- **B11:** config's timing guard is engaged for secret operations only (D12).
 - **B12, B13:** hex and base32 decode either case.
 - **B14, B15:** base58's alphabets are Bitcoin's, Ripple's and Flickr's; no cap on its length.
 - **B16:** base64 pads by default, base64url does not.
@@ -462,11 +510,17 @@ to the owner.
 - **B22:** no measurement in the genesis.
 - **B23:** when an input has several faults, the error reported is the one with the lowest value
   of `codecs::error`, so that the verdict does not depend on where the faults are (D12, D14).
+- **B24:** base58 states `constant_time_when_secret` beside `constant_time` (D12).
+- **B25:** the armor holds a label of up to 64 characters in place (D13).
+- **B26:** the armor writes line feeds and reads line feeds or carriage return and line feed (D13).
 
 ## Risks / Trade-offs
 
-- [A third copy of the DIT guard (crypto, hash, codecs)] -> the interoperation test pins the
-  three together; open question O3 asks whether the guard moves to webcpp::config.
+- [codecs cannot be built before config's `timing-guard` change lands] -> that change is small
+  and ordered first (owner decision 12); codecs' first task checks that config's guard is there.
+- [A secret base58 is slower than Bitcoin Core's] -> it runs the whole quadratic conversion with no
+  early exit, only for secret operations; base58's secrets (WIF, extended keys) are under 100
+  bytes.
 - [Constant-time hex and base64 are slower than table lookups] -> a few operations a byte,
   measured by libsodium for years; the formats a program uses for bulk public data (percent,
   base58) are not affected.
@@ -477,31 +531,17 @@ to the owner.
 - [base58 is quadratic] -> documented; a caller checks the length of outside text; the fuzz
   target bounds its input.
 - [crypto's approved `formats` change specifies `crypto::encode`, `crypto::decode` and
-  `crypto::encoded<N, Form>`] -> the owner's decision 7 replaces them; crypto's change is revised
-  before it is implemented (open question O1 on the order).
+  `crypto::encoded<N, Form>`] -> the owner's decisions 7 and 13 replace them; crypto's change is
+  revised onto codecs when its work starts, after codecs (owner decision 10).
 
 ## Migration Plan
 
-Nothing to migrate in codecs: it is new. The owner creates `webcpporg/codecs` and adds the
+Nothing to migrate in codecs: it is new. config's change `timing-guard` lands first (owner
+decision 12). The owner creates `webcpporg/codecs` and adds the
 submodule; the library is built on its own branch and the superproject's, verified on every local
 lane, and merged with one CI at the end. Then, each a change of its own library: hash's
 base58check, crypto's formats over `value_codec`, trystero's and document's encoders over codecs.
 
 ## Open Questions
 
-- **O1. The order against crypto's `formats` change.** That change, approved on 2026-11-22 and not
-  built, still specifies `crypto::encode`, `crypto::decode` and `crypto::encoded<N, Form>`, and
-  trystero 0.27's phase 3 waits for it. Is crypto's `formats` revised onto codecs before it is
-  built, which puts codecs' genesis ahead of crypto's `formats` and of trystero 0.27's phase 3?
-  The builder assumes yes.
-- **O2. Constant time beyond hex, base64 and bech32.** base32 carries TOTP shared secrets (RFC
-  6238), and base58, through hash's base58check, carries WIF private keys and BIP-32 extended
-  private keys. base32 is as cheap to make constant time as base64; base58's big-number
-  conversion can run in a time that depends on the length alone. Are base32 and base58 constant
-  time too (always, or when the operation is secret)? The builder recommends base32 always and
-  base58 when secret.
-- **O3. One DIT guard.** codecs would hold a third copy of crypto's timing guard (B11). Does the
-  guard move to webcpp::config (a change of config, crypto and hash), or does codecs keep its copy?
-- **O4. RFC 7468's armour.** PEM's lines and label are not crypto-specific (certificates, CSRs,
-  OpenSSH and age use the same armour). Is the armour a codecs format (`formats::armour(label)`),
-  or crypto's alone as owner decision 7 reads?
+None: the owner answered O1 to O4 on 2026-11-24 (owner decisions 10 to 13).

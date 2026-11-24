@@ -4,7 +4,8 @@ Each task writes its tests first; the library builds and its tests pass on every
 end of every task. A plan with code goes in `reference/plan.md` when the proposal is accepted. The
 owner's gates come first: the repository `webcpporg/codecs` and the submodule `libs/codecs`
 (chapter 10's checklist, items 1 and 2); until then the library is a local repository at
-`libs/codecs`.
+`libs/codecs`. config's change `timing-guard` (`libraries/config/openspec/changes/timing-guard/`)
+is merged first: codecs uses its guard (owner decision 12).
 
 ## 1. The library's skeleton
 
@@ -18,7 +19,7 @@ owner's gates come first: the repository `webcpporg/codecs` and the submodule `l
 - [ ] 2.2 `encoded_size`, `max_decoded_size` and the buffer forms (D6)
 - [ ] 2.3 `text<N>` and `bytes<N>`, the default results, the typed decode into the fixed byte types and `fixed_byte_storage` (D9)
 - [ ] 2.4 The token contract and `codecs::tokens`; Boost.URL's three tokens in a test that names `/webcpp//boost_url` (D8)
-- [ ] 2.5 Secrecy: `is_secret`, `detail::wipe`, `secret_text<N>`, `secret_bytes<N>`, `secret_string`, `secret_byte_vector`, the wipe tests' seam, and `detail::timing_guard` (codecs' copy) with its interoperation test beside crypto's and hash's (D10, D12)
+- [ ] 2.5 Secrecy: `is_secret`, `detail::wipe`, `secret_text<N>`, `secret_bytes<N>`, `secret_string`, `secret_byte_vector`, the wipe tests' seam, and config's `webcpp::detail::timing_guard` engaged for secret operations, with its seam test (D10, D12)
 - [ ] 2.6 `over<Outer, Inner>` with its deduction guide, the in-place and heap intermediates, the secret chain (D11)
 - [ ] 2.7 The allocation test over the core with the test's own format (D15)
 
@@ -27,14 +28,15 @@ owner's gates come first: the repository `webcpporg/codecs` and the submodule `l
 - [ ] 3.1 `hex.hpp`, constant time, RFC 4648 section 10's base16 vectors (D13, D12)
 - [ ] 3.2 `base64.hpp`, `base64` and `base64url`, constant time, RFC 4648 section 10's vectors and the canonical refusals (D13, D12)
 - [ ] 3.3 `bech32.hpp`, `bech32` and `bech32m`, constant time, `bech32_parts`, BIP-173's and BIP-350's lists (D13, D12)
-- [ ] 3.4 `base32.hpp`, `base32` and `base32hex`, RFC 4648 section 10's vectors (D13)
-- [ ] 3.5 `base58.hpp`, the three alphabets, Bitcoin Core's vectors copied with their notice (D13)
+- [ ] 3.4 `base32.hpp`, `base32` and `base32hex`, constant time, RFC 4648 section 10's vectors (D13, D12)
+- [ ] 3.5 `base58.hpp`, the three alphabets, the secret constant-time conversion beside Bitcoin Core's, Bitcoin Core's vectors copied with their notice through both (D13, D12)
 - [ ] 3.6 `percent.hpp` over Boost.URL, Boost.URL's functions as the oracle (D13)
-- [ ] 3.7 The allocation test over every format; the interoperation test of a format registered outside codecs (a base58check of the test's own)
+- [ ] 3.7 `armor.hpp`, constant time, `armor_parts`, RFC 7468's examples, OpenSSL's PEM as the oracle natively, `over<armor, ...>` (D13, D12)
+- [ ] 3.8 The allocation test over every format; the interoperation test of a format registered outside codecs (a base58check of the test's own)
 
 ## 4. The own lanes
 
-- [ ] 4.1 The lane `constant-time`: memcheck with the secret undefined, MemorySanitizer where crypto runs it, dudect with its A/A control, the planted table-indexed hex that must fail, over hex, base64 and bech32 (D12, D15)
+- [ ] 4.1 The lane `constant-time`: memcheck with the secret undefined, MemorySanitizer where crypto runs it, dudect with its A/A control, the planted table-indexed hex that must fail, over hex, base32, base64, bech32, armor and base58's secret operations (D12, D15)
 - [ ] 4.2 The lane `fuzz`: one target per decoder and one for `over`, the round-trip and no-heap assertions, the vectors as corpus, a bounded time (D15)
 
 ## 5. The documentation and the delivery

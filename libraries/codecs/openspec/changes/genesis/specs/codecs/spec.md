@@ -12,7 +12,7 @@ The library SHALL be header-only C++20 in namespace `webcpp::codecs` (with `webc
 - **THEN** it builds and links Boost.URL as webcpp::lexical does, on every target
 
 ### Requirement: Core: the core header depends on nothing and registers no format
-`<webcpp/codecs.hpp>` SHALL declare the contract (`codec`, `value_codec`, `is_secret`, `fixed_byte_storage`, the concepts, the sizes, the buffer, token and typed forms, the tokens, `text`, `bytes`, the secret result types, `error`, `over`) and include no format header, no other webcpp library's header but config's, and no compiled library's header. A format SHALL be reachable only through its own header, so that a program that names `codecs::formats::hex` without including `<webcpp/codecs/hex.hpp>` does not compile because the name is undeclared. This is the library's recorded departure from chapter 3's convenience header, by the owner's decision.
+`<webcpp/codecs.hpp>` SHALL declare the contract (`codec`, `value_codec`, `is_secret`, `fixed_byte_storage`, the concepts, the sizes, the buffer, token and typed forms, the tokens, `text`, `bytes`, the secret result types, `error`, `over`) and include no format header, no other webcpp library's header but config's (`<webcpp/config.hpp>` and config's timing guard), and no compiled library's header. A format SHALL be reachable only through its own header, so that a program that names `codecs::formats::hex` without including `<webcpp/codecs/hex.hpp>` does not compile because the name is undeclared. This is the library's recorded departure from chapter 3's convenience header, by the owner's decision.
 
 #### Scenario: A forgotten format header
 - **WHEN** a translation unit includes only `<webcpp/codecs.hpp>` and calls `codecs::encode(codecs::formats::base64, bytes)`
@@ -150,6 +150,17 @@ With no token, `encode` SHALL return `codecs::text<M>` (or `codecs::bytes<M>` fo
 - **WHEN** 32 bytes are encoded with `formats::bech32("npub")`
 - **THEN** the text starts with `npub1`, is 63 characters long and decodes back with the same format
 
+### Requirement: Format: armor (RFC 7468)
+`<webcpp/codecs/armor.hpp>` SHALL declare `formats::armor`, configured by a call with a label of up to 64 characters held in the format value, whose encode writes `-----BEGIN <label>-----`, the padded base64 of its input bytes in lines of 64 characters with the last shorter, and `-----END <label>-----`, each line ended by a line feed (RFC 7468's strict form). Decode MUST accept lines ended by a line feed or by a carriage return and a line feed, the last line ending optional, and refuse explanatory text outside the boundaries, RFC 1421's headers, whitespace in a line, a base64 line longer than 64 characters or shorter before the last (`invalid_length`), a missing or malformed boundary, an END label other than the BEGIN label, a label other than the format's (`invalid_prefix`), and base64's own errors. Encoding with no label MUST be refused with `invalid_prefix`. `codecs::decode<formats::armor_parts>(formats::armor, text)` with no label in the format MUST accept any label and yield `label` and `data`. The armor MUST compose: `over<armor, Inner>` armors the output of any bytes format.
+
+#### Scenario: OpenSSL's PEM
+- **WHEN** a P-256 public key's SPKI DER is encoded with `formats::armor("PUBLIC KEY")` natively
+- **THEN** the text is byte for byte what OpenSSL's `PEM_write_bio` writes for the same DER and label, and it decodes back to the DER
+
+#### Scenario: RFC 7468's examples and the wrong label
+- **WHEN** each example of RFC 7468 is decoded with `armor` configured with its label, and the certificate example with `armor("PUBLIC KEY")`
+- **THEN** each gives its DER, and the last is refused with `invalid_prefix`
+
 ### Requirement: Format: percent over Boost.URL
 `<webcpp/codecs/percent.hpp>` SHALL declare `formats::percent`, which is `percent(boost::urls::unreserved_chars, boost::urls::encoding_opts{})`, and `percent(char_set, options)` for any Boost.URL `CharSet` and `encoding_opts`. Its encode MUST give what `boost::urls::encode` gives and its sizes what `boost::urls::encoded_size` and `boost::urls::decoded_size` give, and its decode what `boost::urls::decode` gives, byte for byte, Boost.URL's errors becoming `invalid_character` for a bad hex digit and `invalid_length` for a truncated escape. Only this header of the library MUST include a Boost.URL header.
 
@@ -157,16 +168,20 @@ With no token, `encode` SHALL return `codecs::text<M>` (or `codecs::bytes<M>` fo
 - **WHEN** random byte strings are encoded and decoded with `percent(unreserved_chars)`, `percent(pchars)` and `percent(pchars, encoding_opts(true))` (a space as a plus)
 - **THEN** every text and every byte string equals Boost.URL's own functions' on the same input
 
-### Requirement: Constant time: hex, base64 and bech32
-The encode and decode of `hex`, `base64`, `base64url`, `bech32` and `bech32m` SHALL index no table by a data byte and branch on no data byte, on every call; decode MUST accumulate its verdict over the whole input and report it once. Only the input's length, the format's options, bech32's human-readable part and the result's success MAY be public. `codec<F>::constant_time` MUST be true for these formats and false for the others. On arm64 under an Apple system or Linux, a secret operation MUST set DIT for its duration and restore the thread's state after it, through codecs' own timing guard, engaged only when the operation is secret.
+### Requirement: Constant time: hex, base32, base64, bech32 and armor always, base58 when secret
+The encode and decode of `hex`, `base32`, `base32hex`, `base64`, `base64url`, `bech32`, `bech32m` and `armor` SHALL, on every call, and of `base58` when the operation is secret (a secret input or a secret destination), index no table by a data byte and branch on no data byte; decode MUST accumulate its verdict over the whole input and report it once, and a secret `base58` MUST run a number of operations that depends on the input's length alone. Only the input's length, the output's length, the format's options, bech32's human-readable part, the armor's label and the result's success MAY be public. `codec<F>::constant_time` MUST be true for the always constant-time formats and false for the others, and `codec<formats::base58_t>::constant_time_when_secret` MUST be true. On arm64 a secret operation MUST set DIT for its duration and restore the thread's state after it through webcpp::config's timing guard, engaged only when the operation is secret; the library MUST hold no timing guard of its own.
 
 #### Scenario: memcheck sees no secret-dependent access
-- **WHEN** the constant-time lane marks the input undefined and runs encode and decode of each of these formats under memcheck
+- **WHEN** the constant-time lane marks the input undefined and runs encode and decode of each always constant-time format, and base58's secret encode and decode, under memcheck
 - **THEN** no conditional jump and no address depends on it, while the planted table-indexed hex is reported
 
 #### Scenario: dudect judges
-- **WHEN** dudect measures hex, base64 and bech32 decode with two classes of input natively
+- **WHEN** dudect measures hex, base32, base64, bech32 and armor decode, and base58's secret decode of a fixed length, with two classes of input natively
 - **THEN** each case's |t| stays below the threshold, its A/A control too, and the planted leak exceeds it
+
+#### Scenario: A secret operation sets DIT through config
+- **WHEN** a test defines config's seam and encodes a secret type in hex, then encodes public bytes in hex
+- **THEN** the seam records one guard entered for the secret call, in codecs' function, and none for the public call
 
 ### Requirement: Allocation: no heap where the size is known
 The buffer forms, the fixed results (`text<N>`, `bytes<N>`, `tokens::fixed<N>`), the secret fixed results and `over` with a static bound SHALL allocate nothing, on every format, percent included.
@@ -176,7 +191,7 @@ The buffer forms, the fixed results (`text<N>`, `bytes<N>`, `tokens::fixed<N>`),
 - **THEN** the counter is zero after every call, on every target
 
 ### Requirement: Tests: vectors, fuzzing and lanes
-The library's tests SHALL include RFC 4648 section 10's vectors, BIP-173's and BIP-350's lists, Bitcoin Core's `base58_encode_decode.json` (copied with its MIT notice), Boost.URL's functions as the oracle of `percent`, the contract's tests (every token, Boost.URL's tokens, the default results' types, typed decodes, `over`, the concepts and the compile-time refusals), the allocation test, the wipe tests, the own lane `constant-time` (memcheck, MemorySanitizer where crypto runs it, dudect with an A/A control, a planted leak that must fail) and the own lane `fuzz`, one target per decoder and one for `over`, each asserting no crash, no heap in the buffer form and that what decodes encodes back to the same text (case folded where decode takes either case). Every test MUST run on native, wasip2, wasip3 and Emscripten with its `_no_exceptions` twin, and on MSVC and Apple clang as the other libraries.
+The library's tests SHALL include RFC 7468's examples with OpenSSL's PEM as the armor's oracle, RFC 4648 section 10's vectors, BIP-173's and BIP-350's lists, Bitcoin Core's `base58_encode_decode.json` (copied with its MIT notice), Boost.URL's functions as the oracle of `percent`, the contract's tests (every token, Boost.URL's tokens, the default results' types, typed decodes, `over`, the concepts and the compile-time refusals), the allocation test, the wipe tests, the own lane `constant-time` (memcheck, MemorySanitizer where crypto runs it, dudect with an A/A control, a planted leak that must fail, over every constant-time format and base58's secret operations) and the own lane `fuzz`, one target per decoder (the armor's included) and one for `over`, each asserting no crash, no heap in the buffer form and that what decodes encodes back to the same text (case folded where decode takes either case). Every test MUST run on native, wasip2, wasip3 and Emscripten with its `_no_exceptions` twin, and on MSVC and Apple clang as the other libraries.
 
 #### Scenario: A fuzzed base64 decoder
 - **WHEN** the fuzz target of `base64` runs for its bounded time from the vectors' corpus
@@ -190,7 +205,7 @@ A library SHALL be able to register a format of its own, a codec or a value code
 - **THEN** `codecs::encode(base58check, payload)` and `codecs::decode(base58check, text)` work, a bad checksum is refused with `checksum_mismatch`, and a program that does not include that header does not see the name
 
 ### Requirement: Documentation: the page
-The library SHALL have its page under `libs/codecs/doc/`, built by `b2 doc`: what codecs is, one section per format (what it is, an example, its pitfalls: base58's quadratic cost, bech32's maximum length, percent's `CharSet`), the tokens with Boost.URL's, the default and fixed results, secrecy, composition, writing a format (`codec`, `value_codec`, `is_secret`, `fixed_byte_storage`) and the changelog, every example built and run in the lanes.
+The library SHALL have its page under `libs/codecs/doc/`, built by `b2 doc`: what codecs is, one section per format (what it is, an example, its pitfalls: base58's quadratic cost and its constant time only when secret, bech32's maximum length, percent's `CharSet`, the armor's strict form), the tokens with Boost.URL's, the default and fixed results, secrecy, composition, writing a format (`codec`, `value_codec`, `is_secret`, `fixed_byte_storage`) and the changelog, every example built and run in the lanes.
 
 #### Scenario: The examples run
 - **WHEN** the lanes build `libs/codecs/example`
