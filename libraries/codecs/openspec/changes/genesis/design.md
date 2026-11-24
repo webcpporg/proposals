@@ -40,7 +40,8 @@ each a change of its own library.
 **Anti-goals:** a format registered by the core header; a format reachable without its header; a
 heap allocation where the size is known at compile time; a secret in an unwiped buffer of the
 library's; a table lookup or a branch on secret data in hex, base32, base64, bech32 or the armor, or in
-base58 when the operation is secret; a timing guard of codecs' own.
+base58 when the operation is secret; a timing guard, a wipe, a secret type or a constant-time
+primitive of codecs' own (webcpp::secure's, owner decision 14).
 
 ## Owner decisions (2026-11-24, binding)
 
@@ -101,11 +102,24 @@ base58 when the operation is secret; a timing guard of codecs' own.
     destination, D10). This widens decision 6.
 12. **One DIT guard (O3):** the guard moves into webcpp::config, shared by crypto, hash and codecs,
     by config's change `timing-guard`, which lands before codecs is implemented. codecs uses
-    config's guard and keeps no copy.
+    config's guard and keeps no copy. (Its placement is superseded by decision 14: the guard is
+    webcpp::secure's, and config's change is withdrawn.)
 13. **The armor (O4):** RFC 7468's textual encoding is a codecs format, `formats::armor(label)`, in
     its own header `<webcpp/codecs/armor.hpp>`, composable; crypto's `pem(spki)` becomes
     `over<armor, der>` in its `formats` change. This narrows decision 7: crypto registers DER and
     its other key formats, not the armor.
+
+## Owner decision on webcpp::secure (2026-11-24, later the same day, binding)
+
+14. **codecs builds on webcpp::secure.** The DIT guard, crypto's `erase_secret` and `secret<N>`,
+    the declassify marker and the constant-time building blocks are a new library,
+    webcpp::secure (`libraries/secure/openspec/changes/genesis/`), on which crypto, hash and codecs
+    depend; config stays macros only, and its change `timing-guard` is withdrawn. codecs uses
+    `secure::timing_guard` (engaged for secret operations only), `secure::erase_secret` for every
+    wipe, `secure::secret<N>` as the fixed secret value it specializes `is_secret` and
+    `fixed_byte_storage` for, `secure::declassify` before a verdict it branches on, and
+    `secure::constant_time`'s blocks for its arithmetic on masks; it keeps none of its own. This
+    replaces decision 12's placement and the mentions of `crypto::secret<N>` in decisions 3 and 4.
 
 ## Decisions
 
@@ -127,11 +141,11 @@ include/webcpp/codecs/base64.hpp     formats::base64, formats::base64url
 include/webcpp/codecs/bech32.hpp     formats::bech32, formats::bech32m, bech32_parts
 include/webcpp/codecs/percent.hpp    formats::percent (Boost.URL)
 include/webcpp/codecs/armor.hpp      formats::armor, armor_parts (RFC 7468)
-include/webcpp/codecs/detail/...     wipe, constant-time primitives, the operations
+include/webcpp/codecs/detail/...     the operations (the wipe and the constant-time blocks are secure's)
 ```
 
-`build.jam` declares two targets: `codecs` (`<include>include`, Boost's headers and config's
-target) and `percent` (`codecs` plus `<library>/webcpp//boost_url`, as chapter 10 says a library
+`build.jam` declares two targets: `codecs` (`<include>include`, Boost's headers, config's
+target and secure's, `/webcpp/secure//secure`) and `percent` (`codecs` plus `<library>/webcpp//boost_url`, as chapter 10 says a library
 that needs Boost.URL names it). A program that includes `percent.hpp` names
 `/webcpp/codecs//percent`; one that does not never builds Boost.URL.
 
@@ -249,7 +263,7 @@ contiguous range of `char` included. The input's size is known at compile time w
 a static extent: `std::array<T, N>`, `T[N]` (a byte array; a string literal is read as a
 `std::string_view`, its size not static, builder's call B5), `std::span<T, N>`, `text<N>` and
 `bytes<N>` (their capacity), and any type with a `static constexpr std::size_t size()` that
-converts to `std::span<std::uint8_t const, size()>`, which is `crypto::secret<N>`'s shape today.
+converts to `std::span<std::uint8_t const, size()>`, which is `secure::secret<N>`'s shape.
 `codecs::static_input_size_v<T>` gives that size, or `std::dynamic_extent`.
 
 ### D8. Tokens
@@ -303,14 +317,14 @@ otherwise; a decode is secret only through its token or its requested type (D10)
 `text<N>` and `bytes<N>` hold `N` elements in place and a size; they are regular types, compare
 by content, have `size()`, `data()`, `static constexpr capacity()`, `view()` (a `std::string_view`
 or a `std::span<std::uint8_t const>`) and convert implicitly to that view on an lvalue; the
-conversion of an rvalue is deleted, as `crypto::secret`'s is, so that no view dangles. Their bytes
+conversion of an rvalue is deleted, as `secure::secret`'s is, so that no view dangles. Their bytes
 past `size()` are zero. Builder's call B8: the members' names.
 
 Typed decode into fixed byte types (`decodable`, D5): `std::array<std::uint8_t, N>` requires
 exactly `N` bytes (`invalid_length`); `bytes<N>` and `secret_bytes<N>` take up to `N`
 (`output_too_small`). A library's own fixed secret type joins by specializing
-`codecs::fixed_byte_storage<T>` with its size and a function giving the writable span (crypto does
-for `crypto::secret<N>` through its `writable()`), builder's call B9.
+`codecs::fixed_byte_storage<T>` with its size and a function giving the writable span (codecs
+itself does for `secure::secret<N>` through its `writable()`, owner decision 14), builder's call B9.
 
 ### D10. Secrecy
 
@@ -329,8 +343,12 @@ or the requested type of a typed decode is secret (`is_secret_v`, or `secret_byt
   codec's scratch, a decode's temporaries;
 - holds the timing guard (D12).
 
-The core's wipe is codecs' own `detail::wipe`, volatile stores as crypto's and hash's; codecs
-includes no other webcpp library but config, whose timing guard it uses (D12).
+Every wipe is `secure::erase_secret` (volatile stores, then a signal fence): the in-place secret
+results erase their storage, the heap ones erase their bytes before the memory is freed, and the
+temporaries are erased before they go. The core specializes `is_secret` and `fixed_byte_storage`
+for `secure::secret<N>`, so that `encode(formats::hex, key)` of a `secure::secret<32>` gives a
+`secret_text<64>` and `decode<secure::secret<32>>(formats::base64, text)` is a secret operation
+with no heap. codecs includes no other webcpp library but config and secure (owner decision 14).
 
 ### D11. Composition: `over<Outer, Inner>`
 
@@ -369,9 +387,17 @@ Bitcoin Core's algorithm, quadratic, with its early exits. `codec<formats::base5
 is false; the base58 codec has a second flag, `constant_time_when_secret`, true, which the
 constant-time lane reads (builder's call B24).
 
-On arm64 a secret operation also sets DIT for its duration through config's timing guard
-(`webcpp::detail::timing_guard`, config's change `timing-guard`, owner decision 12), engaged only
-when the operation is secret, as hash engages it only for a keyed call. percent is not constant
+On arm64 a secret operation also sets DIT for its duration through secure's timing guard
+(`secure::timing_guard`, owner decisions 12 and 14), engaged only when the operation is secret, as
+hash engages it only for a keyed call.
+
+The masks are secure's (`secure::constant_time`, owner decision 14): `is_in_range_mask` and
+`select` map a 4, 5 or 6-bit value to its character and back, `lookup` reads base58's and bech32's
+alphabets and bech32's generator whole, `select_bytes` and `less_mask` serve secret base58's limb
+arithmetic, and every mask passes through `value_barrier`. A decode's accumulated error mask is
+passed to `secure::declassify` before the one branch that reports it, so the constant-time lane
+reports every other branch on the input and not that one; the lane defines
+`WEBCPP_SECURE_CT_VALGRIND` or `WEBCPP_SECURE_CT_MSAN` as crypto's does. percent is not constant
 time.
 
 ### D13. The formats
@@ -463,12 +489,15 @@ output shorter than the exact size with `output_too_small` and write nothing on 
   results, `tokens::fixed<N>`, the secret fixed results and `over` with a static bound, on every
   format, percent included.
 - **Wiping:** a secret result's storage, `over`'s intermediate and a decode's temporaries read zero
-  after destruction, through a test seam as crypto's wipe tests do.
+  after destruction, through a test seam as secure's wipe tests do; a `secure::secret<N>` encodes to
+  and decodes from every format as a secret operation.
 - **Constant time:** the own lane `constant-time` (`test/constant_time/`): memcheck with the
   secret marked undefined (ctgrind) over hex, base32, base64, bech32 and armor encode and decode
   and base58's secret operation, MemorySanitizer
   where crypto runs it, dudect natively with its A/A control, and a planted leak (a table-indexed
-  hex) that must fail, as webcpp::crypto's lane.
+  hex) that must fail, as webcpp::crypto's lane. The lane marks secrets and reads the checkers'
+  shadow with the test support secure's genesis writes for itself; whether codecs includes it from
+  secure, keeps a copy or includes a shared place waits for the owner's decision (O5).
 - **Fuzzing:** the own lane `fuzz`, one target per decoder (hex, base32, base32hex, base58, base64,
   base64url, bech32, bech32m, percent, armor) and one over `over`, each asserting no crash, no heap in the
   buffer form, and that what decodes encodes back to the same text (case folded where decode
@@ -499,7 +528,7 @@ to the owner.
 - **B8:** `text<N>` and `bytes<N>`'s members, `view()` and the deleted rvalue conversion (D9).
 - **B9:** `fixed_byte_storage<T>` lets a library's fixed type be a decode's target (D9).
 - **B10:** the heap bytes type is `secret_byte_vector`, beside the owner's `secret_string` (D10).
-- **B11:** config's timing guard is engaged for secret operations only (D12).
+- **B11:** secure's timing guard is engaged for secret operations only (D12).
 - **B12, B13:** hex and base32 decode either case.
 - **B14, B15:** base58's alphabets are Bitcoin's, Ripple's and Flickr's; no cap on its length.
 - **B16:** base64 pads by default, base64url does not.
@@ -516,8 +545,8 @@ to the owner.
 
 ## Risks / Trade-offs
 
-- [codecs cannot be built before config's `timing-guard` change lands] -> that change is small
-  and ordered first (owner decision 12); codecs' first task checks that config's guard is there.
+- [codecs cannot be built before webcpp::secure lands] -> secure is small and ordered first
+  (owner decision 14); codecs' first task checks that secure's target and headers are there.
 - [A secret base58 is slower than Bitcoin Core's] -> it runs the whole quadratic conversion with no
   early exit, only for secret operations; base58's secrets (WIF, extended keys) are under 100
   bytes.
@@ -536,12 +565,17 @@ to the owner.
 
 ## Migration Plan
 
-Nothing to migrate in codecs: it is new. config's change `timing-guard` lands first (owner
-decision 12). The owner creates `webcpporg/codecs` and adds the
+Nothing to migrate in codecs: it is new. webcpp::secure lands first (owner decision 14). The owner creates `webcpporg/codecs` and adds the
 submodule; the library is built on its own branch and the superproject's, verified on every local
 lane, and merged with one CI at the end. Then, each a change of its own library: hash's
 base58check, crypto's formats over `value_codec`, trystero's and document's encoders over codecs.
 
 ## Open Questions
 
-None: the owner answered O1 to O4 on 2026-11-24 (owner decisions 10 to 13).
+The owner answered O1 to O4 on 2026-11-24 (owner decisions 10 to 13). One stays open:
+
+- **O5 (owner, pending):** where the constant-time lane's marks and the guard's seam recorder that
+  codecs' tests use live. secure's genesis writes its own in secure's `test/support/` and leaves the
+  shared place open (secure's O1), pending the owner's decision on the superproject's
+  `tools/node-test` and its `webcpp::test` namespace (renamed, or a library of its own); codecs'
+  tests follow that decision.

@@ -22,16 +22,18 @@ values to and from text or bytes: a core header that defines the contract and de
 one header per format, results through tokens as Boost.URL's, no heap where the size is known at
 compile time, secrecy carried by the types, and constant time where secrets pass. He approved the
 design the same day, and answered its open questions: codecs comes before crypto's `formats`
-change; base32 is constant time too, and base58 when the operation is secret; the DIT guard moves
-into webcpp::config, shared by crypto, hash and codecs; and RFC 7468's armor is a codecs format.
+change; base32 is constant time too, and base58 when the operation is secret; the DIT guard is
+shared by crypto, hash and codecs; and RFC 7468's armor is a codecs format. Later the same day he
+placed that guard, with the wipe, the secret type and the constant-time building blocks, in a new
+library, webcpp::secure, instead of webcpp::config, and codecs builds on it.
 
 ## What Changes
 
 - **New library `webcpp::codecs`**, of webcpp's own design, header-only C++20,
   `/webcpp/codecs//codecs`, repository `webcpporg/codecs` (the owner creates it), submodule
   `libs/codecs`, BSL-1.0.
-- **The core, `<webcpp/codecs.hpp>`**, with no dependency beyond Boost's headers and
-  `/webcpp/config//config`, registering no format:
+- **The core, `<webcpp/codecs.hpp>`**, with no dependency beyond Boost's headers,
+  `/webcpp/config//config` and `/webcpp/secure//secure`, registering no format:
   - the specialization points `codecs::codec<Format>` (bytes to text and back) and
     `codecs::value_codec<Format, Value>` (a typed value to bytes or text and back);
   - the concepts `codecs::format<F>`, `codecs::encodable<V, F>` and `codecs::decodable<V, F>`;
@@ -47,16 +49,16 @@ into webcpp::config, shared by crypto, hash and codecs; and RFC 7468's armor is 
     `invalid_prefix`, `mixed_case`, `output_too_small`, `input_too_long`);
   - composition, `codecs::over<Outer, Inner>` (PEM is the armor over DER).
 - **The default result** when no token is passed: when the input's size is known at compile time
-  (`std::array`, `std::span<T, N>`, `crypto::secret<N>`, a fixed-size typed value) a fixed-capacity
+  (`std::array`, `std::span<T, N>`, `secure::secret<N>`, a fixed-size typed value) a fixed-capacity
   result with no heap, `codecs::text<N>` or `codecs::bytes<N>` (a capacity, an actual size, a view
   as `std::string_view` or `std::span`); otherwise `std::string` or `std::vector<std::uint8_t>`.
 - **Secrecy in the types.** An output is secret when `codecs::is_secret_v<Value>` is true (a trait
-  a library specializes, as crypto will for `crypto::secret<N>`) or when
+  codecs specializes for `secure::secret<N>` and any library for its own secret types) or when
   `value_codec<F, V>::secret` is true (a format that writes a secret, as PKCS#8 of a key pair).
   Secret outputs are `codecs::secret_text<N>` and `codecs::secret_bytes<N>` (no heap, wiped on
   destruction), or `codecs::secret_string` and `codecs::secret_byte_vector` (heap, wiped) when the
-  size is known only at run time. Decoding follows the requested type: `decode<crypto::secret<32>>`
-  is secret.
+  size is known only at run time, every wipe by `secure::erase_secret`. Decoding follows the
+  requested type: `decode<secure::secret<32>>` is secret.
 - **Seven format headers, in namespace `codecs::formats`**, each included only by the program that
   uses it, so that a forgotten header is an undeclared name:
   - `<webcpp/codecs/hex.hpp>`: `hex`, lower or upper case;
@@ -78,8 +80,10 @@ into webcpp::config, shared by crypto, hash and codecs; and RFC 7468's armor is 
   operation is secret**: no table lookup indexed by a secret and no branch on one (libsodium's
   `sodium_bin2hex` and `sodium_bin2base64` are the reference), tested on a constant-time lane
   (memcheck's client requests and dudect, with a planted leak that must fail) as webcpp::crypto's.
-  A secret operation sets arm64's DIT through webcpp::config's timing guard (config's change
-  `timing-guard`, which lands first); codecs keeps no copy of it.
+  The arithmetic is built on webcpp::secure's constant-time blocks (`secure::constant_time`), a
+  verdict branched on by design passes through `secure::declassify`, and a secret operation sets
+  arm64's DIT through `secure::timing_guard`; codecs keeps no guard, wipe or constant-time
+  primitive of its own.
 - **Tests**: RFC 7468's examples and OpenSSL's PEM as the armor's oracle; RFC 4648 section 10's
   vectors; BIP-173's and BIP-350's valid and invalid lists;
   Bitcoin Core's base58 vectors; Boost.URL's own functions as the oracle of `percent`; a counting
@@ -121,18 +125,21 @@ None.
   `include/webcpp/codecs/*.hpp`, tests, the constant-time and fuzz lanes, examples, `doc/`, and
   the superproject's pointer, `CODING-GUIDELINES.md` chapter 17's entry and the index page.
 - **Dependencies:** Boost 1.92's headers (System's `result` and `error_code`, Core's
-  `lightweight_test` in tests) and `/webcpp/config//config`, whose timing guard (config's change `timing-guard`)
-  lands before codecs is built; Boost.URL 1.92 through
+  `lightweight_test` in tests), `/webcpp/config//config` and `/webcpp/secure//secure` (the timing
+  guard, `erase_secret`, `secret<N>`, `declassify` and the constant-time blocks), which is built
+  before codecs; Boost.URL 1.92 through
   `/webcpp//boost_url` for `percent.hpp` alone. For tests: RFC 4648, BIP-173 and BIP-350's
   vectors, Bitcoin Core's `base58_encode_decode.json` (MIT, with its notice), valgrind and dudect
   as webcpp::crypto's constant-time lane uses them, a fuzzing engine as crypto's fuzz targets use.
 - **Status:** approved by the owner on 2026-11-24 (`decided`); it stays `proposed` in the
   metadata until `reference/plan.md` carries the plan's code, which `tools/proposals.py` requires
   of an `accepted` proposal, and then becomes `accepted`.
-- **Other proposals:** `libraries/config`'s change `timing-guard` comes first (the shared DIT
-  guard). Follow-up changes, none of them part of this genesis, after codecs: `libraries/trystero`
+- **Other proposals:** `libraries/secure`'s genesis comes first (the shared DIT guard, erase,
+  secret and constant-time blocks); `libraries/config`'s change `timing-guard`, which this genesis
+  first named, is withdrawn. Follow-up changes, none of them part of this genesis, after codecs: `libraries/trystero`
   (its `protocol/text.hpp` encoders replaced by codecs), `libraries/document` (its byte policies
   over codecs' base64 and base64url), `libraries/hash` (`<webcpp/hash/base58check.hpp>`, which
   makes hash depend on codecs) and `libraries/crypto` (its `formats` change, approved on
   2026-11-22, revised when its work starts so that its formats register through `value_codec`,
-  PEM is `over<armor, der>`, and `crypto::encode` and `crypto::decode` are removed; crypto specializes `codecs::is_secret` for `crypto::secret<N>`).
+  PEM is `over<armor, der>`, and `crypto::encode` and `crypto::decode` are removed; `crypto::secret<N>` is gone, moved to `secure::secret<N>`, for which codecs itself specializes
+  `codecs::is_secret`).

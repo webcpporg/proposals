@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Library: header-only targets, names and headers
-The library SHALL be header-only C++20 in namespace `webcpp::codecs` (with `webcpp::codecs::formats`, `webcpp::codecs::tokens` and `webcpp::codecs::detail`), with public headers under `<webcpp/codecs.hpp>` and `<webcpp/codecs/...>`, macros prefixed `WEBCPP_CODECS_`, include guards `WEBCPP_CODECS_<PATH>_HPP` and the error category `webcpp.codecs`. Every public header MUST include `<webcpp/codecs/config.hpp>` first, which includes `<webcpp/config.hpp>` first and defines `WEBCPP_CODECS_NO_EXCEPTIONS` exactly when `WEBCPP_HAS_EXCEPTIONS` is not defined or a developer defines it. `build.jam` MUST declare the target `/webcpp/codecs//codecs` (the headers, Boost's headers and `/webcpp/config//config`) and the target `/webcpp/codecs//percent` (`codecs` and `/webcpp//boost_url`). No function of the library SHALL throw, with exceptions on or off.
+The library SHALL be header-only C++20 in namespace `webcpp::codecs` (with `webcpp::codecs::formats`, `webcpp::codecs::tokens` and `webcpp::codecs::detail`), with public headers under `<webcpp/codecs.hpp>` and `<webcpp/codecs/...>`, macros prefixed `WEBCPP_CODECS_`, include guards `WEBCPP_CODECS_<PATH>_HPP` and the error category `webcpp.codecs`. Every public header MUST include `<webcpp/codecs/config.hpp>` first, which includes `<webcpp/config.hpp>` first and defines `WEBCPP_CODECS_NO_EXCEPTIONS` exactly when `WEBCPP_HAS_EXCEPTIONS` is not defined or a developer defines it. `build.jam` MUST declare the target `/webcpp/codecs//codecs` (the headers, Boost's headers, `/webcpp/config//config` and `/webcpp/secure//secure`) and the target `/webcpp/codecs//percent` (`codecs` and `/webcpp//boost_url`). No function of the library SHALL throw, with exceptions on or off.
 
 #### Scenario: A program that encodes hex builds no compiled library
 - **WHEN** a Jamfile reads `exe app : app.cpp /webcpp/codecs//codecs ;` and `app.cpp` includes `<webcpp/codecs/hex.hpp>` and encodes and decodes a digest
@@ -12,7 +12,7 @@ The library SHALL be header-only C++20 in namespace `webcpp::codecs` (with `webc
 - **THEN** it builds and links Boost.URL as webcpp::lexical does, on every target
 
 ### Requirement: Core: the core header depends on nothing and registers no format
-`<webcpp/codecs.hpp>` SHALL declare the contract (`codec`, `value_codec`, `is_secret`, `fixed_byte_storage`, the concepts, the sizes, the buffer, token and typed forms, the tokens, `text`, `bytes`, the secret result types, `error`, `over`) and include no format header, no other webcpp library's header but config's (`<webcpp/config.hpp>` and config's timing guard), and no compiled library's header. A format SHALL be reachable only through its own header, so that a program that names `codecs::formats::hex` without including `<webcpp/codecs/hex.hpp>` does not compile because the name is undeclared. This is the library's recorded departure from chapter 3's convenience header, by the owner's decision.
+`<webcpp/codecs.hpp>` SHALL declare the contract (`codec`, `value_codec`, `is_secret`, `fixed_byte_storage`, the concepts, the sizes, the buffer, token and typed forms, the tokens, `text`, `bytes`, the secret result types, `error`, `over`) and include no format header, no other webcpp library's header but config's and webcpp::secure's, and no compiled library's header. A format SHALL be reachable only through its own header, so that a program that names `codecs::formats::hex` without including `<webcpp/codecs/hex.hpp>` does not compile because the name is undeclared. This is the library's recorded departure from chapter 3's convenience header, by the owner's decision.
 
 #### Scenario: A forgotten format header
 - **WHEN** a translation unit includes only `<webcpp/codecs.hpp>` and calls `codecs::encode(codecs::formats::base64, bytes)`
@@ -90,11 +90,15 @@ With no token, `encode` SHALL return `codecs::text<M>` (or `codecs::bytes<M>` fo
 - **THEN** the first gives the 32 bytes and the second `invalid_length`
 
 ### Requirement: Secrecy: the trait, the format and the types
-`codecs::is_secret<T>` SHALL be false unless a library specializes it, and `is_secret_v<T>` read it through `std::remove_cvref_t`. An operation MUST be secret when the value's `is_secret_v` is true, the value codec's `secret` is true, the token's `secret` is true, or the requested type of a typed decode is secret. A secret operation MUST return `secret_text<N>` or `secret_bytes<N>` (in place, move-only, wiped on destruction and on move, copied only by `clone()`) when the size is bounded at compile time and `secret_string` or `secret_byte_vector` (on the heap, move-only, wiped before the memory is freed) otherwise, and MUST wipe every buffer of the library's that held its bytes.
+`codecs::is_secret<T>` SHALL be false unless a library specializes it, and `is_secret_v<T>` read it through `std::remove_cvref_t`. An operation MUST be secret when the value's `is_secret_v` is true, the value codec's `secret` is true, the token's `secret` is true, or the requested type of a typed decode is secret. A secret operation MUST return `secret_text<N>` or `secret_bytes<N>` (in place, move-only, wiped on destruction and on move, copied only by `clone()`) when the size is bounded at compile time and `secret_string` or `secret_byte_vector` (on the heap, move-only, wiped before the memory is freed) otherwise, and MUST wipe every buffer of the library's that held its bytes, every wipe by `secure::erase_secret`. The core MUST specialize `is_secret` and `fixed_byte_storage` for `secure::secret<N>`.
 
 #### Scenario: A secret type encodes to a wiped text
 - **WHEN** a test specializes `is_secret` for a 32-byte type of its own and encodes it in hex with no token
 - **THEN** the result is `secret_text<64>`, and after its destruction its storage reads zero through the test seam
+
+#### Scenario: secure's secret is secret
+- **WHEN** a program encodes a `secure::secret<32>` in hex with no token, and decodes 64 hex digits with `codecs::decode<secure::secret<32>>(codecs::formats::hex, text)`
+- **THEN** the first result is `secret_text<64>`, the second a `secure::secret<32>`, both operations are secret and neither uses the heap
 
 #### Scenario: Decode follows the requested type
 - **WHEN** a program decodes 64 hex digits with `codecs::decode<codecs::secret_bytes<32>>(codecs::formats::hex, text)`
@@ -169,7 +173,7 @@ With no token, `encode` SHALL return `codecs::text<M>` (or `codecs::bytes<M>` fo
 - **THEN** every text and every byte string equals Boost.URL's own functions' on the same input
 
 ### Requirement: Constant time: hex, base32, base64, bech32 and armor always, base58 when secret
-The encode and decode of `hex`, `base32`, `base32hex`, `base64`, `base64url`, `bech32`, `bech32m` and `armor` SHALL, on every call, and of `base58` when the operation is secret (a secret input or a secret destination), index no table by a data byte and branch on no data byte; decode MUST accumulate its verdict over the whole input and report it once, and a secret `base58` MUST run a number of operations that depends on the input's length alone. Only the input's length, the output's length, the format's options, bech32's human-readable part, the armor's label and the result's success MAY be public. `codec<F>::constant_time` MUST be true for the always constant-time formats and false for the others, and `codec<formats::base58_t>::constant_time_when_secret` MUST be true. On arm64 a secret operation MUST set DIT for its duration and restore the thread's state after it through webcpp::config's timing guard, engaged only when the operation is secret; the library MUST hold no timing guard of its own.
+The encode and decode of `hex`, `base32`, `base32hex`, `base64`, `base64url`, `bech32`, `bech32m` and `armor` SHALL, on every call, and of `base58` when the operation is secret (a secret input or a secret destination), index no table by a data byte and branch on no data byte; decode MUST accumulate its verdict over the whole input and report it once, and a secret `base58` MUST run a number of operations that depends on the input's length alone. Only the input's length, the output's length, the format's options, bech32's human-readable part, the armor's label and the result's success MAY be public. `codec<F>::constant_time` MUST be true for the always constant-time formats and false for the others, and `codec<formats::base58_t>::constant_time_when_secret` MUST be true. On arm64 a secret operation MUST set DIT for its duration and restore the thread's state after it through `secure::timing_guard`, engaged only when the operation is secret. The masks MUST be webcpp::secure's constant-time blocks, and a verdict branched on by design MUST pass through `secure::declassify` first; the library MUST hold no timing guard, wipe or constant-time primitive of its own.
 
 #### Scenario: memcheck sees no secret-dependent access
 - **WHEN** the constant-time lane marks the input undefined and runs encode and decode of each always constant-time format, and base58's secret encode and decode, under memcheck
@@ -179,8 +183,8 @@ The encode and decode of `hex`, `base32`, `base32hex`, `base64`, `base64url`, `b
 - **WHEN** dudect measures hex, base32, base64, bech32 and armor decode, and base58's secret decode of a fixed length, with two classes of input natively
 - **THEN** each case's |t| stays below the threshold, its A/A control too, and the planted leak exceeds it
 
-#### Scenario: A secret operation sets DIT through config
-- **WHEN** a test defines config's seam and encodes a secret type in hex, then encodes public bytes in hex
+#### Scenario: A secret operation sets DIT through secure
+- **WHEN** a test defines secure's seam (`WEBCPP_SECURE_TIMING_ENTERED`) and encodes a secret type in hex, then encodes public bytes in hex
 - **THEN** the seam records one guard entered for the secret call, in codecs' function, and none for the public call
 
 ### Requirement: Allocation: no heap where the size is known
