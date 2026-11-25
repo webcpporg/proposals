@@ -8,8 +8,9 @@ owner's gates come first: the repository `webcpporg/codecs` and the submodule `l
 codecs uses its guard, erase, secret and constant-time blocks (owner decision 14). The owner's
 decisions of 2026-11-25 (15 to 23: the conversion contract, streams, allocators) are folded into
 the core's tasks 2.4 to 2.13 and the formats' tasks below; the one-shot API is built first and is
-unchanged by them. What happens when an allocator fails waits for the owner (design O7); the
-allocating forms' tasks leave that behaviour to his answer.
+unchanged by them. When an allocator fails (owner decision 24, closing O7), its exception
+propagates unchanged in a build with exceptions, the allocating functions are not `noexcept`, and
+tokens stay untouched and secrets wiped on the way out; tasks 2.4 to 2.7 and 2.11 test it.
 
 ## 1. The library's skeleton
 
@@ -25,7 +26,7 @@ allocating forms' tasks leave that behaviour to his answer.
 - [ ] 2.4 The token contract and `codecs::tokens`, with `append_to` and `assign_to` over any `std::basic_string` and `std::vector<std::uint8_t>` allocator, and `return_string` and `secret` callable with an allocator; Boost.URL's three tokens in a test that names `/webcpp//boost_url`; `std::pmr::string` tokens over a recording arena (D8, D22)
 - [ ] 2.5 Secrecy: `is_secret` and `fixed_byte_storage` with their specializations for `secure::secret<N>`, `secret_text<N>`, `secret_bytes<N>`, `basic_secret_string<Allocator>` and `basic_secret_byte_vector<Allocator>` with their `std::allocator` and `codecs::pmr` aliases (wiped before `deallocate`, the old buffer on growth included, proven by a wipe-checking counting allocator), the typed decode with a trailing allocator, every wipe by `secure::erase_secret`, the wipe tests' seam, and `secure::timing_guard` engaged for secret operations, with its seam test (D10, D12)
 - [ ] 2.6 `over<Outer, Inner, Allocator>` with its deduction guides (with and without an allocator), the in-place and heap intermediates, the secret chain (D11, D22)
-- [ ] 2.7 The allocation test over the core with the test's own format; the allocator tests (an arena resource receives every allocation of every allocating form, propagation by `std::allocator_traits`, the approved spellings unchanged) (D15, D22)
+- [ ] 2.7 The allocation test over the core with the test's own format; the allocator tests (an arena resource receives every allocation of every allocating form, propagation by `std::allocator_traits`, the approved spellings unchanged; an allocator throwing on its Nth allocation leaves tokens untouched and every secret buffer wiped, the `noexcept` of every non-allocating function checked by `static_assert`, and the `_no_exceptions` twins compiling every allocating form) (D15, D22, owner decision 24)
 - [ ] 2.8 The transformer contract: `one_shot_transformer`, `stream_transformer`, `detail::transformer_types`, `is_constant_time_v`, `flow`, `step`, `capacity<N>`, `secret_operation`; the protocol's states over a stream transformer of the test's own (D17, D18)
 - [ ] 2.9 The toy non-byte transformers (`packet`, `frame`, `image`: a stateful packet-to-frame stream holding one frame back, frame-to-bytes and frame-to-image one-shots), their concept checks, and the compile-fail test of a wrong `pipe` (D15, D17)
 - [ ] 2.10 `pipe` and `drain`, in place, their refusals' messages (incompatible types, a one-shot argument), secrecy and wiping (D19, D21)

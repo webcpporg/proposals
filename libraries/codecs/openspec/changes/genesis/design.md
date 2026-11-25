@@ -193,6 +193,18 @@ characters, constant time or secrecy; a category tag (encoder, decoder) on a tra
     library follows the same pattern (pools for frames and packets). (The coordinator relayed it as
     the owner's ninth decision of 2026-11-25; it is numbered 23 here, after decisions 15 to 22.)
     This extends decisions 2 and 4 and D8 to D11, D13 and D19 (D22).
+24. **Exceptions follow chapter 6 as written** (settles O7). Every library compiles and works in a
+    build without exceptions, but a library is not barred from throwing when exceptions are
+    available; D1's "no function of the library throws" was stricter than the owner meant and is
+    replaced. For codecs: data and configuration errors stay values (`result` with
+    `codecs::error`) in both builds, as the API's choice. With exceptions, an allocator's exception
+    (`std::bad_alloc`, or whatever the user's allocator throws) propagates out of codecs
+    unchanged, as the standard library's containers' do; the functions that may allocate are
+    therefore not `noexcept`, and every other function stays `noexcept`. The strong guarantee
+    where it is cheap: a token is untouched by a failed operation (D8), and a secret buffer is
+    wiped on the way out, so that the exception leaks no secret. Without exceptions, an allocator
+    failure follows the build's handler (`boost::throw_exception`'s, or the allocator's own), as
+    the standard containers' does; codecs adds no handling. No throwing convenience API is added.
 
 ## Decisions
 
@@ -202,7 +214,12 @@ Namespace `webcpp::codecs`, with `codecs::formats`, `codecs::tokens` and `codecs
 macros `WEBCPP_CODECS_*`; include guards `WEBCPP_CODECS_<PATH>_HPP`; the error category
 `webcpp.codecs`; `<webcpp/codecs/config.hpp>`, included first by every public header, which
 includes `<webcpp/config.hpp>` first and defines `WEBCPP_CODECS_NO_EXCEPTIONS` by chapter 6's
-rule. No function of the library throws.
+rule. Errors of the data and of the configuration are values (`result` with `codecs::error`)
+in every build; codecs throws nothing of its own. With exceptions available, an allocator's
+exception propagates out of the functions that allocate (D22), which are not `noexcept`; every
+other function is `noexcept`. The library compiles and works without exceptions, chapter 6's rule
+as written (owner decision 24, which replaces this paragraph's earlier "no function of the
+library throws").
 
 ```
 include/webcpp/codecs.hpp            the core: the contract, the tokens, the results, the errors, over,
@@ -359,7 +376,8 @@ The token contract is Boost.URL's, so that `boost::urls::string_token::return_st
   (`char`, `unsigned char`, `std::uint8_t` or `std::byte`), so a Boost.URL token also receives
   decoded bytes as a `std::string`;
 - the core calls `prepare` at most once, with the exact size, then `result` once, as Boost.URL
-  does. Every check of the input is done before `prepare`: a failure leaves the token untouched,
+  does. Every check of the input is done before `prepare`: a failure leaves the token untouched
+  (an allocator's exception thrown by a returning token's `prepare` too, owner decision 24),
   and nothing fails after `prepare`. The token forms return `result<typename T::result_type>`;
 - a token may declare `static constexpr std::size_t capacity`, which the core compares with the
   exact size before `prepare`, refusing with `output_too_small`, and `static constexpr bool
@@ -602,6 +620,11 @@ The streaming decisions add no error value (owner decision 16): a stream's flow 
 one-shot form reports for the same whole input, B23 included; a stream receive never reports
 `output_too_small`, since it writes what fits. A transformer of another library (a media
 backend's) returns its own category's codes, as a value codec may (D4).
+
+Allocation failure is not a `codecs::error` (owner decision 24): with exceptions, the allocator's
+exception propagates unchanged out of the functions that allocate (D22); without them, the build's
+handler decides, as for the standard containers. A data or configuration error is never an
+exception, in either build.
 
 ### D15. Tests
 
@@ -1074,6 +1097,23 @@ the approved spelling `tokens::return_string` stays a value; builder's call B40.
   intermediate erase every byte with `secure::erase_secret` before `deallocate`, including the old
   buffer when they grow and when an arena would never reuse it, so that no allocator, a
   monotonic arena included, is handed a buffer holding a secret.
+- **When an allocator fails** (owner decision 24, closing O7). With exceptions, its exception
+  propagates out of codecs unchanged. The functions that may allocate are not `noexcept`: the
+  token and typed forms whose result is a heap type, `basic_secret_string` and
+  `basic_secret_byte_vector`'s growing members and copies by `clone()`, `buffered` and `each` with
+  an allocator (`send`, `receive`, `flush`, and their construction), `over`'s encode and decode
+  with a heap intermediate, base58's decode into a token, and the returning tokens' `prepare`.
+  Every other function, the buffer forms, the native streams, `pipe`, `drain`, and `each` and
+  `buffered` in place included, stays `noexcept`. The guarantees: a token is untouched by a failed
+  operation (D8); a heap secret type's growth keeps the old buffer whole until the new one exists,
+  so a failed growth leaves the value as it was; a `send` to `buffered` or `each` that throws
+  accepts nothing and leaves the stream as it was; a `flush` or `receive` that throws leaves the
+  stream valid and resettable; and every secret buffer the failed operation held (a temporary, an
+  intermediate, the new buffer of a growth) is wiped by `secure::erase_secret` on the way out,
+  through a scope guard, so the exception leaks no secret. Without exceptions, the failure follows
+  the build's handler (`boost::throw_exception`'s, or the allocator's own), as the standard
+  containers' does; codecs adds no handling, adds no throwing convenience API, and puts nothing
+  behind `WEBCPP_CODECS_NO_EXCEPTIONS` for it.
 - **No allocator given, nothing changes.** Every default is `std::allocator`, and every approved
   spelling compiles and means what it meant.
 - **Why** (recorded from the owner): webcpp's libraries (trystero, idna, lexical, pratt) use
@@ -1215,11 +1255,9 @@ The owner answered O1 to O4 on 2026-11-24 (owner decisions 10 to 13), and O5 the
   webcpp::core, is deferred to a later session; until then codecs, like secure, keeps its own
   constant-time marks and seam recorder in its `test/support/`, to move when webcpp::core lands.
 
-One stays open:
+- **O7 (answered by the owner, 2026-11-25, owner decision 24):** what happens when an allocator
+  fails. With exceptions its exception propagates out of codecs unchanged, the functions that
+  allocate are not `noexcept`, a token is untouched and every secret buffer is wiped on the way
+  out; without exceptions the build's handler decides. D1, D8, D14 and D22 say so.
 
-- **O7 (owner, pending):** what happens when an allocator fails (throws, or returns no memory) in
-  the places that allocate (D22): the heap results and tokens, the heap secret types, `buffered`,
-  `each`'s allocator form, `over`'s heap intermediate and base58's token decode. The library throws
-  nothing of its own (D1); whether an allocator's exception propagates, is caught and mapped to an
-  error, or both by build mode, and what state a stream is left in, is the owner's to decide. The
-  design does not settle it.
+No question stays open.

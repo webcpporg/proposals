@@ -1,7 +1,7 @@
 ## ADDED Requirements
 
 ### Requirement: Library: header-only targets, names and headers
-The library SHALL be header-only C++20 in namespace `webcpp::codecs` (with `webcpp::codecs::formats`, `webcpp::codecs::tokens` and `webcpp::codecs::detail`), with public headers under `<webcpp/codecs.hpp>` and `<webcpp/codecs/...>`, macros prefixed `WEBCPP_CODECS_`, include guards `WEBCPP_CODECS_<PATH>_HPP` and the error category `webcpp.codecs`. Every public header MUST include `<webcpp/codecs/config.hpp>` first, which includes `<webcpp/config.hpp>` first and defines `WEBCPP_CODECS_NO_EXCEPTIONS` exactly when `WEBCPP_HAS_EXCEPTIONS` is not defined or a developer defines it. `build.jam` MUST declare the target `/webcpp/codecs//codecs` (the headers, Boost's headers, `/webcpp/config//config` and `/webcpp/secure//secure`) and the target `/webcpp/codecs//percent` (`codecs` and `/webcpp//boost_url`). No function of the library SHALL throw, with exceptions on or off.
+The library SHALL be header-only C++20 in namespace `webcpp::codecs` (with `webcpp::codecs::formats`, `webcpp::codecs::tokens` and `webcpp::codecs::detail`), with public headers under `<webcpp/codecs.hpp>` and `<webcpp/codecs/...>`, macros prefixed `WEBCPP_CODECS_`, include guards `WEBCPP_CODECS_<PATH>_HPP` and the error category `webcpp.codecs`. Every public header MUST include `<webcpp/codecs/config.hpp>` first, which includes `<webcpp/config.hpp>` first and defines `WEBCPP_CODECS_NO_EXCEPTIONS` exactly when `WEBCPP_HAS_EXCEPTIONS` is not defined or a developer defines it. `build.jam` MUST declare the target `/webcpp/codecs//codecs` (the headers, Boost's headers, `/webcpp/config//config` and `/webcpp/secure//secure`) and the target `/webcpp/codecs//percent` (`codecs` and `/webcpp//boost_url`). Errors of the data and of the configuration SHALL be values (`result` with `codecs::error`) in every build, and the library SHALL throw nothing of its own; with exceptions available, an allocator's exception MUST propagate unchanged out of the functions that allocate, which MUST NOT be `noexcept`, and every other function MUST be `noexcept`; the library MUST compile and work without exceptions, an allocator's failure then following the build's handler with no handling added by codecs.
 
 #### Scenario: A program that encodes hex builds no compiled library
 - **WHEN** a Jamfile reads `exe app : app.cpp /webcpp/codecs//codecs ;` and `app.cpp` includes `<webcpp/codecs/hex.hpp>` and encodes and decodes a digest
@@ -324,6 +324,14 @@ The library SHALL be allocator-aware in the standard library's style: the heap r
 #### Scenario: A secret type's buffers are wiped before deallocate, also on growth
 - **WHEN** a counting allocator that checks every byte reads zero at `deallocate` backs a `basic_secret_byte_vector` decoded from 64 hex digits, then appended to past its capacity twice, then destroyed; and the same with a `basic_secret_string`
 - **THEN** the allocator counts three deallocations for each, every buffer reads zero when it is returned, and none is returned unwiped
+
+#### Scenario: An allocator that throws leaks nothing
+- **WHEN** in a build with exceptions, an allocator that throws on its Nth allocation, for every N up to the number of allocations of the operation, backs `tokens::return_string(allocator)` and `tokens::append_to` of a string holding "kept", `tokens::secret(allocator)`, a `basic_secret_byte_vector` growing past its capacity, `buffered` and `each` with the allocator, `over`'s heap intermediate and base58's decode into a token, each on a secret operation where the form allows one
+- **THEN** the allocator's own exception reaches the caller unchanged; the token's string still reads "kept" and a grown secret vector its old bytes; every secret buffer the operation had allocated reads zero when it is deallocated; and the stream, after `reset`, converts a valid input
+
+#### Scenario: Without exceptions every allocating form compiles
+- **WHEN** the `_no_exceptions` twins build the allocator tests' allocating forms (the heap results and tokens, the heap secret types, `buffered` and `each` with an allocator, `over`'s heap intermediate, base58's token decode) and run them with an allocator that succeeds
+- **THEN** they compile with no exception handling of codecs' own, run as in the exceptions build, and every function outside the allocating forms is `noexcept`
 
 #### Scenario: The approved spelling is unchanged
 - **WHEN** a program written against the approved API (no allocator anywhere) is compiled
