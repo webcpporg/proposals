@@ -8,7 +8,8 @@ owner's gates come first: the repository `webcpporg/codecs` and the submodule `l
 codecs uses its guard, erase, secret and constant-time blocks (owner decision 14). The owner's
 decisions of 2026-11-25 (15 to 23: the conversion contract, streams, allocators) are folded into
 the core's tasks 2.4 to 2.13 and the formats' tasks below; the one-shot API is built first and is
-unchanged by them.
+unchanged by them. What happens when an allocator fails waits for the owner (design O7); the
+allocating forms' tasks leave that behaviour to his answer.
 
 ## 1. The library's skeleton
 
@@ -28,24 +29,24 @@ unchanged by them.
 - [ ] 2.8 The transformer contract: `one_shot_transformer`, `stream_transformer`, `detail::transformer_types`, `is_constant_time_v`, `flow`, `step`, `capacity<N>`, `secret_operation`; the protocol's states over a stream transformer of the test's own (D17, D18)
 - [ ] 2.9 The toy non-byte transformers (`packet`, `frame`, `image`: a stateful packet-to-frame stream holding one frame back, frame-to-bytes and frame-to-image one-shots), their concept checks, and the compile-fail test of a wrong `pipe` (D15, D17)
 - [ ] 2.10 `pipe` and `drain`, in place, their refusals' messages (incompatible types, a one-shot argument), secrecy and wiping (D19, D21)
-- [ ] 2.11 `each` (per item; in place and with an allocator; `completed_items()`; item errors) and `buffered` (accumulating; in place and with an allocator; `input_too_long`), over the toy frames and over the test's own format (D19, D22)
-- [ ] 2.12 `stream_codec`, `stream_options`, `encoder(format)` and `decoder(format)` as one-shot transformers always and stream transformers over `stream_codec`; `encoder(over{...})`; the refusals for value codecs and for `capacity<N>` on a format that does not hold; a streaming format of the test's own equal to its one-shot form for every chunking (D20)
-- [ ] 2.13 The streams' allocation and wiping tests over the core: no allocation after construction, pending state, intermediates and buffers wiped on `reset`, destruction and move, the guard entered once a call (D21)
+- [ ] 2.11 `each` (per item; in place, requiring a constant `max_output_size` and `N >= max_output_size(1)` with its `static_assert`, and with an allocator growing as `buffered` does; a short span delivered over several receives; `completed_items()`; item errors) and `buffered` (accumulating; in place and with an allocator; `input_too_long`), over the toy frames and over the test's own format (D19, D22)
+- [ ] 2.12 `stream_codec`, `stream_options`, `encoder(format)` and `decoder(format)` as one-shot transformers always and stream transformers over `stream_codec`; `encoder(over{...})` and `decoder(over{...})` as `format_encoder` and `format_decoder`, streaming through an inner `pipe` when both links stream natively; a call that reports a data error writes nothing; configuration faults checked first, in both forms (B23, B43, B44); the refusals for value codecs and for `capacity<N>` on a format that does not hold; a streaming format of the test's own equal to its one-shot form for every chunking (D20)
+- [ ] 2.13 The streams' allocation and wiping tests over the core: no allocation after construction, pending state, intermediates and buffers wiped on `reset`, destruction and move, every secret link run with DIT set, the guards nesting and their count back to zero after each call (D15, D21)
 
 ## 3. The formats
 
 - [ ] 3.1 `hex.hpp`, constant time, RFC 4648 section 10's base16 vectors; its `stream_codec`, equal to the one-shot form for every chunking (D13, D12, D20)
 - [ ] 3.2 `base64.hpp`, `base64` and `base64url`, constant time, RFC 4648 section 10's vectors and the canonical refusals; their `stream_codec` (D13, D12, D20)
-- [ ] 3.3 `bech32.hpp`, `bech32` and `bech32m`, constant time, `bech32_parts`, BIP-173's and BIP-350's lists; their `stream_codec`, the encoder streaming and the decoder holding until `flush` (default hold and `capacity<N>`, `human_readable_part()`) (D13, D12, D20)
+- [ ] 3.3 `bech32.hpp`, `bech32` and `bech32m`, constant time, `bech32_parts`, BIP-173's and BIP-350's lists; their `stream_codec`, the encoder streaming and the decoder holding raw characters until `flush` (a default hold of 90 characters, `capacity<N>` in characters, `human_readable_part()`)`) (D13, D12, D20)
 - [ ] 3.4 `base32.hpp`, `base32` and `base32hex`, constant time, RFC 4648 section 10's vectors; their `stream_codec` (D13, D12, D20)
 - [ ] 3.5 `base58.hpp`, the three alphabets, the secret constant-time conversion beside Bitcoin Core's, Bitcoin Core's vectors copied with their notice through both; the token decode's scratch from the token's allocator; no `stream_codec`, streamed through `buffered` in the tests (D13, D12, D20, D22)
 - [ ] 3.6 `percent.hpp` over Boost.URL, Boost.URL's functions as the oracle, for the one-shot form and for its `stream_codec` on every chunking (D13, D20)
-- [ ] 3.7 `armor.hpp`, constant time, `armor_parts`, RFC 7468's examples, OpenSSL's PEM as the oracle natively, `over<armor, ...>`; its `stream_codec` and `label()` (D13, D12, D20)
+- [ ] 3.7 `armor.hpp`, constant time over its base64 payload (its structure and label public), `armor_parts`, RFC 7468's examples, OpenSSL's PEM as the oracle natively, `over<armor, ...>`; its `stream_codec` and `label()` (D13, D12, D20)
 - [ ] 3.8 The allocation test over every format, one-shot and stream; the interoperation test of a format registered outside codecs (a base58check of the test's own)
 
 ## 4. The own lanes
 
-- [ ] 4.1 The lane `constant-time` (`WEBCPP_SECURE_CT_VALGRIND`, `WEBCPP_SECURE_CT_MSAN`, the marks from where the owner's decision O5 puts them): memcheck with the secret undefined, MemorySanitizer where crypto runs it, dudect with its A/A control, the planted table-indexed hex that must fail, over hex, base32, base64, bech32, armor and base58's secret operations, one-shot and stream at fixed chunk sizes (D12, D15, D21)
+- [ ] 4.1 The lane `constant-time` (`WEBCPP_SECURE_CT_VALGRIND`, `WEBCPP_SECURE_CT_MSAN`, the marks and the seam recorder in codecs' own `test/support/`, as secure keeps its own, until webcpp::core lands; O5): memcheck with the secret undefined, MemorySanitizer where crypto runs it, dudect with its A/A control, the planted table-indexed hex that must fail, over hex, base32, base64, bech32, armor and base58's secret operations, one-shot and stream at fixed chunk sizes (D12, D15, D21)
 - [ ] 4.2 The lane `fuzz`: one target per decoder and one for `over`, the round-trip and no-heap assertions, the stream form split where the fuzzer chooses equal to the one-shot form, the vectors as corpus, a bounded time (D15)
 
 ## 5. The documentation and the delivery

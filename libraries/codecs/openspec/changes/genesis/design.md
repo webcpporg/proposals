@@ -462,11 +462,13 @@ is unchanged. PEM is
 `over<armor, der>`: the armor writes base64 itself (D13), and crypto's `pem(spki)` becomes
 `over{formats::armor("PUBLIC KEY"), crypto::formats::spki}` in its follow-up (owner decision 13).
 
-`over` stays one-shot (owner decision 17). Its stream counterpart is `pipe` (D19):
-`codecs::encoder(over{outer, inner})`, when both links are codecs that stream natively, is
-`pipe(encoder(inner), encoder(outer))`, and `decoder` is `pipe(decoder(outer), decoder(inner))`;
-an `over` with a value codec's format, or with a link that does not stream natively, has the
-one-shot transformer alone (D20).
+`over` stays one-shot (owner decision 17), and its stream counterpart is `pipe` (D19).
+`codecs::encoder(over{outer, inner})` returns a `format_encoder` like every other format (D20): a
+one-shot transformer always, whose `transform` is `over`'s encode, and also a stream transformer,
+through a `pipe(encoder(inner), encoder(outer))` it holds, when both links are codecs that stream
+natively; `decoder` likewise, through `pipe(decoder(outer), decoder(inner))`. An `over` with a
+value codec's format has no transformer (D20), and one with a link that does not stream natively
+has the one-shot transformer alone (coordinator ruling, B43).
 
 ### D12. Constant time
 
@@ -477,7 +479,11 @@ Each of the first computes its alphabet by arithmetic on masks, never by indexin
 byte, and never branches on a data byte; decoding accumulates an error mask over the whole input
 and reports it once at the end, so the position of a bad character is not revealed (only its
 kind). What is public: the input's length, the format's options, bech32's human-readable part, the
-armor's label and line structure (a function of the length alone) and the result's success. bech32's checksum (BIP-173's `polymod`) replaces its conditional XOR by a
+armor's structure and the result's success. The armor's structure is public (coordinator ruling,
+B45): its line endings (a line feed, or a carriage return and a line feed), the optional final
+line ending, the boundary lines and their positions, and the label, which RFC 7468 makes a public
+type marker; the armor's decoder may branch on that structure, and only the symbols of its base64
+payload are decoded in constant time. bech32's checksum (BIP-173's `polymod`) replaces its conditional XOR by a
 mask. libsodium's `sodium_bin2hex`, `sodium_hex2bin`, `sodium_bin2base64` and `sodium_base642bin`
 are the reference for the arithmetic.
 
@@ -587,7 +593,7 @@ public, as the input's length is.
 `invalid_character = 1`, `invalid_length = 2`, `invalid_padding = 3`, `checksum_mismatch = 4`,
 `invalid_prefix = 5`, `mixed_case = 6`, `output_too_small = 7`, `input_too_long = 8`
 (builder's call B21: the eighth, the owner's "..."). An input with several faults reports the
-one with the lowest value (B23). Its category is named `webcpp.codecs`, has a
+one with the lowest value (B23), a fault of the format's configuration winning over them all. Its category is named `webcpp.codecs`, has a
 fixed identity and no mutable state, and every value has a message. The buffer forms refuse an
 output shorter than the exact size with `output_too_small` and write nothing on any error.
 
@@ -625,7 +631,14 @@ backend's) returns its own category's codes, as a value codec may (D4).
   `flush` and nothing after a bad checksum; the protocol's states (a send refused while output is
   pending, a send and a flush after `finished`, every call after an error, `reset` from each
   state); `pipe` (hex over base64 as a stream equals `over` one-shot), `drain` with each kind of
-  sink, `buffered` in place and on the heap, `encoder(over{...})`.
+  sink, `each` and `buffered` in place and with an allocator, `encoder(over{...})`; a call that
+  reports a data error writes nothing in that call (B44); a configuration fault wins over data
+  faults in both forms (B23).
+- **The guard in a secret pipe:** with secure's seam defined, a `pipe` of two secret streams (and
+  `each` and `buffered` over secret parts) runs every secret link's operations with DIT set, the
+  guards nesting as secure's do (an inner guard finds DIT set and leaves it); the test asserts
+  that, and that the count of engaged guards returns to zero after each call, rather than a count
+  of one guard a call.
 - **A non-byte transformer:** the test's own `packet` and `frame` structs (no byte, no character),
   a stream transformer that turns each packet into zero, one or two frames and holds one frame
   back (a B-frame's reordering), a one-shot transformer from a frame to bytes and one from a frame
@@ -653,8 +666,8 @@ backend's) returns its own category's codes, as a value codec may (D4).
   MemorySanitizer
   where crypto runs it, dudect natively with its A/A control, and a planted leak (a table-indexed
   hex) that must fail, as webcpp::crypto's lane. The lane marks secrets and reads the checkers'
-  shadow with the test support secure's genesis writes for itself; whether codecs includes it from
-  secure, keeps a copy or includes a shared place waits for the owner's decision (O5).
+  shadow with test support of its own, in codecs' `test/support/` (the marks and the seam
+  recorder), as secure keeps its own, to move when webcpp::core lands (O5, answered).
 - **Fuzzing:** the own lane `fuzz`, one target per decoder (hex, base32, base32hex, base58, base64,
   base64url, bech32, bech32m, percent, armor) and one over `over`, each asserting no crash, no heap in the
   buffer form, and that what decodes encodes back to the same text (case folded where decode
@@ -791,11 +804,17 @@ again" and "send more" are the normal course of a stream. The protocol, FFmpeg's
 - **Errors.** A fault of the data is reported once, after `flush`, by the first call that has
   processed the whole input: `flush` itself when nothing was still borrowed, otherwise the
   `receive` that reaches the end. It is the error the one-shot form reports for the same whole
-  input (D14, B23). A fault of the format's configuration alone, which depends on nothing secret
-  (an armor with no label, a bech32 human-readable part outside BIP-173's rules), is reported by
-  the first call. After an error every call returns it until `reset`, and nothing more is
-  delivered. Output delivered before an error is the caller's to discard, and to wipe in a secret
-  operation; bech32's decoder delivers nothing before its verdict (D20). `each` (D19), whose
+  input (D14, B23). A call that reports a data error writes nothing in that call (coordinator
+  ruling, B44): the first call that processes the end of the input (`flush`, or the `receive` that
+  follows it while input is still borrowed) runs the verdict over everything still borrowed before
+  it writes, so the tail's output is held back until the verdict passes; the carries it holds
+  meanwhile are wiped when the operation is secret. A fault of the format's configuration (a bad
+  human-readable part, a bad label, a bad option), which depends on nothing secret, is checked
+  before any data, by the first call, and wins over every data error, in the stream form as in
+  the one-shot form (coordinator ruling, B23). After an error every call returns it until `reset`,
+  and nothing more is delivered. Output delivered by earlier calls is the caller's to discard, and
+  to wipe in a secret operation; bech32's decoder holds everything, so it delivers nothing before
+  its verdict (D20). `each` (D19), whose
   items are independent, reports an item's error with that item instead, by the `receive` that
   transforms it.
 - **`reset()`** returns the transformer to `needs_input` with nothing borrowed, nothing pending and
@@ -890,11 +909,17 @@ as bytes (D11). The rule is `detail::compatible_elements<From, To>`.
   last item is received. A `receive` never writes from two items, and `completed_items()` counts the
   items fully delivered, so a caller whose output is bytes (a WebP file a frame) sees each
   boundary; an output of one object an item (an image type) sees it as one element. An item's
-  error is reported by the `receive` that transforms it (D18). The storage for one item's output
-  is in place, `each(transformer, capacity<N>)` (`each<T, capacity_t<N>>`), or from an allocator,
-  `each(transformer, allocator)` (`each<T, Allocator = std::allocator<typename T::output_type>>`,
-  allocating only when an item's output outgrows the storage, owner decision 23); it is needed
-  only when the caller's span is short, and with an in-place capacity `each` allocates nothing.
+  error is reported by the `receive` that transforms it (D18). A caller's short span is never an
+  error: `each` holds the item's output and delivers it over several receives, returning
+  `output_pending` (coordinator ruling, B46). That storage is in place,
+  `each(transformer, capacity<N>)` (`each<T, capacity_t<N>>`), which requires `T` to declare
+  `max_output_size` as a constant expression and `N >= T::max_output_size(1)`, a `static_assert`
+  naming the fix (declare `max_output_size`, raise `N`, or pass an allocator) otherwise, and then
+  allocates nothing; or from an allocator, `each(transformer, allocator)`
+  (`each<T, Allocator = std::allocator<typename T::output_type>>`, owner decision 23), the only
+  form for a `T` with no constant `max_output_size`, which grows as `buffered`'s output does
+  (by `output_size` or `max_output_size` when stated, otherwise by doubling while `transform`
+  reports `output_too_small`).
   It is secret when `T` is, and wipes its item storage as D21 says.
 
 `each` and `buffered` are the two meanings of "a one-shot transformer as a stream", per item and
@@ -934,14 +959,17 @@ classes over a format's codec. The encoder's `input_type` is `std::uint8_t` and 
 - `codecs::encoder(format, codecs::secret_operation)` makes the transformer secret (D21): a stream
   of byte spans carries no secrecy in its type, so the caller says it, as `tokens::secret` says it
   for a one-shot result (D8). `codecs::decoder(format, codecs::capacity<N>)` sets the hold of a
-  format whose decoder holds (bech32's); for any other format it stops the build. Both arguments
+  format whose decoder holds (bech32's, in characters, B47); for any other format it stops the
+  build. Both arguments
   may be given, in either order.
 - base58 has no `stream_codec`: `codecs::encoder(formats::base58)` is one-shot, and
   `codecs::buffered(codecs::encoder(formats::base58))` streams it (owner decision 19). Passing the
   one-shot transformer to `pipe` or `drain` stops the build with the message naming `buffered`.
 - A value codec's format has no transformer: typed values are whole. `encoder` of one stops the
   build with a message that says so.
-- `encoder(over{outer, inner})` is a pipe of the links' encoders when both stream natively (D11).
+- `encoder(over{outer, inner})` and `decoder(over{outer, inner})` are `format_encoder` and
+  `format_decoder` of the `over` format, one-shot always and streaming through an inner `pipe` of
+  the links when both stream natively (D11, B43).
 
 Each native stream converts as its one-shot form does, with the minimal pending state below and
 nothing else (the caller's input is borrowed, D18):
@@ -953,7 +981,7 @@ nothing else (the caller's input is borrowed, D18):
 | base64, base64url | up to 2 bytes of a group, up to 4 characters not yet received | up to 3 characters of a group, the padding seen, the error mask |
 | percent | up to 2 characters of an escape not yet received | up to 2 characters of an escape, the lowest error seen |
 | armor | its place in the boundary lines (from the format's label), the column, base64's encoder state | its place in a line and a boundary, the label compared so far, the column, base64's decoder state, the error mask |
-| bech32, bech32m | its place in the human-readable part and separator, up to 4 bits of a group, the checksum's state, the 6 checksum characters at `flush` | the hold, the checksum's state, the case seen, the error mask |
+| bech32, bech32m | its place in the human-readable part and separator, up to 4 bits of a group, the checksum's state, the 6 checksum characters at `flush` | the hold of raw characters, the case seen, the error mask |
 
 - **percent** has no streaming function in Boost.URL; its stream form applies the same `CharSet`
   and `encoding_opts` character by character, and its tests take Boost.URL's one-shot functions as
@@ -962,28 +990,30 @@ nothing else (the caller's input is borrowed, D18):
   the last line with the END boundary at `flush`. Its decoder with no label in the format accepts
   any, and gives it by `label()` after a successful `flush`, as `armor_parts` does.
 - **bech32**'s encoder writes the human-readable part and the data as it goes and the checksum at
-  `flush`. Its decoder holds the decoded bytes in place until `flush` has verified the checksum,
-  so that nothing is delivered from a text that fails (owner decision 19). The hold's default
-  capacity serves BIP-173's 90 characters, the format's default `maximum_length`: 51 bytes, the
-  data of the longest text (82 data characters after a one-character human-readable part, the
-  separator and the checksum). `decoder(format, codecs::capacity<N>)` holds a text of `N`
-  characters, for Lightning's invoices and NIP-19's longer forms; a text past the smaller of the
-  format's `maximum_length` and the hold is `input_too_long`, reported at `flush` with the other
-  faults (B23). With no human-readable part in the format the decoder accepts any and gives it by
+  `flush`. Its decoder holds the raw characters in place until `flush` and delivers nothing before
+  the checksum is verified (owner decision 19): the separator is the last `1` of the text and the
+  checksum covers the human-readable part, so neither is known before the end. At `flush` it finds
+  the separator, checks the human-readable part, the characters and the checksum, then regroups
+  the data into bytes and delivers them. So for bech32 `capacity<N>` counts characters, the one
+  place where a capacity is not in elements of the output (coordinator ruling, B47). The default
+  hold is 90 characters, the format's default `maximum_length`; `decoder(format,
+  codecs::capacity<N>)` holds `N`, for Lightning's invoices and NIP-19's longer forms. A text past
+  the smaller of the format's `maximum_length` and the hold is `input_too_long`, reported at
+  `flush` with the other faults (B23). With no human-readable part in the format the decoder accepts any and gives it by
   `human_readable_part()` after a successful `flush`.
 
 ### D21. Streams: memory, secrecy and constant time
 
-- **No heap** (owner decision 20): every native stream transformer, `pipe`, `drain` and
-  `buffered` with a capacity allocate nothing in any call; their state is in place and the
-  conversion reads the caller's input and writes the caller's output; `each` with a capacity
-  allocates nothing either. The counting `operator new`
+- **No heap** (owner decision 20): every native stream transformer, `pipe`, `drain`, and `each`
+  and `buffered` with a capacity allocate nothing in any call; their state is in place and the
+  conversion reads the caller's input and writes the caller's output. The counting `operator new`
   checks it (D15).
 - **No virtual call and no `std::function`** (owner decision 22): `pipe` and `buffered` hold their
   parts by value and `drain` calls its sink as a template parameter; nothing is type-erased.
 - **Secrecy.** A transformer is secret when it was built with `secret_operation`, or when a part of
   it is (`pipe`, `each`, `buffered`). A secret transformer is move-only, as the secret results are (D10);
-  each of its calls holds an engaged `secure::timing_guard`; and its pending state (the carries,
+  each of its calls holds an engaged `secure::timing_guard`, which nests with its parts' guards
+  (a `pipe`'s call holds its own and its secret links hold theirs, as secure's guards nest); and its pending state (the carries,
   the error mask, bech32's hold, `pipe`'s intermediate, `buffered`'s storage) is wiped by
   `secure::erase_secret` on `reset`, on destruction, and in the moved-from object on a move.
   `drain`'s buffer is wiped before `drain` returns.
@@ -1077,8 +1107,11 @@ to the owner.
 - **B20:** percent's errors map to `invalid_character` and `invalid_length`.
 - **B21:** the eighth error value is `input_too_long`.
 - **B22:** no measurement in the genesis.
-- **B23:** when an input has several faults, the error reported is the one with the lowest value
-  of `codecs::error`, so that the verdict does not depend on where the faults are (D12, D14).
+- **B23:** when an input has several faults of its data, the error reported is the one with the
+  lowest value of `codecs::error`, so that the verdict does not depend on where the faults are
+  (D12, D14). A fault of the format's configuration (a bad human-readable part, a bad label, a bad
+  option) is checked before any data, in the one-shot and the stream forms, and wins over every
+  data error; the lowest-value rule orders data errors only (coordinator ruling, 2026-11-25).
 - **B24:** base58 states `constant_time_when_secret` beside `constant_time` (D12).
 - **B25:** the armor holds a label of up to 64 characters in place (D13).
 - **B26:** the armor writes line feeds and reads line feeds or carriage return and line feed (D13).
@@ -1119,6 +1152,18 @@ Added with the owner's decisions of 2026-11-25:
   deduced from `over{outer, inner, allocator}` (D11, D22).
 - **B42:** two adapters, `each` (per item) and `buffered` (accumulating), rather than one with a
   policy (D19).
+- **B43:** `encoder(over{...})` and `decoder(over{...})` are a format's transformer like any other,
+  streaming through an inner `pipe` (D11, D20; coordinator ruling, 2026-11-25).
+- **B44:** a call that reports a data error writes nothing in that call; the verdict runs over the
+  remaining borrowed input before the tail is written (D18; coordinator ruling, 2026-11-25).
+- **B45:** the armor's structure and label are public; only its base64 payload is decoded in
+  constant time (D12; coordinator ruling, 2026-11-25).
+- **B46:** `each` in place requires a constant `max_output_size` and `N >= max_output_size(1)`;
+  otherwise only the allocator form exists; a short span is never an error (D19; coordinator
+  ruling, 2026-11-25).
+- **B47:** bech32's stream decoder holds raw characters, its `capacity<N>` counts characters, and
+  its default hold is 90, the format's default `maximum_length` (D20; coordinator ruling,
+  2026-11-25).
 
 ## Risks / Trade-offs
 
@@ -1163,10 +1208,18 @@ base58check, crypto's formats over `value_codec`, trystero's and document's enco
 
 ## Open Questions
 
-The owner answered O1 to O4 on 2026-11-24 (owner decisions 10 to 13). One stays open:
+The owner answered O1 to O4 on 2026-11-24 (owner decisions 10 to 13), and O5 the same day:
 
-- **O5 (owner, pending):** where the constant-time lane's marks and the guard's seam recorder that
-  codecs' tests use live. secure's genesis writes its own in secure's `test/support/` and leaves the
-  shared place open (secure's O1), pending the owner's decision on the superproject's
-  `tools/node-test` and its `webcpp::test` namespace (renamed, or a library of its own); codecs'
-  tests follow that decision.
+- **O5 (answered by the owner, 2026-11-24):** where the constant-time lane's marks and the guard's
+  seam recorder that codecs' tests use live. The move of `webcpp::test` to a library of its own,
+  webcpp::core, is deferred to a later session; until then codecs, like secure, keeps its own
+  constant-time marks and seam recorder in its `test/support/`, to move when webcpp::core lands.
+
+One stays open:
+
+- **O7 (owner, pending):** what happens when an allocator fails (throws, or returns no memory) in
+  the places that allocate (D22): the heap results and tokens, the heap secret types, `buffered`,
+  `each`'s allocator form, `over`'s heap intermediate and base58's token decode. The library throws
+  nothing of its own (D1); whether an allocator's exception propagates, is caught and mapped to an
+  error, or both by build mode, and what state a stream is left in, is the owner's to decide. The
+  design does not settle it.
