@@ -5,7 +5,10 @@ end of every task. A plan with code goes in `reference/plan.md` when the proposa
 owner's gates come first: the repository `webcpporg/codecs` and the submodule `libs/codecs`
 (chapter 10's checklist, items 1 and 2); until then the library is a local repository at
 `libs/codecs`. webcpp::secure (`libraries/secure/openspec/changes/genesis/`) is merged first:
-codecs uses its guard, erase, secret and constant-time blocks (owner decision 14).
+codecs uses its guard, erase, secret and constant-time blocks (owner decision 14). The owner's
+decisions of 2026-11-25 (15 to 23: the conversion contract, streams, allocators) are folded into
+the core's tasks 2.4 to 2.13 and the formats' tasks below; the one-shot API is built first and is
+unchanged by them.
 
 ## 1. The library's skeleton
 
@@ -18,28 +21,34 @@ codecs uses its guard, erase, secret and constant-time blocks (owner decision 14
 - [ ] 2.1 `codec` and `value_codec` declared, the concepts, `static_input_size_v`, the compile-time refusal and its compile-fail tests, over a format of the test's own (D3, D4, D5, D7)
 - [ ] 2.2 `encoded_size`, `max_decoded_size` and the buffer forms (D6)
 - [ ] 2.3 `text<N>` and `bytes<N>`, the default results, the typed decode into the fixed byte types and `fixed_byte_storage` (D9)
-- [ ] 2.4 The token contract and `codecs::tokens`; Boost.URL's three tokens in a test that names `/webcpp//boost_url` (D8)
-- [ ] 2.5 Secrecy: `is_secret` and `fixed_byte_storage` with their specializations for `secure::secret<N>`, `secret_text<N>`, `secret_bytes<N>`, `secret_string`, `secret_byte_vector`, every wipe by `secure::erase_secret`, the wipe tests' seam, and `secure::timing_guard` engaged for secret operations, with its seam test (D10, D12)
-- [ ] 2.6 `over<Outer, Inner>` with its deduction guide, the in-place and heap intermediates, the secret chain (D11)
-- [ ] 2.7 The allocation test over the core with the test's own format (D15)
+- [ ] 2.4 The token contract and `codecs::tokens`, with `append_to` and `assign_to` over any `std::basic_string` and `std::vector<std::uint8_t>` allocator, and `return_string` and `secret` callable with an allocator; Boost.URL's three tokens in a test that names `/webcpp//boost_url`; `std::pmr::string` tokens over a recording arena (D8, D22)
+- [ ] 2.5 Secrecy: `is_secret` and `fixed_byte_storage` with their specializations for `secure::secret<N>`, `secret_text<N>`, `secret_bytes<N>`, `basic_secret_string<Allocator>` and `basic_secret_byte_vector<Allocator>` with their `std::allocator` and `codecs::pmr` aliases (wiped before `deallocate`, the old buffer on growth included, proven by a wipe-checking counting allocator), the typed decode with a trailing allocator, every wipe by `secure::erase_secret`, the wipe tests' seam, and `secure::timing_guard` engaged for secret operations, with its seam test (D10, D12)
+- [ ] 2.6 `over<Outer, Inner, Allocator>` with its deduction guides (with and without an allocator), the in-place and heap intermediates, the secret chain (D11, D22)
+- [ ] 2.7 The allocation test over the core with the test's own format; the allocator tests (an arena resource receives every allocation of every allocating form, propagation by `std::allocator_traits`, the approved spellings unchanged) (D15, D22)
+- [ ] 2.8 The transformer contract: `one_shot_transformer`, `stream_transformer`, `detail::transformer_types`, `is_constant_time_v`, `flow`, `step`, `capacity<N>`, `secret_operation`; the protocol's states over a stream transformer of the test's own (D17, D18)
+- [ ] 2.9 The toy non-byte transformers (`packet`, `frame`, `image`: a stateful packet-to-frame stream holding one frame back, frame-to-bytes and frame-to-image one-shots), their concept checks, and the compile-fail test of a wrong `pipe` (D15, D17)
+- [ ] 2.10 `pipe` and `drain`, in place, their refusals' messages (incompatible types, a one-shot argument), secrecy and wiping (D19, D21)
+- [ ] 2.11 `each` (per item; in place and with an allocator; `completed_items()`; item errors) and `buffered` (accumulating; in place and with an allocator; `input_too_long`), over the toy frames and over the test's own format (D19, D22)
+- [ ] 2.12 `stream_codec`, `stream_options`, `encoder(format)` and `decoder(format)` as one-shot transformers always and stream transformers over `stream_codec`; `encoder(over{...})`; the refusals for value codecs and for `capacity<N>` on a format that does not hold; a streaming format of the test's own equal to its one-shot form for every chunking (D20)
+- [ ] 2.13 The streams' allocation and wiping tests over the core: no allocation after construction, pending state, intermediates and buffers wiped on `reset`, destruction and move, the guard entered once a call (D21)
 
 ## 3. The formats
 
-- [ ] 3.1 `hex.hpp`, constant time, RFC 4648 section 10's base16 vectors (D13, D12)
-- [ ] 3.2 `base64.hpp`, `base64` and `base64url`, constant time, RFC 4648 section 10's vectors and the canonical refusals (D13, D12)
-- [ ] 3.3 `bech32.hpp`, `bech32` and `bech32m`, constant time, `bech32_parts`, BIP-173's and BIP-350's lists (D13, D12)
-- [ ] 3.4 `base32.hpp`, `base32` and `base32hex`, constant time, RFC 4648 section 10's vectors (D13, D12)
-- [ ] 3.5 `base58.hpp`, the three alphabets, the secret constant-time conversion beside Bitcoin Core's, Bitcoin Core's vectors copied with their notice through both (D13, D12)
-- [ ] 3.6 `percent.hpp` over Boost.URL, Boost.URL's functions as the oracle (D13)
-- [ ] 3.7 `armor.hpp`, constant time, `armor_parts`, RFC 7468's examples, OpenSSL's PEM as the oracle natively, `over<armor, ...>` (D13, D12)
-- [ ] 3.8 The allocation test over every format; the interoperation test of a format registered outside codecs (a base58check of the test's own)
+- [ ] 3.1 `hex.hpp`, constant time, RFC 4648 section 10's base16 vectors; its `stream_codec`, equal to the one-shot form for every chunking (D13, D12, D20)
+- [ ] 3.2 `base64.hpp`, `base64` and `base64url`, constant time, RFC 4648 section 10's vectors and the canonical refusals; their `stream_codec` (D13, D12, D20)
+- [ ] 3.3 `bech32.hpp`, `bech32` and `bech32m`, constant time, `bech32_parts`, BIP-173's and BIP-350's lists; their `stream_codec`, the encoder streaming and the decoder holding until `flush` (default hold and `capacity<N>`, `human_readable_part()`) (D13, D12, D20)
+- [ ] 3.4 `base32.hpp`, `base32` and `base32hex`, constant time, RFC 4648 section 10's vectors; their `stream_codec` (D13, D12, D20)
+- [ ] 3.5 `base58.hpp`, the three alphabets, the secret constant-time conversion beside Bitcoin Core's, Bitcoin Core's vectors copied with their notice through both; the token decode's scratch from the token's allocator; no `stream_codec`, streamed through `buffered` in the tests (D13, D12, D20, D22)
+- [ ] 3.6 `percent.hpp` over Boost.URL, Boost.URL's functions as the oracle, for the one-shot form and for its `stream_codec` on every chunking (D13, D20)
+- [ ] 3.7 `armor.hpp`, constant time, `armor_parts`, RFC 7468's examples, OpenSSL's PEM as the oracle natively, `over<armor, ...>`; its `stream_codec` and `label()` (D13, D12, D20)
+- [ ] 3.8 The allocation test over every format, one-shot and stream; the interoperation test of a format registered outside codecs (a base58check of the test's own)
 
 ## 4. The own lanes
 
-- [ ] 4.1 The lane `constant-time` (`WEBCPP_SECURE_CT_VALGRIND`, `WEBCPP_SECURE_CT_MSAN`, the marks from where the owner's decision O5 puts them): memcheck with the secret undefined, MemorySanitizer where crypto runs it, dudect with its A/A control, the planted table-indexed hex that must fail, over hex, base32, base64, bech32, armor and base58's secret operations (D12, D15)
-- [ ] 4.2 The lane `fuzz`: one target per decoder and one for `over`, the round-trip and no-heap assertions, the vectors as corpus, a bounded time (D15)
+- [ ] 4.1 The lane `constant-time` (`WEBCPP_SECURE_CT_VALGRIND`, `WEBCPP_SECURE_CT_MSAN`, the marks from where the owner's decision O5 puts them): memcheck with the secret undefined, MemorySanitizer where crypto runs it, dudect with its A/A control, the planted table-indexed hex that must fail, over hex, base32, base64, bech32, armor and base58's secret operations, one-shot and stream at fixed chunk sizes (D12, D15, D21)
+- [ ] 4.2 The lane `fuzz`: one target per decoder and one for `over`, the round-trip and no-heap assertions, the stream form split where the fuzzer chooses equal to the one-shot form, the vectors as corpus, a bounded time (D15)
 
 ## 5. The documentation and the delivery
 
-- [ ] 5.1 The page: one section per format, tokens, results, secrecy, composition, writing a format, the changelog; every example built and run (D16)
+- [ ] 5.1 The page: one section per format, tokens, results, secrecy, composition, streams (the protocol, the borrowed input, `pipe`, `drain`, `each`, `buffered`), allocators and `codecs::pmr`, writing a format, writing a transformer of other data, the changelog; every example built and run (D16)
 - [ ] 5.2 Full local verification on every lane (native clang and gcc 15, MSVC 14.3 and 14.5, wasip2, wasip3, Emscripten, the own lanes, the Linux lint), exceptions on and off; the review; pull requests the owner merges; one CI at the end

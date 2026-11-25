@@ -31,8 +31,16 @@ in webcpp; formats as values, each in its own header; results through tokens tha
 with Boost.URL; no heap when sizes are known at compile time; secrecy carried by the types and
 honoured by every buffer the library touches; constant time where a secret passes through hex,
 base32, base64, bech32 or the armor, and through base58 when the operation is secret; errors as values; every target webcpp builds for.
+The conversion contract of all of webcpp (owner decisions 15 and 16): a one-shot transformer and
+a stream transformer of any input type to any output type, which codecs' formats implement and a
+later library of other data (webcpp::media) implements unchanged; native streaming for every text
+format that can stream, composed by types alone.
 
-**Non-goals:** streaming (an encoder fed in pieces; a later change if a consumer needs it);
+**Non-goals:** webcpp::media (audio, video, photos over FFmpeg, libwebp or WebCodecs), a later
+and separate library that implements this contract; nothing in this change is written for it
+beyond the contract's generality and a test with a toy non-byte transformer (owner decision 15);
+an asynchronous helper (`async_transcode` over asio's or cobalt's sources and sinks), a possible
+later change (owner decision 21); streaming of typed values (`value_codec`), which are whole;
 MIME's line-wrapped base64 (76 columns); RFC 7468's explanatory text and RFC 1421's headers
 around an armor; base58check and crypto's key formats, which are their libraries' follow-ups; ASN.1 in general; the migration of trystero, document, hash and crypto,
 each a change of its own library.
@@ -41,13 +49,16 @@ each a change of its own library.
 heap allocation where the size is known at compile time; a secret in an unwiped buffer of the
 library's; a table lookup or a branch on secret data in hex, base32, base64, bech32 or the armor, or in
 base58 when the operation is secret; a timing guard, a wipe, a secret type or a constant-time
-primitive of codecs' own (webcpp::secure's, owner decision 14).
+primitive of codecs' own (webcpp::secure's, owner decision 14); a heap allocation, a virtual call
+or a `std::function` in a stream transformer's processing loop; a concept that assumes bytes,
+characters, constant time or secrecy; a category tag (encoder, decoder) on a transformer.
 
 ## Owner decisions (2026-11-24, binding)
 
 1. **Purpose.** One vocabulary for converting bytes and typed values to and from text or bytes
    across webcpp, instead of each library's own encode and decode. trystero's `text.hpp` and
-   document's byte policies migrate later, in follow-ups.
+   document's byte policies migrate later, in follow-ups. (Widened by decision 15: the core's
+   contract is webcpp's conversion contract for any data, not bytes and text alone.)
 2. **The core header `<webcpp/codecs.hpp>`** has no dependencies and registers no format. It holds
    `codec<Format>` (bytes to and from text), `value_codec<Format, Value>` (a typed value to and
    from bytes or text), the concepts `format<F>`, `encodable<V, F>` and `decodable<V, F>`,
@@ -59,7 +70,9 @@ primitive of codecs' own (webcpp::secure's, owner decision 14).
    `return_string`) whose contract a Boost.URL `StringToken` also satisfies, `codecs::error`
    (`invalid_character`, `invalid_length`, `invalid_padding`, `checksum_mismatch`,
    `invalid_prefix`, `mixed_case`, `output_too_small`, ...) as an error code enumeration, and
-   composition, `codecs::over<Outer, Inner>`.
+   composition, `codecs::over<Outer, Inner>`. (Extended by decisions 15 to 18: the core also
+   holds the two transformer concepts, the flow state, `pipe`, `drain`, `buffered`, `encoder` and
+   `decoder`; every item above is unchanged.)
 3. **The default result** (option B): a fixed-capacity, no-heap `codecs::text<N>` or
    `codecs::bytes<N>` when the input's size is known at compile time (`std::array`,
    `std::span<T, N>`, `crypto::secret<N>`, fixed-size typed values), with a capacity `N` and an
@@ -121,6 +134,66 @@ primitive of codecs' own (webcpp::secure's, owner decision 14).
     `secure::constant_time`'s blocks for its arithmetic on masks; it keeps none of its own. This
     replaces decision 12's placement and the mentions of `crypto::secret<N>` in decisions 3 and 4.
 
+## Owner decisions (2026-11-25, binding)
+
+15. **The conversion contract of all of webcpp.** The core `<webcpp/codecs.hpp>` defines the
+    contract every conversion in webcpp implements, generic enough that a later, separate library
+    (webcpp::media: audio, video and photos, over backends such as FFmpeg, libwebp and WebCodecs)
+    implements the same concepts without changing them. Media is not in this change and not a
+    focus now (a non-goal), but the concepts assume no bytes and no characters (an input or output
+    type may be any type, a compressed packet or a decoded frame), assume neither constant time
+    nor secrecy (those stay optional traits of codecs' text formats), allow one input to produce
+    zero or many outputs (B-frames) and allow stateful transformers. This widens decision 1.
+16. **Two concepts.** `one_shot_transformer<T>` (`input_type`, `output_type`,
+    `transform(input, output)` returning a `result`) and `stream_transformer<T>` (`send(input)`,
+    `receive(output)`, `flush()`, `reset()`), FFmpeg's `send_packet` and `receive_frame` model. The
+    flow state (more input needed, more output pending, finished) is reported apart from
+    `codecs::error`, since it is not an error. The exact shapes are the design's (D17, D18): one
+    concept pair for every kind of data, not one per kind.
+17. **No encoder or decoder category tags.** Composition is made safe by types alone:
+    `codecs::pipe(a, b)` compiles only when `a`'s `output_type` is compatible with `b`'s
+    `input_type`. The core also gives `codecs::drain(t, sink)` and `codecs::buffered<T>`, an
+    adapter that makes any one-shot transformer a stream transformer (it accumulates until
+    `flush`). The one-shot `over<Outer, Inner>` stays.
+18. **Streams of the text formats.** `codecs::encoder(format)` and `codecs::decoder(format)` build
+    stream transformers for the text formats; the one-shot `encode` and `decode` are unchanged.
+19. **Native streaming:** hex, base32 and base32hex, base64 and base64url, percent and the armor.
+    base58 does not stream natively (a whole-number conversion) and streams through `buffered`.
+    bech32 encodes as a stream; its decoder holds its output until `flush`, so that nothing is
+    delivered before the checksum is verified (its inputs are at most about 90 characters by
+    default, under a settable maximum).
+20. **No heap in the processing loop.** A stream transformer keeps only its minimal pending state
+    and writes into buffers the caller provides. In a secret operation the pending state is wiped
+    by `secure::erase_secret` on `reset`, on destruction and on move; chunk boundaries are public.
+    Each format's constant-time properties carry over to its stream form.
+21. **Async stays out of the core.** A conversion is CPU work; asynchrony comes from the sources and
+    sinks (asio, cobalt). An `async_transcode` helper is a possible later change and a non-goal
+    here.
+22. **Conventions.** Names spelled out, snake_case, webcpp's style; errors through `result` with
+    an `error_code`, never a status type; no virtual call and no `std::function` in the hot path.
+23. **Allocator-aware, in the standard library's style, with pmr aliases.** Only what allocates
+    takes an allocator: the heap results (`std::string` and `std::vector<std::uint8_t>`), the heap
+    secret types, `buffered<T>`, `over<Outer, Inner>`'s unbounded intermediate and base58's decode
+    into a token. The native stream transformers, `text<N>`, `bytes<N>` and the buffer forms
+    allocate nothing and take none. `append_to` and `assign_to` accept any
+    `std::basic_string<char, Traits, Allocator>` and `std::vector<std::uint8_t, Allocator>` (so
+    `std::pmr::string` works); the returning tokens (`return_string`, the heap form of `secret`)
+    take an optional allocator, `tokens::return_string(std::pmr::polymorphic_allocator<char>{&arena})`.
+    The heap secret types become templates, `basic_secret_string<Allocator>` and
+    `basic_secret_byte_vector<Allocator>`; `secret_string` and `secret_byte_vector` are their
+    `std::allocator` aliases and `codecs::pmr::secret_string` and `codecs::pmr::secret_byte_vector`
+    their `std::pmr::polymorphic_allocator` aliases. Every byte is wiped by `secure::erase_secret`
+    before the allocator gets the memory back, the old buffer included when the container grows,
+    with any allocator (an arena's included). `buffered<T, Allocator>` and `over`'s intermediate
+    take an allocator; propagation follows the standard library (`std::allocator_traits`). With no
+    allocator given, `std::allocator` is used and the approved API does not change. Why: webcpp's
+    libraries (trystero, idna, lexical, pratt) use `std::pmr`; a template `Allocator` parameter
+    serves `std::pmr` and static allocators alike with no virtual call, which a
+    `std::pmr::memory_resource*` alone would not (the zero-overhead guideline); the future media
+    library follows the same pattern (pools for frames and packets). (The coordinator relayed it as
+    the owner's ninth decision of 2026-11-25; it is numbered 23 here, after decisions 15 to 22.)
+    This extends decisions 2 and 4 and D8 to D11, D13 and D19 (D22).
+
 ## Decisions
 
 ### D1. The library, its targets and its headers
@@ -132,7 +205,8 @@ includes `<webcpp/config.hpp>` first and defines `WEBCPP_CODECS_NO_EXCEPTIONS` b
 rule. No function of the library throws.
 
 ```
-include/webcpp/codecs.hpp            the core: the contract, the tokens, the results, the errors, over
+include/webcpp/codecs.hpp            the core: the contract, the tokens, the results, the errors, over,
+                                     the transformer concepts, flow, pipe, drain, buffered, encoder, decoder
 include/webcpp/codecs/config.hpp
 include/webcpp/codecs/hex.hpp        formats::hex
 include/webcpp/codecs/base32.hpp     formats::base32, formats::base32hex
@@ -205,6 +279,10 @@ six functions. `max_encoded_size` and `max_decoded_size` are the bounds the fixe
 their capacity from, so they are constexpr in the size alone (bech32's bound counts the longest
 human-readable part, 83 characters).
 
+A format that streams natively also specializes a second point, `stream_codec<Format>` (D20);
+`codec<Format>` is unchanged by the streaming decisions and stays the one-shot contract every
+format writes.
+
 ### D4. `value_codec<Format, Value>`: typed values
 
 `value_codec<Format, Value>` is declared and never defined in the core; a library specializes it
@@ -245,6 +323,10 @@ A call with a pair that is neither stops the build in a `static_assert` in the c
 names the format's `name`, says that the format does not convert this type, and says to include
 the format's header or to specialize `value_codec`. A format whose header was not included is not
 reached at all: its name is undeclared.
+
+These three concepts are about formats. The two transformer concepts, `one_shot_transformer<T>`
+and `stream_transformer<T>`, are about objects that convert, and know nothing of formats (D17);
+a format becomes a transformer through `encoder` and `decoder` (D20).
 
 ### D6. The sizes
 
@@ -290,15 +372,19 @@ directions.
 | Token | encode gives | decode gives |
 | --- | --- | --- |
 | `tokens::automatic` (the default, `= {}`) | the default result (D9) | the default result (D9) |
-| `tokens::return_string` | `std::string` | `std::string` holding the bytes |
-| `tokens::append_to(s)` | appends to the `std::string` `s` | appends to `s`, a `std::string` or `std::vector<std::uint8_t>` |
+| `tokens::return_string`, `tokens::return_string(allocator)` | `std::string`, or `std::basic_string<char, std::char_traits<char>, A>` | the same, holding the bytes |
+| `tokens::append_to(s)` | appends to `s`, any `std::basic_string<char, Traits, A>` | appends to `s`, such a string or any `std::vector<std::uint8_t, A>` |
 | `tokens::assign_to(s)` | assigns to `s` | assigns to `s` |
 | `tokens::fixed<N>` | `text<N>` | `bytes<N>` |
-| `tokens::secret` | `secret_text<N>` or `secret_string` | `secret_bytes<N>` or `secret_byte_vector` |
+| `tokens::secret`, `tokens::secret(allocator)` | `secret_text<N>`, or `basic_secret_string<A>` | `secret_bytes<N>`, or `basic_secret_byte_vector<A>` |
 
-`append_to` and `assign_to` return a reference to their string, as Boost.URL's do. `tokens::secret`
-gives the fixed form when the bound is known at compile time, as the default does. The default
-token's name, `automatic`, is builder's call B7.
+`append_to` and `assign_to` return a reference to their string, as Boost.URL's do, and use the
+string's own allocator; `std::pmr::string` and `std::pmr::vector<std::uint8_t>` work (owner
+decision 23). `return_string` and `secret` take an optional allocator, rebound to their element
+through `std::allocator_traits`; with none, `std::allocator`. `tokens::secret` gives the fixed form
+when the bound is known at compile time, as the default does, and then ignores the allocator. A
+token that allocates exposes `get_allocator()`, which base58's decode uses for its scratch (D13,
+D22). The default token's name, `automatic`, is builder's call B7.
 
 ### D9. The default result and the fixed results
 
@@ -326,6 +412,12 @@ exactly `N` bytes (`invalid_length`); `bytes<N>` and `secret_bytes<N>` take up t
 `codecs::fixed_byte_storage<T>` with its size and a function giving the writable span (codecs
 itself does for `secure::secret<N>` through its `writable()`, owner decision 14), builder's call B9.
 
+Typed decode into a heap type takes any allocator (owner decision 23): `decode<V>(format, input)`
+for `V` a `std::basic_string<char, Traits, A>`, a `std::vector<std::uint8_t, A>`, a
+`basic_secret_byte_vector<A>` or a `basic_secret_string<A>`, and `decode<V>(format, input,
+allocator)` to pass the allocator, the result constructed with it (a default-constructed `A`
+otherwise, so `decode<std::pmr::vector<std::uint8_t>>` uses the default memory resource).
+
 ### D10. Secrecy
 
 `codecs::is_secret<T>` is a trait, false by default, that a library specializes for its secret
@@ -338,7 +430,11 @@ or the requested type of a typed decode is secret (`is_secret_v`, or `secret_byt
   destruction and on move by volatile stores, copied only by `clone()`) or `secret_string`,
   `secret_byte_vector` (on the heap, move-only, wiped before the memory is freed, never through
   `std::basic_string`, whose small buffer an allocator cannot wipe; builder's call B10, the bytes
-  type's name);
+  type's name). The heap types are the `std::allocator` aliases of `basic_secret_string<Allocator>`
+  and `basic_secret_byte_vector<Allocator>`, with `codecs::pmr::secret_string` and
+  `codecs::pmr::secret_byte_vector` over `std::pmr::polymorphic_allocator` (owner decision 23,
+  D22); they wipe every byte before the allocator gets memory back, on destruction, on
+  `shrink_to_fit`, and the old buffer when they grow;
 - wipes every buffer of the library's that held its bytes: `over`'s intermediate (D11), a value
   codec's scratch, a decode's temporaries;
 - holds the timing guard (D12).
@@ -358,9 +454,19 @@ codec or a value codec's format; `Outer` is a codec (text is read as bytes when 
 `Outer`). Its `name` is `Outer::name` then `" over "` then `Inner::name`; CTAD builds it from
 values, `codecs::over{formats::base64, crypto::formats::der}`. A chain is constant time when every
 link is, secret when any link's operation is. The intermediate is held in place when its bound is
-known at compile time and on the heap otherwise, and wiped when the chain is secret. PEM is
+known at compile time and on the heap otherwise, and wiped when the chain is secret. The heap
+intermediate comes from `over`'s allocator: `over<Outer, Inner, Allocator = std::allocator<std::uint8_t>>`,
+`over{outer, inner, allocator}` by class template argument deduction, the allocator held in the
+format value and used for nothing else (owner decision 23, D22); `over<Outer, Inner>` as approved
+is unchanged. PEM is
 `over<armor, der>`: the armor writes base64 itself (D13), and crypto's `pem(spki)` becomes
 `over{formats::armor("PUBLIC KEY"), crypto::formats::spki}` in its follow-up (owner decision 13).
+
+`over` stays one-shot (owner decision 17). Its stream counterpart is `pipe` (D19):
+`codecs::encoder(over{outer, inner})`, when both links are codecs that stream natively, is
+`pipe(encoder(inner), encoder(outer))`, and `decoder` is `pipe(decoder(outer), decoder(inner))`;
+an `over` with a value codec's format, or with a link that does not stream natively, has the
+one-shot transformer alone (D20).
 
 ### D12. Constant time
 
@@ -400,6 +506,12 @@ reports every other branch on the input and not that one; the lane defines
 `WEBCPP_SECURE_CT_VALGRIND` or `WEBCPP_SECURE_CT_MSAN` as crypto's does. percent is not constant
 time.
 
+The stream forms keep every property above (owner decision 20, D21): each call's work depends on
+the sizes of its spans and of the pending state alone, the error mask is accumulated across every
+call and reported once, after `flush`, through `secure::declassify`, and a secret stream holds an
+engaged guard in each of its calls. Chunk boundaries (the sizes of the spans a caller passes) are
+public, as the input's length is.
+
 ### D13. The formats
 
 - **hex** (`hex.hpp`): `formats::hex`, `letter_case::lower` by default, `upper` by option. Decode
@@ -416,7 +528,12 @@ time.
   first-alphabet characters, as Bitcoin Core's `EncodeBase58`. The conversion is quadratic in the
   length; codecs sets no cap (builder's call B15), and the page says to check a length before
   decoding text from outside. Decoding into a token runs the conversion twice, the first time to
-  count (D8's exact size), since base58's inputs are short.
+  count (D8's exact size), since base58's inputs are short; that decode's scratch (the limbs of a
+  run-time length) comes from the token's `get_allocator()` when the token has one, from
+  `std::allocator` otherwise, and is wiped when the operation is secret (owner decision 23, D22).
+  base58 does not stream natively (every
+  output digit depends on the whole input); it streams through `buffered` (owner decision 19,
+  D20).
 - **base64** (`base64.hpp`): `formats::base64` (section 4, `padding::written` by default) and
   `formats::base64url` (section 5, `padding::omitted` by default, as JOSE and document's policy
   write it), each with the other padding by option (builder's call B16: the defaults). Decode is
@@ -436,7 +553,9 @@ time.
   accepts any and yields both: `bech32_parts{human_readable_part, data}` (a `text<83>` and a
   `std::vector<std::uint8_t>`). The public name is `human_readable_part`, spelled out (BIP-173's
   "hrp" is an abbreviation), builder's call B19. A witness version and a segwit address are the
-  caller's (or a later value codec's), not this format's.
+  caller's (or a later value codec's), not this format's. Its stream encoder writes as it goes;
+  its stream decoder holds the decoded bytes until `flush` verifies the checksum (owner decision
+  19, D20).
 - **percent** (`percent.hpp`): `formats::percent` is `percent(boost::urls::unreserved_chars,
   boost::urls::encoding_opts{})`, and `percent(char_set, options)` takes any Boost.URL `CharSet`
   and `encoding_opts`. `encoded_size` and `encode` call `boost::urls::encoded_size` and
@@ -472,6 +591,12 @@ one with the lowest value (B23). Its category is named `webcpp.codecs`, has a
 fixed identity and no mutable state, and every value has a message. The buffer forms refuse an
 output shorter than the exact size with `output_too_small` and write nothing on any error.
 
+The streaming decisions add no error value (owner decision 16): a stream's flow state
+(`codecs::flow`, D18) is not an error and is never an `error_code`. A stream reports the error the
+one-shot form reports for the same whole input, B23 included; a stream receive never reports
+`output_too_small`, since it writes what fits. A transformer of another library (a media
+backend's) returns its own category's codes, as a value codec may (D4).
+
 ### D15. Tests
 
 - **Vectors:** RFC 7468's examples and, natively, OpenSSL's `PEM_write_bio` of the same DER as
@@ -485,15 +610,47 @@ output shorter than the exact size with `output_too_small` and write nothing on 
   types checked with `std::is_same_v`), the typed decodes, `over` (hex over base64 and back, a
   value codec of the test's own under base64, a secret chain), the concepts' answers and the
   refusals' messages (compile-fail tests).
+- **Allocators:** an arena `std::pmr::memory_resource` that records each allocation receives
+  every allocation of `tokens::return_string(std::pmr::polymorphic_allocator<char>{&arena})`,
+  `append_to` and `assign_to` of `std::pmr::string` and `std::pmr::vector<std::uint8_t>`,
+  `codecs::pmr::secret_string`, `codecs::pmr::secret_byte_vector`, a typed decode with an
+  allocator, `buffered` and `over`'s heap intermediate given the arena, and base58's token decode,
+  while the global `operator new` counts none; the allocator propagation of the allocating types
+  follows `std::allocator_traits` (a non-propagating allocator stays on move assignment); and every
+  approved spelling without an allocator compiles to `std::allocator`'s types.
+- **Streams:** for every format's stream encoder and decoder, and `buffered` over base58, the
+  concatenated output equals the one-shot form's and the error is the one-shot's (B23), for every
+  split of each vector into two and three chunks, for chunks of one element, for output spans of
+  one element, and for random chunkings of random inputs; bech32's decoder delivers nothing before
+  `flush` and nothing after a bad checksum; the protocol's states (a send refused while output is
+  pending, a send and a flush after `finished`, every call after an error, `reset` from each
+  state); `pipe` (hex over base64 as a stream equals `over` one-shot), `drain` with each kind of
+  sink, `buffered` in place and on the heap, `encoder(over{...})`.
+- **A non-byte transformer:** the test's own `packet` and `frame` structs (no byte, no character),
+  a stream transformer that turns each packet into zero, one or two frames and holds one frame
+  back (a B-frame's reordering), a one-shot transformer from a frame to bytes and one from a frame
+  to the test's own `image` object; all satisfy the concepts; `pipe` of the frame source into
+  `each(frame to bytes)` into `encoder(hex)` builds and gives the expected text, item by item;
+  `each(frame to image)` turns a stream of frames into a stream of images, one element each, with
+  no allocation; and `pipe(encoder(hex), the packet transformer)` stops the
+  build with D19's message (a compile-fail test). This test is the contract's proof that media
+  can implement it unchanged (owner decision 15).
 - **Allocation:** a counting `operator new` sees zero allocations for the buffer forms, the fixed
   results, `tokens::fixed<N>`, the secret fixed results and `over` with a static bound, on every
-  format, percent included.
+  format, percent included; and for every native stream's `send`, `receive`, `flush` and `reset`,
+  `pipe`, `drain` and `buffered` in place, after construction.
 - **Wiping:** a secret result's storage, `over`'s intermediate and a decode's temporaries read zero
   after destruction, through a test seam as secure's wipe tests do; a `secure::secret<N>` encodes to
-  and decodes from every format as a secret operation.
+  and decodes from every format as a secret operation; a counting allocator that checks each
+  buffer reads zero at `deallocate` sees every heap secret type's buffers wiped, on destruction and
+  on every growth, with `std::allocator`'s interface and through `codecs::pmr` over a recording
+  memory resource; a secret stream's pending state (bech32's
+  hold included), `pipe`'s intermediate, `drain`'s buffer and `buffered`'s storage read zero after
+  `reset`, after destruction and in the moved-from object after a move.
 - **Constant time:** the own lane `constant-time` (`test/constant_time/`): memcheck with the
-  secret marked undefined (ctgrind) over hex, base32, base64, bech32 and armor encode and decode
-  and base58's secret operation, MemorySanitizer
+  secret marked undefined (ctgrind) over hex, base32, base64, bech32 and armor encode and decode,
+  one-shot and stream (chunked at fixed, public boundaries), and base58's secret operation,
+  MemorySanitizer
   where crypto runs it, dudect natively with its A/A control, and a planted leak (a table-indexed
   hex) that must fail, as webcpp::crypto's lane. The lane marks secrets and reads the checkers'
   shadow with the test support secure's genesis writes for itself; whether codecs includes it from
@@ -501,7 +658,9 @@ output shorter than the exact size with `output_too_small` and write nothing on 
 - **Fuzzing:** the own lane `fuzz`, one target per decoder (hex, base32, base32hex, base58, base64,
   base64url, bech32, bech32m, percent, armor) and one over `over`, each asserting no crash, no heap in the
   buffer form, and that what decodes encodes back to the same text (case folded where decode
-  takes either case), seeded with the vectors and run for a bounded time.
+  takes either case), seeded with the vectors and run for a bounded time. Each decoder's target
+  also splits its input at points the fuzzer chooses and asserts that the stream form gives the
+  one-shot form's bytes and error.
 
 ### D16. Lanes, documentation, measurements
 
@@ -509,9 +668,390 @@ Every test runs on native (clang and gcc 15), wasip2, wasip3 and Emscripten, eac
 `_no_exceptions` twin; MSVC 14.3 and 14.5 and Apple clang as the other libraries; the own lanes
 `constant-time` and `fuzz`; the lint. The page (`doc/`): what codecs is, one section per format (an
 example, its pitfalls: base58's cost, bech32's length, percent's `CharSet`), tokens with
-Boost.URL's, secrecy, composition, writing a format (`codec`, `value_codec`, `is_secret`,
-`fixed_byte_storage`), and the changelog. No measurement in this genesis (builder's call B22); a
+Boost.URL's, secrecy, composition, streams (the two concepts, the flow, the borrowed input,
+`pipe`, `drain`, `buffered`, which formats stream natively, errors after `flush`), writing a
+format (`codec`, `value_codec`, `is_secret`, `fixed_byte_storage`, `stream_codec`), writing a
+transformer of other data (the toy frame test as the example), and the changelog. No measurement in this genesis (builder's call B22); a
 later table is built from release builds only.
+
+### D17. The conversion contract: two transformer concepts
+
+A transformer is an object that converts elements of one type into elements of another. Its
+`input_type` and `output_type` are any cv-unqualified object types: a byte, a character, a
+compressed packet, a decoded frame. Every transfer, in both concepts, is a contiguous span of
+elements, read from the caller's input and written into the caller's output, with a count:
+
+```cpp
+namespace webcpp::codecs {
+
+template <class T>
+concept one_shot_transformer =
+    detail::transformer_types<T> &&   // std::movable<T>; input_type and output_type cv-unqualified object types
+    requires(T& transformer,
+             std::span<typename T::input_type const> input,
+             std::span<typename T::output_type> output) {
+        { transformer.transform(input, output) } -> std::same_as<result<std::size_t>>;
+    };
+
+template <class T>
+concept stream_transformer =
+    detail::transformer_types<T> &&
+    requires(T& transformer,
+             std::span<typename T::input_type const> input,
+             std::span<typename T::output_type> output) {
+        { transformer.send(input) } -> std::same_as<result<step>>;      // D18
+        { transformer.receive(output) } -> std::same_as<result<step>>;
+        { transformer.flush() } -> std::same_as<result<flow>>;
+        { transformer.reset() } noexcept -> std::same_as<void>;
+    };
+
+}
+```
+
+`result<T>` is `boost::system::result<T>`, its error an `error_code` of any category (codecs' own,
+or a backend's). `transform` converts the whole input at once: it writes everything and returns
+the count, or writes nothing and returns an error (`output_too_small` when the output is short, as
+D14's buffer forms); it may keep state between calls (a media encoder's context), since it takes
+the transformer by non-const reference. A byte transformer and an object transformer are the same
+shape: hex's encoder is `std::uint8_t` to `char` and moves hundreds of elements a call; a video
+decoder is `packet` to `frame` and is called with a span of one (`std::span{&packet, 1}`), its
+caller's frame being the one FFmpeg's `receive_frame` fills. A type may add overloads of its own
+(a single `input_type const&`, for instance); the concepts require the span forms alone.
+
+Optional members, read by the core when present and never required: `max_output_size(std::size_t
+input_size)`, a bound, constexpr where it can be, and `output_size(input)`, the exact size, used by
+`buffered` (D19); `static constexpr bool constant_time`, read through
+`codecs::is_constant_time_v<T>`, false when absent. A transformer is secret when
+`codecs::is_secret_v<T>` is true (D10's trait, which the core specializes for its own secret
+transformers and a library may specialize for its). Nothing in the concepts assumes bytes,
+characters, constant time or secrecy (owner decision 15).
+
+The two concepts are independent: a type may satisfy one or both (D20's format transformers are
+one-shot always and stream where the format streams natively). The helper `transformer_types` is
+in `detail`, so that the public contract is the one pair (owner decision 16).
+
+Alternatives rejected, recorded because the owner asked for the shapes to be decided here:
+
+- **`receive(output_type&)`, one object a call.** For an object transformer a span of one is the
+  same call. For bytes, `output_type` would have to be a chunk: either a view of the transformer's
+  own buffer (which breaks "writes into buffers the caller provides", owner decision 20, and
+  dangles at the next call) or an owning chunk (a heap allocation a call). Elements in spans serve
+  both with no cost.
+- **One concept pair per kind of data** (a byte stream and an object stream). `pipe`, `drain` and
+  `buffered` would need each pairing, and a transformer that crosses kinds (a frame to bytes, a
+  media encoder) belongs to neither. One pair over element types has no such boundary.
+- **A combined step, `transform(input, output) -> {consumed, produced, status}`** (zlib's, iconv's,
+  encoding_rs's). One call fewer for bytes, but owner decision 16 names FFmpeg's model, in which a
+  decoder accepts a packet and then yields frames over several calls, and a combined step makes
+  every caller pass an empty input or output to express one side alone.
+
+### D18. The flow state and the stream protocol
+
+```cpp
+namespace webcpp::codecs {
+
+enum class flow : unsigned char {
+    needs_input = 1,     // everything accepted is processed: send more, or flush
+    output_pending = 2,  // output is waiting: receive
+    finished = 3,        // flushed and every output received: reset to start again
+};
+
+struct step {
+    std::size_t count;   // elements accepted by send, or written by receive
+    codecs::flow flow;   // the state after the call
+};
+
+}
+```
+
+The flow is a value beside the result, never an `error_code` (owner decision 16): "receive
+again" and "send more" are the normal course of a stream. The protocol, FFmpeg's:
+
+- A transformer starts in `needs_input`.
+- **`send(input)`** in `needs_input` accepts a prefix of `input` (codecs' formats accept all of it)
+  and returns how many elements it accepted, with `output_pending`, or with `needs_input` when what
+  it accepted was absorbed into its pending state and produced nothing yet. In any other state it
+  accepts nothing and returns `{0, state}`: `output_pending` means receive first and send the same
+  input again (FFmpeg's `EAGAIN`), `finished` means the stream ended (FFmpeg's `EOF`); after `flush`
+  nothing is accepted until `reset`.
+- **The input is borrowed.** The elements `send` accepted stay the caller's, alive and unchanged,
+  until the transformer next reports `needs_input` or `finished`, or is reset or destroyed. The
+  transformer reads them during `receive`, so that it converts straight from the caller's input
+  into the caller's output with no copy and no buffer of its own (owner decision 20). A
+  transformer that copies what it needs (a media backend that references a packet) may release it
+  sooner; the rule binds the caller.
+- **`receive(output)`** writes up to `output.size()` elements and returns how many, with
+  `output_pending` (more is waiting; the span was filled), `needs_input` (everything accepted is
+  processed; more needs more input or `flush`) or `finished` (flushed, and every output delivered).
+  An empty span returns `{0, state}`. A transformer may produce zero, one or many outputs from one
+  input, and output after later inputs (B-frames).
+- **`flush()`** ends the input; what is still borrowed is processed by the receives that follow. It
+  returns `output_pending` while output remains and `finished` when none does. A second `flush`
+  returns the state.
+- **Errors.** A fault of the data is reported once, after `flush`, by the first call that has
+  processed the whole input: `flush` itself when nothing was still borrowed, otherwise the
+  `receive` that reaches the end. It is the error the one-shot form reports for the same whole
+  input (D14, B23). A fault of the format's configuration alone, which depends on nothing secret
+  (an armor with no label, a bech32 human-readable part outside BIP-173's rules), is reported by
+  the first call. After an error every call returns it until `reset`, and nothing more is
+  delivered. Output delivered before an error is the caller's to discard, and to wipe in a secret
+  operation; bech32's decoder delivers nothing before its verdict (D20). `each` (D19), whose
+  items are independent, reports an item's error with that item instead, by the `receive` that
+  transforms it.
+- **`reset()`** returns the transformer to `needs_input` with nothing borrowed, nothing pending and
+  no error; in a secret operation it wipes the pending state (D21). A moved-from transformer is in
+  the state `reset` leaves.
+
+The protocol is FFmpeg's without naming it, so that webcpp::media (a non-goal here, owner decision
+15) wraps `avcodec_send_packet` and `avcodec_receive_frame` with no change to codecs. The wrapper
+maps FFmpeg's codes onto the contract:
+
+| FFmpeg | The wrapper's stream transformer |
+| --- | --- |
+| `avcodec_send_packet` returns 0 | `send` returns `{1, output_pending}` |
+| `avcodec_send_packet` returns `AVERROR(EAGAIN)`: read output first | `send` returns `{0, output_pending}` |
+| `avcodec_receive_frame` returns 0 | `receive` returns `{1, output_pending}` |
+| `avcodec_receive_frame` returns `AVERROR(EAGAIN)`: send more input | `receive` returns `{0, needs_input}` |
+| `avcodec_receive_frame` returns `AVERROR_EOF`: fully flushed | `receive` returns `{0, finished}` |
+| `avcodec_send_packet(context, nullptr)`: enter draining | `flush()` |
+| `avcodec_send_packet` returns `AVERROR_EOF` after draining began | `send` returns `{0, state}` (`output_pending` or `finished`) |
+| `avcodec_flush_buffers` | `reset()` |
+| any other negative `AVERROR` | an error of the wrapper's own category |
+
+FFmpeg reports "read output first", "send more input" and "finished" through error codes;
+codecs keeps them in `flow` and leaves `result`'s error for real faults (owner decision 16).
+WebCodecs' `decode` and output callback, and libwebp's incremental decoder, map the same way.
+
+A typical loop, with `drain` (D19):
+
+```cpp
+auto encoder = codecs::encoder(codecs::formats::base64);
+for (std::span<std::uint8_t const> chunk : chunks) {
+    if (auto sent = encoder.send(chunk); !sent) return sent.error();  // accepts all: codecs' formats do
+    if (auto drained = codecs::drain(encoder, write_to_socket); !drained)
+        return drained.error();                       // stops at needs_input: the chunk is free again
+}
+if (auto flushed = encoder.flush(); !flushed) return flushed.error();
+return codecs::drain(encoder, write_to_socket);       // stops at finished
+```
+
+### D19. Composition by types: `pipe`, `drain`, `each`, `buffered`
+
+No transformer carries an encoder or decoder tag (owner decision 17); what composes is decided by
+`input_type` and `output_type` alone. Two element types are compatible when they are the same, or
+when both are one-byte character or byte types (`char`, `unsigned char`, which is
+`std::uint8_t`, and `std::byte`), which are viewed as each other with no copy, as `over` reads text
+as bytes (D11). The rule is `detail::compatible_elements<From, To>`.
+
+- **`codecs::pipe(first, second)`** takes two stream transformers by value and returns
+  `codecs::piped<First, Second, Capacity>`, a stream transformer of `First::input_type` to
+  `Second::output_type`. It compiles only when `First::output_type` is compatible with
+  `Second::input_type`; otherwise a `static_assert` in the core names both types and says that the
+  first's output is not the second's input. `send` goes to `first`; `receive` moves `first`'s
+  output into an in-place intermediate of `Capacity` elements, sends it to `second` (which borrows
+  it until it reports `needs_input`) and receives `second`'s output into the caller's span, as
+  often as the span has room; `flush` flushes `first`, and `second` once `first` is finished;
+  `reset` resets both; the first error of either is the pipe's. `pipe(a, b, c)` is
+  `pipe(pipe(a, b), c)`. The pipe is secret when either part is, constant time when both are.
+  `Capacity` is `codecs::default_capacity_v<Element>` (512 bytes of elements, at least one), or
+  `pipe(first, second, codecs::capacity<N>)`.
+- **`codecs::drain(transformer, sink)`** receives until the transformer reports `needs_input` or
+  `finished`, calls `sink(std::span<output_type const>)` with each non-empty piece and returns
+  `result<flow>`, the state it stopped at. The sink is a template parameter called directly (no
+  `std::function`), returning `void` or `result<void>`; a sink's error stops the drain and is
+  returned. The pieces go through an in-place buffer of `default_capacity_v` elements, or
+  `capacity<N>`, or a span the caller passes as the third argument; drain's own buffer is wiped
+  before it returns when the transformer is secret.
+- **`codecs::buffered(transformer)`** makes any one-shot transformer a stream transformer of the
+  same types: `send` copies what it accepts into its storage (so it never borrows, and returns
+  `needs_input`), `flush` runs `transform` over the whole input into its output storage, and
+  `receive` delivers that output. In place, `buffered(transformer, codecs::capacity<N>)` holds `N`
+  input elements and `T::max_output_size(N)` output elements, which `T` must state as a constant
+  expression; an input past `N` is accepted, counted and reported at `flush` as `input_too_long`.
+  On the heap, `buffered(transformer)` or `buffered(transformer, allocator)` (the class is
+  `buffered<T, Allocator = std::allocator<typename T::input_type>>`, the in-place form being
+  `buffered<T, capacity_t<N>>`; the allocator is rebound for the output through
+  `std::allocator_traits`, owner decision 23) grows its input storage as it accepts, wiping the
+  old buffer before it is returned when secret, and sizes its output by `output_size` or
+  `max_output_size` when `T` states one, otherwise by doubling while `transform` reports
+  `output_too_small`; `reset` wipes when secret and keeps the memory for the next stream. It is
+  the only transformer of codecs that may allocate, and only in `send` and `flush`: a conversion
+  that cannot stream has the whole input as its minimal state (owner decision 20), and owner
+  decision 23 gives that heap form its allocator.
+  It is secret when `T` is, and its storage is wiped as D21 says.
+
+- **`codecs::each(transformer)`** makes a one-shot transformer a stream transformer that applies it
+  to each input element on its own, as a whole unit: a decoded video frame to a WebP image, the
+  stream of frames becoming a stream of images, with nothing accumulated. `send` accepts one
+  element at a time (`{1, output_pending}`, borrowed until the item is delivered); `receive`
+  transforms the borrowed item straight into the caller's span when `T` states
+  `max_output_size(1)` and the span has that room, and otherwise into its own storage for one
+  item's output, delivered in pieces; `flush` has nothing to gather and returns `finished` once the
+  last item is received. A `receive` never writes from two items, and `completed_items()` counts the
+  items fully delivered, so a caller whose output is bytes (a WebP file a frame) sees each
+  boundary; an output of one object an item (an image type) sees it as one element. An item's
+  error is reported by the `receive` that transforms it (D18). The storage for one item's output
+  is in place, `each(transformer, capacity<N>)` (`each<T, capacity_t<N>>`), or from an allocator,
+  `each(transformer, allocator)` (`each<T, Allocator = std::allocator<typename T::output_type>>`,
+  allocating only when an item's output outgrows the storage, owner decision 23); it is needed
+  only when the caller's span is short, and with an in-place capacity `each` allocates nothing.
+  It is secret when `T` is, and wipes its item storage as D21 says.
+
+`each` and `buffered` are the two meanings of "a one-shot transformer as a stream", per item and
+accumulating, and are two names rather than one adapter with a policy (builder's call B42): they
+differ in what an element is (a unit or a piece of one input), in when an error is reported (with
+its item, or after `flush`), in what they store (one item's output, or the whole input and
+output) and in what they cost, and the name at the call site says which one the code pays for. A
+policy parameter (`codecs::as_stream<T, codecs::per_item>`) would put two contracts behind one
+name and let a default hide the accumulation.
+
+`pipe` composes stream transformers only: a one-shot argument stops the build with a message that
+names `codecs::each` and `codecs::buffered`, so that buffering the whole input is always written in the code
+(builder's call B31). Two one-shot format links compose as before with `over` (D11).
+
+### D20. The formats as transformers: `encoder`, `decoder`, `stream_codec`
+
+`codecs::encoder(format)` and `codecs::decoder(format)` (owner decision 18) return
+`codecs::format_encoder<Format, Options>` and `codecs::format_decoder<Format, Options>`, the core's
+classes over a format's codec. The encoder's `input_type` is `std::uint8_t` and its `output_type`
+`char`; the decoder's are the reverse.
+
+- Each is a `one_shot_transformer` always: `transform` is `codec<F>::encode` (or `decode`) into the
+  buffer, with `max_output_size` and `output_size` from `codec<F>`'s sizes (D3, D6).
+- Each is also a `stream_transformer` when the format's header specializes
+  `codecs::stream_codec<Format>`, declared and never defined by the core, as `codec` is:
+
+  ```cpp
+  template <> struct stream_codec<formats::hex_t> {
+      template <stream_options Options> class encoder;  // a stream_transformer, std::uint8_t to char,
+      template <stream_options Options> class decoder;  // constructed from formats::hex_t const&
+  };
+  struct stream_options { bool secret = false; std::size_t capacity = 0; };  // a structural type
+  ```
+
+  The core's class holds the format's stream state and forwards the four calls; its stream members
+  are constrained on that specialization, so a format without one gives a one-shot transformer.
+- `codecs::encoder(format, codecs::secret_operation)` makes the transformer secret (D21): a stream
+  of byte spans carries no secrecy in its type, so the caller says it, as `tokens::secret` says it
+  for a one-shot result (D8). `codecs::decoder(format, codecs::capacity<N>)` sets the hold of a
+  format whose decoder holds (bech32's); for any other format it stops the build. Both arguments
+  may be given, in either order.
+- base58 has no `stream_codec`: `codecs::encoder(formats::base58)` is one-shot, and
+  `codecs::buffered(codecs::encoder(formats::base58))` streams it (owner decision 19). Passing the
+  one-shot transformer to `pipe` or `drain` stops the build with the message naming `buffered`.
+- A value codec's format has no transformer: typed values are whole. `encoder` of one stops the
+  build with a message that says so.
+- `encoder(over{outer, inner})` is a pipe of the links' encoders when both stream natively (D11).
+
+Each native stream converts as its one-shot form does, with the minimal pending state below and
+nothing else (the caller's input is borrowed, D18):
+
+| Format | The encoder holds | The decoder holds |
+| --- | --- | --- |
+| hex | one character of a pair the output had no room for | one digit of a pair, the error mask |
+| base32, base32hex | up to 4 bytes of a group, up to 8 characters not yet received | up to 7 characters of a group, the padding seen, the error mask |
+| base64, base64url | up to 2 bytes of a group, up to 4 characters not yet received | up to 3 characters of a group, the padding seen, the error mask |
+| percent | up to 2 characters of an escape not yet received | up to 2 characters of an escape, the lowest error seen |
+| armor | its place in the boundary lines (from the format's label), the column, base64's encoder state | its place in a line and a boundary, the label compared so far, the column, base64's decoder state, the error mask |
+| bech32, bech32m | its place in the human-readable part and separator, up to 4 bits of a group, the checksum's state, the 6 checksum characters at `flush` | the hold, the checksum's state, the case seen, the error mask |
+
+- **percent** has no streaming function in Boost.URL; its stream form applies the same `CharSet`
+  and `encoding_opts` character by character, and its tests take Boost.URL's one-shot functions as
+  the oracle on every chunking (D15).
+- **armor** writes `-----BEGIN <label>-----` from its first output, the base64 lines as it goes, and
+  the last line with the END boundary at `flush`. Its decoder with no label in the format accepts
+  any, and gives it by `label()` after a successful `flush`, as `armor_parts` does.
+- **bech32**'s encoder writes the human-readable part and the data as it goes and the checksum at
+  `flush`. Its decoder holds the decoded bytes in place until `flush` has verified the checksum,
+  so that nothing is delivered from a text that fails (owner decision 19). The hold's default
+  capacity serves BIP-173's 90 characters, the format's default `maximum_length`: 51 bytes, the
+  data of the longest text (82 data characters after a one-character human-readable part, the
+  separator and the checksum). `decoder(format, codecs::capacity<N>)` holds a text of `N`
+  characters, for Lightning's invoices and NIP-19's longer forms; a text past the smaller of the
+  format's `maximum_length` and the hold is `input_too_long`, reported at `flush` with the other
+  faults (B23). With no human-readable part in the format the decoder accepts any and gives it by
+  `human_readable_part()` after a successful `flush`.
+
+### D21. Streams: memory, secrecy and constant time
+
+- **No heap** (owner decision 20): every native stream transformer, `pipe`, `drain` and
+  `buffered` with a capacity allocate nothing in any call; their state is in place and the
+  conversion reads the caller's input and writes the caller's output; `each` with a capacity
+  allocates nothing either. The counting `operator new`
+  checks it (D15).
+- **No virtual call and no `std::function`** (owner decision 22): `pipe` and `buffered` hold their
+  parts by value and `drain` calls its sink as a template parameter; nothing is type-erased.
+- **Secrecy.** A transformer is secret when it was built with `secret_operation`, or when a part of
+  it is (`pipe`, `each`, `buffered`). A secret transformer is move-only, as the secret results are (D10);
+  each of its calls holds an engaged `secure::timing_guard`; and its pending state (the carries,
+  the error mask, bech32's hold, `pipe`'s intermediate, `buffered`'s storage) is wiped by
+  `secure::erase_secret` on `reset`, on destruction, and in the moved-from object on a move.
+  `drain`'s buffer is wiped before `drain` returns.
+- **Constant time** carries over (owner decision 20, D12): in each call the work depends on the
+  sizes of the spans and of the pending state, which are functions of the chunk sizes, and these
+  are public, as the input's length is; no table is indexed and no branch taken on a data element;
+  the error mask is accumulated across all calls and passed to `secure::declassify` once, before
+  the single branch that reports it after `flush` (D18). A stream form is constant time exactly
+  when its format's one-shot form is (`is_constant_time_v`); `buffered` over a secret base58
+  encoder runs base58's secret conversion at `flush`.
+
+### D22. Allocators
+
+Owner decision 23, in the standard library's style:
+
+```cpp
+namespace webcpp::codecs {
+template <class Allocator = std::allocator<char>>         class basic_secret_string;
+template <class Allocator = std::allocator<std::uint8_t>> class basic_secret_byte_vector;
+using secret_string      = basic_secret_string<>;
+using secret_byte_vector = basic_secret_byte_vector<>;
+namespace pmr {
+using secret_string      = basic_secret_string<std::pmr::polymorphic_allocator<char>>;
+using secret_byte_vector = basic_secret_byte_vector<std::pmr::polymorphic_allocator<std::uint8_t>>;
+}
+template <one_shot_transformer T, class Storage = std::allocator<typename T::input_type>> class buffered;
+template <one_shot_transformer T, class Storage = std::allocator<typename T::output_type>> class each;
+    // Storage: an allocator (the heap form), or capacity_t<N> (in place, no allocator; buffered(t, capacity<N>))
+template <format Outer, class Inner, class Allocator = std::allocator<std::uint8_t>>      struct over;
+
+namespace tokens {
+return_string_t<> return_string;                                   // std::string
+template <class Allocator> auto return_string(Allocator const&);   // std::basic_string<char, std::char_traits<char>, Allocator>
+template <class Traits, class Allocator> auto append_to(std::basic_string<char, Traits, Allocator>&);
+template <class Allocator> auto append_to(std::vector<std::uint8_t, Allocator>&);  // decode only
+// assign_to: the same two overloads
+secret_t<> secret;                                                 // secret_text<N> or secret_string
+template <class Allocator> auto secret(Allocator const&);          // secret_text<N> or basic_secret_string<Allocator>
+}
+// typed decode into a heap type: decode<V>(format, input) and decode<V>(format, input, allocator)
+}
+```
+
+(`return_string` and `secret` are each an object that is also callable with an allocator, so that
+the approved spelling `tokens::return_string` stays a value; builder's call B40.)
+
+- **Only what allocates takes an allocator.** The heap results, the heap secret types, `buffered`,
+  `each` (when an item's output outgrows its storage),
+  `over`'s heap intermediate and base58's token decode (its scratch from the token's
+  `get_allocator()`). The native stream transformers, `pipe`, `drain`, `text<N>`, `bytes<N>`, the
+  secret fixed results and the buffer forms allocate nothing and take none.
+- **The standard library's rules.** An allocator is used through `std::allocator_traits`: rebound
+  to the element it allocates, constructed and destroyed through it, and propagated on copy, move
+  and swap as `propagate_on_container_copy_assignment`, `..._move_assignment` and `..._swap` say;
+  `get_allocator()` on every allocating type; a move between unequal allocators that do not
+  propagate copies the bytes into the target's memory and wipes the source's.
+- **Wiping with any allocator.** A heap secret type, `buffered` when secret and `over`'s secret
+  intermediate erase every byte with `secure::erase_secret` before `deallocate`, including the old
+  buffer when they grow and when an arena would never reuse it, so that no allocator, a
+  monotonic arena included, is handed a buffer holding a secret.
+- **No allocator given, nothing changes.** Every default is `std::allocator`, and every approved
+  spelling compiles and means what it meant.
+- **Why** (recorded from the owner): webcpp's libraries (trystero, idna, lexical, pratt) use
+  `std::pmr`; a template `Allocator` parameter serves `std::pmr::polymorphic_allocator` and static
+  allocators alike with no virtual call, which a `std::pmr::memory_resource*` alone would not
+  (the zero-overhead guideline); webcpp::media will follow the same pattern for its pools of
+  frames and packets, and the transformer concepts need nothing for it, since a transformer that
+  allocates takes its allocator in its own constructor.
 
 ## Builder's calls
 
@@ -543,6 +1083,43 @@ to the owner.
 - **B25:** the armor holds a label of up to 64 characters in place (D13).
 - **B26:** the armor writes line feeds and reads line feeds or carriage return and line feed (D13).
 
+Added with the owner's decisions of 2026-11-25:
+
+- **B27:** every transfer of both concepts is a span of elements with a count, for bytes and for
+  objects alike, rather than `receive(output_type&)` or a concept pair per kind of data (D17).
+- **B28:** `send` borrows its input until the transformer reports `needs_input`, so that a native
+  stream converts from the caller's input to the caller's output with no buffer of its own (D18).
+- **B29:** a fault of the data is reported once, after `flush`, and is the one-shot form's error;
+  a fault of the configuration alone, at the first call (D18).
+- **B30:** the names `flow` (`needs_input`, `output_pending`, `finished`) and `step` (`count`,
+  `flow`), one struct for `send` and `receive` (D18).
+- **B31:** `pipe` takes stream transformers only; a one-shot link is lifted by `each` or `buffered`
+  in the caller's code (D19).
+- **B32:** the default in-place capacity of `pipe`'s intermediate and `drain`'s buffer is 512
+  bytes of elements, at least one element; the plan may tune it from release measurements (D19).
+- **B33:** one tag, `codecs::capacity<N>`, sets every in-place size: `pipe`, `drain`, `buffered`
+  and bech32's hold (D19, D20).
+- **B34:** `buffered` has a heap form beside the in-place one, allocating in `send` and `flush`
+  only (D19), which owner decision 23 confirms by giving it an allocator.
+- **B35:** `encoder(format)` and `decoder(format)` return one type per format that is a one-shot
+  transformer always and a stream transformer when the format streams natively, rather than a
+  second pair of names for the one-shot objects (D20).
+- **B36:** a stream is made secret by the tag `codecs::secret_operation` (D20, D21).
+- **B37:** the second specialization point `stream_codec<Format>`, with `encoder` and `decoder`
+  templates over a structural `stream_options` (D20).
+- **B38:** the concepts' shared requirements and the compatibility of element types are in
+  `detail`; secrecy of a transformer reuses `is_secret`, constant time is an optional member read
+  by `is_constant_time_v` (D17, D19).
+- **B39:** bech32's and the armor's stream decoders give the human-readable part and the label by
+  a member after a successful `flush` (D20).
+- **B40:** `tokens::return_string` and `tokens::secret` stay values and become callable with an
+  allocator; the typed decode takes the allocator as a trailing argument; base58's token decode
+  takes its scratch from the token's `get_allocator()` (D8, D9, D22).
+- **B41:** `over`'s allocator is a third, defaulted template parameter held in the format value,
+  deduced from `over{outer, inner, allocator}` (D11, D22).
+- **B42:** two adapters, `each` (per item) and `buffered` (accumulating), rather than one with a
+  policy (D19).
+
 ## Risks / Trade-offs
 
 - [codecs cannot be built before webcpp::secure lands] -> secure is small and ordered first
@@ -562,6 +1139,20 @@ to the owner.
 - [crypto's approved `formats` change specifies `crypto::encode`, `crypto::decode` and
   `crypto::encoded<N, Form>`] -> the owner's decisions 7 and 13 replace them; crypto's change is
   revised onto codecs when its work starts, after codecs (owner decision 10).
+- [A caller reuses a buffer that a stream still borrows] -> the rule is one sentence (D18), every
+  example drains after each send, `drain` stops exactly when the input is free again, and the page
+  says it first; the fuzz and stream tests reuse one buffer between sends to catch a transformer
+  that keeps a view too long.
+- [A stream decode of bad text runs to the end before failing, and its earlier output is invalid]
+  -> the price of a verdict that reveals no position (D12); the page says to discard, and to wipe
+  in a secret operation, what was received before an error; bech32, whose output callers trust
+  most, holds everything until its checksum passes.
+- [The contract is proven against a toy frame, not a real media backend] -> the toy covers what
+  owner decision 15 names (non-byte types, zero or many outputs, held frames, a state, a pipe into
+  a text format); a gap media finds later is a revision of the contract, decided by the owner.
+- [`buffered`'s heap form allocates] -> only in `send` and `flush`, never in `receive`, and the
+  in-place form exists for every codecs format; with an arena allocator it does not touch the
+  global heap (owner decision 23).
 
 ## Migration Plan
 

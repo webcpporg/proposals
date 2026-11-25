@@ -27,6 +27,13 @@ shared by crypto, hash and codecs; and RFC 7468's armor is a codecs format. Late
 placed that guard, with the wipe, the secret type and the constant-time building blocks, in a new
 library, webcpp::secure, instead of webcpp::config, and codecs builds on it.
 
+On 2026-11-25 the owner made the core the conversion contract of all of webcpp: a one-shot and a
+stream transformer of any input type to any output type (FFmpeg's send and receive model), generic
+enough that a later webcpp::media implements it unchanged, composed by types alone (`pipe`), with
+native streaming for every text format that can stream, no heap in a stream's processing loop,
+and constant time and secrecy carried over to the stream forms. The same day he made codecs
+allocator-aware in the standard library's style, with `std::pmr` aliases, only where it allocates.
+
 ## What Changes
 
 - **New library `webcpp::codecs`**, of webcpp's own design, header-only C++20,
@@ -47,7 +54,18 @@ library, webcpp::secure, instead of webcpp::config, and codecs builds on it.
   - `codecs::error`, an error code enumeration in the category `webcpp.codecs`
     (`invalid_character`, `invalid_length`, `invalid_padding`, `checksum_mismatch`,
     `invalid_prefix`, `mixed_case`, `output_too_small`, `input_too_long`);
-  - composition, `codecs::over<Outer, Inner>` (PEM is the armor over DER).
+  - composition, `codecs::over<Outer, Inner>` (PEM is the armor over DER), with an optional
+    allocator for its heap intermediate;
+  - the conversion contract, for any data: the concepts `codecs::one_shot_transformer<T>`
+    (`input_type`, `output_type`, `transform(input, output)`) and `codecs::stream_transformer<T>`
+    (`send`, `receive`, `flush`, `reset`, over spans of elements), the flow state `codecs::flow`
+    (`needs_input`, `output_pending`, `finished`) and `codecs::step`, apart from the errors;
+  - stream composition by types: `codecs::pipe(a, b)`, `codecs::drain(t, sink)`, and the two
+    adapters of a one-shot transformer, `codecs::each` (per item) and `codecs::buffered`
+    (accumulating until `flush`);
+  - `codecs::encoder(format)` and `codecs::decoder(format)`, a format's transformer (one-shot always,
+    stream where the format streams natively, through the specialization point
+    `codecs::stream_codec<Format>`).
 - **The default result** when no token is passed: when the input's size is known at compile time
   (`std::array`, `std::span<T, N>`, `secure::secret<N>`, a fixed-size typed value) a fixed-capacity
   result with no heap, `codecs::text<N>` or `codecs::bytes<N>` (a capacity, an actual size, a view
@@ -59,6 +77,13 @@ library, webcpp::secure, instead of webcpp::config, and codecs builds on it.
   destruction), or `codecs::secret_string` and `codecs::secret_byte_vector` (heap, wiped) when the
   size is known only at run time, every wipe by `secure::erase_secret`. Decoding follows the
   requested type: `decode<secure::secret<32>>` is secret.
+- **Allocators where codecs allocates**, in the standard library's style: the heap results, the
+  heap secret types (`basic_secret_string<Allocator>`, `basic_secret_byte_vector<Allocator>`, with
+  `codecs::pmr::secret_string` and `codecs::pmr::secret_byte_vector`, wiped before every
+  `deallocate`, growth included), `buffered`, `each`, `over`'s heap intermediate and base58's
+  token decode; tokens over any `std::basic_string` or `std::vector<std::uint8_t>` allocator and
+  `tokens::return_string(allocator)`. No allocator given: `std::allocator`, and the API is as
+  approved.
 - **Seven format headers, in namespace `codecs::formats`**, each included only by the program that
   uses it, so that a forgotten header is an undeclared name:
   - `<webcpp/codecs/hex.hpp>`: `hex`, lower or upper case;
@@ -76,6 +101,10 @@ library, webcpp::secure, instead of webcpp::config, and codecs builds on it.
   - `<webcpp/codecs/armor.hpp>`: `armor(label)`, RFC 7468's strict textual encoding (the
     boundaries, base64 in lines of 64), composable (`over<armor, der>` is PEM); decoding yields the
     label and the data.
+- **Streams of the formats**: hex, base32, base32hex, base64, base64url, percent and the armor
+  stream natively; bech32 and bech32m encode as a stream and decode holding the data until the
+  checksum passes; base58 streams through `buffered`. A stream allocates nothing, wipes its pending
+  state when secret, and is constant time exactly when its format is.
 - **Constant time, always, for hex, base32, base64, bech32 and the armor, and for base58 when the
   operation is secret**: no table lookup indexed by a secret and no branch on one (libsodium's
   `sodium_bin2hex` and `sodium_bin2base64` are the reference), tested on a constant-time lane
@@ -88,10 +117,13 @@ library, webcpp::secure, instead of webcpp::config, and codecs builds on it.
   vectors; BIP-173's and BIP-350's valid and invalid lists;
   Bitcoin Core's base58 vectors; Boost.URL's own functions as the oracle of `percent`; a counting
   `operator new` that proves the buffer, fixed and secret fixed forms allocate nothing; the
-  constant-time lane; a fuzz target per decoder; every lane, with exceptions on and off.
+  constant-time lane; a fuzz target per decoder; every stream equal to its one-shot form for every
+  chunking; a toy non-byte transformer (packets and frames) that satisfies the concepts and pipes
+  into a text format; an arena memory resource that receives every allocation and an allocator
+  that checks secret buffers are wiped before `deallocate`; every lane, with exceptions on and off.
 - **Documentation**: the library's page, one section per format (what it is, an example, its
-  pitfalls), a chapter on tokens (Boost.URL's tokens included), one on writing a format, and the
-  changelog.
+  pitfalls), a chapter on tokens (Boost.URL's tokens included), one on streams, one on allocators,
+  one on writing a format, one on writing a transformer of other data, and the changelog.
 
 Not in this change, and stated as its consumers: webcpp::trystero's and webcpp::document's own
 encoders move to codecs; webcpp::hash registers `hash::formats::base58check` (double SHA-256) in
@@ -99,6 +131,9 @@ encoders move to codecs; webcpp::hash registers `hash::formats::base58check` (do
 (`crypto::formats::spki`, `pkcs8`, `der`, `raw` with its point forms) through `value_codec` in
 each curve's formats header, PEM being `over<armor, der>`, and `crypto::encode` and
 `crypto::decode` no longer exist. Each is a change of that library, written after this one is accepted.
+Also not in this change: webcpp::media (audio, video and photos over FFmpeg, libwebp or
+WebCodecs), a later library that implements this contract, and an `async_transcode` helper over
+asio's or cobalt's sources and sinks, a possible later change.
 
 ## Capabilities
 
@@ -106,7 +141,9 @@ each curve's formats header, PEM being `over<armor, der>`, and `crypto::encode` 
 
 - `codecs`: webcpp::codecs, the codec contract (`codec`, `value_codec`, the concepts, the sizes,
   the buffer, token and typed forms, the tokens, the fixed and secret results, the errors,
-  composition), the seven formats, constant time for hex, base32, base64, bech32 and the armor and
+  composition), webcpp's conversion contract (the one-shot and stream transformer concepts, the
+  flow, `pipe`, `drain`, `each`, `buffered`, `encoder`, `decoder`), allocators, the seven formats
+  and their streams, constant time for hex, base32, base64, bech32 and the armor and
 for base58's secret operations, with their build,
   tests, lanes and documentation.
 
@@ -131,7 +168,8 @@ None.
   `/webcpp//boost_url` for `percent.hpp` alone. For tests: RFC 4648, BIP-173 and BIP-350's
   vectors, Bitcoin Core's `base58_encode_decode.json` (MIT, with its notice), valgrind and dudect
   as webcpp::crypto's constant-time lane uses them, a fuzzing engine as crypto's fuzz targets use.
-- **Status:** approved by the owner on 2026-11-24 (`decided`); it stays `proposed` in the
+- **Status:** approved by the owner on 2026-11-24 (`decided`) and revised by his decisions of
+  2026-11-25 (the conversion contract, streams, allocators); it stays `proposed` in the
   metadata until `reference/plan.md` carries the plan's code, which `tools/proposals.py` requires
   of an `accepted` proposal, and then becomes `accepted`.
 - **Other proposals:** `libraries/secure`'s genesis comes first (the shared DIT guard, erase,

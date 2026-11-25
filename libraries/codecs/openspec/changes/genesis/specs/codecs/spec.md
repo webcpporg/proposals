@@ -12,7 +12,7 @@ The library SHALL be header-only C++20 in namespace `webcpp::codecs` (with `webc
 - **THEN** it builds and links Boost.URL as webcpp::lexical does, on every target
 
 ### Requirement: Core: the core header depends on nothing and registers no format
-`<webcpp/codecs.hpp>` SHALL declare the contract (`codec`, `value_codec`, `is_secret`, `fixed_byte_storage`, the concepts, the sizes, the buffer, token and typed forms, the tokens, `text`, `bytes`, the secret result types, `error`, `over`) and include no format header, no other webcpp library's header but config's and webcpp::secure's, and no compiled library's header. A format SHALL be reachable only through its own header, so that a program that names `codecs::formats::hex` without including `<webcpp/codecs/hex.hpp>` does not compile because the name is undeclared. This is the library's recorded departure from chapter 3's convenience header, by the owner's decision.
+`<webcpp/codecs.hpp>` SHALL declare the contract (`codec`, `value_codec`, `stream_codec`, `is_secret`, `fixed_byte_storage`, the concepts, the sizes, the buffer, token and typed forms, the tokens, `text`, `bytes`, the secret result types and their `codecs::pmr` aliases, `error`, `over`, the transformer concepts `one_shot_transformer` and `stream_transformer`, `flow`, `step`, `pipe`, `drain`, `buffered`, `encoder`, `decoder`, `capacity` and `secret_operation`) and include no format header, no other webcpp library's header but config's and webcpp::secure's, and no compiled library's header. A format SHALL be reachable only through its own header, so that a program that names `codecs::formats::hex` without including `<webcpp/codecs/hex.hpp>` does not compile because the name is undeclared. This is the library's recorded departure from chapter 3's convenience header, by the owner's decision.
 
 #### Scenario: A forgotten format header
 - **WHEN** a translation unit includes only `<webcpp/codecs.hpp>` and calls `codecs::encode(codecs::formats::base64, bytes)`
@@ -61,11 +61,15 @@ The concepts `codecs::format<F>`, `codecs::encodable<V, F>` and `codecs::decodab
 - **THEN** the result is `output_too_small` and the buffer is unchanged
 
 ### Requirement: Operations: tokens
-`codecs::encode(format, input, token = {})` and `codecs::decode(format, text, token = {})` SHALL return `result<typename Token::result_type>`. A text token MUST be accepted when it has `result_type`, `prepare(n)` returning `char*` and `result()`, so that Boost.URL's `string_token::return_string`, `append_to` and `assign_to` work unchanged; a byte token likewise with `prepare` returning a pointer to a one-byte element. The core MUST call `prepare` at most once, with the exact size, after every check of the input has passed, then `result` once; a token's `static constexpr std::size_t capacity` MUST be compared before `prepare` (`output_too_small`), and a token's `static constexpr bool secret` MUST make the operation secret. `codecs::tokens` MUST provide `automatic` (the default), `return_string`, `append_to(s)`, `assign_to(s)`, `fixed<N>` and `secret`, each serving both directions.
+`codecs::encode(format, input, token = {})` and `codecs::decode(format, text, token = {})` SHALL return `result<typename Token::result_type>`. A text token MUST be accepted when it has `result_type`, `prepare(n)` returning `char*` and `result()`, so that Boost.URL's `string_token::return_string`, `append_to` and `assign_to` work unchanged; a byte token likewise with `prepare` returning a pointer to a one-byte element. The core MUST call `prepare` at most once, with the exact size, after every check of the input has passed, then `result` once; a token's `static constexpr std::size_t capacity` MUST be compared before `prepare` (`output_too_small`), and a token's `static constexpr bool secret` MUST make the operation secret. `codecs::tokens` MUST provide `automatic` (the default), `return_string`, `append_to(s)`, `assign_to(s)`, `fixed<N>` and `secret`, each serving both directions. `append_to` and `assign_to` MUST accept any `std::basic_string<char, Traits, Allocator>` and, for decode, any `std::vector<std::uint8_t, Allocator>`, using that container's allocator; `return_string` and `secret` MUST also be callable with an allocator, whose heap result is built with it.
 
 #### Scenario: Boost.URL's token
 - **WHEN** a program calls `codecs::encode(codecs::formats::hex, bytes, boost::urls::string_token::append_to(text))`
 - **THEN** the hex is appended to `text`, and the same call with an invalid decode leaves `text` unchanged
+
+#### Scenario: A pmr string token
+- **WHEN** a program encodes 32 bytes in hex with `codecs::tokens::append_to(text)` where `text` is a `std::pmr::string` over an arena resource, and with `codecs::tokens::return_string(std::pmr::polymorphic_allocator<char>{&arena})`
+- **THEN** both texts are the hex, the second is a `std::pmr::string`, and the arena records every allocation while the global `operator new` counts none
 
 #### Scenario: A fixed token too small
 - **WHEN** 40 bytes are encoded in base64 with `tokens::fixed<54>{}`
@@ -90,7 +94,7 @@ With no token, `encode` SHALL return `codecs::text<M>` (or `codecs::bytes<M>` fo
 - **THEN** the first gives the 32 bytes and the second `invalid_length`
 
 ### Requirement: Secrecy: the trait, the format and the types
-`codecs::is_secret<T>` SHALL be false unless a library specializes it, and `is_secret_v<T>` read it through `std::remove_cvref_t`. An operation MUST be secret when the value's `is_secret_v` is true, the value codec's `secret` is true, the token's `secret` is true, or the requested type of a typed decode is secret. A secret operation MUST return `secret_text<N>` or `secret_bytes<N>` (in place, move-only, wiped on destruction and on move, copied only by `clone()`) when the size is bounded at compile time and `secret_string` or `secret_byte_vector` (on the heap, move-only, wiped before the memory is freed) otherwise, and MUST wipe every buffer of the library's that held its bytes, every wipe by `secure::erase_secret`. The core MUST specialize `is_secret` and `fixed_byte_storage` for `secure::secret<N>`.
+`codecs::is_secret<T>` SHALL be false unless a library specializes it, and `is_secret_v<T>` read it through `std::remove_cvref_t`. An operation MUST be secret when the value's `is_secret_v` is true, the value codec's `secret` is true, the token's `secret` is true, or the requested type of a typed decode is secret. A secret operation MUST return `secret_text<N>` or `secret_bytes<N>` (in place, move-only, wiped on destruction and on move, copied only by `clone()`) when the size is bounded at compile time and `secret_string` or `secret_byte_vector` (on the heap, move-only, wiped before the memory is freed) otherwise, and MUST wipe every buffer of the library's that held its bytes, every wipe by `secure::erase_secret`. The core MUST specialize `is_secret` and `fixed_byte_storage` for `secure::secret<N>`. `secret_string` and `secret_byte_vector` MUST be the `std::allocator` aliases of `basic_secret_string<Allocator>` and `basic_secret_byte_vector<Allocator>`, and `codecs::pmr::secret_string` and `codecs::pmr::secret_byte_vector` their `std::pmr::polymorphic_allocator` aliases.
 
 #### Scenario: A secret type encodes to a wiped text
 - **WHEN** a test specializes `is_secret` for a 32-byte type of its own and encodes it in hex with no token
@@ -105,7 +109,7 @@ With no token, `encode` SHALL return `codecs::text<M>` (or `codecs::bytes<M>` fo
 - **THEN** the operation is secret, its temporaries are wiped and no heap is used
 
 ### Requirement: Composition: over
-`codecs::over<Outer, Inner>` SHALL be a format whose encode encodes with `Inner` and then with `Outer`, and whose decode decodes with `Outer` and then with `Inner`; `Inner` MAY be a codec or a value codec's format, `Outer` MUST be a codec, text feeding `Outer` as bytes. Its `name` MUST be `Outer`'s, `" over "` and `Inner`'s; it MUST be constructible from values by class template argument deduction; it MUST be constant time when every link is and secret when any link's operation is; its intermediate MUST be held in place when its bound is known at compile time and MUST be wiped when the chain is secret.
+`codecs::over<Outer, Inner>` SHALL be a format whose encode encodes with `Inner` and then with `Outer`, and whose decode decodes with `Outer` and then with `Inner`; `Inner` MAY be a codec or a value codec's format, `Outer` MUST be a codec, text feeding `Outer` as bytes. Its `name` MUST be `Outer`'s, `" over "` and `Inner`'s; it MUST be constructible from values by class template argument deduction; it MUST be constant time when every link is and secret when any link's operation is; its intermediate MUST be held in place when its bound is known at compile time, MUST otherwise come from `over`'s allocator (a third template parameter, `std::allocator<std::uint8_t>` by default, deduced from `over{outer, inner, allocator}`), and MUST be wiped when the chain is secret. `over` MUST stay one-shot.
 
 #### Scenario: Hex over base64
 - **WHEN** 16 bytes are encoded with `codecs::over{codecs::formats::hex, codecs::formats::base64}` and decoded back
@@ -132,6 +136,10 @@ With no token, `encode` SHALL return `codecs::text<M>` (or `codecs::bytes<M>` fo
 - **WHEN** every pair of Bitcoin Core's `base58_encode_decode.json` is encoded and decoded
 - **THEN** each text and each byte string is the file's
 
+#### Scenario: base58 streams only through buffered
+- **WHEN** a program passes `codecs::encoder(codecs::formats::base58)` to `codecs::drain`, and then streams `codecs::buffered(codecs::encoder(codecs::formats::base58))` over the file's inputs in chunks
+- **THEN** the first stops the build with a message naming `codecs::buffered`, and the second gives the file's texts
+
 ### Requirement: Format: base64 and base64url
 `<webcpp/codecs/base64.hpp>` SHALL declare `formats::base64` (RFC 4648 section 4, padding written by default) and `formats::base64url` (section 5, padding omitted by default), each taking the other padding by option. Decode MUST be canonical: it refuses whitespace, line breaks and the other alphabet's characters (`invalid_character`), padding against the option and non-zero trailing bits (`invalid_padding`), and a length no encoding has (`invalid_length`).
 
@@ -149,6 +157,14 @@ With no token, `encode` SHALL return `codecs::text<M>` (or `codecs::bytes<M>` fo
 #### Scenario: BIP-173's and BIP-350's lists
 - **WHEN** every valid string of BIP-173 is decoded with `bech32` and every valid string of BIP-350 with `bech32m`, and every invalid string of both with its format
 - **THEN** every valid string passes the checksum and case checks; each whose data regroup into bytes with at most 4 zero padding bits decodes and encodes back to its lower-case form, the others (BIP-350's 82 `l` characters) are refused with `invalid_padding`; and every invalid one is refused with the error the test's table maps its reason to
+
+#### Scenario: The stream decoder holds until the checksum
+- **WHEN** a valid bech32 text is sent to `codecs::decoder(formats::bech32("bc"))` one character at a time, receiving after each, and then the same text with its last character changed
+- **THEN** every receive before `flush` gives zero bytes; after `flush` the first gives the data and the second `checksum_mismatch` with no byte ever delivered
+
+#### Scenario: A hold larger than the default
+- **WHEN** a 300-character bech32 text is decoded by `codecs::decoder(formats::bech32("lnbc", 1023), codecs::capacity<1023>)` and by `codecs::decoder(formats::bech32("lnbc", 1023))`
+- **THEN** the first gives the data, and the second reports `input_too_long` at `flush`, having delivered nothing
 
 #### Scenario: A Nostr public key
 - **WHEN** 32 bytes are encoded with `formats::bech32("npub")`
@@ -173,11 +189,15 @@ With no token, `encode` SHALL return `codecs::text<M>` (or `codecs::bytes<M>` fo
 - **THEN** every text and every byte string equals Boost.URL's own functions' on the same input
 
 ### Requirement: Constant time: hex, base32, base64, bech32 and armor always, base58 when secret
-The encode and decode of `hex`, `base32`, `base32hex`, `base64`, `base64url`, `bech32`, `bech32m` and `armor` SHALL, on every call, and of `base58` when the operation is secret (a secret input or a secret destination), index no table by a data byte and branch on no data byte; decode MUST accumulate its verdict over the whole input and report it once, and a secret `base58` MUST run a number of operations that depends on the input's length alone. Only the input's length, the output's length, the format's options, bech32's human-readable part, the armor's label and the result's success MAY be public. `codec<F>::constant_time` MUST be true for the always constant-time formats and false for the others, and `codec<formats::base58_t>::constant_time_when_secret` MUST be true. On arm64 a secret operation MUST set DIT for its duration and restore the thread's state after it through `secure::timing_guard`, engaged only when the operation is secret. The masks MUST be webcpp::secure's constant-time blocks, and a verdict branched on by design MUST pass through `secure::declassify` first; the library MUST hold no timing guard, wipe or constant-time primitive of its own.
+The encode and decode of `hex`, `base32`, `base32hex`, `base64`, `base64url`, `bech32`, `bech32m` and `armor`, in their one-shot and stream forms, SHALL, on every call, and of `base58` when the operation is secret (a secret input or a secret destination), index no table by a data byte and branch on no data byte; decode MUST accumulate its verdict over the whole input and report it once, and a secret `base58` MUST run a number of operations that depends on the input's length alone. Only the input's length, the output's length, the format's options, bech32's human-readable part, the armor's label and the result's success MAY be public. `codec<F>::constant_time` MUST be true for the always constant-time formats and false for the others, and `codec<formats::base58_t>::constant_time_when_secret` MUST be true. On arm64 a secret operation MUST set DIT for its duration and restore the thread's state after it through `secure::timing_guard`, engaged only when the operation is secret. The masks MUST be webcpp::secure's constant-time blocks, and a verdict branched on by design MUST pass through `secure::declassify` first; the library MUST hold no timing guard, wipe or constant-time primitive of its own.
 
 #### Scenario: memcheck sees no secret-dependent access
 - **WHEN** the constant-time lane marks the input undefined and runs encode and decode of each always constant-time format, and base58's secret encode and decode, under memcheck
 - **THEN** no conditional jump and no address depends on it, while the planted table-indexed hex is reported
+
+#### Scenario: A chunked stream under memcheck
+- **WHEN** the constant-time lane marks the input undefined and streams each always constant-time format's encoder and decoder, made with `codecs::secret_operation`, in chunks of fixed public sizes
+- **THEN** no conditional jump and no address depends on the input in any `send`, `receive` or `flush`, except the declassified verdict after `flush`
 
 #### Scenario: dudect judges
 - **WHEN** dudect measures hex, base32, base64, bech32 and armor decode, and base58's secret decode of a fixed length, with two classes of input natively
@@ -188,14 +208,18 @@ The encode and decode of `hex`, `base32`, `base32hex`, `base64`, `base64url`, `b
 - **THEN** the seam records one guard entered for the secret call, in codecs' function, and none for the public call
 
 ### Requirement: Allocation: no heap where the size is known
-The buffer forms, the fixed results (`text<N>`, `bytes<N>`, `tokens::fixed<N>`), the secret fixed results and `over` with a static bound SHALL allocate nothing, on every format, percent included.
+The buffer forms, the fixed results (`text<N>`, `bytes<N>`, `tokens::fixed<N>`), the secret fixed results and `over` with a static bound SHALL allocate nothing, on every format, percent included; and every call of a native stream transformer, `pipe`, `drain` and `buffered` with a capacity SHALL allocate nothing once it is constructed.
 
 #### Scenario: A counting operator new
 - **WHEN** `allocation_test` replaces every form of `operator new` with a counter and runs each of these forms on each format
 - **THEN** the counter is zero after every call, on every target
 
+#### Scenario: Streams allocate nothing
+- **WHEN** `allocation_test` streams each native format's encoder and decoder, a `pipe` of two of them, `drain` and `buffered(..., capacity<N>)` over 1 MiB of random bytes in random chunks
+- **THEN** the counter is zero after construction
+
 ### Requirement: Tests: vectors, fuzzing and lanes
-The library's tests SHALL include RFC 7468's examples with OpenSSL's PEM as the armor's oracle, RFC 4648 section 10's vectors, BIP-173's and BIP-350's lists, Bitcoin Core's `base58_encode_decode.json` (copied with its MIT notice), Boost.URL's functions as the oracle of `percent`, the contract's tests (every token, Boost.URL's tokens, the default results' types, typed decodes, `over`, the concepts and the compile-time refusals), the allocation test, the wipe tests, the own lane `constant-time` (memcheck, MemorySanitizer where crypto runs it, dudect with an A/A control, a planted leak that must fail, over every constant-time format and base58's secret operations) and the own lane `fuzz`, one target per decoder (the armor's included) and one for `over`, each asserting no crash, no heap in the buffer form and that what decodes encodes back to the same text (case folded where decode takes either case). Every test MUST run on native, wasip2, wasip3 and Emscripten with its `_no_exceptions` twin, and on MSVC and Apple clang as the other libraries.
+The library's tests SHALL include RFC 7468's examples with OpenSSL's PEM as the armor's oracle, RFC 4648 section 10's vectors, BIP-173's and BIP-350's lists, Bitcoin Core's `base58_encode_decode.json` (copied with its MIT notice), Boost.URL's functions as the oracle of `percent`, the contract's tests (every token, Boost.URL's tokens, the default results' types, typed decodes, `over`, the concepts and the compile-time refusals), the allocation test, the wipe tests, the own lane `constant-time` (memcheck, MemorySanitizer where crypto runs it, dudect with an A/A control, a planted leak that must fail, over every constant-time format and base58's secret operations) and the own lane `fuzz`, one target per decoder (the armor's included) and one for `over`, each asserting no crash, no heap in the buffer form and that what decodes encodes back to the same text (case folded where decode takes either case), and that the stream form, split where the fuzzer chooses, gives the one-shot form's bytes and error; the stream tests (every format's stream equal to its one-shot form for every chunking, the protocol's states, `pipe`, `drain`, `buffered`), the toy non-byte transformer test, and the allocator tests (an arena resource, a wiping-checking allocator). Every test MUST run on native, wasip2, wasip3 and Emscripten with its `_no_exceptions` twin, and on MSVC and Apple clang as the other libraries.
 
 #### Scenario: A fuzzed base64 decoder
 - **WHEN** the fuzz target of `base64` runs for its bounded time from the vectors' corpus
@@ -209,8 +233,86 @@ A library SHALL be able to register a format of its own, a codec or a value code
 - **THEN** `codecs::encode(base58check, payload)` and `codecs::decode(base58check, text)` work, a bad checksum is refused with `checksum_mismatch`, and a program that does not include that header does not see the name
 
 ### Requirement: Documentation: the page
-The library SHALL have its page under `libs/codecs/doc/`, built by `b2 doc`: what codecs is, one section per format (what it is, an example, its pitfalls: base58's quadratic cost and its constant time only when secret, bech32's maximum length, percent's `CharSet`, the armor's strict form), the tokens with Boost.URL's, the default and fixed results, secrecy, composition, writing a format (`codec`, `value_codec`, `is_secret`, `fixed_byte_storage`) and the changelog, every example built and run in the lanes.
+The library SHALL have its page under `libs/codecs/doc/`, built by `b2 doc`: what codecs is, one section per format (what it is, an example, its pitfalls: base58's quadratic cost and its constant time only when secret, bech32's maximum length, percent's `CharSet`, the armor's strict form), the tokens with Boost.URL's, the default and fixed results, secrecy, composition, streams (the two concepts, the flow, the borrowed input, `pipe`, `drain`, `buffered`, which formats stream natively), allocators (the `codecs::pmr` aliases and the tokens with an allocator), writing a format (`codec`, `value_codec`, `is_secret`, `fixed_byte_storage`, `stream_codec`), writing a transformer of other data, and the changelog, every example built and run in the lanes.
 
 #### Scenario: The examples run
 - **WHEN** the lanes build `libs/codecs/example`
 - **THEN** every example of the page builds and runs on every target its Jamfile declares
+
+### Requirement: Contract: two transformer concepts for any data
+`codecs::one_shot_transformer<T>` SHALL hold when `T` is movable, has `input_type` and `output_type` that are cv-unqualified object types of any kind, and has `transform(std::span<input_type const>, std::span<output_type>)` returning `result<std::size_t>`. `codecs::stream_transformer<T>` SHALL hold when `T` has the same types and `send(std::span<input_type const>)` and `receive(std::span<output_type>)` returning `result<step>`, `flush()` returning `result<flow>` and a `noexcept` `reset()`. Neither concept MAY require bytes, characters, constant time, secrecy, a category tag, a virtual function or a format. `transform` MUST write all of its output or nothing. Constant time MAY be stated by an optional `static constexpr bool constant_time`, read by `is_constant_time_v`, and secrecy by `is_secret`.
+
+#### Scenario: A toy media transformer satisfies the contract
+- **WHEN** a test defines `struct packet` and `struct frame` (an index and four pixel values, no byte or character type as the element), a stream transformer `packet` to `frame` that keeps state, gives zero, one or two frames per packet and holds one frame back until the next packet or `flush`, and a one-shot transformer `frame` to `std::uint8_t`
+- **THEN** `static_assert` sees the first satisfy `stream_transformer` and the second `one_shot_transformer`; `codecs::pipe(codecs::pipe(packets_to_frames, codecs::each(frame_to_bytes)), codecs::encoder(codecs::formats::hex))` compiles, and streaming five packets through it gives the hex of the frames' bytes in the expected order
+
+#### Scenario: Types refuse a wrong pipe
+- **WHEN** a program calls `codecs::pipe(codecs::encoder(codecs::formats::hex), packets_to_frames)`
+- **THEN** compilation stops with a message that names `char` and `packet` and says that the first transformer's output is not the second's input
+
+### Requirement: Contract: the flow state and the stream protocol
+`codecs::flow` SHALL be an enumeration with `needs_input`, `output_pending` and `finished`, and `codecs::step` a struct of `count` and `flow`; a flow state MUST never be reported as an error. A stream transformer MUST start in `needs_input`; `send` MUST accept input only in `needs_input` and otherwise return `{0, state}`; accepted input MUST be borrowed until the transformer next reports `needs_input` or `finished`, or is reset or destroyed; `receive` MUST write at most its span's size and return the count and the state; `flush` MUST end the input, and after it nothing MUST be accepted until `reset`. A fault of the data MUST be reported once, after `flush`, by the first call that has processed the whole input, and MUST be the error the one-shot form gives for the same input (`each`, whose items are independent, reports an item's error with that item); a fault of the format's configuration alone MUST be reported by the first call; after an error every call MUST return it until `reset`. `reset` MUST return the transformer to `needs_input` with nothing borrowed or pending.
+
+#### Scenario: Send while output is pending
+- **WHEN** 64 bytes are sent to `codecs::encoder(codecs::formats::hex)`, then 4 more before any receive
+- **THEN** the first send returns `{64, output_pending}`, the second `{0, output_pending}`, and after receiving until `needs_input` the second send is accepted
+
+#### Scenario: Every chunking equals the one-shot form
+- **WHEN** each vector of each streaming format is split into every two and three chunks, and into chunks of one element, and received through output spans of one element and of 1024
+- **THEN** the concatenated output equals the one-shot `encode` or `decode`, and each invalid vector gives the one-shot form's error, after `flush`
+
+#### Scenario: After the end and after an error
+- **WHEN** a program sends to a finished hex encoder, and calls `receive` twice on a hex decoder whose `flush` reported `invalid_character`
+- **THEN** the send returns `{0, finished}`, both receives return `invalid_character`, and after `reset` the decoder decodes a valid text
+
+### Requirement: Composition: pipe, drain, each and buffered
+`codecs::pipe(first, second)` SHALL take two stream transformers and return a stream transformer of `first`'s input type to `second`'s output type, compiling only when `first`'s `output_type` equals `second`'s `input_type` or both are one-byte character or byte types, with an in-place intermediate of `default_capacity_v` elements or `capacity<N>`; a one-shot argument MUST stop the build with a message naming `codecs::each` and `codecs::buffered`. `codecs::drain(transformer, sink)` SHALL receive until `needs_input` or `finished`, call the sink, a template parameter, with each piece, and return the state or the first error (the sink's included). `codecs::each(transformer)` SHALL make any one-shot transformer a stream transformer that applies it to each input element as a whole unit, accumulating nothing, accepting one element a send, never writing from two items in one receive, counting delivered items in `completed_items()`, reporting an item's error with that item, and holding one item's output only when the caller's span is short (in place with `capacity<N>`, allocating nothing, or through an allocator). `codecs::buffered(transformer)` SHALL make any one-shot transformer a stream transformer that accumulates until `flush`, in place with `capacity<N>` (an input past `N` reported as `input_too_long` at `flush`) or on the heap through an allocator (`std::allocator` by default), allocating only in `send` and `flush`. None of them MAY use a virtual call or `std::function`.
+
+#### Scenario: A stream over equals the one-shot over
+- **WHEN** 1000 random bytes are streamed through `codecs::pipe(codecs::encoder(codecs::formats::base64), codecs::encoder(codecs::formats::hex))` in chunks of 7 and drained into a `std::string`
+- **THEN** the text equals `codecs::encode(codecs::over{codecs::formats::hex, codecs::formats::base64}, bytes)`
+
+#### Scenario: Per item: a stream of frames becomes a stream of images
+- **WHEN** a test's one-shot transformer turns one toy `frame` into one toy `image` object, and five frames are streamed through `codecs::each(frame_to_image)` into a span of one `image` at a time; and the toy `frame` to `std::uint8_t` transformer (a variable number of bytes a frame) is streamed through `codecs::each(frame_to_bytes, codecs::capacity<64>)` into spans of 3 bytes
+- **THEN** the first gives five images in order, each `receive` giving one; the second gives each frame's bytes with no receive mixing two frames and `completed_items()` counting 1 to 5 at the boundaries; neither allocates, and `flush` after the last item gives `finished` at once
+
+#### Scenario: Accumulating: base58 over byte chunks
+- **WHEN** 40 bytes are sent to `codecs::buffered(codecs::encoder(codecs::formats::base58), codecs::capacity<64>)` in chunks of 7, then flushed and drained
+- **THEN** every receive before `flush` gives nothing, the text after `flush` equals the one-shot base58, and no allocation is counted
+
+#### Scenario: A sink's error stops the drain
+- **WHEN** `drain` calls a sink that returns an error at its second piece
+- **THEN** `drain` returns that error and the sink is not called again
+
+### Requirement: Streams of the formats: encoder and decoder
+`codecs::encoder(format)` and `codecs::decoder(format)` SHALL return a transformer of `std::uint8_t` to `char` (and back) that is a `one_shot_transformer` for every format with a codec, and also a `stream_transformer` when the format's header specializes `codecs::stream_codec<Format>`: hex, base32, base32hex, base64, base64url, percent, armor, bech32 and bech32m. base58 MUST NOT stream natively and MUST stream through `buffered`. bech32's stream decoder MUST hold its output in place until `flush` has verified the checksum, with a hold for 90 characters by default and `capacity<N>` for more. `codecs::encoder(format, codecs::secret_operation)` MUST make the transformer secret. The one-shot `encode` and `decode` MUST be unchanged.
+
+#### Scenario: A file in base64 with no heap
+- **WHEN** a program reads a file in 4096-byte chunks into one buffer, sends each chunk to `codecs::encoder(codecs::formats::base64)` and drains into a fixed output span before reading the next
+- **THEN** the text equals the one-shot encoding of the whole file and no allocation is counted
+
+#### Scenario: Armor as a stream
+- **WHEN** a DER is streamed through `codecs::encoder(codecs::formats::armor("PUBLIC KEY"))` in chunks of 5 bytes, and the result through `codecs::decoder(codecs::formats::armor)`
+- **THEN** the text equals the one-shot armor, byte for byte, and the decoder gives the DER and `label()` "PUBLIC KEY" after `flush`
+
+### Requirement: Streams: no heap, secrecy and constant time
+A native stream transformer SHALL keep only its minimal pending state, read the caller's input and write the caller's output, and allocate nothing. A secret stream transformer MUST be move-only, MUST hold an engaged `secure::timing_guard` in each call, and MUST wipe its pending state, bech32's hold, `pipe`'s intermediate and `buffered`'s storage with `secure::erase_secret` on `reset`, on destruction and in the moved-from object; `drain` MUST wipe its own buffer before returning when the transformer is secret. A format's stream form MUST be constant time exactly when its one-shot form is, with chunk sizes public.
+
+#### Scenario: A secret stream's state is wiped
+- **WHEN** a test streams 31 secret bytes into `codecs::encoder(codecs::formats::base64, codecs::secret_operation)` (leaving one byte pending), then moves it, resets the target and destroys both
+- **THEN** the pending state reads zero through the test seam after the move (in the source), after `reset` and after destruction, and the guard seam records one guard per call
+
+### Requirement: Allocators: only what allocates takes one
+The library SHALL be allocator-aware in the standard library's style: the heap results, `basic_secret_string<Allocator>`, `basic_secret_byte_vector<Allocator>`, `buffered<T, Allocator>`, `over`'s heap intermediate and base58's decode into a token (its scratch from the token's `get_allocator()`) MUST take an allocator, used through `std::allocator_traits` (rebinding, construction, propagation on copy, move and swap); the typed decode into a heap type MUST accept a trailing allocator. The native stream transformers, `pipe`, `drain`, `text<N>`, `bytes<N>`, the secret fixed results and the buffer forms MUST take none. With no allocator, `std::allocator` MUST be used and every approved spelling MUST keep its meaning. A heap secret type, a secret `buffered` and a secret `over` intermediate MUST wipe every byte with `secure::erase_secret` before `deallocate`, including the old buffer when they grow, with any allocator.
+
+#### Scenario: An arena receives every allocation
+- **WHEN** a test gives a recording `std::pmr::monotonic_buffer_resource`-backed arena to `tokens::return_string`, `append_to` of a `std::pmr::vector<std::uint8_t>`, `codecs::pmr::secret_byte_vector`, `codecs::decode<std::pmr::vector<std::uint8_t>>(formats::base64, text, allocator)`, `buffered` over base58, `over{formats::hex, formats::base58, allocator}` and a base58 decode into a pmr token
+- **THEN** the arena records each allocation and the global `operator new` counts none
+
+#### Scenario: A secret type's buffers are wiped before deallocate, also on growth
+- **WHEN** a counting allocator that checks every byte reads zero at `deallocate` backs a `basic_secret_byte_vector` decoded from 64 hex digits, then appended to past its capacity twice, then destroyed; and the same with a `basic_secret_string`
+- **THEN** the allocator counts three deallocations for each, every buffer reads zero when it is returned, and none is returned unwiped
+
+#### Scenario: The approved spelling is unchanged
+- **WHEN** a program written against the approved API (no allocator anywhere) is compiled
+- **THEN** its result types are `std::string`, `std::vector<std::uint8_t>`, `secret_string` and `secret_byte_vector`, which are `basic_secret_string<std::allocator<char>>` and `basic_secret_byte_vector<std::allocator<std::uint8_t>>`
