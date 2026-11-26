@@ -5,7 +5,7 @@ webcpp:
   title: "codecs: one contract for turning bytes and values into text and back, one header per format, tokens like Boost.URL"
   kind: own
   port_of: null
-  status: proposed
+  status: accepted
   release: null
   implementation: null
   decided: 2026-11-24

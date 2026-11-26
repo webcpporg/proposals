@@ -169,9 +169,9 @@ None.
   vectors, Bitcoin Core's `base58_encode_decode.json` (MIT, with its notice), valgrind and dudect
   as webcpp::crypto's constant-time lane uses them, a fuzzing engine as crypto's fuzz targets use.
 - **Status:** approved by the owner on 2026-11-24 (`decided`) and revised by his decisions of
-  2026-11-25 (the conversion contract, streams, allocators); it stays `proposed` in the
-  metadata until `reference/plan.md` carries the plan's code, which `tools/proposals.py` requires
-  of an `accepted` proposal, and then becomes `accepted`.
+  2026-11-25 (the conversion contract, streams, allocators); `accepted` on 2026-11-26 once
+  `reference/plan.md` carried the plan's code, which `tools/proposals.py` requires of an
+  `accepted` proposal.
 - **Other proposals:** `libraries/secure`'s genesis comes first (the shared DIT guard, erase,
   secret and constant-time blocks); `libraries/config`'s change `timing-guard`, which this genesis
   first named, is withdrawn. Follow-up changes, none of them part of this genesis, after codecs: `libraries/trystero`
