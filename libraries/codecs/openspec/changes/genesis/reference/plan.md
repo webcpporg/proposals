@@ -24,7 +24,7 @@ gcc 15, wasi-sdk 34 (wasip2, wasip3), Emscripten 6.0.11, MSVC 14.3 and 14.5 (the
 (secure's harness, copied), Python and Node tools of the superproject.
 
 **Spec:** this change, `libraries/codecs/openspec/changes/genesis/` of webcpporg/proposals at
-`b8c4407`: `proposal.md`, `design.md` (owner decisions 1 to 26, D1 to D22, B1 to B47, all
+`b8c4407`: `proposal.md`, `design.md` (owner decisions 1 to 27, D1 to D22, B1 to B47, all
 binding but where a ruling below changes a builder's call), `specs/codecs/spec.md` (binding),
 `tasks.md`. Read design.md and spec.md before any task, and secure's design
 (`libraries/secure/openspec/changes/genesis/design.md`) for the API codecs builds on.
@@ -1420,8 +1420,11 @@ Model tier: most capable (the hold, the checksum by masks, the parts). Covers ta
 **Files:** create `include/webcpp/codecs/bech32.hpp`, `include/webcpp/codecs/detail/formats/bech32.hpp`,
 `include/webcpp/codecs/detail/formats/bounded_label.hpp` (shared with armor),
 `test/bech32_test.cpp`, `test/bech32_vectors.hpp` (BIP-173's and BIP-350's valid and invalid
-lists, cited, ruling R8), `test/bech32_stream_test.cpp`, the lanes' additions
-(`bech32_fuzz.cpp`, `bech32m_fuzz.cpp`); modify `test/Jamfile`.
+lists and their segwit addresses with their scriptPubKeys, and BOLT 11's first example invoice,
+each cited, ruling R8: no file of `third_party/libs` holds a BOLT 11 invoice, `bips` has BIP-173
+and BIP-350 only), `test/bech32_stream_test.cpp`, `test/messages/bech32_maximum_length_too_small/`,
+the lanes' additions (`bech32_fuzz.cpp`, `bech32m_fuzz.cpp`, `bech32_words_fuzz.cpp`); modify
+`test/Jamfile`, `test/messages/Jamfile`.
 
 **Interfaces:**
 
@@ -1437,29 +1440,62 @@ public:                                          // longer: holds nothing and ov
 };
 }
 namespace webcpp::codecs::formats {
-struct bech32_t {                    // bech32m_t the same, name "bech32m"
-    static constexpr std::string_view name = "bech32";
-    detail::bounded_label<83> human_readable_part;
-    std::size_t maximum_length = 90;
-    [[nodiscard]] constexpr bech32_t operator()(std::string_view human_readable_part,
-                                                std::size_t maximum_length = 90) const noexcept;
+enum class bech32_variant : unsigned char { bech32 = 1, bech32m = 2 };  // the checksum's constant: 1, 0x2bc830a3
+struct bech32_bytes {};   // the default: bytes, 8 to 5 bits with zero padding, padding checked on decode
+struct bech32_words {};   // each element one 5-bit value, 0 to 31, as it is (a word is 5 bits, not a machine word)
+
+template <class Data, std::size_t MaximumLength = 90>
+struct bech32_parts {
+    text<83> human_readable_part;
+    bytes<detail::bech32_data_capacity<Data>(MaximumLength)> data;  // MaximumLength - 8 words, or their whole bytes
 };
+
+template <bech32_variant Variant, std::size_t MaximumLength = 90, class Data = bech32_bytes>
+class basic_bech32 {
+    static_assert(MaximumLength >= 8, "webcpp::codecs: a bech32 maximum length is at least 8 characters");
+public:
+    static constexpr std::string_view name = Variant == bech32_variant::bech32 ? "bech32" : "bech32m";
+    static constexpr std::size_t maximum_length = MaximumLength;
+    using data_type = Data;
+    using parts_type = bech32_parts<Data, MaximumLength>;
+    constexpr basic_bech32() noexcept = default;  // no human-readable part: decodes any
+    [[nodiscard]] constexpr basic_bech32 operator()(std::string_view chosen_part) const noexcept;
+    [[nodiscard]] constexpr basic_bech32<Variant, MaximumLength, bech32_words> words() const noexcept;
+    [[nodiscard]] constexpr std::string_view human_readable_part() const noexcept;
+private:
+    detail::bounded_label<83> part_;
+};
+using bech32_t = basic_bech32<bech32_variant::bech32>;
+using bech32m_t = basic_bech32<bech32_variant::bech32m>;
 inline constexpr bech32_t bech32{};
 inline constexpr bech32m_t bech32m{};
-struct bech32_parts { text<83> human_readable_part; std::vector<std::uint8_t> data; };
+
+// BIP-173's convertbits from 8 to 5 with zero padding, appended to any container with push_back.
+template <class Words> void append_words_from_bytes(Words& words, std::span<std::uint8_t const> bytes);
+// From 5 to 8: a value above 31 invalid_character; more than 4 padding bits or a non-zero one
+// invalid_padding; output_too_small. Constant time, as the format.
+[[nodiscard]] result<std::size_t> bytes_from_words(std::span<std::uint8_t const> words,
+                                                   std::span<std::uint8_t> out) noexcept;
 }
-// value_codec<formats::bech32_t, formats::bech32_parts> and <bech32m_t, ...>: decode only
-// (output_kind::text input), any human-readable part when the format has none.
-// stream_codec: encoder writes as it goes and the checksum at flush; decoder holds raw characters
-// (Options.capacity, 90 when 0, B47) and gives human_readable_part() after a successful flush.
+// codec<formats::basic_bech32<V, M, D>> for every instance; value_codec<basic_bech32<V, M, D>,
+// bech32_parts<D, M>>: decode only (output_kind::text input), any human-readable part when the
+// format has none (R12). stream_codec: the encoder writes as it goes and the checksum at flush;
+// the decoder holds raw characters in place (Options.capacity, MaximumLength when 0, B47; a
+// capacity above MaximumLength stops the build in decoder's static_assert) and gives
+// human_readable_part() after a successful flush.
 ```
-  The configuration's faults, checked first (B23): a human-readable part over 83 characters
-  (`overflowed()`), outside 33 to 126, or empty on encode: `invalid_prefix`; `maximum_length`
-  below the shortest valid text (8): `invalid_prefix`. `polymod`'s conditional XOR is
-  `select` by a mask over the five generator words (D12); the alphabet by `lookup` over the
-  32-entry table and its inverse by masks. The bound counts 83 characters of human-readable part.
-  Decode with no human-readable part in the format accepts any (D20's rule for the stream, the
-  same one-shot).
+  The parameter is `chosen_part` (F14, MSVC's C4458); `chosen_maximum` is gone with the run-time
+  maximum. F25 is replaced: a maximum length below the shortest valid text (8) can no longer
+  exist at run time; `basic_bech32`'s `static_assert` stops the build, tested by the message case
+  `messages/bech32_maximum_length_too_small` (owner decision 27). The configuration's one fault,
+  checked first (B23): a human-readable part over 83 characters (`overflowed()`), outside 33 to
+  126, or empty on encode: `invalid_prefix`. `polymod`'s conditional XOR is `select` by a mask
+  over the five generator words (D12), its final constant the variant's; the alphabet by `lookup`
+  over the 32-entry table and its inverse by masks; in words mode the encoder's verdict on a
+  value above 31 is accumulated by a mask, as a decode's. Every bound comes from `MaximumLength`
+  and 83 characters of human-readable part: the scratch, the hold and `bech32_parts` are in place,
+  and no form allocates. Decode with no human-readable part in the format accepts any (D20's rule
+  for the stream, the same one-shot, R12).
 
 - [ ] **Step 1: Write the failing tests:** the format checks, with every valid string of BIP-173
   decoded with `bech32` and of BIP-350 with `bech32m` (each passes the checksum and case checks;
@@ -1467,18 +1503,41 @@ struct bech32_parts { text<83> human_readable_part; std::vector<std::uint8_t> da
   lower-case form; the others are `invalid_padding`), every invalid string refused with the error
   the test's table maps its reason to (the spec's scenario "BIP-173's and BIP-350's lists");
   32 bytes with `bech32("npub")` give a text of 63 characters starting `npub1` that decodes back
-  (the spec's scenario); `decode<formats::bech32_parts>(formats::bech32, text)` gives the part and
-  the data; a valid text sent to `decoder(formats::bech32("bc"))` one character at a time,
-  receiving after each, gives zero bytes before `flush` and the data after it; with its last
-  character changed, `checksum_mismatch` with no byte ever delivered (the spec's scenario "The
-  stream decoder holds until the checksum"); a 300-character text with
-  `decoder(formats::bech32("lnbc", 1023), capacity<1023>)` gives the data and with
-  `decoder(formats::bech32("lnbc", 1023))` `input_too_long` at `flush`, nothing delivered (the
-  spec's scenario "A hold larger than the default"); a text with an invalid character and a bad
-  checksum, under a human-readable part of 84 characters, gives `invalid_prefix` by the stream's
-  first call and one-shot (the spec's scenario "A configuration fault wins").
+  (the spec's scenario); `decode<formats::bech32_t::parts_type>(formats::bech32, text)` gives the
+  part and the data, with no allocation counted. Words mode (owner decision 27): every valid
+  segwit address of BIP-173 (version 0) and BIP-350, built from its scriptPubKey as the version
+  word (`OP_0` is 0, `OP_1` to `OP_16` are 1 to 16) followed by `append_words_from_bytes(program)`
+  into a `std::vector<std::uint8_t>`, encoded with `formats::bech32(prefix).words()` for version 0
+  and `formats::bech32m(prefix).words()` above, gives the address in lower case, and its decode
+  gives the words back, `bytes_from_words` of all but the first giving the program (the spec's
+  scenario "Segwit addresses in words mode"); a word of 32 on encode is `invalid_character`; the
+  Taproot address `bc1p0xlxvlhemja6c4dqv22uapctqupfhlxm9h8z3k2e72q4k9hcz7vqzk5jj0` from its
+  program in words mode, and a different text from the byte 0x01 followed by the program in bytes
+  mode (the spec's scenario "A version as a byte is another text"). `bytes_from_words`: 8 words
+  give 5 bytes with no padding; 2 words (2 padding bits, zero) give 1 byte; 3 words (7 padding
+  bits) are `invalid_padding`; a non-zero padding bit is `invalid_padding`; a value of 32 is
+  `invalid_character`; an output one byte short is `output_too_small`.
+  `basic_bech32<bech32_variant::bech32, 2048>{}("lnbc").words()` decodes BOLT 11's first example
+  invoice ("Please make a donation of any amount using payment_hash 0001...0102", the text
+  copied from BOLT 11's "Examples" section with its source cited) to its words, the first seven
+  reading 1496314658, the example's timestamp, one-shot and through its stream decoder; the same
+  text through `formats::bech32("lnbc").words()` is `input_too_long`, its stream having delivered
+  nothing (the spec's scenario "A Lightning invoice through a larger instance");
+  `messages/bech32_maximum_length_too_small`: names `basic_bech32<bech32_variant::bech32, 7>`,
+  the expected line holding "a bech32 maximum length is at least 8 characters" (the spec's
+  scenario "A maximum length below the shortest text"). A valid text sent to
+  `decoder(formats::bech32("bc"))` one character at a time, receiving after each, gives zero bytes
+  before `flush` and the data after it; with its last character changed, `checksum_mismatch` with
+  no byte ever delivered (the spec's scenario "The stream decoder holds until the checksum");
+  `decoder(basic_bech32<bech32_variant::bech32, 1023>{}("lnbc"), capacity<128>)` holds 128
+  characters, a 300-character text giving `input_too_long` at `flush`; a text with an invalid
+  character and a bad checksum, under a human-readable part of 84 characters, gives
+  `invalid_prefix` by the stream's first call and one-shot (the spec's scenario "A configuration
+  fault wins"). The fuzz targets `bech32`, `bech32m` and `bech32_words` (over
+  `formats::bech32.words()`), each re-encoding what decodes with the human-readable part its
+  `parts_type` decode returned (F8).
 - [ ] **Steps 2 to 4** as the pattern. Expected: pass.
-- [ ] **Step 5: Commit, lint.** `codecs: bech32 and bech32m, constant time, the parts, a stream encoder and a decoder that holds until its checksum passes`. Lint step.
+- [ ] **Step 5: Commit, lint.** `codecs: bech32 and bech32m as a template over the variant, the maximum length and the data, constant time, the parts and the word helpers, a stream encoder and a decoder that holds until its checksum passes`. Lint step.
 
 ### Task 18: base32 and base32hex
 
@@ -1785,7 +1844,11 @@ Model tier: standard. Covers tasks.md 5.1.
   larger instance named by `basic_base58<N, Alphabet>`, its scratch in place, on the stack), an
   alphabet of a program's own as a type, its checksum parameter (webcpp::hash's
   `base58_with_checksum` is what Bitcoin calls Base58Check; a checksum's `compute` must be
-  constant time) and its constant time only when secret; bech32's maximum length and hold; percent's `CharSet` and its own target; the armor's
+  constant time) and its constant time only when secret; bech32's maximum length as a template
+  parameter (a larger instance for Lightning) and its hold, its bytes and words modes (a word is a
+  5-bit value, not a machine word; a segwit version is a word, never a byte, the pitfall shown by
+  BIP-350's Taproot address), and what it leaves to a future webcpp::bitcoin (versions, program
+  sizes, networks' prefixes, Lightning's fields); percent's `CharSet` and its own target; the armor's
   strict form; which formats decode in place), `doc/tokens.adoc` (with Boost.URL's), `doc/results.adoc`
   (default and fixed results, typed decode), `doc/secrecy.adoc`, `doc/composition.adoc` (`over`),
   `doc/streams.adoc` (the two concepts, the flow, the borrowed input first, `pipe`, `drain`,
@@ -1818,7 +1881,7 @@ Model tier: standard. Every place the superproject names a library, as secure's 
 | `.gitmodules`, `libs/codecs` | the submodule | preflight |
 | `AGENTS.md` | the libraries table gains codecs' row ("one contract for converting bytes and values to text and back, and any data through streams; seven formats; webcpp's own" / native, wasip2, wasip3, emscripten; its own lanes `constant-time` and `fuzz` / a submodule at `libs/codecs`; depends on config and secure, percent also on Boost.URL); the layout's list of `libs/<name>/` gains codecs | 23 |
 | `doc/releases/0.1.0.adoc` (or the version in preparation) | New Libraries: codecs, one sentence; Tools and build: `codecs_jamfiles_test.py`, `codecs_dudect_judge_test.py`, the two own lanes in `matrix.py`, `bitcoin_base58_vectors` | 23 |
-| `CODING-GUIDELINES.md` | chapter 17: "### codecs (bytes and values to text and back, and the conversion contract; own; accepted 2026-11-26, built, not merged)" with its decisions (owner decisions 1 to 26, D1 to D22, B1 to B47 with this plan's rulings) each with its `Source:`; chapter 1's list of tools tests gains codecs' | 23 |
+| `CODING-GUIDELINES.md` | chapter 17: "### codecs (bytes and values to text and back, and the conversion contract; own; accepted 2026-11-26, built, not merged)" with its decisions (owner decisions 1 to 27, D1 to D22, B1 to B47 with this plan's rulings) each with its `Source:`; chapter 1's list of tools tests gains codecs' | 23 |
 | `tools/ci/matrix.py`, `tools/ci/matrix_test.py`, `.github/workflows/library.yml` | the two own lanes, packages, judge | 14, 15 |
 | `third_party/Jamfile`, chapter 10's table | `bitcoin_base58_vectors` | 19 |
 | `tools/test/codecs_jamfiles_test.py`, `tools/test/fixtures/codecs_jamfiles/` | new (below) | 23 |
@@ -1956,8 +2019,8 @@ $H $B2 -a --dump-tests --build-dir=bin/lane-emscripten --out-xml=emscripten.$L.x
   `secret` are objects callable with an allocator (B40); `append_to` and `assign_to` functions.
 - **R11:** tasks.md 1.2's chapter 17 entry moves to Task 23, with every other superproject
   registration, so that it records the library as built.
-- **R12:** a bech32 or armor format with no human-readable part or label decodes any, one-shot as
-  the stream (D20 says so for the stream; the one-shot form follows, since every stream equals
+- **R12:** a bech32 or armor format with no human-readable part or label (a default-constructed
+  `basic_bech32`, owner decision 27) decodes any, one-shot as the stream (D20 says so for the stream; the one-shot form follows, since every stream equals
   its one-shot form).
 - **R13:** the order of the formats: hex first, then the constant-time and fuzz lanes, so that
   every later format is checked by both lanes in its own task; base64 before bech32 and armor

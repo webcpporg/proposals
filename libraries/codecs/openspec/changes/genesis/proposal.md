@@ -37,7 +37,10 @@ allocator-aware in the standard library's style, with `std::pmr` aliases, only w
 On 2026-11-26 the owner made base58 a template over its bound, its alphabet and its checksum
 (owner decisions 25 and 26): a bound in the type keeps base58's sizes exact, `noexcept` and
 allocation-free, an alphabet is a type a program may define, and a checksum is a policy type, so
-that webcpp::hash can give Bitcoin's Base58Check without codecs depending on hash.
+that webcpp::hash can give Bitcoin's Base58Check without codecs depending on hash. The same day
+he made bech32 a template over its variant, its maximum length and its data (owner decision 27),
+so that a Lightning invoice is read by a larger instance with no heap and a segwit address is
+built from 5-bit words; segwit's rules stay outside codecs, for a future webcpp::bitcoin.
 
 ## What Changes
 
@@ -100,8 +103,11 @@ that webcpp::hash can give Bitcoin's Base58Check without codecs depending on has
     up to 100 bytes with no checksum, and a larger bound is named by its instance;
   - `<webcpp/codecs/base64.hpp>`: `base64` and `base64url` (RFC 4648 sections 4 and 5), padding
     optional;
-  - `<webcpp/codecs/bech32.hpp>`: `bech32` and `bech32m` (BIP-173, BIP-350) with their
-    human-readable part; decoding yields the human-readable part and the data;
+  - `<webcpp/codecs/bech32.hpp>`: `basic_bech32<Variant, MaximumLength, Data>`, a template over
+    the checksum's variant, the maximum length and the data (bytes, or 5-bit words for segwit
+    addresses and Lightning), everything in place; `bech32` and `bech32m` (BIP-173, BIP-350, 90
+    characters, bytes) with their human-readable part; decoding yields the human-readable part and
+    the data; helpers between bytes and words;
   - `<webcpp/codecs/percent.hpp>`: `percent`, an adapter over Boost.URL's `encoded_size`,
     `encode` and `decode` that takes any Boost.URL `CharSet` (`unreserved_chars`, `pchars`, ...)
     and `boost::urls::encoding_opts`; the only header that depends on Boost.URL, as
@@ -179,7 +185,7 @@ None.
   as webcpp::crypto's constant-time lane uses them, a fuzzing engine as crypto's fuzz targets use.
 - **Status:** approved by the owner on 2026-11-24 (`decided`) and revised by his decisions of
   2026-11-25 (the conversion contract, streams, allocators) and 2026-11-26 (base58 as a template
-  over its bound, alphabet and checksum); `accepted` on 2026-11-26 once
+  over its bound, alphabet and checksum; bech32 as a template over its variant, length and data); `accepted` on 2026-11-26 once
   `reference/plan.md` carried the plan's code, which `tools/proposals.py` requires of an
   `accepted` proposal.
 - **Other proposals:** `libraries/secure`'s genesis comes first (the shared DIT guard, erase,

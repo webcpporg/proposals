@@ -43,7 +43,10 @@ an asynchronous helper (`async_transcode` over asio's or cobalt's sources and si
 later change (owner decision 21); streaming of typed values (`value_codec`), which are whole;
 MIME's line-wrapped base64 (76 columns); RFC 7468's explanatory text and RFC 1421's headers
 around an armor; base58's double SHA-256 checksum (what Bitcoin calls Base58Check, webcpp::hash's
-`base58_with_checksum`, owner decision 26) and crypto's key formats, which are their libraries' follow-ups; ASN.1 in general; the migration of trystero, document, hash and crypto,
+`base58_with_checksum`, owner decision 26) and crypto's key formats, which are their libraries' follow-ups;
+segwit's rules over bech32 (version 0 in bech32 and 1 and above in bech32m, the valid program
+sizes, the networks' prefixes) and Lightning's invoice fields, a future webcpp::bitcoin's (owner
+decision 27); ASN.1 in general; the migration of trystero, document, hash and crypto,
 each a change of its own library.
 
 **Anti-goals:** a format registered by the core header; a format reachable without its header; a
@@ -93,7 +96,8 @@ characters, constant time or secrecy; a category tag (encoder, decoder) on a tra
    over Boost.URL's `encoded_size`, `encode` and `decode` taking any Boost.URL `CharSet`; only this
    header depends on Boost.URL, as webcpp::lexical already does). (base58 becomes a template over
    its bound and its alphabet by decision 25, and over its checksum by decision 26;
-   `formats::base58` keeps Bitcoin's alphabet.)
+   `formats::base58` keeps Bitcoin's alphabet. bech32 becomes a template over its variant, its
+   maximum length and its data by decision 27; `formats::bech32` and `formats::bech32m` stay.)
 6. **Constant time, always, for hex, base64 and bech32**: no table lookup indexed by a secret
    (libsodium's `sodium_bin2hex` and `sodium_bin2base64` as the reference), tested on the
    constant-time lane (ctgrind and dudect) as crypto is.
@@ -166,7 +170,7 @@ characters, constant time or secrecy; a category tag (encoder, decoder) on a tra
     base58 does not stream natively (a whole-number conversion) and streams through `buffered`.
     bech32 encodes as a stream; its decoder holds its output until `flush`, so that nothing is
     delivered before the checksum is verified (its inputs are at most about 90 characters by
-    default, under a settable maximum).
+    default, under a settable maximum). (That maximum is a template parameter by decision 27.)
 20. **No heap in the processing loop.** A stream transformer keeps only its minimal pending state
     and writes into buffers the caller provides. In a secret operation the pending state is wiped
     by `secure::erase_secret` on `reset`, on destruction and on move; chunk boundaries are public.
@@ -258,6 +262,34 @@ characters, constant time or secrecy; a category tag (encoder, decoder) on a tra
     Base58Check, belong to hash's follow-up change, not to codecs (this renames decision 7's
     `hash::formats::base58check`); the page says so. codecs' own tests use a checksum of the
     tests' own as the third parameter.
+27. **bech32 is a template over its variant, its maximum length and its data** (replaces B18's
+    run-time `maximum_length`). `enum class bech32_variant : unsigned char { bech32 = 1, bech32m = 2 }`
+    names the checksum's constant (BIP-173's and BIP-350's). Two data tags: `struct bech32_bytes {}`,
+    the default, bytes regrouped from 8 bits to 5 with zero padding and the padding checked
+    strictly on decode (`invalid_padding`), and `struct bech32_words {}`, each element a 5-bit
+    value from 0 to 31 used as it is (a value above 31 on encode is `invalid_character`; no padding
+    to check). The name "words" is the owner's choice, the term of bitcoinjs's bech32 package; the
+    page says that a word here is a 5-bit value, not a machine word.
+    `template <bech32_variant Variant, std::size_t MaximumLength = 90, class Data = bech32_bytes> class basic_bech32`:
+    the maximum length is a template parameter, so that the scratch, the stream decoder's hold and
+    the results are in place with no heap, and a text past it is `input_too_long`. The
+    human-readable part stays a run-time value held in place (a `text<83>`, 1 to 83 characters of
+    33 to 126; an invalid one is a fault of the configuration, `invalid_prefix`, before any data),
+    set by `operator()(std::string_view)`; a default-constructed format decodes any prefix;
+    `.words()` returns the same format with `Data = bech32_words`. The names: `bech32_t` and
+    `bech32`, `bech32m_t` and `bech32m` (90 characters, bytes); a Lightning invoice's length is
+    reached by naming a larger instance, `basic_bech32<bech32_variant::bech32, 2048>`.
+    `template <class Data> struct bech32_parts` holds the `text<83>` human-readable part and the
+    data in place, sized from the maximum length, for the typed decode. `bech32.hpp` also gives
+    `append_words_from_bytes(Words&, std::span<std::uint8_t const>)` (BIP-173's `convertbits`
+    from 8 to 5, zero padding) and
+    `result<std::size_t> bytes_from_words(std::span<std::uint8_t const> words, std::span<std::uint8_t> out) noexcept`
+    (from 5 to 8, at most 4 padding bits, all zero, else `invalid_padding`; `output_too_small`).
+    Unchanged: lower-case output, the `mixed_case` refusal, the prefix check, the variant's
+    checksum, constant time always (decision 6), the native stream encoder, and the decoder that
+    holds its output until `flush`, its capacity in characters. Outside codecs, for a future
+    webcpp::bitcoin: version 0 in bech32 and 1 and above in bech32m, the valid program sizes, the
+    networks' prefixes, the parsing of Lightning's fields. This changes B18, D13 and D20.
 
 ## Decisions
 
@@ -282,7 +314,7 @@ include/webcpp/codecs/hex.hpp        formats::hex
 include/webcpp/codecs/base32.hpp     formats::base32, formats::base32hex
 include/webcpp/codecs/base58.hpp     formats::basic_base58, its alphabets and checksum concepts, base58
 include/webcpp/codecs/base64.hpp     formats::base64, formats::base64url
-include/webcpp/codecs/bech32.hpp     formats::bech32, formats::bech32m, bech32_parts
+include/webcpp/codecs/bech32.hpp     formats::basic_bech32, bech32, bech32m, bech32_parts, the word helpers
 include/webcpp/codecs/percent.hpp    formats::percent (Boost.URL)
 include/webcpp/codecs/armor.hpp      formats::armor, armor_parts (RFC 7468)
 include/webcpp/codecs/detail/...     the operations (the wipe and the constant-time blocks are secure's)
@@ -347,7 +379,7 @@ template <> struct codec<formats::hex_t> {
 Every public function of the core is written once over this contract; a format writes only these
 six functions. `max_encoded_size` and `max_decoded_size` are the bounds the fixed results take
 their capacity from, so they are constexpr in the size alone (bech32's bound counts the longest
-human-readable part, 83 characters).
+human-readable part, 83 characters, and stops at its `MaximumLength`, owner decision 27).
 
 A format that streams natively also specializes a second point, `stream_codec<Format>` (D20);
 `codec<Format>` is unchanged by the streaming decisions and stays the one-shot contract every
@@ -640,23 +672,42 @@ public, as the input's length is.
   write it), each with the other padding by option (builder's call B16: the defaults). Decode is
   canonical: no line break, no whitespace, no character of the other alphabet, padding as the
   option says, zero trailing bits.
-- **bech32** (`bech32.hpp`): `formats::bech32` and `formats::bech32m`, configured with a
-  human-readable part, `formats::bech32("bc")`, held in the format value (up to 83 characters,
-  in place, so the format never dangles; builder's call B17), and a `maximum_length`, 90 by default
-  as BIP-173 says and settable for Lightning's invoices and Nostr's NIP-19 (builder's call B18).
-  The data are bytes, regrouped into 5-bit groups with zero padding as BIP-173's `convertbits`
-  does, and checked strictly on decode (at most 4 padding bits, all zero; `invalid_padding`).
-  Decode refuses mixed case (`mixed_case`), a human-readable part other than the format's
-  (`invalid_prefix`), a bad checksum (`checksum_mismatch`), a text past `maximum_length`
-  (`input_too_long`), a human-readable part outside 1 to 83 characters of 33 to 126
-  (`invalid_prefix`). Encoding writes lower case. The typed decode
-  `decode<formats::bech32_parts>(formats::bech32, text)` with no human-readable part in the format
-  accepts any and yields both: `bech32_parts{human_readable_part, data}` (a `text<83>` and a
-  `std::vector<std::uint8_t>`). The public name is `human_readable_part`, spelled out (BIP-173's
-  "hrp" is an abbreviation), builder's call B19. A witness version and a segwit address are the
-  caller's (or a later value codec's), not this format's. Its stream encoder writes as it goes;
-  its stream decoder holds the decoded bytes until `flush` verifies the checksum (owner decision
-  19, D20).
+- **bech32** (`bech32.hpp`, owner decision 27): `formats::basic_bech32<Variant, MaximumLength =
+  90, Data = bech32_bytes>`, `Variant` a `bech32_variant` (`bech32` for BIP-173's checksum
+  constant, `bech32m` for BIP-350's), `MaximumLength` the longest text in characters (a
+  `static_assert` refuses one below 8, the shortest text: a one-character human-readable part, the
+  separator and the six checksum characters; this replaces the plan's run-time check of a bad
+  `maximum_length`), `Data` the data tag. `formats::bech32` and `formats::bech32m` (of the types
+  `bech32_t` and `bech32m_t`) are the instances of 90 characters, as BIP-173 says, over bytes; a
+  Lightning invoice or a longer NIP-19 form is read by a larger instance,
+  `basic_bech32<bech32_variant::bech32, 2048>{}("lnbc")` (builder's call B18, changed by owner
+  decision 27). The human-readable part is configured by a call, `formats::bech32("bc")`, and held
+  in the format value (up to 83 characters, in place, so the format never dangles; builder's call
+  B17). With `bech32_bytes` (the default) the data are bytes, regrouped into 5-bit groups with zero
+  padding as BIP-173's `convertbits` does, and checked strictly on decode (at most 4 padding bits,
+  all zero; `invalid_padding`). With `bech32_words` (`formats::bech32("bc").words()`) each element
+  is one 5-bit value, a word, written and read as it is: a value above 31 on encode is
+  `invalid_character`, and there is no padding to check. Decode refuses mixed case (`mixed_case`),
+  a human-readable part other than the format's (`invalid_prefix`), a bad checksum
+  (`checksum_mismatch`), a text past `MaximumLength` (`input_too_long`), a human-readable part
+  outside 1 to 83 characters of 33 to 126 (`invalid_prefix`, a fault of the configuration when it
+  is the format's, checked before any data). Encoding writes lower case. Every bound, the scratch
+  and the results are in place, sized from `MaximumLength`: no form of bech32 allocates. The typed
+  decode `decode<formats::bech32_t::parts_type>(formats::bech32, text)` with no human-readable part
+  in the format accepts any and yields both: `bech32_parts<Data, MaximumLength>{human_readable_part,
+  data}` (a `text<83>` and the data in place; the owner's `bech32_parts<Data>` takes
+  `MaximumLength` as a second parameter, 90 by default, since its data is sized from it, and each
+  format names its own as `parts_type`). The public name is `human_readable_part`, spelled
+  out (BIP-173's "hrp" is an abbreviation), builder's call B19. `append_words_from_bytes(words,
+  bytes)` appends `convertbits` from 8 to 5 with zero padding to any container with `push_back`,
+  and `bytes_from_words(words, out)` regroups from 5 to 8 (`invalid_character` above 31,
+  `invalid_padding` for more than 4 padding bits or a non-zero one, `output_too_small`), so that a
+  segwit address is a version word followed by `append_words_from_bytes(program)` in words mode.
+  Writing the version as a byte in bytes mode gives another text, the pitfall the page names. The
+  segwit rules (which variant for which version, the program sizes, the networks' prefixes) and
+  Lightning's fields are outside codecs, a future webcpp::bitcoin's (owner decision 27). Its
+  stream encoder writes as it goes; its stream decoder holds the raw characters until `flush`
+  verifies the checksum (owner decision 19, D20).
 - **percent** (`percent.hpp`): `formats::percent` is `percent(boost::urls::unreserved_chars,
   boost::urls::encoding_opts{})`, and `percent(char_set, options)` takes any Boost.URL `CharSet`
   and `encoding_opts`. `encoded_size` and `encode` call `boost::urls::encoded_size` and
@@ -708,7 +759,9 @@ exception, in either build.
 - **Vectors:** RFC 7468's examples and, natively, OpenSSL's `PEM_write_bio` of the same DER as
   the armor's oracle; RFC 4648 section 10 for base16 (hex, upper case), base32, base32hex and base64;
   base64url and the unpadded forms derived from them; BIP-173's and BIP-350's valid and invalid
-  strings (checksums, mixed case, human-readable parts, lengths, padding); Bitcoin Core's
+  strings (checksums, mixed case, human-readable parts, lengths, padding), and their segwit
+  addresses built and read in words mode; BOLT 11's example invoice through a 2048-character
+  instance (owner decision 27); Bitcoin Core's
   `src/test/data/base58_encode_decode.json`, copied into `test/data/` with its MIT notice; for
   percent, Boost.URL's own functions on the same inputs (random bytes and every `CharSet` Boost.URL
   names) and the examples of Boost.URL's documentation.
@@ -1095,12 +1148,14 @@ nothing else (the caller's input is borrowed, D18):
   the checksum is verified (owner decision 19): the separator is the last `1` of the text and the
   checksum covers the human-readable part, so neither is known before the end. At `flush` it finds
   the separator, checks the human-readable part, the characters and the checksum, then regroups
-  the data into bytes and delivers them. So for bech32 `capacity<N>` counts characters, the one
-  place where a capacity is not in elements of the output (coordinator ruling, B47). The default
-  hold is 90 characters, the format's default `maximum_length`; `decoder(format,
-  codecs::capacity<N>)` holds `N`, for Lightning's invoices and NIP-19's longer forms. A text past
-  the smaller of the format's `maximum_length` and the hold is `input_too_long`, reported at
-  `flush` with the other faults (B23). With no human-readable part in the format the decoder accepts any and gives it by
+  the data into bytes (or delivers the words, in words mode) and delivers them. So for bech32
+  `capacity<N>` counts characters, the one place where a capacity is not in elements of the output
+  (coordinator ruling, B47). The default hold is the format's `MaximumLength` characters, 90 for
+  `formats::bech32` (owner decision 27); `decoder(format, codecs::capacity<N>)` holds `N`, which
+  may not exceed `MaximumLength` (a `static_assert`: a larger hold could hold nothing the format
+  accepts), and Lightning's invoices and NIP-19's longer forms are read by a larger instance. A
+  text past the smaller of the format's `MaximumLength` and the hold is `input_too_long`, reported
+  at `flush` with the other faults (B23). With no human-readable part in the format the decoder accepts any and gives it by
   `human_readable_part()` after a successful `flush`.
 
 ### D21. Streams: memory, secrecy and constant time
@@ -1224,8 +1279,11 @@ to the owner.
   template's `MaximumBytes`, 100 for the named instances, `maximum_characters` derived from it,
   `input_too_long` past either (D13).
 - **B16:** base64 pads by default, base64url does not.
-- **B17, B18, B19:** bech32 holds its human-readable part in place, defaults `maximum_length` to
-  90, and spells the name out as `human_readable_part`.
+- **B17, B19:** bech32 holds its human-readable part in place and spells the name out as
+  `human_readable_part`.
+- **B18 (changed by owner decision 27):** was "defaults `maximum_length` to 90", a run-time value;
+  the maximum length is `basic_bech32`'s template parameter `MaximumLength`, 90 for
+  `formats::bech32` and `formats::bech32m`, a larger instance named by the caller (D13).
 - **B20:** percent's errors map to `invalid_character` and `invalid_length`.
 - **B21:** the eighth error value is `input_too_long`.
 - **B22:** no measurement in the genesis.
@@ -1286,7 +1344,7 @@ Added with the owner's decisions of 2026-11-25:
   ruling, 2026-11-25).
 - **B47:** bech32's stream decoder holds raw characters, its `capacity<N>` counts characters, and
   its default hold is 90, the format's default `maximum_length` (D20; coordinator ruling,
-  2026-11-25).
+  2026-11-25). Since owner decision 27 the default hold is the format's `MaximumLength`.
 
 ## Risks / Trade-offs
 
