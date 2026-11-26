@@ -34,6 +34,11 @@ native streaming for every text format that can stream, no heap in a stream's pr
 and constant time and secrecy carried over to the stream forms. The same day he made codecs
 allocator-aware in the standard library's style, with `std::pmr` aliases, only where it allocates.
 
+On 2026-11-26 the owner made base58 a template over its bound, its alphabet and its checksum
+(owner decisions 25 and 26): a bound in the type keeps base58's sizes exact, `noexcept` and
+allocation-free, an alphabet is a type a program may define, and a checksum is a policy type, so
+that webcpp::hash can give Bitcoin's Base58Check without codecs depending on hash.
+
 ## What Changes
 
 - **New library `webcpp::codecs`**, of webcpp's own design, header-only C++20,
@@ -80,8 +85,8 @@ allocator-aware in the standard library's style, with `std::pmr` aliases, only w
 - **Allocators where codecs allocates**, in the standard library's style: the heap results, the
   heap secret types (`basic_secret_string<Allocator>`, `basic_secret_byte_vector<Allocator>`, with
   `codecs::pmr::secret_string` and `codecs::pmr::secret_byte_vector`, wiped before every
-  `deallocate`, growth included), `buffered`, `each`, `over`'s heap intermediate and base58's
-  token decode; tokens over any `std::basic_string` or `std::vector<std::uint8_t>` allocator and
+  `deallocate`, growth included), `buffered`, `each` and `over`'s heap intermediate (base58's
+  scratch is in place); tokens over any `std::basic_string` or `std::vector<std::uint8_t>` allocator and
   `tokens::return_string(allocator)`. No allocator given: `std::allocator`, and the API is as
   approved.
 - **Seven format headers, in namespace `codecs::formats`**, each included only by the program that
@@ -89,7 +94,10 @@ allocator-aware in the standard library's style, with `std::pmr` aliases, only w
   - `<webcpp/codecs/hex.hpp>`: `hex`, lower or upper case;
   - `<webcpp/codecs/base32.hpp>`: `base32` and `base32hex` (RFC 4648 sections 6 and 7), padding
     optional;
-  - `<webcpp/codecs/base58.hpp>`: `base58`, Bitcoin's alphabet by default;
+  - `<webcpp/codecs/base58.hpp>`: `basic_base58<MaximumBytes, Alphabet, Checksum>`, a template
+    over its bound, its alphabet (a type: Bitcoin's, Ripple's, Flickr's or a program's own) and an
+    optional checksum (a policy type; codecs defines no algorithm); `base58` is Bitcoin's alphabet
+    up to 100 bytes with no checksum, and a larger bound is named by its instance;
   - `<webcpp/codecs/base64.hpp>`: `base64` and `base64url` (RFC 4648 sections 4 and 5), padding
     optional;
   - `<webcpp/codecs/bech32.hpp>`: `bech32` and `bech32m` (BIP-173, BIP-350) with their
@@ -126,8 +134,9 @@ allocator-aware in the standard library's style, with `std::pmr` aliases, only w
   one on writing a format, one on writing a transformer of other data, and the changelog.
 
 Not in this change, and stated as its consumers: webcpp::trystero's and webcpp::document's own
-encoders move to codecs; webcpp::hash registers `hash::formats::base58check` (double SHA-256) in
-`<webcpp/hash/base58check.hpp>`; webcpp::crypto registers its key formats
+encoders move to codecs; webcpp::hash gives base58 its double SHA-256 checksum,
+`hash::formats::base58_with_checksum` (what Bitcoin calls Base58Check), over codecs'
+`basic_base58`; webcpp::crypto registers its key formats
 (`crypto::formats::spki`, `pkcs8`, `der`, `raw` with its point forms) through `value_codec` in
 each curve's formats header, PEM being `over<armor, der>`, and `crypto::encode` and
 `crypto::decode` no longer exist. Each is a change of that library, written after this one is accepted.
@@ -169,15 +178,16 @@ None.
   vectors, Bitcoin Core's `base58_encode_decode.json` (MIT, with its notice), valgrind and dudect
   as webcpp::crypto's constant-time lane uses them, a fuzzing engine as crypto's fuzz targets use.
 - **Status:** approved by the owner on 2026-11-24 (`decided`) and revised by his decisions of
-  2026-11-25 (the conversion contract, streams, allocators); `accepted` on 2026-11-26 once
+  2026-11-25 (the conversion contract, streams, allocators) and 2026-11-26 (base58 as a template
+  over its bound, alphabet and checksum); `accepted` on 2026-11-26 once
   `reference/plan.md` carried the plan's code, which `tools/proposals.py` requires of an
   `accepted` proposal.
 - **Other proposals:** `libraries/secure`'s genesis comes first (the shared DIT guard, erase,
   secret and constant-time blocks); `libraries/config`'s change `timing-guard`, which this genesis
   first named, is withdrawn. Follow-up changes, none of them part of this genesis, after codecs: `libraries/trystero`
   (its `protocol/text.hpp` encoders replaced by codecs), `libraries/document` (its byte policies
-  over codecs' base64 and base64url), `libraries/hash` (`<webcpp/hash/base58check.hpp>`, which
-  makes hash depend on codecs) and `libraries/crypto` (its `formats` change, approved on
+  over codecs' base64 and base64url), `libraries/hash` (its base58 checksum,
+  `hash::formats::base58_with_checksum`, which makes hash depend on codecs) and `libraries/crypto` (its `formats` change, approved on
   2026-11-22, revised when its work starts so that its formats register through `value_codec`,
   PEM is `over<armor, der>`, and `crypto::encode` and `crypto::decode` are removed; `crypto::secret<N>` is gone, moved to `secure::secret<N>`, for which codecs itself specializes
   `codecs::is_secret`).

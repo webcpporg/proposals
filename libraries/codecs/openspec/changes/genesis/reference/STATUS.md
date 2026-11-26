@@ -12,8 +12,11 @@ preflight, from a local repository whose first commit holds the repository's fil
   `declassify`, the blocks of `secure::constant_time` and the test seams
   `WEBCPP_SECURE_TIMING_ENTERED` and `WEBCPP_SECURE_TEST_WIPE_RECORD`. The plan's preflight checks
   it before Task 1.
-- **The owner's answer to Q1** (base58's ceiling, plan ruling R6) before Task 19; the plan builds
-  the ceiling unless the owner says otherwise.
+
+The owner answered Q1 (base58's ceiling, plan ruling R6) on 2026-11-26, owner decisions 25 and 26:
+base58 is a template over its bound, its alphabet and its checksum, 100 bytes for
+`formats::base58`; the design, the spec and the plan's Task 19 say so, and Task 19 waits for
+nothing more.
 
 ## What to start from
 

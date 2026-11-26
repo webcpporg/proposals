@@ -24,7 +24,7 @@ gcc 15, wasi-sdk 34 (wasip2, wasip3), Emscripten 6.0.11, MSVC 14.3 and 14.5 (the
 (secure's harness, copied), Python and Node tools of the superproject.
 
 **Spec:** this change, `libraries/codecs/openspec/changes/genesis/` of webcpporg/proposals at
-`b8c4407`: `proposal.md`, `design.md` (owner decisions 1 to 24, D1 to D22, B1 to B47, all
+`b8c4407`: `proposal.md`, `design.md` (owner decisions 1 to 26, D1 to D22, B1 to B47, all
 binding but where a ruling below changes a builder's call), `specs/codecs/spec.md` (binding),
 `tasks.md`. Read design.md and spec.md before any task, and secure's design
 (`libraries/secure/openspec/changes/genesis/design.md`) for the API codecs builds on.
@@ -103,7 +103,7 @@ Format C++ first with `.local/wasi-sdk/bin/clang-format -i <files>`. Deleted fil
   `libs/codecs: the gitlink at <what> (<sha>)`. Never `git add -A` or `git add libs` in the
   superproject.
 - Scope: codecs' genesis alone. trystero's `protocol/text.hpp`, document's base64 policies, hash's
-  base58check and crypto's formats are later changes (Follow-ups, at the end), never tasks here.
+  base58 checksum (`base58_with_checksum`) and crypto's formats are later changes (Follow-ups, at the end), never tasks here.
 - Dependencies (D1): the target `/webcpp/codecs//codecs` is `<include>include`,
   `/boost//headers`, `/webcpp/config//config` and `/webcpp/secure//secure`; the target
   `/webcpp/codecs//percent` is `codecs` and `/webcpp//boost_url`. No header of the library includes
@@ -1511,11 +1511,14 @@ tasks.md 3.5 and 3.8's interoperation test.
 
 **Files:** create `include/webcpp/codecs/base58.hpp`, `include/webcpp/codecs/detail/formats/base58.hpp`,
 `test/base58_test.cpp`, `test/base58_buffered_test.cpp`, `test/interoperation_test.cpp`,
-`test/support/base58check.hpp` (the test's own `base58check`, a codec over `formats::base58` and
-a 4-byte checksum of the test's own, since codecs has no hash: a 32-bit state from 0, for each
-byte `state = std::rotl(state, 5) ^ byte`, written big-endian), `test/messages/drain_of_base58/`, the lanes' additions
-(`base58_fuzz.cpp`); modify `test/Jamfile`, `test/allocator_test.cpp`,
-`test/allocator_throw_test.cpp`.
+`test/support/base58_checksum.hpp` (the tests' own checksum policy, since codecs has no hash,
+owner decision 26: `test::rotate_xor_checksum`, `size` 4, a 32-bit state from 0, for each byte
+`state = std::rotl(state, 5) ^ byte`, written big-endian, no branch and no table on the data; and
+`test::base58_with_checksum`, of the type `formats::basic_base58<100, formats::bitcoin_alphabet,
+test::rotate_xor_checksum>`, the form of hash's follow-up), `test/messages/drain_of_base58/`,
+`test/messages/base58_alphabet_not_distinct/`, `test/messages/base58_with_checksum_unseen/`
+(F13), the lanes' additions (`base58_fuzz.cpp`, `base58_with_checksum_fuzz.cpp`); modify
+`test/Jamfile`, `test/messages/Jamfile`, `test/allocator_test.cpp`, `test/allocator_throw_test.cpp`.
 Modify (superproject): `third_party/Jamfile` (the target `bitcoin_base58_vectors`, blake3_vectors'
 form: `WEBCPP_TEST_BITCOIN_BASE58_VECTORS`, `[ webcpp.data $(BITCOIN)/src/test/data ]`,
 `<dependency>libs/bitcoin/src/test/data/base58_encode_decode.json`, `<conditional>@bitcoin-checked-out`,
@@ -1526,55 +1529,151 @@ explicit; its comment: Bitcoin Core's base58 vectors, MIT, read at run time by c
 
 ```cpp
 namespace webcpp::codecs::formats {
-enum class base58_alphabet : unsigned char { bitcoin = 1, ripple = 2, flickr = 3 };
-struct base58_t {
-    static constexpr std::string_view name = "base58";
-    static constexpr std::size_t maximum_bytes = 1024;        // ruling R6
-    static constexpr std::size_t maximum_characters = 1400;
-    base58_alphabet alphabet = base58_alphabet::bitcoin;
-    [[nodiscard]] constexpr base58_t operator()(base58_alphabet chosen) const noexcept;
-};
-inline constexpr base58_t base58{};
-}
-// codec<formats::base58_t>: constant_time = false; constant_time_when_secret = true (B24);
-// no stream_codec.
-```
-  Every operation works in an in-place scratch sized for `maximum_bytes` and
-  `maximum_characters` (ruling R6): an input past either is `input_too_long`, checked before any
-  read. Public: Bitcoin Core's `EncodeBase58` and `DecodeBase58` (quadratic, early exits). Secret
-  (the core passes the operation's secrecy to the codec through a `detail::secret_tag` overload
-  of `encode`, `decode`, `encoded_size` and `decoded_size`, ruling R7): every limb of the
-  scratch's bound for the input's length processed, no early exit, leading zero bytes and
-  characters counted by a mask scan, the alphabet by `lookup` and its inverse by masks.
+// An alphabet is a type (owner decision 25); its tables are built at compile time.
+template <class Alphabet>
+concept base58_alphabet = std::same_as<decltype(Alphabet::characters), std::string_view const>;
 
-- [ ] **Step 1: Write the failing tests:** `base58_test.cpp`: every pair of Bitcoin Core's
+// A checksum is a policy type (owner decision 26); codecs defines none but no_checksum.
+struct no_checksum {};
+template <class Checksum>
+concept base58_checksum = std::same_as<Checksum, no_checksum>
+    || (std::same_as<decltype(Checksum::size), std::size_t const>
+        && requires(std::span<std::uint8_t const> payload, std::span<std::uint8_t, Checksum::size> out) {
+               { Checksum::compute(payload, out) } noexcept -> std::same_as<void>;  // constant time: it runs on secrets
+           });
+
+template <std::size_t MaximumBytes, base58_alphabet Alphabet, base58_checksum Checksum = no_checksum>
+struct basic_base58 {
+    static_assert(detail::is_base58_alphabet(Alphabet::characters),
+                  "a base58 alphabet is 58 distinct characters");
+    using alphabet_type = Alphabet;
+    using checksum_type = Checksum;
+    static constexpr std::string_view name = "base58";
+    static constexpr std::size_t maximum_bytes = MaximumBytes;   // the payload, without the checksum
+    static constexpr std::size_t checksum_size = detail::base58_checksum_size<Checksum>;  // 0 for no_checksum
+    static constexpr std::size_t maximum_characters =            // derived, never a parameter
+        detail::base58_encoded_length(MaximumBytes + checksum_size);
+};
+
+struct bitcoin_alphabet {
+    static constexpr std::string_view characters = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+};
+struct ripple_alphabet {
+    static constexpr std::string_view characters = "rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz";
+};
+struct flickr_alphabet {
+    static constexpr std::string_view characters = "123456789abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ";
+};
+
+using base58_bitcoin_t = basic_base58<100, bitcoin_alphabet>;
+using base58_ripple_t = basic_base58<100, ripple_alphabet>;
+using base58_flickr_t = basic_base58<100, flickr_alphabet>;
+inline constexpr base58_bitcoin_t base58_bitcoin{};
+inline constexpr base58_ripple_t base58_ripple{};
+inline constexpr base58_flickr_t base58_flickr{};
+inline constexpr base58_bitcoin_t base58{};  // the default: base58_bitcoin
+}
+// codec<formats::basic_base58<MaximumBytes, Alphabet, Checksum>>, every instance:
+// constant_time = false; constant_time_when_secret = true (B24); no stream_codec.
+```
+  `detail::base58_encoded_length(n)` is the number of base-58 digits of 256^n - 1,
+  ceil(n * log(256) / log(58)), computed at compile time in integers: a rational bound of
+  log(256) / log(58) from below and one from above must give the same ceiling for `n`, or a
+  `static_assert` stops the build. The leading-zero rule never gives more (k leading zero bytes
+  write k characters, fewer than their share of the ceiling). Its values: 137 for 100 bytes, 143
+  for 104, 350 for 256, 1399 for 1024, 22375 for 16384.
+  Every operation of every instance works in an in-place scratch sized by the template for the
+  larger of the two bounds (owner decision 25, F12), so that the sizes are exact, `noexcept` and
+  allocation-free for each instance: an input longer than `maximum_bytes` or a text longer than
+  `maximum_characters` is `input_too_long`, checked by its length before any read (then the only
+  fault reported); a decode whose payload would be longer than `maximum_bytes` is `input_too_long`
+  too, found after the conversion, its length public (D12), since a text within
+  `maximum_characters` can decode to more (F12: 137 `1`s give 137 zero bytes, 137 `z`s 101 bytes);
+  within the bounds the faults follow B23. A decode into a token converts once into the scratch
+  and gives the token the exact size: it allocates only through the token's `prepare`, never from
+  its `get_allocator()` (F18). Public: Bitcoin Core's `EncodeBase58` and `DecodeBase58`
+  (quadratic, early exits). Secret (the core passes the operation's secrecy to the codec through a
+  `detail::secret_tag` overload of `encode`, `decode`, `encoded_size` and `decoded_size`, ruling
+  R7): every limb of the scratch's bound for the input's length processed, no early exit, leading
+  zero bytes and characters counted by a mask scan, the alphabet by `lookup` over the type's
+  compile-time table and its inverse by masks; the scratch wiped. With a checksum (owner decision
+  26): encode writes `Checksum::compute(payload, out)` into the scratch after the payload and
+  converts both; decode converts, refuses fewer than `checksum_size` bytes with `invalid_length`,
+  recomputes the checksum of the payload into a local (wiped when secret), compares the two with
+  `secure::constant_time_equal`, inside the engaged guard in a secret operation, passes the
+  verdict through `secure::declassify` before the branch that reports `checksum_mismatch`, and
+  writes the payload alone; `encoded_size` counts the checksum's characters and `decoded_size`
+  leaves its bytes out.
+
+- [ ] **Step 1: Write the failing tests:** `base58_test.cpp`: Bitcoin Core's
   `base58_encode_decode.json` (read through `WEBCPP_TEST_BITCOIN_BASE58_VECTORS`, test
-  requirement `<library>/webcpp/third_party//bitcoin_base58_vectors`) encoded and decoded, public
-  and secret (a `key32`-like secret type of each length the file holds, through
-  `tokens::secret`), each text and byte string the file's (the spec's scenario "Bitcoin Core's
-  vectors"); the three alphabets on one input (Ripple's and Flickr's texts are Bitcoin's with each character
-  replaced by the character of the same digit in their alphabet); `'0'`, `'O'`, `'I'`, `'l'` and every byte
-  outside the alphabet `invalid_character`; 1025 bytes and 1401 characters `input_too_long`;
-  1024 bytes of 0xFF round trip; Review Focus 1 to 3 (no in-place decode: the page says so).
+  requirement `<library>/webcpp/third_party//bitcoin_base58_vectors`) holds 21 pairs; its largest
+  input is 256 bytes (the bytes 0x00 to 0xFF, a 348-character text), the only one past 100 bytes,
+  the next largest 98. The 20 pairs of at most 100 bytes are encoded and decoded through
+  `formats::base58`, and all 21 through `formats::basic_base58<256, formats::bitcoin_alphabet>{}`,
+  public and secret (a `key32`-like secret type of each length the file holds, through
+  `tokens::secret`), each text and byte string the file's; the 256-byte input and its text through
+  `formats::base58` are `input_too_long` (the spec's scenario "Bitcoin Core's vectors"). The three
+  named alphabets on one input through `base58_bitcoin`, `base58_ripple` and `base58_flickr`
+  (Ripple's and Flickr's texts are Bitcoin's with each character replaced by the character of the
+  same digit in their alphabet). An alphabet of the test's own, `test::reversed_alphabet`
+  (Bitcoin's characters reversed), through `formats::basic_base58<100, test::reversed_alphabet>{}`:
+  a round trip, its text Bitcoin's with each character replaced by the character of the same
+  digit, `'0'` `invalid_character` (the spec's scenario "An alphabet of the program's own", its
+  first half); `static_assert(!formats::base58_alphabet<int>)`. `'0'`, `'O'`, `'I'`, `'l'` and
+  every byte outside the alphabet `invalid_character`. The bounds of each instance (owner decision
+  25, F12): `static_assert`s of `maximum_characters`, 137 for `base58`, `base58_ripple` and
+  `base58_flickr`, 350 for `basic_base58<256, bitcoin_alphabet>`, 1399 for
+  `basic_base58<1024, bitcoin_alphabet>`, 22375 for `basic_base58<16384, bitcoin_alphabet>` and
+  143 for `test::base58_with_checksum`; through `formats::base58`, 100 bytes of `0xFF` round trip
+  (137 characters), 101 bytes are `input_too_long` from `encode`, `encoded_size` and the buffer
+  form, and 138 characters, 137 `1`s (137 zero bytes) and 137 `z`s (101 bytes) are
+  `input_too_long` from `decode`; through `formats::basic_base58<1024, formats::bitcoin_alphabet>{}`,
+  the same 101 bytes round trip (the spec's scenario "The default's bound and a larger
+  instance"), 1024 bytes of `0xFF` round trip (1399 characters), and 1025 bytes, 1400 characters,
+  1399 `1`s and 1399 `z`s (1025 bytes) are `input_too_long`; the size functions and the buffer
+  forms of `basic_base58<16384, bitcoin_alphabet>` are `noexcept` (`static_assert`s; its stack
+  scratch is not run on the wasm lanes). Review Focus 1 to 3 (no in-place decode: the page says
+  so). `messages/base58_alphabet_not_distinct`: names `formats::basic_base58<100, repeated>`,
+  where `repeated` is Bitcoin's alphabet with `z` replaced by `1`; the expected line holds "a
+  base58 alphabet is 58 distinct characters" (the spec's scenario "An alphabet of the program's
+  own", its second half; a message case, as F2 rules for every refusal).
   `base58_buffered_test.cpp`: 40 bytes into `buffered(encoder(formats::base58), capacity<64>)` in
   chunks of 7 give nothing before `flush` and the one-shot text after it, no allocation (the
-  spec's scenario "Accumulating: base58 over byte chunks"); every vector through `buffered` with
-  `capacity<1024>` (the spec's scenario "base58 streams only through buffered", its second half);
+  spec's scenario "Accumulating: base58 over byte chunks"); every vector through
+  `buffered(encoder(formats::basic_base58<256, formats::bitcoin_alphabet>{}), capacity<1024>)`
+  (the spec's scenario "base58 streams only through buffered", its second half);
   `messages/drain_of_base58`: `drain(encoder(formats::base58), sink)`, the message names
   `codecs::buffered` (its first half). `allocator_test.cpp`: `buffered(encoder(base58), pmr)`
-  and a base58 decode into a `std::pmr::vector` token over the arena, the global counter none;
-  `over{formats::hex, formats::base58, pmr}`; `allocator_throw_test.cpp`: a base58 decode of a
-  secret text into a `tokens::secret(throwing)` token and `over`'s heap intermediate with base58,
-  the exception reaching the test and every buffer deallocated zero. `interoperation_test.cpp`: includes
-  `"support/base58check.hpp"`; `encode(test::base58check, payload)` and `decode` round trip, a
-  changed character is `checksum_mismatch` (the spec's scenario "hash's base58check"), and a
-  translation unit of the same program that does not include the header does not see the name
-  (a `requires` probe in a second source file, `interoperation_unseen.cpp`).
-  The constant-time lane: base58's secret encode and decode of a fixed length in `paths.hpp`,
-  and its dudect case (secret decode of a fixed length, two classes); the fuzz target.
+  and a base58 decode into a `std::pmr::vector` token over the arena (the token's own allocation,
+  no scratch), the global counter none; `over{formats::hex, formats::base58, pmr}`;
+  `allocator_throw_test.cpp`: a base58 decode of a secret text into a `tokens::secret(throwing)`
+  token and `over`'s heap intermediate with base58, the exception reaching the test and every
+  buffer deallocated zero. `interoperation_test.cpp`, one translation unit (F13): includes
+  `"support/base58_checksum.hpp"`; `static_assert(formats::base58_checksum<test::rotate_xor_checksum>)`,
+  and `!formats::base58_checksum` of a type whose `compute` is not `noexcept` and of one with no
+  `size`; `encode(test::base58_with_checksum, payload)` equals
+  `encode(formats::basic_base58<104, formats::bitcoin_alphabet>{}, payload followed by its checksum)`
+  and decodes back to the payload alone; an empty payload encodes its checksum alone and decodes
+  back to nothing; a changed character is `checksum_mismatch`; `"2g"` (one byte) is
+  `invalid_length`; 101 bytes, 144 characters and 143 `z`s (105 bytes) are `input_too_long`; a
+  `secure::secret<32>` payload encoded and decoded through `tokens::secret` as secret operations,
+  the seam recording the guard in each, and a changed character `checksum_mismatch` in the secret
+  decode (the spec's scenarios "A checksum as the third parameter" and "A base58 checksum of
+  hash's kind"). `messages/base58_with_checksum_unseen` (F13): a source that includes
+  `<webcpp/codecs/base58.hpp>` alone and names `codecs::test::base58_with_checksum`, the expected
+  line "no member named 'base58_with_checksum' in namespace 'webcpp::codecs::test'" (the
+  `forgotten_header` form; the spec's scenario "A base58 checksum of hash's kind", its last
+  clause).
+  The constant-time lane: base58's secret encode and decode of a fixed length in `paths.hpp`, and
+  `test::base58_with_checksum`'s secret decode (its checksum compared inside the guard, the
+  verdict declassified), and its dudect case (secret decode of a fixed length, two classes). The
+  fuzz targets `base58` (over `formats::base58`) and `base58_with_checksum` (over the test's
+  instance), each stream form `buffered(decoder(format), capacity<Format::maximum_characters>)`
+  (F8), inputs past the bounds included.
 - [ ] **Steps 2 to 4** as the pattern, and `python3 tools/test/third_party_test.py`. Expected:
   pass.
-- [ ] **Step 5: Commit, lint.** codecs: `codecs: base58, Bitcoin Core's algorithm and a constant-time one for secrets, its vectors, and a format registered outside codecs`; superproject: `third_party: Bitcoin Core's base58 vectors, test data of codecs`. Lint step.
+- [ ] **Step 5: Commit, lint.** codecs: `codecs: base58 as a template over its bound, alphabet and checksum, Bitcoin Core's algorithm and a constant-time one for secrets, its vectors, and a checksum registered outside codecs`; superproject: `third_party: Bitcoin Core's base58 vectors, test data of codecs`. Lint step.
 
 ### Task 20: percent over Boost.URL
 
@@ -1682,8 +1781,11 @@ Model tier: standard. Covers tasks.md 5.1.
 
 **Files:**
 - Create: `doc/overview.adoc`, `doc/formats.adoc` (one section per format: what it is, an
-  example, its pitfalls: base58's quadratic cost, its ceiling and its constant time only when
-  secret; bech32's maximum length and hold; percent's `CharSet` and its own target; the armor's
+  example, its pitfalls: base58's quadratic cost, its bound (100 bytes for `formats::base58`, a
+  larger instance named by `basic_base58<N, Alphabet>`, its scratch in place, on the stack), an
+  alphabet of a program's own as a type, its checksum parameter (webcpp::hash's
+  `base58_with_checksum` is what Bitcoin calls Base58Check; a checksum's `compute` must be
+  constant time) and its constant time only when secret; bech32's maximum length and hold; percent's `CharSet` and its own target; the armor's
   strict form; which formats decode in place), `doc/tokens.adoc` (with Boost.URL's), `doc/results.adoc`
   (default and fixed results, typed decode), `doc/secrecy.adoc`, `doc/composition.adoc` (`over`),
   `doc/streams.adoc` (the two concepts, the flow, the borrowed input first, `pipe`, `drain`,
@@ -1716,7 +1818,7 @@ Model tier: standard. Every place the superproject names a library, as secure's 
 | `.gitmodules`, `libs/codecs` | the submodule | preflight |
 | `AGENTS.md` | the libraries table gains codecs' row ("one contract for converting bytes and values to text and back, and any data through streams; seven formats; webcpp's own" / native, wasip2, wasip3, emscripten; its own lanes `constant-time` and `fuzz` / a submodule at `libs/codecs`; depends on config and secure, percent also on Boost.URL); the layout's list of `libs/<name>/` gains codecs | 23 |
 | `doc/releases/0.1.0.adoc` (or the version in preparation) | New Libraries: codecs, one sentence; Tools and build: `codecs_jamfiles_test.py`, `codecs_dudect_judge_test.py`, the two own lanes in `matrix.py`, `bitcoin_base58_vectors` | 23 |
-| `CODING-GUIDELINES.md` | chapter 17: "### codecs (bytes and values to text and back, and the conversion contract; own; accepted 2026-11-26, built, not merged)" with its decisions (owner decisions 1 to 24, D1 to D22, B1 to B47 with this plan's rulings) each with its `Source:`; chapter 1's list of tools tests gains codecs' | 23 |
+| `CODING-GUIDELINES.md` | chapter 17: "### codecs (bytes and values to text and back, and the conversion contract; own; accepted 2026-11-26, built, not merged)" with its decisions (owner decisions 1 to 26, D1 to D22, B1 to B47 with this plan's rulings) each with its `Source:`; chapter 1's list of tools tests gains codecs' | 23 |
 | `tools/ci/matrix.py`, `tools/ci/matrix_test.py`, `.github/workflows/library.yml` | the two own lanes, packages, judge | 14, 15 |
 | `third_party/Jamfile`, chapter 10's table | `bitcoin_base58_vectors` | 19 |
 | `tools/test/codecs_jamfiles_test.py`, `tools/test/fixtures/codecs_jamfiles/` | new (below) | 23 |
@@ -1781,8 +1883,9 @@ $H $B2 -a --dump-tests --build-dir=bin/lane-emscripten --out-xml=emscripten.$L.x
   in their own commits; lanes a fix touches re-run.
 - [ ] This change in proposals: `tasks.md`'s items ticked, `.openspec.yaml` status `implementing`
   and `implementation: https://github.com/webcpporg/codecs`, `design.md` and `spec.md` true to
-  the build (this plan's rulings R3, R6 and R7 written into D11, D13, D22 and the requirements
-  they touch, once the owner has answered Q1), `reference/STATUS.md` dated; `python3 tools/proposals.py readme`
+  the build (this plan's rulings R3 and R7 written into D11, D22 and the requirements they touch;
+  R6 needs nothing more, owner decisions 25 and 26 having written base58's bound into D13, D22
+  and the spec), `reference/STATUS.md` dated; `python3 tools/proposals.py readme`
   and `check` (0 problems).
 - [ ] Pull requests, in merge order: codecs (its first commit pushed as `main` of the empty
   repository, then `codecs/genesis` onto it, merged with a merge commit), then the superproject
@@ -1816,17 +1919,23 @@ $H $B2 -a --dump-tests --build-dir=bin/lane-emscripten --out-xml=emscripten.$L.x
   that the assertions run on every lane and a target that does not compile is seen at once. The
   no-heap assertion uses ASan's allocation hooks under libFuzzer and the counting `operator new`
   in the replay.
-- **R6 (changes B15, and touches D13 and D22; owner question Q1):** base58 has a ceiling,
-  `maximum_bytes = 1024` and `maximum_characters = 1400`, past which every operation is
-  `input_too_long`, and works in an in-place scratch sized for it. Without a ceiling the approved
-  contract cannot hold for base58: `codec<F>::encoded_size` and `decoded_size` must be exact,
-  `noexcept` and allocation-free (D3, the spec), and base58's exact size exists only after a
-  quadratic conversion that needs a working number as long as the input. The ceiling also bounds
-  the quadratic cost a text from outside can force. Consequence: base58's decode into a token
-  allocates only through the token's own `prepare`, never a scratch, so D13's and D22's "its
-  scratch from the token's `get_allocator()`" has nothing to apply to; the tests keep the
-  arena row (the token's allocation goes to the arena).
-- **R7:** a codec whose arithmetic differs when the operation is secret (base58) offers overloads
+- **R6 (superseded by owner decisions 25 and 26, 2026-11-26; owner question Q1, answered):** the
+  ruling was a fixed ceiling, `maximum_bytes = 1024` and `maximum_characters = 1400`, changing
+  B15. Its reason stands: without a bound the approved contract cannot hold for base58
+  (`codec<F>::encoded_size` and `decoded_size` must be exact, `noexcept` and allocation-free, D3
+  and the spec, and base58's exact size exists only after a quadratic conversion that needs a
+  working number as long as the input), and a bound caps the quadratic cost a text from outside
+  can force. The owner put the bound in the type: base58 is
+  `basic_base58<MaximumBytes, Alphabet, Checksum = no_checksum>`, `maximum_characters` derived
+  from `MaximumBytes` and the checksum's size, the alphabet a type satisfying `base58_alphabet`,
+  the checksum a type satisfying `base58_checksum`; `formats::base58` is `base58_bitcoin`, 100
+  bytes of Bitcoin's alphabet, and a caller who needs more names a larger instance. Every
+  instance works in an in-place scratch sized by its template; past either bound every operation
+  is `input_too_long`, and F12 adds the decoded payload's bound. base58's decode into a token
+  allocates only through the token's own `prepare`, never a scratch: D13 and D22 say so (owner
+  decision 25), and the tests keep the arena row (the token's allocation goes to the arena).
+- **R7:** a codec whose arithmetic differs when the operation is secret (base58, every instance of
+  `basic_base58`) offers overloads
   of its functions taking `detail::secret_tag` first; the core calls them in a secret operation
   when they exist. It is the one extension of D3's six functions, internal to the core and the
   format, and invisible to a format that does not need it.
@@ -1859,10 +1968,13 @@ $H $B2 -a --dump-tests --build-dir=bin/lane-emscripten --out-xml=emscripten.$L.x
 
 ## Owner's questions
 
-- **Q1 (R6):** base58 with a ceiling of 1024 bytes and 1400 characters, past which it is
-  `input_too_long`, instead of no ceiling (B15) and a scratch from the token's allocator (D13,
-  D22, owner decision 23's "base58's decode into a token"). The plan builds the ceiling; Task 19
-  is the first to depend on it, and the delivery writes the answer into the design and the spec.
+- **Q1 (R6), answered by the owner on 2026-11-26 (owner decisions 25 and 26):** the question was
+  base58 with a ceiling of 1024 bytes and 1400 characters, past which it is `input_too_long`,
+  instead of no ceiling (B15) and a scratch from the token's allocator (D13, D22, owner decision
+  23's "base58's decode into a token"). The answer: base58 is a template over its bound, its
+  alphabet and its checksum, `basic_base58<MaximumBytes, Alphabet, Checksum = no_checksum>`,
+  100 bytes for `formats::base58`, its scratch in place, `input_too_long` past its bound. The
+  design and the spec say so already; Task 19 builds it.
 
 ## Follow-ups (not tasks of this change)
 
@@ -1871,8 +1983,11 @@ Each is a change of its own library, written after codecs is accepted and merged
 - `libraries/trystero`: `protocol/text.hpp`'s `to_hex`, `from_hex`, `base64_encode` and
   `base64_decode` replaced by codecs' hex and base64.
 - `libraries/document`: its `base64` and `base64url` byte policies over codecs' formats.
-- `libraries/hash`: `<webcpp/hash/base58check.hpp>`, `hash::formats::base58check` (double SHA-256)
-  over `formats::base58`; hash then depends on codecs.
+- `libraries/hash`: `hash::checksums::double_sha256`, a `codecs::formats::base58_checksum` (4
+  bytes, the first four of SHA-256 applied twice), and `hash::formats::base58_with_checksum`,
+  `codecs::formats::basic_base58<100, codecs::formats::bitcoin_alphabet, hash::checksums::double_sha256>`,
+  what Bitcoin calls Base58Check (owner decision 26), in a header of hash's that its change names;
+  hash then depends on codecs, never the reverse.
 - `libraries/crypto`: its approved `formats` change revised onto codecs: key formats through
   `value_codec` in each curve's formats header, PEM as `over<armor, der>`, `crypto::encode` and
   `crypto::decode` removed.
