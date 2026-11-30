@@ -343,7 +343,7 @@ template <stream_cipher Cipher>
     typename Cipher::counter_type initial_counter) noexcept(noexcept(
         keyed_cipher.apply_keystream(nonce_bytes, data_bytes, initial_counter)));
 // The catch-all, so that an AEAD or a block cipher given to it says what it is: its body is one
-// static_assert(detail::refused_v<Cipher>, "webcpp::crypto: ciphers::apply_keystream takes a stream
+// static_assert(detail::dependent_false<Cipher>, "webcpp::crypto: ciphers::apply_keystream takes a stream
 // cipher (ciphers::chacha20); an AEAD seals and opens through secret_key_encryption::aead.");
 template <class Cipher, class... Arguments>
     requires(!stream_cipher<Cipher>)
@@ -840,7 +840,7 @@ $H $B2 -a --dump-tests --build-dir=bin/lane-emscripten --out-xml=emscripten.prim
   formats plan): `basic_chacha20_poly1305<Family, Backend>`, `detail::aead_state`, `aead_engine`,
   `aead_refusal`, `aead_family`, `aead_sizes`, `detail::concept_check_backend`,
   `detail::asynchronous_backend_v`, `refuse_aead_on_asynchronous_backend`,
-  `detail::complete_by_post`, `detail::async_access`, `detail::bearssl_chacha20`,
+  `detail::complete_by_post`, `detail::async_access`, `detail::dependent_false` (engines.hpp), `detail::bearssl_chacha20`,
   `WEBCPP_CRYPTO_DETAIL_BEARSSL_PORTABLE`, `sodium_ready`, `read_canary`,
   `WEBCPP_CRYPTO_DETAIL_SODIUM_CANARY`, `WEBCPP_CRYPTO_DETAIL_BEARSSL_CANARY`, `openssl_context`,
   `crypto::from_key`, `webcpp::test::cover_aead`, `secure::secret<N>`'s span conversion;
