@@ -22,9 +22,9 @@ change first in its stream (crypto's design D14 and R31).
 - **A target `/webcpp/hash//base58_with_checksum`**, hash's base and codecs, the only part of hash
   that depends on codecs.
 - **Tests** on Bitcoin Core's `key_io_valid.json` (addresses and WIF keys), the Bitcoin wiki's
-  address example, a changed character as `checksum_mismatch`, the secret path's constant time
-  on the constant-time lane, a fuzz target; **the page** in the guide's cryptocurrencies use case
-  and the digests chapter.
+  address example, a changed character as `checksum_mismatch`; the secret path's constant time
+  on crypto's constant-time lane and a fuzz target in crypto's fuzz lane (hash has neither lane);
+  **the page** in the guide's cryptocurrencies use case and the digests chapter.
 
 ## Capabilities
 
@@ -41,7 +41,7 @@ None.
 - **Kind:** a wrapper (`"port-of": null`), as hash's genesis.
 - **Breaking:** no; additive.
 - **Implementation:** webcpporg/hash (`include/webcpp/hash/checksums.hpp`,
-  `include/webcpp/hash/base58_with_checksum.hpp`, `build.jam`, `meta/`, tests, a fuzz target, the
+  `include/webcpp/hash/base58_with_checksum.hpp`, `build.jam`, `meta/`, tests, the
   page), the superproject (`third_party/Jamfile`'s test-data target `bitcoin_base58_vectors` gains
   `key_io_valid.json` as a dependency, the guidelines' table row, the gitlink). The tasks are crypto's `formats` plan's Tasks H1 and H2
   (`reference/plan.md` here holds them).

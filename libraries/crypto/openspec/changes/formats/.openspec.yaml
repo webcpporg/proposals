@@ -5,7 +5,7 @@ webcpp:
   title: "crypto: one encode and one decode for every key and signature format, the format as a value"
   kind: wrapper
   port_of: null
-  status: proposed
+  status: accepted
   release: null
   implementation: null
   decided: 2026-11-22

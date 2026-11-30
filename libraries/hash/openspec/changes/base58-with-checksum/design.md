@@ -97,9 +97,13 @@ depends on codecs, through its own target").
   `codecs::tokens::secret`; `1PMycacnJaSqwwJqjawXBErnLsZ7RkXUAs` from the wiki's payload; every
   single-character change of it `checksum_mismatch`; `111` `invalid_length`; 101 bytes
   `input_too_long`; a text with `0` `invalid_character`.
-- The constant-time lane: the secret decode of a 34-byte WIF payload's text and the secret encode
-  of a 34-byte secret in `paths.hpp`, and a dudect case of the secret decode; a fuzz target
-  `base58_with_checksum_fuzz.cpp` on codecs' model, its replay on every lane.
+- The constant-time lane and the fuzz lane are crypto's (hash has neither): crypto's
+  `test/constant_time/paths.hpp` gains the secret decode of a 34-byte WIF payload's text and the
+  secret encode of a 34-byte secret through `hash::formats::base58_with_checksum`, with a dudect
+  case of the decode, and crypto's fuzz lane a target `base58_with_checksum_fuzz.cpp`, in crypto's
+  plan's Task 5. Ruling: building a constant-time and a fuzz lane in hash for one header would
+  duplicate crypto's harnesses, and crypto already depends on hash - why: one harness per lane in
+  the stream - cost if wrong: moving two files into hash when hash gains its own lanes.
 - The page: the cryptocurrencies use case shows a WIF key read into a secret result and an
   address written; the digests chapter names the checksum; the Jamfile page names the target.
 
