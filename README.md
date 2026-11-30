@@ -54,6 +54,7 @@ tag is placed.
 | crypto | [genesis](libraries/crypto/openspec/changes/genesis) | crypto: authenticated encryption, randomness and secp256k1 over C backends | wrapper | implementing |  | 2026-10-11 | [code](https://github.com/webcpporg/crypto) |
 | crypto | [backend-concepts](libraries/crypto/openspec/changes/backend-concepts) | crypto: every backend capability an internal concept, the contract of the shipped backends | wrapper | proposed |  | 2026-11-22 |  |
 | crypto | [hpke](libraries/crypto/openspec/changes/hpke) | crypto: HPKE (RFC 9180) composed from crypto's own primitives, readable names, the mode from the arguments | wrapper | proposed |  | 2026-11-23 |  |
+| crypto | [primitives](libraries/crypto/openspec/changes/primitives) | crypto: ChaCha20, RFC 8439's raw stream cipher, as a building block on libsodium, BearSSL and OpenSSL | wrapper | proposed |  | 2026-11-23 |  |
 | crypto | [formats](libraries/crypto/openspec/changes/formats) | crypto: one encode and one decode for every key and signature format, the format as a value | wrapper | accepted |  | 2026-11-22 |  |
 | crypto | [foundation](libraries/crypto/openspec/changes/foundation) | crypto: the cryptographic foundation, every backend in full, one default per family and a browser backend | wrapper | accepted |  | 2026-11-14 |  |
 | crypto | [api-gaps](libraries/crypto/openspec/changes/api-gaps) | crypto: the API gaps of version 0.2 closed, and dudect judged on hosted runners | wrapper | implementing |  | 2026-11-20 | [code](https://github.com/webcpporg/crypto) |
