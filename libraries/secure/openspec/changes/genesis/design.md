@@ -57,8 +57,8 @@ domain allows, and checked on a constant-time lane; every target webcpp builds f
 **Non-goals:** any cryptographic algorithm (hashes, ciphers, curves stay in hash and crypto); a
 wiping allocator or heap secret types (codecs' `secret_string` and `secret_byte_vector` are codecs'
 own, over secure's erase); memory locking (`mlock`, `VirtualLock`) or guard pages; x86's DOITM (a
-kernel setting); WebAssembly's timing (the engine decides); the migration of crypto and hash,
-each a change of its own library.
+kernel setting); WebAssembly's timing (the engine decides); codecs' use of secure, which is
+codecs' genesis's.
 
 **Anti-goals:** a cryptographic algorithm in secure; a dependency on any webcpp library but config;
 a name outside `webcpp::secure` or a header outside `<webcpp/secure/...>` and `<webcpp/secure.hpp>`;
@@ -85,9 +85,12 @@ webcpp.
    their public part in secure and the rest as test support.
 7. **The constant-time building blocks codecs needs** (select, a table lookup by masking,
    constant-time comparisons on bytes), as primitives.
-8. **Test support:** secure's own seam and DIT helpers live in secure's `test/support/`; where the
-   helpers shared by several libraries live waits for the owner's decision on the superproject's
-   `tools/node-test` and its `webcpp::test` namespace (Open Questions, O1).
+8. **Test support:** secure's own seam and DIT helpers live in secure's `test/support/`; the
+   helpers shared by several libraries' tests stay in each library's own `test/support/` (O1,
+   decided 2026-11-24).
+9. **The migrations are in this delivery** (2026-11-24): hash's guard and wipe, then crypto's every
+   caller, move to secure after secure's own tasks, hash first since crypto depends on hash; the
+   genesis had named them follow-up changes.
 
 ## Decisions
 
@@ -125,7 +128,7 @@ namespace webcpp::secure {
 [[nodiscard]] bool dit_is_set() noexcept;    // PSTATE.DIT of this thread; false where not covered
 class timing_guard {                         // not copyable, not movable
 public:
-    explicit timing_guard(bool engaged = true) noexcept;  // + std::source_location under the seam
+    explicit timing_guard(bool guard_engaged = true) noexcept;  // + std::source_location under the seam
     ~timing_guard();
 };
 }
@@ -134,10 +137,12 @@ public:
 ```
 
 Behaviour, the two copies' and the withdrawn change's: an engaged guard runs the seam (in a test's
-build), then sets DIT if the CPU has it and it is clear, and remembers to clear it; its destructor
-clears DIT only if it set it. A disengaged guard does nothing, the seam included. So guards nest
-in any order of libraries (crypto inside hash, hash inside crypto, codecs inside either): an inner
-guard finds DIT set and leaves it, and a program that set DIT itself (Apple's
+build), then sets DIT if the CPU has it and it is clear, and remembers what it found; its
+destructor leaves DIT as found: it clears DIT if it set it, and, if it found DIT set, reads it
+again (a second `mrs`) and sets it if something inside its scope cleared it, as Windows on ARM64
+does on resuming a thread after a catch (D3). A disengaged guard does nothing, the seam included.
+So guards nest in any order of libraries (crypto inside hash, hash inside crypto, codecs inside
+either): an inner guard finds DIT set and leaves it set, and a program that set DIT itself (Apple's
 `timingsafe_enable_if_supported`) keeps it. DIT is a thread's state; a guard never changes another
 thread's. Each write keeps its `memory` clobber (or the intrinsics' ordering on MSVC) and an `isb`
 after it; which barrier each write needs (Apple asks for `sb` or `dsb nsh; isb sy` after setting)
@@ -145,7 +150,7 @@ stays crypto's open measurement and applies here when made.
 
 The seam: without `WEBCPP_SECURE_TIMING_ENTERED` the constructor takes no source location, so no
 function name or path reaches a program. With it, the constructor's last parameter is
-`std::source_location where = std::source_location::current()`, evaluated where the guard is
+`std::source_location entry_location = std::source_location::current()`, evaluated where the guard is
 declared, so `function_name()` is the guarded function (crypto's, hash's, codecs' or secure's own
 `constant_time_equal`) and `file_name()` tells the library (`webcpp/crypto/`, `webcpp/hash/`,
 `webcpp/codecs/`, `webcpp/secure/`, either separator).
@@ -177,6 +182,17 @@ or off. That read is the only DIT instruction executed where FEAT_DIT may be abs
 registry's per-processor `CP 4020` value (undocumented, needs advapi32); leaving Windows on ARM64
 uncovered.
 
+Windows on ARM64 and exceptions, measured on the owner's VM with MSVC 14.3 and 14.5, debug and
+release (Microsoft documents none of it): the system keeps DIT through the search for a handler,
+the unwinding and the catch block, then resumes the thread after the catch, or in an `__except`
+block, with DIT clear, from set as from clear (`RtlRestoreContext` clears it whatever bit 24 of
+the context's `Cpsr` says). A guard whose scope holds the catch leaves DIT as it found it at its
+end (D2); code that computes on a secret after such a catch holds a guard of its own; code that
+catches inside a guarded scope and returns into a C library (crypto's OpenSSL memory adapter)
+holds, around its `try`, a guard engaged only when DIT is set; after a catch outside every guard,
+a guard-free catch, DIT is clear, which no destructor can change, and a program that wants DIT
+there sets it again. On Apple's systems and Linux DIT after a catch is as the unwinding left it.
+
 ### D4. `erase_secret` and the wipe
 
 `secure::erase_secret(Range&&)` is crypto's, moved: a contiguous sized range of non-const,
@@ -189,6 +205,13 @@ volatile pointer, then `std::atomic_signal_fence(std::memory_order_seq_cst)`.
 A C library's plain state (BearSSL's contexts, which crypto wipes with `detail::wipe_object`) is
 erased as a range of one: `erase_secret(std::span(&context, 1))`. Builder's call B1: no second
 public name for an object, since a span of one says the same and keeps the contract one function.
+
+The wipe has a test seam, hash's `WEBCPP_HASH_DETAIL_TEST_WIPE_RECORD` moved (builder's call B9):
+a program built with `WEBCPP_SECURE_TEST_WIPE_RECORD` defined (by its Jamfile, so that every
+translation unit agrees) defines `void webcpp::secure::test::wipe_record(void const*, std::size_t)
+noexcept`, which `detail::wipe` declares under the macro and calls once its bytes are zero, with
+what it zeroed; without the macro nothing is declared or called. hash's tests that check a wipe
+(of a keyed hmac, a block, a C library's context) read it, as they read hash's own seam today.
 
 ### D5. `constant_time_equal`
 
@@ -217,7 +240,7 @@ copies a move or a `clone` leaves in registers or temporaries.
 namespace webcpp::secure {
 template <class T>
     requires std::is_trivially_copyable_v<T> && (!std::is_const_v<T>)
-void declassify(T& value) noexcept;
+void declassify(T& derived_value) noexcept;
 }
 // WEBCPP_SECURE_CT_VALGRIND or WEBCPP_SECURE_CT_MSAN: defined by a constant-time test build alone.
 ```
@@ -240,30 +263,36 @@ verdicts and secure's are marked alike.
 ### D8. The constant-time building blocks
 
 `<webcpp/secure/constant_time.hpp>`, namespace `webcpp::secure::constant_time`, every function
-`constexpr` where the language allows, `noexcept`, branch-free and index-free on its data:
+`constexpr` where the language allows, `noexcept`, branch-free and index-free on its data. On 64-bit
+ARM that is not enough for a time independent of the data: Arm promises it only for the
+instructions it lists and only with DIT set, and MSVC 14.5's branch-free, index-free `lookup` was
+measured with a dudect |t| of 11 to 17.5 with DIT clear on Windows on ARM64 and under 3 with DIT
+set; a caller that runs the blocks on a secret holds a guard (D2), as every guarded function of
+webcpp does:
 
 ```cpp
 namespace webcpp::secure::constant_time {
-template <std::unsigned_integral U> U value_barrier(U value) noexcept;          // opaque to the optimiser
-template <std::unsigned_integral U> U mask_from_bit(U bit) noexcept;            // 0 or 1 -> 0 or ~0
-template <std::unsigned_integral U> U is_zero_mask(U value) noexcept;           // ~0 when value == 0
-template <std::unsigned_integral U> U is_equal_mask(U first, U second) noexcept;
-template <std::unsigned_integral U> U is_less_mask(U first, U second) noexcept; // unsigned
-template <std::unsigned_integral U> U is_in_range_mask(U value, U low, U high) noexcept; // low <= value <= high
-template <std::unsigned_integral U> U select(U mask, U when_set, U when_clear) noexcept;
-template <std::unsigned_integral Element, std::size_t N>
-Element lookup(std::span<Element const, N> table, std::size_t index) noexcept;  // reads every entry
-void select_bytes(std::uint8_t mask, std::span<std::uint8_t> destination,
+template <detail::mask_word U> U value_barrier(U word_value) noexcept;               // opaque to the optimiser
+template <detail::mask_word U> U mask_from_bit(U low_bit) noexcept;                 // 0 or 1 -> 0 or ~0
+template <detail::mask_word U> U is_zero_mask(U word_value) noexcept;                // ~0 when word_value == 0
+template <detail::mask_word U> U is_equal_mask(U first_word, U second_word) noexcept;
+template <detail::mask_word U> U is_less_mask(U first_word, U second_word) noexcept;      // unsigned
+template <detail::mask_word U> U is_in_range_mask(U word_value, U low_bound, U high_bound) noexcept; // low_bound <= word_value <= high_bound
+template <detail::mask_word U> U select(U choice_mask, U when_set, U when_clear) noexcept;
+template <detail::mask_word Element, std::size_t N>
+Element lookup(std::span<Element const, N> table_entries, std::size_t entry_index) noexcept;  // reads every entry
+void select_bytes(std::uint8_t choice_mask, std::span<std::uint8_t> destination_bytes,
                   std::span<std::uint8_t const> when_set,
                   std::span<std::uint8_t const> when_clear) noexcept;            // equal sizes
-std::uint8_t equal_mask(std::span<std::uint8_t const> first, std::span<std::uint8_t const> second) noexcept;
-std::uint8_t is_zero_mask(std::span<std::uint8_t const> bytes) noexcept;
-std::uint8_t less_mask(std::span<std::uint8_t const> first, std::span<std::uint8_t const> second) noexcept; // big-endian
+std::uint8_t equal_mask(std::span<std::uint8_t const> first_bytes, std::span<std::uint8_t const> second_bytes) noexcept;
+std::uint8_t is_zero_mask(std::span<std::uint8_t const> tested_bytes) noexcept;
+std::uint8_t less_mask(std::span<std::uint8_t const> first_bytes, std::span<std::uint8_t const> second_bytes) noexcept; // big-endian
 }
 ```
 
-- `std::unsigned_integral` excludes `bool`; a mask is all zeros or all ones of its type, never a
-  `bool`, so that callers combine masks without converting to a branchable value. Only
+- `std::unsigned_integral` admits `bool`; the blocks are constrained by `detail::mask_word`
+  (unsigned integral and not `bool`), so a mask is all zeros or all ones of its type, never a
+  `bool`, and callers combine masks without converting to a branchable value. Only
   `constant_time_equal` returns a `bool`, after its reduction (D5), and a caller that must branch
   on a mask calls `declassify` first.
 - `value_barrier` is an empty `asm volatile` with the value in a register on GCC and clang
@@ -294,12 +323,12 @@ secure's tests need a seam recorder (counting guards entered, keeping the first'
 test "a program that set DIT keeps it") and the checkers' marks (D7). They live in secure's own
 `test/support/`: `timing_seam.hpp`, `timing_dit.hpp`, `constant_time_marks.hpp`, in namespace
 `webcpp::secure::test`, ported from the withdrawn branch's `tools/node-test` headers and crypto's
-lane. crypto, hash and codecs need the same three for their own guards and lanes: whether they
-include secure's (making secure's `test/support/` the shared one), keep copies, or include a shared
-location in the superproject depends on the owner's pending decision about `tools/node-test`
-(renamed, or a library of its own). Until then secure writes only its own; the follow-up changes of
-crypto, hash and codecs read the decision (O1). secure's tests keep using `tools/node-test`'s
-`<webcpp/test/exit_status.hpp>` as every library's do.
+lane. crypto, hash and codecs need the same three for their own guards and lanes: each keeps or
+gains its own copies in its own `test/support/` (O1, decided 2026-11-24): hash keeps its seam
+recorder and DIT helper, crypto keeps its seam recorder and its checkers' marks and gains a DIT
+helper, each recorder pointed at secure's seam and counting its own library's guards by
+`file_name()`. secure's tests keep using `tools/node-test`'s `<webcpp/test/exit_status.hpp>` as
+every library's do.
 
 ### D10. Tests
 
@@ -308,6 +337,9 @@ crypto, hash and codecs read the decision (O1). secure's tests keep using `tools
   `timing_guard_nesting_test` (three levels, every order of engaged and disengaged),
   `timing_guard_seam_test` (the seam's `function_name()` and `file_name()`, `timing_guard{true}`,
   nothing fired by a disengaged guard, nothing named in a build without the seam),
+  `timing_guard_exceptions_test` (an exception through nested guards and caught inside and outside
+  them, and DIT cleared inside a scope: each guard leaves DIT as found, on every target, with
+  exceptions on and off, and on the Windows ARM64 lane),
   `timing_guard_threads_test` (another thread's DIT unchanged, natively where the build has
   threads), `timing_guard_windows_test` (D3, on the Windows ARM64 lane), each header compiled first
   and alone; on a target not covered, `std::is_empty_v<secure::timing_guard>` and both functions
@@ -328,7 +360,8 @@ crypto, hash and codecs read the decision (O1). secure's tests keep using `tools
 - **Constant time:** the own lane `constant-time` (`test/constant_time/`): memcheck with the
   operands marked undefined (ctgrind) over every block, `constant_time_equal` and `secret<N>`'s
   moves, MemorySanitizer where crypto runs it, dudect natively with its A/A control over
-  `constant_time_equal`, `lookup`, `select_bytes` and `less_mask`, and a planted leak (a `select`
+  `constant_time_equal`, `lookup`, `select_bytes` and `less_mask`, each block inside a guard as a
+  guarded caller runs it (D8), and a planted leak (a `select`
   written with a branch, a `lookup` that indexes) that must fail on each checker.
 
 ### D11. Lanes, documentation, measurements
@@ -337,7 +370,8 @@ Every test runs on native (clang and gcc 15), wasip2, wasip3 and Emscripten, eac
 `_no_exceptions` twin; MSVC 14.3 and 14.5 (x64 and arm64) and Apple clang as the other libraries;
 the Windows ARM64 lane on the owner's VM for the guard (D3), in a release build too, which the
 withdrawn change did not run; the own lane `constant-time`; the lint. The page (`doc/`): what
-secure is and is not, the guard (coverage table, nesting, engaged, the seam), erasing, `secret<N>`,
+secure is and is not, the guard (coverage table, nesting, engaged, exceptions, the seam), erasing,
+`secret<N>`,
 `constant_time_equal`, `declassify`, the blocks with their limits (what DIT and masks cover and what
 the compiler may still do), and the changelog. One measurement: the guard's cost on release builds
 (engaged with DIT clear, engaged with DIT set, disengaged) on an idle machine, since the withdrawn
@@ -359,15 +393,18 @@ to the owner.
   change's B2.
 - **B8:** the convenience header `<webcpp/secure.hpp>` includes every header; none brings a heavy
   dependency (D1).
+- **B9:** the wipe's test seam `WEBCPP_SECURE_TEST_WIPE_RECORD` and
+  `secure::test::wipe_record`, hash's seam moved, so that hash's tests of its wipes keep their
+  evidence once hash's `detail/wipe.hpp` is gone (D4).
 
 ## Risks / Trade-offs
 
-- [hash and crypto keep their copies until their follow-up changes land] -> both changes are
-  ordered right after secure; until then the copies behave alike, as today, and crypto's
-  `timing_hash_interop_test` keeps them in step.
+- [hash and crypto keep their copies until their migrations land] -> both migrations are tasks of
+  this delivery, right after secure's own; until each lands the copies behave alike, as today, and
+  crypto's `timing_hash_interop_test` keeps them in step until hash's migration deletes it.
 - [hash gains a dependency] -> secure is header-only and depends on config alone, the dependency
   hash already has; hash's "depends on no other webcpp library" becomes "on config and secure", in
-  its follow-up.
+  its migration.
 - [The optimiser turns a mask into a branch] -> `value_barrier` on every mask a block makes, and
   the constant-time lane (memcheck and MemorySanitizer see a branch on a marked value) on every
   compiler that lane runs; dudect natively.
@@ -375,25 +412,32 @@ to the owner.
   an empty guard's effect); the Windows lane's test fails if a CPU known to have DIT reads absent.
 - [The probe's absent path is untested] -> no machine without FEAT_DIT runs Windows on ARM64 here;
   the filter is small and reviewed, and the page says so.
+- [Windows on ARM64 clears DIT after a catch] -> each guard leaves DIT as found at its end (D2),
+  crypto's OpenSSL memory adapter keeps DIT set across its catches, and the guard's page tells a
+  program to hold a guard after a catch inside a guarded scope and to set DIT again after a catch
+  of its own; third-party code that catches internally inside a guarded call (a C library's own
+  catches, a program's memory resource) runs with DIT clear after its catch until the guard ends,
+  which webcpp cannot reach.
 - [`lookup` costs the table's size] -> codecs' tables are at most 64 entries; a caller with a
   larger public table indexes it directly.
 
 ## Migration Plan
 
-Nothing to migrate in secure: it is new. The owner creates `webcpporg/secure` and adds the
+Nothing to migrate in secure: it is new. The owner created `webcpporg/secure` and added the
 submodule; the library is built on its own branch and the superproject's (pointer,
-`CODING-GUIDELINES.md` chapter 17's entry, the index page), verified on every local lane, and merged
-with one CI at the end. Then, each a change of its own library: hash (its guard and wipe on
-secure's, its `engaged` calls unchanged in meaning), crypto (every guard, wipe, erase, comparison,
-secret and declassify on secure's; its six headers deleted with no alias; `timing_hash_interop_test`
-replaced by a test that nests a guarded hash call in a guarded crypto call; dudect and benches on
-`secure::cpu_has_dit()`), and codecs, built on secure from the start. The withdrawn branch's
-commits are the worked example of moving every guard site.
+`CODING-GUIDELINES.md` chapter 17's entry, the index page). Then, in the same delivery (owner
+decision 9): hash (its guard and wipe on secure's, its `engaged` calls unchanged in meaning, its
+wipe seam on secure's, B9), then crypto (every guard, wipe, erase, comparison, secret and
+declassify on secure's; its six headers deleted with no alias; `timing_hash_interop_test` replaced
+by a test that nests a guarded hash call in a guarded crypto call; dudect and benches on
+`secure::cpu_has_dit()`). Everything is verified on every local lane and merged with one CI at the
+end; codecs is built on secure from the start. The withdrawn branch's commits are the worked
+example of moving every guard site.
 
 ## Open Questions
 
-- **O1 (owner, pending):** where the test support shared by several libraries' tests lives: the
-  seam recorder, the DIT helper and the constant-time checkers' marks. secure writes its own in
-  `test/support/` (D9); whether crypto, hash and codecs include secure's, keep copies, or include
-  them from the superproject depends on the owner's decision on `tools/node-test` and its
-  `webcpp::test` namespace (renamed, or a library of its own).
+- **O1 (decided by the owner, 2026-11-24):** where the test support shared by several libraries'
+  tests lives: the seam recorder, the DIT helper and the constant-time checkers' marks. They stay
+  in each library's own `test/support/` for now: secure's in secure's (D9), and hash and crypto
+  keep or gain their own copies in theirs. Not in `tools/node-test`, and no `webcpp::core` library
+  is made for them.
