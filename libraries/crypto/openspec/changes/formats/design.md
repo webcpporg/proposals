@@ -249,6 +249,17 @@ These came after the decisions above; where they differ, they win. Each is recor
     double SHA-256) into codecs, as the third template parameter of codecs' `basic_base58`, the
     checksum registered outside codecs. D14 and ruling R31 say how.
 
+## Owner decision (2026-11-30, binding)
+
+23. **Two bounds, stated separately now.** Every crypto value codec states, besides
+    `max_encoded_size` (the largest output its encoder writes), its own decode bound: the largest
+    encoded input its decoder accepts (`max_decode_input_size`, ruling R37). Today both are equal
+    for every pair (Ed25519's and X25519's `pkcs8` 48, P-256's 138, ...). R24's in-place PEM decode
+    sizes its intermediate by the inner format's decode bound, not its `max_encoded_size`, and a
+    payload longer than the decode bound is refused as today. Why: a later acceptance of PKCS#8
+    v2 ("Deferred: PKCS#8 v2") must be implementation, documentation and tests only, with no
+    interface change.
+
 The standing rules of every library apply (the owner's, recorded in the workspace and in the
 guidelines): a library builds without exceptions and may throw where they are available (no
 blanket no-throw rule); public names are spelled out, an algorithm's proper name staying as it is;
@@ -353,7 +364,10 @@ private formats: `pkcs8`, `pem(pkcs8)` and a key pair's `raw`) gives `secret_byt
 `secret_text<N>`, move-only, copied by `clone()` alone, wiped when destroyed or moved from. They
 compare by content (the public ones), view through `view()` on an lvalue, and refuse a view of a
 temporary at compile time. `crypto::formats::max_encoded_size<Format, T>` is the value codec's
-`max_encoded_size`, the capacity N (R20). The span form takes `std::span<std::uint8_t>` for a
+`max_encoded_size`, the capacity N (R20), and `crypto::formats::max_decode_input_size<Format, T>`
+its decode bound, the longest input its `decode` accepts (owner decision 23, R37); a value codec
+that decodes states both, an encode-only one (`raw(xonly)` of a `secp256k1::public_key`) the
+first alone. The span form takes `std::span<std::uint8_t>` for a
 binary format and `std::span<char>` for PEM, refuses one shorter than the exact encoding with
 codecs' `output_too_small` and writes nothing on any error (R34).
 
@@ -520,7 +534,8 @@ template <class Backend>
 struct codecs::value_codec<crypto::formats::pkcs8_t, crypto::curves::p256::basic_keypair<Backend>> {
     static constexpr codecs::output_kind output = codecs::output_kind::bytes;
     static constexpr bool secret = true;
-    static constexpr std::size_t max_encoded_size = 138;
+    static constexpr std::size_t max_encoded_size = 138;        // the longest encoding encode writes
+    static constexpr std::size_t max_decode_input_size = 138;   // the longest input decode accepts (R37)
     static std::size_t encoded_size(crypto::formats::pkcs8_t const&, basic_keypair<Backend> const&) noexcept;
     static codecs::result<std::size_t> encode(crypto::formats::pkcs8_t const&, basic_keypair<Backend> const&,
                                               std::span<std::uint8_t> output) noexcept;
@@ -663,6 +678,9 @@ moved to "Deferred: JWK" with decision 14. R18 onwards follow the decisions of 2
   the exact PEM sizes would be a second size rule - cost if wrong: a PEM result is 106 to 108
   characters larger on the stack than its text (347 for P-256's `pem(pkcs8)` against 241);
   `size()` is exact.
+  The decode side has its own bound (owner decision 23): `max_decode_input_size`, equal to
+  `max_encoded_size` for every pair today, sizes the in-place PEM decode (R24); a PEM decode's
+  capacity is never read from the encoder's bound.
 - **R21. Ruling: `detail::codec<Format, T>` is not built; each pair is a `codecs::value_codec`
   specialization** - why: codecs' owner decision 7 says crypto registers through `value_codec` in
   each curve's formats header - cost if wrong: none; the functions are the same.
@@ -680,15 +698,15 @@ moved to "Deferred: JWK" with decision 14. R18 onwards follow the decisions of 2
   do - cost if wrong: CRLF lines are newly accepted, a loosening of foundation D30 for the armor
   only (the bytes inside are unchanged); restoring LF-only needs an option of codecs' armor.
 - **R24. Ruling: `crypto::decode` of a PEM format runs its two steps in place, the armor through
-  codecs' buffer form into a stack buffer of the inner format's `max_encoded_size` (wiped for
-  `pkcs8`), then the inner value codec; a payload longer than that buffer is crypto's
-  `invalid_encoding`** - why: codecs' `over` holds a decode's intermediate in place only when the
+  codecs' buffer form into a stack buffer of the inner format's decode bound,
+  `max_decode_input_size` (owner decision 23; wiped for `pkcs8`), then the inner value codec; a
+  payload longer than that buffer is crypto's `invalid_encoding`** - why: codecs' `over` holds a decode's intermediate in place only when the
   text's size is static, and a PEM arrives as a `std::string_view`, which would put the DER on the
   heap and break owner decision 3's "no heap"; the order of checks stays `over`'s (the armor's
   configuration, then its structure and base64, then the DER), and the errors the same as through
   `codecs::decode` - cost if wrong: about 20 lines in crypto; if codecs later decodes `over` in
-  place under an inner value codec's bound (open question Q1 of the plan), the path becomes a
-  forward. A program that calls `codecs::decode` with a PEM format and a dynamic text gets the same
+  place under the inner value codec's decode bound (open question Q1 of the plan), the path
+  becomes a forward. A program that calls `codecs::decode` with a PEM format and a dynamic text gets the same
   result and a heap intermediate from `over`'s allocator, which the guide says.
 - **R25. Ruling: the format tags keep their explicit default constructors and gain
   `static constexpr std::string_view name`; `raw_t<Form>` and `spki_t<Form>` are named `"raw"`
@@ -746,6 +764,17 @@ moved to "Deferred: JWK" with decision 14. R18 onwards follow the decisions of 2
   that touches a secret or calls a backend holds the guard first) keeps holding when a value codec
   is called by `over` or a token codecs does not mark secret; nested guards are free (secure's
   design) - cost if wrong: a few nanoseconds per call.
+- **R37. Ruling: the decode bound is named `max_decode_input_size`, a `static constexpr
+  std::size_t` member of each crypto value codec that decodes, read through
+  `crypto::formats::max_decode_input_size<Format, T>`; `formats.hpp` checks that every crypto
+  value codec that decodes states it and, today, that it equals `max_encoded_size`, a check that
+  the change accepting PKCS#8 v2 relaxes for `pkcs8`** - why: codecs has no matching notion (its
+  `codec::max_decoded_size(text_size)` bounds a decode's output from its input's size, the other
+  direction, and its `value_codec` states only `max_encoded_size`), so the name is crypto's,
+  formed on codecs' vocabulary (`max_` and `_size`, "decode input" saying which side) and not
+  `max_decoded_size`, which would read as codecs' output bound; codecs ignores a member it does not
+  know - cost if wrong: a rename across five headers if codecs later adopts another name (Q1
+  recommends this one).
 - **R36. Ruling: X25519's `decode<x25519::public_key>(spki)` gives the typed key, where
   `decode_spki` gave an array** - why: decision 13 and D4 - cost if wrong: none.
 
@@ -816,7 +845,7 @@ auto const appended = crypto::encode(formats::pem(formats::spki), public_key, co
 | `encode` into a span | none | `over`'s intermediate for PEM |
 | `encode` into a token that allocates | the token's own `prepare` only | as above |
 | `decode` of `raw`, `spki`, `pkcs8`, `der` | none | today's: a re-encoding buffer to check strictness, wiped for `pkcs8` |
-| `crypto::decode` of `pem(F)` | none | the DER buffer of the inner bound (at most 138 bytes), wiped for `pkcs8` (R24) |
+| `crypto::decode` of `pem(F)` | none | the DER buffer of the inner format's decode bound, `max_decode_input_size` (at most 138 bytes today, 83 for Ed25519 and X25519 once PKCS#8 v2 is accepted), wiped for `pkcs8` (R24, owner decision 23) |
 | `codecs::decode` of `pem(F)` from a dynamic text | `over`'s intermediate, from its allocator | the result |
 | `verify` with a policy, `low_s()`, `is_low_s()` | none | 64 bytes |
 | `xonly_public_key` operations | none | libsecp256k1's structures, static context |
@@ -843,6 +872,17 @@ keeps its own reading and builds the typed keys through this change's `raw` form
 its peers with `crypto::verify(signing_schemes::ecdsa_sha256, verification_policies::low_s_only,
 ...)` (Trystero requires low S of its peers) and normalizes with `signature.low_s()`; when
 crypto's JWK lands, webcpp::trystero can use it where it exchanges a full JWK with WebCrypto.
+
+## Deferred: PKCS#8 v2 (owner decision 23)
+
+Not in this change. A later change accepts, on decoding only, RFC 5958's OneAsymmetricKey version
+2 for Ed25519 and X25519: the seed followed by `[1] publicKey`, 83 bytes, the public key checked
+against the one computed from the seed (a mismatch is `invalid_encoding`), `[0] attributes`
+still refused; the encoder keeps writing version 1 (48 bytes). Its whole cost is implementation,
+documentation and tests: `max_decode_input_size` of `pkcs8` (and through it the PEM decode's
+buffer) becomes 83 for those two types while `max_encoded_size` stays 48, R37's equality check is
+relaxed for that pair, and no signature, type or name changes. Until then a version 2 PKCS#8 is
+`invalid_encoding`, as the spec's scenario says.
 
 ## Deferred: JWK
 
@@ -936,6 +976,6 @@ head; merged by the stream under the owner's standing instruction; one CI run at
 
 ## Open Questions
 
-None that blocks the change: the owner's decisions 1 to 22 settle it. The plan
+None that blocks the change: the owner's decisions 1 to 23 settle it. The plan
 (`reference/plan.md`) lists one question for the owner that changes codecs rather than crypto
 (its Q1, R24's cost line), with a recommendation; the plan does not depend on its answer.

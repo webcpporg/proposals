@@ -17,7 +17,7 @@ a removed name moves in the task that removes it. The plan is `reference/plan.md
 
 ## 2. The formats over codecs
 
-- [ ] 2.1 crypto on codecs: `<webcpp/crypto/formats.hpp>` with the tags, the point forms, `pem(inner)` over codecs' armor, `detail::all_formats`, `formats_of`, `forms_of`, `max_encoded_size`, the verbs with crypto's check and its message tests, the in-place PEM decode, the stand-in text format that proves the room for JWK (D1, D2, D3, R17 to R25, R32)
+- [ ] 2.1 crypto on codecs: `<webcpp/crypto/formats.hpp>` with the tags, the point forms, `pem(inner)` over codecs' armor, `detail::all_formats`, `formats_of`, `forms_of`, `max_encoded_size` and the decode bound `max_decode_input_size` (equal today, owner decision 23), the verbs with crypto's check and its message tests, the in-place PEM decode, the stand-in text format that proves the room for JWK (D1, D2, D3, R17 to R25, R32)
 - [ ] 2.2 The fuzz lane on codecs' model, with the replay on every lane (R33)
 - [ ] 2.3 Ed25519: the value codecs of `raw`, `spki`, `pkcs8` and its signature's `raw`, `pem(F)` through them, the members; the old functions and constants removed; callers moved; the "builds without X" tests extended to the formats header; its fuzz targets (D4, D8, D11, R14)
 - [ ] 2.4 X25519: the same over uniform-types' typed keys; its old functions removed (D4, owner decision 13, R36)

@@ -40,8 +40,10 @@ both designs before any task, and codecs' design and pages for the API crypto re
   intermediate on the heap when the text's size is dynamic, so `codecs::decode` of
   `formats::pem(...)` from a `std::string_view` allocates, while `crypto::decode` decodes PEM in
   place in two steps (R24). Recommendation: a small codecs change after this one, letting `over`
-  hold a decode's intermediate in place when the inner value codec states `max_encoded_size`
-  (an intermediate longer than it refused before it is written, as no inner decoder accepts it),
+  hold a decode's intermediate in place when the inner value codec states its decode bound,
+  `max_decode_input_size` (owner decision 23, design R37; never `max_encoded_size`, which bounds
+  the encoder's output), an intermediate longer than that refused before it is written, as no
+  inner decoder accepts it; codecs would adopt crypto's name for the member,
   after which crypto's two steps become a forward. This plan does not depend on the answer and
   builds R24.
 
@@ -438,13 +440,13 @@ Model tier: standard. Covers tasks.md 1.3; owner decision 17, D10, R29.
 ### Task 4: crypto on codecs: the formats vocabulary, the verbs and the in-place PEM decode
 
 Model tier: most capable (the contract every curve task stands on). Covers tasks.md 2.1; D1, D2,
-D3, D11, D13, R17 to R25, R32, R34, R35.
+D3, D11, D13, R17 to R25, R32, R34, R35, R37, owner decision 23 (Task 4 owns the decode bound).
 
 **Files:**
 - Create (libs/crypto): `include/webcpp/crypto/formats.hpp`, `test/support/formats_toy.hpp`,
   `test/support/format_checks.hpp`, `test/formats_vocabulary_test.cpp`,
   `test/formats_verbs_test.cpp`, `test/formats_pem_test.cpp`, `test/formats_stand_in_test.cpp`,
-  `test/messages/{format_refused_toy,pem_of_der,pem_of_raw,format_header_missing_toy}/`.
+  `test/messages/{format_refused_toy,pem_of_der,pem_of_raw,format_header_missing_toy,decode_bound_missing,decode_bound_differs}/`.
 - Modify: `build.jam` (`<library>/webcpp/codecs//codecs` on `crypto`), `meta/include-boundaries.json`
   (a boundary: every header but `formats.hpp` and `curves/*/formats.hpp` must not include
   `webcpp/codecs`, why "only the formats headers register into codecs"), `meta/libraries.json`
@@ -500,6 +502,19 @@ inline constexpr pem_builder_t pem{};
 
 template <class Format, class T>
 inline constexpr std::size_t max_encoded_size = codecs::value_codec<Format, T>::max_encoded_size;
+// The decode bound (owner decision 23, R37): the longest encoded input the value codec's decode accepts.
+template <class Format, class T>
+inline constexpr std::size_t max_decode_input_size = codecs::value_codec<Format, T>::max_decode_input_size;
+}
+namespace webcpp::crypto::detail {
+// True only where a change has ruled that the bounds differ (none in this change; the tests' toy).
+template <class Format, class T> inline constexpr bool bounds_may_differ_v = false;
+// Called beside every formats_of declaration, once per pair that decodes:
+//   static_assert(requires { codecs::value_codec<F, T>::max_decode_input_size; },
+//       "webcpp::crypto: a value codec that decodes states max_decode_input_size, its decode bound");
+//   static_assert(bounds_may_differ_v<F, T> || max_decode_input_size<F, T> == max_encoded_size<F, T>,
+//       "webcpp::crypto: the decode bound equals max_encoded_size until a change rules otherwise");
+template <class Format, class T> consteval bool check_bounds() noexcept;
 }
 
 namespace webcpp::crypto::detail {
@@ -549,7 +564,8 @@ template <class Value, class Format, class Input>
   `forms_of`; then the codecs pair must be `codecs::encodable` (or `decodable`). A `Value` crypto
   does not own is passed to codecs untouched.
   `decode_pem`: holds `secure::timing_guard` when `codecs::value_codec<Inner, Value>::secret`;
-  `std::array<std::uint8_t, max_encoded_size<Inner, Value>> der{}`; calls the buffer form
+  `std::array<std::uint8_t, max_decode_input_size<Inner, Value>> der{}` (the decode bound,
+  never `max_encoded_size`: owner decision 23); calls the buffer form
   `codecs::decode(format.outer, text, std::span<std::uint8_t>(der))`; an
   `codecs::error::output_too_small` becomes `crypto::error::invalid_encoding`, any other armor
   error is returned unchanged; then `codecs::decode<Value>(format.inner, std::span(der).first(n))`;
@@ -564,7 +580,11 @@ template <class Value, class Format, class Input>
   translation unit includes `formats_toy.hpp` without the part that declares `formats_of`); value
   codecs: `raw` 8 bytes, `spki` a fixed 4-byte prefix `30 0a 30 00` then the 8 bytes (12),
   `pkcs8` the prefix `30 0a 02 00` then the 8 secret bytes (12, `secret = true`), strict (anything
-  else `invalid_encoding`); the stand-in text format `test::stand_in_text_t` (`name` "stand_in",
+  else `invalid_encoding`), whose decode also accepts a "version 2" of 16 bytes (`30 0e 02 01`, the
+  8 secret bytes, `a1 02` and the secret's first 2 bytes, which must match), so that its
+  `max_decode_input_size` is 16 while `max_encoded_size` is 12 and `bounds_may_differ_v` is true
+  for that pair alone (the shape of the deferred PKCS#8 v2); every other toy pair states equal
+  bounds; the stand-in text format `test::stand_in_text_t` (`name` "stand_in",
   a `value_codec` of `output_kind::text` for `toy_key`: the 8 bytes as 16 lower-case hex digits),
   added to a copy of the list, `test::all_formats_with_stand_in`.
 
@@ -591,10 +611,17 @@ template <class Value, class Format, class Input>
   - `formats_verbs_test.cpp` over the toy: `check_every_form(formats::raw, key, bytes)`,
     `(formats::spki, key, prefix + bytes)`, `(formats::pkcs8, keypair, ...)`;
     `check_no_heap` of each; `check_strict` of `spki` and `pkcs8`; `check_secret_result` of
-    `pkcs8` and `raw` on the key pair; `max_encoded_size<spki_t<>, toy_key> == 12`; a moved-from
+    `pkcs8` and `raw` on the key pair; `max_encoded_size<spki_t<>, toy_key> == 12` and
+    `max_decode_input_size<spki_t<>, toy_key> == 12`; `max_decode_input_size<pkcs8_t, toy_keypair> == 16`
+    and its 16-byte form decoding to the key pair, re-encoded as the 12-byte form;
+    `check_bounds` on every toy pair; message `decode_bound_missing` (a toy value codec of a test
+    format that decodes and states no `max_decode_input_size`: the first text) and
+    `decode_bound_differs` (one with unequal bounds and no `bounds_may_differ_v`: the second); a moved-from
     `toy_keypair` encoded is `crypto::error::invalid_state` and a span untouched (Review Focus 3);
     `codecs::encodable<test::toy_key, formats::pkcs8_t>` false.
-  - `formats_pem_test.cpp` over the toy: `crypto::encode(formats::pem(formats::spki), key)` is
+  - `formats_pem_test.cpp` over the toy: the PEM of the 16-byte "version 2" `pkcs8` decodes
+    in place through `crypto::decode<toy_keypair>(pem(pkcs8), text)` (its buffer holds 16 bytes;
+    a buffer sized by `max_encoded_size` would refuse it), and 17 bytes are `invalid_encoding`; `crypto::encode(formats::pem(formats::spki), key)` is
     `"-----BEGIN PUBLIC KEY-----\nMAowAAECAwQFBgcI\n-----END PUBLIC KEY-----\n"` for the key bytes
     `01 02 03 04 05 06 07 08` (the base64 of `30 0a 30 00 01 .. 08`, written in the test as
     `codecs::encode(codecs::formats::base64, ...)` of those 12 bytes as its oracle), capacity
@@ -686,7 +713,9 @@ Each curve task, in its `curves/<curve>/formats.hpp`:
    specializations for every curve's types at once, so that the header check works from then on
    for all four);
 2. specializes `codecs::value_codec` for each pair of design D4 (`output`, `secret` for the
-   private ones, `max_encoded_size`, `encoded_size`, `encode`, `decode`), its bodies moved from
+   private ones, `max_encoded_size` and, for every pair that decodes, `max_decode_input_size`, equal
+   to it today, with `detail::check_bounds<F, T>()` asserted beside `formats_of` for each such
+   pair (owner decision 23), `encoded_size`, `encode`, `decode`), its bodies moved from
    today's `encode_spki`, `decode_spki`, ... and `detail::*_formats_engine`, each `noexcept`,
    holding `secure::timing_guard` where today's function did and in every secret one (R35);
 3. specializes `detail::formats_of` (and `forms_of` where a point form exists) with a
@@ -731,6 +760,10 @@ targets `ed25519_{raw,spki,pkcs8,pem_spki,pem_pkcs8}_fuzz.cpp`.
 
 **Interfaces:**
 - Consumes: Task 4 (`formats.hpp`, `format_checks.hpp`), Task 5 (`crypto-fuzz`).
+- Both bounds, per pair (`max_encoded_size` = `max_decode_input_size`): public key `raw` 32,
+  `spki` 44; key pair `raw` 32, `pkcs8` 48 (the deferred PKCS#8 v2 would make the decode bound 83);
+  signature `raw` 64. The test asserts each through `formats::max_encoded_size` and
+  `formats::max_decode_input_size`.
 - Produces: `codecs::value_codec` of `raw_t<>`, `spki_t<>`, `pem` (through `over`) for
   `ed25519::public_key` (32, 44); `raw_t<>` (32, secret), `pkcs8_t` (48, secret) for
   `ed25519::basic_keypair<B>` on every non-asynchronous `B`; `raw_t<>` (64) for
@@ -767,6 +800,8 @@ modify the two oracle tests' X25519 parts, `doc/x25519.adoc`, the fuzz targets
 `x25519_{raw,spki,pkcs8,pem_spki,pem_pkcs8}_fuzz.cpp`.
 
 **Interfaces:**
+- Both bounds, per pair, equal: public key `raw` 32, `spki` 44; key pair `raw` 32, `pkcs8` 48 (83
+  for the decode bound once PKCS#8 v2 is accepted); asserted by the test.
 - Produces: value codecs for `x25519::public_key` (`raw` 32, `spki` 44) and
   `x25519::basic_keypair<B>` (`raw` 32 secret, `pkcs8` 48 secret); `formats_of` as Ed25519's
   public key and key pair; the members; `decode<x25519::public_key>(spki, ...)` gives the typed key.
@@ -807,6 +842,10 @@ template <class Family>
 [[nodiscard]] bool p_curve_decompress(std::uint8_t prefix, std::span<std::uint8_t const, 32> x,
                                       std::span<std::uint8_t, 32> y) noexcept;  // false: x >= p or no root
 ```
+  Both bounds, per pair, equal (the default forms decode the shorter compressed form too, within
+  the same bound): `raw` 65, `raw(compressed)` 33, `raw(uncompressed)` 65, `spki` 91,
+  `spki(compressed)` 59, `spki(uncompressed)` 91, key pair `raw` 32, `pkcs8` 138, signature `raw`
+  64, `der` 72; asserted by the test.
   value codecs: `p256::basic_public_key<B>`: `raw_t<>` (65; decode 33 or 65), `raw_t<compressed_t>`
   (33), `raw_t<uncompressed_t>` (65), `spki_t<>` (91; decode 59 or 91), `spki_t<compressed_t>`
   (59), `spki_t<uncompressed_t>` (91); `forms_of` `form_list<default_form_t, compressed_t,
@@ -919,6 +958,11 @@ P-256 WebCrypto oracle with node's `createPublicKey`, `createPrivateKey`, `expor
 `secp256k1_{raw,spki,pkcs8,der,pem_spki,pem_pkcs8}_fuzz.cpp` and `secp256k1_xonly_raw_fuzz.cpp`.
 
 **Interfaces:**
+- Both bounds, per pair, equal: `raw` 65, `raw(compressed)` 33, `raw(uncompressed)` 65, `spki` 88,
+  `spki(compressed)` 56, `spki(uncompressed)` 88, the x-only key's `raw` 32, key pair `raw` 32,
+  `pkcs8` 135, `ecdsa_signature` `raw` 64 and `der` 72, `recoverable_signature` 65,
+  `schnorr_signature` 64; `public_key`'s `raw(xonly)` is encode-only and states
+  `max_encoded_size` 32 alone; asserted by the test.
 - Produces: value codecs: `secp256k1::public_key`: `raw_t<>` (65; decode 33 or 65),
   `raw_t<compressed_t>` (33), `raw_t<uncompressed_t>` (65), `raw_t<xonly_t>` (32, encode only),
   `spki_t<>` (88; decode 56 or 88), `spki_t<compressed_t>` (56), `spki_t<uncompressed_t>` (88);
