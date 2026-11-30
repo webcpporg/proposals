@@ -170,9 +170,11 @@ None.
 
 - **Kind:** own (`"port-of": null`): webcpp's own design. `percent` is an adapter over Boost.URL's
   percent-encoding and follows Boost.URL's behaviour exactly; every other format is written by
-  webcpp from its RFC or BIP. Repository `webcpporg/codecs` (not created; the owner creates it),
+  webcpp from its RFC or BIP. Repository `webcpporg/codecs` (created by the owner),
   checked out as the submodule `libs/codecs`, BSL-1.0, "Copyright (c) 2026 WebCpp.org".
-- **Implementation:** nothing is built. The library's repository, its `build.jam`
+- **Implementation:** built and verified on every local lane on 2026-11-30, on the branch
+  `codecs/genesis` of `webcpporg/codecs` (`9e1baee`) and of the superproject (`c703e6e`), and
+  merging (`reference/STATUS.md`, with the rulings made during the implementation). The library's repository, its `build.jam`
   (`/webcpp/codecs//codecs` and `/webcpp/codecs//percent`), `include/webcpp/codecs.hpp`,
   `include/webcpp/codecs/*.hpp`, tests, the constant-time and fuzz lanes, examples, `doc/`, and
   the superproject's pointer, `CODING-GUIDELINES.md` chapter 17's entry and the index page.
@@ -181,13 +183,14 @@ None.
   guard, `erase_secret`, `secret<N>`, `declassify` and the constant-time blocks), which is built
   before codecs; Boost.URL 1.92 through
   `/webcpp//boost_url` for `percent.hpp` alone. For tests: RFC 4648, BIP-173 and BIP-350's
-  vectors, Bitcoin Core's `base58_encode_decode.json` (MIT, with its notice), valgrind and dudect
+  vectors, Bitcoin Core's `base58_encode_decode.json` (MIT, read from the superproject's submodule
+  `third_party/libs/bitcoin`; `LICENSE-BITCOIN.txt` for base58's code derived from Bitcoin Core's), valgrind and dudect
   as webcpp::crypto's constant-time lane uses them, a fuzzing engine as crypto's fuzz targets use.
 - **Status:** approved by the owner on 2026-11-24 (`decided`) and revised by his decisions of
   2026-11-25 (the conversion contract, streams, allocators) and 2026-11-26 (base58 as a template
   over its bound, alphabet and checksum; bech32 as a template over its variant, length and data); `accepted` on 2026-11-26 once
   `reference/plan.md` carried the plan's code, which `tools/proposals.py` requires of an
-  `accepted` proposal.
+  `accepted` proposal; `implementing` on 2026-11-30, built and verified locally, merging.
 - **Other proposals:** `libraries/secure`'s genesis comes first (the shared DIT guard, erase,
   secret and constant-time blocks); `libraries/config`'s change `timing-guard`, which this genesis
   first named, is withdrawn. Follow-up changes, none of them part of this genesis, after codecs: `libraries/trystero`

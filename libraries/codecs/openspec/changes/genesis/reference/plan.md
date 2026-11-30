@@ -2029,6 +2029,29 @@ $H $B2 -a --dump-tests --build-dir=bin/lane-emscripten --out-xml=emscripten.$L.x
   types in Task 8, its pipelines in Tasks 10 and 13; 2.13 in Task 12; 3.8's allocation rows in
   each format task and its interoperation test in Task 19).
 
+### Where the build departed (2026-11-30)
+
+Each line names a place where the build differs from this plan's text; the ruling behind it, with
+its cost if wrong, is in `STATUS.md` (beside this file), section "Rulings during implementation",
+and `design.md` and the spec carry the change.
+
+- **R2:** as ruled; the message cases match the requirement line, and a compile-fail twin of each is built off clang (F19).
+- **R3:** widened by F17: the core's buffer forms over a heap `over` allocate and are not `noexcept` too.
+- **R7:** extended to value codecs (Task 7), and joined by two optional hooks of D3, `configuration_fault` (Task 11) and `encode_fault` (Task 24), with one size sentinel rule (Task 24).
+- **Tasks 3 to 7, the two-word rule and `user_globals` (F15):** never applied, by the owner's ruling of 2026-11-26.
+- **Task 4, `get_allocator`:** no token allocator hook (F18), under owner decision 25.
+- **Task 6, `assign_to`:** a scratch first, in place up to 4096 elements, by the owner's ruling of 2026-11-26; a secret operation into an explicit token returns the token's type.
+- **Task 7, the inputs of a codec:** a static input reaches a codec as a bounded view that converts to D3's span types.
+- **Task 13, include boundary 1:** narrowed so that `detail/formats/` headers include one another.
+- **Task 14, `dudect_planted`:** an early-exit hex validation, not the table-indexed hex, which memcheck and MemorySanitizer keep.
+- **Task 15, the fuzz split:** from a seed prefix the fuzzer controls, with a checking `std::pmr` resource for `over`.
+- **Task 16, base64's padded decoder:** holds a group's last places until the next character or `flush`; the padding's layout is never declassified per group.
+- **Task 18, base32's runs of `=`:** `invalid_padding`, not `invalid_length`, at a valid length; `maximum_hold` added to the core for bech32's hold.
+- **Task 18, random chunkings:** every chunking for the first 40 random inputs, random chunkings beyond.
+- **Task 19, base58's token decode:** converts twice (`decoded_size`, then `decode`), not once; its bound faults come before the lowest-value rule.
+- **Task 21, the armor's errors:** structure first (boundaries, then lines), then base64's by the lowest value.
+- **Tasks 21 to 24, the fix rounds:** verified scoped by the owner's ruling of 2026-11-30; full lanes on the final head.
+
 ## Owner's questions
 
 - **Q1 (R6), answered by the owner on 2026-11-26 (owner decisions 25 and 26):** the question was
