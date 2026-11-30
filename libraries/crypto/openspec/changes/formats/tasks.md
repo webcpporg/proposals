@@ -1,29 +1,35 @@
 # Tasks
 
-Implemented after crypto/sign-unified and crypto/uniform-types merge, and before phase 3 of webcpp::trystero's port of Trystero 0.27. Each task writes its tests first; the
-library builds at the end of every task, and every caller of a removed name moves in the task that
-removes it. A plan with code goes in `reference/plan.md` when the proposal is accepted.
+Implemented after webcpp::codecs merges, with hash's `base58-with-checksum` change first in the
+same stream (design D14, R31), and before phase 3 of webcpp::trystero's port of Trystero 0.27.
+Each task writes its tests first; the library builds at the end of every task, and every caller of
+a removed name moves in the task that removes it. The plan is `reference/plan.md`.
 
-## 1. The shared vocabulary
+## 0. The hash side (hash's own change, `libraries/hash/openspec/changes/base58-with-checksum/`)
 
-- [ ] 1.1 `<webcpp/crypto/formats.hpp>`, including no curve and no backend, with the stand-in text format that proves the room for JWK (R17): the tags, the point forms, `pem(inner)` and its label, `detail::all_formats`, `formats_of`, `forms_of`, the concepts `encodes` and `decodes`, the refusals with the type's list in the failed requirement, and their message tests (design D1, D3)
-- [ ] 1.2 `crypto::encoded<N, Form>`, `max_encoded_size`, the wiping of the secret forms, the free `encode`, `decode` and the span form over `detail::codec`; a counting `operator new` test harness shared by every later task (D2)
+- [ ] 0.1 `hash::checksums::double_sha256` and `hash::formats::base58_with_checksum` over codecs' `basic_base58`, the target `/webcpp/hash//base58_with_checksum`, Bitcoin Core's key_io vectors, the page and the superproject's registration (D14, R31)
 
-## 2. Each curve's codecs and members in its own formats header, the old names removed
+## 1. The vocabulary, the policies and the signature types
 
-- [ ] 2.1 Ed25519: `raw`, `spki`, `pkcs8`, `pem(F)`, its signature's `raw`, the members; the old functions and constants removed; callers moved; the "builds without X" tests extended to the formats header (D2, D4, D8, R14)
-- [ ] 2.2 X25519: the same over uniform-types' typed keys; its old functions removed (D4, owner decision 13)
-- [ ] 2.3 P-256: the same, the ECDSA signature's `raw` and `der`, `compressed` on every backend with the square root on BearSSL against Wycheproof's and OpenSSL's compressed points; `to_der`, `from_der`, `max_der_size` removed (D5, D6, R16)
-- [ ] 2.4 secp256k1: the same, the point forms (uncompressed by default), `raw(xonly)` decoding to the even-y key, the recoverable and Schnorr signatures' `raw`; the private `public_key::encoded<N>` renamed (D4, R1, R5, D8)
-- [ ] 2.5 PEM: the namespace `crypto::pem` moved into `detail`, `families::pem` kept, the capability tables and `crypto.json` regenerated (D8)
-- [ ] 2.6 The browser backend's stand-in: the private formats refused on a backend whose `asynchronous_backend_v` is true (D7)
+- [ ] 1.1 The scheme tags and `prehashed` into `crypto::signing_schemes`, the namespaces `crypto::formats`, `crypto::signing_schemes` and `crypto::verification_policies` declared; every caller moved (owner decision 16, D1, R26)
+- [ ] 1.2 `crypto::verification_policies`, the policy as every verification's second argument, each scheme's accepted list, the refusals and their message tests, `low_s_only` on P-256 and on `recover`, Ed25519's `strict` removed (owner decision 17, D9, R27, R28)
+- [ ] 1.3 `is_low_s()` and `low_s()` on the ECDSA signature types, the recoverable id's flip, the free `normalize_low_s` and `is_low_s` removed (owner decision 17, D10, R29)
 
-## 3. Fuzzing
+## 2. The formats over codecs
 
-- [ ] 3.1 A fuzz target per decoder (`raw`, `spki`, `pkcs8`, `der`, `pem(spki)`, `pem(pkcs8)`), each seeded, asserting no crash, no heap, the round trip and the wipe; a bounded CI run, a longer local run before the merge (Risks)
+- [ ] 2.1 crypto on codecs: `<webcpp/crypto/formats.hpp>` with the tags, the point forms, `pem(inner)` over codecs' armor, `detail::all_formats`, `formats_of`, `forms_of`, `max_encoded_size`, the verbs with crypto's check and its message tests, the in-place PEM decode, the stand-in text format that proves the room for JWK (D1, D2, D3, R17 to R25, R32)
+- [ ] 2.2 The fuzz lane on codecs' model, with the replay on every lane (R33)
+- [ ] 2.3 Ed25519: the value codecs of `raw`, `spki`, `pkcs8` and its signature's `raw`, `pem(F)` through them, the members; the old functions and constants removed; callers moved; the "builds without X" tests extended to the formats header; its fuzz targets (D4, D8, D11, R14)
+- [ ] 2.4 X25519: the same over uniform-types' typed keys; its old functions removed (D4, owner decision 13, R36)
+- [ ] 2.5 P-256: the same, the ECDSA signature's `raw` and `der`, `compressed()` and `formats::compressed` on every backend with the square root on BearSSL against Wycheproof's and OpenSSL's compressed points; `to_der`, `from_der`, `max_der_size` removed (D5, D6, R16, R34)
+- [ ] 2.6 secp256k1's typed `xonly_public_key`: `from_bytes`, `bytes()`, `<=>`, `verify`, `tweak_add`, `verify_tweak`, the key pair's `xonly_public_key()` and `xonly_parity()`, `public_key::xonly()` and MuSig2's aggregate key typed; the free `tweak_xonly` and the span `verify` removed (owner decision 18, D12, R30)
+- [ ] 2.7 secp256k1's formats: the point forms (uncompressed by default), `raw(xonly)` encoding and the x-only key's `raw`, the ECDSA signature's `raw` and `der`, the recoverable and Schnorr signatures' `raw`; the private `public_key::encoded<N>` renamed (D4, D5, D8)
+- [ ] 2.8 PEM's old home removed: `pem.hpp`, `crypto::pem`, `families::pem`, `/webcpp/crypto//pem-default`, the capability tables, `crypto.json` and the generated files rerun, the superproject's fixtures (D8, R23)
+- [ ] 2.9 The browser backend's stand-in: the private formats refused on a backend whose `asynchronous_backend_v` is true (D7)
 
-## 4. The page, the generated files and the delivery
+## 3. The page, the generated files and the delivery
 
-- [ ] 4.1 The guide's chapter on formats with its table generated from `detail::all_formats`, the before and after, and the deferred JWK's chain; `crypto.json` and its generated files; the changelog line
-- [ ] 4.2 Full local verification on every lane (native, Emscripten, wasip2, wasip3, MSVC, gcc, the constant-time lane, the Linux lint), pull requests, merge, one CI at the end
-- [ ] 4.3 webcpp::trystero's phase 3 told of the new names (its stream adapts)
+- [ ] 3.1 The guide: the chapter on formats with its table generated from `detail::all_formats`, the before and after, the chapters on signing (schemes, policies, low S), secp256k1's x-only key, the errors page, the deferred JWK's chain; `crypto.json` and its generated files; the changelog's source entry
+- [ ] 3.2 The superproject: the gitlinks, the guidelines' dependency and roadmap lines, the fixtures
+- [ ] 3.3 Every lane on the final head (native clang and gcc, Emscripten with node's WebCrypto, wasip2, wasip3, MSVC 14.3 and 14.5 x64 debug, arm64 14.5's DIT and timing tests, the constant-time lane, the fuzz lane, the Linux lint), pull requests in order (hash, crypto, superproject, proposals), merges, one CI at the end
+- [ ] 3.4 webcpp::trystero's phase 3 told of the new names (its stream adapts)

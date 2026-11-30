@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-11-30
+webcpp:
+  library: hash
+  title: "hash: Base58Check registered into codecs, over a double SHA-256 checksum"
+  kind: wrapper
+  port_of: null
+  status: proposed
+  release: null
+  implementation: null
+  decided: 2026-11-26
