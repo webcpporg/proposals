@@ -1,4 +1,4 @@
-# crypto primitives (raw ChaCha20) Implementation Plan
+# crypto primitives (raw ChaCha20 and Poly1305) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
@@ -7,13 +7,26 @@ and `ciphers::chacha20<Backend>` with `from_key` and `apply_keystream(nonce, dat
 initial_counter)`, the concept `unauthenticated_encryption::stream_cipher` and its free forms, the error
 `counter_overflow`, libsodium (the default), BearSSL and OpenSSL, the four forms, the timing
 guard, the constant-time lane and dudect, proven by RFC 8439's vectors, the backends' agreement
-and NIP-44 version 2's end-to-end vectors.
+and NIP-44 version 2's end-to-end vectors; and RFC 8439's raw Poly1305 (owner decision 6):
+`authenticators::poly1305<Backend>` with the static `authenticate(key, message)` and
+`verify(key, message, tag)`, the concept `single_use_key_authentication::single_use_key_authenticator`
+and its free forms, libsodium (the default) and OpenSSL, BearSSL refused, the four forms, proven by
+RFC 8439's section 2.5.2 and Appendix A.3 vectors, the two backends' agreement and a test that
+composes RFC 8439 section 2.8's AEAD from the raw ChaCha20 and Poly1305 and finds
+`chacha20_poly1305`'s bytes.
+
+**Budget:** about 24 hours in all: about 17 for ChaCha20 (Tasks 1 to 7 and its share of 11 to 13),
+about 6 for Poly1305 (Tasks 8 to 10 and its share of 11 to 13) and under 1 for the composition test
+(Task 9), owner decision 6.
 
 **Architecture:** one superproject task first (the NIP-44 vectors as test data), then crypto in
 three groups. Group 1 adds the error value, then the type, its contract and its concept on
 libsodium with the generated table, then BearSSL and OpenSSL and their agreement. Group 2 adds
 the asynchronous forms and the browser's refusal, NIP-44's vectors and the constant-time lane.
-Group 3 is the guide, the measurements' programs, the superproject and the delivery. Every engine
+Group 3 is Poly1305: its type, its purpose namespace and its concept on libsodium with the
+generated table, then OpenSSL, the agreement, the asynchronous forms and the browser's refusal,
+then the constant-time lane. Group 4 is the guide, the measurements' programs, the superproject
+and the delivery. Every engine
 follows ChaCha20-Poly1305's (`detail/engines.hpp`'s traits, a backend's header specialising
 them), every public function its guard and its coverage line.
 
@@ -25,19 +38,25 @@ Emscripten 6.0.11, MSVC 14.3 and 14.5 (the owner's Windows 11 ARM64 VM), Valgrin
 MemorySanitizer (Linux container), dudect.
 
 **Spec:** this change, `libraries/crypto/openspec/changes/primitives/` of webcpporg/proposals at
-the commit that adds this plan: `proposal.md`, `design.md` (owner decisions 1 to 5, D1 to D10, R1
-to R19, all binding), `specs/crypto/spec.md` (binding), `tasks.md`. Read the design
+the commit that adds this plan: `proposal.md`, `design.md` (owner decisions 1 to 6, D1 to D17, R1
+to R27, all binding), `specs/crypto/spec.md` (binding), `tasks.md`. Read the design
 before any task, and ChaCha20-Poly1305's code it mirrors: `include/webcpp/crypto/ciphers/aead.hpp`,
 `ciphers/chacha20_poly1305.hpp`, `secret_key_encryption/aead.hpp`, the three backends' `aead_*`
 specialisations, `async.hpp`'s ChaCha20-Poly1305 forms, `detail/asynchronous.hpp`,
-`test/support/aead_checks.hpp`, `test/support/timing_coverage.hpp`'s `cover_aead`.
+`test/support/aead_checks.hpp`, `test/support/timing_coverage.hpp`'s `cover_aead`; for Poly1305
+also BearSSL's tag comparison in `backends/bearssl.hpp` (`constant_time_equal`, `declassify`, the
+wipe), `async.hpp`'s `async_generate` and `async_from_key` (a static member and its free form) and
+webcpp::hash's `<webcpp/hash/mac.hpp>`, the reusable-key MAC the page points to.
 
 ## Open for the owner
 
 Nothing. The first draft's Q1 (the namespace of the concept and the free forms) is answered by
 owner decision 5 (design, 2026-11-30): `crypto::unauthenticated_encryption`, the concept and the
 synchronous free form in `<webcpp/crypto/unauthenticated_encryption/stream_cipher.hpp>`, the
-asynchronous free form in `async.hpp`; the type stays in `ciphers`.
+asynchronous free form in `async.hpp`; the type stays in `ciphers`. Owner decision 6
+(2026-12-01) adds Poly1305 and names its purpose namespace `crypto::single_use_key_authentication`;
+the same day the owner added the composition test (D17, R27); the design rules the rest (R20 to
+R27).
 
 **Paths:** `$W` is the owner's workspace directory, the folder that holds `heavy.sh`,
 `msvc-lane/`, `linux-lint/` and this stream's folder `primitives/` (a plan in the proposals
@@ -75,7 +94,7 @@ MSVC, arm64 14.5's timing set when it adds or changes a guarded function, and th
 lane or dudect when its "Lanes" line names them. A fix round (review findings, a failing lane)
 runs only the affected tests on one lane (native clang debug) and the lint, plus a special lane
 (MSVC, constant-time, dudect) only when the fix changed that lane's subject. Every lane runs
-again on the final head (Task 10).
+again on the final head (Task 13).
 
 **The lint step of every task:** commit, then
 `$W/primitives/lint.sh $W/primitives/lint-task<N>.log <every file the task touched, superproject-relative>`
@@ -124,9 +143,21 @@ on the lane tree, through heavy.sh); fix every finding of one run in the task's 
   `detail::stream_family`, `detail::stream_sizes`, `detail::refuse_stream_cipher_on_asynchronous_backend`,
   the alias `/webcpp/crypto//chacha20-default`; parameters `key_bytes`, `nonce_bytes`,
   `data_bytes`, `initial_counter`; every public name spelled out; no two-word naming rule.
+- Poly1305's names, verbatim from the design (owner decision 6, D11 to D16): `families::poly1305`,
+  `authenticators::poly1305<Backend>` (no `basic_poly1305`, no constructor), `key_size`, `tag_size`,
+  `result_type` (`boost::hash2::digest<16>`), the static `authenticate`, `verify`,
+  `async_authenticate`, `async_verify`; the namespace `single_use_key_authentication` with the
+  concept `single_use_key_authenticator` and the free `authenticate<A>`, `verify<A>`,
+  `async_authenticate<A>`, `async_verify<A>`; `detail::authenticator_engine`,
+  `detail::authenticator_refusal`, `detail::refuse_single_use_key_authenticator_on_asynchronous_backend`;
+  the alias `/webcpp/crypto//poly1305-default`; parameters `key_bytes`, `message_bytes`,
+  `tag_bytes`. No `from_key` and no keyed object (R21); no new error value (R23).
+- `ciphers::chacha20_poly1305` keeps calling each backend's combined function: the composition of
+  Task 9 is a test (`test/support/composition_checks.hpp`), never a code path of `include/` (R27).
 - Nothing existing changes name or behaviour: ChaCha20-Poly1305, the AEAD contract, the boxes, the
   error values 1 to 21. The only existing text that changes is `crypto::async_from_key`'s refusal
-  (it now names a stream cipher too) and its message test.
+  (it now names a stream cipher too) and its message test; `crypto::from_key`'s refusal, which
+  Poly1305 meets, is unchanged.
 - Exceptions (the owner's standing rule): every library builds without exceptions and may throw
   where they are available; the cipher's functions are `noexcept` (no allocator is involved);
   every test runs with exceptions on and off (`crypto-run`).
@@ -139,6 +170,9 @@ on the lane tree, through heavy.sh); fix every finding of one run in the task's 
   `test/msvc/` twin, in the same commit; every new test its `crypto.json` operation's `tests`;
   the generator names what is missing.
 - NIP-44 stays out of `include/`: its composition lives in `test/support/nip44.hpp` alone.
+- A Poly1305 tag is compared only with `secure::constant_time_equal`, never `==`, `memcmp` or a
+  backend's own verify; the computed tag is wiped and the verdict declassified where crypto first
+  branches on it (D12).
 - The owner's VM: never shut it down, suspend or reconfigure it; `$W/msvc-lane/known-failures.txt`
   is never edited.
 
@@ -162,6 +196,21 @@ on the lane tree, through heavy.sh); fix every finding of one run in the task's 
 5. **The browser's refusal is the one error.** `apply_keystream`, the free form, `async_from_key`
    and `async_apply_keystream` on the stand-in backend. Expected: the build stops with the
    stream cipher's refusal alone (`alone` in each message test). Task 5.
+6. **Poly1305's `verify` on a mismatch and on a backend's failure.** A tag with its last bit
+   flipped, a tag of 15 and 17 bytes, a key of 31 bytes with a tag of 15, and OpenSSL with
+   `WEBCPP_CRYPTO_OPENSSL_MEMORY_RESOURCE` and the adapter not installed. Expected:
+   `authentication_failed`, `invalid_tag_size`, `invalid_key_size`, `memory_functions_not_installed`
+   (never `authentication_failed`); the computed tag wiped in every path. Tasks 8 and 9.
+7. **Poly1305's empty message and the key's single copy.** The empty message with a null `data()`
+   on both backends gives s; no `std::array` of the key in crypto's code (grep the engine and the
+   class). Tasks 8 and 9.
+8. **Poly1305 on BearSSL and on the browser.** `poly1305<backends::bearssl>::authenticate` and
+   every form on the stand-in backend. Expected: the generated refusal naming libsodium and OpenSSL,
+   and the browser's refusal, each alone. Tasks 8 and 9.
+9. **The composition against the AEAD.** Section 2.8.2's vector and a random case with aad of 17
+   bytes and a message of 65 bytes on libsodium and OpenSSL. Expected: the composed ciphertext and
+   tag equal `chacha20_poly1305<B>`'s seal byte for byte; `aead.hpp` and the backends' AEAD engines
+   unchanged by the branch (`git diff` names none of their lines). Task 9.
 
 ## The files
 
@@ -178,6 +227,13 @@ on the lane tree, through heavy.sh); fix every finding of one run in the task's 
 | `include/webcpp/crypto/async.hpp` | the members' definitions, the free `unauthenticated_encryption::async_apply_keystream`, `crypto::async_from_key`'s branch | 5 |
 | `test/support/stream_cipher_checks.hpp` | RFC 8439's vectors and the contract's checks every backend's test runs | 3 |
 | `test/support/nip44.hpp` | the tests' NIP-44 composition | 6 |
+| `include/webcpp/crypto/authenticators/poly1305.hpp` | `families::poly1305`'s definition, `detail::authenticator_refusal`, the primary `detail::authenticator_engine` with the generated refusal, `authenticators::poly1305`; it includes the concept's header and the default's backend | 8 |
+| `include/webcpp/crypto/single_use_key_authentication/authenticator.hpp` | the concept `single_use_key_authenticator`, the free `authenticate` and `verify` and their catch-alls; no backend, no algorithm | 8 |
+| `include/webcpp/crypto/config.hpp` | the namespaces `authenticators` and `single_use_key_authentication` declared | 8 |
+| `include/webcpp/crypto/detail/engines.hpp` | the declaration of `authenticator_engine` | 8 |
+| `include/webcpp/crypto/backends/{sodium,openssl}.hpp` | each backend's `authenticator_engine<families::poly1305, B>` | 8, 9 |
+| `include/webcpp/crypto/detail/asynchronous.hpp`, `include/webcpp/crypto/async.hpp` | Poly1305's refusal, its static members' definitions, the free asynchronous forms | 9 |
+| `test/support/authenticator_checks.hpp` | RFC 8439's Poly1305 vectors, the portable reference, the contract's checks | 8 |
 
 ---
 
@@ -738,9 +794,291 @@ memcheck, msan and dudect natively and on wasip2, openssl memcheck), the generat
 
 ---
 
-### Task 8: The guide, the example and the measurements' programs
+### Task 8: Poly1305, its contract and its purpose namespace, on libsodium
 
-Model tier: standard. Covers tasks.md 6.1; design D10, R16.
+Model tier: most capable (a new public type, a new purpose namespace, the generated table). Covers
+tasks.md 6.1; design D11 to D14, R20 to R25.
+
+**Files:**
+- Create (libs/crypto): `include/webcpp/crypto/authenticators/poly1305.hpp`,
+  `include/webcpp/crypto/single_use_key_authentication/authenticator.hpp`,
+  `test/support/authenticator_checks.hpp`, `test/poly1305_sodium_test.cpp`,
+  `test/authenticator_concepts_test.cpp`, the message tests
+  `test/messages/{poly1305_on_bearssl,poly1305_on_ctaes,poly1305_unknown_backend,poly1305_default_not_linked,poly1305_header_not_included,authenticate_not_a_single_use_key_authenticator,from_key_poly1305}/`
+  and their `test/msvc/` twins.
+- Modify (libs/crypto): `include/webcpp/crypto/detail/engines.hpp`, `include/webcpp/crypto/config.hpp`
+  (declares `namespace webcpp::crypto::authenticators {}`, documented as the algorithms that
+  authenticate, and `namespace webcpp::crypto::single_use_key_authentication {}`, documented as the
+  home of authenticators whose key is used once), `meta/include-boundaries.json` (if it lists the
+  purpose namespaces: `single_use_key_authentication/` with `secret_key_encryption/`'s rule),
+  `include/webcpp/crypto/backends/sodium.hpp`, `include/webcpp/crypto.hpp` (includes
+  `authenticators/poly1305.hpp` beside `ciphers/chacha20.hpp`), `test/Jamfile`,
+  `test/messages/Jamfile`, `test/msvc/Jamfile`, the header list, `test/support/timing_coverage.hpp`
+  (`cover_single_use_key_authenticator`), `test/timing_coverage_sodium_test.cpp`,
+  `test/allocation_sodium_test.cpp`, `doc/tables/crypto.json`, `AGENTS.md` (eleven traits); the
+  generator's outputs.
+- Create (superproject): `tools/test/fixtures/crypto_jamfiles/poly1305_default/` (`Jamfile`, `app.cpp`).
+
+**Interfaces:**
+- Consumes: crypto's `error::invalid_key_size`, `invalid_tag_size`, `authentication_failed`;
+  `secure::constant_time_equal`, `secure::declassify`, `secure::erase_secret`.
+- Produces (design D11, D13; bodies as D12 orders them):
+
+```cpp
+// <webcpp/crypto/authenticators/poly1305.hpp>
+namespace webcpp::crypto::families {
+struct poly1305 { static constexpr std::size_t key_size = 32; static constexpr std::size_t tag_size = 16; };
+}
+namespace webcpp::crypto::detail {
+template <class Family, class Backend> struct authenticator_refusal {};
+template <class Backend> struct authenticator_refusal<families::poly1305, Backend> {
+    WEBCPP_CRYPTO_DETAIL_REFUSE_POLY1305(Backend);
+};
+template <class Family, class Backend>
+struct authenticator_engine : authenticator_refusal<Family, Backend> {
+    // authenticate -> error::backend_failure (fail closed): never called.
+};
+}
+namespace webcpp::crypto::authenticators {
+template <class Backend = default_backend_t<families::poly1305>> class poly1305;   // design D11's members
+}
+// <webcpp/crypto/single_use_key_authentication/authenticator.hpp>: config, secure, Hash2's digest, System only
+namespace webcpp::crypto::single_use_key_authentication {
+template <class Authenticator> concept single_use_key_authenticator = /* design D13 */;
+template <single_use_key_authenticator Authenticator>
+[[nodiscard]] boost::system::result<typename Authenticator::result_type> authenticate(
+    std::span<std::uint8_t const> key_bytes, std::span<std::uint8_t const> message_bytes) noexcept(...);
+template <single_use_key_authenticator Authenticator>
+[[nodiscard]] boost::system::result<void> verify(std::span<std::uint8_t const> key_bytes,
+    std::span<std::uint8_t const> message_bytes, std::span<std::uint8_t const> tag_bytes) noexcept(...);
+template <class Authenticator, class... Arguments>
+    requires(!single_use_key_authenticator<Authenticator>)
+void authenticate(Arguments&&... arguments) noexcept;   // static_assert(detail::dependent_false<Authenticator>, D13's text)
+template <class Authenticator, class... Arguments>
+    requires(!single_use_key_authenticator<Authenticator>)
+void verify(Arguments&&... arguments) noexcept;
+}
+// <webcpp/crypto/backends/sodium.hpp>:
+template <> struct authenticator_engine<families::poly1305, backends::sodium> {
+    [[nodiscard]] static boost::system::result<void> authenticate(std::span<std::uint8_t const, 32> key_bytes,
+        std::span<std::uint8_t const> message_bytes, std::span<std::uint8_t, 16> tag_bytes) noexcept;
+        // read_canary; sodium_ready(); crypto_onetimeauth_poly1305(tag, message or &empty_byte, size, key)
+};
+```
+
+  `verify`'s tail (design D12), as BearSSL's AEAD open compares:
+
+```cpp
+// NOLINTNEXTLINE(misc-const-correctness): the declassifying request must reach a mutable object
+bool tag_matches = secure::constant_time_equal(computed_tag, tag_bytes.first<tag_size>());
+secure::declassify(tag_matches);
+secure::erase_secret(computed_tag);
+if (!tag_matches) {
+    return error::authentication_failed;
+}
+return {};
+```
+
+- [ ] **Step 1: Write the failing tests.**
+  - `authenticator_checks.hpp`, `template <class Authenticator> void check_single_use_key_authenticator()`,
+    with RFC 8439's bytes in hex: section 2.5.2 (key, "Cryptographic Forum Research Group", tag
+    `a8061dc1305136c6c22b8baf0c0127a9`); Appendix A.3's vectors 1 to 11; each through the static
+    members and the free forms, `verify` accepting each tag. A portable reference
+    (`reference_poly1305`, about 40 lines from RFC 8439 section 2.5's pseudocode, 130-bit
+    arithmetic in 26-bit limbs) checked against the same vectors. The guards: keys of 0, 31 and 33
+    bytes `invalid_key_size`; tags of 0, 15 and 17 bytes `invalid_tag_size`; both wrong
+    `invalid_key_size`. Forgeries: each of the 16 tag bytes with its low and high bit flipped, a
+    message bit flipped, the message one byte shorter, each `authentication_failed`. The empty
+    message with a null `data()` gives s. The key as a `secure::secret<32>` lvalue. Overlapping
+    key, message and tag spans.
+  - `authenticator_concepts_test.cpp`:
+    `single_use_key_authenticator<authenticators::poly1305<>>`; not for
+    `ciphers::chacha20_poly1305<>`, `ciphers::chacha20<>`, `ciphers::gcm<ciphers::aes256<>>`,
+    `secret_key_encryption::secretbox<>`, `hash::macs::hmac<hash::digests::sha2_256>`;
+    `!unauthenticated_encryption::stream_cipher<authenticators::poly1305<>>`,
+    `!secret_key_encryption::aead::cipher<authenticators::poly1305<>>`,
+    `!std::is_default_constructible_v<authenticators::poly1305<>>`; the static and free forms give
+    the same tags and errors; a generic function over the concept (`tag=generic`).
+  - Message tests (each `webcpp.compile-diagnostic ... : native wasip2 wasip3 : alone`):
+    `poly1305_on_bearssl` ("bearssl has no Poly1305", the generated text naming libsodium and
+    OpenSSL), `poly1305_on_ctaes`, `poly1305_unknown_backend`, `poly1305_default_not_linked`,
+    `poly1305_header_not_included` (texts copied from `capabilities.hpp` after Step 3's run);
+    `authenticate_not_a_single_use_key_authenticator` (an HMAC tag type given to the free form);
+    `from_key_poly1305` (`crypto::from_key<authenticators::poly1305<>>`, `factories.hpp`'s
+    existing text). Each with its `test/msvc/` twin.
+  - `timing_coverage_sodium_test.cpp`:
+    `webcpp::test::cover_single_use_key_authenticator<crypto::authenticators::poly1305<sodium>>("poly1305", "sodium")`,
+    calling the static and free `authenticate`, `verify` with a matching and a mismatching tag,
+    each checked to have entered its guard.
+  - `allocation_sodium_test.cpp`: `authenticate` and `verify` over 1 KiB allocate nothing.
+  - The fixture `poly1305_default`: section 2.5.2 with `authenticators::poly1305<>` and
+    `/webcpp/crypto//poly1305-default`.
+  Register `crypto-run poly1305_sodium : poly1305_sodium_test.cpp : <library>/third_party//sodium ;`,
+  `crypto-run authenticator_concepts : ...`, and the `crypto.json` entries.
+- [ ] **Step 2: Run, expect failure.** `B2 toolset=clang libs/crypto/test//poly1305_sodium`:
+  `authenticators/poly1305.hpp` not found.
+- [ ] **Step 3: Implement.** `crypto.json` first (design D14: the family, `sodium` alone in this
+  task, the default `{"targets": ["native", "wasip2", "wasip3", "emscripten"], "backend": "sodium",
+  "tests": ["poly1305_sodium", "default_backend_none_linked"], "why": "ChaCha20's and
+  ChaCha20-Poly1305's default, so that a program composing them links one library
+  ({libsodium-onetimeauth})"}`, the source `libsodium-onetimeauth`, the namespace
+  `single_use_key_authentication` and its operation entries, the fixture); run the generator; then
+  the headers and the engine with `#include <sodium/crypto_onetimeauth_poly1305.h>`; `AGENTS.md`;
+  rerun the generator.
+- [ ] **Step 4: Run.** The five local lanes over `libs/crypto/test//poly1305_sodium
+  libs/crypto/test//authenticator_concepts libs/crypto/test//timing_coverage_sodium
+  libs/crypto/test//allocation_sodium libs/crypto/test//capabilities libs/crypto/test/messages`;
+  `generate.py --check`; `generate_test.py`; `python3 tools/test/crypto_jamfiles_test.py`. MSVC
+  14.3 and 14.5 x64 debug over the new tests and `libs/crypto/test/msvc`; arm64 14.5's timing set.
+  Expected: pass.
+- [ ] **Step 5: Commit, lint.** crypto: `crypto: authenticators::poly1305, RFC 8439's one-time authenticator, the concept single_use_key_authenticator and its free forms, on libsodium`; superproject: `tools: the crypto fixture poly1305_default`. Lint step.
+
+**Lanes:** the five local lanes, MSVC 14.3 and 14.5 x64 debug, arm64 timing set.
+
+---
+
+### Task 9: Poly1305 on OpenSSL, the agreement, the composition test, the asynchronous forms
+
+Model tier: standard. Covers tasks.md 6.2 and 6.3; design D14 to D17, R26, R27.
+
+**Files:**
+- Modify (libs/crypto): `include/webcpp/crypto/backends/openssl.hpp`,
+  `include/webcpp/crypto/authenticators/poly1305.hpp` (the refusal branch in every form),
+  `include/webcpp/crypto/single_use_key_authentication/authenticator.hpp` (the refusal in the free
+  forms), `include/webcpp/crypto/detail/asynchronous.hpp`, `include/webcpp/crypto/async.hpp` (its
+  header comment's list, the static members' definitions, the free asynchronous forms),
+  `test/support/timing_coverage.hpp` (the asynchronous forms in `cover_single_use_key_authenticator`),
+  `test/timing_coverage_sodium_test.cpp`, `test/timing_coverage_openssl_test.cpp`,
+  `test/allocation_openssl_test.cpp`, `test/Jamfile`, `doc/tables/crypto.json`; the generator's outputs.
+- Create (libs/crypto): `test/poly1305_openssl_test.cpp`, `test/agreement_poly1305_test.cpp`,
+  `test/poly1305_composition_sodium_test.cpp`, `test/poly1305_composition_openssl_test.cpp`
+  (each a call of `test/support/composition_checks.hpp`'s `check_rfc8439_composition<B>()`),
+  `test/async_authenticator_test.cpp`, the message tests
+  `test/messages/{authenticate_asynchronous_backend,verify_asynchronous_backend,async_authenticate_asynchronous_backend,async_verify_asynchronous_backend}/`
+  and their MSVC twins.
+
+**Interfaces:**
+- Consumes: Task 8's class, engine trait and checks; Tasks 3 and 4's `ciphers::chacha20<B>`;
+  `ciphers::chacha20_poly1305<B>`'s `from_key` and `seal`.
+- Produces:
+
+```cpp
+// backends/openssl.hpp (design D14's row)
+template <> struct authenticator_engine<families::poly1305, backends::openssl> {
+    [[nodiscard]] static boost::system::result<void> authenticate(std::span<std::uint8_t const, 32> key_bytes,
+        std::span<std::uint8_t const> message_bytes, std::span<std::uint8_t, 16> tag_bytes) noexcept;
+        // read_canary; openssl_memory_guard; ERR_set_mark; EVP_MAC_fetch(nullptr, "POLY1305", nullptr);
+        // EVP_MAC_CTX_new; EVP_MAC_init(context, key, 32, nullptr); EVP_MAC_update; EVP_MAC_final(.., &written, 16),
+        // written == 16; EVP_MAC_CTX_free; EVP_MAC_free; ERR_pop_to_mark. Every path frees what it made.
+};
+// detail/asynchronous.hpp
+template <class Backend>
+constexpr void refuse_single_use_key_authenticator_on_asynchronous_backend() noexcept {
+    static_assert(!asynchronous_backend_v<Backend>,
+                  "webcpp::crypto: WebCrypto has no Poly1305: no form of the single-use key "
+                  "authenticator, synchronous or asynchronous, runs on the browser's backend; name "
+                  "a native backend for it.");
+}
+// poly1305 (declared in the class, defined in async.hpp with detail::complete_by_post):
+template <class Executor, class CompletionToken>
+static auto async_authenticate(Executor const& completion_executor, std::span<std::uint8_t const> key_bytes,
+                               std::span<std::uint8_t const> message_bytes, CompletionToken&& completion_token);
+                               // void(error_code, result_type), the zeroed tag on an error
+template <class Executor, class CompletionToken>
+static auto async_verify(Executor const& completion_executor, std::span<std::uint8_t const> key_bytes,
+                         std::span<std::uint8_t const> message_bytes, std::span<std::uint8_t const> tag_bytes,
+                         CompletionToken&& completion_token);                                   // void(error_code)
+// async.hpp, namespace single_use_key_authentication (as crypto::async_generate<Keypair> calls Keypair::async_generate):
+template <class Authenticator, class Executor, class CompletionToken>
+auto async_authenticate(Executor const&, std::span<std::uint8_t const> key_bytes,
+                        std::span<std::uint8_t const> message_bytes, CompletionToken&&);
+template <class Authenticator, class Executor, class CompletionToken>
+auto async_verify(Executor const&, std::span<std::uint8_t const> key_bytes, std::span<std::uint8_t const> message_bytes,
+                  std::span<std::uint8_t const> tag_bytes, CompletionToken&&);
+// test/support/composition_checks.hpp (test only, design D17):
+template <class Backend> void check_rfc8439_composition();
+```
+
+- [ ] **Step 1: Write the failing tests.**
+  - `poly1305_openssl_test.cpp`: `check_single_use_key_authenticator<authenticators::poly1305<openssl>>()`;
+    with `WEBCPP_CRYPTO_OPENSSL_MEMORY_RESOURCE` and the adapter not installed,
+    `memory_functions_not_installed` from both members (Review Focus 6).
+  - `agreement_poly1305_test.cpp` (`test/support/agreement.hpp`'s generator): 2000 random keys and
+    messages (0 to 1024 bytes, 15, 16, 17, 64 KiB), libsodium's and OpenSSL's tags equal and equal
+    to the reference; its Emscripten twin compares libsodium with the reference alone.
+  - The composition test (owner decision 6, design D17): `check_rfc8439_composition<B>()` builds
+    RFC 8439 section 2.8's AEAD from the raw pieces: `poly_key` the first 32 bytes of
+    `ciphers::chacha20<B>`'s keystream at counter 0 (64 zero bytes through `apply_keystream`);
+    the ciphertext the plaintext through `apply_keystream` from counter 1;
+    the tag `authenticators::poly1305<B>::authenticate(poly_key, aad || pad16 || ciphertext ||
+    pad16 || le64(aad_len) || le64(ct_len))`; and asserts byte-for-byte equality of the ciphertext
+    and the tag with `ciphers::chacha20_poly1305<B>`'s `seal` of the same key, nonce, aad and
+    plaintext. Cases: section 2.8.2's vector (its ciphertext and tag also checked against the RFC's
+    bytes), then random keys and nonces over every pair of message lengths 0, 1, 15, 16, 17, 63,
+    64, 65, 255, 1024 and aad lengths 0, 1, 12, 16, 17. On libsodium and OpenSSL; not on BearSSL
+    (it has no raw Poly1305). The `poly_key` is wiped after each case.
+  - `async_authenticator_test.cpp` as `async_stream_cipher_test`: callback, `use_awaitable` where the
+    build has coroutines, `deferred`; both forms, static and free, give the synchronous tag and
+    errors (`invalid_key_size`, `invalid_tag_size`, `authentication_failed`), each completing
+    through the executor, never inside the initiating call; an error's tag is zeroed.
+  - The four message tests on the stand-in backend, each `alone`.
+  - Timing coverage: `cover_single_use_key_authenticator<crypto::authenticators::poly1305<openssl>>`,
+    and the asynchronous forms on both backends. Allocation: on OpenSSL nothing through
+    `operator new`, the MAC context through OpenSSL's memory functions only (R26).
+  Register all in `test/Jamfile` and `crypto.json`.
+- [ ] **Step 2: Run, expect failure.** `B2 toolset=clang libs/crypto/test//poly1305_openssl`: the
+  generated refusal (no OpenSSL engine yet) is the one error.
+- [ ] **Step 3: Implement** the engine and its `crypto.json` cells, the refusal and its calls (after
+  each form's guard, before naming the engine, ruling P12 of part A), the asynchronous definitions
+  and free forms, `async.hpp`'s header comment; rerun the generator.
+- [ ] **Step 4: Run.** The five local lanes over the new tests and `libs/crypto/test//timing_coverage_sodium
+  libs/crypto/test//timing_coverage_openssl libs/crypto/test//allocation_openssl
+  libs/crypto/test//capabilities libs/crypto/test/messages` (the generated texts now name two
+  backends: Task 8's message tests that pin them are updated in this commit); `generate.py --check`.
+  MSVC 14.3 and 14.5 x64 debug over these and `libs/crypto/test/msvc`; arm64 14.5's timing set.
+  Expected: pass.
+- [ ] **Step 5: Commit, lint.** `crypto: Poly1305 on OpenSSL, the backends' agreement, RFC 8439's AEAD composed from the raw pieces as a test, the asynchronous forms and the refusal on a backend that completes by itself`. Lint step.
+
+**Lanes:** the five local lanes, MSVC 14.3 and 14.5 x64 debug, arm64 timing set.
+
+---
+
+### Task 10: Poly1305 in the constant-time lane and dudect
+
+Model tier: standard. Covers tasks.md 6.4; design D16.
+
+**Files (libs/crypto):** `test/constant_time/paths.hpp` (a path `one_time_tag<Checker,
+Authenticator>(name)`, its call on libsodium in `common_paths`), `test/constant_time/ctgrind_test.cpp`
+(OpenSSL's, memcheck alone), `test/constant_time/dudect_sodium_test.cpp` (the cases
+`poly1305_authenticate` and `poly1305_verify`), `test/constant_time/Jamfile` (its comment's
+list), `doc/tables/crypto.json` (the family's `lane` cells: sodium memcheck, msan and dudect
+natively and on wasip2, openssl memcheck); the generator's outputs.
+
+- [ ] **Step 1: Write the paths.** `one_time_tag`: a key, 200 bytes of message and a tag marked
+  secret; `authenticate`, then `verify` with the right tag and with a tag differing in its last
+  byte; the tag read through `Checker::mark_public` of a checksum; `verify`'s verdict needs no
+  suppression (crypto declassifies it, D12). dudect: `poly1305_authenticate`, class 0 the all-zero
+  key and class 1 random keys, 64 bytes of message fixed; `poly1305_verify`, class 0 the matching
+  tag and class 1 a tag differing in its first byte, key and message fixed; both added to the
+  selection list and the program's comment.
+- [ ] **Step 2: Run the planted checks first**, then the lane:
+  `$W/heavy.sh primitives $W/primitives/ct-run/linux.sh crypto constant-time`. Expected: the planted
+  programs fail as designed, every path passes, no new suppression.
+- [ ] **Step 3: dudect natively** at release, each case alone (`--case`), then the whole program;
+  on wasip2 through the lane's run. Expected: |t| under the threshold; a reading at or above 10 is
+  investigated, never suppressed.
+- [ ] **Step 4: Run** `generate.py --check`; the native and wasip2 lanes over
+  `libs/crypto/test/constant_time`. Expected: pass.
+- [ ] **Step 5: Commit, lint.** `crypto: Poly1305 in the constant-time lane (libsodium under memcheck and MemorySanitizer, OpenSSL under memcheck) and in dudect`. Lint step.
+
+**Lanes:** the constant-time lane, Mac dudect, the native and wasip2 lanes over
+`libs/crypto/test/constant_time`.
+
+---
+
+### Task 11: The guide, the examples and the measurements' programs
+
+Model tier: standard. Covers tasks.md 7.1; design D10, D16, R16.
 
 **Files (libs/crypto):** modify `doc/chacha.adoc` (the section "ChaCha20, the raw stream cipher"
 after ChaCha20-Poly1305's: what it is not, the call, the counter and `counter_overflow`, the
@@ -754,15 +1092,27 @@ authentication such as NIP-44 with its HMAC, never a program's own messages, for
 namespaces by purpose" gains the row), `doc/ciphers.adoc` (ChaCha20 among the algorithms, a link
 to the page), `doc/tables/crypto.json`'s `namespaces` (the entry `unauthenticated_encryption`,
 whose generated table the page includes; Task 3 adds the entry, this task its text),
-`doc/async.adoc` (the forms), `doc/p2p.adoc` (NIP-44 composed from webcpp's pieces, with the
+`doc/async.adoc` (the forms of both), the new page `doc/single_use_key_authentication.adoc` (included after
+`unauthenticated_encryption.adoc`; design D16: it opens with the rule that the key is used once,
+for one message; for a reusable key `hash::mac` (HMAC); one-time passwords (HOTP, TOTP) are not what
+this namespace does, and the page points to no library for them; then the calls, `verify`'s
+constant-time comparison, the backends and BearSSL's absence, the four forms, the browser, the
+generated `namespace-single_use_key_authentication.adoc`, the generic function of
+`authenticator_concepts_test.cpp`; and RFC 8439 section 2.8's AEAD composed from the two raw pieces
+as the composition test does it, with the remark that `chacha20_poly1305` is the call to use),
+`doc/p2p.adoc` (NIP-44 composed from webcpp's pieces, with the
 tests as the worked example, NIP-44 not in crypto), `doc/errors.adoc` (if Task 2 left it short),
-`doc/tables/crypto.json` (a rule "ChaCha20 authenticates nothing" in `rules`, a use case "Apply
-ChaCha20's keystream for a protocol that fixes its own construction (NIP-44)", the example in the
-operation), `bench/operations.hpp` (`keystream<Cipher>`, 16 KiB from counter 1),
-`bench/throughput.cpp` (three cells, `chacha20` on libsodium, BearSSL, OpenSSL),
+`doc/tables/crypto.json` (the rules "ChaCha20 authenticates nothing" and "A Poly1305 key
+authenticates one message" in `rules`, the use cases "Apply ChaCha20's keystream for a protocol that
+fixes its own construction (NIP-44)" and "Authenticate one message under a one-time key", the
+examples in the operations), `bench/operations.hpp` (`keystream<Cipher>`, 16 KiB from counter 1; `one_time_tag<Authenticator>`,
+16 KiB), `bench/throughput.cpp` (three cells, `chacha20` on libsodium, BearSSL, OpenSSL; two,
+`poly1305` on libsodium and OpenSSL),
 `test/sizes/Jamfile`, the changelog's source entry as crypto's `AGENTS.md` names it (never a
 `CHANGELOG.md`); create `example/chacha20_keystream.cpp` and `.expected` (RFC 8439 section 2.4.2,
-the ciphertext in hex, then the plaintext back), `test/sizes/chacha20_{sodium,bearssl,openssl}.cpp`
+the ciphertext in hex, then the plaintext back), `example/poly1305_one_time_tag.cpp` and `.expected`
+(RFC 8439 section 2.5.2's tag, then `verify` accepting it and refusing a flipped tag),
+`test/sizes/chacha20_{sodium,bearssl,openssl}.cpp`, `test/sizes/poly1305_{sodium,openssl}.cpp`
 (as `chacha20_poly1305_*`'s); then the generator.
 
 - [ ] **Step 1: Write the failing check.** The example's `.expected` first; `generate_test.py`
@@ -777,25 +1127,28 @@ the ciphertext in hex, then the plaintext back), `test/sizes/chacha20_{sodium,be
   measured), and the sizes lane at release over the three new programs
   (`B2 toolset=clang variant=release libs/crypto/test/sizes`) with `generate.py --sizes` writing
   `doc/tables/sizes.json`. Expected: pass; every example's `.expected` matches.
-- [ ] **Step 5: Commit, lint.** `crypto: the guide's ChaCha20 section, the example, the sizes and bench programs`. Lint step.
+- [ ] **Step 5: Commit, lint.** `crypto: the guide's ChaCha20 section and Poly1305 page, the examples, the sizes and bench programs`. Lint step.
 
 **Lanes:** the doc build, the five local lanes over the examples and benches, the sizes lane
 (release).
 
-### Task 9: The superproject
+### Task 12: The superproject
 
-Model tier: fast. Covers tasks.md 6.2.
+Model tier: fast. Covers tasks.md 7.2.
 
-**Files (superproject):** `CODING-GUIDELINES.md` (chapter 17's crypto state: the raw ChaCha20;
+**Files (superproject):** `CODING-GUIDELINES.md` (chapter 17's crypto state: the raw ChaCha20 and Poly1305;
 the roadmap's crypto line; chapter 19's sizes only from the sizes lane's release build, if it cites
 a ChaCha20 size), the gitlink of `libs/crypto`.
 
-- [ ] Commit the guidelines (`guidelines: crypto's raw ChaCha20`) and the gitlink
+- [ ] Commit the guidelines (`guidelines: crypto's raw ChaCha20 and Poly1305`) and the gitlink
   (`libs/crypto: the gitlink at the primitives change (<sha>)`). Lint step over the guidelines.
 
 **Lanes:** none beyond the lint.
 
-### Task 10: The delivery (a checklist the controller runs)
+### Task 13: The delivery (a checklist the controller runs)
+
+Covers tasks.md 7.3 and 7.4.
+
 
 Model tier: the controller; the final review by the most capable model.
 
@@ -844,15 +1197,20 @@ $H $B2 -a --dump-tests --build-dir=bin/lane-emscripten --out-xml=emscripten.prim
   readings, the findings of the final review and their fixes, and two messages: for
   the backend-concepts stream (its catalogue gains `detail::backend::stream_cipher<Engine,
   Family>` for `stream_engine<families::chacha20, B>` on libsodium, BearSSL and OpenSSL, and its
-  `crypto.json` capability cell; tasks.md 6.4), and for part B (ChaCha20 is among the
-  constructions WebCrypto lacks; its refusal is `refuse_stream_cipher_on_asynchronous_backend`).
+  `crypto.json` capability cell, and `detail::backend::authenticator<Engine, Family>` for
+  `authenticator_engine<families::poly1305, B>` on libsodium and OpenSSL; tasks.md 7.4), and for
+  part B (ChaCha20 and Poly1305 are among the constructions WebCrypto lacks; their refusals are
+  `refuse_stream_cipher_on_asynchronous_backend` and
+  `refuse_single_use_key_authenticator_on_asynchronous_backend`).
 
 ## Self-review (the planner's)
 
 - Spec coverage: the type and its contract (Tasks 3, 4), the counter and its overflow (Tasks 2,
   3, 4), the concept and the four forms (Tasks 3, 5), the backends, the default and the refusals
   (Tasks 3, 4), the guard, constant time and no heap (Tasks 3, 4, 5, 7), NIP-44's vectors (Tasks
-  1, 6). No requirement without a task.
+  1, 6); Poly1305's contract (Tasks 8, 9), its namespace, concept and four forms (Tasks 8, 9), its
+  backends and refusals (Tasks 8, 9), its guard, constant time and no heap (Tasks 8, 9, 10), the
+  composition (Task 9). No requirement without a task.
 - Names checked against crypto's `main` (`origin/main` at the plan's writing, 7b2c776, plus the
   formats plan): `basic_chacha20_poly1305<Family, Backend>`, `detail::aead_state`, `aead_engine`,
   `aead_refusal`, `aead_family`, `aead_sizes`, `detail::concept_check_backend`,
@@ -865,6 +1223,13 @@ $H $B2 -a --dump-tests --build-dir=bin/lane-emscripten --out-xml=emscripten.prim
   (`stream_chacha20.c`), BearSSL's `br_chacha20_ct_run` (`chacha20_ct.c`, 32-bit counter returned),
   OpenSSL's ChaCha20 counter carry (`cipher_chacha20_hw.c`) at the superproject's pins; webcpp::hash's
   `hkdf_extract`, `hkdf_expand`, `hmac_sha2_256`, `sha2_256`; codecs' `formats::base64`.
-- Not checked here (each task's first step reads it): `openssl_context`'s exact parameters for a
+- Poly1305's names checked against crypto's `main` and its pins: `boost::hash2::digest<16>` as the
+  AEADs' `result_type`, `secure::constant_time_equal` and `secure::declassify` as BearSSL's AEAD
+  open uses them, `openssl_memory_guard`, `factories.hpp`'s `crypto::from_key` refusal,
+  `crypto::async_generate<Keypair>` calling the static `Keypair::async_generate`; libsodium's
+  `crypto_onetimeauth_poly1305`, BearSSL's `br_poly1305_ctmul_run` (keyed from ChaCha20 itself).
+- Not checked here (each task's first step reads it): OpenSSL's "POLY1305" `EVP_MAC` in the
+  superproject's wasip2 and wasip3 OpenSSL builds (Task 9: if a configuration drops it, the
+  family's OpenSSL targets narrow to native in `crypto.json`, and the design says so); `openssl_context`'s exact parameters for a
   cipher without a tag (Task 4), the JSON keys of the pinned `nip44.vectors.json` (Task 6), the
   generator's handling of a family with a `counter_type` (it reads none: the sizes are C++'s).

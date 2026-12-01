@@ -14,6 +14,14 @@ key; on 2026-11-24 the x-only key moved into crypto's `formats` change, and this
 raw ChaCha20 alone. NIP-44 itself stays out of crypto: its vectors only prove the cipher where a
 real protocol uses it.
 
+On 2026-12-01 the owner added RFC 8439's raw Poly1305 (owner decision 6), the other half of the
+AEAD's construction: a protocol that derives a one-time key per message (the ChaCha20 keystream's
+first block, as RFC 8439 section 2.6 does) and authenticates with Poly1305 needs the authenticator
+under its own key, which no AEAD exposes. It lives in crypto, not beside HMAC in `hash::mac`,
+because its key must never be reused, and in a purpose namespace whose name says so. The owner also
+asked for a test that composes RFC 8439's AEAD from the two raw pieces and finds
+`chacha20_poly1305`'s bytes.
+
 ## What Changes
 
 - **`ciphers::basic_chacha20<Family, Backend>` and `ciphers::chacha20<Backend>`**, RFC 8439
@@ -50,6 +58,25 @@ real protocol uses it.
   secp256k1 and webcpp::hash's HKDF and HMAC; the timing coverage, the constant-time lane's
   paths and dudect; message tests for every refusal; no heap.
 
+- **`authenticators::poly1305<Backend>`**, RFC 8439 section 2.5's one-time authenticator (a
+  32-byte key r || s, a 16-byte tag), in `<webcpp/crypto/authenticators/poly1305.hpp>`: the static
+  `authenticate(key, message)`, giving the tag, and `verify(key, message, tag)`, comparing in
+  constant time through `secure::constant_time_equal` and returning `authentication_failed` on a
+  mismatch; no keyed object and no `from_key`: the key enters every call. No new error value.
+- **A purpose namespace, `crypto::single_use_key_authentication`** (owner, 2026-12-01), in
+  `<webcpp/crypto/single_use_key_authentication/authenticator.hpp>`: the concept
+  `single_use_key_authenticator` and the free forms `authenticate<A>` and `verify<A>`, and
+  `async_authenticate` and `async_verify` (static members and free forms) in `async.hpp`. Its page
+  says the key is used once, points a reusable key to `hash::mac` (HMAC), and says one-time
+  passwords (HOTP, TOTP) are not what it does.
+- **Two backends for Poly1305**: libsodium (`crypto_onetimeauth_poly1305`, the default on every
+  target) and OpenSSL (`EVP_MAC` "POLY1305", native, wasip2, wasip3); BearSSL (Poly1305 only inside
+  its AEAD), ctaes, secp256k1 and the browser's backend refused at compile time.
+- **Poly1305's tests**: RFC 8439's section 2.5.2 and Appendix A.3 vectors, the two backends'
+  agreement, forged tags, the timing coverage, the constant-time lane and dudect, no heap; and the
+  composition test: RFC 8439 section 2.8's AEAD built from the raw ChaCha20 and Poly1305, equal byte
+  for byte to `chacha20_poly1305` on libsodium and OpenSSL, the AEAD itself unchanged.
+
 Not changed: ChaCha20-Poly1305 and its forms, every existing name, every existing error value.
 
 ## Capabilities
@@ -61,7 +88,8 @@ None.
 ### Modified Capabilities
 
 - `crypto`: RFC 8439's raw ChaCha20 stream cipher, its concept, its counter overflow error and
-  its three backends.
+  its three backends; RFC 8439's raw Poly1305, its purpose namespace, its concept and its two
+  backends.
 
 ## Impact
 
@@ -69,14 +97,17 @@ None.
 - **Breaking:** no; new names and one new error value (22, after hpke's 21). Order: after crypto's
   `formats` (on which the NIP-44 test reads its base64 through webcpp::codecs), codecs' Q1 and
   crypto's `hpke`; before crypto's `backend-concepts`, whose catalogue gains the stream cipher's
-  capability, and part B, whose browser backend refuses ChaCha20 through this change's refusal.
+  and the authenticator's capabilities, and part B, whose browser backend refuses ChaCha20 and
+  Poly1305 through this change's refusals.
   It needs nothing from `hpke` and `hpke` nothing from it (design, "The queue").
 - **Implementation:** webcpporg/crypto (`ciphers/stream_cipher.hpp`, `ciphers/chacha20.hpp`,
-  `unauthenticated_encryption/stream_cipher.hpp`, `config.hpp`,
+  `unauthenticated_encryption/stream_cipher.hpp`, `authenticators/poly1305.hpp`,
+  `single_use_key_authentication/authenticator.hpp`, `config.hpp`,
   `detail/engines.hpp`, `detail/asynchronous.hpp`, `async.hpp`, `error.hpp`, the three backends'
   headers, tests, message tests and their MSVC twins, the constant-time lane's paths and dudect,
   the sizes programs, the benches, an example, `doc/`, `doc/tables/crypto.json` and its generated
   files), the superproject (the NIP-44 vectors as a test-data submodule, its `third_party/Jamfile`
   entry, CODING-GUIDELINES.md's third-party row, the crypto fixtures, the pointer).
 - **Status:** the owner approved the scope on 2026-11-23 and narrowed it on 2026-11-24
-  (`decided`), and answered its namespace question on 2026-11-30; `proposed` until the owner reviews this design; `reference/plan.md` holds the plan.
+  (`decided`), answered its namespace question on 2026-11-30, and added Poly1305 and the composition test on
+  2026-12-01 (about 24 hours in all); `proposed` until the owner reviews this design; `reference/plan.md` holds the plan.
