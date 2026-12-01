@@ -1,31 +1,11 @@
 ## Open questions for the owner
 
-Two choices change the public contract and nothing decided so far answers them. The plan is
-written with the recommendation of each; the places that change with the answer are marked
-"(Q1)" or "(Q2)" in the plan.
+One choice changes the public contract and nothing decided so far answers it. The plan is
+written with its recommendation; the places that change with the answer are marked "(Q2)" in the
+plan. (Q1, the error of an input past the decode bound, was answered by the owner on 2026-11-30:
+owner decision 29.)
 
-1. **Q1. The error of a payload past the decode bound.** The intermediate of `over` cannot hold
-   more than the inner value codec's decode bound, so a text whose payload is longer is refused
-   by codecs before the inner value codec sees a byte; codecs must name that error.
-   - **A (recommended): `codecs::error::input_too_long`, in `over` alone.** It is what `over`
-     already returns for an intermediate past a bound known at compile time (over.hpp's
-     `past_bound`, for a text of a static size), and the error's own message, "the input is
-     longer than the format or the buffer allows". The direct `decode<Value>(format, bytes)`
-     still hands every input to the value codec. Cost: crypto's PEM of a payload past the bound
-     becomes `codecs::error::input_too_long` where crypto's `formats` spec says
-     `invalid_encoding`; crypto's `pem-forward` changes that sentence and its tests (an RSA
-     public key's PEM under `PUBLIC KEY`, the toy's 17 bytes), and the DER formats keep their
-     errors.
-   - **B: `input_too_long`, enforced by the core in every decode of a value codec that states a
-     bound,** the direct one too. One rule everywhere; but crypto's DER errors change as well (a
-     P-256 PKCS#8 of 150 bytes, refused today with `invalid_encoding` by crypto's spec, would be
-     `input_too_long`), a larger churn in crypto for no gain in `over`.
-   - **C: the value codec names its refusal**, an optional
-     `static constexpr` error enumerator `decode_input_too_long` (any enumeration that is a
-     `boost::system` error code enumeration), `input_too_long` when absent; crypto states its
-     `invalid_encoding`, and its errors do not change at all. Cost: one more optional member in
-     the contract, for one error.
-2. **Q2. The cap on the in-place intermediate of a decode bound.** The genesis puts an
+1. **Q2. The cap on the in-place intermediate of a decode bound.** The genesis puts an
    intermediate of a static bound in place with no cap (its R3): the caller chose a static input
    and can pass a view of a dynamic extent to reach the heap. A decode bound is the format
    author's, and the caller has no such escape; a value codec of a certificate or of a JSON
@@ -79,7 +59,8 @@ guide and tests state as "the documented difference".
 
 ## Goals / Non-Goals
 
-**Goals:** `codecs::decode<Value>(over{outer, inner}, text)` of a text of a dynamic size, when the
+**Goals:** one error, codecs' `input_too_long`, for every input past a value codec's decode
+bound, on every path (owner decision 29); `codecs::decode<Value>(over{outer, inner}, text)` of a text of a dynamic size, when the
 inner value codec states a decode bound, holds its intermediate in place, allocates nothing and is
 `noexcept` when the links' calls are; the inner value codec never receives more than its decode
 bound from `over`; a secret intermediate is wiped on every path; crypto's PEM decode becomes a
@@ -93,8 +74,8 @@ codec's `over` (decision 17 of the genesis: a value codec has no transformer); P
 stays deferred (crypto's owner decision 23).
 
 **Anti-goals:** a heap allocation where the decode bound is known and small; a stack array sized
-by a bound the caller cannot see or escape; a secret byte of the intermediate left unwiped; a
-change of the errors a value codec returns to a direct decode.
+by a bound the caller cannot see or escape; a secret byte of the intermediate left unwiped; two
+errors for one input past the bound depending on the path it took.
 
 ## Owner decisions (binding)
 
@@ -106,6 +87,14 @@ change of the errors a value codec returns to a direct decode.
     never `max_encoded_size`, which bounds the encoder's output. An intermediate longer than the
     bound is refused before it is written, as no inner decoder accepts it; codecs adopts crypto's
     name for the member, after which crypto's two steps become a forward.
+
+29. **The decode bound is enforced by the core on every path** (2026-11-30, this design's
+    question Q1, option B): the error code must always be the same
+    whatever the path, so the same file read as PEM or as direct DER gives the same error.
+    `codecs::decode` of a value codec that states `max_decode_input_size` refuses an input longer
+    than it with `codecs::error::input_too_long` before the value codec sees it, directly
+    (`decode<Value>(format, input)`, every input type a caller's buffer can be, public and
+    secret) and through `over` alike.
 
 The numbers 1 to 27 are the genesis'; this change continues them.
 
@@ -125,7 +114,12 @@ template <> struct value_codec<crypto::formats::pkcs8_t, crypto::curves::p256::k
 
 `max_decode_input_size` is optional, a `static constexpr` value convertible to `std::size_t`,
 counted in the elements `decode` reads: bytes for `output_kind::bytes`, characters for
-`output_kind::text`. It promises that `decode` refuses every longer input. The core reads it
+`output_kind::text`. It is the value codec's acceptance contract (owner decision 29): the core
+refuses every longer input with `input_too_long` before the value codec sees it, on every path,
+so a bound smaller than the longest valid input refuses that valid input everywhere. A format
+author therefore pins, with a test per value codec, that its largest valid input (exactly the
+bound) decodes; codecs' tests do it for their records, crypto's `pem-forward` for every crypto
+pair. The core reads it
 through a detail concept, `detail::has_decode_input_bound<Codec>`, and
 `detail::value_decode_bound<F, V>()` (the bound, or `std::dynamic_extent` when absent); there is
 no public reader, as there is none for `max_encoded_size` (R1). When a value codec states both
@@ -150,17 +144,31 @@ case.
 
 ### D3. The refusal past the bound
 
-The order of a value decode through `over` becomes:
+**Directly** (owner decision 29): `decode<Value>(format, input)` of a value codec with a bound
+checks, in this order, the format's configuration, then the input's size against the bound
+(`input_too_long`, the value codec not called), then calls the value codec. The check lives in
+the core's one funnel of every value decode, `detail::value_decode` (secrecy.hpp), so the typed
+decode of bytes or of text, of an input of a dynamic or a static size (a `std::span`, a
+`std::vector`, a `std::array`, a byte array, a `secure::secret`, `text<N>`, `bytes<N>`), public or
+secret (by the value, the value codec, or the requested type), and `over`'s call of its inner value
+codec all pass it; an input whose static size is at most the bound skips it at compile time. The
+core has no buffer form that decodes into a value: a value decode's buffer is the caller's input,
+each of whose types above is tested; the buffer forms of a codec (`decode(format, text,
+std::span<std::uint8_t>)`) have no value codec and are unchanged.
+
+**Through `over`**, the order of a value decode becomes:
 
 1. the chain's configuration (the outer link's first), as the genesis;
 2. the outer link's `decoded_size`, which checks the whole text and returns the outer link's data
    error (outer before inner, the genesis' B23);
-3. **new:** an exact size past the inner value codec's decode bound is `input_too_long` (Q1);
+3. **new:** an exact size past the inner value codec's decode bound is `input_too_long` (owner
+   decision 29, the same error as the direct path);
 4. an exact size past the intermediate's bound known at compile time is `input_too_long`
    (genesis; with D2 this can now only be the static text's own bound, which an exact size never
    passes, so it stays as a guard);
 5. the intermediate is made (in place, or from the allocator) and the outer link decodes into it;
-6. the inner value codec decodes the written bytes and its errors reach the caller unchanged.
+6. the inner value codec decodes the written bytes (through `detail::value_decode`, whose check
+   cannot fail there) and its errors reach the caller unchanged.
 
 Nothing is written, allocated or wiped before step 5, so a refusal at step 3 costs no
 allocation, even where the intermediate would have been on the heap.
@@ -186,14 +194,15 @@ and runs both links' secret arithmetic (genesis R7) as before.
 
 ### D6. Constant time
 
-The one new branch compares the outer link's exact decoded size, a length, with a constant.
+The two new branches compare a length with a constant: the direct input's size, and the outer link's exact decoded size.
 Lengths are public in codecs' model (the genesis' D12 and the spec's constant-time requirement:
 "the input's length, the output's length ... MAY be public"), and the size is computed by the
 outer link's `decoded_size` as before. The constant-time lane gains the path that exercises it
 with a secret: a secret test value decoded through `over{formats::armor("TEST SECRET"), ...}` from
 a `std::string_view`, its payload marked undefined, under memcheck and MemorySanitizer, which
 checks that no branch and no address depends on the payload in the outer link, in the bound's
-check and in the copy into the intermediate. No dudect case is added: the code timed is the
+check and in the copy into the intermediate; and the direct secret decode of the same value from
+bytes of 16 and of 17 (refused) bytes. No dudect case is added: the code timed is the
 armor's decode, which the lane's armor case already measures; the inner value codec is the
 test's own.
 
@@ -205,8 +214,8 @@ with a decode bound of 16 and an encoded bound of 12, the rest is the text, give
 `std::string_view`. Each input checks: no crash; no allocation at all (the global counter, since
 the intermediate is in place; under AddressSanitizer a write past the 16 bytes is the
 sanitizer's); the result equals a two-step reference (the outer link's own decode into a
-`std::vector`, then `input_too_long` past 16 bytes, else the value codec's own decode of those
-bytes), value or error; the secret twin of the value gives the same; what decodes encodes back to
+`std::vector`, then `input_too_long` past 16 bytes, else a model of the value codec written in the
+target), value or error, and the direct decode of the reference's bytes gives the same; the secret twin of the value gives the same; what decodes encodes back to
 a text that decodes to the same value. Its corpus seeds: the empty text, the 12-byte and the
 16-byte forms, 17 bytes, an outer error past the 16th byte, an armor with CRLF lines.
 
@@ -235,13 +244,14 @@ lane as every example. The changelog's line under "Unreleased".
   if wrong: a value codec that writes encodings it cannot read would need the check removed.
 - **R3. Ruling: the middle bound is D2's table** - why: owner decision 28, and the smaller bound
   is always the safer stack - cost if wrong: none for crypto's bounds.
-- **R4. Ruling: a size past the bound is refused after the outer link's errors and before the
-  intermediate is made, with `input_too_long` (Q1, recommendation A), in `over` alone; the direct
-  decode of a value codec is unchanged** - why: the intermediate cannot be written past its
-  bound, and refusing before the allocation also bounds the heap path; `over` already answers an
-  intermediate past a compile-time bound with `input_too_long`; a direct decode gives the value
-  codec the bytes and has no reason to override its error - cost if wrong: the error changes in
-  one function, and crypto's `pem-forward` sentence and tests follow (Q1's B or C).
+- **R4. Ruling: an input past the bound is `input_too_long` on every path (owner decision 29):
+  directly in `detail::value_decode`, before the value codec; through `over` after the outer
+  link's errors and before the intermediate is made** - why: the owner wants one error whatever
+  the path; `over` already answers an intermediate past a compile-time bound with
+  `input_too_long`, the error's message is "the input is longer than the format or the buffer
+  allows", and refusing before the allocation also bounds the heap path - cost if wrong: the check
+  is one comparison in one funnel; crypto's `pem-forward` changes its tests and spec for the
+  over-long inputs of its DER, raw and PEM formats.
 - **R5. Ruling: a decode bound above 4096 bytes keeps the heap intermediate (Q2, recommendation
   A), reusing `detail::in_place_scratch_limit`, moved from tokens.hpp to size_maximum.hpp so that
   `over.hpp` and `tokens.hpp` share it** - why: the owner's own threshold for `assign_to`'s
@@ -302,13 +312,13 @@ lane as every example. The changelog's line under "Unreleased".
 
 ## Risks / Trade-offs
 
-- **The error of a long PEM payload changes** for a caller of `codecs::decode` (Q1): from the
-  inner value codec's error to `input_too_long`. Only crypto's PEM exists today, and crypto's
-  `pem-forward` changes with it.
-- **A decode bound is a promise the core now relies on for memory**: a value codec that states
-  a bound and accepts a longer input through its direct decode is inconsistent; through `over`
-  it simply refuses the longer one. The spec states the promise; crypto's toy and its pairs are
-  checked by their tests.
+- **The error of an input past a decode bound changes** (owner decision 29): from the value
+  codec's own error to `input_too_long`, directly and through `over`. Only crypto's value codecs
+  state a bound today, and crypto's `pem-forward` changes with it (its over-long DER, raw and PEM
+  inputs).
+- **A decode bound is an acceptance contract**: a bound below the longest valid input refuses
+  that input on every path, without the value codec seeing it. Codecs' tests and crypto's
+  `pem-forward` pin, per value codec, that the largest valid input decodes.
 - **The stack**: up to 4096 bytes per level of a chain whose inner value codec states a bound,
   in the frame of the decode; crypto's largest is 138.
 
@@ -323,4 +333,4 @@ stream under the owner's standing instruction, one CI at the end. Then `hpke`.
 
 ## Open Questions
 
-Q1 and Q2, at the top of this design. Nothing else is open.
+Q2, at the top of this design. Q1 is answered (owner decision 29). Nothing else is open.

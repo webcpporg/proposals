@@ -22,11 +22,16 @@ right after `formats` and before `hpke`. This is that change.
 
 ## What Changes
 
-- **The decode bound joins codecs' value codec contract.** `value_codec<Format, Value>` MAY state
-  `static constexpr std::size_t max_decode_input_size`, the longest encoded input its `decode`
-  accepts, in bytes for a value codec of bytes and in characters for one of text; codecs adopts
-  crypto's name (crypto's R37). When a value codec states both bounds, `max_decode_input_size`
-  must not be below `max_encoded_size`, a check the core makes at compile time.
+- **The decode bound joins codecs' value codec contract, enforced on every path.**
+  `value_codec<Format, Value>` MAY state `static constexpr std::size_t max_decode_input_size`, the
+  longest encoded input its `decode` accepts, in bytes for a value codec of bytes and in
+  characters for one of text; codecs adopts crypto's name (crypto's R37). The core refuses every
+  longer input with `codecs::error::input_too_long` before the value codec sees it, in the direct
+  `decode<Value>(format, input)` (any input type, public or secret) and through `over` alike, so
+  that the error is the same whatever the path (owner decision 29, 2026-11-30): the bound is the
+  value codec's acceptance contract. When a value codec states both bounds,
+  `max_decode_input_size` must not be below `max_encoded_size`, a check the core makes at compile
+  time.
 - **`over` decodes a value in place under that bound.** The intermediate of
   `decode<Value>(over{outer, inner}, text)` is held in place, in the frame of `over`'s decode,
   sized by the smallest bound known at compile time: the outer link's bound on a text of a static
@@ -39,9 +44,7 @@ right after `formats` and before `hpke`. This is that change.
 - **Unchanged:** a value codec with no decode bound (the intermediate stays on the heap for a
   text of a dynamic size); a decode bound above 4096 bytes (the heap, its allocation never above
   the bound); the encode side, and its outer link's encode fault found after `prepare` with a
-  heap intermediate; the direct `decode<Value>(format, input)` of a value codec, which still
-  hands every input to the value codec and returns its errors; `over`'s own value codec, which
-  states no decode bound.
+  heap intermediate; `over`'s own value codec, which states no decode bound.
 - **The lanes:** the constant-time lane gains the path of a secret value decoded through
   `over{armor, ...}` from a text of a dynamic size, under memcheck and MemorySanitizer; the fuzz
   lane gains a target, `over_value`, whose chains decode with no heap at all and agree with a
@@ -68,13 +71,14 @@ None.
 ## Impact
 
 - **Kind:** webcpp's own (`"port-of": null`), as codecs' genesis.
-- **Breaking:** no API is removed. A decode through `over` of a value whose value codec states a
-  decode bound, from a text whose payload is past that bound, returns
-  `codecs::error::input_too_long` where it returned the value codec's own error (open question 1
-  of the design); such a decode no longer allocates and becomes `noexcept`.
+- **Breaking:** no API is removed. A decode of a value whose value codec states a decode bound,
+  given an input past that bound, returns `codecs::error::input_too_long` where it returned the
+  value codec's own error, directly and through `over` (owner decision 29); through `over` such a
+  decode no longer allocates and becomes `noexcept`.
 - **Implementation:** webcpporg/codecs (`include/webcpp/codecs/detail/core/over.hpp`,
   `contract.hpp`, `secrecy.hpp`, `size_maximum.hpp`, `tokens.hpp`; tests, the constant-time and fuzz
   lanes, the page, an example, the changelog's line), webcpporg/crypto through its change
   `pem-forward`, the superproject (both gitlinks). The plan is `reference/plan.md`.
 - **Status:** approved by the owner on 2026-11-30 (crypto `formats`' question Q1); accepted with
-  `reference/plan.md`, its two open questions answered by the owner before implementation.
+  `reference/plan.md`; the error past the bound decided by the owner on 2026-11-30 (owner
+  decision 29), the 4096 cap (design Q2) still open.

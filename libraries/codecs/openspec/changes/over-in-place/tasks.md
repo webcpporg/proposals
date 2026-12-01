@@ -6,7 +6,7 @@ change `pem-forward` (`libraries/crypto/openspec/changes/pem-forward/`) in the s
 
 ## 1. The contract and over
 
-- [ ] 1.1 The decode bound in the value codec contract: `max_decode_input_size` read by the core, the bounds' order checked at compile time with its message test, `in_place_scratch_limit` shared (D1, R1, R2, R5)
+- [ ] 1.1 The decode bound in the value codec contract: `max_decode_input_size` read by the core and enforced on every direct path, public and secret, every caller's buffer (`input_too_long`, owner decision 29), the bounds' order checked at compile time with its message test, `in_place_scratch_limit` shared (D1, D3, R1, R2, R4, R5)
 - [ ] 1.2 `over` decodes a value in place under the decode bound: the middle bound of D2, the refusal of D3 before any intermediate, `noexcept` and no heap, the wipe on every path, the cap and the fallback unchanged (D2 to D5, R3 to R9)
 
 ## 2. The own lanes

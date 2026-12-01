@@ -2,14 +2,17 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** `codecs::decode<Value>(over{outer, inner}, text)` holds its intermediate in place, with
-no heap and `noexcept`, whenever the inner value codec states its decode bound
-`max_decode_input_size` (at most 4096), whatever the text's type; a payload past the bound is
-refused before any intermediate; then crypto's PEM decode becomes a forward to codecs.
+**Goal:** a value codec's decode bound `max_decode_input_size` is enforced by the core on every
+path, an input past it being `codecs::error::input_too_long` before the value codec sees it,
+directly and through `over` (owner decision 29); `codecs::decode<Value>(over{outer, inner}, text)`
+holds its intermediate in place, with no heap and `noexcept`, under that bound (at most 4096),
+whatever the text's type; then crypto's PEM decode becomes a forward to codecs and crypto's
+over-long inputs take the core's error.
 
 **Architecture:** four codecs tasks and one crypto task. Task 1 adds the member to the contract
-(the core reads it, checks the order of the two bounds, and shares the 4096 threshold). Task 2
-changes `over`'s value decode alone (the middle bound, the refusal, `noexcept`), proven on a
+(the core reads it, refuses an input past it in its one funnel of every value decode, checks the
+order of the two bounds, and shares the 4096 threshold). Task 2
+changes `over`'s value decode (the middle bound, the refusal, `noexcept`), proven on a
 value codec of the tests' own that mirrors crypto's PKCS#8 v1 and v2 shape. Task 3 adds the
 constant-time path and a fuzz target. Task 4 is the page. crypto's Task P1 (in crypto's
 `pem-forward` plan) removes crypto's two-step PEM decode. Task 5 moves both gitlinks; Task 6 is
@@ -30,12 +33,10 @@ and owner decision 23.
 
 ## Open for the owner
 
-The design's Q1 (the error of a payload past the bound; recommended `input_too_long`, in `over`
-alone) and Q2 (the 4096 cap; recommended). This plan is written with both recommendations; the
-places that change are marked "(Q1)" or "(Q2)". With Q1's B, Task 2 also adds the check to the
-core's direct value decode (`detail::value_decode`) and crypto's P1 changes its DER tests; with
-Q1's C, Task 1 adds the optional member `decode_input_too_long` and crypto's P1 states it, its
-errors then unchanged; with Q2's B, Task 2 drops the cap's condition and its test.
+Q1 is answered: owner decision 29 (2026-11-30), the core enforces the bound on every path with
+`input_too_long`. The design's Q2 (the 4096 cap; recommended) is open; this plan is written with
+its recommendation, the places that change marked "(Q2)": with Q2's B, Task 2 drops the cap's
+condition and its test.
 
 **Paths:** `$W` is the owner's workspace directory, the folder that holds `heavy.sh`,
 `msvc-lane/`, `linux-lint/` and this stream's folder `codecs-over/` (a plan in the proposals
@@ -124,7 +125,7 @@ on the lane tree, through heavy.sh); fix every finding of one run in the task's 
 - Names, verbatim from the design: the member `max_decode_input_size`; detail
   `has_decode_input_bound`, `value_decode_bound`, `value_bounds_ordered`, `check_value_bounds`,
   `over_value_middle_bound`, `in_place_scratch_limit` (moved, not renamed); the error
-  `codecs::error::input_too_long` (Q1); the fuzz target `over_value`; the example
+  `codecs::error::input_too_long` (owner decision 29); the fuzz target `over_value`; the example
   `over_value.cpp`; the message test `decode_bound_below_encoded`.
 - Exceptions (owner decision 24 and the owner's standing rule): codecs throws nothing of its own;
   an allocator's exception propagates out of the allocating forms, which are not `noexcept`;
@@ -158,8 +159,16 @@ on the lane tree, through heavy.sh); fix every finding of one run in the task's 
    allocation. Task 2.
 5. **crypto's PEM after the forward.** An RSA public key's PEM under `PUBLIC KEY` (294 bytes of
    DER) given to `crypto::decode<p256::public_key>(pem(spki), text)` and to `codecs::decode` of
-   the same. Expected: both `codecs::error::input_too_long` (Q1), neither allocates, no write past
-   138 bytes. Task P1.
+   the same, and the same DER directly to `crypto::decode<p256::public_key>(spki, der)`. Expected:
+   all `codecs::error::input_too_long` (owner decision 29), none allocates, no write past 138
+   bytes. Task P1.
+6. **One error per input, whatever the path.** 17 bytes of `short_record` directly (a dynamic
+   span, a static `std::array<std::uint8_t, 17>`, a `std::vector`), as `sealed_record` (secret),
+   through `over{hex, ...}` and `over{armor, ...}`. Expected: `input_too_long` everywhere, the
+   value codec's call counter zero. Task 1 (direct) and Task 2 (`over`).
+7. **The largest valid input.** 16 bytes (the "version 2" form) on every path decode; a codec of
+   the tests' own whose bound is one below its largest valid input refuses it on every path.
+   Tasks 1 and 2; crypto's pairs in Task P1.
 
 ## The files
 
@@ -178,16 +187,18 @@ on the lane tree, through heavy.sh); fix every finding of one run in the task's 
 
 ---
 
-### Task 1: The decode bound in the value codec contract
+### Task 1: The decode bound in the value codec contract, enforced on every path
 
-Model tier: standard. Size: M.
+Model tier: most capable (the core's one funnel of every value decode). Size: M.
 
 **Files:**
 - Modify: `libs/codecs/include/webcpp/codecs/detail/core/size_maximum.hpp`, `tokens.hpp`,
   `contract.hpp`, `operations.hpp`, `secrecy.hpp`
 - Create: `libs/codecs/test/support/bounded_records.hpp`,
   `libs/codecs/test/messages/decode_bound_below_encoded/{Jamfile,decode_bound_below_encoded.cpp}`
-- Modify: `libs/codecs/test/value_codec_test.cpp`, `libs/codecs/test/messages/Jamfile`
+- Modify: `libs/codecs/test/value_codec_test.cpp`, `libs/codecs/test/typed_decode_test.cpp`,
+  `libs/codecs/test/messages/Jamfile`, `libs/codecs/test/Jamfile` (the seam's define on
+  `typed_decode` if it lacks it)
 
 **Interfaces:**
 
@@ -228,6 +239,14 @@ constexpr void check_value_bounds() noexcept {
 }
 // value_encoded_size, value_encode and value_decode call check_value_bounds<F, V>() next to
 // check_secret_value_overloads<F, V>().
+
+// value_decode, the one funnel of every value decode (the typed decode of bytes and of text, and
+// over's call of its inner value codec), gains the core's refusal (owner decision 29), before the
+// value codec is called; a View whose static bound is at most the decode bound skips it:
+//   if constexpr (has_decode_input_bound<value_codec<F, V>> && view_bound_v<View> > value_decode_bound<F, V>()) {
+//       if (input_view.size() > value_decode_bound<F, V>()) { return make_error_code(error::input_too_long); }
+//   }
+// Its Doc Comment, and those of the typed decode<Value> in operations.hpp, say it.
 }
 ```
 
@@ -242,30 +261,53 @@ constexpr void check_value_bounds() noexcept {
 - `sealed_record`: the same codec with `secret = true` (its bytes in a `secure::secret<8>`).
 - `wide_record` (a count): decode only, `max_decode_input_size = 4097`, any length up to 4097
   accepted (the count of bytes), longer `invalid_length`.
+- `short_text` (a string of up to 20 letters): a value codec of `output_kind::text`,
+  `max_encoded_size = 20`, `max_decode_input_size = 20`.
+- `tight_record`: `short_record`'s codec with `max_encoded_size = 12` and
+  `max_decode_input_size = 15`, one below its largest valid input (the bound as acceptance
+  contract: its 16-byte form is refused on every path).
+- Each codec counts its `decode` calls in a test-only counter (`decode_calls<Value>`), so that a
+  test sees whether the value codec was called.
 
 - [ ] **Step 1: Write the failing tests.**
   - `value_codec_test.cpp`: `detail::value_decode_bound<bounded_t, short_record>() == 16`,
-    `== std::dynamic_extent` for the `be16` number; `value_bounds_ordered` true for the three
-    records and the number; `codecs::decode<short_record>(bounded, bytes)` of the 12-byte and
-    16-byte forms gives the record, and of 17 bytes the value codec's own `invalid_length` (a
-    direct decode is the value codec's, spec scenario); the 12-byte form encodes back with
-    `codecs::encode(bounded, record)` as `bytes<12>`.
+    `== std::dynamic_extent` for the `be16` number; `value_bounds_ordered` true for the records
+    and the number; the 12-byte form encodes back with `codecs::encode(bounded, record)` as
+    `bytes<12>`.
+  - `typed_decode_test.cpp`, one function per refusal path of the direct decode (spec "Contract:
+    the decode bound is enforced on every path"), each giving 16 bytes (decoded, one call of the
+    value codec) and 17 bytes (`input_too_long`, no call): `short_record` from each caller's
+    buffer, a `std::span<std::uint8_t const>`, a `std::vector<std::uint8_t>`, a
+    `std::array<std::uint8_t, 17>` and a `std::span<std::uint8_t const, 17>` (static sizes), an
+    `std::uint8_t[17]`, a `codecs::bytes<17>` and a `secure::secret<17>` (a secret input);
+    `sealed_record` (secret by its value codec) from the same buffers, the timing seam
+    (`WEBCPP_SECURE_TIMING_ENTERED`, as `timing_test.cpp` defines it) recording one guard per
+    call, refusal included; `short_record` decoded as a requested secret type where the test
+    defines `is_secret` for a wrapper of it; `short_text` from a `std::string_view` and a
+    `codecs::text<21>` of 21 characters (`input_too_long`) and of 20 (decoded); `wide_record` with
+    4097 and 4098 bytes; a format whose `configuration_fault` is set, given 17 bytes: the
+    configuration's error first; `tight_record`'s valid 16-byte form refused with
+    `input_too_long` (Review Focus 7); `static_assert`s that the typed decode keeps the
+    `noexcept` it had. The buffer forms: codecs has no buffer form that decodes into a value
+    (design D3), so a value decode's buffer is the caller's input, each type of which is above;
+    `codecs::decode(formats::hex, text, std::span<std::uint8_t>)` is checked unchanged by its
+    existing tests.
   - `test/messages/decode_bound_below_encoded/`: a value codec of the file's own with
     `max_encoded_size = 12` and `max_decode_input_size = 8`, decoded with `codecs::decode<V>`;
     `// expected-error@webcpp/codecs/detail/core/secrecy.hpp:* {{static assertion failed due to requirement 'webcpp::codecs::detail::value_bounds_ordered<...>': webcpp::codecs: a value codec's max_decode_input_size is below its max_encoded_size, so its decode would refuse its own longest encoding}}`
     (the requirement's text as clang prints it, read from the first failing run); its Jamfile as
     `refused_size`'s (`compile-diagnostic ... : native wasip2 wasip3 : alone` and the
     `compile-fail` twin on native and Emscripten); `build-project` in `test/messages/Jamfile`.
-- [ ] **Step 2: Run, expect failure.** `B2 toolset=clang libs/codecs/test//value_codec libs/codecs/test/messages/decode_bound_below_encoded`:
+- [ ] **Step 2: Run, expect failure.** `B2 toolset=clang libs/codecs/test//value_codec libs/codecs/test//typed_decode libs/codecs/test/messages/decode_bound_below_encoded`:
   `bounded_records.hpp` names a `value_decode_bound` that does not exist; the message test
   compiles.
 - [ ] **Step 3: Implement** the interfaces above; `tokens.hpp` reads `in_place_scratch_limit`
   from `size_maximum.hpp` (it includes it already, or gains the include); `operations.hpp` reads
   `has_encoded_bound` from `contract.hpp`.
 - [ ] **Step 4: Run.** The five local lanes over `libs/codecs/test`; the doc; MSVC 14.3 and 14.5
-  x64 debug over `libs/codecs/test//value_codec libs/codecs/test//tokens libs/codecs/test//over libs/codecs/test/messages/decode_bound_below_encoded`.
+  x64 debug over `libs/codecs/test//value_codec libs/codecs/test//typed_decode libs/codecs/test//tokens libs/codecs/test//over libs/codecs/test//timing libs/codecs/test/messages/decode_bound_below_encoded`.
   Expected: pass.
-- [ ] **Step 5: Commit, lint.** `codecs: a value codec may state max_decode_input_size, the longest input its decode accepts, never below max_encoded_size`. Lint step.
+- [ ] **Step 5: Commit, lint.** `codecs: a value codec may state max_decode_input_size, the longest input its decode accepts, never below max_encoded_size; the core refuses a longer input on every path`. Lint step.
 
 **Lanes:** the five local lanes, the doc, MSVC 14.3 and 14.5 x64 debug.
 
@@ -296,7 +338,7 @@ template <class Outer, class Inner, class Value, class View>
 
 // over_value_decode, in this order (design D3):
 //   middle_size = codec_decoded_size<Secret>(outer, text)          -> the outer link's error first
-//   if (middle_size > value_decode_bound<Inner, Value>())          -> error::input_too_long (Q1)
+//   if (middle_size > value_decode_bound<Inner, Value>())          -> error::input_too_long (owner decision 29)
 //   if (past_bound<middle_bound>(middle_size))                     -> error::input_too_long (genesis)
 //   over_intermediate<middle_bound, Secret, Allocator> middle{...} -> in place, or the allocator
 //   codec_decode<Secret>(outer, text, middle.bytes()), then value_decode<Secret, Value>(inner, next_bytes/next_text)
@@ -339,6 +381,11 @@ decode bound, the cap, the refusal and that `over`'s own value codec states no d
     bytes), of 4098 bytes (`input_too_long`, no arena allocation), and an `edge_record` of 4096
     bytes (no arena allocation, in place); `noexcept` false for `wide_record`'s chain, true for
     `edge_record`'s.
+  - `one_error_whatever_the_path` (Review Focus 6, 7): 17 bytes of `short_record` and of
+    `sealed_record` through `over{formats::hex, test::bounded}` and `over{formats::armor("RECORD"),
+    test::bounded}` from a `std::string_view` and from `codecs::text<N>` give `input_too_long`,
+    equal to the direct decode's of the same bytes (Task 1); `tight_record`'s 16-byte form
+    through both chains `input_too_long`.
   - `a_value_codec_with_no_decode_bound_is_unchanged`: the `be16` number through
     `over{formats::hex, test::be16, arena allocator}` from a `std::string_view`: one arena
     allocation, as before this change (spec scenario).
@@ -386,13 +433,17 @@ int over_value_paths();   // added to format_paths<Checker>()
   with `formats::armor("TEST SECRET")` into a `std::string`, the payload's characters marked by
   `Checker`; `codecs::decode<secret_blob>(over{formats::armor("TEST SECRET"), test::bounded}, std::string_view{text})`;
   the result's bytes `traced_and_equal` to the payload; the same with CRLF lines; a 17-byte
-  payload `input_too_long` (its verdict on the length, public). Run natively under the replay
+  payload `input_too_long` (its verdict on the length, public); the direct secret decode
+  `codecs::decode<secret_blob>(test::bounded, bytes)` of 16 marked bytes (traced) and of 17
+  (`input_too_long`, the length public). Run natively under the replay
   (`B2 toolset=clang libs/codecs/test/constant_time`) first: it passes without the checker.
 - [ ] **Step 2: The fuzz target.** `over_value_fuzz.cpp` (D7): the input's first byte, even or
   odd, chooses `over{formats::hex, test::bounded}` or `over{formats::armor("RECORD"),
   test::bounded}`; the rest is the text as a `std::string_view`. Per input: the reference, outside
   the counted region, is `codecs::decode(outer, text)` into a `std::vector`, then
-  `input_too_long` past 16 bytes, else `codecs::decode<short_record>(test::bounded, bytes)`;
+  `input_too_long` past 16 bytes, else a model of `short_record`'s codec written in the target
+  (the two forms, `invalid_length`, `invalid_prefix`); the direct
+  `codecs::decode<short_record>(test::bounded, bytes)` of the reference's bytes equals it too;
   inside the region (`fuzz_allocations()` before and after equal) the chain's
   `codecs::decode<short_record>` and `codecs::decode<sealed_record>`; both equal the reference,
   value or error (the error's value and category); a decoded record encodes through the chain to
@@ -436,11 +487,14 @@ Model tier: standard. Size: S.
   `over_value.cpp`; its "Errors": the order of D3; its "Pitfalls": a chain of chains is in place
   only at the level whose inner link is a bounded value codec. writing_a_format's value codec
   section: the member, what it promises (decode refuses every longer input), never below
-  `max_encoded_size` (the build stops), and that it sizes `over`'s intermediate while a direct
-  decode still gives the value codec every input. allocators: `over`'s allocator is no longer
+  `max_encoded_size` (the build stops), that it is the value codec's acceptance contract (the
+  core refuses every longer input with `input_too_long` on every path, so a format author pins
+  with a test that the largest valid input decodes), and that it sizes `over`'s intermediate;
+  composition's errors section: `input_too_long` for an input past a value codec's bound,
+  whatever the path. allocators: `over`'s allocator is no longer
   used for a decode under a decode bound of at most 4096. Each sentence says what the headers'
   Doc Comments say (codecs' AGENTS.md).
-- [ ] **Step 3: The changelog's line** under "Unreleased": `* Changed over: a value decodes in place under its value codec's max_decode_input_size, with no heap.`
+- [ ] **Step 3: The changelog's lines** under "Unreleased": `* Added max_decode_input_size to value codecs: a longer input is input_too_long on every path.` and `* Changed over: a value decodes in place under its value codec's max_decode_input_size, with no heap.`
 - [ ] **Step 4: Run.** The five local lanes over `libs/codecs/example`; the doc; MSVC 14.3 and
   14.5 x64 debug over `libs/codecs/example//over_value`. Expected: pass, the doc build clean.
 - [ ] **Step 5: Commit, lint.** `codecs: the page says where a value's intermediate lives under its decode bound, with an example`. Lint step.
@@ -525,20 +579,21 @@ $H $B2 doc
   `main`, every job green, and its failures fixed in follow-up commits as the autopilot rule
   says.
 - [ ] HANDBACK: `$W/codecs-over/HANDBACK.md` with the merged SHAs, the lanes' results, the
-  findings of the final review and their fixes, the owner's answers to Q1 and Q2 as built, and a
+  findings of the final review and their fixes, owner decision 29 and the answer to Q2 as built, and a
   line for the `hpke` stream: `codecs::decode` of a PEM format no longer allocates, and crypto's
   verbs are forwards.
 
 ## Self-review (the planner's)
 
-- Spec coverage: the value codec's member and its order check (Task 1); `over`'s in-place decode,
+- Spec coverage: the value codec's member, its order check and the core's refusal on every
+  direct path, public and secret, every caller's buffer (Task 1); `over`'s in-place decode,
   the refusal and its order, `noexcept`, the wipe, the cap and the fallback, `over`'s own value
   codec without a decode bound (Task 2); the constant-time path and the fuzz target (Task 3); the
   page (Task 4); crypto's forward (Task P1). No requirement without a task.
 - Names checked against codecs' `main` at `80d90d0`: `over_value_decode`,
   `over_value_decode_is_noexcept`, `decoded_bound`, `past_bound`, `in_place_intermediate`,
   `heap_intermediate`, `over_intermediate`, `next_bytes`, `next_text`, `value_decode`,
-  `check_secret_value_overloads`, `has_encoded_bound` (operations.hpp), `in_place_scratch_limit`
+  `check_secret_value_overloads`, `view_bound_v`, `has_encoded_bound` (operations.hpp), `in_place_scratch_limit`
   (tokens.hpp), `size_maximum`, `error::input_too_long`, `fuzz_allocations`, `format_paths`,
   `traced_and_equal`, `test/support/arena.hpp`, `counting.hpp`, `be16.hpp`, the message test
   layout of `refused_size`; against crypto's `formats` plan: `detail::decode_pem`,
