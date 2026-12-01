@@ -1,25 +1,7 @@
 ## Open questions for the owner
 
-One question changes the public contract and nothing in the rules or the codebase settles it. The
-plan is written with the recommendation; the places that change with the answer are marked
-"(Q1)" in the plan.
-
-- **Q1. Where the stream cipher's concept and its free forms live.** (A) In
-  `crypto::secret_key_encryption`: `secret_key_encryption::stream_cipher` and
-  `secret_key_encryption::apply_keystream(cipher, ...)` in
-  `<webcpp/crypto/secret_key_encryption/stream_cipher.hpp>`, as the AEAD contract
-  (`secret_key_encryption::aead::cipher`, `aead::seal`) and the boxes' (`authenticated_box`,
-  `secret_key_encryption::seal`) are, by owner decision 13 of uniform-types ("the namespace is
-  named by what the contract is for"). (B) In `crypto::ciphers`, beside the algorithm:
-  `ciphers::stream_cipher` and `ciphers::apply_keystream(cipher, ...)` in
-  `<webcpp/crypto/ciphers/stream_cipher.hpp>`. The trade-off: (A) keeps every contract of
-  secret-key encryption in one namespace, but that namespace's page promises that what it holds
-  "encrypts and authenticates", and a raw stream cipher authenticates nothing, so it would sit
-  beside the AEADs as if it were one; (B) keeps `secret_key_encryption` the home of authenticated
-  constructions only and puts ChaCha20 with the other building block crypto has, the AES block
-  cipher (`ciphers::aes256`), which a program also composes only inside a construction of its own,
-  at the cost of the first concept in `ciphers`. **Recommendation: (B)**, and the plan builds it;
-  (A) moves one header and two names (R15).
+None: the owner answered the one question of the first draft (where the stream cipher's concept
+and its free forms live) on 2026-11-30, owner decision 5.
 
 ## Context
 
@@ -68,11 +50,12 @@ A protocol that fixes its own construction reads as the protocol does:
 
 ```cpp
 namespace ciphers = webcpp::crypto::ciphers;
+namespace unauthenticated_encryption = webcpp::crypto::unauthenticated_encryption;
 
 // NIP-44 version 2's encryption, keys from HKDF, ChaCha20 from block 0 (in a program, not in crypto).
 auto cipher = ciphers::chacha20<>::from_key(chacha_key);                // a secure::secret<32>, or 32 bytes
 auto const sealed = cipher->apply_keystream(chacha_nonce, padded, 0);    // padded is ciphertext after
-auto const same = ciphers::apply_keystream(*cipher, chacha_nonce, padded, 0);   // decrypts it again
+auto const same = unauthenticated_encryption::apply_keystream(*cipher, chacha_nonce, padded, 0);   // decrypts it again
 ```
 
 Four properties motivate it: a protocol's bytes (the keystream from the counter it names, with no
@@ -121,7 +104,7 @@ out, and a name per counter width. Rejected.
 `basic_chacha20_poly1305` (owner, 2026-11-23): `from_key`, `apply_keystream(nonce, data,
 initial_counter)`, a concept `stream_cipher` and its free form, the four forms, three backends.
 
-## Owner decisions (2026-11-23 and 2026-11-24, binding)
+## Owner decisions (2026-11-23 to 2026-11-30, binding)
 
 1. **A small change "primitives" after formats (2026-11-23)**: `ciphers::basic_chacha20` and
    `ciphers::chacha20`, RFC 8439's raw stream cipher; the factory `from_key`;
@@ -137,6 +120,22 @@ initial_counter)`, a concept `stream_cipher` and its free form, the four forms, 
    `nonce_bytes`, no `iv`).
 4. **The queue (2026-11-30)**: codecs, formats, codecs' Q1, hpke, primitives, backend-concepts,
    part B, the owner's pause.
+5. **A purpose namespace of its own, `crypto::unauthenticated_encryption` (2026-11-30, answering
+   the first draft's Q1; the owner's words: "Vamos de unauthenticated_encryption").** Neither
+   `secret_key_encryption` nor `ciphers`: a new namespace, sibling of `secret_key_encryption` and
+   `public_key_encryption`, holds the concept `unauthenticated_encryption::stream_cipher` and the
+   free forms `unauthenticated_encryption::apply_keystream(cipher, ...)` and
+   `unauthenticated_encryption::async_apply_keystream(executor, cipher, ...)`, in
+   `<webcpp/crypto/unauthenticated_encryption/stream_cipher.hpp>` (the asynchronous one in
+   `async.hpp`). The type stays `ciphers::basic_chacha20<Family, B>` and `ciphers::chacha20<B>`.
+   The reasons: uniform-types' owner decision 13 names a namespace by what its contract is for;
+   `secret_key_encryption` keeps its promise that what it holds encrypts and authenticates;
+   `ciphers` stays the algorithms alone; the namespace's name itself warns the reader. The name
+   `stream_encryption` is deliberately left free for a future authenticated chunked construction
+   (libsodium's secretstream, the STREAM construction). The namespace has a page of its own in the
+   guide, which says when to use it (a protocol that brings its own authentication, as NIP-44 with
+   its HMAC) and points to `secret_key_encryption` as the normal path. The AES block cipher stays in
+   `ciphers`, untouched.
 
 The standing rules of every library apply (the owner's, recorded in the workspace and in the
 guidelines): a library builds without exceptions and may throw where they are available (no
@@ -211,7 +210,9 @@ using chacha20 = basic_chacha20<families::chacha20, Backend>;
 after it (`detail::stream_sizes<Family, false>`), as `basic_chacha20_poly1305` does.
 `ciphers/stream_cipher.hpp` holds the family's definition, `detail::stream_family`,
 `detail::stream_sizes`, the primary `detail::stream_engine` (the generated refusal and fail-closed
-stubs), the class, the concept and the free form (D3, Q1); it includes no backend.
+stubs) and the class, and includes `unauthenticated_encryption/stream_cipher.hpp` (the concept
+and its free form, D3), as `ciphers/aead.hpp` includes `secret_key_encryption/aead.hpp`; it
+includes no backend.
 `ciphers/chacha20.hpp` holds the alias, includes `stream_cipher.hpp` and, when the program links
 the default, the default's backend header (`WEBCPP_CRYPTO_DETAIL_DEFAULT_CHACHA20_SODIUM`), and
 checks the concept on `detail::concept_check_backend`, as `chacha20_poly1305.hpp` does. A key
@@ -243,11 +244,11 @@ is a counter overflow too, and `message_too_long` is never returned (R6). `data_
 backend. The keystream of a call from counter c over n blocks followed by a call from c + n
 continues it, so a program that processes whole blocks continues a stream by the counter (R4).
 
-### D3. The concept and its free forms (Q1: recommendation B)
+### D3. The concept and its free forms: `crypto::unauthenticated_encryption` (owner decision 5)
 
 ```cpp
-// <webcpp/crypto/ciphers/stream_cipher.hpp>
-namespace webcpp::crypto::ciphers {
+// <webcpp/crypto/unauthenticated_encryption/stream_cipher.hpp>: needs no backend, includes no cipher
+namespace webcpp::crypto::unauthenticated_encryption {
 template <class Cipher>
 concept stream_cipher =
     requires(Cipher& keyed_cipher, std::span<std::uint8_t const>& key_bytes,
@@ -272,9 +273,15 @@ template <stream_cipher Cipher>
 No AEAD, box or block cipher satisfies `stream_cipher`, and `ciphers::chacha20<B>` satisfies
 neither `secret_key_encryption::aead::cipher` nor `secret_key_encryption::authenticated_box`; a
 test pins all four. `crypto::from_key<ciphers::chacha20<>>(key)` already serves it
-(`factories.hpp`, unchanged). Under (A) the concept and the free forms are
-`secret_key_encryption::stream_cipher` and `secret_key_encryption::apply_keystream` in
-`<webcpp/crypto/secret_key_encryption/stream_cipher.hpp>`, everything else unchanged.
+(`factories.hpp`, unchanged). `<webcpp/crypto/config.hpp>` declares the namespace
+`crypto::unauthenticated_encryption` beside the others, so that a name used without its header is
+a missing member of the namespace. The generator's namespace list (`crypto.json`'s `namespaces`)
+gains `unauthenticated_encryption`, from which the guide's namespace tables
+(`doc/generated/namespace-unauthenticated_encryption.adoc` and the table "The namespaces by
+purpose") are written. The include boundaries (crypto's `meta/include-boundaries.json`, if it
+lists the purpose namespaces' headers) give `unauthenticated_encryption/` the same rule as
+`secret_key_encryption/`: no backend and no cipher header. The name `stream_encryption` stays free
+for a future authenticated construction over chunks (owner decision 5).
 
 ### D4. The engines
 
@@ -321,7 +328,7 @@ links libsodium on every target).
 The class declares `async_from_key` and `async_apply_keystream`; `<webcpp/crypto/async.hpp>`
 defines them (a post of the synchronous call through `detail::complete_by_post`, completing with
 `void(boost::system::error_code, basic_chacha20)` and `void(boost::system::error_code)`), and adds
-the free `ciphers::async_apply_keystream(executor, cipher, nonce_bytes, data_bytes,
+the free `unauthenticated_encryption::async_apply_keystream(executor, cipher, nonce_bytes, data_bytes,
 initial_counter, token)`, which calls the member; `crypto::async_from_key<Cipher>` takes a
 `stream_cipher` besides an AEAD and a secret box, its refusal text naming all three. The object
 and the spans are the caller's until the completion; a guard's refusal leaves the data untouched,
@@ -348,7 +355,7 @@ in `error_test.cpp` and in the guide's errors page. 22 follows hpke's
 Every function of D1, D3 and D6 holds `secure::timing_guard` first; `test/timing_coverage_sodium_test.cpp`,
 `timing_coverage_bearssl_test.cpp` and `timing_coverage_openssl_test.cpp` each cover
 `chacha20<B>`'s `from_key`, `apply_keystream`, the free `crypto::from_key` and
-`ciphers::apply_keystream`, and the two asynchronous forms (a new
+`unauthenticated_encryption::apply_keystream`, and the two asynchronous forms (a new
 `webcpp::test::cover_stream_cipher` in `test/support/timing_coverage.hpp`, beside `cover_aead`);
 arm64 14.5 runs them. The constant-time lane (Linux) runs the keystream on BearSSL and on
 libsodium under memcheck and MemorySanitizer (`test/constant_time/paths.hpp`, the key and the data
@@ -404,8 +411,15 @@ it is and is not (no authentication; use `chacha20_poly1305` unless a protocol f
 construction, as NIP-44 does), the call, the counter and its overflow, the nonce rule, the backends
 and the default, the four forms, the browser; a pitfall list (a nonce reused under one key reveals
 the XOR of two plaintexts; a bit flipped in the ciphertext flips the same bit of the plaintext; a
-protocol's MAC must cover the nonce and the ciphertext). `doc/ciphers.adoc` names the concept and
-the free forms (Q1), `doc/errors.adoc` the new value, `doc/async.adoc` the forms,
+protocol's MAC must cover the nonce and the ciphertext). A page of its own,
+`doc/unauthenticated_encryption.adoc` ("Unauthenticated encryption:
+`webcpp::crypto::unauthenticated_encryption`", included after `secret_key_encryption.adoc`),
+says what the namespace is for: a protocol that brings its own authentication (NIP-44, with its
+HMAC over the nonce and the ciphertext), never a program's own messages, for which
+`secret_key_encryption` is the normal path; it holds the concept, the free forms, a generic
+function over the concept and the generated namespace table. `doc/secret_key_encryption.adoc`'s
+table of the namespaces by purpose gains the row, `doc/ciphers.adoc` names ChaCha20 among the
+algorithms and points to the page, `doc/errors.adoc` the new value, `doc/async.adoc` the forms,
 `doc/p2p.adoc` a paragraph on NIP-44 composed from webcpp's pieces. The example
 `example/chacha20_keystream.cpp` with its `.expected` runs RFC 8439 section 2.4.2. `crypto.json`
 gains a rule ("ChaCha20 authenticates nothing") and a use case. The sizes programs
@@ -473,9 +487,10 @@ Each says what was ruled, why, and the cost if the ruling is wrong.
   a loop in the test.
 - **R14. No fuzz target** - why: ChaCha20 parses nothing; the lane's rule is a target per decoder
   - cost if wrong: one target.
-- **R15. The concept and the free forms are in `ciphers` (Q1's recommendation B)** - why: the
-  argument of Q1; `secret_key_encryption`'s promise of authentication stays true - cost if wrong:
-  one header moved and two names requalified, before any caller exists.
+- **R15. The concept and the free forms are in `crypto::unauthenticated_encryption`, their header
+  `unauthenticated_encryption/stream_cipher.hpp`, which `ciphers/stream_cipher.hpp` includes** -
+  why: owner decision 5; the split mirrors the AEAD's (`ciphers/aead.hpp` the class,
+  `secret_key_encryption/aead.hpp` the contract) - cost if wrong: none, the owner chose it.
 - **R16. The bench cells and the sizes programs are added; their numbers are written only from
   release builds, the sizes by the delivery's sizes lane, the throughput by the owner's release
   measurement pass** - why: the owner's rule; the generator writes "not measured yet" until then -
@@ -535,8 +550,8 @@ if (auto const done = cipher->apply_keystream(std::span(keys).subspan<32, 12>(),
 ## Risks / Trade-offs
 
 - **A raw stream cipher invites misuse.** It authenticates nothing; the guide's section opens with
-  that, the rule in `crypto.json` says it, and the AEAD stays the documented default. (Q1 decides
-  how far from the AEADs it sits.)
+  that, the rule in `crypto.json` says it, its namespace's name and page say it (owner decision 5),
+  and the AEAD stays the documented default.
 - **The counter's end is a new refusal** a program meets only past 256 GiB from counter 0, or near
   2^32 with a high initial counter; the tests reach it with 65 bytes at counter 2^32 - 1.
 - **libsodium aborts past its bound**: crypto's guard is at the same bound, and the boundary test

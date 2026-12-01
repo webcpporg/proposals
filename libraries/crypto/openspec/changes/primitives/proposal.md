@@ -23,9 +23,13 @@ real protocol uses it.
   `apply_keystream(nonce, data, initial_counter)`, which XORs the keystream from block
   `initial_counter` into `data` in place (encryption and decryption are the same call); move-only,
   the key wiped; every function holding webcpp::secure's `timing_guard`.
-- **The concept `ciphers::stream_cipher`** (not an AEAD: it authenticates nothing) and the free
-  form `ciphers::apply_keystream(cipher, nonce, data, initial_counter)`; `crypto::from_key<C>`
-  serves it as it serves the AEADs.
+- **A purpose namespace, `crypto::unauthenticated_encryption`** (owner, 2026-11-30), sibling of
+  `secret_key_encryption`, in `<webcpp/crypto/unauthenticated_encryption/stream_cipher.hpp>`: the
+  concept `unauthenticated_encryption::stream_cipher` (not an AEAD: it authenticates nothing) and
+  the free form `unauthenticated_encryption::apply_keystream(cipher, nonce, data,
+  initial_counter)`; `crypto::from_key<C>` serves it as it serves the AEADs. Its name warns, its
+  page says when to use it (a protocol that brings its own authentication) and points to
+  `secret_key_encryption` as the normal path; `ciphers` keeps the algorithms alone.
 - **A counter overflow error**: `error::counter_overflow`, a new value of `crypto::error`, returned
   before any backend runs when `data` needs more blocks than the counter has left after
   `initial_counter` (RFC 8439's 32-bit counter, 256 GiB from counter 0), so that no backend wraps,
@@ -68,10 +72,11 @@ None.
   capability, and part B, whose browser backend refuses ChaCha20 through this change's refusal.
   It needs nothing from `hpke` and `hpke` nothing from it (design, "The queue").
 - **Implementation:** webcpporg/crypto (`ciphers/stream_cipher.hpp`, `ciphers/chacha20.hpp`,
+  `unauthenticated_encryption/stream_cipher.hpp`, `config.hpp`,
   `detail/engines.hpp`, `detail/asynchronous.hpp`, `async.hpp`, `error.hpp`, the three backends'
   headers, tests, message tests and their MSVC twins, the constant-time lane's paths and dudect,
   the sizes programs, the benches, an example, `doc/`, `doc/tables/crypto.json` and its generated
   files), the superproject (the NIP-44 vectors as a test-data submodule, its `third_party/Jamfile`
   entry, CODING-GUIDELINES.md's third-party row, the crypto fixtures, the pointer).
 - **Status:** the owner approved the scope on 2026-11-23 and narrowed it on 2026-11-24
-  (`decided`); `proposed` until the owner reviews this design; `reference/plan.md` holds the plan.
+  (`decided`), and answered its namespace question on 2026-11-30; `proposed` until the owner reviews this design; `reference/plan.md` holds the plan.

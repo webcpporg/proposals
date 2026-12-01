@@ -4,7 +4,7 @@
 
 **Goal:** RFC 8439's raw ChaCha20 in webcpp::crypto: `ciphers::basic_chacha20<Family, Backend>`
 and `ciphers::chacha20<Backend>` with `from_key` and `apply_keystream(nonce, data,
-initial_counter)`, the concept `ciphers::stream_cipher` and its free forms, the error
+initial_counter)`, the concept `unauthenticated_encryption::stream_cipher` and its free forms, the error
 `counter_overflow`, libsodium (the default), BearSSL and OpenSSL, the four forms, the timing
 guard, the constant-time lane and dudect, proven by RFC 8439's vectors, the backends' agreement
 and NIP-44 version 2's end-to-end vectors.
@@ -25,8 +25,8 @@ Emscripten 6.0.11, MSVC 14.3 and 14.5 (the owner's Windows 11 ARM64 VM), Valgrin
 MemorySanitizer (Linux container), dudect.
 
 **Spec:** this change, `libraries/crypto/openspec/changes/primitives/` of webcpporg/proposals at
-the commit that adds this plan: `proposal.md`, `design.md` (owner decisions 1 to 4, D1 to D10, R1
-to R19, all binding, and Q1), `specs/crypto/spec.md` (binding), `tasks.md`. Read the design
+the commit that adds this plan: `proposal.md`, `design.md` (owner decisions 1 to 5, D1 to D10, R1
+to R19, all binding), `specs/crypto/spec.md` (binding), `tasks.md`. Read the design
 before any task, and ChaCha20-Poly1305's code it mirrors: `include/webcpp/crypto/ciphers/aead.hpp`,
 `ciphers/chacha20_poly1305.hpp`, `secret_key_encryption/aead.hpp`, the three backends' `aead_*`
 specialisations, `async.hpp`'s ChaCha20-Poly1305 forms, `detail/asynchronous.hpp`,
@@ -34,15 +34,10 @@ specialisations, `async.hpp`'s ChaCha20-Poly1305 forms, `detail/asynchronous.hpp
 
 ## Open for the owner
 
-- **Q1 (design, "Open questions for the owner"): the namespace of the concept and the free
-  forms.** This plan builds the recommendation (B): `ciphers::stream_cipher`,
-  `ciphers::apply_keystream` and `ciphers::async_apply_keystream`, all in
-  `<webcpp/crypto/ciphers/stream_cipher.hpp>` (the asynchronous one in `async.hpp`). Under (A)
-  the concept and the free forms are `secret_key_encryption::stream_cipher`,
-  `secret_key_encryption::apply_keystream` and `secret_key_encryption::async_apply_keystream`, the
-  concept and the synchronous free form in a new `<webcpp/crypto/secret_key_encryption/stream_cipher.hpp>`
-  that `ciphers/stream_cipher.hpp` includes; every step marked "(Q1)" changes those names and
-  nothing else. If the answer arrives after Task 3, a fix commit moves them.
+Nothing. The first draft's Q1 (the namespace of the concept and the free forms) is answered by
+owner decision 5 (design, 2026-11-30): `crypto::unauthenticated_encryption`, the concept and the
+synchronous free form in `<webcpp/crypto/unauthenticated_encryption/stream_cipher.hpp>`, the
+asynchronous free form in `async.hpp`; the type stays in `ciphers`.
 
 **Paths:** `$W` is the owner's workspace directory, the folder that holds `heavy.sh`,
 `msvc-lane/`, `linux-lint/` and this stream's folder `primitives/` (a plan in the proposals
@@ -102,7 +97,7 @@ on the lane tree, through heavy.sh); fix every finding of one run in the task's 
   `secp256k1`, `bearssl`, `libsodium`, `openssl`, `xkcp`, Boost); `ln -sfn $W/webcpp/.local $S/.local`;
   `git -C $S/libs/crypto switch -c crypto/primitives`.
 - [ ] Record in a new `reference/STATUS.md` of this change the base SHAs: superproject, crypto,
-  hash, codecs, secure, config, and the owner's answer to Q1 if given.
+  hash, codecs, secure, config.
 - [ ] The stream's tools (not committed), copied from `$W/formats/` with `formats` -> `primitives`:
   `refresh-tree.sh` (its loop over `crypto` alone), `lint.sh`, `ct-run/linux.sh` and `inside.sh`
   (container `ct-primitives`, volume `ct-primitives-work`). Check `lint.sh` on Task 1's files
@@ -124,8 +119,8 @@ on the lane tree, through heavy.sh); fix every finding of one run in the task's 
 - Names, verbatim from the design: `families::chacha20`, `ciphers::basic_chacha20<Family, Backend>`,
   `ciphers::chacha20<Backend>`, `from_key`, `apply_keystream`, `async_from_key`,
   `async_apply_keystream`, `counter_type`, `block_size`, `max_message_size`, the concept
-  `ciphers::stream_cipher` and the free `ciphers::apply_keystream`, `ciphers::async_apply_keystream`
-  (Q1), `error::counter_overflow = 22`, `detail::stream_state`, `detail::stream_engine`,
+  `unauthenticated_encryption::stream_cipher` and the free `unauthenticated_encryption::apply_keystream`, `unauthenticated_encryption::async_apply_keystream`
+  (owner decision 5; the namespace holds no algorithm), `error::counter_overflow = 22`, `detail::stream_state`, `detail::stream_engine`,
   `detail::stream_family`, `detail::stream_sizes`, `detail::refuse_stream_cipher_on_asynchronous_backend`,
   the alias `/webcpp/crypto//chacha20-default`; parameters `key_bytes`, `nonce_bytes`,
   `data_bytes`, `initial_counter`; every public name spelled out; no two-word naming rule.
@@ -173,12 +168,14 @@ on the lane tree, through heavy.sh); fix every finding of one run in the task's 
 | File | Holds | Task |
 | --- | --- | --- |
 | `include/webcpp/crypto/error.hpp` | `counter_overflow = 22` and its message | 2 |
-| `include/webcpp/crypto/ciphers/stream_cipher.hpp` | `families::chacha20`'s definition, `detail::stream_family`, `detail::stream_sizes`, the primary `detail::stream_state` and `stream_engine` with the generated refusal, `basic_chacha20`, the concept and the free `apply_keystream` (Q1) | 3 |
+| `include/webcpp/crypto/ciphers/stream_cipher.hpp` | `families::chacha20`'s definition, `detail::stream_family`, `detail::stream_sizes`, the primary `detail::stream_state` and `stream_engine` with the generated refusal, `basic_chacha20`; it includes the concept's header | 3 |
+| `include/webcpp/crypto/unauthenticated_encryption/stream_cipher.hpp` | the concept `unauthenticated_encryption::stream_cipher`, the free `apply_keystream` and its catch-all; no backend, no cipher | 3 |
+| `include/webcpp/crypto/config.hpp` | the namespace `unauthenticated_encryption` declared | 3 |
 | `include/webcpp/crypto/ciphers/chacha20.hpp` | the alias `chacha20<Backend>`, the default backend's include, the concept checks | 3 |
 | `include/webcpp/crypto/detail/engines.hpp` | the declarations of `stream_state` and `stream_engine` | 3 |
 | `include/webcpp/crypto/backends/{sodium,bearssl,openssl}.hpp` | each backend's `stream_state` and `stream_engine` | 3, 4 |
 | `include/webcpp/crypto/detail/asynchronous.hpp` | `refuse_stream_cipher_on_asynchronous_backend` | 5 |
-| `include/webcpp/crypto/async.hpp` | the members' definitions, the free `ciphers::async_apply_keystream`, `crypto::async_from_key`'s branch | 5 |
+| `include/webcpp/crypto/async.hpp` | the members' definitions, the free `unauthenticated_encryption::async_apply_keystream`, `crypto::async_from_key`'s branch | 5 |
 | `test/support/stream_cipher_checks.hpp` | RFC 8439's vectors and the contract's checks every backend's test runs | 3 |
 | `test/support/nip44.hpp` | the tests' NIP-44 composition | 6 |
 
@@ -289,11 +286,17 @@ Model tier: most capable (a new public type, its contract, the generated table).
 
 **Files:**
 - Create (libs/crypto): `include/webcpp/crypto/ciphers/stream_cipher.hpp`,
+  `include/webcpp/crypto/unauthenticated_encryption/stream_cipher.hpp`,
   `include/webcpp/crypto/ciphers/chacha20.hpp`, `test/support/stream_cipher_checks.hpp`,
   `test/chacha20_sodium_test.cpp`, `test/stream_cipher_concepts_test.cpp`, the message tests
   `test/messages/{chacha20_not_a_family,chacha20_unknown_backend,chacha20_on_ctaes,chacha20_default_not_linked,chacha20_header_not_included,apply_keystream_not_a_stream_cipher}/`
   and their `test/msvc/` twins.
 - Modify (libs/crypto): `include/webcpp/crypto/detail/engines.hpp`,
+  `include/webcpp/crypto/config.hpp` (declares `namespace webcpp::crypto::unauthenticated_encryption {}`,
+  documented as the home of encryption that authenticates nothing, for protocols that bring their
+  own authentication), `meta/include-boundaries.json` (if it lists the purpose namespaces'
+  directories: `unauthenticated_encryption/` with `secret_key_encryption/`'s rule, no backend and
+  no cipher header),
   `include/webcpp/crypto/backends/sodium.hpp`, `include/webcpp/crypto.hpp` (the convenience header
   includes `ciphers/chacha20.hpp` where it includes `chacha20_poly1305.hpp`), `test/Jamfile`,
   `test/messages/Jamfile`, `test/msvc/Jamfile`, `test/Jamfile`'s header list (the headers that
@@ -336,18 +339,22 @@ struct stream_engine : stream_refusal<Family, Backend> {
 }
 namespace webcpp::crypto::ciphers {
 template <class Family, class Backend> class basic_chacha20;    // design D1's members
-template <class Cipher> concept stream_cipher = /* design D3 */;                            // (Q1)
+}
+// <webcpp/crypto/unauthenticated_encryption/stream_cipher.hpp>, which ciphers/stream_cipher.hpp includes
+// (as ciphers/aead.hpp includes secret_key_encryption/aead.hpp); config, secure and System only:
+namespace webcpp::crypto::unauthenticated_encryption {
+template <class Cipher> concept stream_cipher = /* design D3 */;
 template <stream_cipher Cipher>
-[[nodiscard]] boost::system::result<void> apply_keystream(Cipher& keyed_cipher,              // (Q1)
+[[nodiscard]] boost::system::result<void> apply_keystream(Cipher& keyed_cipher,
     std::span<std::uint8_t const> nonce_bytes, std::span<std::uint8_t> data_bytes,
     typename Cipher::counter_type initial_counter) noexcept(noexcept(
         keyed_cipher.apply_keystream(nonce_bytes, data_bytes, initial_counter)));
 // The catch-all, so that an AEAD or a block cipher given to it says what it is: its body is one
-// static_assert(detail::dependent_false<Cipher>, "webcpp::crypto: ciphers::apply_keystream takes a stream
+// static_assert(detail::dependent_false<Cipher>, "webcpp::crypto: unauthenticated_encryption::apply_keystream takes a stream
 // cipher (ciphers::chacha20); an AEAD seals and opens through secret_key_encryption::aead.");
 template <class Cipher, class... Arguments>
     requires(!stream_cipher<Cipher>)
-void apply_keystream(Cipher& keyed_cipher, Arguments&&... arguments) noexcept;               // (Q1)
+void apply_keystream(Cipher& keyed_cipher, Arguments&&... arguments) noexcept;
 }
 // <webcpp/crypto/ciphers/chacha20.hpp>
 namespace webcpp::crypto::ciphers {
@@ -402,12 +409,12 @@ if (blocks > (std::uint64_t{1} << 32U) - initial_counter) {
     then 64 from 8. The nonce inside the data (Review Focus 2). Empty data with a null `data()`.
     The key as a `secure::secret<32>` lvalue. Moving: the target works, the source refuses, a
     self-move assignment keeps the key.
-  - `stream_cipher_concepts_test.cpp`: `ciphers::stream_cipher<ciphers::chacha20<>>`;
+  - `stream_cipher_concepts_test.cpp`: `unauthenticated_encryption::stream_cipher<ciphers::chacha20<>>`;
     `!secret_key_encryption::aead::cipher<ciphers::chacha20<>>`;
     `!secret_key_encryption::authenticated_box<ciphers::chacha20<>>`;
-    `!ciphers::stream_cipher<ciphers::chacha20_poly1305<>>`, `<ciphers::gcm<ciphers::aes256<>>>`,
+    `!unauthenticated_encryption::stream_cipher<ciphers::chacha20_poly1305<>>`, `<ciphers::gcm<ciphers::aes256<>>>`,
     `<ciphers::aes256<>>`, `<secret_key_encryption::secretbox<>>`; `crypto::from_key<ciphers::chacha20<>>(key)`
-    and the member give objects whose `apply_keystream` and `ciphers::apply_keystream` give the same
+    and the member give objects whose `apply_keystream` and `unauthenticated_encryption::apply_keystream` give the same
     bytes; a generic function over `stream_cipher` (the guide's tagged snippet, `tag=generic`).
   - Message tests (each `webcpp.compile-diagnostic ... : native wasip2 wasip3 : alone`, clang's
     `-verify` text on one line): `chacha20_not_a_family` (`basic_chacha20<families::chacha20_poly1305, backends::sodium>`:
@@ -417,8 +424,8 @@ if (blocks > (std::uint64_t{1} << 32U) - initial_counter) {
     Step 3's generator run, as the ChaCha20-Poly1305 twins are); `apply_keystream_not_a_stream_cipher`.
     Each with its `test/msvc/<name>/` twin (`Jamfile`, `app.cpp`) as `chacha_on_ctaes`'s.
   - `timing_coverage_sodium_test.cpp`: `webcpp::test::cover_stream_cipher<crypto::ciphers::chacha20<sodium>>("chacha20", "sodium")`,
-    which calls `from_key`, `apply_keystream`, `crypto::from_key` and `ciphers::apply_keystream`
-    (Q1) and checks each entered its guard (`cover_aead`'s pattern; Task 5 adds the asynchronous
+    which calls `from_key`, `apply_keystream`, `crypto::from_key` and `unauthenticated_encryption::apply_keystream`
+    and checks each entered its guard (`cover_aead`'s pattern; Task 5 adds the asynchronous
     two to it).
   - `allocation_sodium_test.cpp`: `from_key` and `apply_keystream` of 1 KiB allocate nothing.
   - The superproject fixture `chacha20_default`: an `app.cpp` that applies RFC 8439 section 2.4.2
@@ -434,7 +441,8 @@ if (blocks > (std::uint64_t{1} << 32U) - initial_counter) {
   a program that uses both links one library; libsodium's own C code, constant time, the same on
   every target ({libsodium-stream})"}` with the source `libsodium-stream` added; `backends`:
   `sodium` alone in this task, `bearssl` and `openssl` in Task 4), the operation entry in
-  `ciphers`, the fixture; run the generator, which writes the forward declaration, the refusal
+  `ciphers`, the namespace `unauthenticated_encryption` in `namespaces` (owner decision 5; its
+  free forms' operation entry there), the fixture; run the generator, which writes the forward declaration, the refusal
   macro, the default, the alias and the capabilities test. `default_backend_none_linked`'s test
   gains `chacha20`'s cell if the generator asks. Then the headers and the engine; the engine:
 
@@ -549,7 +557,8 @@ Model tier: standard. Covers tasks.md 3.1; design D6, R10, R11.
 
 **Files:**
 - Modify (libs/crypto): `include/webcpp/crypto/ciphers/stream_cipher.hpp` (the declarations, the
-  refusal branch in every form), `include/webcpp/crypto/detail/asynchronous.hpp`,
+  refusal branch in every form), `include/webcpp/crypto/unauthenticated_encryption/stream_cipher.hpp`
+  (the refusal in the free form), `include/webcpp/crypto/detail/asynchronous.hpp`,
   `include/webcpp/crypto/async.hpp` (its header comment's list, the definitions, the free form,
   `crypto::async_from_key`'s branch and refusal text), `test/support/timing_coverage.hpp`
   (`cover_async_stream_cipher`, called by `cover_stream_cipher`), the three timing coverage tests,
@@ -581,14 +590,14 @@ template <class Executor, class CompletionToken>
 auto async_apply_keystream(Executor const& completion_executor, std::span<std::uint8_t const> nonce_bytes,
                            std::span<std::uint8_t> data_bytes, counter_type initial_counter,
                            CompletionToken&& completion_token);       // void(error_code)
-// async.hpp, namespace ciphers (Q1):
+// async.hpp, namespace unauthenticated_encryption:
 template <class Executor, stream_cipher Cipher, class CompletionToken>
 auto async_apply_keystream(Executor const& completion_executor, Cipher& keyed_cipher,
                            std::span<std::uint8_t const> nonce_bytes, std::span<std::uint8_t> data_bytes,
                            typename Cipher::counter_type initial_counter, CompletionToken&& completion_token);
-// crypto::async_from_key<Cipher>: accepts secret_key_encryption::aead::cipher, ciphers::stream_cipher
+// crypto::async_from_key<Cipher>: accepts secret_key_encryption::aead::cipher, unauthenticated_encryption::stream_cipher
 // or a secret box; refusal text: "webcpp::crypto: async_from_key takes an AEAD (a
-// secret_key_encryption::aead::cipher), a stream cipher (a ciphers::stream_cipher) or a secret box:
+// secret_key_encryption::aead::cipher), a stream cipher (a unauthenticated_encryption::stream_cipher) or a secret box:
 // a crypto_box is made by from_keys."; a stream cipher on an asynchronous backend calls
 // detail::refuse_stream_cipher_on_asynchronous_backend.
 ```
@@ -736,7 +745,15 @@ Model tier: standard. Covers tasks.md 6.1; design D10, R16.
 **Files (libs/crypto):** modify `doc/chacha.adoc` (the section "ChaCha20, the raw stream cipher"
 after ChaCha20-Poly1305's: what it is not, the call, the counter and `counter_overflow`, the
 nonce, the backends and the default from the generated tables, the four forms, the browser, the
-pitfalls of design D10), `doc/ciphers.adoc` (the concept and the free forms, Q1),
+pitfalls of design D10), the new page `doc/unauthenticated_encryption.adoc` (included by `doc/crypto.adoc` after
+`secret_key_encryption.adoc`: when to use the namespace, a protocol that brings its own
+authentication such as NIP-44 with its HMAC, never a program's own messages, for which
+`secret_key_encryption` is the normal path; the concept, the free forms, the generic function of
+`stream_cipher_concepts_test.cpp`'s `tag=generic`, the generated
+`namespace-unauthenticated_encryption.adoc`), `doc/secret_key_encryption.adoc` (the table "The
+namespaces by purpose" gains the row), `doc/ciphers.adoc` (ChaCha20 among the algorithms, a link
+to the page), `doc/tables/crypto.json`'s `namespaces` (the entry `unauthenticated_encryption`,
+whose generated table the page includes; Task 3 adds the entry, this task its text),
 `doc/async.adoc` (the forms), `doc/p2p.adoc` (NIP-44 composed from webcpp's pieces, with the
 tests as the worked example, NIP-44 not in crypto), `doc/errors.adoc` (if Task 2 left it short),
 `doc/tables/crypto.json` (a rule "ChaCha20 authenticates nothing" in `rules`, a use case "Apply
@@ -815,7 +832,7 @@ $H $B2 -a --dump-tests --build-dir=bin/lane-emscripten --out-xml=emscripten.prim
   in their own commits; the lanes a fix touches re-run (scoped), then the final head's lanes above
   again if a fix touched a header.
 - [ ] The proposals: this change's `tasks.md` ticked, `.openspec.yaml` status `implementing` with
-  `implementation:` the repository, design and spec true to the build (Q1's answer applied),
+  `implementation:` the repository, design and spec true to the build,
   `reference/STATUS.md` dated; `python3 tools/proposals.py readme` and `check` (0 problems);
   OpenSpec 1.10.0's `openspec validate --all --strict` in `libraries/crypto`.
 - [ ] Pull requests, in merge order: crypto (`crypto/primitives`), the superproject (the
@@ -824,7 +841,7 @@ $H $B2 -a --dump-tests --build-dir=bin/lane-emscripten --out-xml=emscripten.prim
   instruction; no CI gates them; one CI at the end on the superproject's `main`, every job green,
   and its failures fixed in follow-up commits as the autopilot rule says.
 - [ ] HANDBACK: `$W/primitives/HANDBACK.md` with the merged SHAs, the lanes' results, dudect's
-  readings, the findings of the final review and their fixes, Q1's answer, and two messages: for
+  readings, the findings of the final review and their fixes, and two messages: for
   the backend-concepts stream (its catalogue gains `detail::backend::stream_cipher<Engine,
   Family>` for `stream_engine<families::chacha20, B>` on libsodium, BearSSL and OpenSSL, and its
   `crypto.json` capability cell; tasks.md 6.4), and for part B (ChaCha20 is among the
