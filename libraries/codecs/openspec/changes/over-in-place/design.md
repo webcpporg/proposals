@@ -1,21 +1,8 @@
 ## Open questions for the owner
 
-One choice changes the public contract and nothing decided so far answers it. The plan is
-written with its recommendation; the places that change with the answer are marked "(Q2)" in the
-plan. (Q1, the error of an input past the decode bound, was answered by the owner on 2026-11-30:
-owner decision 29.)
-
-1. **Q2. The cap on the in-place intermediate of a decode bound.** The genesis puts an
-   intermediate of a static bound in place with no cap (its R3): the caller chose a static input
-   and can pass a view of a dynamic extent to reach the heap. A decode bound is the format
-   author's, and the caller has no such escape; a value codec of a certificate or of a JSON
-   document may state tens of kilobytes, and Emscripten's default stack is 64 KiB.
-   - **A (recommended): in place when the bound is at most 4096 bytes, on the heap above it**,
-     the bound still checked before the allocation. 4096 is the owner's own threshold of
-     2026-11-26 for `assign_to`'s scratch (`detail::in_place_scratch_limit`), reused, not a new
-     number. Every crypto bound (at most 138 today, 83 for PKCS#8 v2) is far below it.
-   - **B: no cap**, as the genesis' R3: simpler to state, but a large bound costs every caller its
-     stack, with no way out.
+None. Both questions the design asked were answered by the owner on 2026-11-30: Q1 (the error of
+an input past the decode bound) by owner decision 29, Q2 (the cap on the in-place intermediate)
+by owner decision 30.
 
 ## Context
 
@@ -96,6 +83,14 @@ errors for one input past the bound depending on the path it took.
     (`decode<Value>(format, input)`, every input type a caller's buffer can be, public and
     secret) and through `over` alike.
 
+30. **The in-place intermediate of a decode bound is capped at 4096 bytes** (2026-11-30, this
+    design's question Q2, option A): in place when the bound is at most 4096 bytes, on the heap
+    from `over`'s allocator above it, the input still refused before any allocation when it is
+    past the bound, and the heap intermediate wiped when the chain is secret. 4096 is the owner's
+    threshold of 2026-11-26 for `assign_to`'s scratch (`detail::in_place_scratch_limit`), reused;
+    a format author's bound must not cost every caller a large stack with no escape (Emscripten's
+    default stack is 64 KiB).
+
 The numbers 1 to 27 are the genesis'; this change continues them.
 
 ## Decisions
@@ -136,7 +131,7 @@ Value, View>()`, the smallest of the bounds known at compile time:
 | static size `N` | decode bound `D` at most 4096 | in place, the smaller of the two |
 | static size `N` | decode bound `D` above 4096 | in place, `codec<Outer>::max_decoded_size(N)` (the genesis' rule for a static text, no cap) |
 | dynamic | decode bound `D` at most 4096 | in place, `D` (this change) |
-| dynamic | decode bound `D` above 4096 | heap, from `over`'s allocator, exactly the written size, at most `D` (Q2) |
+| dynamic | decode bound `D` above 4096 | heap, from `over`'s allocator, exactly the written size, at most `D`, wiped when secret (owner decision 30) |
 | dynamic | no decode bound | heap, from `over`'s allocator (genesis, unchanged) |
 
 A bound of `SIZE_MAX` is above 4096 and never refuses anything: it is no bound, with no special
@@ -252,8 +247,7 @@ lane as every example. The changelog's line under "Unreleased".
   allows", and refusing before the allocation also bounds the heap path - cost if wrong: the check
   is one comparison in one funnel; crypto's `pem-forward` changes its tests and spec for the
   over-long inputs of its DER, raw and PEM formats.
-- **R5. Ruling: a decode bound above 4096 bytes keeps the heap intermediate (Q2, recommendation
-  A), reusing `detail::in_place_scratch_limit`, moved from tokens.hpp to size_maximum.hpp so that
+- **R5. Owner decision 30: a decode bound above 4096 bytes keeps the heap intermediate, reusing `detail::in_place_scratch_limit`, moved from tokens.hpp to size_maximum.hpp so that
   `over.hpp` and `tokens.hpp` share it** - why: the owner's own threshold for `assign_to`'s
   scratch, and a format author's bound must not cost every caller a large stack with no escape;
   Emscripten's default stack is 64 KiB - cost if wrong: a value codec above 4096 bytes allocates
@@ -333,4 +327,4 @@ stream under the owner's standing instruction, one CI at the end. Then `hpke`.
 
 ## Open Questions
 
-Q2, at the top of this design. Q1 is answered (owner decision 29). Nothing else is open.
+None: Q1 and Q2 are answered (owner decisions 29 and 30).

@@ -34,9 +34,8 @@ and owner decision 23.
 ## Open for the owner
 
 Q1 is answered: owner decision 29 (2026-11-30), the core enforces the bound on every path with
-`input_too_long`. The design's Q2 (the 4096 cap; recommended) is open; this plan is written with
-its recommendation, the places that change marked "(Q2)": with Q2's B, Task 2 drops the cap's
-condition and its test.
+`input_too_long`. Q2 is answered: owner decision 30 (2026-11-30), in place up to 4096 bytes, the
+heap above, refused before allocating, the heap intermediate wiped when secret. Nothing is open.
 
 **Paths:** `$W` is the owner's workspace directory, the folder that holds `heavy.sh`,
 `msvc-lane/`, `linux-lint/` and this stream's folder `codecs-over/` (a plan in the proposals
@@ -260,7 +259,8 @@ constexpr void check_value_bounds() noexcept {
   shape of crypto's PKCS#8 v1 and the deferred v2).
 - `sealed_record`: the same codec with `secret = true` (its bytes in a `secure::secret<8>`).
 - `wide_record` (a count): decode only, `max_decode_input_size = 4097`, any length up to 4097
-  accepted (the count of bytes), longer `invalid_length`.
+  accepted (the count of bytes), longer `invalid_length`; `sealed_wide_record`, the same with
+  `secret = true`.
 - `short_text` (a string of up to 20 letters): a value codec of `output_kind::text`,
   `max_encoded_size = 20`, `max_decode_input_size = 20`.
 - `tight_record`: `short_record`'s codec with `max_encoded_size = 12` and
@@ -328,7 +328,7 @@ Model tier: most capable (the core's `noexcept` and secret paths). Size: L.
 namespace webcpp::codecs::detail {
 // The bound the intermediate of a decode of View into a Value through Outer over Inner is held
 // in place under (design D2): the smaller of the outer link's bound on a text of a static size
-// and the inner value codec's decode bound when it is at most in_place_scratch_limit (Q2);
+// and the inner value codec's decode bound when it is at most in_place_scratch_limit (owner decision 30);
 // std::dynamic_extent when neither is known. std::dynamic_extent is SIZE_MAX, so the smaller of
 // two is (std::min) of them.
 template <class Outer, class Inner, class Value, class View>
@@ -375,12 +375,16 @@ decode bound, the cap, the refusal and that `over`'s own value codec states no d
     outer link's `invalid_character`, found by its `decoded_size`: no intermediate, no erase), 17
     bytes (`input_too_long`, no intermediate, no erase); the same chain over `short_record`, a
     public value, records no erase.
-  - `a_bound_above_the_cap_takes_the_allocator` (Review Focus 4, Q2): `over{formats::hex,
-    test::bounded, std::pmr::polymorphic_allocator<std::uint8_t>{&arena}}` (`test/support/arena.hpp`)
-    decodes a `wide_record` of 4097 bytes from a `std::string` (one arena allocation of 4097
-    bytes), of 4098 bytes (`input_too_long`, no arena allocation), and an `edge_record` of 4096
-    bytes (no arena allocation, in place); `noexcept` false for `wide_record`'s chain, true for
-    `edge_record`'s.
+  - `a_bound_above_the_cap_takes_the_allocator` (Review Focus 4, owner decision 30):
+    `over{formats::hex, test::bounded, std::pmr::polymorphic_allocator<std::uint8_t>{&arena}}`
+    (`test/support/arena.hpp`) decodes a `wide_record` (bound 4097, just above the cap) of 4097
+    bytes from a `std::string` (exactly one arena allocation, of 4097 bytes), of 4098 bytes
+    (`input_too_long`, the arena untouched: refused before allocating), and an `edge_record` of
+    4096 bytes (no arena allocation, in place); `noexcept` false for `wide_record`'s chain, true
+    for `edge_record`'s; `sealed_wide_record` (`wide_record`'s codec with `secret = true`) through
+    the same chain over `test/support/allocators.hpp`'s `wipe_checking_allocator`: one allocation
+    of 4097 bytes, every byte erased before it is given back (on success and on the value codec's
+    refusal), and 4098 bytes `input_too_long` with no allocation.
   - `one_error_whatever_the_path` (Review Focus 6, 7): 17 bytes of `short_record` and of
     `sealed_record` through `over{formats::hex, test::bounded}` and `over{formats::armor("RECORD"),
     test::bounded}` from a `std::string_view` and from `codecs::text<N>` give `input_too_long`,
@@ -579,7 +583,7 @@ $H $B2 doc
   `main`, every job green, and its failures fixed in follow-up commits as the autopilot rule
   says.
 - [ ] HANDBACK: `$W/codecs-over/HANDBACK.md` with the merged SHAs, the lanes' results, the
-  findings of the final review and their fixes, owner decision 29 and the answer to Q2 as built, and a
+  findings of the final review and their fixes, owner decisions 29 and 30 as built, and a
   line for the `hpke` stream: `codecs::decode` of a PEM format no longer allocates, and crypto's
   verbs are forwards.
 

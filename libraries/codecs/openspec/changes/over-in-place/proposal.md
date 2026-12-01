@@ -81,4 +81,4 @@ None.
   `pem-forward`, the superproject (both gitlinks). The plan is `reference/plan.md`.
 - **Status:** approved by the owner on 2026-11-30 (crypto `formats`' question Q1); accepted with
   `reference/plan.md`; the error past the bound decided by the owner on 2026-11-30 (owner
-  decision 29), the 4096 cap (design Q2) still open.
+  decision 29) and the 4096 cap (owner decision 30).
