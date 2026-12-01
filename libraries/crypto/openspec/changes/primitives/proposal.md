@@ -35,12 +35,15 @@ asked for a test that composes RFC 8439's AEAD from the two raw pieces and finds
   `secret_key_encryption`, in `<webcpp/crypto/unauthenticated_encryption/stream_cipher.hpp>`: the
   concept `unauthenticated_encryption::stream_cipher` (not an AEAD: it authenticates nothing) and
   the free form `unauthenticated_encryption::apply_keystream(cipher, nonce, data,
-  initial_counter)`; `crypto::from_key<C>` serves it as it serves the AEADs. Its name warns, its
+  initial_counter)`; `crypto::from_key<C>` serves it as it serves the AEADs. The concept reads
+  the algorithm's own `nonce_size`, `block_size` and `counter_type`, not ChaCha20's (owner,
+  2026-12-01), so that AES-CTR, a later crypto change, joins it unchanged. Its name warns, its
   page says when to use it (a protocol that brings its own authentication) and points to
   `secret_key_encryption` as the normal path; `ciphers` keeps the algorithms alone.
 - **A counter overflow error**: `error::counter_overflow`, a new value of `crypto::error`, returned
   before any backend runs when `data` needs more blocks than the counter has left after
-  `initial_counter` (RFC 8439's 32-bit counter, 256 GiB from counter 0), so that no backend wraps,
+  `initial_counter` (computed from the algorithm's block size and counter width; RFC 8439's 32-bit
+  counter, 256 GiB from counter 0), so that no backend wraps,
   carries into the nonce or aborts the program.
 - **Three backends**: libsodium (`crypto_stream_chacha20_ietf_xor_ic`, the default on every
   target, as ChaCha20-Poly1305's), BearSSL (`br_chacha20_ct_run` or its SSE2 code) and OpenSSL

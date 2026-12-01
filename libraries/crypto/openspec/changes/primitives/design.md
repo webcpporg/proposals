@@ -2,7 +2,8 @@
 
 None: the owner answered the one question of the first draft (where the stream cipher's concept
 and its free forms live) on 2026-11-30, owner decision 5, and added RFC 8439's raw Poly1305 and
-named its purpose namespace on 2026-12-01, owner decision 6.
+named its purpose namespace on 2026-12-01, owner decision 6, and the same day freed the stream
+cipher's concept from ChaCha20's shape, owner decision 7.
 
 ## Context
 
@@ -112,7 +113,8 @@ program or a later Nostr library; the tests compose it only to prove the cipher)
 ChaCha20 (8-byte nonce, 64-bit counter), XChaCha20 and HChaCha20, Salsa20 and XSalsa20 (each joins
 as a family when a consumer needs it, R1); a keystream that continues across calls at a byte
 offset, and a separate output span (R4); AES-CTR or another stream mode of the
-block cipher; a WebCrypto implementation (WebCrypto has no ChaCha20 and no Poly1305). For
+block cipher (AES-CTR is the motivating future consumer of the concept's shape, owner decision 7,
+queued as a later crypto change); a WebCrypto implementation (WebCrypto has no ChaCha20 and no Poly1305). For
 Poly1305 (owner decision 6): GMAC, Poly1305-AES, UMAC and VMAC, GHASH and POLYVAL; FSChaCha20 and
 BIP 324's packet cipher (they belong to a future webcpp::bitcoin); HOTP and TOTP, the one-time
 passwords; an incremental Poly1305 (init, update, final) and a keyed Poly1305 object (R21).
@@ -213,6 +215,25 @@ whose name says the key is used once, `single_use_key_authentication`.
    combinations in one type-parameterised test, a failure naming its combination; BearSSL joins
    through its raw ChaCha20 and its AEAD. The budget grows by about 6 hours for Poly1305 and under
    one for the composition test, to about 24 in all.
+7. **The stream cipher's concept reads the algorithm's own shape (2026-12-01; the owner's words:
+   "Pode ser, ajusta já o concept").** The concept `unauthenticated_encryption::stream_cipher` and
+   its free forms `apply_keystream` and `async_apply_keystream` are not fixed to ChaCha20's shape
+   (a 12-byte nonce, a 64-byte block, a 32-bit block counter): they read the algorithm's own
+   `Cipher::nonce_size`, `Cipher::block_size` and `Cipher::counter_type`, the names
+   `basic_chacha20` already exposes and that follow crypto's convention for an AEAD's
+   `key_size`, `nonce_size` and `tag_size`. The counter's end is computed from the algorithm's
+   counter width and block size by one helper of the concept's header,
+   `detail::counter_overflows<BlockSize>(data_size, initial_counter)`, which every stream cipher's
+   `apply_keystream` calls, so that the refusal stays `counter_overflow`, before any backend runs
+   (D2, D3, R28). The motivating future consumer is AES-CTR (`ciphers::aes128_ctr<B>` and
+   `ciphers::aes256_ctr<B>` over `detail::basic_aes_ctr<KeySize, B>`: a 16-byte counter block that
+   protocols split differently between nonce and counter, a 16-byte block), queued as a later crypto
+   change with ML-KEM-768 and P-384/P-521, not implemented here; the original ChaCha20 (an 8-byte
+   nonce, a 64-bit counter) and XChaCha20 (a 24-byte nonce) would fit the same way. ChaCha20 keeps
+   exactly its API and behaviour (nonce 12, block 64, `std::uint32_t` counter). A test-only stand-in
+   stream cipher of another nonce size, block size and counter type proves at compile time that it
+   satisfies the concept, and that the free forms and the counter's refusal work for it
+   (`stream_cipher_shape_test`, D9). The budget grows by under one hour, to about 25 in all.
 
 The standing rules of every library apply (the owner's, recorded in the workspace and in the
 guidelines): a library builds without exceptions and may throw where they are available (no
@@ -305,12 +326,14 @@ block of counter `initial_counter`. Encryption and decryption are this one call.
 1. `secure::timing_guard` first; on a backend that completes by itself, the refusal (D6).
 2. The guards, none of which reads a byte of the spans, in this order: `invalid_state` (moved
    from), `invalid_nonce_size` (not `nonce_size` bytes), `counter_overflow` when the data needs
-   more blocks than the counter has left: with `blocks = ceil(size / 64)` computed in 64 bits,
-   refused exactly when `blocks > 2^32 - initial_counter` (R6). A refusal leaves `data_bytes`
-   untouched.
+   more blocks than the counter has left, decided by `detail::counter_overflows<block_size>(
+   data_bytes.size(), initial_counter)` (D3, owner decision 7): with `blocks = ceil(size /
+   block_size)` computed in 64 bits and `w` the counter's width in bits, refused exactly when
+   `blocks > 2^w - initial_counter`, which for ChaCha20 (64-byte blocks, a 32-bit counter) is
+   `blocks > 2^32 - initial_counter` (R6). A refusal leaves `data_bytes` untouched.
 3. Empty data: success, no backend call (R7).
-4. The nonce copied into a 12-byte array of the function's own, so that it may lie inside
-   `data_bytes` (R5); then the engine's `apply`.
+4. The nonce copied into an array of `nonce_size` bytes (12 for ChaCha20) of the function's own,
+   so that it may lie inside `data_bytes` (R5); then the engine's `apply`.
 5. A backend's failure zeroes `data_bytes` (`secure::erase_secret`) and returns its error
    (`backend_failure`), as an AEAD's failed seal does: neither the plaintext nor bytes that look
    encrypted are left (R8).
@@ -325,6 +348,18 @@ continues it, so a program that processes whole blocks continues a stream by the
 
 ```cpp
 // <webcpp/crypto/unauthenticated_encryption/stream_cipher.hpp>: needs no backend, includes no cipher
+namespace webcpp::crypto::detail {
+// The counter's end, from the algorithm's block size and counter width (owner decision 7): true
+// exactly when data_size bytes need more BlockSize-byte blocks than Counter has left from
+// initial_counter, the first block included. Computed in 64 bits, with no sum that can wrap.
+template <std::size_t BlockSize, std::unsigned_integral Counter>
+    requires(BlockSize > 0 && std::numeric_limits<Counter>::digits <= 64)
+[[nodiscard]] constexpr bool counter_overflows(std::uint64_t data_size, Counter initial_counter) noexcept {
+    std::uint64_t const blocks = data_size / BlockSize + (data_size % BlockSize != 0 ? 1U : 0U);
+    std::uint64_t const blocks_after_first = std::uint64_t{std::numeric_limits<Counter>::max()} - initial_counter;
+    return blocks != 0 && blocks - 1 > blocks_after_first;
+}
+}
 namespace webcpp::crypto::unauthenticated_encryption {
 template <class Cipher>
 concept stream_cipher =
@@ -335,6 +370,9 @@ concept stream_cipher =
         { Cipher::nonce_size } -> std::convertible_to<std::size_t>;
         { Cipher::block_size } -> std::convertible_to<std::size_t>;
         typename Cipher::counter_type;
+        requires std::unsigned_integral<typename Cipher::counter_type>;
+        requires std::numeric_limits<typename Cipher::counter_type>::digits <= 64;
+        requires(Cipher::block_size > 0);
         { Cipher::from_key(key_bytes) } -> std::same_as<boost::system::result<Cipher>>;
         { keyed_cipher.apply_keystream(nonce_bytes, data_bytes, initial_counter) }
             -> std::same_as<boost::system::result<void>>;
@@ -346,6 +384,18 @@ template <stream_cipher Cipher>
     typename Cipher::counter_type initial_counter) noexcept(noexcept(...));   // holds the guard, calls the member
 }
 ```
+
+The concept reads the algorithm's own shape (owner decision 7): `nonce_size`, `block_size` and
+`counter_type` are the algorithm's, never ChaCha20's 12, 64 and `std::uint32_t`, and the free forms
+take `typename Cipher::counter_type` and a nonce span of any length, which the member checks against
+its own `nonce_size`. The free forms name no backend and no member of the algorithm but
+`apply_keystream` (and `async_apply_keystream`, D6), so a stream cipher of another shape, as
+AES-CTR will be, works through them unchanged. The counter's end is the one helper
+`detail::counter_overflows`, in this header (it needs no backend), which every stream cipher's
+`apply_keystream` calls after `invalid_state` and `invalid_nonce_size`; the guard order stays the
+member's, since only the member can see a moved-from object. A counter is a standard unsigned
+integer of at most 64 bits (R28). `stream_cipher_shape_test` (D9) pins all of it with a test-only
+stand-in.
 
 No AEAD, box or block cipher satisfies `stream_cipher`, and `ciphers::chacha20<B>` satisfies
 neither `secret_key_encryption::aead::cipher` nor `secret_key_encryption::authenticated_box`; a
@@ -365,8 +415,9 @@ for a future authenticated construction over chunks (owner decision 5).
 `detail/engines.hpp` declares two more traits, `template <class Family, class Backend> struct
 stream_state;` and `stream_engine;`, and crypto's `AGENTS.md` names them among the traits a
 backend's header supplies (ten, from eight). An engine has `init(state&, key_bytes) ->
-result<void>`, `apply(state&, std::span<std::uint8_t const, 12> nonce_bytes, std::uint32_t
-initial_counter, std::span<std::uint8_t> data_bytes) -> result<void>`, `move(target, source)` and
+result<void>`, `apply(state&, std::span<std::uint8_t const, Family::nonce_size> nonce_bytes,
+typename Family::counter_type initial_counter, std::span<std::uint8_t> data_bytes) ->
+result<void>` (for ChaCha20 a 12-byte span and a `std::uint32_t`), `move(target, source)` and
 `reset(state&)`, every one `noexcept`, `apply` called with checked sizes and a non-empty span:
 
 | Backend | State | `init` | `apply` | Fails |
@@ -411,10 +462,11 @@ initial_counter, token)`, which calls the member; `crypto::async_from_key<Cipher
 and the spans are the caller's until the completion; a guard's refusal leaves the data untouched,
 a backend's failure zeroes it, as the synchronous call does.
 
-WebCrypto has no ChaCha20. Every form of `basic_chacha20`, synchronous or asynchronous, member or
-free, on a backend whose `detail::asynchronous_backend_v` is true, calls first, after its guard,
-`detail::refuse_stream_cipher_on_asynchronous_backend<Backend>()` in `detail/asynchronous.hpp`,
-whose one `static_assert` says: "webcpp::crypto: WebCrypto has no ChaCha20: no form of the raw
+WebCrypto has no ChaCha20. Every member of `basic_chacha20`, synchronous or asynchronous, on a
+backend whose `detail::asynchronous_backend_v` is true, calls first, after its guard,
+`detail::refuse_stream_cipher_on_asynchronous_backend<Backend>()` in `detail/asynchronous.hpp`; the
+free forms, which name no backend (owner decision 7), meet the same refusal through the member they
+call, so every form, member or free, stops the build with that one `static_assert`, which says: "webcpp::crypto: WebCrypto has no ChaCha20: no form of the raw
 stream cipher, synchronous or asynchronous, runs on the browser's backend; name a native backend
 for it." (R10). Message tests pin it with a stand-in backend, as `open_asynchronous_backend` does.
 On Emscripten the default (libsodium compiled to wasm) runs every form, as ChaCha20-Poly1305's
@@ -468,7 +520,17 @@ wasip2), OpenSSL memcheck.
   payload encrypted and decrypted) and `valid.encrypt_decrypt_long_msg` (the plaintext's and the
   payload's SHA-256), on each of the three backends.
 - **The concepts and the forms**: `stream_cipher_concepts_test` (D3's four facts, the four forms
-  give the same bytes), `async_stream_cipher_test` (the asynchronous forms with a callback,
+  give the same bytes), `stream_cipher_shape_test` (owner decision 7: a test-only stand-in,
+  `webcpp::test::stand_in_stream_cipher`, with a 16-byte key, an 8-byte nonce, a 16-byte block and
+  a `std::uint8_t` counter, its `apply_keystream` calling `detail::counter_overflows` as ChaCha20's
+  does; at compile time it satisfies `stream_cipher`, both free forms are callable with its own
+  nonce and counter types, and `static_assert`s pin `detail::counter_overflows` at its bound
+  (16 bytes at counter 255 accepted, 17 refused; 4096 bytes from 0 accepted, 4097 refused), at
+  ChaCha20's (64 bytes at 2^32 - 1 accepted, 65 refused, 128 at 2^32 - 2 accepted) and at a 64-bit
+  counter's (65 bytes at 2^64 - 1 refused, the largest `std::uint64_t` size from 0 accepted with
+  64-byte blocks); at run time the free forms give the member's bytes, refuse ChaCha20's 12-byte
+  nonce with `invalid_nonce_size` and 17 bytes at counter 255 with `counter_overflow`, the data
+  untouched, and `crypto::from_key` makes one; it links no backend), `async_stream_cipher_test` (the asynchronous forms with a callback,
   `use_awaitable` where the build has coroutines, `deferred`; an error completion's empty object
   refusing with `invalid_state`).
 - **No heap**: `allocation_sodium`, `allocation_bearssl` and `allocation_openssl` gain the
@@ -777,9 +839,10 @@ Each says what was ruled, why, and the cost if the ruling is wrong.
   wrong: a stateful form is a later addition with no change to this one.
 - **R5. The nonce is copied before any write, so that it may lie in `data`** - why: one contract on
   every backend, whatever each reads first (BearSSL and OpenSSL read it first today, libsodium
-  too, but none documents it); 12 bytes - cost if wrong: none.
+  too, but none documents it); `nonce_size` bytes, 12 for ChaCha20 - cost if wrong: none.
 - **R6. crypto refuses the counter's end itself, before any backend, with `counter_overflow`, at
-  exactly libsodium's bound (`blocks > 2^32 - initial_counter`), and never `message_too_long`** -
+  exactly libsodium's bound (`blocks > 2^32 - initial_counter`, `detail::counter_overflows` at
+  ChaCha20's 64-byte block and 32-bit counter), and never `message_too_long`** -
   why: the three backends disagree past it (libsodium aborts the program, BearSSL wraps to block
   0, which repeats keystream, OpenSSL carries into the nonce, which is another nonce's keystream);
   a value error before the call makes the three agree and keeps libsodium's abort unreachable; one
@@ -874,6 +937,17 @@ Each says what was ruled, why, and the cost if the ruling is wrong.
   BearSSL, the AEAD's third backend, cannot compose alone (no raw Poly1305); the matrix (D17) pins
   that the two paths agree on every backend combination without making the AEAD depend on the pieces - cost if wrong: none, the AEAD is
   unchanged.
+- **R28. The stream cipher's shape is the algorithm's: `nonce_size`, `block_size` and
+  `counter_type`, a standard unsigned integer of at most 64 bits, and the counter's end computed
+  from them by `detail::counter_overflows`** - why: owner decision 7; AES-CTR (a later crypto
+  change, with ML-KEM-768 and P-384/P-521), the original ChaCha20 (an 8-byte nonce, a 64-bit
+  counter) and XChaCha20 (a 24-byte nonce) must join without a change to the concept or the free
+  forms; the names are the ones `basic_chacha20` already exposes and that crypto's AEADs use
+  (`key_size`, `nonce_size`, `tag_size`); one helper keeps every algorithm's refusal the same
+  error at the same kind of bound; 64 bits keeps the arithmetic in `std::uint64_t`, where a span's
+  size already lives - cost if wrong: an AES-CTR whose protocol increments the whole 16-byte block
+  as a 128-bit counter (SP 800-38A's generic increment) needs a wider counter, which that change
+  adds to the concept as a widening that breaks no algorithm already satisfying it.
 
 ## A NIP-44 message, in a program
 
@@ -922,6 +996,11 @@ if (auto const done = cipher->apply_keystream(std::span(keys).subspan<32, 12>(),
   browser" covers them.
 - **hpke** shares one more file with this change, `config.hpp` (the two new namespaces), which the
   serial order keeps free of conflicts.
+- **AES-CTR after primitives** (owner decision 7): a later crypto change, queued with ML-KEM-768
+  and P-384/P-521, adds `ciphers::aes128_ctr<B>` and `ciphers::aes256_ctr<B>` over
+  `detail::basic_aes_ctr<KeySize, B>` as stream ciphers of their own shape (a 16-byte block, the
+  16-byte counter block split between nonce and counter as its protocols fix); it satisfies this
+  change's concept and uses its free forms and `detail::counter_overflows` unchanged (R28).
 
 ## Risks / Trade-offs
 
