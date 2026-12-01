@@ -143,12 +143,16 @@ Every static member of `poly1305` and every free form of `single_use_key_authent
 - **THEN** no allocation is counted
 
 ### Requirement: Poly1305: RFC 8439's AEAD composed from the raw pieces, as a test
-The tests SHALL build RFC 8439 section 2.8's AEAD from `ciphers::chacha20<B>` and `authenticators::poly1305<B>` alone: the one-time key the first 32 bytes of the keystream at counter 0, the ciphertext the plaintext's keystream from counter 1, the tag Poly1305 over the aad, its padding to 16 bytes, the ciphertext, its padding, and the two lengths as 64-bit little-endian values; and SHALL assert that the ciphertext and the tag equal, byte for byte, `ciphers::chacha20_poly1305<B>`'s seal of the same key, nonce, aad and plaintext, on libsodium and OpenSSL. `ciphers::chacha20_poly1305` MUST keep calling each backend's combined function; no header of crypto MUST hold the composition.
+The tests SHALL build RFC 8439 section 2.8's AEAD from `ciphers::chacha20<S>` and `authenticators::poly1305<P>` alone: the one-time key the first 32 bytes of the keystream at counter 0, the ciphertext the plaintext's keystream from counter 1, the tag Poly1305 over the aad, its padding to 16 bytes, the ciphertext, its padding, and the two lengths as 64-bit little-endian values; and SHALL assert that the ciphertext and the tag equal, byte for byte, `ciphers::chacha20_poly1305<A>`'s seal of the same key, nonce, aad and plaintext, for every combination of `S` in libsodium, BearSSL and OpenSSL, `P` in libsodium and OpenSSL and `A` in libsodium, BearSSL and OpenSSL (18 combinations, the 4 without OpenSSL on Emscripten), in one type-parameterised test whose failure names its combination. `ciphers::chacha20_poly1305` MUST keep calling each backend's combined function; no header of crypto MUST hold the composition.
 
 #### Scenario: Section 2.8.2
-- **WHEN** the composition and `chacha20_poly1305<B>` seal section 2.8.2's plaintext with its key, nonce and aad, on libsodium and OpenSSL
+- **WHEN** each of the 18 combinations composes, and `chacha20_poly1305<A>` seals, section 2.8.2's plaintext with its key, nonce and aad
 - **THEN** both give the section's ciphertext and tag
 
 #### Scenario: Every length pair
 - **WHEN** random keys and nonces are used with messages of 0, 1, 15, 16, 17, 63, 64, 65, 255 and 1024 bytes and aad of 0, 1, 12, 16 and 17 bytes
-- **THEN** for every pair the composed ciphertext and tag equal the AEAD's
+- **THEN** for every pair and every combination the composed ciphertext and tag equal the AEAD's
+
+#### Scenario: A failure names its combination
+- **WHEN** one combination's composed tag differs from its AEAD's
+- **THEN** the test's message names the raw ChaCha20's, Poly1305's and the AEAD's backends, the case and the lengths

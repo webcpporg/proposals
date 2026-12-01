@@ -74,8 +74,9 @@ asked for a test that composes RFC 8439's AEAD from the two raw pieces and finds
   its AEAD), ctaes, secp256k1 and the browser's backend refused at compile time.
 - **Poly1305's tests**: RFC 8439's section 2.5.2 and Appendix A.3 vectors, the two backends'
   agreement, forged tags, the timing coverage, the constant-time lane and dudect, no heap; and the
-  composition test: RFC 8439 section 2.8's AEAD built from the raw ChaCha20 and Poly1305, equal byte
-  for byte to `chacha20_poly1305` on libsodium and OpenSSL, the AEAD itself unchanged.
+  composition matrix: RFC 8439 section 2.8's AEAD built from the raw ChaCha20 and Poly1305, equal byte
+  for byte to `chacha20_poly1305`, across the 18 combinations of the three pieces' backends, the
+  AEAD itself unchanged.
 
 Not changed: ChaCha20-Poly1305 and its forms, every existing name, every existing error value.
 

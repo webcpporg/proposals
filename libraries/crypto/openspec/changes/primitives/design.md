@@ -104,7 +104,8 @@ default) and OpenSSL, refused at compile time on BearSSL, ctaes, secp256k1 and t
 namespace whose name warns that the key is used once, its concept and its free forms, the four
 forms; the tag compared in constant time; the same guard, constant-time and heap rules; RFC 8439's
 section 2.5.2 and Appendix A.3 vectors and the backends' agreement; a test that composes RFC 8439
-section 2.8's AEAD from the two raw pieces and finds `chacha20_poly1305`'s bytes (D17).
+section 2.8's AEAD from the two raw pieces and finds `chacha20_poly1305`'s bytes, across every
+backend combination (D17).
 
 **Non-goals:** NIP-44 itself (its padding, its HMAC, its payload, its key derivation stay in a
 program or a later Nostr library; the tests compose it only to prove the cipher); the original
@@ -205,9 +206,13 @@ whose name says the key is used once, `single_use_key_authentication`.
    same day the owner added a composition test (the owner's words: "Então vamos colocar, tanto
    chacha cru, quanto o teste de composição"): RFC 8439 section 2.8's AEAD built in a test from the
    raw ChaCha20 and Poly1305 this change adds, its ciphertext and tag equal byte for byte to
-   `ciphers::chacha20_poly1305`'s on the same backend, on libsodium and OpenSSL (D17); a test only,
-   the AEAD keeps its backends' combined functions (R27). The budget grows by about 6 hours for
-   Poly1305 and under one for the composition test, to about 24 in all.
+   `ciphers::chacha20_poly1305`'s (D17); a test only, the AEAD keeps its backends' combined
+   functions (R27). The owner then made it the full cross-backend matrix (the owner's words: "Pode
+   virar sim a matriz"): the raw ChaCha20 on libsodium, BearSSL and OpenSSL, times Poly1305 on
+   libsodium and OpenSSL, times ChaCha20-Poly1305 on libsodium, BearSSL and OpenSSL, 18
+   combinations in one type-parameterised test, a failure naming its combination; BearSSL joins
+   through its raw ChaCha20 and its AEAD. The budget grows by about 6 hours for Poly1305 and under
+   one for the composition test, to about 24 in all.
 
 The standing rules of every library apply (the owner's, recorded in the workspace and in the
 guidelines): a library builds without exceptions and may throw where they are available (no
@@ -721,24 +726,34 @@ compiled to wasm) runs every form.
   `test/sizes/poly1305_{sodium,openssl}.cpp` and the bench cells (`tag<A>` of 16 KiB) are added,
   their numbers from release builds only (R16).
 
-### D17. RFC 8439's AEAD composed from the raw pieces, as a test (owner decision 6)
+### D17. RFC 8439's AEAD composed from the raw pieces, as a cross-backend matrix (owner decision 6)
 
-`test/support/composition_checks.hpp`'s `check_rfc8439_composition<Backend>()`, run by
-`poly1305_composition_sodium` and `poly1305_composition_openssl`, builds RFC 8439 section 2.8's
-AEAD from this change's pieces on one backend:
+`test/support/composition_checks.hpp`'s `check_rfc8439_composition<StreamBackend,
+AuthenticatorBackend, AeadBackend>()`, run by one type-parameterised test,
+`composition_rfc8439`, over every combination, builds RFC 8439 section 2.8's AEAD from this
+change's pieces:
 
-- `poly_key`: the first 32 bytes of `ciphers::chacha20<B>`'s keystream at counter 0 (section 2.6);
+- `poly_key`: the first 32 bytes of `ciphers::chacha20<StreamBackend>`'s keystream at counter 0
+  (section 2.6);
 - the ciphertext: the plaintext through `apply_keystream` from counter 1;
-- the tag: `authenticators::poly1305<B>::authenticate(poly_key, aad || pad16 || ciphertext ||
-  pad16 || le64(aad_len) || le64(ct_len))`;
+- the tag: `authenticators::poly1305<AuthenticatorBackend>::authenticate(poly_key, aad || pad16 ||
+  ciphertext || pad16 || le64(aad_len) || le64(ct_len))`;
 
-and asserts that the ciphertext and the tag equal, byte for byte, `ciphers::chacha20_poly1305<B>`'s
-`seal` of the same key, nonce, aad and plaintext. Its cases: section 2.8.2's vector (also checked
-against the RFC's bytes), then random keys and nonces over every message length of 0, 1, 15, 16,
-17, 63, 64, 65, 255 and 1024 bytes with every aad length of 0, 1, 12, 16 and 17. libsodium and
-OpenSSL run it; BearSSL cannot, having no raw Poly1305. It proves that the two raw pieces are the
-ones inside the AEAD (the counter, the key derivation, the padding) on each backend, a fact no
-vector of either piece shows alone.
+and asserts that the ciphertext and the tag equal, byte for byte,
+`ciphers::chacha20_poly1305<AeadBackend>`'s `seal` of the same key, nonce, aad and plaintext. The
+matrix: the raw ChaCha20 on libsodium, BearSSL and OpenSSL, times Poly1305 on libsodium and
+OpenSSL, times ChaCha20-Poly1305 on libsodium, BearSSL and OpenSSL, 18 combinations natively,
+wasip2 and wasip3; on Emscripten, without OpenSSL, the 4 combinations of libsodium and BearSSL. Each
+combination runs the same cases: section 2.8.2's vector (also checked against the RFC's bytes), then
+the same random keys and nonces over every message length of 0, 1, 15, 16, 17, 63, 64, 65, 255 and
+1024 bytes with every aad length of 0, 1, 12, 16 and 17. A failure names its combination (the three
+backends, the case, the lengths) in the test's message. BearSSL joins through its raw ChaCha20 and
+its AEAD; it has no raw Poly1305. The matrix proves that the two raw pieces are the ones inside
+every backend's AEAD (the counter, the key derivation, the padding), a fact no vector of either
+piece shows alone. It partly overlaps the backends' agreement tests (`agreement_chacha20`,
+`agreement_poly1305`, `agreement_chacha`), which already show the backends equal piece by piece,
+but it localises a failure better: a broken cell names the one backend of the one piece or AEAD
+that differs, where an agreement failure says only that the backends disagree.
 
 ## Rulings
 
@@ -856,8 +871,8 @@ Each says what was ruled, why, and the cost if the ruling is wrong.
 - **R27. Of record: `ciphers::chacha20_poly1305` keeps calling each backend's combined function;
   its composition from the raw pieces is a test, never its implementation** - why: owner decision 6;
   the backends' AEADs are fused single passes over the data and audited as one construction, and
-  BearSSL, the AEAD's third backend, cannot compose (no raw Poly1305); the test (D17) pins that the
-  two paths agree without making the AEAD depend on the pieces - cost if wrong: none, the AEAD is
+  BearSSL, the AEAD's third backend, cannot compose alone (no raw Poly1305); the matrix (D17) pins
+  that the two paths agree on every backend combination without making the AEAD depend on the pieces - cost if wrong: none, the AEAD is
   unchanged.
 
 ## A NIP-44 message, in a program

@@ -207,9 +207,11 @@ on the lane tree, through heavy.sh); fix every finding of one run in the task's 
 8. **Poly1305 on BearSSL and on the browser.** `poly1305<backends::bearssl>::authenticate` and
    every form on the stand-in backend. Expected: the generated refusal naming libsodium and OpenSSL,
    and the browser's refusal, each alone. Tasks 8 and 9.
-9. **The composition against the AEAD.** Section 2.8.2's vector and a random case with aad of 17
-   bytes and a message of 65 bytes on libsodium and OpenSSL. Expected: the composed ciphertext and
-   tag equal `chacha20_poly1305<B>`'s seal byte for byte; `aead.hpp` and the backends' AEAD engines
+9. **The composition matrix against the AEAD.** Section 2.8.2's vector and a random case with aad
+   of 17 bytes and a message of 65 bytes in every one of the 18 combinations (BearSSL's raw ChaCha20
+   with OpenSSL's Poly1305 against libsodium's AEAD among them), and a deliberately broken cell in a
+   scratch run. Expected: the composed ciphertext and tag equal `chacha20_poly1305<A>`'s seal byte
+   for byte; the broken cell's message names its three backends; `aead.hpp` and the backends' AEAD engines
    unchanged by the branch (`git diff` names none of their lines). Task 9.
 
 ## The files
@@ -951,8 +953,10 @@ Model tier: standard. Covers tasks.md 6.2 and 6.3; design D14 to D17, R26, R27.
   `test/timing_coverage_sodium_test.cpp`, `test/timing_coverage_openssl_test.cpp`,
   `test/allocation_openssl_test.cpp`, `test/Jamfile`, `doc/tables/crypto.json`; the generator's outputs.
 - Create (libs/crypto): `test/poly1305_openssl_test.cpp`, `test/agreement_poly1305_test.cpp`,
-  `test/poly1305_composition_sodium_test.cpp`, `test/poly1305_composition_openssl_test.cpp`
-  (each a call of `test/support/composition_checks.hpp`'s `check_rfc8439_composition<B>()`),
+  `test/support/composition_checks.hpp`, `test/composition_rfc8439_test.cpp` (the matrix, one
+  type-parameterised test linking libsodium, BearSSL and OpenSSL, as the agreement tests do; crypto's
+  one-backend-per-file rule does not apply to a cross-backend test) and its Emscripten twin
+  `test/composition_rfc8439_emscripten_test.cpp` (libsodium and BearSSL),
   `test/async_authenticator_test.cpp`, the message tests
   `test/messages/{authenticate_asynchronous_backend,verify_asynchronous_backend,async_authenticate_asynchronous_backend,async_verify_asynchronous_backend}/`
   and their MSVC twins.
@@ -996,7 +1000,9 @@ template <class Authenticator, class Executor, class CompletionToken>
 auto async_verify(Executor const&, std::span<std::uint8_t const> key_bytes, std::span<std::uint8_t const> message_bytes,
                   std::span<std::uint8_t const> tag_bytes, CompletionToken&&);
 // test/support/composition_checks.hpp (test only, design D17):
-template <class Backend> void check_rfc8439_composition();
+template <class StreamBackend, class AuthenticatorBackend, class AeadBackend>
+void check_rfc8439_composition();                     // reports "<stream>/<authenticator>/<aead>" on failure
+template <class... Combinations> void run_composition_matrix();   // over std::tuple<S, P, A> combinations
 ```
 
 - [ ] **Step 1: Write the failing tests.**
@@ -1006,17 +1012,20 @@ template <class Backend> void check_rfc8439_composition();
   - `agreement_poly1305_test.cpp` (`test/support/agreement.hpp`'s generator): 2000 random keys and
     messages (0 to 1024 bytes, 15, 16, 17, 64 KiB), libsodium's and OpenSSL's tags equal and equal
     to the reference; its Emscripten twin compares libsodium with the reference alone.
-  - The composition test (owner decision 6, design D17): `check_rfc8439_composition<B>()` builds
-    RFC 8439 section 2.8's AEAD from the raw pieces: `poly_key` the first 32 bytes of
-    `ciphers::chacha20<B>`'s keystream at counter 0 (64 zero bytes through `apply_keystream`);
+  - The composition matrix (owner decision 6, design D17): `check_rfc8439_composition<S, P, A>()`
+    builds RFC 8439 section 2.8's AEAD from the raw pieces: `poly_key` the first 32 bytes of
+    `ciphers::chacha20<S>`'s keystream at counter 0 (64 zero bytes through `apply_keystream`);
     the ciphertext the plaintext through `apply_keystream` from counter 1;
-    the tag `authenticators::poly1305<B>::authenticate(poly_key, aad || pad16 || ciphertext ||
+    the tag `authenticators::poly1305<P>::authenticate(poly_key, aad || pad16 || ciphertext ||
     pad16 || le64(aad_len) || le64(ct_len))`; and asserts byte-for-byte equality of the ciphertext
-    and the tag with `ciphers::chacha20_poly1305<B>`'s `seal` of the same key, nonce, aad and
-    plaintext. Cases: section 2.8.2's vector (its ciphertext and tag also checked against the RFC's
-    bytes), then random keys and nonces over every pair of message lengths 0, 1, 15, 16, 17, 63,
-    64, 65, 255, 1024 and aad lengths 0, 1, 12, 16, 17. On libsodium and OpenSSL; not on BearSSL
-    (it has no raw Poly1305). The `poly_key` is wiped after each case.
+    and the tag with `ciphers::chacha20_poly1305<A>`'s `seal` of the same key, nonce, aad and
+    plaintext. `composition_rfc8439_test.cpp` runs it over the 18 combinations, S in {sodium,
+    bearssl, openssl}, P in {sodium, openssl}, A in {sodium, bearssl, openssl}; its Emscripten twin
+    over the 4 without OpenSSL. Every combination gets the same cases, drawn once: section 2.8.2's
+    vector (its ciphertext and tag also checked against the RFC's bytes), then random keys and
+    nonces over every pair of message lengths 0, 1, 15, 16, 17, 63, 64, 65, 255, 1024 and aad
+    lengths 0, 1, 12, 16, 17. Each assertion's message names the combination, the case and the
+    lengths. The `poly_key` is wiped after each case.
   - `async_authenticator_test.cpp` as `async_stream_cipher_test`: callback, `use_awaitable` where the
     build has coroutines, `deferred`; both forms, static and free, give the synchronous tag and
     errors (`invalid_key_size`, `invalid_tag_size`, `authentication_failed`), each completing
@@ -1037,7 +1046,7 @@ template <class Backend> void check_rfc8439_composition();
   backends: Task 8's message tests that pin them are updated in this commit); `generate.py --check`.
   MSVC 14.3 and 14.5 x64 debug over these and `libs/crypto/test/msvc`; arm64 14.5's timing set.
   Expected: pass.
-- [ ] **Step 5: Commit, lint.** `crypto: Poly1305 on OpenSSL, the backends' agreement, RFC 8439's AEAD composed from the raw pieces as a test, the asynchronous forms and the refusal on a backend that completes by itself`. Lint step.
+- [ ] **Step 5: Commit, lint.** `crypto: Poly1305 on OpenSSL, the backends' agreement, RFC 8439's AEAD composed from the raw pieces as an 18-cell cross-backend test, the asynchronous forms and the refusal on a backend that completes by itself`. Lint step.
 
 **Lanes:** the five local lanes, MSVC 14.3 and 14.5 x64 debug, arm64 timing set.
 
