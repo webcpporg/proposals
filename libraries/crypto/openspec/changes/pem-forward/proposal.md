@@ -16,15 +16,21 @@ becomes a forward. This change makes it one.
   the pair (crypto's list, the curves' headers, the refusal reasons) is unchanged.
 - **The verb states its promise**: `crypto::decode` checks at compile time that the codecs call it
   forwards to is `noexcept`, so that a crypto pair whose decode would allocate stops the build.
-- **The error of a PEM payload past the decode bound** is codecs' `input_too_long` (codecs'
-  design Q1, recommendation A) through both `crypto::decode` and `codecs::decode`, where `formats`
-  said `invalid_encoding`; the DER formats' errors are unchanged.
+- **The error of any input past a pair's decode bound** is codecs' `input_too_long` (codecs'
+  owner decision 29, 2026-11-30: one error whatever the path, the same file read as PEM or as
+  direct DER giving the same error), through both `crypto::decode` and `codecs::decode`, directly
+  (DER, raw) and through PEM, where `formats` said `invalid_encoding` (keys) or
+  `invalid_signature` (DER signatures). The bound becomes each pair's acceptance contract, pinned
+  by a test per pair that its largest valid input decodes.
 - **Tests:** `formats_pem_test` and the curves' PEM cases: `codecs::decode` of a PEM text
   allocates nothing (it allocated: the documented difference is gone), the toy's 17 bytes and
   an RSA public key's PEM under `PUBLIC KEY` are `input_too_long`, the DER buffer's wipe is now
-  codecs' intermediate's.
-- **The page:** the formats chapter and the errors page lose the documented difference and gain
-  the error; the changelog's source entry.
+  codecs' intermediate's; every `formats` test that asserts `invalid_encoding` or
+  `invalid_signature` for a direct input longer than its pair's bound asserts `input_too_long`
+  (the list is in `reference/plan.md`); a largest-valid-input test per pair.
+- **The page:** the formats chapter and the errors page (its error tables) lose the documented
+  difference and gain `input_too_long` for every input past a pair's bound; the changelog's
+  source entry.
 
 ## Capabilities
 
@@ -39,9 +45,10 @@ None.
 ## Impact
 
 - **Kind:** a wrapper (`"port-of": null`), as crypto's genesis.
-- **Breaking:** a PEM whose payload is longer than the inner format's decode bound is
-  `codecs::error::input_too_long` instead of `crypto::error::invalid_encoding` (with codecs' Q1
-  answered A); no API is removed but the private `detail::decode_pem`.
+- **Breaking:** an input longer than a pair's decode bound, DER, raw or PEM, is
+  `codecs::error::input_too_long` instead of `crypto::error::invalid_encoding` (or
+  `invalid_signature` for a DER signature); no API is removed but the private
+  `detail::decode_pem`.
 - **Implementation:** webcpporg/crypto (`include/webcpp/crypto/formats.hpp`, its tests, the
   guide, the changelog's source entry), with codecs' `over-in-place` in the same stream and one
   superproject pull request for both gitlinks. The task is `reference/plan.md`'s Task P1, run in

@@ -30,12 +30,17 @@ owner decision 23), the encode side.
   `formats`' R24 is superseded** - why: codecs' `over` now does R24's two steps, in the same
   order (the armor's configuration, its structure and base64, the bound, the DER) and with the
   same wipe - cost if wrong: none; restoring the two steps is R24's 20 lines.
-- **R2. Ruling: a PEM payload past the decode bound is `codecs::error::input_too_long` (codecs'
-  Q1, recommendation A)** - why: it is codecs' refusal of `over`'s intermediate, and one error
-  through both verbs keeps `formats`' rule that `crypto::decode` and `codecs::decode` give the
-  same values and errors; with Q1's C, crypto's value codecs state
-  `decode_input_too_long = crypto::error::invalid_encoding` instead and this ruling's error stays
-  `invalid_encoding` - cost if wrong: the sentence of the spec and three assertions.
+- **R2. Owner decision (2026-11-30, codecs' owner decision 29, its question Q1 answered B): every
+  input past a pair's decode bound is `codecs::error::input_too_long`, directly and through PEM,
+  through `crypto::decode` and `codecs::decode` alike** - why (the owner's): the error code must
+  always be the same whatever the path, so the same file read as PEM or as direct DER gives the
+  same error; codecs' core refuses it before crypto's value codec reads a byte - cost: `formats`'
+  sentences "refuse anything else with `invalid_encoding`" and "`invalid_signature` for any other
+  bytes" gain the exception, and the tests listed in the plan change their expected error.
+- **R2a. Ruling: a pair's `max_decode_input_size` is its acceptance contract** - why: under R2 a
+  bound below the longest valid input refuses that input on every path, unseen by the value codec;
+  so every pair that decodes has a test that a valid input exactly its bound long decodes and
+  that one byte more is `input_too_long` (the spec's scenario lists them) - cost if wrong: none.
 - **R3. Ruling: `crypto::decode` checks `noexcept(codecs::decode<Value>(format, input))` at compile
   time** (`static_assert`, message "webcpp::crypto: a decode of a crypto format allocates nothing
   and cannot throw: the inner format states max_decode_input_size") - why: the forward is
@@ -56,8 +61,9 @@ owner decision 23), the encode side.
 
 ## Risks / Trade-offs
 
-- **The error of an over-long PEM payload changes** (R2), for a program that compared it with
-  `invalid_encoding`. The guide's errors page says it.
+- **The error of an over-long input changes** (R2), DER, raw or PEM, for a program that compared
+  it with `invalid_encoding` or `invalid_signature`. The guide's errors page says it.
+- **A wrong bound now refuses valid input** (R2a); the per-pair tests catch it.
 
 ## Migration Plan
 
@@ -67,4 +73,4 @@ and 6).
 
 ## Open Questions
 
-None of its own: R2 follows codecs' Q1.
+None: R2 is the owner's decision 29 of codecs.
