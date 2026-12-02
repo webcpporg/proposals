@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-11-30
+webcpp:
+  library: codecs
+  title: "codecs: one verb for every library: a value type's formats declared to codecs, the armor's label in its type, over decoding a value in place"
+  kind: own
+  port_of: null
+  status: accepted
+  release: null
+  implementation: null
+  decided: 2026-12-02

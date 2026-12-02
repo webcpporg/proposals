@@ -1,49 +1,56 @@
-# codecs over-in-place Implementation Plan
+# codecs one-verb Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** a value codec's decode bound `max_decode_input_size` is enforced by the core on every
-path, an input past it being `codecs::error::input_too_long` before the value codec sees it,
-directly and through `over` (owner decision 29); `codecs::decode<Value>(over{outer, inner}, text)`
-holds its intermediate in place, with no heap and `noexcept`, under that bound (at most 4096),
-whatever the text's type; then crypto's PEM decode becomes a forward to codecs and crypto's
-over-long inputs take the core's error.
+**Goal:** `codecs::encode` and `codecs::decode` are the verbs of every library (owner decision
+31): a library declares its value types' formats and its pairs' reasons to codecs
+(`codecs::value_formats`), and codecs refuses a pair of such a type with the type's list or the
+library's sentence, one error, as crypto's D3 does today; an armored format whose label follows
+from its content carries it in its type (`codecs::formats::basic_armor<Label>`); a value codec's
+decode bound `max_decode_input_size` is enforced by the core on every path, an input past it being
+`codecs::error::input_too_long` (owner decision 29); `codecs::decode<Value>(over{outer, inner},
+text)` holds its intermediate in place, with no heap and `noexcept`, under that bound (at most
+4096, owner decision 30), whatever the text's type. Then crypto's change `one-verb` removes
+`crypto::encode` and `crypto::decode` and migrates every caller.
 
-**Architecture:** four codecs tasks and one crypto task. Task 1 adds the member to the contract
-(the core reads it, refuses an input past it in its one funnel of every value decode, checks the
-order of the two bounds, and shares the 4096 threshold). Task 2
-changes `over`'s value decode (the middle bound, the refusal, `noexcept`), proven on a
-value codec of the tests' own that mirrors crypto's PKCS#8 v1 and v2 shape. Task 3 adds the
-constant-time path and a fuzz target. Task 4 is the page. crypto's Task P1 (in crypto's
-`pem-forward` plan) removes crypto's two-step PEM decode. Task 5 moves both gitlinks; Task 6 is
-the delivery.
+**Architecture:** six codecs tasks, four crypto tasks, the superproject and the delivery. Task 1
+adds the decode bound to the contract (the core reads it, refuses an input past it in its one
+funnel of every value decode, checks the order of the two bounds, and shares the 4096 threshold).
+Task 2 changes `over`'s value decode (the middle bound, the refusal, `noexcept`), proven on a value
+codec of the tests' own that mirrors crypto's PKCS#8 v1 and v2 shape. Task 3 adds the
+constant-time path and a fuzz target. Task 4 adds the declaration and routes every value
+operation's refusal through it (D9, D10). Task 5 adds `basic_armor` (D11). Task 6 is the page.
+crypto's Tasks C1 to C4 (in crypto's `one-verb` plan) remove crypto's verbs and migrate. Task 7
+moves both gitlinks; Task 8 is the delivery.
 
 **Tech Stack:** C++20 header-only, b2 5.5.3, Boost 1.92 (System's `result`, Core's
-LightweightTest), webcpp::secure (merged), webcpp::crypto (after `formats`), clang (Apple), gcc
-15, wasi-sdk 34 (wasip2, wasip3), Emscripten 6.0.11, MSVC 14.3 and 14.5 (the owner's Windows 11
-ARM64 VM), Valgrind, clang 18's MemorySanitizer and libFuzzer (Linux container), dudect.
+LightweightTest), webcpp::secure (merged), webcpp::crypto (after `formats`, merged), clang
+(Apple), gcc 15, wasi-sdk 34 (wasip2, wasip3), Emscripten 6.0.11, MSVC 14.3 and 14.5 (the owner's
+Windows 11 ARM64 VM), Valgrind, clang 18's MemorySanitizer and libFuzzer (Linux container),
+dudect.
 
-**Spec:** this change, `libraries/codecs/openspec/changes/over-in-place/` of webcpporg/proposals
-at the commit that adds this plan: `proposal.md`, `design.md` (owner decision 28, D1 to D8, R1 to
-R15, binding), `specs/codecs/spec.md` (binding), `tasks.md`; crypto's change
-`libraries/crypto/openspec/changes/pem-forward/` (its plan holds Task P1). Read both designs
-before any task, and codecs' genesis design D4, D9 to D12 and D22
-(`libraries/codecs/openspec/changes/genesis/design.md`), crypto's `formats` design R24, R35, R37
-and owner decision 23.
+**Spec:** this change, `libraries/codecs/openspec/changes/one-verb/` of webcpporg/proposals at the
+commit that adds this plan: `proposal.md`, `design.md` (owner decisions 28 to 31, approaches, D1
+to D11, R1 to R26, binding), `specs/codecs/spec.md` (binding), `tasks.md`; crypto's change
+`libraries/crypto/openspec/changes/one-verb/` (its plan holds Tasks C1 to C4). Read both designs
+before any task, and codecs' genesis design D4, D9 to D12 and D22 and its R2
+(`libraries/codecs/openspec/changes/genesis/design.md`), crypto's `formats` design D2, D3, R18,
+R20, R23, R24, R35, R37 and owner decisions 1, 16 and 23, as built (their "As built" notes).
 
 ## Open for the owner
 
-Q1 is answered: owner decision 29 (2026-11-30), the core enforces the bound on every path with
-`input_too_long`. Q2 is answered: owner decision 30 (2026-11-30), in place up to 4096 bytes, the
-heap above, refused before allocating, the heap intermediate wiped when secret. Nothing is open.
+Nothing. Q1 and Q2 of the first plan are answered (owner decisions 29 and 30, 2026-11-30); one
+verb is owner decision 31 (2026-12-02, "Vamos com a B"); the PEM label's mechanism, left to the
+design by that decision, is ruled by R23. The public names of D9 to D11 are rulings (R17, R22,
+R23): a rename the owner asks for before Task 4 costs nothing.
 
 **Paths:** `$W` is the owner's workspace directory, the folder that holds `heavy.sh`,
-`msvc-lane/`, `linux-lint/` and this stream's folder `codecs-over/` (a plan in the proposals
-repository names no machine path). `$S` is `$W/codecs-over/webcpp`, the superproject worktree on
-branch `codecs/over-in-place`; its `libs/codecs` is on branch `codecs/over-in-place` of
-webcpporg/codecs and its `libs/crypto` on branch `crypto/pem-forward` of webcpporg/crypto;
-`libs/secure`, `libs/config` and `libs/hash` stay at the superproject's gitlinks and are never
-touched. Every command runs from `$S`. Never create another worktree or tree.
+`msvc-lane/`, `linux-lint/` and this stream's folder `one-verb/` (a plan in the proposals
+repository names no machine path). `$S` is `$W/one-verb/webcpp`, the superproject worktree on
+branch `one-verb`; its `libs/codecs` is on branch `codecs/one-verb` of webcpporg/codecs and its
+`libs/crypto` on branch `crypto/one-verb` of webcpporg/crypto; `libs/secure`, `libs/config` and
+`libs/hash` stay at the superproject's gitlinks and are never touched. Every command runs from
+`$S`. Never create another worktree or tree.
 
 **Commands:** `B2` means
 `env -u CPATH -u CPLUS_INCLUDE_PATH -u C_INCLUDE_PATH b2 --user-config=.local/user-config.jam`.
@@ -55,26 +62,26 @@ The lanes:
 - "the five local lanes" means all of the above over the task's targets (incremental while
   iterating; `-a` only in the delivery).
 - the doc: `B2 doc` (the guide of every library, its examples' tagged regions checked).
-- MSVC, the essential set (owner's rule): `$W/heavy.sh codecs-over $W/msvc-lane/run-lane.sh <14.3|14.5> --tree $W/codecs-over/lane-tree [--arch arm64] -- <targets>`,
+- MSVC, the essential set (owner's rule): `$W/heavy.sh one-verb $W/msvc-lane/run-lane.sh <14.3|14.5> --tree $W/one-verb/lane-tree [--arch arm64] -- <targets>`,
   read with `$W/msvc-lane/summarize.sh <14.3|14.5> <console>` (`new failures:` empty): x64 debug
   on 14.3 and 14.5 over the task's targets; arm64 on 14.5 only for crypto's DIT and timing tests
-  (Task P1, the delivery); no release. Commit, then `$W/codecs-over/refresh-tree.sh`, before a
-  run: the lane tree is built from committed heads.
-- The constant-time and fuzz lanes on Linux: `$W/heavy.sh codecs-over $W/codecs-over/ct-run/linux.sh <codecs|crypto> <constant-time|fuzz>`;
+  (crypto's tasks, the delivery); no release. Commit, then `$W/one-verb/refresh-tree.sh`, before
+  a run: the lane tree is built from committed heads.
+- The constant-time and fuzz lanes on Linux: `$W/heavy.sh one-verb $W/one-verb/ct-run/linux.sh <codecs|crypto> <constant-time|fuzz>`;
   natively on this Mac, the dudect programs of the library a task names
   (`B2 toolset=clang variant=release libs/codecs/test/constant_time//dudect`).
 - A whole library from scratch, the full lints and the MSVC lane are heavy: only through
-  `$W/heavy.sh codecs-over <command>`.
+  `$W/heavy.sh one-verb <command>`.
 
 **Which lanes a task runs (owner's rule):** a task's first implementation runs the five local
 lanes over its targets, the doc when it changed a header's Doc Comment or a page, MSVC 14.3 and
 14.5 x64 debug over its targets, and the constant-time, fuzz or arm64 lanes its "Lanes" line
 names. A fix round (review findings, a failing lane) runs only the affected tests on one lane
 (native clang debug) and the lint, plus a special lane (MSVC, constant-time, fuzz) only when the
-fix changed that lane's subject. Every lane runs again on the final head (Task 6).
+fix changed that lane's subject. Every lane runs again on the final head (Task 8).
 
 **The lint step of every task:** commit, then
-`$W/codecs-over/lint.sh $W/codecs-over/lint-task<N>.log <every file the task touched, superproject-relative>`
+`$W/one-verb/lint.sh $W/one-verb/lint-task<N>.log <every file the task touched, superproject-relative>`
 (the macOS half, clang-format's check and clang-tidy from `.local/wasi-sdk/bin/` over the files'
 translation units of the compilation database, then the Linux lint, `$W/linux-lint/run.sh --files`
 on the lane tree, through heavy.sh); fix every finding of one run in the task's own commit
@@ -84,26 +91,28 @@ on the lane tree, through heavy.sh); fix every finding of one run in the task's 
 ## Preflight (the controller, before Task 1)
 
 - [ ] crypto's `formats` is merged: `git -C $W/webcpp fetch origin` shows the superproject's
-  `origin/main` with `libs/crypto` at crypto's merged `main` holding `include/webcpp/crypto/formats.hpp`
-  and its `detail::decode_pem`, and `libs/codecs` at `80d90d0` or later.
-- [ ] `$S`: `git -C $W/webcpp worktree add $W/codecs-over/webcpp -b codecs/over-in-place origin/main`;
+  `origin/main` with `libs/crypto` at crypto's merged `main` (crypto#20) holding
+  `include/webcpp/crypto/formats.hpp` with `crypto::encode`, `crypto::decode`,
+  `detail::decode_pem`, `detail::refuse_pair` and `detail::pem_armor_of`, and `libs/codecs` at
+  `80d90d0` or later.
+- [ ] `$S`: `git -C $W/webcpp worktree add $W/one-verb/webcpp -b one-verb origin/main`;
   `git -C $S submodule update --init libs/config libs/secure libs/codecs libs/hash libs/crypto`
   and the third-party submodules crypto's and codecs' tests name (`third_party/libs/openssl`,
   `bitcoin`, `wycheproof`, `bips`, `secp256k1`, `bearssl`, `libsodium`, `ed25519-speccheck`,
   `xkcp`, Boost); `ln -sfn $W/webcpp/.local $S/.local`;
-  `git -C $S/libs/codecs switch -c codecs/over-in-place`;
-  `git -C $S/libs/crypto switch -c crypto/pem-forward`.
+  `git -C $S/libs/codecs switch -c codecs/one-verb`;
+  `git -C $S/libs/crypto switch -c crypto/one-verb`.
 - [ ] Record in a new `reference/STATUS.md` of this change the base SHAs: superproject, codecs,
   crypto, hash, secure, config.
-- [ ] The stream's tools (not committed), copied from `$W/formats/` with `formats` ->
-  `codecs-over`: `refresh-tree.sh` (its loop over `codecs` and `crypto`), `lint.sh`, and
-  `ct-run/linux.sh` and `inside.sh` (container `ct-codecs-over`, volume `ct-codecs-over-work`; the
-  first argument names the library, the second the lane). Check `lint.sh` on Task 1's files
-  before dispatching Task 2.
-- [ ] Read crypto's merged `formats.hpp`, `test/formats_pem_test.cpp` and the curves' PEM tests:
-  where `formats` was built with other names than its plan's (`detail::decode_pem`, the toy's
-  names, the counter's), Task P1 uses the built ones and records the difference in
-  `reference/STATUS.md`.
+- [ ] The stream's tools (not committed), copied from `$W/formats/` with `formats` -> `one-verb`:
+  `refresh-tree.sh` (its loop over `codecs` and `crypto`), `lint.sh`, and `ct-run/linux.sh` and
+  `inside.sh` (container `ct-one-verb`, volume `ct-one-verb-work`; the first argument names the
+  library, the second the lane). Check `lint.sh` on Task 1's files before dispatching Task 2.
+- [ ] Read crypto's merged `formats.hpp`, `detail/format_members.hpp`, `detail/signature.hpp`,
+  the curves' `formats.hpp`, `test/formats_pem_test.cpp`, `test/support/formats_toy.hpp` and the
+  message tests under `test/messages/` and `test/msvc/` that name `crypto::encode` or
+  `crypto::decode`: crypto's plan names them as built; a name that differs is recorded in
+  `reference/STATUS.md` and the built one used.
 
 ## Global Constraints
 
@@ -117,15 +126,22 @@ on the lane tree, through heavy.sh); fix every finding of one run in the task's 
 - Commit subjects in each repository's style: `codecs: ...`, `crypto: ...`; superproject
   `libs/codecs: the gitlink at <what> (<sha>)`, `libs/crypto: ...`. Never `git add -A` or
   `git add libs` in the superproject.
-- Scope: `over`'s decode of a value and the contract's member. The encode side of `over`, its
-  outer link's encode fault after `prepare` with a heap intermediate (design R12), `codec<F>`'s
-  contract, `over`'s bytes decode (`over_decode`, `over_decoded_size`) and the streams are not
-  changed. No public name is added to codecs (R15).
+- Scope: `over`'s decode of a value and the contract's member (Tasks 1 to 3); the declaration of
+  a value type's formats and the refusal through it (Task 4); `formats::basic_armor` (Task 5); the
+  page (Task 6). The encode side of `over`, its outer link's encode fault after `prepare` with a
+  heap intermediate (design R12), `codec<F>`'s contract and its pairs' diagnostics, `over`'s bytes
+  decode (`over_decode`, `over_decoded_size`), the streams but `basic_armor`'s, and
+  `formats::armor_t` are not changed. The public names added are D9 to D11's alone (R15).
 - Names, verbatim from the design: the member `max_decode_input_size`; detail
   `has_decode_input_bound`, `value_decode_bound`, `value_bounds_ordered`, `check_value_bounds`,
   `over_value_middle_bound`, `in_place_scratch_limit` (moved, not renamed); the error
   `codecs::error::input_too_long` (owner decision 29); the fuzz target `over_value`; the example
-  `over_value.cpp`; the message test `decode_bound_below_encoded`.
+  `over_value.cpp`; the message test `decode_bound_below_encoded`. Public (owner decision 31):
+  `codecs::value_formats` with its members `formats`, `has_format`, `has_reason`, `refuse`;
+  `codecs::format_list`; `codecs::direction` (`encode`, `decode`); `codecs::check_conversion`;
+  `codecs::formats::basic_armor` (its `Label::value`); detail `format_listed`; the messages of
+  design D10, D11 and R25 verbatim; the examples `value_formats.cpp`; the message tests of Task 4
+  and Task 5.
 - Exceptions (owner decision 24 and the owner's standing rule): codecs throws nothing of its own;
   an allocator's exception propagates out of the allocating forms, which are not `noexcept`;
   every test runs with exceptions on and off (`codecs-run`, `codecs-compile`, `crypto-run`).
@@ -156,18 +172,36 @@ on the lane tree, through heavy.sh); fix every finding of one run in the task's 
 4. **The cap.** A bound of 4097 and 4096 bytes with an arena allocator. Expected: 4096 in place
    (arena untouched), 4097 one allocation of the exact size, 4098 bytes `input_too_long` with no
    allocation. Task 2.
-5. **crypto's PEM after the forward.** An RSA public key's PEM under `PUBLIC KEY` (294 bytes of
-   DER) given to `crypto::decode<p256::public_key>(pem(spki), text)` and to `codecs::decode` of
-   the same, and the same DER directly to `crypto::decode<p256::public_key>(spki, der)`. Expected:
+5. **crypto's PEM through codecs.** An RSA public key's PEM under `PUBLIC KEY` (294 bytes of
+   DER) given to `codecs::decode<p256::public_key>(pem(spki), text)` and to the member
+   `p256::public_key::decode(pem(spki), text)`, and the same DER directly to
+   `codecs::decode<p256::public_key>(spki, der)`. Expected:
    all `codecs::error::input_too_long` (owner decision 29), none allocates, no write past 138
-   bytes. Task P1.
+   bytes. crypto's Task C3.
 6. **One error per input, whatever the path.** 17 bytes of `short_record` directly (a dynamic
    span, a static `std::array<std::uint8_t, 17>`, a `std::vector`), as `sealed_record` (secret),
    through `over{hex, ...}` and `over{armor, ...}`. Expected: `input_too_long` everywhere, the
    value codec's call counter zero. Task 1 (direct) and Task 2 (`over`).
 7. **The largest valid input.** 16 bytes (the "version 2" form) on every path decode; a codec of
    the tests' own whose bound is one below its largest valid input refuses it on every path.
-   Tasks 1 and 2; crypto's pairs in Task P1.
+   Tasks 1 and 2; crypto's pairs in crypto's Task C3.
+
+8. **One error per refusal, the right one.** For a declared toy type: a listed pair with no value
+   codec; an unlisted pair that has a value codec; a reason in the decode direction alone on a
+   pair that encodes; a composition over an unlisted inner format; a composition refused by its
+   own reason; each through `encode`, `encode(..., std::span<std::uint8_t>)`, `encode(..., token)`,
+   `encoded_size` and `decode<Value>`. Expected: one error each, D10's first that applies, never
+   "no matching function" from a buffer form, never a second error from an exception
+   specification. Task 4.
+9. **The concepts agree with the verbs.** `encodable` and `decodable` over every pair of the toy's
+   declaration and of an undeclared `be16`. Expected: true exactly where the verb builds. Task 4.
+10. **An undeclared type is untouched.** codecs' existing message tests (`refused_pair`,
+   `refused_decode`, `refused_encode`, `refused_encode_only`, `refused_token`) keep their texts;
+   `refused_input`'s text is R25's sentence. Task 4.
+11. **`basic_armor` is `armor_t` with its label fixed.** OpenSSL's PEM and RFC 7468's examples
+   through both; every chunking of the stream; the capacity of `over{basic_armor<...>, value}`
+   (exact) against `over{armor(...), value}` (every label). Expected: the same bytes and errors,
+   `text<241>` against `text<347>` for 138 bytes under `PRIVATE KEY`. Task 5.
 
 ## The files
 
@@ -182,7 +216,13 @@ on the lane tree, through heavy.sh); fix every finding of one run in the task's 
 | `test/messages/decode_bound_below_encoded/` | the message test | 1 |
 | `test/constant_time/paths.hpp` | the path `over_value_paths` | 3 |
 | `test/fuzz/over_value_fuzz.cpp`, `test/fuzz/corpus/over_value/` | the fuzz target | 3 |
-| `doc/composition.adoc`, `doc/writing_a_format.adoc`, `doc/allocators.adoc`, `doc/changelog.adoc`, `example/over_value.cpp` | the page | 4 |
+| `doc/composition.adoc`, `doc/writing_a_format.adoc`, `doc/allocators.adoc`, `doc/changelog.adoc`, `example/over_value.cpp` | the page of Tasks 1 to 3 | 6 |
+| `include/webcpp/codecs/detail/core/contract.hpp` (again) | `format_list`, `direction`, `value_formats`'s declaration and Doc Comment, `detail::declared_v`, `format_listed`, `pair_converts`, the refusal of D10, `check_conversion`, the concepts' clauses | 4 |
+| `include/webcpp/codecs/detail/core/operations.hpp`, `sizes.hpp` | every value operation's refusal through D10, the buffer forms admitting a declared type, R25's sentences | 4 |
+| `test/support/declared_values.hpp`, `test/value_formats_test.cpp`, `test/messages/declared_*/`, `test/messages/typed_decode_text_from_bytes/`, `test/declared_reason_encode_builds_test.cpp` | the toy declaration, its tests, the message tests | 4 |
+| `include/webcpp/codecs/armor.hpp` | `basic_armor<Label>` and its codec | 5 |
+| `test/armor_test.cpp`, `test/armor_stream_test.cpp`, `test/armor_openssl_test.cpp`, `test/messages/armor_label_invalid/` | `basic_armor`'s tests | 5 |
+| `doc/writing_a_format.adoc`, `doc/formats.adoc`, `example/value_formats.cpp`, `example/pem.cpp` | the page of Tasks 4 and 5 | 6 |
 
 ---
 
@@ -204,7 +244,7 @@ Model tier: most capable (the core's one funnel of every value decode). Size: M.
 ```cpp
 // size_maximum.hpp, moved from tokens.hpp with its Doc Comment widened: the most elements a
 // scratch of assign_to, or an intermediate of over sized by a value codec's decode bound, holds
-// in place (the owner's ruling of 2026-11-26, design R5 of over-in-place).
+// in place (the owner's ruling of 2026-11-26, design R5 of one-verb).
 namespace webcpp::codecs::detail {
 inline constexpr std::size_t in_place_scratch_limit = 4096;
 }
@@ -456,9 +496,9 @@ int over_value_paths();   // added to format_paths<Checker>()
   with a 17-byte payload whose last symbol is bad; the Jamfile line `codecs-fuzz over_value ;`
   with its comment, as `over`'s.
 - [ ] **Step 3: Run.** The five local lanes over `libs/codecs/test/fuzz` (the replay) and
-  `libs/codecs/test/constant_time`; `$W/heavy.sh codecs-over $W/codecs-over/ct-run/linux.sh codecs constant-time`
+  `libs/codecs/test/constant_time`; `$W/heavy.sh one-verb $W/one-verb/ct-run/linux.sh codecs constant-time`
   (memcheck and MemorySanitizer report nothing on the new path, the planted leak still fails);
-  `$W/heavy.sh codecs-over $W/codecs-over/ct-run/linux.sh codecs fuzz` (every target, 60 seconds,
+  `$W/heavy.sh one-verb $W/one-verb/ct-run/linux.sh codecs fuzz` (every target, 60 seconds,
   no finding); MSVC 14.3 and 14.5 x64 debug over `libs/codecs/test/fuzz//over_value_replay`.
   Expected: pass.
 - [ ] **Step 4: Commit, lint.** `codecs: the constant-time path and the fuzz target of a value decoded through over under its decode bound`. Lint step.
@@ -469,22 +509,216 @@ fuzz lane, MSVC 14.3 and 14.5 x64 debug over the replay.
 
 ---
 
-### Task 4: The page
+### Task 4: A value type's formats, declared to codecs, and one refusal
 
-Model tier: standard. Size: S.
+Model tier: most capable (every operation's refusal, the concepts, overload resolution). Size: L.
+
+**Files:**
+- Modify: `libs/codecs/include/webcpp/codecs/detail/core/contract.hpp`, `operations.hpp`,
+  `sizes.hpp`
+- Create: `libs/codecs/test/support/declared_values.hpp`, `libs/codecs/test/value_formats_test.cpp`,
+  the message tests `libs/codecs/test/messages/{declared_unlisted,declared_unlisted_buffer,declared_unlisted_token,declared_unlisted_size,declared_reason_decode,declared_reason_composition,declared_without_value_codec,declared_composition_inner,declared_check_conversion,typed_decode_text_from_bytes}/`
+  (each `Jamfile` and `.cpp`, as `refused_pair`'s) and the run test
+  `libs/codecs/test/declared_reason_encode_builds_test.cpp`
+- Modify: `libs/codecs/test/Jamfile` (`value_formats`), `libs/codecs/test/messages/Jamfile`,
+  `libs/codecs/test/messages/refused_input/refused_input.cpp` (R25's text)
+
+**Interfaces:**
+
+```cpp
+// contract.hpp
+namespace webcpp::codecs {
+template <class... Formats>
+struct format_list {};
+
+enum class direction : unsigned char { encode, decode };
+
+// Declared, not defined (its Doc Comment states the members of design D9).
+template <class Value>
+struct value_formats;
+
+// Does nothing when the pair converts in Direction (design D9); else the refusal of D10.
+template <direction Direction, class Value, class Format>
+constexpr void check_conversion() noexcept;
+}  // namespace webcpp::codecs
+
+namespace webcpp::codecs::detail {
+// Whether value_formats<std::remove_cvref_t<Value>> is complete (declared).
+template <class Value>
+inline constexpr bool declared_v = /* requires { sizeof(value_formats<V>); } */;
+// False for every pair: the requirement of D10's second refusal, which prints List.
+template <class Format, class Value, class List>
+inline constexpr bool format_listed = false;
+// D9's three conditions, the composition through its inner link; true for an undeclared Value
+// whose value codec converts (the genesis' rule).
+template <direction Direction, class Format, class Value>
+consteval bool pair_converts() noexcept;
+// D10: the declaration's refuse, else the list, else "lists the format, and no value_codec",
+// else the genesis' refuse<Value, Format>(); for a composition, its inner link's refusal.
+template <direction Direction, class Value, class Format>
+constexpr void refuse_conversion() noexcept;
+}  // namespace webcpp::codecs::detail
+
+// encodable<V, F>: ... || (detail::value_encodable<V, F> && detail::pair_converts<direction::encode, F, V>())
+// decodable<V, F>: ... || (detail::value_decodable<V, F> && detail::pair_converts<direction::decode, F, V>())
+// operations.hpp, sizes.hpp: every place that calls detail::refuse<Value or Input, F>() for a value
+// pair calls detail::refuse_conversion<...>() instead; the buffer forms of encode admit a declared
+// value type whose pair does not convert and refuse it in their body; every refused form's
+// exception specification is true and its return type well-formed (the build's only error).
+// The typed decode's wrong input kind (a byte input to a value codec of text, a text to one of
+// bytes) asserts R25's sentences instead of refuse<Input, F>().
+```
+
+`test/support/declared_values.hpp`, namespace `webcpp::codecs::test`: the formats `toy_raw_t`,
+`toy_spki_t`, `toy_der_t` (bytes) and their objects; `toy_point` (8 bytes) with value codecs for
+all three formats in both directions, `toy_der` encode-only; `toy_signature` with `toy_raw`
+alone; one declaration by a partial specialization constrained by the concept
+`toy_value<T>` (true for both types), whose `formats` is `format_list<toy_raw_t, toy_spki_t>` for
+`toy_point` and `format_list<toy_raw_t>` for `toy_signature`, whose `has_reason` is true for
+(`toy_raw_t`, `toy_point`, `direction::decode`) only when a test macro asks it
+(`WEBCPP_CODECS_TEST_DECODE_REASON`), and for every `over<formats::armor_t, toy_spki_t, A>`, with
+`refuse` asserting "webcpp::codecs::test: a point decodes from its spki form" and
+"webcpp::codecs::test: a point's armor is the toy's own"; and `toy_label` (`value` `"TOY KEY"`).
+
+- [ ] **Step 1: Write the failing tests.**
+  - `value_formats_test.cpp`: `static_assert`s that `encodable` and `decodable` are true for
+    (`toy_point`, `toy_raw_t`), (`toy_point`, `toy_spki_t`), (`toy_signature`, `toy_raw_t`),
+    `over<formats::base64_t, toy_spki_t>` and `over<formats::hex_t, toy_raw_t>` of `toy_point`,
+    and false for (`toy_point`, `toy_der_t`) (a value codec exists, the list lacks it),
+    (`toy_signature`, `toy_spki_t`), `over<formats::hex_t, toy_der_t>` and
+    `over<formats::armor_t, toy_spki_t>` of `toy_point`; that the `be16` number (undeclared) keeps
+    its concepts; run time: `codecs::encode(over{formats::base64, toy_spki}, point)` gives the
+    base64 of the SPKI bytes, and decodes back; `codecs::check_conversion<direction::encode,
+    toy_point, toy_raw_t>()` builds and does nothing; the same bytes as before the declaration
+    for every listed pair (the declaration changes no conversion).
+  - The message tests, each `alone` (Review Focus 8), each a `compile-diagnostic` on native,
+    wasip2 and wasip3 and its `compile-fail` twin on native and Emscripten:
+    - `declared_unlisted`: `codecs::encode(toy_der, point)`;
+      `// expected-error@webcpp/codecs/detail/core/contract.hpp:* {{static assertion failed due to requirement 'webcpp::codecs::detail::format_listed<webcpp::codecs::test::toy_der_t, webcpp::codecs::test::toy_point, webcpp::codecs::format_list<webcpp::codecs::test::toy_raw_t, webcpp::codecs::test::toy_spki_t>>': webcpp::codecs: this type has no such format; the formats it has are the format_list named in this assertion}}`
+      (the requirement's spelling as clang prints it, read from the first failing run);
+    - `declared_unlisted_buffer`: the same pair into a `std::span<std::uint8_t>`, the same error
+      (never "no matching function");
+    - `declared_unlisted_token`: into `codecs::tokens::fixed<16>`, the same error;
+    - `declared_unlisted_size`: `codecs::encoded_size(toy_der, point)`, the same error;
+    - `declared_reason_decode`: with `WEBCPP_CODECS_TEST_DECODE_REASON`,
+      `codecs::decode<toy_point>(toy_raw, bytes)`;
+      `// expected-error@*:* {{webcpp::codecs::test: a point decodes from its spki form}}`
+      reported in `declared_values.hpp`; the same file's encode of the pair builds (a second
+      source, `declared_reason_encode_builds_test.cpp`, a `run` test);
+    - `declared_reason_composition`: `codecs::encode(over{formats::armor("CERTIFICATE"), toy_spki}, point)`,
+      the reason's sentence alone;
+    - `declared_without_value_codec`: a declaration of the file's own that lists `toy_der_t` for
+      `toy_signature`, which has no value codec of it, decoded: "webcpp::codecs: this type lists
+      the format, and no value_codec of the pair decodes it";
+    - `declared_composition_inner`: `codecs::encode(over{formats::hex, toy_der}, point)`, the list's
+      error of (`toy_der_t`, `toy_point`);
+    - `declared_check_conversion`: `codecs::check_conversion<direction::decode, toy_point, toy_der_t>()`,
+      the list's error;
+    - `typed_decode_text_from_bytes`: a value codec of text of the file's own given a
+      `std::span<std::uint8_t const>`: "webcpp::codecs: this value codec decodes from text: a
+      std::string_view, or a contiguous sized range of char"; and `refused_input`'s expected text
+      becomes "webcpp::codecs: this value codec decodes from bytes: a std::span<std::uint8_t
+      const>, or a byte input".
+  - The existing message tests of undeclared pairs (`refused_pair`, `refused_decode`,
+    `refused_encode`, `refused_encode_only`, `refused_token`, `forgotten_header`) are unchanged
+    (Review Focus 10).
+- [ ] **Step 2: Run, expect failure.** `B2 toolset=clang libs/codecs/test//value_formats libs/codecs/test/messages`:
+  `value_formats` is not declared; the message tests see the genesis' message or "no matching
+  function".
+- [ ] **Step 3: Implement** the interfaces above and the Doc Comments of `value_formats`,
+  `format_list`, `direction`, `check_conversion`, the concepts and every verb whose refusal
+  changed.
+- [ ] **Step 4: Run.** The five local lanes over `libs/codecs/test`; the doc; MSVC 14.3 and 14.5
+  x64 debug over `libs/codecs/test//value_formats libs/codecs/test//contract libs/codecs/test//typed_decode libs/codecs/test//noexcept libs/codecs/test//over`
+  and the `compile-fail` twins of the new message tests. Expected: pass.
+- [ ] **Step 5: Commit, lint.** `codecs: a library declares a value type's formats and its pairs' reasons, and every value operation refuses a pair through the declaration, one error`. Lint step.
+
+**Lanes:** the five local lanes, the doc, MSVC 14.3 and 14.5 x64 debug.
+
+---
+
+### Task 5: The armor's label in its type
+
+Model tier: standard. Size: M.
+
+**Files:**
+- Modify: `libs/codecs/include/webcpp/codecs/armor.hpp` (and its detail implementation where
+  `armor_t`'s codec lives)
+- Modify: `libs/codecs/test/armor_test.cpp`, `armor_stream_test.cpp`, `armor_openssl_test.cpp`,
+  `libs/codecs/test/noexcept_test.cpp`, `libs/codecs/test/default_result_test.cpp`
+- Create: `libs/codecs/test/messages/armor_label_invalid/{Jamfile,armor_label_invalid.cpp}`
+
+**Interfaces:**
+
+```cpp
+namespace webcpp::codecs::formats {
+// RFC 7468's armor with the label Label::value, fixed by the type (design D11).
+template <class Label>
+struct basic_armor {
+    static constexpr std::string_view name = "armor";
+};
+}  // namespace webcpp::codecs::formats
+// codec<formats::basic_armor<Label>>: armor_t's codec with the label Label::value;
+// static_assert(detail::armor_label_is_valid(Label::value),
+//               "webcpp::codecs: an armor's label is 1 to 64 characters of RFC 7468's grammar");
+// no configuration_fault, no encode_fault; max_encoded_size(n) exact for Label::value's length;
+// max_decoded_size(n) as armor_t's; the stream transformer as armor_t's.
+```
+
+- [ ] **Step 1: Write the failing tests.** In `armor_test.cpp`, with labels of the file's own
+  (`public_key_label`, `private_key_label`, `certificate_label`): every vector `armor_t`'s tests
+  run with `armor(label)` gives the same text, the same bytes and the same error through
+  `basic_armor<L>` of the same label; RFC 7468's certificate example decoded with
+  `basic_armor<public_key_label>` is `invalid_prefix`; `codecs::decode<formats::armor_parts>`
+  gives the label; `noexcept` and no heap as `armor_t`'s for a static text; the capacity
+  (Review Focus 11): `decltype(codecs::encode(codecs::over{formats::basic_armor<private_key_label>{}, test::bounded_138}, value))`
+  is `result<text<241>>` and over `formats::armor("PRIVATE KEY")` `result<text<347>>`
+  (`bounded_138` a value codec of the tests' own with `max_encoded_size = 138`), and the exact
+  bound of 0, 1, 48, 49 and 138 bytes equals the encoded size. `armor_openssl_test.cpp`:
+  OpenSSL's `PEM_write_bio` texts through `basic_armor`. `armor_stream_test.cpp`: every chunking
+  of the encoder and decoder of `basic_armor<public_key_label>` equals its one-shot form. The
+  message test `armor_label_invalid`: `basic_armor<bad_label>` with `value` `"public key!"`,
+  `// expected-error@webcpp/codecs/armor.hpp:* {{webcpp::codecs: an armor's label is 1 to 64 characters of RFC 7468's grammar}}`.
+- [ ] **Step 2: Run, expect failure.** `B2 toolset=clang libs/codecs/test//armor`: `basic_armor`
+  is not declared.
+- [ ] **Step 3: Implement** `basic_armor` sharing `armor_t`'s codec (builder's call: a label
+  policy in `detail` or a common base), with its Doc Comment (D11's text); `armor_t`'s pinned
+  outputs, sizes and errors unchanged.
+- [ ] **Step 4: Run.** The five local lanes over `libs/codecs/test`; the doc; MSVC 14.3 and 14.5
+  x64 debug over `libs/codecs/test//armor libs/codecs/test//armor_stream libs/codecs/test//noexcept libs/codecs/test//default_result`;
+  `$W/heavy.sh one-verb $W/one-verb/ct-run/linux.sh codecs constant-time` (the armor's paths run
+  `basic_armor` too: add `basic_armor<test_secret_label>` beside `armor("TEST SECRET")` in
+  `test/constant_time/paths.hpp`'s armor paths). Expected: pass.
+- [ ] **Step 5: Commit, lint.** `codecs: basic_armor, the armor whose label is in its type, exactly as long as its longest text`. Lint step.
+
+**Lanes:** the five local lanes, the doc, MSVC 14.3 and 14.5 x64 debug, codecs' constant-time
+lane.
+
+---
+
+### Task 6: The page
+
+Model tier: standard. Size: M.
 
 **Files:**
 - Modify: `libs/codecs/doc/composition.adoc`, `libs/codecs/doc/writing_a_format.adoc`,
-  `libs/codecs/doc/allocators.adoc`, `libs/codecs/doc/changelog.adoc`, `libs/codecs/example/Jamfile`
-- Create: `libs/codecs/example/over_value.cpp`, `libs/codecs/example/over_value.expected`
+  `libs/codecs/doc/formats.adoc`, `libs/codecs/doc/allocators.adoc`,
+  `libs/codecs/doc/changelog.adoc`, `libs/codecs/example/Jamfile`, `libs/codecs/example/pem.cpp`,
+  `libs/codecs/example/pem.expected`
+- Create: `libs/codecs/example/over_value.cpp`, `libs/codecs/example/over_value.expected`,
+  `libs/codecs/example/value_formats.cpp`, `libs/codecs/example/value_formats.expected`
 
-- [ ] **Step 1: The example.** `over_value.cpp`: a value of its own (a 12-byte record, as the
+- [ ] **Step 1: The examples.** `over_value.cpp`: a value of its own (a 12-byte record, as the
   tests' `short_record` but the example's), its `value_codec` with `max_encoded_size = 12` and
-  `max_decode_input_size = 16`, encoded through `over{formats::armor("RECORD"), format}`,
-  printed, decoded from a `std::string` (the tagged region `example`), the 16-byte form decoded,
-  a 17-byte payload refused (`input_too_long`), and the line `decoded with no heap: yes` from
-  `noexcept(codecs::decode<record>(chain, std::string_view{}))`; its `.expected`; its
-  `example/Jamfile` line.
+  `max_decode_input_size = 16`, encoded through `over{formats::armor("RECORD"), format}`, printed,
+  decoded from a `std::string` (the tagged region `example`), the 16-byte form decoded, a 17-byte
+  payload refused (`input_too_long`), and the line `decoded with no heap: yes` from
+  `noexcept(codecs::decode<record>(chain, std::string_view{}))`. `value_formats.cpp`: a point of
+  its own with two formats and a reason, declared by `value_formats` (the tagged region
+  `declaration`), encoded and decoded through both, and the lines `point in raw: encodable` and
+  `point in der: refused` from `codecs::encodable`. `pem.cpp` gains the region `fixed_label`: the
+  same DER through `basic_armor<public_key_label>`, the same text printed. Their `.expected` and
+  `example/Jamfile` lines.
 - [ ] **Step 2: The chapters.** composition's "Where the intermediate lives": a third case, the
   decode of a value whose value codec states `max_decode_input_size`, in place under it up to
   4096 bytes, the smaller of it and a static text's bound, refused past it; the region of
@@ -493,70 +727,85 @@ Model tier: standard. Size: S.
   section: the member, what it promises (decode refuses every longer input), never below
   `max_encoded_size` (the build stops), that it is the value codec's acceptance contract (the
   core refuses every longer input with `input_too_long` on every path, so a format author pins
-  with a test that the largest valid input decodes), and that it sizes `over`'s intermediate;
-  composition's errors section: `input_too_long` for an input past a value codec's bound,
-  whatever the path. allocators: `over`'s allocator is no longer
-  used for a decode under a decode bound of at most 4096. Each sentence says what the headers'
-  Doc Comments say (codecs' AGENTS.md).
-- [ ] **Step 3: The changelog's lines** under "Unreleased": `* Added max_decode_input_size to value codecs: a longer input is input_too_long on every path.` and `* Changed over: a value decodes in place under its value codec's max_decode_input_size, with no heap.`
+  with a test that the largest valid input decodes), and that it sizes `over`'s intermediate.
+  writing_a_format's new section "Declaring a value type's formats" (design D9 and D10): codecs'
+  verbs are every library's, a library adds none; the declaration and its members; a family by
+  a constrained partial specialization; the order of the refusal and its one error; a
+  composition through its inner link and refused by a reason; `check_conversion` for a library's
+  own entry point; the region of `value_formats.cpp`. formats' armor section: `basic_armor`, when
+  a label follows from what the bytes are (a key's PEM), its exact capacity against `armor_t`'s
+  every-label bound, the region `fixed_label`. composition's errors section: `input_too_long`
+  for an input past a value codec's bound, whatever the path. allocators: `over`'s allocator is
+  no longer used for a decode under a decode bound of at most 4096. Each sentence says what the
+  headers' Doc Comments say (codecs' AGENTS.md).
+- [ ] **Step 3: The changelog's lines** under "Unreleased":
+  `* Added value_formats: a library declares its value types' formats and reasons, and codecs' verbs refuse a pair with the type's list or the library's sentence.`,
+  `* Added basic_armor: the armor whose label is in its type.`,
+  `* Added max_decode_input_size to value codecs: a longer input is input_too_long on every path.`,
+  `* Changed over: a value decodes in place under its value codec's max_decode_input_size, with no heap.`,
+  `* Changed the typed decode's message for an input its value codec does not read.`
 - [ ] **Step 4: Run.** The five local lanes over `libs/codecs/example`; the doc; MSVC 14.3 and
-  14.5 x64 debug over `libs/codecs/example//over_value`. Expected: pass, the doc build clean.
-- [ ] **Step 5: Commit, lint.** `codecs: the page says where a value's intermediate lives under its decode bound, with an example`. Lint step.
+  14.5 x64 debug over `libs/codecs/example//over_value libs/codecs/example//value_formats libs/codecs/example//pem`.
+  Expected: pass, the doc build clean.
+- [ ] **Step 5: Commit, lint.** `codecs: the page says how a library declares its value types' formats, the armor with its label in its type, and where a value's intermediate lives under its decode bound`. Lint step.
 
 **Lanes:** the five local lanes over the examples, the doc, MSVC 14.3 and 14.5 x64 debug.
 
 ---
 
-### Task P1: crypto's PEM decode forwards to codecs
+### Tasks C1 to C4: crypto's one verb
 
-In crypto's plan, `libraries/crypto/openspec/changes/pem-forward/reference/plan.md`. Size: M.
-Runs after Task 4, in `$S/libs/crypto` on branch `crypto/pem-forward`, over Tasks 1 to 4's codecs
-at its branch head.
+In crypto's plan, `libraries/crypto/openspec/changes/one-verb/reference/plan.md`. Run after
+Task 6, in `$S/libs/crypto` on branch `crypto/one-verb`, over Tasks 1 to 6's codecs at its branch
+head.
 
 ---
 
-### Task 5: The superproject
+### Task 7: The superproject
 
 Model tier: standard. Size: S.
 
 - [ ] **Step 1:** `libs/codecs` and `libs/crypto` gitlinks at their branch heads (moved to the
-  merged `main`s in the delivery); commits `libs/codecs: the gitlink at over-in-place (<sha>)`,
-  `libs/crypto: the gitlink at pem-forward (<sha>)`.
-- [ ] **Step 2:** The superproject's own files: none is expected (no new target, no new
-  dependency, no new third-party file); `python3 tools/test/crypto_jamfiles_test.py`,
-  `crypto_jamfiles_format_test.py`, `doc_test.py` and `python3 tools/ci/matrix_test.py` pass. If
-  one names codecs' fuzz targets or examples in a fixture, add `over_value` there in this task.
+  merged `main`s in the delivery); commits `libs/codecs: the gitlink at one-verb (<sha>)`,
+  `libs/crypto: the gitlink at one-verb (<sha>)`.
+- [ ] **Step 2:** The superproject's own files: `grep -rnE 'crypto::(encode|decode)\b'` over the
+  superproject's own files (`tools/`, `doc/`, the root's pages, every other library's submodule
+  checked out): nothing is expected (webcpp::trystero on `main` calls neither); a hit is migrated
+  here, in the superproject or in a pull request of that library, recorded in `STATUS.md`.
+  `python3 tools/test/crypto_jamfiles_test.py`, `crypto_jamfiles_format_test.py`, `doc_test.py`
+  and `python3 tools/ci/matrix_test.py` pass; a fixture that names crypto's removed message tests
+  or codecs' new ones and examples is updated in this task.
 - [ ] **Step 3:** Commit, lint (the files touched, if any).
 
 **Lanes:** the tools' tests above.
 
 ---
 
-### Task 6: The delivery (a checklist the controller runs)
+### Task 8: The delivery (a checklist the controller runs)
 
 Model tier: the controller; the final review by the most capable model.
 
 - [ ] Every repository: `git fetch origin`; if `origin/main` moved (codecs, crypto, superproject,
   proposals), merge it into the branch (never rebase), re-run the lanes it touches, commit.
-- [ ] Commit everything; `$W/codecs-over/refresh-tree.sh`.
+- [ ] Commit everything; `$W/one-verb/refresh-tree.sh`.
 - [ ] Lanes, each from scratch, one build directory each, through heavy.sh, over
   `libs/codecs/test libs/codecs/example libs/codecs/test/fuzz libs/crypto/test libs/crypto/example libs/crypto/test/fuzz`:
 
 ```bash
 B2="env -u CPATH -u CPLUS_INCLUDE_PATH -u C_INCLUDE_PATH b2 --user-config=.local/user-config.jam"
-H="$W/heavy.sh codecs-over"; T="libs/codecs/test libs/codecs/example libs/codecs/test/fuzz libs/crypto/test libs/crypto/example libs/crypto/test/fuzz"
-$H $B2 -a --dump-tests --build-dir=bin/lane-clang --out-xml=clang.over.xml toolset=clang $T
-$H $B2 -a --dump-tests --build-dir=bin/lane-gcc-15 --out-xml=gcc-15.over.xml toolset=gcc-15 $T
-$H $B2 -a --dump-tests --build-dir=bin/lane-wasip2 --out-xml=wasip2.over.xml toolset=clang-wasip2 testing.launcher=tools/boost/asio-wasip2/run.sh $T
-$H $B2 -a --dump-tests --build-dir=bin/lane-wasip3 --out-xml=wasip3.over.xml toolset=clang-wasip3 testing.launcher=tools/boost/asio-wasip3/run.sh $T
-$H $B2 -a --dump-tests --build-dir=bin/lane-emscripten --out-xml=emscripten.over.xml toolset=emscripten $T
+H="$W/heavy.sh one-verb"; T="libs/codecs/test libs/codecs/example libs/codecs/test/fuzz libs/crypto/test libs/crypto/example libs/crypto/test/fuzz"
+$H $B2 -a --dump-tests --build-dir=bin/lane-clang --out-xml=clang.one-verb.xml toolset=clang $T
+$H $B2 -a --dump-tests --build-dir=bin/lane-gcc-15 --out-xml=gcc-15.one-verb.xml toolset=gcc-15 $T
+$H $B2 -a --dump-tests --build-dir=bin/lane-wasip2 --out-xml=wasip2.one-verb.xml toolset=clang-wasip2 testing.launcher=tools/boost/asio-wasip2/run.sh $T
+$H $B2 -a --dump-tests --build-dir=bin/lane-wasip3 --out-xml=wasip3.one-verb.xml toolset=clang-wasip3 testing.launcher=tools/boost/asio-wasip3/run.sh $T
+$H $B2 -a --dump-tests --build-dir=bin/lane-emscripten --out-xml=emscripten.one-verb.xml toolset=emscripten $T
 $H $B2 doc
 ```
   (wasip2 and wasip3 with `WEBCPP_WASIP2_TEST_TIMEOUT=1800 WEBCPP_WASIP3_TEST_TIMEOUT=1800`);
   every test with its `_no_exceptions` twin.
-- [ ] The own lanes: `$H $W/codecs-over/ct-run/linux.sh codecs constant-time`,
-  `$H $W/codecs-over/ct-run/linux.sh codecs fuzz`, `$H $W/codecs-over/ct-run/linux.sh crypto constant-time`,
-  `$H $W/codecs-over/ct-run/linux.sh crypto fuzz`; natively on this Mac the dudect programs of
+- [ ] The own lanes: `$H $W/one-verb/ct-run/linux.sh codecs constant-time`,
+  `$H $W/one-verb/ct-run/linux.sh codecs fuzz`, `$H $W/one-verb/ct-run/linux.sh crypto constant-time`,
+  `$H $W/one-verb/ct-run/linux.sh crypto fuzz`; natively on this Mac the dudect programs of
   codecs and crypto (release).
 - [ ] MSVC on the VM, the essential set: `run-lane.sh 14.3` and `14.5`, x64 debug, over
   `libs/codecs/test libs/codecs/example libs/crypto/test libs/crypto/example`; `14.5 --arch arm64`
@@ -567,25 +816,34 @@ $H $B2 doc
   `python3 tools/ci/matrix_test.py`.
 - [ ] The report: `python3 tools/report/report.py` over the XML files, every cell green.
 - [ ] Lints: macOS full `$H tools/lint/lint.sh --clang-format .local/wasi-sdk/bin/clang-format --clang-tidy .local/wasi-sdk/bin/clang-tidy`;
-  Linux full `$H $W/linux-lint/run.sh --full $W/codecs-over/lane-tree`. Clean.
+  Linux full `$H $W/linux-lint/run.sh --full $W/one-verb/lane-tree`. Clean.
 - [ ] The final whole-branch review (most capable model) over codecs, crypto and the
   superproject; fixes in their own commits; the lanes a fix touches re-run (scoped), then the
   final head's lanes above again if a fix touched a header.
-- [ ] The proposals: this change's and crypto's `pem-forward` `tasks.md` ticked, `.openspec.yaml`
+- [ ] The proposals: this change's and crypto's `one-verb` `tasks.md` ticked, `.openspec.yaml`
   status `implementing` with `implementation:` the repositories, design and spec true to the
   build, `reference/STATUS.md` dated; `python3 tools/proposals.py readme` and `check` (0
-  problems); OpenSpec 1.10.0's `openspec validate --all --strict` in `libraries/codecs` and
+  problems), `python3 tools/proposals_test.py`; OpenSpec 1.10.0's
+  `openspec validate --all --strict --no-interactive` in `libraries/codecs` and
   `libraries/crypto`.
-- [ ] Pull requests, in merge order: codecs (`codecs/over-in-place`), crypto
-  (`crypto/pem-forward`), the superproject (both gitlinks at the merged `main`s, in one pull
-  request, design R13), then the proposals; each merged with a merge commit by the stream under
-  the owner's autopilot instruction; no CI gates them; one CI at the end on the superproject's
-  `main`, every job green, and its failures fixed in follow-up commits as the autopilot rule
-  says.
-- [ ] HANDBACK: `$W/codecs-over/HANDBACK.md` with the merged SHAs, the lanes' results, the
-  findings of the final review and their fixes, owner decisions 29 and 30 as built, and a
-  line for the `hpke` stream: `codecs::decode` of a PEM format no longer allocates, and crypto's
-  verbs are forwards.
+- [ ] Pull requests, in merge order: codecs (`codecs/one-verb`), crypto (`crypto/one-verb`), the
+  superproject (both gitlinks at the merged `main`s, in one pull request, design R13), then the
+  proposals; each merged with a merge commit by the stream under the owner's autopilot
+  instruction; no CI gates them; one CI at the end on the superproject's `main`, every job green,
+  and its failures fixed in follow-up commits as the autopilot rule says.
+- [ ] HANDBACK: `$W/one-verb/HANDBACK.md` with the merged SHAs, the lanes' results, the findings
+  of the final review and their fixes, owner decisions 29 to 31 as built, and the notes for the
+  streams that follow:
+  - `hpke`: write `codecs::encode` and `codecs::decode` with crypto's formats; `crypto::encode`
+    and `crypto::decode` no longer exist; a PEM decode allocates nothing through codecs' verb; a
+    new value type of crypto's joins crypto's declaration (its curve's `formats_of` and reasons),
+    nothing else.
+  - webcpp::trystero (out of scope here; it migrates when its 0.27 port merges): its phase 3
+    builds and reads typed keys with `codecs::encode(crypto::formats::..., key)` and
+    `codecs::decode<T>(crypto::formats::..., input)` or the members, never `crypto::encode` or
+    `crypto::decode`; a test that pinned a PEM result's capacity reads `text<N>` with the exact
+    size (P-256's `pem(spki)` 178, `pem(pkcs8)` 241); its port's plan and code rename the verbs
+    when that stream resumes.
 
 ## Self-review (the planner's)
 
@@ -593,15 +851,21 @@ $H $B2 doc
   direct path, public and secret, every caller's buffer (Task 1); `over`'s in-place decode,
   the refusal and its order, `noexcept`, the wipe, the cap and the fallback, `over`'s own value
   codec without a decode bound (Task 2); the constant-time path and the fuzz target (Task 3); the
-  page (Task 4); crypto's forward (Task P1). No requirement without a task.
+  declaration, its refusal in every value operation, its one error, the concepts, the
+  composition, `check_conversion`, R25's sentences (Task 4); `basic_armor` (Task 5); the page
+  (Task 6); crypto's one verb (Tasks C1 to C4). No requirement without a task.
 - Names checked against codecs' `main` at `80d90d0`: `over_value_decode`,
   `over_value_decode_is_noexcept`, `decoded_bound`, `past_bound`, `in_place_intermediate`,
   `heap_intermediate`, `over_intermediate`, `next_bytes`, `next_text`, `value_decode`,
-  `check_secret_value_overloads`, `view_bound_v`, `has_encoded_bound` (operations.hpp), `in_place_scratch_limit`
-  (tokens.hpp), `size_maximum`, `error::input_too_long`, `fuzz_allocations`, `format_paths`,
-  `traced_and_equal`, `test/support/arena.hpp`, `counting.hpp`, `be16.hpp`, the message test
-  layout of `refused_size`; against crypto's `formats` plan: `detail::decode_pem`,
-  `max_decode_input_size<Format, T>`, `test/support/formats_toy.hpp`, `formats_pem_test.cpp`
-  (the preflight re-reads them as built).
-- The encode side, the bytes decode of `over` and the streams are untouched (R12, Global
-  Constraints' scope).
+  `check_secret_value_overloads`, `view_bound_v`, `has_encoded_bound` (operations.hpp),
+  `in_place_scratch_limit` (tokens.hpp), `size_maximum`, `error::input_too_long`,
+  `fuzz_allocations`, `format_paths`, `traced_and_equal`, `test/support/arena.hpp`,
+  `counting.hpp`, `be16.hpp`, `detail::refuse`, `detail::converts`, `value_encodable`,
+  `value_decodable`, `armor_t`, `armor_label_is_valid`, the message tests `refused_pair`,
+  `refused_input`, `forgotten_header` and their Jamfiles' layout; against crypto's merged
+  `formats`: `detail::decode_pem`, `detail::refuse_pair`, `detail::pair_accepted`,
+  `detail::refusal_reason_v`, `detail::decode_refusal_reason_v`, `detail::pem_armor_of`,
+  `detail::fixes_pem_label_v`, `max_decode_input_size<Format, T>`,
+  `test/support/formats_toy.hpp`, `formats_pem_test.cpp` (the preflight re-reads them).
+- The encode side, the bytes decode of `over`, `codec<F>`'s pairs and `armor_t` are untouched
+  (R12, R26, Global Constraints' scope).
