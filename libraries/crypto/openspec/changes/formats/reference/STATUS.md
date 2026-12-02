@@ -1,11 +1,11 @@
 # webcpp::crypto formats (and hash's base58-with-checksum): where the implementation stands
 
-2026-12-02: built, verified on the final heads, merging. hash's Tasks H1 and H2
+2026-12-02: built, verified on the final heads, merged. hash's Tasks H1 and H2
 (`libraries/hash/openspec/changes/base58-with-checksum/reference/plan.md`) and crypto's Tasks 1 to
 13 (`plan.md`) are done on the branches below, each reviewed clean; Task 14's final whole-branch
 review (three reviewers), its fix wave, the residual fix and the BearSSL pin decisions of
-2026-12-02 are done, and every final lane is green. The pull requests (hash, crypto, the
-superproject, this repository) and the one CI at the end follow. `tasks.md` ticks every item built; 3.3 (the final
+2026-12-02 are done, and every final lane is green. The pull requests are merged (below); the
+owner's one CI on the superproject's main follows. `tasks.md` ticks every item built; 3.3 (the final
 lanes, the merges and the CI) and 3.4 (trystero told, in the HANDBACK) stay open until then.
 hash's change keeps a short status pointing here.
 
@@ -22,7 +22,14 @@ hash's change keeps a short status pointing here.
 | webcpporg/secure | (read only) | `951401a`, its merged `main` | |
 | webcpporg/config | (read only) | `9fb4210`, the superproject's gitlink | |
 
-The merges (hash, crypto, the superproject, this repository) follow.
+The merges, by merge commit, in order (every CI run the pushes started was cancelled):
+
+| Repository | Pull request | Merge commit |
+| --- | --- | --- |
+| webcpporg/hash | #17 | `33b8f9e` |
+| webcpporg/crypto | #20 | `6052c7c` |
+| webcpporg/webcpp | #62 | `b248bdc` (the gitlinks at `6052c7c` and `33b8f9e`; their trees equal the branch heads above) |
+| webcpporg/proposals | this branch's pull request | |
 
 ## The verification on the final heads
 
