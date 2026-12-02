@@ -62,6 +62,11 @@ both digests and the hashers' states with `secure::erase_secret`. The header inc
 SHA-2 header, `<webcpp/hash/config.hpp>` and secure's guard and erase, and no codecs header: it is
 on hash's base target, so that a program can build its own `basic_base58` instance with it.
 
+*Changed 2026-12-02, as built (crypto's pre-flight F3):* `checksums.hpp` joins hash's main
+`webcpp.headers-alone` list, `<webcpp/hash.hpp>` and the boundary of `meta/include-boundaries.json`
+whose headers include no C library's header; `compute`'s parameters and locals take none of the
+names of hash's MSVC `user_globals_test`, which reads `hash.hpp` after its globals.
+
 ### D2. The format
 
 ```cpp
@@ -77,12 +82,23 @@ inline constexpr base58_with_checksum_t base58_with_checksum{};
 key 34, an address 21. The header includes `<webcpp/codecs.hpp>`, `<webcpp/codecs/base58.hpp>` and
 `checksums.hpp`. Its `name` is codecs' (`"base58"`).
 
+*Changed 2026-12-02, as built:* the header has its own `webcpp.headers-alone` line with codecs, and
+stays out of `<webcpp/hash.hpp>`, which must not include codecs (D3). A secret decode of a text of
+dynamic size through `codecs::tokens::secret` gives codecs' heap secret result
+(`basic_secret_byte_vector`); the in-place secret form, the one a WIF reader wants, is
+`codecs::decode<codecs::secret_bytes<100>>(base58_with_checksum, text)` (pre-flight F2). The page
+shows the in-place form and names `tokens::secret` as the heap one; both are tested.
+
 ### D3. The target and the boundary
 
 `build.jam` gains `alias base58_with_checksum : : : : <library>hash <library>/webcpp/codecs//codecs ;`;
 `meta/include-boundaries.json` gains a boundary: every header of `include/` but
 `base58_with_checksum.hpp` must not include `webcpp/codecs` (why: "only base58_with_checksum.hpp
 depends on codecs, through its own target").
+
+*Changed 2026-12-02, as built (pre-flight F6):* `meta/libraries.json` is unchanged: no library's
+holds a dependency field, so hash's dependency on codecs is recorded where the repositories record
+one, `build.jam`, `AGENTS.md` and the superproject guidelines' dependency lines.
 
 ### D4. Tests and the page
 
@@ -106,6 +122,22 @@ depends on codecs, through its own target").
   the stream - cost if wrong: moving two files into hash when hash gains its own lanes.
 - The page: the cryptocurrencies use case shows a WIF key read into a secret result and an
   address written; the digests chapter names the checksum; the Jamfile page names the target.
+
+*Changed 2026-12-02, as built:*
+
+- `key_io_valid.json` at its pin names its chains `main`, `testnet4`, `signet` and `regtest`
+  (pre-flight F1): `main` takes 0x00, 0x05 and 0x80, and `testnet4`, `signet` and `regtest` take
+  0x6f, 0xc4 and 0xef; the test fails on any other chain name. The counts (22 addresses, 16 WIF
+  keys) are unchanged.
+- 101 bytes is pinned on both paths codecs refuses with `input_too_long`, each with no call of the
+  checksum: a text past the bound's characters (144 `2`s) and a text that converts to 101 bytes of
+  payload (105 `1`s); and the encode of 101 bytes (pre-flight F4).
+- Each WIF key also decodes through the in-place secret form (D2), its type and bytes asserted, and
+  the secret decode of a mismatching text wipes codecs' scratch, which secure's wipe record pins.
+- On wasip2, crypto's dudect measures the secret decode and prints it unjudged: under wasmtime it
+  shows a timing difference located in codecs' secret base58 conversion, not in `compute` (the
+  checksum alone is below the threshold); a codecs follow-up is recorded (crypto's design,
+  "Risks").
 
 ## Risks / Trade-offs
 
