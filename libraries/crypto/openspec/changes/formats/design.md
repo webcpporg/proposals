@@ -260,6 +260,37 @@ These came after the decisions above; where they differ, they win. Each is recor
     v2 ("Deferred: PKCS#8 v2") must be implementation, documentation and tests only, with no
     interface change.
 
+## Owner decisions during implementation (2026-12-01, binding)
+
+24. **P-256's compressed point on BearSSL is decompressed on BearSSL's own internal integers**
+    ("Prefiro a interna do BearSSL"), not on a square root of crypto's: crypto's fixed-limb square
+    root, written first, was removed.
+25. **The shape of 24, which it amends ("Pode mandar sim")**: the decompression is C++ in
+    `backends/bearssl.hpp`, the body of `p_curve_engine<families::p256, backends::bearssl>::decompress`
+    and its helpers, calling BearSSL's internal i31 functions (`br_i31_*`) through prototypes copied
+    from BearSSL's `src/inner.h` into `detail/bearssl_i31.hpp`, a header C and C++ both compile;
+    `inner.h` reaches no C++ header. The C test `bearssl_i31_prototypes` compiles `inner.h` and then
+    that header, so that a prototype that differs from BearSSL's is a conflicting declaration. The C
+    file of decision 24's first shape (`src/p256_decompress_bearssl.c`), its `third_party/Jamfile`
+    and MemorySanitizer wiring were removed, and the without-b2 and canary texts name
+    `src/canary_bearssl.c` alone again. D5, R16 and "Risks" say this shape.
+26. **Never modify third-party code (2026-12-02, the golden rule).** A defect found in a
+    dependency is reported to the owner, who reports it upstream; webcpp does not carry fixes of
+    its own. The c-suites lane found a P-521 nonce bias in the fork commit `32381d6` (its
+    `bits2int` fix shifted by the order's bit length before the right shift; fixed on the fork by
+    `webcpporg/bearssl#1`, `27611cc`), which is why the rule is now written down.
+27. **BearSSL is pinned at the fork's upstream-submission commit `ae63032`** (branch
+    `upstream/ecdsa-bits2int-constant-time`: upstream `7bea48e` plus exactly one commit, the
+    `bits2int` constant-time fix, `src` equal to `27611cc`'s), until upstream applies the patch;
+    then the pin returns to upstream. Neither pristine `7bea48e` (the constant-time lane would go
+    red on upstream's ECDSA leak) nor the fork's `webcpp` branch. `crypto.json` names one source,
+    that branch and commit; the guidelines' chapter 5 rule 1 loses the "minimal fix on a webcpp
+    branch" exception.
+28. **The owner submitted the patch upstream on 2026-12-02**, by email, with a minimal reproducer
+    and the MSan and Valgrind evidence (the leak is wider than one in 256: i15 on P-256 and i31 on
+    P-521 leak the nonce's top bit on every second nonce). No pull request, no further contact
+    from the stream.
+
 The standing rules of every library apply (the owner's, recorded in the workspace and in the
 guidelines): a library builds without exceptions and may throw where they are available (no
 blanket no-throw rule); public names are spelled out, an algorithm's proper name staying as it is;
@@ -326,6 +357,15 @@ its value codecs in a header of its own; no existing call, signature or check ch
 a stand-in text format to a copy of the list and checks that the check, codecs' results and the
 verbs take it with no change, so that the room stays real (R17).
 
+*Changed 2026-12-02, as built:* the format list and the check are proven first on a toy value type
+of the tests' own (`test/support/formats_toy.hpp`: a key of 8 bytes, a key pair of 8 secret bytes,
+a signature of 4 bytes, a point whose `raw(xonly)` encodes only), before any curve registers; its
+key pair's `pkcs8` also decodes a longer "version 2", so that `detail::bounds_may_differ_v`, false
+for every pair of crypto's, shows the shape of the deferred PKCS#8 v2. The stand-in text format of
+R17 is `stand_in_text_t` there, added to a copy of the list (`formats_stand_in_test`). The tests'
+other support is crypto's own: a wipe record (`test/support/wipe_record.hpp`, on hash's model), a
+lent default memory resource, the asynchronous stand-in backend, shared format checks.
+
 ### D2. The verbs, the members, and where each part lives
 
 | | Encode | Decode |
@@ -342,6 +382,20 @@ return `codecs::encode` and `codecs::decode<T>` of the same arguments (R18); a p
 codecs' verbs directly with the same formats and gets the same bytes and codecs' generic
 diagnostic. The members call crypto's verbs.
 
+*Changed 2026-12-02, as built:* (1) a member's `noexcept` is conditional as the verb's is, through
+`detail::encode_is_noexcept` and `detail::decode_is_noexcept`, declared in the codecs-free
+`detail/format_members.hpp` and defined in `formats.hpp`: true for every pair of crypto's into its
+default result or a span, false for a foreign allocating format or token and for a secp256k1 key
+pair's decodes (D4). `crypto::decode` is `noexcept` as codecs' verb is on the forwarded path, and
+as the inner value codec is on the PEM path (pre-flight F31). (2) The signatures' members are
+declared once on `detail::basic_signature` (`detail/signature.hpp`) and defined once in
+`formats.hpp`, not per curve; D2 and R14's "each class" is met by the one template. (3) For a PEM
+of crypto's pair, `crypto::encode` and `crypto::decode` run the armor with the inner format's fixed
+label, `detail::pem_label_v<Inner>`, whatever outer armor a hand-built `formats::pem_t` holds
+(decision 1: the label can never be wrong); `codecs::encode` with such a hand-built format keeps
+its own armor. (4) The "builds without X" tests are `crypto_openssl_alone_test` and
+`secp256k1_keccak_alone_test`, which include their curve's `formats.hpp`.
+
 Where each part lives (R14): `formats.hpp` includes `<webcpp/codecs.hpp>` and
 `<webcpp/codecs/armor.hpp>`, holds the tags, the list, the check, the verbs and
 `max_encoded_size`, and includes no curve and no backend. Each curve's `curves/<curve>/formats.hpp`
@@ -356,7 +410,9 @@ secure alone, which crypto already names; R32).
 
 `input` is `std::span<std::uint8_t const>` for a binary format (`raw`, `spki`, `pkcs8`, `der`)
 and `std::string_view` for a text format (`pem(F)`), as each value codec's `output_kind` says;
-each decode takes exactly its kind, so that PEM text is never read as DER (R4).
+each decode takes exactly its kind, so that PEM text is never read as DER (R4). *As built:* a
+PEM decode takes every text codecs takes, a type that converts to `std::string_view` or a
+contiguous sized range of `char` (`std::span<char const>`, `std::vector<char>`), in place.
 
 The results are codecs' (R19): a value codec that states `max_encoded_size` gives `bytes<N>`
 (a binary format) or, through `over`, `text<N>` (PEM); a value codec with `secret = true` (the
@@ -369,7 +425,12 @@ its decode bound, the longest input its `decode` accepts (owner decision 23, R37
 that decodes states both, an encode-only one (`raw(xonly)` of a `secp256k1::public_key`) the
 first alone. The span form takes `std::span<std::uint8_t>` for a
 binary format and `std::span<char>` for PEM, refuses one shorter than the exact encoding with
-codecs' `output_too_small` and writes nothing on any error (R34).
+codecs' `output_too_small` and writes nothing on any error (R34). *As built:* codecs' buffer
+form checks the exact size before it calls a value codec, so `crypto::encode` into a short span
+reports `output_too_small` before a moved-from key pair's `invalid_state`; a value codec called
+directly reports its value's fault first (`invalid_state`, `der`'s `invalid_signature`), then
+`output_too_small`, as codecs' `encode_fault` rule orders value faults before size. Nothing is
+written either way.
 
 Backends: a `T` that names its backend (`p256::basic_public_key<B>`, `basic_keypair<B>`) decodes
 on it; a `T` that has none (`ed25519::public_key`, `x25519::public_key`, `secp256k1::public_key`,
@@ -391,7 +452,10 @@ signature"), `der` on a recoverable signature ("a recoverable signature has no D
 curves::secp256k1::xonly_public_key"), a private format on a backend whose keys live in WebCrypto
 (D7), a type whose curve's `formats.hpp` is not included ("include
 <webcpp/crypto/curves/<curve>/formats.hpp>"), and `pem(der)` (D1). For a value type that is not
-crypto's, the verbs leave the check to codecs. The concepts are codecs' own,
+crypto's, the verbs leave the check to codecs. *As built (pre-flight F14):* a reason is
+`detail::refusal_reason_v<Format, T>` for both directions and `detail::decode_refusal_reason_v<Format, T>`
+for decoding alone, consulted by `crypto::decode` first, so that `raw(xonly)` of a
+`secp256k1::public_key` encodes and refuses to decode. The concepts are codecs' own,
 `codecs::encodable<T, Format>` and `codecs::decodable<T, Format>` (R22). A test of message
 compilation (`webcpp.compile-diagnostic`) pins each message.
 
@@ -430,15 +494,48 @@ names the one form encoded; a decode with the default form accepts the point for
 P-256's now). `raw` and `raw(xonly)` of an `xonly_public_key` decode 32 bytes as BIP340's lift of
 x, the key of even y (D12).
 
+*Changed 2026-12-02, as built:*
+
+- A secp256k1 key pair's `raw`, `pkcs8` and `pem(pkcs8)` decodes are `noexcept(false)`: the key
+  pair's signing context is one allocation from `std::pmr::get_default_resource()`, as
+  `basic_keypair::from_secret` without a resource makes it, and that allocation may throw (the
+  owner's exception rule; the old `decode_pkcs8` was not `noexcept` either). The arena capability of
+  the removed `decode_pkcs8(..., resource)` is kept as its migration: the member
+  `secp256k1::basic_keypair::decode(format, input, std::pmr::memory_resource*)` (`raw`, `pkcs8`,
+  `pem(pkcs8)`; bytes only for `raw` and `pkcs8`), one detail implementation shared with the value
+  codec (R2), whose default-resource form the value codec is. Every other pair is `noexcept`.
+- A key's `raw` decode is its `from_bytes` (R2), so its errors are `from_bytes`' (`invalid_public_key`
+  for every size or prefix it refuses, on P-256 and secp256k1), while `spki` refuses any layout it
+  does not write, a bad point inside included, with `invalid_encoding` (pre-flight F25).
+- R37's bound check, `detail::check_bounds<Format, T>()`, is asserted beside each curve's
+  `formats_of` for every non-PEM pair that decodes; a PEM pair's bound is its inner format's, which
+  the PEM decode reads (pre-flight F13).
+- The oracles found: Wycheproof's `ecdh_secp256r1_ecpoint_test.json` holds eight compressed points,
+  tcId 2 the compressed form of tcId 1's point (it decodes to that point and agrees on the case's
+  shared x) and seven that are no point (`invalid_public_key`); OpenSSL's `EC_POINT_oct2point`
+  decodes the same points to the same results (pre-flight F23, corrected in Task 8). X25519's
+  `x25519_asn_test.json` `acceptable` cases decode and agree, or give the error the agreement tests
+  expect where the shared secret is zero (F24). P-256's `from_bytes` takes the compressed point
+  (F25).
+
 ### D5. The point forms (owner decision 11)
 
 The default form of every EC format is the uncompressed point: `raw` of a P-256 key is
 WebCrypto's `raw` (65 bytes), `spki` writes what OpenSSL's `i2d_PUBKEY`, node and WebCrypto write.
 `formats::compressed` is offered on every EC curve and every backend: encoding writes the parity
-byte and x, which needs no backend; decoding a compressed P-256 point on BearSSL, which has no
-point decompression, computes y with a fixed-width square root modulo p
-(p = 3 mod 4, y = (x^3 - 3x + b)^((p + 1) / 4)) on public data in crypto, then checks the point as
-`from_bytes` does (R16); OpenSSL decompresses itself. `formats::xonly` is secp256k1's `raw` only.
+byte and x, which needs no backend; decoding a compressed P-256 point on BearSSL, which decodes
+uncompressed points alone, computes y = (x^3 - 3x + b)^((p + 1) / 4) mod p (p = 3 mod 4) on
+BearSSL's internal i31 integers, checked by squaring it and negated when its parity is not the
+prefix's, on public data, then checks the point as `from_bytes` does (R16; owner decisions 24 and
+25: C++ in `backends/bearssl.hpp`, the `br_i31_*` prototypes in `detail/bearssl_i31.hpp`, pinned
+by the C test `bearssl_i31_prototypes`). libsecp256k1 decompresses secp256k1's points itself.
+*As built:* P-256 has one backend, BearSSL; crypto has no OpenSSL P-256 engine, so "every backend"
+of P-256 is BearSSL, and OpenSSL is the tests' oracle (`p256_openssl_oracle_test`), not a backend.
+The fallback engine's `decompress` returns false, so a future asynchronous P-256 backend refuses a
+compressed point with `invalid_public_key` until it supplies one. No size constant is added for
+the compressed point (`compressed_public_key_size` was written and removed): its size is
+`formats::max_encoded_size<formats::raw_t<formats::compressed_t>, p256::public_key>`, or the size
+of `compressed()`'s array. `formats::xonly` is secp256k1's `raw` only.
 The public key's accessors `bytes()`, `uncompressed()`, `compressed()` and `xonly()` stay: they
 are the value's own bytes, which `raw` calls, not a second format API; P-256's
 `basic_public_key` gains `compressed()` on every backend; secp256k1's `xonly()` returns the typed
@@ -451,7 +548,9 @@ libsecp256k1), which the type gives, and Ed25519's, BIP340's and the recoverable
 `der` by type. `encode(formats::der, signature)` writes strict DER (8 to 72 bytes); its exact size
 is computed from r and s before any write (codecs' contract, R34).
 `decode<p256::ecdsa_signature>(formats::der, bytes)` reads strict DER only, the same code as
-today's `to_der` and `from_der` behind the new names.
+today's `to_der` and `from_der` behind the new names. *As built:* P-256's DER is BearSSL's (its one
+backend), checked against OpenSSL as an oracle; the value codec reports `invalid_signature` for r
+or s out of range before `output_too_small`.
 
 ### D7. WebCrypto and non-extractable keys
 
@@ -482,6 +581,16 @@ generated files (rerun, never edited). secp256k1's private member template
 `public_key::encoded<N>` is renamed `serialized<N>`, so that it never shadows a format's name
 inside the class.
 
+*Changed 2026-12-02, as built:* `decode_pkcs8(..., resource)` of secp256k1 moves to
+`keypair::decode(format, input, resource)` (D4); the migration table and the changelog name every
+removed name with its replacement. crypto's MSVC `user_globals_test` (pre-flight F16, replaced)
+covers the crypto headers that include no codecs header: it includes crypto's public headers by
+name, leaving out `formats.hpp` and every `curves/<curve>/formats.hpp` (codecs' locals would hide
+its globals under C4459, and the owner rejected a two-word naming rule for new code), and
+`generate.py --check` pins that list to `crypto.hpp`'s minus the formats headers. Every message
+test has its MSVC twin under `test/msvc`, or its Jamfile states why MSVC cannot build it, which
+`generate.py --check` checks too.
+
 ### D9. Verification policies (owner decision 17)
 
 Every form of verification takes the policy as its second argument, after the scheme:
@@ -505,6 +614,13 @@ names the list. A call with the old arity (no policy) reaches a catch-all whose 
 "verify takes a verification policy after the scheme" and names the policies of the scheme. Every
 verification holds `secure::timing_guard` first, as today; `low_s_only`'s check on P-256 reads the
 public signature with no backend call.
+
+*Changed 2026-12-02, as built:* Ed25519ph's streaming `prehashed_signer::verify` takes the policy
+first too, `verify(verification_policies::canonical, signature, key)`, the old arity a catch-all
+naming `canonical`. Where a verifier takes the concrete `canonical_t` (D12's x-only key, member and
+free), constrained catch-alls beside it take any other policy and run the same check, so that a
+wrong policy is the row's named message, not "no matching function". The asynchronous P-256 verify
+checks `low_s_only` before its engine, as the synchronous one does.
 
 ### D10. Low S as members of the ECDSA signatures (owner decision 17)
 
@@ -551,6 +667,11 @@ and wipes every buffer of its own with `secure::erase_secret`, codecs wiping its
 composes the armor with the inner value codec; `crypto::decode` of a PEM format runs its two steps
 in place (R24). The public ones compare equal across forms: `crypto::encode`,
 `codecs::encode`, the member and the span form give the same bytes.
+
+*Changed 2026-12-02, as built:* every function of a specialization is `noexcept` but a secp256k1
+key pair's `decode` (D4). Since `secret` is optional in codecs' contract and the public value
+codecs leave it out, crypto reads it through its own `detail::value_codec_secret_v<Format, Value>`,
+true only when the member exists and is true (pre-flight F12).
 
 ### D12. The typed x-only key (owner decision 18)
 
@@ -658,7 +779,10 @@ moved to "Deferred: JWK" with decision 14. R18 onwards follow the decisions of 2
   brings them.
 - **R16: P-256's compressed point is decoded by crypto on BearSSL**, a square root on public data
   (D5), its result checked by `from_bytes`; Wycheproof's and OpenSSL's compressed points are its
-  oracle.
+  oracle. *Changed 2026-12-01 (owner decisions 24 and 25):* the square root runs on BearSSL's
+  internal i31 integers, C++ in `backends/bearssl.hpp` over the prototypes of
+  `detail/bearssl_i31.hpp`, which the C test `bearssl_i31_prototypes` checks against `inner.h`;
+  crypto's own fixed-limb arithmetic is not built.
 - **R17: the list leaves room for JWK** (D1), proven by a test with a stand-in text format.
 - **R18. Ruling: `crypto::encode` and `crypto::decode` are crypto's function templates that check
   crypto's list and forward to codecs' verbs, tokens and buffer form unchanged** - why: owner
@@ -707,7 +831,10 @@ moved to "Deferred: JWK" with decision 14. R18 onwards follow the decisions of 2
   `codecs::decode` - cost if wrong: about 20 lines in crypto; if codecs later decodes `over` in
   place under the inner value codec's decode bound (open question Q1 of the plan), the path
   becomes a forward. A program that calls `codecs::decode` with a PEM format and a dynamic text gets the same
-  result and a heap intermediate from `over`'s allocator, which the guide says.
+  result and a heap intermediate from `over`'s allocator, which the guide says. *As built:* the
+  in-place path takes every text codecs takes (D2), a crypto PEM pair never forwards to codecs, the
+  DER buffer is wiped on every path, an exception's included, and the label is the inner format's
+  whatever the given armor holds (D2).
 - **R25. Ruling: the format tags keep their explicit default constructors and gain
   `static constexpr std::string_view name`; `raw_t<Form>` and `spki_t<Form>` are named `"raw"`
   and `"spki"` whatever the form** - why: `codecs::format` asks for copyable and a name, and the
@@ -754,7 +881,12 @@ moved to "Deferred: JWK" with decision 14. R18 onwards follow the decisions of 2
   `-fsanitize=fuzzer,address,undefined`, 60 seconds a target, a fixed seed, driven by
   `fuzz.mjs`; every target also built as a replay program on every lane over its corpus) - why: the
   spec asks a fuzz target per decoder from its first commit, and codecs' lane is the one webcpp has
-  - cost if wrong: none; the replay keeps the assertions on every lane.
+  - cost if wrong: none; the replay keeps the assertions on every lane. *As built (pre-flight F19,
+  F20):* `test/fuzz/Jamfile` declares `webcpp.lane fuzz : <every target> : native ;`, each curve
+  task appending its targets; `tools/ci/matrix.py` installs `llvm-18` and `libclang-rt-18-dev` for
+  crypto's own fuzz lane; each target defines `LLVMFuzzerTestOneInput`, which the replay's
+  `support/fuzz_replay_main.cpp` calls, as codecs' do; the corpora are plain inputs; hash's
+  Base58Check target decodes into a fixed buffer, never the heap.
 - **R34. Ruling: the span form refuses an output shorter than the exact encoding with codecs'
   `output_too_small`, not one shorter than `max_encoded_size` with `invalid_input_size`** - why:
   codecs' buffer form checks the exact size, and two rules for one form would differ by format -
@@ -850,7 +982,10 @@ auto const appended = crypto::encode(formats::pem(formats::spki), public_key, co
 | `verify` with a policy, `low_s()`, `is_low_s()` | none | 64 bytes |
 | `xonly_public_key` operations | none | libsecp256k1's structures, static context |
 
-secp256k1's decoders keep their existing behaviour (libsecp256k1's static context, no allocation).
+secp256k1's decoders keep their existing behaviour (libsecp256k1's static context, no allocation),
+but for a key pair's (*changed 2026-12-02, as built*, D4): its signing context is one allocation
+from `std::pmr::get_default_resource()`, or from the resource given to
+`keypair::decode(format, input, resource)`, as `from_secret` makes it.
 Every public function that calls a backend keeps `secure::timing_guard` first and joins its
 backend's coverage test, as the data-independent-timing change requires.
 
@@ -953,7 +1088,21 @@ on branch `crypto/formats`):
 - **secp256k1's SPKI default changes** (R1); a program that stored compressed SPKIs still decodes
   them.
 - **P-256's square root on BearSSL** (R16) is new arithmetic, on public data only, checked by the
-  point validation that follows it.
+  point validation that follows it. *Changed 2026-12-01 (owner decisions 24 and 25):* it is
+  BearSSL's own i31 arithmetic reached through hand-declared prototypes of an internal header; a
+  BearSSL pin that changes one of them fails the C test `bearssl_i31_prototypes` (a conflicting
+  declaration) before anything links.
+- **BearSSL's ECDSA `bits2int` leaks the nonce's length (the Minerva class)** in upstream
+  `7bea48e`, on every curve's i15 and i31 code. *Decisions 26 to 28 (2026-12-02):* the pin is at
+  `ae63032`, upstream plus the one submitted patch (`src` identical to the earlier fork fix
+  `27611cc`, whose P-521 bias in `32381d6` the c-suites lane found); the owner submitted it
+  upstream by email; the pin moves back to upstream once it is applied. Until then the
+  constant-time lane runs green on the patched code, and a pin on upstream alone would turn it red.
+- **The secret base58 decode on wasip2** (hash's Base58Check, measured by crypto's dudect) shows a
+  timing difference under wasmtime (|t| 15 to 19 against an A/A of about 2; natively under DIT 1 to
+  3), located in codecs' secret base58 conversion, not the checksum. It is printed and not judged on
+  wasip2, as X25519's agreement is; a codecs follow-up (a division-free constant-time conversion,
+  after measuring the mechanism) is recorded.
 - **A mandatory policy breaks every verification call** (owner decision 17): every caller in
   libs/crypto moves in the task that adds it; webcpp::trystero moves in its phase 3; nothing else
   in the superproject calls `verify` today.
@@ -976,6 +1125,6 @@ head; merged by the stream under the owner's standing instruction; one CI run at
 
 ## Open Questions
 
-None that blocks the change: the owner's decisions 1 to 23 settle it. The plan
+None that blocks the change: the owner's decisions 1 to 25 settle it. The plan
 (`reference/plan.md`) lists one question for the owner that changes codecs rather than crypto
 (its Q1, R24's cost line), with a recommendation; the plan does not depend on its answer.
