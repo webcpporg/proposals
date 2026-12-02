@@ -1,12 +1,11 @@
 # webcpp::crypto formats (and hash's base58-with-checksum): where the implementation stands
 
-2026-12-02: built, verified locally, merging. hash's Tasks H1 and H2
+2026-12-02: built, verified on the final heads, merging. hash's Tasks H1 and H2
 (`libraries/hash/openspec/changes/base58-with-checksum/reference/plan.md`) and crypto's Tasks 1 to
 13 (`plan.md`) are done on the branches below, each reviewed clean; Task 14's final whole-branch
-review (three reviewers) and its fix wave are done, and the residual fix its re-review asked for
-(a shorter MSVC twin directory, two test minors, a guidelines nit) is the last change before the
-final lanes. The lanes on the final heads, the pull requests (hash, crypto, the superproject, this
-repository) and the one CI at the end follow. `tasks.md` ticks every item built; 3.3 (the final
+review (three reviewers), its fix wave, the residual fix and the BearSSL pin decisions of
+2026-12-02 are done, and every final lane is green. The pull requests (hash, crypto, the
+superproject, this repository) and the one CI at the end follow. `tasks.md` ticks every item built; 3.3 (the final
 lanes, the merges and the CI) and 3.4 (trystero told, in the HANDBACK) stay open until then.
 hash's change keeps a short status pointing here.
 
@@ -14,50 +13,71 @@ hash's change keeps a short status pointing here.
 
 | Repository | Branch | Head | Base |
 | --- | --- | --- | --- |
-| webcpporg/crypto (`libs/crypto`) | `crypto/formats` | `f5a27df` (the final review's fix wave; the residual fix follows) | `7b2c776`, its `main` |
-| webcpporg/hash (`libs/hash`) | `hash/base58-with-checksum` | `f9188f2` | `d4d0119`, its `main` |
-| webcpporg/webcpp | `crypto/formats` | `fbc8940` (the gitlinks at `f5a27df` and `f9188f2`) | `ef5f0b7` (`origin/main` after codecs' merge) |
+| webcpporg/crypto (`libs/crypto`) | `crypto/formats` | `0915042` | `7b2c776`, its `main` |
+| webcpporg/hash (`libs/hash`) | `hash/base58-with-checksum` | `56e7e65` | `d4d0119`, its `main` |
+| webcpporg/webcpp | `crypto/formats` | `07e970b` (the gitlinks at `0915042` and `56e7e65`) | `ef5f0b7` (`origin/main` after codecs' merge) |
+| webcpporg/bearssl | `upstream/ecdsa-bits2int-constant-time` | `ae63032` (the superproject's pin: upstream `7bea48e` plus the one submitted patch) | `7bea48e`, upstream |
 | webcpporg/proposals | `crypto/formats-plan` | this commit | `e2234a1`'s parent, `origin/main` `eb2b4c7` merged in at `c210f60` |
 | webcpporg/codecs | (read only) | `80d90d0`, its merged `main` | |
 | webcpporg/secure | (read only) | `951401a`, its merged `main` | |
 | webcpporg/config | (read only) | `9fb4210`, the superproject's gitlink | |
 
+The merges (hash, crypto, the superproject, this repository) follow.
+
 ## The verification on the final heads
 
-Filled at the final lanes (the controller): every lane of `plan.md` Task 14 from scratch on the
-final heads (clang, gcc 15, wasip2, wasip3, Emscripten over crypto's and hash's tests, examples and
-fuzz replays; the constant-time and fuzz own lanes; dudect on the Mac; MSVC 14.3 and 14.5 x64 debug
-and 14.5 arm64's timing set; the doc builds, `generate.py --check` and the tools' tests; the report;
-the macOS and Linux lints).
+Every lane of `plan.md` Task 14 ran from scratch. The BearSSL pin moved twice during the final
+lanes (`32381d6` to `27611cc`, then to `ae63032`); the owner ruled that the results on the
+`27611cc` pin (kept in `lanes/pin-27611cc`) stand for `ae63032`, whose `src` tree is identical
+(`git diff 27611cc ae63032 -- src` is empty). The lanes that read the pin or are cheap ran again on
+the final heads.
 
-| Lane or check | Result |
-| --- | --- |
-| filled at the final lanes | |
+| Lane or check | Head | Result |
+| --- | --- | --- |
+| clang, gcc 15, Emscripten, wasip2, wasip3 (crypto and hash tests, examples, fuzz replays) | pin `27611cc` | exit 0 |
+| doc builds | pin `27611cc` | 0 |
+| dudect on the Mac | pin `27611cc` | 0 |
+| the tools' tests | pin `27611cc` | 0 |
+| Linux constant-time lane | pin `27611cc` | 0 (the planted leak found) |
+| fuzz lane | pin `27611cc` | 0 |
+| c-suites (BearSSL's `test_crypto`) | pin `27611cc` | 0 |
+| Linux full lint | pin `27611cc` | clean |
+| constant-time lane | `ae63032` | 0 (P-256 sign \|t\| 1.95) |
+| scoped native tests and the tools' tests | `ae63032` | green |
+| both doc builds | `ae63032` | green |
+| macOS full lint | `ae63032` | clean |
+| MSVC 14.3 x64 and 14.5 x64 (crypto test and example, hash test) | `ae63032` | green, no "failed updating", none skipped |
+| MSVC 14.5 arm64 timing set (and hash timing) | `ae63032` | 7 passed |
 
-## What stays open
+## Open after delivery
 
+- The owner's final CI on `main`.
+- **BearSSL's pin back to upstream** once Thomas Pornin applies the submitted patch (the owner
+  emailed it on 2026-12-02); until then the pin is `ae63032`.
+- **The codecs follow-up for base58's wasip2 dudect finding** (a division-free constant-time
+  conversion, after measuring the mechanism).
 - **Q1 (the plan's, changes codecs):** codecs' `over` holds a decode's intermediate on the heap
   for a text of dynamic size; the recommendation stands (a codecs change letting `over` decode in
   place under the inner value codec's `max_decode_input_size`, after which crypto's in-place PEM
   decode becomes a forward). Open for the owner.
-- **`secp256k1::basic_keypair::decode(format, input, std::pmr::memory_resource*)`**, kept as the
-  migration of `decode_pkcs8(..., resource)`'s arena capability (ruling below); the owner may
-  remove it.
-- Follow-ups recorded for the HANDBACK: codecs' secret base58 conversion on wasip2 (a
-  division-free constant-time conversion, after measuring the mechanism); `rules.py`'s
-  nodiscard-results over dependencies' result aliases (a patch kept, landing with cobalt's and
-  trystero's fixes); an asynchronous Ed25519 engine checking libsodium's canonical rules before it,
-  as P-256's does; the fallback P-256 engine's `decompress` (false until an asynchronous backend
-  supplies one); the formats headers' locals unchecked for C4459 (F16 replaced); msvc-lane's
-  `summarize.sh` counting "failed updating" as a skip; the shared build configuration's Cobalt and
-  em++ warnings; a superproject commit of H1 (`b153f9a`) under a `third_party:` subject.
+- **The nodiscard-results dependency-alias rule patch** (`rules.py`), kept; it lands with cobalt's
+  and trystero's fixes.
+- **msvc-lane's `summarize.sh` counting "failed updating" as a skip** (the coordinator's; the shared
+  tool is not this stream's).
+- **The asynchronous Ed25519 engine's crypto-side canonical check** and **P-256's fallback
+  `decompress`** (false until an asynchronous backend supplies one): part B of the async work.
+- **H1's Cobalt and em++ build warnings** (the shared build configuration).
+- `secp256k1::basic_keypair::decode(format, input, std::pmr::memory_resource*)`, kept as the
+  migration of `decode_pkcs8(..., resource)`'s arena capability; the owner may remove it.
+- The formats headers' locals unchecked for C4459 (F16 replaced); a superproject commit of H1
+  (`b153f9a`) under a `third_party:` subject.
 - webcpp::trystero's phase 3 adapts to the new names (tasks.md 3.4).
 
 ## Rulings during implementation
 
 Every owner decision and every ruling of the stream's ledger, in order, one line each, with what
 it costs if it is wrong. `design.md` (marked "changed 2026-12-02, as built", and the owner
-decisions 24 and 25) and `specs/crypto/spec.md` carry each that changes a decision or a
+decisions 24 to 28) and `specs/crypto/spec.md` carry each that changes a decision or a
 requirement; hash's `design.md` carries its own.
 
 ### The owner's decisions
@@ -145,6 +165,15 @@ text, or a fact of the real files); later rulings amended some, as each line say
 - **B1-1 and B1-7 checked by the generator (written back D8):** `generate.py --check` requires every message test's MSVC twin or a stated reason, and pins `user_globals_test`'s include list to `crypto.hpp`'s minus the formats headers. Cost: none.
 - **The residual fix is the smallest unblocking change:** a twin's directory name may be shorter, declared by its message test's Jamfile, and `check_msvc_twins` bounds every twin's object path; two minors and a nit; MSVC 14.3 and 14.5 rerun over `test/msvc` in the final lanes. Cost: none.
 - **msvc-lane's "failed updating" counted as a skip is the shared tool's defect:** recorded for the coordinator; this stream reads its MSVC logs for it itself. Cost: none.
+- **Residual-fix review finding:** the generated twin of `async_verify_eddsa_prehashed_asynchronous_backend` had a 260-character object path ("failed updating"); handled by the smallest-change ruling above. Cost: none.
+- **The c-suites failure is root-caused before delivery:** BearSSL's `test_crypto` ECDSA KAT failed; `32381d6` (the earlier `bits2int` fix) shifted P-521 nonces wrongly (a fixed bias on bits 520 to 518; crypto signs P-256 only and was unaffected). Cost: delivery waited.
+- **The fix is reported to the owner and lands on the fork first (coordinator):** `webcpporg/bearssl#1` merged as `27611cc`; the pin bumped to it and every lane rerun. Cost: the lanes ran twice.
+- **Coordinator hold (the owner's rule: never modify third-party code):** no pull request opened or pushed until the owner decided; the lanes kept running. Cost: waiting.
+- **Owner decision (2026-12-02): BearSSL back to pristine upstream `7bea48e`**, the guidelines' fix exception removed, the constant-time lane to go red on upstream's leak. Cost: superseded within hours by the next.
+- **Owner decision (2026-12-02, later; supersedes the above):** the fix is prepared as one upstream-submission commit on the fork's `upstream/ecdsa-bits2int-constant-time` (`ae63032`, upstream style, no webcpp reference); the pin points at it; the constant-time lane green; guidelines rule 1 reads "never modify third-party code; a defect is reported to the owner, who submits the fix upstream; the pin may point at our fork's branch carrying exactly that patch until upstream applies it". Cost: the pin moves back later.
+- **Verification of the BearSSL change limited to `git diff 27611cc ae63032 -- src` empty (coordinator, the owner's ruling):** the `27611cc` lanes stand; only formats' never-completed final checks (macOS lint, MSVC, arm64 timing) run on the final heads, plus the constant-time lane at the pin. Cost: none if the diff is empty (it is).
+- **The upstream PR text carries a minimal reproducer and is honest (coordinator):** `bearssl-repro/`, run on `7bea48e` and on the patch (MSan 22 to 0, memcheck 6 to 0, four public-by-design branches stated on both); the leak is secret-dependent control flow the tools show, dudect does not measure it, no timing attack mounted, Minerva the attack class. Cost: none.
+- **The owner submitted the patch upstream (2026-12-02, by email):** HANDBACK says so; the pin returns to upstream once applied. Cost: the fork's branch stays pinned meanwhile.
 
 ## What the implementation started from
 

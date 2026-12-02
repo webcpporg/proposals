@@ -274,6 +274,22 @@ These came after the decisions above; where they differ, they win. Each is recor
     file of decision 24's first shape (`src/p256_decompress_bearssl.c`), its `third_party/Jamfile`
     and MemorySanitizer wiring were removed, and the without-b2 and canary texts name
     `src/canary_bearssl.c` alone again. D5, R16 and "Risks" say this shape.
+26. **Never modify third-party code (2026-12-02, the golden rule).** A defect found in a
+    dependency is reported to the owner, who reports it upstream; webcpp does not carry fixes of
+    its own. The c-suites lane found a P-521 nonce bias in the fork commit `32381d6` (its
+    `bits2int` fix shifted by the order's bit length before the right shift; fixed on the fork by
+    `webcpporg/bearssl#1`, `27611cc`), which is why the rule is now written down.
+27. **BearSSL is pinned at the fork's upstream-submission commit `ae63032`** (branch
+    `upstream/ecdsa-bits2int-constant-time`: upstream `7bea48e` plus exactly one commit, the
+    `bits2int` constant-time fix, `src` equal to `27611cc`'s), until upstream applies the patch;
+    then the pin returns to upstream. Neither pristine `7bea48e` (the constant-time lane would go
+    red on upstream's ECDSA leak) nor the fork's `webcpp` branch. `crypto.json` names one source,
+    that branch and commit; the guidelines' chapter 5 rule 1 loses the "minimal fix on a webcpp
+    branch" exception.
+28. **The owner submitted the patch upstream on 2026-12-02**, by email, with a minimal reproducer
+    and the MSan and Valgrind evidence (the leak is wider than one in 256: i15 on P-256 and i31 on
+    P-521 leak the nonce's top bit on every second nonce). No pull request, no further contact
+    from the stream.
 
 The standing rules of every library apply (the owner's, recorded in the workspace and in the
 guidelines): a library builds without exceptions and may throw where they are available (no
@@ -1076,6 +1092,12 @@ on branch `crypto/formats`):
   BearSSL's own i31 arithmetic reached through hand-declared prototypes of an internal header; a
   BearSSL pin that changes one of them fails the C test `bearssl_i31_prototypes` (a conflicting
   declaration) before anything links.
+- **BearSSL's ECDSA `bits2int` leaks the nonce's length (the Minerva class)** in upstream
+  `7bea48e`, on every curve's i15 and i31 code. *Decisions 26 to 28 (2026-12-02):* the pin is at
+  `ae63032`, upstream plus the one submitted patch (`src` identical to the earlier fork fix
+  `27611cc`, whose P-521 bias in `32381d6` the c-suites lane found); the owner submitted it
+  upstream by email; the pin moves back to upstream once it is applied. Until then the
+  constant-time lane runs green on the patched code, and a pin on upstream alone would turn it red.
 - **The secret base58 decode on wasip2** (hash's Base58Check, measured by crypto's dudect) shows a
   timing difference under wasmtime (|t| 15 to 19 against an A/A of about 2; natively under DIT 1 to
   3), located in codecs' secret base58 conversion, not the checksum. It is printed and not judged on
