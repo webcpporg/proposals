@@ -1,13 +1,13 @@
 # webcpp::codecs one-verb (and crypto's one-verb): where the implementation stands
 
-2026-12-03: built, verified task by task, the final lanes running. codecs' Tasks 1 to 6, crypto's
+2026-12-03: built, verified on the final heads, merged. codecs' Tasks 1 to 6, crypto's
 Tasks C1 to C4 (`libraries/crypto/openspec/changes/one-verb/reference/plan.md`) and codecs'
 Task 7 (the superproject) are done on the branches below, each reviewed clean; Task 8's final
 whole-branch review (two reviewers), its fix wave and the residual fix are done, and `origin/main`
-(the main-ci-fix stream's codecs#2 and crypto#21) is merged into both libraries' branches. The
-final lanes on the heads below are running; the pull requests (codecs, crypto, the superproject,
-this repository), their merges and the one CI at the end follow. `tasks.md` ticks every item
-built; 5.3 (the final lanes, the pull requests, the merges and the CI) stays open until then.
+(the main-ci-fix stream's codecs#2 and crypto#21) is merged into both libraries' branches. Every
+final lane on the heads below is green; webcpp#63 merged first, then this stream's pull requests
+(codecs, crypto, the superproject); this repository's follows. `tasks.md` ticks every item built;
+5.3 keeps open only the owner's one CI at the end on the superproject's `main`.
 crypto's change keeps a short status pointing here.
 
 ## The heads
@@ -16,10 +16,10 @@ crypto's change keeps a short status pointing here.
 | --- | --- | --- | --- |
 | webcpporg/codecs (`libs/codecs`) | `codecs/one-verb` | `4272f29` (the residual fix `886df9a` with `origin/main` merged: main-ci-fix, codecs#2, `570d539`) | `80d90d0`, its `main` |
 | webcpporg/crypto (`libs/crypto`) | `crypto/one-verb` | `6f26621` (the residual fix `66bde7e` with `origin/main` merged: main-ci-fix, crypto#21, `7123aee`) | `6052c7c`, its `main` (crypto#20) |
-| webcpporg/webcpp | `one-verb` | `2e8e301` (the gitlinks at `4272f29` and `6f26621`) | `b248bdc`, its `main` (crypto's formats merged, webcpp#62) |
+| webcpporg/webcpp | `one-verb` | `b54a52d` (the final lanes ran on `2e8e301`, the gitlinks at `4272f29` and `6f26621`; then the gitlinks at the merges, trees equal, and `origin/main` `7d372c4`, webcpp#63, merged in) | `b248bdc`, its `main` (crypto's formats merged, webcpp#62) |
 | webcpporg/proposals | `codecs/one-verb` | this commit | `6e4e94d` (the plan's commits on `b9f0233`, `origin/main`) |
-| webcpporg/hash (`libs/hash`) | (read only) | `33b8f9e`, its `main` | |
-| webcpporg/secure (`libs/secure`) | (read only) | `951401a`, its `main` | |
+| webcpporg/hash (`libs/hash`) | (read only) | `33b8f9e`; `dc0068a` after webcpp#63 | |
+| webcpporg/secure (`libs/secure`) | (read only) | `951401a`; `44b1557` after webcpp#63 | |
 | webcpporg/config (`libs/config`) | (read only) | `9fb4210`, the superproject's gitlink | |
 
 **The coordinator's note (binding):** webcpp's `main` CI run 46916884991 (attempt 2 at `b248bdc`,
@@ -38,11 +38,15 @@ start is cancelled but the final one):
 
 | Repository | Pull request | Merge commit |
 | --- | --- | --- |
-| webcpporg/webcpp (main-ci-fix, first) | #63 | |
-| webcpporg/codecs | | |
-| webcpporg/crypto | | |
-| webcpporg/webcpp (both gitlinks) | | |
+| webcpporg/webcpp (main-ci-fix, first; the owner's stream) | #63 | `7d372c4` |
+| webcpporg/codecs | #3 | `8535c31` (head `4272f29`) |
+| webcpporg/crypto | #23 | `b19a26e` (head `6f26621`) |
+| webcpporg/webcpp (both gitlinks) | #64 | `fb1e021` (head `b54a52d`) |
 | webcpporg/proposals | this branch's pull request | |
+
+Cancelled (this stream's pushes and merges): codecs 47097694604, 47097770887; crypto 47097882641,
+47097938093; webcpp 47117138473, 47117138323, 47117240048, 47117240029. Never touched: the
+coordinator's 46916884991 and main's runs of `7d372c4` (47116123227, 47116123365).
 
 ## The verification
 
@@ -75,29 +79,29 @@ lint would pass"). The logs are in the stream's SDD record.
 On superproject `2e8e301` (codecs `4272f29`, crypto `6f26621`), every lane from scratch (`-a`, one
 build directory each) over `libs/codecs/test libs/codecs/example libs/codecs/test/fuzz
 libs/crypto/test libs/crypto/example libs/crypto/test/fuzz`, every test with its
-`_no_exceptions` twin. Filled by the controller when each ends.
+`_no_exceptions` twin. 
 
 | Lane or check | Result |
 | --- | --- |
-| clang (native, debug) | running |
-| gcc 15 | running |
-| Emscripten | running |
-| wasip2 | running |
-| wasip3 | running |
-| dudect on the Mac (release: codecs' `dudect_formats`, crypto's `dudect_bearssl`, `dudect_sodium`, `dudect_secp256k1`, `dudect_planted`, `dudect_harness`) | running |
-| doc builds (`B2 doc`) | running |
-| crypto's `generate.py --check` and `generate_test.py`; the tools' tests | running |
-| macOS full lint | running |
-| codecs' Linux constant-time lane | running |
-| codecs' Linux fuzz lane | running |
-| crypto's Linux constant-time lane | running |
-| crypto's Linux fuzz lane | running |
-| Linux full lint | running |
-| MSVC 14.3 x64 debug (codecs and crypto tests and examples) | running |
-| MSVC 14.5 x64 debug (the same) | running |
-| MSVC 14.5 arm64 debug, crypto's timing set (six targets) | running |
-| The report (`tools/report/report.py` over the lanes' XML) | running |
-| After webcpp#63 merges: `origin/main` merged into `one-verb`, the lanes it touches (scoped) | pending |
+| clang (native, debug) | 870 passed, 0 failed, 0 skipped, 0 warnings |
+| gcc 15 | 686 passed, 0 failed, 0 warnings |
+| Emscripten | 603 passed, 0 failed, 0 warnings |
+| wasip2 | 813 passed, 0 failed, 0 warnings |
+| wasip3 | 795 passed, 0 failed, 0 warnings |
+| dudect on the Mac (release: codecs' `dudect_formats`, crypto's `dudect_bearssl`, `dudect_sodium`, `dudect_secp256k1`, `dudect_planted`, `dudect_harness`) | 6 passed |
+| doc builds (`B2 doc`) | exit 0, 0 warnings |
+| crypto's `generate.py --check` and `generate_test.py`; the tools' tests | exit 0 each (generate --check, generate_test, crypto_jamfiles, crypto_jamfiles_format, codecs_jamfiles, codecs_dudect_judge, crypto_dudect_judge, crypto_collect, third_party, doc, matrix) |
+| macOS full lint | clean |
+| codecs' Linux constant-time lane | status 0, judge 0, planted leaks found |
+| codecs' Linux fuzz lane | status 0, 14 targets, no finding |
+| crypto's Linux constant-time lane | status 0, judge 0, planted leaks found |
+| crypto's Linux fuzz lane | status 0, no finding |
+| Linux full lint | CLEAN |
+| MSVC 14.3 x64 debug (codecs and crypto tests and examples) | 429 passed, new failures 0, "failed updating" 0; the 194 test/msvc twins in 8 batches: 0 failed (all up to date from the task and fix-wave runs on the same sources) |
+| MSVC 14.5 x64 debug (the same) | 429 passed, new failures 0, "failed updating" 0; the twins as on 14.3 |
+| MSVC 14.5 arm64 debug, crypto's timing set (six targets) | 3 rerun and passed, 3 up to date, 0 failures, "failed updating" 0 |
+| The report (`tools/report/report.py` over the lanes' XML) | every test and example built in 5 lanes passed |
+| After webcpp#63 merges: `origin/main` merged into `one-verb`, the lanes it touches (scoped) | merged at `b54a52d` (hash and secure test support only); native clang over codecs and crypto test: 239 rebuilt and passed, 0 failed; `report_test`, `matrix_test` exit 0 |
 
 OpenSpec 1.10.0 (`openspec validate --all --strict --no-interactive`, from the local cache) on
 this commit: `libraries/codecs` 2 passed, `libraries/crypto` 10 passed; `tools/proposals.py check`
@@ -105,8 +109,7 @@ this commit: `libraries/codecs` 2 passed, `libraries/crypto` 10 passed; `tools/p
 
 ## What stays open
 
-- The final lanes above, the pull requests and merges in order (webcpp#63 first, then codecs,
-  crypto, the superproject with both gitlinks, this repository), and the one CI at the end.
+- The owner's one CI at the end on the superproject's `main` (`fb1e021`).
 - The HANDBACK's notes for the streams that follow: `hpke` writes `codecs::encode` and
   `codecs::decode`; webcpp::trystero's 0.27 port renames the verbs and reads the exact PEM
   capacities when it resumes (design R15 of crypto's change: out of scope here).

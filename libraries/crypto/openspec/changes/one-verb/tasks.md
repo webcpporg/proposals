@@ -22,4 +22,4 @@ green. The plan is `reference/plan.md`.
 
 ## 5. The delivery
 
-- [ ] 5.1 Delivered by codecs' `one-verb` plan, its Tasks 7 and 8: crypto's pull request after codecs', the superproject's with both gitlinks
+- [x] 5.1 Delivered by codecs' `one-verb` plan, its Tasks 7 and 8: crypto's pull request after codecs', the superproject's with both gitlinks
