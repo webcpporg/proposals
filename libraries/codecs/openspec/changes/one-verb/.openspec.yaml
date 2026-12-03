@@ -5,7 +5,7 @@ webcpp:
   title: "codecs: one verb for every library: a value type's formats declared to codecs, the armor's label in its type, over decoding a value in place"
   kind: own
   port_of: null
-  status: accepted
+  status: implementing
   release: null
-  implementation: null
+  implementation: https://github.com/webcpporg/codecs
   decided: 2026-12-02

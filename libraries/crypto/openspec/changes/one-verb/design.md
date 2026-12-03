@@ -99,6 +99,11 @@ decision 29 and codecs' R23. crypto's own choices:
 The numbers 1 to 28 are `formats`'; this change continues them. codecs' owner decisions are
 named as codecs': "codecs' owner decision 29" is codecs' one error past the bound.
 
+During the implementation (2026-12-02, "Quanto aos nomes, podem ficar assim") the owner approved
+the public names codecs' change adds as designed (`codecs::value_formats`, `codecs::format_list`,
+`codecs::direction`, `codecs::check_conversion`, `codecs::formats::basic_armor`): codecs' R17, R22
+and R23, which this design uses, are owner-approved.
+
 ## Decisions
 
 ### D1. The verbs are codecs'
@@ -124,6 +129,15 @@ and `codecs::decode<T>(format, input)`, and their `noexcept` is codecs' verb's f
 arguments (`detail::encode_is_noexcept` and `detail::decode_is_noexcept` stay declared in the
 codecs-free `detail/format_members.hpp` and are defined as codecs' answers). `formats::max_encoded_size`
 and `formats::max_decode_input_size` stay (they read a pair's value codec; they are no verb).
+
+*As built (2026-12-03):* C1 also removed `detail::value_codec_secret_v` (only `decode_pem` read it).
+The members are defined where `formats` placed them, in each curve's `curves/<curve>/formats.hpp`
+and, for the signatures, in `formats.hpp` (pre-flight F7); the curve headers hold their
+declarations and stay free of codecs. The removal is pinned by the message tests
+`crypto_encode_removed` and `crypto_decode_removed` (with MSVC twins), built with
+`-fno-spell-checking` so that every clang prints the same errors (a newer clang suggests
+`codecs::decode` and calls it, adding errors): the missing member, and for `decode<T>` clang's
+knock-on "unexpected type name", marked `(knock-on)` (pre-flight F11).
 
 ### D2. crypto's types declared to codecs
 
@@ -177,6 +191,18 @@ formats::spki}`) converts, as it does today through codecs' verbs (codecs' R20).
 not crypto's on a crypto type (`codecs::formats::hex` on a key) is refused with the type's list,
 where today codecs said "this format does not convert this type".
 
+*Changed 2026-12-03, as built:* (1) `has_reason` is `detail::refused_for_reason_v<Decoding, Format, T>`
+and `refuse` `detail::refuse_with_sentence<Decoding, Format, T>()`, in `formats.hpp`, crypto's
+sentences unchanged. (2) The fifth reason is `detail::other_armor_v<Format>`: codecs' `armor_t` over
+`spki_t<Form>` or `pkcs8_t` with any label, or a `basic_armor` whose label's *value* is not the
+inner format's, compared through the base format, so that
+`basic_armor<pem_label<spki_t<>>>` over `spki_t<compressed_t>` composes (its label is right) and
+`basic_armor<pem_label<pkcs8_t>>` over `spki_t<>` is refused. An armor over `raw` or `der` is a
+composition and no reason of crypto's (pre-flight F9). (3) A sixth reason, first:
+`detail::refused_pem_t` (D3), whose refusal adds no error. (4) The stand-in format of the JWK
+room is declared on a toy type of its own, `toy_jwk_key`, whose list appends it, and
+`codecs::encodable<toy_key, stand_in_text_t>` is false (pre-flight F8).
+
 ### D3. PEM's label in its type
 
 ```cpp
@@ -202,6 +228,16 @@ its `pem(pkcs8)`, 174 (130 compressed) for secp256k1's `pem(spki)`, 237 for its 
 equal to D4's exact sizes of `formats`; `formats`' R20 (the capacity over every label) is
 superseded.
 
+*Changed 2026-12-03, as built (the final review's B3):* `pem` of a format that is no DER format
+of a key keeps `pem`'s own `static_assert` ("webcpp::crypto: PEM carries a DER key:
+pem(formats::spki) or pem(formats::pkcs8)") as the build's only error also where the format then
+reaches codecs' verbs or a member on a type of crypto's: the discarded branch returns
+`detail::refused_pem_t<Inner>` (a format with `outer`, an armor without a label, and `inner`),
+which names no `pem_label` of `Inner`, and crypto's declaration gives every pair of it a reason
+whose refusal adds no error, so that codecs' operation returns an error value. Bytes (not a
+crypto type) given such a format through a verb still get codecs' own refusal. The message tests
+`pem_of_der` and `pem_of_raw` call `codecs::encode`, `codecs::decode` and both members, `alone`.
+
 ### D4. PEM through codecs, in place, and the error past the bound
 
 Every PEM decode is `codecs::decode<T>(formats::pem(F), text)` (or the member), which, after
@@ -220,6 +256,39 @@ result, `codecs::decode<codecs::secret_bytes<135>>(format.outer, text)` (no heap
 armor's errors first), its `output_too_small` returned as `codecs::error::input_too_long` (the
 error `over` gives past the same bound), then the resource's PKCS#8 step; `raw` and `pkcs8` from
 bytes are unchanged.
+
+*Changed 2026-12-03, as built:* the member accepts `formats::raw`, `formats::pkcs8` and
+`formats::pem(formats::pkcs8)` (with any allocator) and nothing else. In this order:
+`codecs::check_conversion` first (crypto's sentence, or codecs' list message, for a pair codecs'
+verb refuses); then a pair codecs converts that is none of the three (a composition such as
+`codecs::over{codecs::formats::base64, formats::pkcs8}`) stops with one crypto sentence,
+"webcpp::crypto: a key pair decodes with a memory resource from formats::raw, formats::pkcs8 or
+formats::pem(formats::pkcs8)" (message test `keypair_decode_resource_composition`; the spec's
+"exactly one error" over this design's first wording, which let such a composition reach an
+internal assertion); then a PEM given bytes, not a text, stops with crypto's sentence
+"webcpp::crypto: a PEM decodes from a text: a std::string_view, or a contiguous sized range of
+char" (`keypair_decode_resource_pem_from_bytes`, the final review's B2: it gave codecs' generic
+message); `raw` or `pkcs8` given what is not bytes stops with "webcpp::crypto: a key pair decodes
+from bytes: a std::span<std::uint8_t const>, or what converts to one". The PEM's result is
+`codecs::secret_bytes<formats::max_decode_input_size<formats::pkcs8_t, basic_keypair>>` (135, no
+literal) and its armor is `format.outer`, a `basic_armor` with the inner format's label. `raw` and
+`pkcs8` from bytes are refused past their bound with `codecs::error::input_too_long` before the
+detail step reads a byte, as `codecs::decode` gives (pre-flight F5); within the bound they are
+unchanged. The secp256k1 PEM fuzz target checks the member against `codecs::decode` (same key or
+same error, no heap, every wipe zero).
+
+*As built, the tests (pre-flight F3, F4):* every generated over-long input's expected error is
+derived from its length against `formats::max_decode_input_size<Format, Value>` (`check_der_framing`,
+`expected_error`), not only Wycheproof's; `check_largest_input` (in `test/support/format_checks.hpp`)
+runs every decoding pair's largest valid input directly, through codecs and the member, and for
+`spki` and `pkcs8` through `pem(F)`, one byte more `input_too_long` everywhere. RFC 8410 section
+10.3's version-2 DER is 116 bytes (`30 72`), not 114: it is `input_too_long`. The fuzz targets
+expect `input_too_long` past a pair's bound (the direct size, or a PEM payload's size read outside
+the counted region) and, for a secret PEM within the bound, one wipe of the payload's size; the
+armor's own state wipe has a fixed size, 84, which a payload can equal (found by libFuzzer; corpus
+`past_bound_84`). A secp256k1 key pair's member path wipes its `secret_bytes<135>` once per move
+out of codecs' decode (each moved-from temporary wipes itself: redundant in a debug build,
+correct), so its test asserts at least one wipe of 135 and nothing unwiped.
 
 ### D5. Errors
 
@@ -240,6 +309,14 @@ each is reported), the PEM's label in its type and its exact capacity, PEM in pl
 `doc/tables/crypto.json` the `api` fields name `codecs::encode, codecs::decode` where they named
 `crypto::encode, crypto::decode`; the generated files (`doc/generated/*`, `doc/llms.txt`) are
 rerun by `generate.py`, never edited. The changelog's source entry gains the lines of the plan.
+
+*As built (2026-12-03):* the generator is `doc/tables/generate.py` (pre-flight F2); each task that
+added a message test or changed one's text added its `fixes` entry in `crypto.json` and ran it.
+The changelog's ten-line cap (`tools/release/changelog.py`) held by merging six older "Added"
+lines into three; the "Removed" line is marked `*Breaking change:*`; the two "Changed PEM" lines
+stand. The errors page lists every decoding pair's bound, per type and format, beside
+`input_too_long`, and its size rows say "within the bound"; the formats chapter
+says that `pem` of a format that is no DER key is `pem`'s one error on a type of crypto's (D3).
 
 ## Rulings
 
@@ -308,6 +385,22 @@ rerun by `generate.py`, never edited. The changelog's source entry gains the lin
 - **R15. Ruling: webcpp::trystero is out of scope** - why: on `main` it calls neither verb; its
   0.27 port, not merged, renames them when it resumes; the handback says so - cost if wrong: a
   small pull request of trystero's.
+
+## Deferred: PKCS#8 v2 (as built, 2026-12-03)
+
+Still deferred (`formats`' owner decision 23 and its "Deferred: PKCS#8 v2"), but its error
+changes with this change. An Ed25519 or X25519 PKCS#8 of version 2 that carries the public key,
+RFC 5958's OneAsymmetricKey (`30 51 ...`, 83 bytes; the plan's `30 53` would be 85), is longer
+than the pair's decode bound, 48, so codecs refuses it with `codecs::error::input_too_long` before
+crypto's value codec reads it, through every verb: `codecs::decode<ed25519::keypair>(formats::pkcs8,
+bytes)`, the member, `pem(pkcs8)` of it, and the same for X25519. Only a direct call of the value
+codec (`codecs::value_codec<formats::pkcs8_t, ...>::decode`, which no program needs) still gives
+`invalid_encoding`, as `formats`' design said. RFC 8410 section 10.3's version-2 example with an
+attribute is 116 bytes of DER (`30 72`), also `input_too_long`. `formats`' sentence "Until then a
+version 2 PKCS#8 is `invalid_encoding`" is superseded for every verb (the final review's B1: the
+guide, the errors page and the curves' Doc Comments say `input_too_long`; the example
+`key_formats` prints "version 2 refused: input_too_long"). When the later change accepts version
+2, the bound of those two pairs becomes 83 and that change makes the 83-byte input decode.
 
 ## Risks / Trade-offs
 

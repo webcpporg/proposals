@@ -114,4 +114,6 @@ None.
   superproject (both gitlinks). The plan is `reference/plan.md`.
 - **Status:** the decode bound and `over` in place approved by the owner on 2026-11-30 (crypto
   `formats`' question Q1; owner decisions 28 to 30); one verb decided by the owner on 2026-12-02
-  (owner decision 31); accepted with `reference/plan.md`.
+  (owner decision 31); accepted with `reference/plan.md`; the public names approved by the owner
+  as designed on 2026-12-02 ("Quanto aos nomes, podem ficar assim"). Built on 2026-12-03
+  (`implementing`): `reference/STATUS.md` holds the heads, the verification and the rulings.

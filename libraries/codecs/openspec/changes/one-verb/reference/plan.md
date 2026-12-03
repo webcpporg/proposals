@@ -41,8 +41,38 @@ R20, R23, R24, R35, R37 and owner decisions 1, 16 and 23, as built (their "As bu
 
 Nothing. Q1 and Q2 of the first plan are answered (owner decisions 29 and 30, 2026-11-30); one
 verb is owner decision 31 (2026-12-02, "Vamos com a B"); the PEM label's mechanism, left to the
-design by that decision, is ruled by R23. The public names of D9 to D11 are rulings (R17, R22,
-R23): a rename the owner asks for before Task 4 costs nothing.
+design by that decision, is ruled by R23. The public names of D9 to D11 were rulings (R17, R22,
+R23); on 2026-12-02, during Task 3, the owner approved them as designed ("Quanto aos nomes, podem
+ficar assim"): `value_formats`, `format_list`, `direction`, `check_conversion` and `basic_armor`
+are owner-approved.
+
+## As built (2026-12-03)
+
+The plan below is kept as it was run; where the build differs, the pre-flight's findings F1 to
+F21 (adopted as written), the controller's rulings and the design's "As built" notes govern. The
+names and texts that differ:
+
+- codecs' native dudect program is `libs/codecs/test/constant_time//dudect_formats`, not
+  `//dudect` (F14); no macOS program runs the constant-time paths, so the Linux lane is their
+  first real run.
+- crypto's arm64 14.5 timing set is six targets, `timing`, `timing_sodium` and the four
+  `timing_coverage_{sodium,bearssl,secp256k1,openssl}`; `libs/crypto/test/constant_time//dudect`
+  does not exist (its dudect programs are `dudect_bearssl`, `dudect_sodium`, `dudect_secp256k1`,
+  `dudect_planted`, `dudect_harness`, run natively in release) (F13).
+- crypto's generator is `libs/crypto/doc/tables/generate.py` (F2); crypto's members are defined in
+  `curves/<curve>/formats.hpp` and, for the signatures, `formats.hpp` (F7).
+- Task 4 also touched `over.hpp`: the detail trait `composition_inner`, declared in
+  `contract.hpp`, is specialized for `over` there; it added the message test
+  `declared_unlisted_decode` (F18), and the final review's A1 the message tests
+  `declared_byte_input_reason` and `declared_byte_result` beside Task 4's `declared_byte_input`;
+  the refusing overloads return `error::invalid_length` (unreachable) and `encoded_size` 0.
+- Task 5's invalid label is `"public  key!"` (two spaces): `"public key!"` is valid under RFC
+  7468's grammar. The label check fires on use (`detail::check_armor_label` in every member of
+  the codec); naming or probing `basic_armor<L>` checks nothing (F10).
+- Task 6's changelog: the two "Changed" lines are dropped (codecs is unreleased), the three
+  "Added" lines folded into the `codecs.hpp` and `armor.hpp` lines under the ten-line cap.
+- Task 8 merged `origin/main` (main-ci-fix: codecs#2, crypto#21) into both branches before the
+  final lanes; the superproject's webcpp#63 (main-ci-fix) merges first.
 
 **Paths:** `$W` is the owner's workspace directory, the folder that holds `heavy.sh`,
 `msvc-lane/`, `linux-lint/` and this stream's folder `one-verb/` (a plan in the proposals
@@ -69,7 +99,8 @@ The lanes:
   a run: the lane tree is built from committed heads.
 - The constant-time and fuzz lanes on Linux: `$W/heavy.sh one-verb $W/one-verb/ct-run/linux.sh <codecs|crypto> <constant-time|fuzz>`;
   natively on this Mac, the dudect programs of the library a task names
-  (`B2 toolset=clang variant=release libs/codecs/test/constant_time//dudect`).
+  (`B2 toolset=clang variant=release libs/codecs/test/constant_time//dudect_formats`, as built;
+  the target is not `//dudect`).
 - A whole library from scratch, the full lints and the MSVC lane are heavy: only through
   `$W/heavy.sh one-verb <command>`.
 
@@ -677,7 +708,8 @@ struct basic_armor {
   bound of 0, 1, 48, 49 and 138 bytes equals the encoded size. `armor_openssl_test.cpp`:
   OpenSSL's `PEM_write_bio` texts through `basic_armor`. `armor_stream_test.cpp`: every chunking
   of the encoder and decoder of `basic_armor<public_key_label>` equals its one-shot form. The
-  message test `armor_label_invalid`: `basic_armor<bad_label>` with `value` `"public key!"`,
+  message test `armor_label_invalid`: `basic_armor<bad_label>` with `value` `"public  key!"`
+  (two spaces, as built: `"public key!"` is a valid RFC 7468 label), used by an encode,
   `// expected-error@webcpp/codecs/armor.hpp:* {{webcpp::codecs: an armor's label is 1 to 64 characters of RFC 7468's grammar}}`.
 - [ ] **Step 2: Run, expect failure.** `B2 toolset=clang libs/codecs/test//armor`: `basic_armor`
   is not declared.
@@ -744,6 +776,8 @@ Model tier: standard. Size: M.
   `* Added max_decode_input_size to value codecs: a longer input is input_too_long on every path.`,
   `* Changed over: a value decodes in place under its value codec's max_decode_input_size, with no heap.`,
   `* Changed the typed decode's message for an input its value codec does not read.`
+  (As built: codecs is unreleased, so the two "Changed" lines were dropped and the three "Added"
+  lines folded into the existing `codecs.hpp` and `armor.hpp` lines, under the ten-line cap.)
 - [ ] **Step 4: Run.** The five local lanes over `libs/codecs/example`; the doc; MSVC 14.3 and
   14.5 x64 debug over `libs/codecs/example//over_value libs/codecs/example//value_formats libs/codecs/example//pem`.
   Expected: pass, the doc build clean.
@@ -809,8 +843,8 @@ $H $B2 doc
   codecs and crypto (release).
 - [ ] MSVC on the VM, the essential set: `run-lane.sh 14.3` and `14.5`, x64 debug, over
   `libs/codecs/test libs/codecs/example libs/crypto/test libs/crypto/example`; `14.5 --arch arm64`
-  debug over crypto's timing set (`libs/crypto/test//timing libs/crypto/test//timing_sodium libs/crypto/test//timing_coverage_sodium libs/crypto/test//timing_coverage_bearssl libs/crypto/test//timing_coverage_secp256k1 libs/crypto/test//timing_coverage_openssl libs/crypto/test/constant_time//dudect`,
-  as built after `formats`). Each `summarize.sh`: `new failures:` empty.
+  debug over crypto's timing set (`libs/crypto/test//timing libs/crypto/test//timing_sodium libs/crypto/test//timing_coverage_sodium libs/crypto/test//timing_coverage_bearssl libs/crypto/test//timing_coverage_secp256k1 libs/crypto/test//timing_coverage_openssl`,
+  as built after `formats`; `constant_time//dudect` does not exist, F13). Each `summarize.sh`: `new failures:` empty.
 - [ ] Docs and tools: crypto's `generate.py --check` and `generate_test.py`;
   `python3 tools/test/crypto_jamfiles_test.py`, `crypto_jamfiles_format_test.py`, `doc_test.py`;
   `python3 tools/ci/matrix_test.py`.

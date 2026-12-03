@@ -5,8 +5,9 @@ error of an input past the decode bound) by owner decision 29, Q2 (the cap on th
 intermediate) by owner decision 30. Owner decision 31 (2026-12-02, one verb) leaves one choice to
 this design, how the PEM label stays the inner format's through codecs' verbs; R23 rules it. The
 public names this change adds (`codecs::value_formats`, `codecs::format_list`,
-`codecs::direction`, `codecs::check_conversion`, `codecs::formats::basic_armor`) are rulings
-(R17, R22, R23); renaming any before Task 4 costs nothing.
+`codecs::direction`, `codecs::check_conversion`, `codecs::formats::basic_armor`) were rulings
+(R17, R22, R23); the owner approved them as designed on 2026-12-02 ("Quanto aos nomes, podem ficar
+assim", below), so they are owner-approved.
 
 ## Context
 
@@ -201,6 +202,13 @@ The decode bound and the in-place `over` were chosen on 2026-11-30 (owner decisi
 
 The numbers 1 to 27 are the genesis'; this change continues them.
 
+## Owner decision during implementation (2026-12-02, binding)
+
+- **The public names stay as designed** ("Quanto aos nomes, podem ficar assim", relayed by the
+  coordinator during Task 3): `codecs::value_formats`, `codecs::format_list`,
+  `codecs::direction`, `codecs::check_conversion` and `codecs::formats::basic_armor` keep their
+  names; R17, R22 and R23 are owner-approved, no longer rulings the owner may rename.
+
 ## Decisions
 
 ### D1. The decode bound in the value codec contract
@@ -227,6 +235,18 @@ through a detail concept, `detail::has_decode_input_bound<Codec>`, and
 `detail::value_decode_bound<F, V>()` (the bound, or `std::dynamic_extent` when absent); there is
 no public reader, as there is none for `max_encoded_size` (R1). When a value codec states both
 bounds, the core stops the build if `max_decode_input_size < max_encoded_size` (R2).
+
+*As built (2026-12-03):* `detail::has_decode_input_bound` is a concept and
+`detail::value_decode_bound<F, V>()` a `consteval` function in `contract.hpp`;
+`detail::value_bounds_ordered<F, V>` and `detail::check_value_bounds<F, V>()` live in
+`secrecy.hpp` beside `check_secret_value_overloads`, pinned by the message test
+`decode_bound_below_encoded`. `detail::in_place_scratch_limit` moved to `size_maximum.hpp`. The
+tests' records are in `test/support/bounded_records.hpp` (`bounded_t`, `short_record`,
+`sealed_record`, `wide_record`, `sealed_wide_record`, `short_text`, `tight_record`, `edge_record`,
+`secret_blob`, `decode_calls<V>`). The typed decode's test includes `support/timing_seam.hpp`
+first (secure's timing seam is a header, not a Jamfile define), and its configuration-fault case
+uses a format of the test's own with both a `codec<F>` that states `configuration_fault` and a
+value codec (pre-flight F20).
 
 ### D2. Where the intermediate of a value decode lives
 
@@ -309,6 +329,13 @@ bytes of 16 and of 17 (refused) bytes. No dudect case is added: the code timed i
 armor's decode, which the lane's armor case already measures; the inner value codec is the
 test's own.
 
+*As built (2026-12-03):* the path is `over_value_paths` in `test/constant_time/paths.hpp`; every
+armor path also runs through `basic_armor<L>` with `L::value` the paths' own label, `PUBLIC KEY`,
+beside `formats::armor("PUBLIC KEY")` (pre-flight F16). No macOS program runs the paths (the
+`ctgrind` and `msan` programs build on Linux alone), so the Linux lane (memcheck and
+MemorySanitizer) is their first real run; codecs' native dudect program is
+`libs/codecs/test/constant_time//dudect_formats` (pre-flight F14).
+
 ### D7. Fuzzing
 
 A new target, `over_value` (`test/fuzz/over_value_fuzz.cpp`): the input's first byte chooses the
@@ -321,6 +348,12 @@ sanitizer's); the result equals a two-step reference (the outer link's own decod
 target), value or error, and the direct decode of the reference's bytes gives the same; the secret twin of the value gives the same; what decodes encodes back to
 a text that decodes to the same value. Its corpus seeds: the empty text, the 12-byte and the
 16-byte forms, 17 bytes, an outer error past the 16th byte, an armor with CRLF lines.
+
+*As built (2026-12-03, pre-flight F15):* the target keeps the fuzz harness' input layout, a
+4-byte split seed (`split_seed_size`) before the text: the parity of the seed's first byte chooses
+the outer link and the bytes after the seed are the text, so that the corpus convention and the
+replay's edits hold; `over_value_fuzz` joins the `webcpp.lane fuzz` list of `test/fuzz/Jamfile`,
+which the own lane runs.
 
 ### D8. Documentation
 
@@ -343,6 +376,21 @@ exactly as long as its longest text; `example/pem.cpp` keeps `armor("PUBLIC KEY"
 with two formats and a reason, encodes and decodes it, and prints what `codecs::encodable` says of
 a listed and of a refused pair (a refusal itself does not build, so the example states it by the
 concept; the message tests pin the text). The changelog's lines under "Unreleased".
+
+*Changed 2026-12-03, as built:* (1) The changelog: codecs is unreleased (its changelog has only
+"Unreleased", no tag), so the plan's two "Changed" lines (over's in-place decode, the typed
+decode's message) describe no change a user of a release can see and were dropped; the ten-line
+cap of a version (the lint's `changelog form`) holds, `value_formats` and `max_decode_input_size`
+folded into the `codecs.hpp` line and `basic_armor` into the `armor.hpp` line, every per-format
+line as before. (2) `example/value_formats.cpp`: a point of the example's own with `raw` and
+`spki`, a value codec of `der` that the declaration does not list (`point in der: refused`), and
+one reason, the armor over `spki` ("a point's armor is its own"); its regions `declaration` and
+`main`; the library's types in `namespace example` with external linkage by intent (a
+`NOLINTBEGIN`/`NOLINTEND` of `misc-use-internal-linkage` over the public types alone, the helpers
+in an anonymous namespace). `example/over_value.cpp`'s region is `example`, shown in composition
+and cross-referenced from writing_a_format; `pem.cpp`'s new region is `fixed_label`.
+(3) writing_a_format says that a library adds no verb of its own, and that a member it keeps
+(`key.encode(format)`, `Key::decode(format, input)`) calls codecs' verbs or `check_conversion`.
 
 ### D9. A value type's formats, declared (owner decision 31)
 
@@ -402,6 +450,30 @@ never declared and are unchanged. `codecs::encodable<V, F>` and `codecs::decodab
 for a declared `V` exactly when the pair converts in their direction (R21), so a concept and a
 verb never disagree.
 
+*Changed 2026-12-03, as built (the final review's A1):* a declared type that is also a byte
+input or a byte result follows its declaration wherever its pair has a value codec. The byte
+disjunct of `encodable` is `byte_input<V> && has_codec<F> && !value_encodable<V, F>` and that of
+`decodable` `byte_result<V> && has_codec<F> && !value_decodable<V, F>`, and the typed
+`decode<Value>`'s byte-result branch also requires `!value_decodable<Value, F>`: a pair with a
+value codec is the value codec's, a byte value's included, and its declaration governs it (without
+the second change a declared `fixed_byte_storage` type whose refused pair has a value codec
+decoded hex as bytes, with no error). A byte input or a byte result whose pair has a `codec<F>`
+and no value codec is still `codec<F>`'s, unchanged. Pinned by
+`test/support/declared_byte_values.hpp`, `value_formats_test` (every form well-formed and
+`noexcept`, the undeclared twin unchanged) and the message tests `declared_byte_input` (a declared
+byte input encoded into a `std::span<char>` in a format it does not list and that has no codec:
+the list's error alone, never an ambiguous call with the bytes' buffer form),
+`declared_byte_input_reason` (the reason's sentence through `encode`) and `declared_byte_result`
+(the list's error through `decode<V>`).
+
+*As built:* the detail names are `declared_v`, `format_listed`, `pair_converts` (a `consteval`
+function), `converts_in`, `declaration_refuses` and `refuse_conversion` in `contract.hpp`; a
+composition's inner link is read through `detail::composition_inner<Format>`, declared in
+`contract.hpp` and specialized for `over` in `over.hpp`. `has_format` and `has_reason` are detected
+by a partial specialization over `std::void_t` (`states_has_reason`), because MSVC 14.3 finds no
+member variable template through a `requires` expression. The tests' declaration is
+`test/support/declared_values.hpp`.
+
 ### D10. One refusal, in this order
 
 Every operation of codecs that converts a value, `encode` (the default result, a token, the
@@ -441,6 +513,21 @@ bytes: a std::span<std::uint8_t const>, or a byte input" or "... from text: a st
 or a contiguous sized range of char" (R25), where the genesis said that the format does not
 convert this type; crypto's "a PEM decodes from a text" is then codecs'.
 
+*As built (2026-12-03):* a refused pair's operation never returns a success value: the refusing
+overloads of `encode` (the default result, a token, the buffer forms) and of the typed decode
+return `error::invalid_length`, unreachable once the refusal stops the build, and `encoded_size`
+returns 0. The buffer forms admit a declared value type by a second overload whose body refuses
+(the builder's call); the auto-result encode forms got the same second overload. The message tests
+are those of the plan plus `declared_unlisted_decode` (`codecs::decode<toy_point>(toy_der, bytes)`,
+the spec's decode case, pre-flight F18) and the three of A1 (D9); `declared_without_value_codec`
+declares a value type of its own rather than a second declaration of `toy_signature` (F19); the
+run test `declared_reason_encode_builds` is built with `WEBCPP_CODECS_TEST_DECODE_REASON`.
+`value_formats_test` asserts, for each refusal kind and each form (`encode`, the span form, the
+token form, `encoded_size`, `decode<Value>`), that the call is well-formed and `noexcept` in an
+unevaluated context. `refused_input` keeps the genesis' first expected error (a `codec<F>`'s byte
+result given what is no input) and its second becomes R25's "decodes from bytes" sentence
+(pre-flight F17).
+
 ### D11. The armor's label in its type
 
 ```cpp
@@ -473,6 +560,22 @@ over a value codec of `max_encoded_size` `M` is exactly as long as the armor of 
 `pem(pkcs8)`: `text<241>`, where `armor_t`'s every-label bound gives `text<347>`); its
 `max_decoded_size(n)` is `armor_t`'s. `formats::armor_t`, `formats::armor` and
 `formats::armor(label)` are unchanged.
+
+*Changed 2026-12-03, as built:* (1) The label check fires on use: `detail::check_armor_label<Label>()`,
+a function holding the `static_assert`, is called by every member of
+`codec<basic_armor<Label>>` (its sizes, encode, decode, the secret overloads, the typed decode
+into `armor_parts`, the streams), never by `basic_armor`'s class body nor by the codec's class
+body. Naming `basic_armor<L>`, or probing whether it has a codec (`has_codec`, which instantiates
+the codec's class body, and under whose `requires` probe clang drops a class-body assertion),
+checks nothing, so that the label's message is the build's only error where the format is used, and a type that
+names a `basic_armor` of no valid label (crypto's discarded `pem` branch) adds no error (pre-flight
+F10; pinned by `armor_test`'s `has_codec` assertions over a 65-character and an incomplete
+label). (2) The invalid label of the message test `armor_label_invalid` is `"public  key!"` (two
+spaces): RFC 7468's grammar, which `armor_t` implements and this change leaves unchanged, accepts
+lowercase letters and `!`, so the plan's `"public key!"` is a valid label; two consecutive spaces
+are not. (3) The codec runs through `armor_t`'s configured with `Label::value`
+(`detail::armor_with_label<Label>`, a constant), the builder's call of a label policy in
+`detail`.
 
 ## Rulings
 
@@ -567,6 +670,7 @@ over a value codec of `max_encoded_size` `M` is exactly as long as the armor of 
   even where a value codec is missing (D10's third refusal); a partial specialization constrained
   by a concept declares a family (every crypto type in one place); `format_list` moves from
   crypto's `detail` to codecs, where it is printed - cost if wrong: a rename before Task 4.
+  *Owner-approved 2026-12-02* ("Quanto aos nomes, podem ficar assim"): the names stay.
 - **R18. Ruling: a reason is the library's own `static_assert`, called by codecs, not data codecs
   prints** - why: a C++20 `static_assert` message is a string literal (approach F), so the
   sentence must be written where it is asserted; the library keeps its words and its prefix
@@ -589,7 +693,7 @@ over a value codec of `max_encoded_size` `M` is exactly as long as the armor of 
 - **R22. Ruling: `codecs::check_conversion<Direction, Value, Format>()` is public** - why: a
   library's own entry point beside codecs' verbs (crypto's key pair decode with a memory resource)
   must refuse a pair with the same diagnostic, and a library may not call codecs' `detail` - cost
-  if wrong: one public name.
+  if wrong: one public name. *Owner-approved 2026-12-02*: the name stays.
 - **R23. Ruling: the PEM label is in the armor's type: codecs' `formats::basic_armor<Label>`, and
   crypto's `pem_t<F>` is `over<basic_armor<detail::pem_label<F>>, F>`; crypto's declaration
   refuses any other armor over its DER formats, `armor_t` with a label of the caller's included**
@@ -599,7 +703,8 @@ over a value codec of `max_encoded_size` `M` is exactly as long as the armor of 
   build with crypto's sentence; crypto's `pem_armor_of` and `fixes_pem_label_v` go; it is generic
   (any library's armored format whose label follows from its content: a later certificate's
   `CERTIFICATE`) - cost if wrong: a second armor type in codecs' page; approach I (a configuration
-  fault) is the fallback, one comparison.
+  fault) is the fallback, one comparison. *Owner-approved 2026-12-02*: `basic_armor`'s name
+  stays.
 - **R24. Ruling: `basic_armor`'s bound is its own label's, so a PEM result is exactly as long as
   the longest PEM of its pair; crypto's R20 (the capacity over every label) is superseded** - why:
   with the label in the type the exact bound is codecs' own, not a second size rule of crypto's;
@@ -627,6 +732,13 @@ over a value codec of `max_encoded_size` `M` is exactly as long as the armor of 
   second overload whose body refuses), as long as D10's message is the only error.
 - Whether `basic_armor` shares `armor_t`'s codec through a label policy in `detail` or a common
   base, as long as `armor_t`'s behaviour, sizes and pinned outputs do not change.
+
+*As built (2026-12-03):* the detail names are those above but `pair_converts`' companions
+`converts_in` and `declaration_refuses`, and `composition_inner` (D9); the test support is
+`bounded_records.hpp` (D1), `declared_values.hpp` and `declared_byte_values.hpp` (D9);
+`over_value_middle_bound` is a `consteval` function; the buffer forms (and the auto-result encode
+forms) admit a declared type by a second overload whose body refuses (D10); `basic_armor`'s codec
+runs through `armor_t`'s configured with its label, a constant in `detail` (D11).
 
 ## Risks / Trade-offs
 

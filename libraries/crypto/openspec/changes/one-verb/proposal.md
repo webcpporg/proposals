@@ -82,4 +82,6 @@ None.
   Task 6.
 - **Status:** the PEM forward follows the owner's approval of 2026-11-30 (crypto `formats`' Q1:
   "after which crypto's two steps become a forward"); one verb decided by the owner on 2026-12-02
-  (owner decision 29); accepted with `reference/plan.md`.
+  (owner decision 29); accepted with `reference/plan.md`. Built on 2026-12-03 (`implementing`) in
+  codecs' `one-verb` stream, whose `reference/STATUS.md` holds the heads, the verification and the
+  rulings.
