@@ -14,5 +14,5 @@ Each task points to its section in `reference/plan.md`.
 
 - [x] 2.1 Local verification: the programs on native, wasip2, wasip3, Emscripten; the macOS lint
   and the Linux lint; the MSVC lane once (plan: Task 4)
-- [ ] 2.2 The pull requests (crypto, proposals), their CI, the merges; the superproject's gitlink
+- [x] 2.2 The pull requests (crypto, proposals), their CI, the merges; the superproject's gitlink. Done 2026-12-04: crypto#24 merged through crypto#27 (`36d1279`), the gitlink in webcpp#65 (`cb0bf50`), main's CI green (run 47372798914).
   after webcpp#65 (plan: Task 5)

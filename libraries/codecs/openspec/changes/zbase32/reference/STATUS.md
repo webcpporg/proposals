@@ -2,7 +2,8 @@
 
 2026-12-04: built, verified locally and merged in codecs. Tasks 1 to 4 and 5.1 are done: codecs#6's
 CI was green on every check and it is merged, and the CI of codecs' `main` at the merge is green.
-5.2 (the superproject) waits for webcpp#65, another stream's, to merge first; its branch is ready.
+5.2 is done: the superproject's part rode in webcpp#65 (the owner's one-CI batch), whose CI was green
+and which merged as `cb0bf50`; main's CI at that head is green (run 47372798914).
 
 ## The heads
 
@@ -56,4 +57,4 @@ CI was green on every check and it is merged, and the CI of codecs' `main` at th
 | --- | --- | --- | --- |
 | webcpporg/codecs | #6 | run 47264909011: 28 passed, 1 skipped (the tools' tests, not run for a library) | `85061b2`; `main`'s run 47274253723 green |
 | webcpporg/proposals | #38 | check, front-matter: passed | this branch's merge |
-| webcpporg/webcpp | after webcpp#65 | | |
+| webcpporg/webcpp | #65 (the batch) | run 47338939870: green (one job rerun after the runner lost its connection) | `cb0bf50`; `main`'s run 47372798914 green |
