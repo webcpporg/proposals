@@ -5,20 +5,20 @@ One stream, one implementer, tests first (design D1 to D3, R1 to R10). The plan 
 
 ## 1. The shared implementation
 
-- [ ] 1.1 base32's detail templates take an alphabet type in place of `bool Hex`; the codec and the stream codec move to `detail/formats/base32_codec.hpp`; base32's tests pass unchanged but for the detail names (D1)
+- [x] 1.1 base32's detail templates take an alphabet type in place of `bool Hex`; the codec and the stream codec move to `detail/formats/base32_codec.hpp`; base32's tests pass unchanged but for the detail names (D1)
 
 ## 2. The format
 
-- [ ] 2.1 `zbase32_alphabet` by masks over its 32 symbols, `formats::zbase32`, its codec and stream codec; its tests against pkarr's vectors, the document's, a plain reference, every error and the streams (D2, D3, R1 to R5, R7 to R10)
-- [ ] 2.2 The `noexcept`, allocation and `<windows.h>` tests, the include boundaries and `meta/libraries.json`
+- [x] 2.1 `zbase32_alphabet` by masks over its 32 symbols, `formats::zbase32`, its codec and stream codec; its tests against pkarr's vectors, the document's, a plain reference, every error and the streams (D2, D3, R1 to R5, R7 to R10)
+- [x] 2.2 The `noexcept`, allocation and `<windows.h>` tests, the include boundaries and `meta/libraries.json`
 
 ## 3. The own lanes
 
-- [ ] 3.1 The constant-time lane's paths for z-base-32 and two dudect cases with their A/A controls; the fuzz target `zbase32` with its corpus (R6)
+- [x] 3.1 The constant-time lane's paths for z-base-32 and two dudect cases with their A/A controls; the fuzz target `zbase32` with its corpus (R6)
 
 ## 4. The page
 
-- [ ] 4.1 z-base-32's section in the formats chapter, the example `zbase32_pkarr.cpp`, the streams' and secrecy's lists, the changelog's line, the README
+- [x] 4.1 z-base-32's section in the formats chapter, the example `zbase32_pkarr.cpp`, the streams' and secrecy's lists, the changelog's line, the README
 
 ## 5. The superproject and the delivery
 

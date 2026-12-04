@@ -63,8 +63,10 @@ the default result of 32 bytes is `text<52>`.
   `invalid_length`, as unpadded base32's. pkarr's decoder truncates such a text; codecs refuses it.
 - **R5: the bits past the last byte are zero,** else `invalid_padding`, as base32's (the document's
   encoder writes them zero, so a text with others is no encoding). pkarr's decoder ignores them:
-  `yg4gx...r5no` decodes in both, `yg4gx...r5nt` (the same bytes, a trailing bit set) in pkarr alone. A key's 52nd character is thus `y`
-  or `o`. The error's name is base32's, which reports the same fault under it.
+  `yg4gx...r5no` decodes in both, `yg4gx...r5nt` (the same bytes, a trailing bit set) in pkarr
+  alone. A key's 52nd character is thus `y` or `o`. pkarr's own test of an invalid key,
+  `c1bkg8...mbus`, is such a text: pkarr decodes it and refuses the point, codecs refuses the text
+  with `invalid_padding`. The error's name is base32's, which reports the same fault under it.
 - **R6: always constant time** (`codec<formats::zbase32_t>::constant_time` is true), as base32:
   pkarr's keys are public, but the format is also a way to write a secret (a seed), and the cost is
   32 comparisons a character. The constant-time lane runs its paths under memcheck and
