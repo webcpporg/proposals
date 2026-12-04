@@ -22,5 +22,5 @@ One stream, one implementer, tests first (design D1 to D3, R1 to R10). The plan 
 
 ## 5. The superproject and the delivery
 
-- [ ] 5.1 Every lane locally (native clang and gcc, wasip2, wasip3, Emscripten, the doc, MSVC 14.3 and 14.5 x64 debug, the constant-time and fuzz lanes, the macOS and Linux lints); the pull requests of codecs and proposals, their CI green, merged
+- [x] 5.1 Every lane locally (native clang and gcc, wasip2, wasip3, Emscripten, the doc, MSVC 14.3 and 14.5 x64 debug, the constant-time and fuzz lanes, the macOS and Linux lints); the pull requests of codecs and proposals, their CI green, merged
 - [ ] 5.2 After webcpp#65: the superproject's gitlink, `AGENTS.md`, `CODING-GUIDELINES.md` and the release notes in one pull request on the new `main`, its CI green, merged
