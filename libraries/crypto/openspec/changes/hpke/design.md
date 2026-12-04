@@ -806,3 +806,17 @@ keeps the owner's decisions and the design's rulings.
 Nothing migrates: HPKE is new. After crypto/uniform-types and hash's `hkdf-pieces` merge:
 branches `crypto/hpke` of webcpporg/crypto, webcpporg/proposals and the superproject (the vectors
 submodule); local verification on every lane; merged by the controller; one CI at the end.
+
+## As built
+
+Built on 2026-12-04: crypto's branch `crypto/hpke` (one commit), the superproject's
+`third_party/hpke-vectors` (webcpporg/webcpp#66, the vectors, R21) and hash's
+`hash/windows-h-macros` (webcpporg/hash#20, R25). Local verification, crypto's tests and examples:
+clang and gcc-15 natively, wasip2, wasip3 and Emscripten, every target clean (first run 684, 489,
+634, 616 and 410 passed, then the final head's rebuilt targets); MSVC 14.3 and 14.5 x64 debug
+690 passed each on the first run, whose five failures (C2589 of hash's `max` after a bare
+`<windows.h>`, C4459 of the asynchronous test's globals) were fixed (R25), then 273 rebuilt targets
+passed each on the final head, no new failure; the constant-time lane on Linux (memcheck,
+MemorySanitizer and dudect, HPKE's paths and `hpke_key_schedule` |t| 1.45, its A/A control 1.32)
+and natively; the macOS lint and the Linux lint clean. Each test was seen failing first: one label
+changed (576 failed exports in the vectors), the pre-shared key's bound at 31 (16 suites).
