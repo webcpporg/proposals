@@ -5,7 +5,7 @@ webcpp:
   title: "crypto: HPKE (RFC 9180) composed from crypto's own primitives, readable names, the mode from the arguments"
   kind: wrapper
   port_of: null
-  status: proposed
+  status: implementing
   release: null
-  implementation: null
+  implementation: https://github.com/webcpporg/crypto
   decided: 2026-11-23

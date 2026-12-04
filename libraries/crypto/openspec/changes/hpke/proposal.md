@@ -91,5 +91,6 @@ None.
   RFC 9180 test vectors as a test-data submodule, its `third_party/Jamfile` entry and
   CODING-GUIDELINES.md's third-party table, the pointer).
 - **Status:** approved by the owner on 2026-11-23 (`decided`), the open questions answered
-  (design.md, owner decisions 10 to 14); `proposed` until `reference/plan.md` carries the plan's
-  code, then `accepted`, which `tools/proposals.py` requires.
+  (design.md, owner decisions 10 to 14); `implementing` since 2026-12-04, `reference/plan.md`
+  carrying the plan's code: built on crypto's branch `crypto/hpke`, the vectors on the
+  superproject's `third_party/hpke-vectors` (design R21).
