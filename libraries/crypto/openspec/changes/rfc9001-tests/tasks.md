@@ -4,15 +4,15 @@ Each task points to its section in `reference/plan.md`.
 
 ## 1. Tests
 
-- [ ] 1.1 The vectors and the checks: `test/support/quic_rfc9001_vectors.hpp` and
+- [x] 1.1 The vectors and the checks: `test/support/quic_rfc9001_vectors.hpp` and
   `test/support/quic_rfc9001.hpp` (plan: Task 1)
-- [ ] 1.2 The three programs and their Jamfile lines, seen failing first, then passing on every
+- [x] 1.2 The three programs and their Jamfile lines, seen failing first, then passing on every
   lane (plan: Task 2)
-- [ ] 1.3 The capability table's evidence, regenerated (plan: Task 3)
+- [x] 1.3 The capability table's evidence, regenerated (plan: Task 3)
 
 ## 2. Delivery
 
-- [ ] 2.1 Local verification: the programs on native, wasip2, wasip3, Emscripten; the macOS lint
+- [x] 2.1 Local verification: the programs on native, wasip2, wasip3, Emscripten; the macOS lint
   and the Linux lint; the MSVC lane once (plan: Task 4)
 - [ ] 2.2 The pull requests (crypto, proposals), their CI, the merges; the superproject's gitlink
   after webcpp#65 (plan: Task 5)

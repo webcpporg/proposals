@@ -86,3 +86,13 @@ A.3), A.5, key updates, the AEAD limits of RFC 9001 section 6.6.
 - [The defaults' program repeats a pair] Natively it is the OpenSSL pair again; on WebAssembly the
   BearSSL and ctaes pair. It pins that the defaults a user writes, `aes128_gcm` and `aes128<>`,
   do QUIC on every target.
+
+## As built
+
+Built on 2026-12-04 on crypto's branch `crypto/rfc9001-tests` (webcpporg/crypto#24), as designed.
+Two things the lint asked for, which change nothing of the rulings: the labels are
+`std::string_view` constants viewed as bytes (`bytes_of`, as `secp256k1_ethereum_test.cpp` does),
+not C arrays; the header protection's bit operations are on `unsigned`. Local verification: clang
+and gcc-15 natively, wasip2 and wasip3 6 of 6 each; Emscripten 4 of 4 (no OpenSSL there); MSVC
+14.3 and 14.5 x64 debug 6 of 6 each; the checks seen failing with one byte of the Retry key and of
+A.2's mask changed; the macOS lint and the Linux lint clean.
