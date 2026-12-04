@@ -38,4 +38,4 @@ end of every task. A plan with code goes in `reference/plan.md` when the proposa
 ## 7. The page, the generated files and the delivery
 
 - [x] 7.1 The guide's HPKE section with D12's name table, MLS's and Marmot's uses and the example `example/hpke_base.cpp`; `crypto.json` and its generated files rerun; the changelog line (B9)
-- [ ] 7.2 Full local verification on every lane (native, Emscripten, wasip2, wasip3, MSVC, gcc, the constant-time lane, the Linux lint), pull requests, merge, one CI at the end
+- [x] 7.2 Full local verification on every lane (native, Emscripten, wasip2, wasip3, MSVC, gcc, the constant-time lane, the Linux lint), pull requests, merge, one CI at the end. Done 2026-12-04: every lane verified locally on the combined tree, crypto#27 (`36d1279`), hash#20 (`d7ea49c`), webcpp#66 and webcpp#65 merged (`cb0bf50`) after one CI; main's CI green (run 47372798914).
