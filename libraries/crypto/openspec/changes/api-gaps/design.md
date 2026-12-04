@@ -183,8 +183,9 @@ among neighbours of one shape that a caller composes as the tweaks are.
 ### D6. dudect's lines, evidence, control and one-case runs
 
 - **One line per case, read by a script:** `dudect case=<name> t=<|t| with 2 decimals>
-  threshold=10 judged=<yes|no>`; `judged=no` only for X25519's agreement on wasip2 (the open
-  finding). The human line stays.
+  threshold=10 judged=<yes|no>`; `judged=no` for X25519's agreement on wasip2 (the open
+  finding) and, since 2026-12-04, for every case of `dudect_bearssl` on a WASI target (As
+  built). The human line stays.
 - **Evidence when |t| >= 10:** `largest_t` returns a `t_statistic` with the |t|, the cropping
   that gave it (`-1` for the whole set, else 0 to 99, and its limit in ns) and each class's
   count and mean there. The harness prints `dudect evidence case=<name> crop=<k> limit_ns=<x>
@@ -303,6 +304,16 @@ from the decisions above, or adds to them:
   minutes in place of 60, and the judge's own subprocesses 2400 seconds, so the launcher's bound
   fires first; the step runs unless the job was cancelled. The release notes of 0.1.0 list it
   under "Tools and build".
+- **`dudect_bearssl` is printed, not judged, on WASI (the owner's decision, 2026-12-04).** Under
+  wasmtime the timing of its cases follows the runner's processor: on GitHub's hosted AMD EPYC
+  9V74, wasip2 read |t| 30 to 150 on `constant_time_equal` and 11 to 12 on `gcm_seal` and
+  `ctaes_encrypt`, failing pull requests and main that changed none of them. On a target that
+  defines `__wasi__` (wasip2, wasip3 and any later one) the program measures every case once and
+  prints it `judged=no`, with a line that says why, and passes; the judge measures none of them
+  again. One rule in the program (`case_results` made with the reason, `unjudged_here` in
+  `dudect_test.cpp`) replaces the per-case exception of `base58_decode` on wasip2. Its native
+  runs, memcheck, MemorySanitizer, `dudect_sodium` and `dudect_secp256k1` keep their verdicts.
+  crypto's tables show the checker on wasip2 as dudect printed and not judged, with no result.
 - **Open items.** The final measurement pass, after the streams of 2026-11-20 merge, times both
   wasip2 programs against the 1800-second bound and measures the lane's values on a quiet
   machine; the hosted constant-time lane's first judged run is read then (`tasks.md` 4.3).
