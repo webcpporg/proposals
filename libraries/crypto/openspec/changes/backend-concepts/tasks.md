@@ -6,7 +6,7 @@ the end of every task. A plan with code goes in `reference/plan.md` when the pro
 ## 1. The concepts
 
 - [ ] 1.1 `detail/backend/*.hpp`: the shared requirements and the symmetric, box and kx concepts, each with its documented contract; message tests for a missing operation (design D1, D2, D4)
-- [ ] 1.2 The key concepts of Ed25519, X25519 and P-256 split by import, generate, public, use and export; P-256's point and DER; base64; entropy; the asynchronous operations (D3, D4, D6)
+- [x] 1.2 The key concepts of Ed25519, X25519 and P-256 split by import, generate, public, use and export; P-256's point and DER, and its signing in a digest and a message form; entropy; the asynchronous operations (D3, D4, D6). No base64 concept: base64 left crypto for webcpp::codecs (ruling)
 
 ## 2. The engines checked
 
@@ -16,8 +16,8 @@ the end of every task. A plan with code goes in `reference/plan.md` when the pro
 
 ## 3. The table and the public API
 
-- [ ] 3.1 `crypto.json`'s family rows list their capabilities, one cell per capability; `generate.py` writes `supports_capability_v`, `detail::shipped_backends` and the specialization marker's check; `capabilities_test` checks the cells against the concepts both ways on every target and lane; `supports_v` header-free, meaning the use operations; a test that BearSSL's refusing `block_engine` carries no specialization marker (ruling 1.1-M10) (D5, D7, R1, R7, R8)
-- [ ] 3.2 Every public member asserts the capability it uses, after the primaries' generated refusals; message tests for each area (D9), including D5's diagnostic naming the concept and the operation an engine lacks (owned here by ruling 1.1-M7: task 1.1 proved the requirements with stand-ins, not messages)
+- [ ] 3.1 `crypto.json`'s family rows list their capabilities, one cell per capability; `generate.py` writes `supports_capability_v`, `detail::shipped_backends` and the specialization marker's check; `capabilities_test` checks the cells against the concepts both ways on every target and lane; `supports_v` header-free, meaning the use operations; a test that BearSSL's refusing `block_engine` carries no specialization marker (ruling 1.1-M10); P-256 signing and verifying supported when the engine has the digest form or the message form (ruling 1.2-I2); D3's and D6's amendment traits `crypto::exports_secret_keys_v`, `crypto::imports_secret_keys_v` and `detail::exports_secret_keys_v<Backend>` generated and checked both ways against the `*_export` and `*_import` concepts, `ed25519_to_x25519`'s `x25519_secret` counted as an export (ruling 1.2-M1) (D3, D5, D6, D7, R1, R7, R8)
+- [ ] 3.2 Every public member asserts the capability it uses, after the primaries' generated refusals; message tests for each area (D9), including D5's diagnostic naming the concept and the operation an engine lacks (owned here by ruling 1.1-M7: task 1.1 proved the requirements with stand-ins, not messages); the export and import traits' refusals (D3's and D6's amendments) speak before D9's capability assertions, and a message test shows that order (ruling 1.2-M2)
 
 ## 4. The page and the delivery
 

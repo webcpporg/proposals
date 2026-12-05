@@ -71,6 +71,11 @@ merged. What that changes in the context above, ruled while building (`reference
   P-256's and secp256k1's formats call the curve's engine or library directly. Task 2.1 dissolves
   the two into `detail::rfc8410`, a fixed prefix and the key, with no backend: PKCS#8 reads the
   secret through the key engine's `export_secret`.
+- **The key concepts take their review's shape (task 1.2's review)**: P-256 signs and verifies
+  in a digest form or a message form (WebCrypto's); the asynchronous concepts mirror
+  `async.hpp`'s calls exactly (const executor, const lvalues, the token forwarded) and are
+  `async_import_secret` and `async_import_key`, with no `async_export`; `ed25519ph` takes the key
+  engine as a second parameter.
 - **The sized families move to `detail/families.hpp`**, so that a backend header, which includes
   no public header, can assert D5's concepts after each specialization.
 - **HPKE** composes the curves' and webcpp::hash's public types and has no engine of its own.
@@ -249,6 +254,18 @@ It is a test tool, not a shipped backend: outside the table, `supports_v` and th
 | Entropy | `entropy_source<E>` | `fill(span)` returning `result<void>` (`entropy_unavailable`) | the platform sources of `detail/entropy.hpp` |
 | Asynchronous | `async_import<E, A>` (behind `async_from_secret` and `async_from_key`), `async_generate<E, K>`, `async_seal<E, A>`, `async_open<E, A>`, `async_sign<E, K, S>`, `async_verify<E, S, P>`, `async_agree<E, K>`, `async_export<E, K>` | the shapes `async.hpp` documents: executor first, token last, completion signatures as the public functions' | `async_engine<backends::browser>` (part B), the stand-in |
 
+> **As built (task 1.2 and its review, `reference/STATUS.md`)**: `ed25519ph<E, KeyEngine>` takes
+> the key engine whose state `sign` reads; P-256's signing and verifying come in two forms, the
+> digest one above (`sign(state, digest, signature)`, BearSSL's) and a message one,
+> `p256_ecdsa_message_signing` (`sign_message(state, message, signature)`) and
+> `p256_ecdsa_message_verifying` (`verify_message(point, message, signature)`), for a backend that
+> hashes inside as WebCrypto does (browser-backend's D3 signs the message); a backend has either or
+> both. The asynchronous row is `async_import_secret<E, K>` (behind `async_from_secret`) and
+> `async_import_key<E, C>` (behind `async_from_key`), `async_generate`, `async_seal`, `async_open`,
+> `async_sign`, `async_verify`, `async_agree`, each over the executor and token types, and no
+> `async_export` (browser-backend's owner decision 6: a backend that completes by itself keeps its
+> keys). There is no `base64` (base64 left crypto), and `p256_point` has no `compress`.
+
 The formats change's per-curve formats engines dissolve into these: a format codec needs a key's
 `*_public`, `*_import`, `*_export`, `p256_point`, `ecdsa_der` and `base64`, and holds no engine of
 its own.
@@ -286,6 +303,10 @@ none of the synchronous ones; the public synchronous forms keep refusing with th
 `async_` form (crypto/sign-unified's D9). Export of an extractable opaque key is `async_export`,
 the operation the formats change left to part B; a non-extractable key has none, and the private
 formats are refused by type.
+
+> **As built (task 1.2's review)**: there is no `async_export`. Browser-backend's owner decision 6
+> keeps every key of a backend that completes by itself non-extractable, so no caller exists; the
+> concept comes back with the first backend that exports asynchronously.
 
 ### D7. One source of truth, and the table (a ruling, R1)
 

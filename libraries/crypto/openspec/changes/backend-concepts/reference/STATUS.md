@@ -1,7 +1,8 @@
 # webcpp::crypto backend-concepts: where the implementation stands
 
-2026-12-05: tasks 1.1 (reviewed clean) and 1.2 built, on the primitives change's head; tasks
-2.1 to 4.2 not started. Nothing is pushed: the primitives change merges first.
+2026-12-05: tasks 1.1 (reviewed clean), 1.2 and 2.1 built and their review fixes made, on the
+primitives change's head (primitives merged since; origin/main is merged in before delivery);
+tasks 2.2 to 4.2 not started. Nothing is pushed.
 
 ## The bases
 
@@ -125,6 +126,63 @@
   unchanged on main) carry the suppression with its reason, as `random_device` does**, and
   `system_entropy`'s Doc Comment names no entropy API (the lint's clock, disk and network rule).
   Cost: none.
+- **1.2-I1: the asynchronous concepts mirror `async.hpp`'s calls exactly**: the executor as
+  `Executor const&`; a key pair, a public key, a signature, a scheme and a policy as const
+  lvalues; the views as const lvalues of dynamic extent; the AEAD as a mutable lvalue (its
+  `async_seal` and `async_open` are non-const); the token forwarded; `from_secret`, `from_key` and
+  `generate` as member templates. `backend_concepts_asynchronous` proves each with a stand-in that
+  takes it otherwise (another or a mutable executor, a mutable object, an rvalue AEAD, a
+  fixed-extent view, another token, a non-template member); a mutation back to a by-value
+  executor fails the test. The header states the contract the concepts cannot (views valid until
+  the completion, the guard held by the public function, the completion posted, never inline,
+  errors as `crypto::error`, allocation through the handler's allocator). Cost: none.
+- **1.2-I2: P-256 signs and verifies in a digest form or a message form**: browser-backend's D3
+  gives its synchronous P-256 engine `sign(state, message, signature)`, WebCrypto hashing the
+  message with SHA-256, and WebCrypto cannot sign a digest; so beside `p256_ecdsa_signing` and
+  `p256_ecdsa_verifying` (the digest, BearSSL's form) come `p256_ecdsa_message_signing`
+  (`sign_message(state, message, signature)`, fallible) and `p256_ecdsa_message_verifying`
+  (`verify_message(point, message, signature)`, fallible: `invalid_signature` when it does not
+  verify, another error when the backend fails, which WebCrypto can). A backend has either form or
+  both; task 3.1's `supports_v` counts P-256 signing and verifying as supported with either; part B
+  wires the public functions to the message form with its engine. The test proves a WebCrypto-like
+  engine satisfies the message form and not the digest one, and BearSSL's the reverse. Cost if
+  wrong: two concepts to drop.
+- **1.2-I3: `ed25519ph<E, KeyEngine>`** (D4 wrote `ed25519ph<E>`): `sign` and `sign_digest` read
+  the key's state, which is the Ed25519 key engine's, so the concept names that engine to type the
+  parameter. Cost: none.
+- **1.2-I3: `async_import_secret` and `async_import_key`** (D4 wrote one `async_import<E, A>`
+  behind both): a key pair is made from a secret by `from_secret<Keypair>`, a cipher from a key by
+  `from_key<Cipher>`, two calls of different names, so two concepts, named alike after what they
+  import. Browser-backend lists `async_import` among the names it assumes and follows a rename
+  (its text: "this change follows them"); the delivery's note to part B names the two. Cost: none.
+- **1.2-I3: no `async_export`**: browser-backend's owner decision 6 makes every key of a backend
+  that completes by itself non-extractable, and its list of assumed concepts excludes it by name;
+  `async.hpp` has no caller. The concept comes back with the first backend that exports
+  asynchronously, its shape then fixed by that caller. Cost if wrong: one concept to add.
+- **1.2-M1: `ed25519_to_x25519`'s `x25519_secret` is an export in all but name**: the concept's
+  doc says the derived secret leaves the backend and is refused wherever `ed25519_export` is; task
+  3.1's export trait governs it too. Cost: none.
+- **1.2-M2: the amendments' traits are owned by tasks 3.1 and 3.2** (generation and the two-way
+  check; the order of diagnostics), now named there. Cost: none.
+- **1.2-M3: the four key concepts take no curve**: `*_import`, `*_generate` and `*_export` are the
+  same constraint on every curve over the shared `secret_key_size`, and only `*_public` differs;
+  `keys.hpp` and each curve header say so, and the family a table cell carries tells the curves
+  apart (3.1). Cost: none.
+- **1.2-M4: `entropy_source`'s contract** (no state, so concurrent calls from any thread; no
+  allocation; a library source reads its canary first) is in `entropy.hpp`. Cost: none.
+- **1.2-M5: `decompress` stays a backend operation, unlike `compress`**: compressing writes the
+  parity of y into a prefix byte, on bytes the public type has; decompressing is a field square
+  root mod p, arithmetic a backend that holds keys in hardware may supply and the public type
+  cannot do without big-number code of its own. Cost if wrong: one operation moved to the public
+  type, with that arithmetic.
+- **1.2-M6: every dynamic view and the parity byte have a wrong-shape stand-in** (Ed25519's
+  `message_bytes`, Ed25519ph's `piece_bytes`, DER's `der_bytes`, P-256's message views and
+  `parity_prefix`). Ed25519 has no opaque-key case: D3 asks P-256 and X25519. Cost: none.
+- **1.2-M7: every stand-in numbers its operations from `first_op`**, so none reads as `move_op`
+  or `reset_op`. Cost: none.
+- **1.2-M9: MSVC 14.3/14.5 is on the delivery checklist** (`ledger.md`) for the
+  `requires(Engine::state ...)` parameters without `typename` and `KeyEngine::state const&`.
+  Cost: none.
 - **No implementer or reviewer subagents in this run**: the stream ran as a fork that may not start
   subagents, so task 1.1 has no independent review yet. Cost: the review is owed before delivery.
 
@@ -148,3 +206,7 @@
   with `keypair_engine_failure` and `rfc8410_no_backend` new and mutation-checked; the generated
   table files regenerated and `generate_test.py` passing; the macOS clang-tidy and the Linux lint
   clean.
+- Task 1.2's review fixes (crypto `c083588`, superproject `f4bfddd`): `backend_concepts_keys` and
+  `backend_concepts_asynchronous` green on Clang, each new requirement mutation-checked (a
+  by-value executor, a fixed-extent message view); the macOS clang-tidy and the Linux lint clean.
+  GCC 15, wasip2 and Emscripten run again on the final head (scoped fix round).
