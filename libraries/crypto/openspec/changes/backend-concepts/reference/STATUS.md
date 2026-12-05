@@ -35,5 +35,6 @@ change's head; tasks 1.2 to 4.2 not started. Nothing is pushed: the primitives c
 
 ## Verification
 
-- Task 1.1: `backend_concepts_symmetric` (with and without exceptions) and the three headers
-  compiled alone, green on Clang, GCC 15, wasip2 and Emscripten.
+- Task 1.1 (crypto `c0e05f4`, superproject `53ea243`): `backend_concepts_symmetric` (with and
+  without exceptions) and the three headers compiled alone, green on Clang, GCC 15, wasip2 and
+  Emscripten; the macOS clang-tidy and the Linux lint clean. MSVC not run yet.
