@@ -65,7 +65,7 @@ namespace ciphers = webcpp::crypto::ciphers;
 namespace unauthenticated_encryption = webcpp::crypto::unauthenticated_encryption;
 
 // NIP-44 version 2's encryption, keys from HKDF, ChaCha20 from block 0 (in a program, not in crypto).
-auto cipher = ciphers::chacha20<>::from_key(chacha_key);                // a secure::secret<32>, or 32 bytes
+auto cipher = ciphers::chacha20<>::from_key(chacha_key.bytes());        // a secure::secret<32>'s bytes, or 32 bytes
 auto const sealed = cipher->apply_keystream(chacha_nonce, padded, 0);    // padded is ciphertext after
 auto const same = unauthenticated_encryption::apply_keystream(*cipher, chacha_nonce, padded, 0);   // decrypts it again
 ```
@@ -314,8 +314,9 @@ includes no backend.
 `ciphers/chacha20.hpp` holds the alias, includes `stream_cipher.hpp` and, when the program links
 the default, the default's backend header (`WEBCPP_CRYPTO_DETAIL_DEFAULT_CHACHA20_SODIUM`), and
 checks the concept on `detail::concept_check_backend`, as `chacha20_poly1305.hpp` does. A key
-given as a `secure::secret<32>` (an HKDF's or an agreement's output) converts to the span; a
-temporary secret is refused by secret's own deleted conversion.
+given as a `secure::secret<32>` (an HKDF's or an agreement's output) reaches the span by its
+`bytes()`: a secret converts implicitly only to a fixed-extent span, and HPKE gives its keys the
+same way.
 
 ### D2. `apply_keystream`: the contract
 
@@ -424,9 +425,10 @@ result<void>` (for ChaCha20 a 12-byte span and a `std::uint32_t`), `move(target,
 |---|---|---|---|---|
 | libsodium | `std::array<unsigned char, 32>` key | `sodium_ready()`, copy | `crypto_stream_chacha20_ietf_xor_ic(data, data, size, nonce, counter, key)`, in place (libsodium's contract allows `c == m`) | never past the guards; libsodium's own `sodium_misuse` is unreachable (R6) |
 | BearSSL | `std::array<std::uint8_t, 32>` key | copy | `detail::bearssl_chacha20()(key, nonce, counter, data, size)`, its SSE2 code where present, `br_chacha20_ct_run` under the seam `WEBCPP_CRYPTO_DETAIL_BEARSSL_PORTABLE` | never |
-| OpenSSL | one `EVP_CIPHER_CTX*`, keyed once for "ChaCha20" fetched by name | `openssl_context(..., "ChaCha20", key, ...)`, as ChaCha20-Poly1305's | a 16-byte IV, the counter little-endian then the nonce (OpenSSL's `ChaCha20` IV), set by `EVP_CipherInit_ex(context, nullptr, nullptr, nullptr, iv, 1)`, as GCM's engine sets its nonce, then `EVP_CipherUpdate` in pieces of at most 2^30 bytes (its length is an `int`, R18) | `backend_failure`, the error queue left as GCM's engine leaves it |
+| OpenSSL | one `EVP_CIPHER_CTX*`, keyed once for "ChaCha20" fetched by name | `openssl_context(..., "ChaCha20", key, ...)`, as ChaCha20-Poly1305's | a 16-byte IV, the counter little-endian then the nonce (OpenSSL's `ChaCha20` IV), set by `EVP_CipherInit_ex(context, nullptr, nullptr, nullptr, iv, 1)`, as GCM's engine sets its nonce, then `EVP_CipherUpdate` in pieces of 2^30 bytes, whole 64-byte blocks, the last one shorter (its length is an `int`, R18) | `backend_failure`, the error queue left as GCM's engine leaves it |
 
-Each reads its backend's canary first, as the AEAD engines do; `move` copies and wipes (libsodium,
+libsodium's and BearSSL's read their backend's canary first, as the AEAD engines do; OpenSSL has no
+canary, and its engine reads none; `move` copies and wipes (libsodium,
 BearSSL) or moves the pointer (OpenSSL); `reset` wipes the key or frees the context
 (`EVP_CIPHER_CTX_free` cleanses the key) and then wipes the state with `secure::erase_secret`. The
 state of a backend whose header does not specialise it is empty, and its engine is the family's
@@ -469,6 +471,10 @@ free forms, which name no backend (owner decision 7), meet the same refusal thro
 call, so every form, member or free, stops the build with that one `static_assert`, which says: "webcpp::crypto: WebCrypto has no ChaCha20: no form of the raw
 stream cipher, synchronous or asynchronous, runs on the browser's backend; name a native backend
 for it." (R10). Message tests pin it with a stand-in backend, as `open_asynchronous_backend` does.
+On such a backend the engine's generated refusal is not expanded (`detail::stream_refusal` is empty
+there, and so are the AEADs', the secret boxes' and the boxes' refusals): a kept `from_key` result
+destroys an object, whose destructor names the engine after the member's refusal, which speaks for
+that backend alone (`from_key_chacha20_asynchronous_backend` pins it).
 On Emscripten the default (libsodium compiled to wasm) runs every form, as ChaCha20-Poly1305's
 does.
 
@@ -582,6 +588,7 @@ class poly1305 {
 public:
     using backend_type = Backend;
     using family_type = families::poly1305;                        // the capability table's family
+    using name_type = families::poly1305;                          // the algorithm supports_v reads
     using result_type = boost::hash2::digest<16>;                  // the AEADs' and boxes' tag type
     static constexpr std::size_t key_size = families::poly1305::key_size;
     static constexpr std::size_t tag_size = families::poly1305::tag_size;
@@ -613,8 +620,8 @@ D13), as `ciphers/stream_cipher.hpp` includes `unauthenticated_encryption/stream
 when the program links the default, the default's backend header
 (`WEBCPP_CRYPTO_DETAIL_DEFAULT_POLY1305_SODIUM`), and checks the concept on
 `detail::concept_check_backend`. One header holds what ChaCha20 splits in two, because Poly1305 has
-one family and no `basic_` template (R22). A key given as a `secure::secret<32>` converts to the
-span.
+one family and no `basic_` template (R22). A key given as a `secure::secret<32>` reaches the span
+by its `bytes()` (D1).
 
 ### D12. `authenticate` and `verify`: the contract
 
@@ -710,7 +717,7 @@ result<void>`, `noexcept`, called with checked sizes.
 | Backend | `authenticate` | Fails |
 |---|---|---|
 | libsodium | `read_canary`, `sodium_ready()`, `crypto_onetimeauth_poly1305(tag, message, size, key)`; an empty message passed as a pointer to a byte of the engine's own with length 0 (R24) | never (libsodium returns 0) |
-| OpenSSL | `read_canary`, `openssl_memory_guard()`, `ERR_set_mark()`, `EVP_MAC_fetch(nullptr, "POLY1305", nullptr)`, `EVP_MAC_CTX_new`, `EVP_MAC_init(context, key, 32, nullptr)`, `EVP_MAC_update(context, message, size)` (a `size_t`, no pieces), `EVP_MAC_final(context, tag, &written, 16)` with `written == 16`, `EVP_MAC_CTX_free` (which cleanses the key) and `EVP_MAC_free`, `ERR_pop_to_mark()` | `memory_functions_not_installed`, `errc::not_enough_memory` (a null context), `backend_failure` (a null fetch or a failed call) |
+| OpenSSL | `openssl_memory_guard()` (no canary: OpenSSL has none, and its engine reads none), `ERR_set_mark()`, `EVP_MAC_fetch(nullptr, "POLY1305", nullptr)`, `EVP_MAC_CTX_new`, `EVP_MAC_init(context, key, 32, nullptr)`, `EVP_MAC_update(context, message, size)` (a `size_t`, no pieces), `EVP_MAC_final(context, tag, &written, 16)` with `written == 16`, `EVP_MAC_CTX_free` (which cleanses the key) and `EVP_MAC_free`, `ERR_pop_to_mark()` | `memory_functions_not_installed`, `errc::not_enough_memory` (a null context), `backend_failure` (a null fetch or a failed call) |
 
 `doc/tables/crypto.json` gains the family `poly1305` (group `authenticators`, since 0.2, measured
 "tag of 16 KiB", header `<webcpp/crypto/authenticators/poly1305.hpp>`, the name `poly1305` of
@@ -893,12 +900,16 @@ Each says what was ruled, why, and the cost if the ruling is wrong.
 - **R17. The spec adds requirements and modifies none** - why: nothing of an existing requirement
   changes (ChaCha20-Poly1305, the AEAD contract, the error values already defined) - cost if
   wrong: none.
-- **R18. OpenSSL's `apply` feeds `EVP_CipherUpdate` pieces of at most 2^30 bytes** - why: its
-  length is an `int`; the context keeps the keystream's position between pieces, and the guards
-  have already kept the whole call within the counter - cost if wrong: none.
-- **R19. `from_key` takes a span, which a `secure::secret<32>` gives by its conversion** - why:
-  the AEADs' factories do the same; a second overload would be a second path to test - cost if
-  wrong: none.
+- **R18. OpenSSL's `apply` feeds `EVP_CipherUpdate` pieces of 2^30 bytes, whole 64-byte blocks,
+  the last one shorter (`detail::openssl_chacha20_piece`, given to `openssl_update`, whose default
+  stays GCM's and ChaCha20-Poly1305's `INT_MAX / 16 * 16`)** - why: its length is an `int`; the
+  context keeps the keystream's position between pieces, and the guards have already kept the whole
+  call within the counter; whole blocks make each piece start a block, and the release agreement
+  test's 2^30 + 64 bytes cross exactly one piece's end - cost if wrong: none.
+- **R19. `from_key` takes a span, which a `secure::secret<32>` gives by its `bytes()`** - why:
+  the AEADs' factories do the same; a second overload would be a second path to test; a secret
+  converts implicitly only to a fixed-extent span, not to the dynamic span `from_key` takes (Task
+  3's ruling) - cost if wrong: none.
 - **R20. The algorithm namespace `crypto::authenticators`, the header
   `<webcpp/crypto/authenticators/poly1305.hpp>`, the purpose header
   `<webcpp/crypto/single_use_key_authentication/authenticator.hpp>`** - why: owner decision 6 names

@@ -196,9 +196,9 @@ on the lane tree, through heavy.sh); fix every finding of one run in the task's 
    move, on the empty object `async_from_key` completes with after `invalid_key_size`. Expected:
    `invalid_state`, data untouched. Tasks 3 and 5.
 4. **OpenSSL's IV and its pieces.** A call from counter 2^32 - 2 over 128 bytes, a call of more
-   than 2^30 bytes on a 64-bit native build (one, in the release agreement run only, R18), a second
-   call after the first on the same object with another counter. Expected: the bytes of libsodium.
-   Task 4.
+   than 2^30 bytes on a 64-bit native build (2^30 + 64, two pieces, in the release agreement run
+   only, R18), a second call after the first on the same object with another counter. Expected: the
+   bytes of libsodium. Task 4.
 5. **The browser's refusal is the one error.** `apply_keystream`, the free form, `async_from_key`
    and `async_apply_keystream` on the stand-in backend. Expected: the build stops with the
    stream cipher's refusal alone (`alone` in each message test). Task 5.
@@ -482,8 +482,8 @@ if (detail::counter_overflows<block_size>(data_bytes.size(), initial_counter)) {
     bytes at 2^32 - 1 `counter_overflow` with the data untouched, 128 bytes at 2^32 - 2 accepted;
     0 bytes at 2^32 - 1 accepted. The stream continued: 128 bytes from counter 7 equal 64 from 7
     then 64 from 8. The nonce inside the data (Review Focus 2). Empty data with a null `data()`.
-    The key as a `secure::secret<32>` lvalue. Moving: the target works, the source refuses, a
-    self-move assignment keeps the key.
+    The key as a `secure::secret<32>` lvalue, given by `bytes()`. Moving: the target works, the
+    source refuses, a self-move assignment keeps the key.
   - `stream_cipher_concepts_test.cpp`: `unauthenticated_encryption::stream_cipher<ciphers::chacha20<>>`;
     `!secret_key_encryption::aead::cipher<ciphers::chacha20<>>`;
     `!secret_key_encryption::authenticated_box<ciphers::chacha20<>>`;
@@ -601,7 +601,7 @@ template <> struct stream_engine<families::chacha20, backends::openssl> {
     // init: openssl_context(made_context, "ChaCha20", key_bytes, ...) as ChaCha20-Poly1305's, with no IV.
     // apply: std::array<unsigned char, 16> iv: bytes 0-3 initial_counter little-endian, 4-15 the nonce;
     //   EVP_CipherInit_ex(context, nullptr, nullptr, nullptr, iv.data(), 1) == 1 (as GCM's engine), else backend_failure;
-    //   then EVP_CipherUpdate(context, out, &written, in, piece) over pieces of at most 2^30 bytes,
+    //   then EVP_CipherUpdate(context, out, &written, in, piece) over pieces of 2^30 bytes (whole blocks, the last shorter),
     //   each written == piece, else backend_failure; no EVP_CipherFinal (a stream cipher has no final block).
     // move: the pointer; reset: EVP_CIPHER_CTX_free, then wipe the state.
 };
@@ -934,8 +934,8 @@ return {};
     bytes `invalid_key_size`; tags of 0, 15 and 17 bytes `invalid_tag_size`; both wrong
     `invalid_key_size`. Forgeries: each of the 16 tag bytes with its low and high bit flipped, a
     message bit flipped, the message one byte shorter, each `authentication_failed`. The empty
-    message with a null `data()` gives s. The key as a `secure::secret<32>` lvalue. Overlapping
-    key, message and tag spans.
+    message with a null `data()` gives s. The key as a `secure::secret<32>` lvalue, given by
+    `bytes()`. Overlapping key, message and tag spans.
   - `authenticator_concepts_test.cpp`:
     `single_use_key_authenticator<authenticators::poly1305<>>`; not for
     `ciphers::chacha20_poly1305<>`, `ciphers::chacha20<>`, `ciphers::gcm<ciphers::aes256<>>`,
@@ -1014,7 +1014,7 @@ Model tier: standard. Covers tasks.md 6.2 and 6.3; design D14 to D17, R26, R27.
 template <> struct authenticator_engine<families::poly1305, backends::openssl> {
     [[nodiscard]] static boost::system::result<void> authenticate(std::span<std::uint8_t const, 32> key_bytes,
         std::span<std::uint8_t const> message_bytes, std::span<std::uint8_t, 16> tag_bytes) noexcept;
-        // read_canary; openssl_memory_guard; ERR_set_mark; EVP_MAC_fetch(nullptr, "POLY1305", nullptr);
+        // (no canary: OpenSSL has none) openssl_memory_guard; ERR_set_mark; EVP_MAC_fetch(nullptr, "POLY1305", nullptr);
         // EVP_MAC_CTX_new; EVP_MAC_init(context, key, 32, nullptr); EVP_MAC_update; EVP_MAC_final(.., &written, 16),
         // written == 16; EVP_MAC_CTX_free; EVP_MAC_free; ERR_pop_to_mark. Every path frees what it made.
 };
@@ -1272,7 +1272,8 @@ $H $B2 -a --dump-tests --build-dir=bin/lane-emscripten --out-xml=emscripten.prim
   `detail::complete_by_post`, `detail::async_access`, `detail::dependent_false` (engines.hpp), `detail::bearssl_chacha20`,
   `WEBCPP_CRYPTO_DETAIL_BEARSSL_PORTABLE`, `sodium_ready`, `read_canary`,
   `WEBCPP_CRYPTO_DETAIL_SODIUM_CANARY`, `WEBCPP_CRYPTO_DETAIL_BEARSSL_CANARY`, `openssl_context`,
-  `crypto::from_key`, `webcpp::test::cover_aead`, `secure::secret<N>`'s span conversion;
+  `crypto::from_key`, `webcpp::test::cover_aead`, `secure::secret<N>`'s `bytes()` (its implicit
+  conversion is to a fixed-extent span only);
   libsodium's `crypto_stream_chacha20_ietf_xor_ic` and its `sodium_misuse` bound
   (`stream_chacha20.c`), BearSSL's `br_chacha20_ct_run` (`chacha20_ct.c`, 32-bit counter returned),
   OpenSSL's ChaCha20 counter carry (`cipher_chacha20_hw.c`) at the superproject's pins; webcpp::hash's
