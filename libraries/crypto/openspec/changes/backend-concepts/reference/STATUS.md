@@ -438,6 +438,19 @@ pending. Nothing is pushed.
   `async_sign` keeps `input_valid_v` as its own check, so that on a synchronous message-only
   backend a prehashed digest reaches `sign`'s own message (`p256_prehashed_message_only`).
   `p256_message_form` asserts both concepts on the message-only stand-in. Cost: none.
+- **Final re-review N1: the digest-form query is a query**: `signs_digest_v` and
+  `verifies_digest_v` of P-256 formed `p256_ecdsa_signing<Engine>` even for an unspecialised
+  engine, so `can_sign` and `can_verify` of a prehashed digest stopped the build on a backend
+  without P-256 (libsodium) and on the default key pair without its backend's header, where at
+  `2fdc397` they answered. `detail::p256_signs_digest` and `p256_verifies_digest` (`consteval`)
+  form the concept only for a specialised engine; `p256_message_form` asserts both queries on
+  libsodium and on the default key pair, and fails to compile on the code before the fix (Clang
+  and GCC 15). Cost: none.
+- **Follow-up, not this stream: archiving needs `libraries/crypto/openspec/specs/crypto`**:
+  OpenSpec 1.16's validation says an archive would refuse this change's `## MODIFIED
+  Requirements`, since no crypto change was ever archived and the spec does not exist yet; CI's
+  1.10.0 passes. Whoever archives crypto's first change creates the spec (or turns the MODIFIED
+  requirements into ADDED ones). Cost: none here.
 - **Final review M5: the public-key formats have a use case of their own**: `crypto.json`'s use
   case for Ed25519's and X25519's key formats lists the key pair's operations
   (`ed25519_formats`, `x25519_formats`), and a new one, "read or write an Ed25519 or X25519 public
