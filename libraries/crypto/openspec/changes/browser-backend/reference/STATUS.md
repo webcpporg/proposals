@@ -51,3 +51,25 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
     `supports_capability_v<capabilities::..., B>` asks one cell;
   - `crypto::error`'s last value is `counter_overflow = 22` (primitives); this change's
     `cannot_suspend` and `key_on_another_thread` are 23 and 24.
+
+## Task 1 rulings (the browser's suspension and its errors)
+
+- **T1.** The static initializer's line has no `.expected` file: the test compares the printed
+  line with a pinned literal in C++ (`browser_static_initializer_test.cpp`) and fails on any
+  difference, so the pin lives next to the call that produces it and runs in all four builds.
+- **T2.** `webcpp_crypto_wait` is declared `__async: 'auto'` in `webcrypto.js`, not `true`:
+  with `true` Emscripten 6.0.11 does not wrap the import in `Asyncify.handleAsync`, so under
+  Asyncify it returned 0 at once without waiting (reproduced in the spike); `'auto'` wraps it
+  under Asyncify and marks it suspending under JSPI.
+- **T3.** The pre-js reads `Module.ccall` through `Object.getOwnPropertyDescriptor`: a debug build
+  defines an aborting getter for an unexported runtime method, and a plain read aborted the
+  program. Under Asyncify only one asynchronous operation runs at a time, so no export can
+  suspend while main sleeps; the listed export is tested after main returned there (under JSPI
+  both while main waits and after it returned). The pre-js's `preRun` hook restoring
+  `WebAssembly.promising` and `Suspending` was confirmed: exports are instrumented before it.
+- **T4.** Under Asyncify a plain export called from a JavaScript event after main returned is
+  detected (the bottom of `exportCallStack` is not main and no asynchronous `ccall` is in
+  flight), so the second blind spot design R6 lists is covered; the test asserts it. The text of
+  the spec and design R6 is updated in Task 13.
+- **T5.** The include boundary's exception for `backends/browser.hpp` is added with the header in
+  Task 2: the boundary rule refuses an exception glob that matches no file.
