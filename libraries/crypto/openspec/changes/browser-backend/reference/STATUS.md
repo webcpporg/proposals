@@ -109,3 +109,51 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   refusal, the generator's row traits, the opaque backend's message tests) shipped with
   backend-concepts (P3); Task 2 sets the browser row's traits: `exports_secret_keys` false,
   `imports_secret_keys` true.
+
+## Task 1 review rulings (review-1.md's findings, folded after Task 2)
+
+- **T12.** The suspension detector is a JavaScript library of its own (`src/browser/suspension.js`
+  as a second `--js-library`), no longer a pre-js (review I1, I2). Its bookkeeping is a library
+  object, so it lives in the module's scope, one per instance of a MODULARIZE factory, and it
+  hooks the runtime through `addOnPostCtor`, which a program's assignment of `Module.preRun` or
+  `Module.onRuntimeInitialized`, or an `INCOMING_MODULE_JS_API` that leaves them out, cannot
+  replace (the tests `browser_suspension_late_hooks`, `browser_suspension_narrow_module_api`).
+  `webcpp_crypto_can_suspend` moves with it. The Asyncify `initialized` flag is gone: during the
+  static initializers the outermost export is `__wasm_call_ctors`, which the detector refuses.
+  The design's D5 and the plan's file table ("the pre-js") are updated in Task 13.
+- **T13.** Ruling R5 holds with two webcpp::crypto modules on one page (review I1; the test
+  `browser_two_modules`, whose post-js loads a second instance of the program as a module of its
+  own while the first instantiates): the JSPI wrappers track only the module's own exports and
+  imports (those of its `wasmExports` and `wasmImports`) and hand every other function to the
+  function they wrapped; the restore is nesting-safe (a wrapper another module's wrapper replaced
+  is retired, and the restore above it skips retired wrappers through a mark shared on the page,
+  `Symbol.for('webcpp.crypto.suspension')`), so WebAssembly's own functions come back whatever
+  order the modules instantiate in. A function Emscripten makes promising after the restore
+  (embind's asynchronous functions, a promising dynCall) is not tracked: refused, the safe side.
+- **T14.** Both waits survive a pending promise that rejects in spite of `settle` (review I3): it
+  becomes a failed envelope (`backend_failure`), and `settle` catches a result its envelope cannot
+  convert; a wait of a handle without a promise is the `InvalidStateError` envelope (review m8's
+  test).
+- **T15.** R6's undetectable cases are, under both variants, a plain export called synchronously
+  from JavaScript that C++ called (review m2), and the microtask after a promising export that
+  suspended and resumed returned, whose activation leaves the bookkeeping only when its promise
+  settles (Asyncify's count of `ccall`'s calls has the same window; review m1). Carried to the
+  spec and design R6 and to the guide in Task 13.
+- **T16.** Under Asyncify, the functions `Module.cwrap` makes with `{async: true}` are counted as
+  `Module.ccall`'s calls are (review m3); the runtime's own `ccall`, which a program's EM_ASM or
+  post-js may call, is not: refused, the safe side.
+- **T17.** `cannot_suspend`'s message keeps the design's punctuation, "...a worker thread); call it
+  on main's stack..." (review m4).
+- **T18.** Handles are unsigned 32-bit on the JavaScript side, read with `>>> 0` where C++ passes
+  them as ints, and the counter wraps from 2^32 - 1 back to 1 (review m5; the test
+  `high_handles`).
+- **T19.** `webcppCrypto.calls` counts the operations `settle` starts, every WebCrypto call among
+  them; the refusal tests assert it unchanged, and a wait is seen to raise it (review m6).
+- **T20.** Under Asyncify the detector knows main by the export WebAssembly gave, which is what
+  Asyncify's stack of exports holds: the first export Asyncify pushes on its empty stack while the
+  runtime's `callMain` runs (the library wraps `callMain`). Neither `wasmExports['main']` (a build
+  that wraps the exports again, `-sABORT_ON_WASM_EXCEPTIONS`; the test
+  `browser_suspension_abort_on_exceptions`) nor the name `main` (a release build minifies the
+  exports' names) finds it (review m7). The release correctness run of every browser test (no
+  measurement) found the second: Asyncify refused main in every release build, the code before
+  the review included; all 32 browser builds now pass in debug and release.
