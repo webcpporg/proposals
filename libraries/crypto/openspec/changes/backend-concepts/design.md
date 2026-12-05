@@ -295,6 +295,14 @@ list nor in the table (R6). A missing operation is a diagnostic naming the conce
 operation (each concept is a conjunction of named sub-requirements, so compilers print which one
 failed).
 
+> **As built (task 3.1, `reference/STATUS.md`)**: the marker is a variable template beside each
+> specialisation, `detail::specialized_engine_v<Engine>`, not a member, since reading a member
+> would instantiate a refusing primary; a family row lists its capabilities (`"capabilities"`,
+> each with its kind, concept and engines) and a backend's cell those its engines have;
+> `capabilities_test` folds over `detail::shipped_backends` and checks each capability's engines,
+> counted only where marked, against its cell, and the secret-key traits against the export and
+> import engines.
+
 ### D6. Asynchronous and opaque together
 
 > **Amended on 2026-11-30 by browser-backend** (owner decision of 2026-11-23): a backend that
@@ -347,6 +355,11 @@ when its engine satisfies the concept. The table stays, as the header-free decla
   the table's one cell per capability. An opaque backend thus supports P-256 without export, and a
   program asks `supports_capability_v<capabilities::p256_export, B>` before it calls `secret()`.
   Both stay header-free and both are checked against the concepts.
+
+> **As built (task 3.1)**: the capability tags are `crypto::capabilities::<name>`, and a capability
+> is of a kind, `use` among them, which `supports_v` counts; P-256's digest and message forms each
+> count for signing and verifying. `exports_secret_keys_v` and `imports_secret_keys_v` are public
+> in `<webcpp/crypto/supports.hpp>` beside `supports_capability_v`, generated into `detail`.
 
 ### D8. secp256k1 behind an engine
 

@@ -2,7 +2,7 @@
 
 2026-12-05: tasks 1.1, 1.2, 2.1 and 2.2 built and reviewed clean, on the primitives change's head;
 2.3 built; `origin/main` (primitives merged) merged into the three branches before 3.1, the full
-lanes green on the merged head; 3.1 to 4.2 not started. Nothing is pushed.
+lanes green on the merged head; 3.1 built; 3.2 to 4.2 not started. Nothing is pushed.
 
 ## The bases
 
@@ -172,6 +172,51 @@ lanes green on the merged head; 3.1 to 4.2 not started. Nothing is pushed.
   itself. The handle is a slot index; the table has eight slots per curve and is not thread-safe
   (one test drives it). Its asynchronous form runs the same engines and posts through
   `complete_by_post`. Cost: none.
+- **3.1: the specialisation marker is a variable template beside the engine**,
+  `detail::specialized_engine_v<Engine>`, not D5's member `is_specialization`: the reverse check
+  asks it of every capability's engine on every shipped backend, a family's refusing primary
+  among them, and reading a member instantiates the class, whose body is the refusal, which would
+  stop the check's own build. The variable template's specialisations never instantiate the
+  engine. Each backend header states its markers after its D5 assertions; BearSSL's refusing
+  `block_engine` has none, and a mutation that gives it one fails `capabilities_test` (its
+  templated members meet `block_cipher`, ruling 1.1-M10). Cost: none.
+- **3.1: one tag per capability, in `crypto::capabilities`**: the key capabilities keep the
+  catalogue's names (`p256_export`, `ed25519_to_x25519`, ...), P-256's DER is `p256_ecdsa_der`
+  (the concept `ecdsa_der`), and a family whose one capability is a concept other families share
+  (`aead`, `authenticated_box`, `box`, `block_cipher`, `stream_cipher`, `authenticator`) names its
+  tag after itself (`capabilities::chacha20_poly1305`, `capabilities::aes_block`), so that
+  `supports_capability_v` answers one family's cell. Cost: none.
+- **3.1: a capability's kind decides what `supports_v` counts** (R8): `import`, `generate`,
+  `public`, `export` (Ed25519's `ed25519_to_x25519` among them, ruling 1.2-M1), `use`, which
+  `supports_v` counts, and `auxiliary`, operations on public values the types need that are no
+  algorithm's use: P-256's `p256_point` and `p256_ecdsa_der`, secp256k1's `point`, its ECDSA
+  signature forms and its tweaks. secp256k1's uses are ECDSA and Schnorr signing and verifying,
+  recoverable signatures and ECDH; ElligatorSwift, MuSig2 and silent payments are families of
+  their own, each its one use. The generator refuses a cell that lacks a use of one of its
+  family's algorithms; P-256's digest and message forms stand for each other (`either`), so either
+  counts (ruling 1.2-I2). A capability of several engines (GCM's and the block cipher's three key
+  sizes) is present exactly where all of them meet it. Cost if wrong: a kind changed in
+  `crypto.json`.
+- **3.1: the secret-key traits are generated into `detail` and read by `crypto::`** in
+  `supports.hpp`, the header of `supports_v` (device-backends' D1 names `<webcpp/crypto/capabilities.hpp>`,
+  which crypto does not have; that change moves them if it keeps the name), from a backend row's
+  `exports_secret_keys` and `imports_secret_keys`, true unless the row says false; a type that is
+  no backend of the table, the test-only opaque backend among them, has both false. The generator
+  refuses a row whose cells contradict its traits, and one that imports nothing and does not
+  generate a family's keys (device-backends' D1 check, taken here). `capabilities_test` checks
+  them against the engines: a backend whose trait is false has no engine meeting an export (or
+  import) concept; one whose trait is true has a family's exports wherever it has its import, and
+  its import wherever it has its public key. Cost: none.
+- **3.1: the two-way check is a fold over `detail::shipped_backends`** (a `backend_list` of the
+  five tags): one class per backend whose assertions compare, on a backend the target links, each
+  capability's count of engines that are marked and meet the concept with its cell. A dropped cell
+  (BearSSL's `p256_export`) and a marker on a refusal (BearSSL's `block_engine`) each fail it, by
+  mutation. The cells the engines gave: BearSSL's P-256 without `p256_generate` and the message
+  forms, libsodium's Ed25519 and X25519 and libsecp256k1's keys without `*_generate`.
+  `supports_header_free` asks `supports_v`, `supports_capability_v` and the traits with no backend
+  header and no library. Cost: none.
+- **3.1: `llms.txt` was stale after task 2.3** (its `generate()` comments): regenerated in a commit
+  of its own; every task now runs `generate.py --check` with its lanes. Cost: none.
 - **1.2-I1: the asynchronous concepts mirror `async.hpp`'s calls exactly**: the executor as
   `Executor const&`; a key pair, a public key, a signature, a scheme and a policy as const
   lvalues; the views as const lvalues of dynamic extent; the AEAD as a mutable lvalue (its
