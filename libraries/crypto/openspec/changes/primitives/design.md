@@ -751,11 +751,15 @@ compiled to wasm) runs every form.
   included); arm64 14.5 runs them.
 - **Constant time**: the constant-time lane runs `authenticate` and `verify` on libsodium under
   memcheck and MemorySanitizer (`paths.hpp`, the key, the message and the tag marked secret, the
-  tag read through `mark_public`, `verify`'s verdict declassified by crypto itself, D12) and on
-  OpenSSL under memcheck alone (`ctgrind_test.cpp`); dudect (`dudect_sodium_test.cpp`) measures
-  `poly1305_authenticate` (the all-zero key against random keys, the message fixed) and
-  `poly1305_verify` (a matching tag against one that differs in its first byte, the key and the
-  message fixed, which measures crypto's comparison) natively and on wasip2.
+  tag checked with `carries_mark<Checker>(tag)`, `verify`'s verdict declassified by crypto itself,
+  D12) and on OpenSSL under memcheck alone (`ctgrind_test.cpp`); dudect (`dudect_sodium_test.cpp`)
+  measures `poly1305_authenticate` (the all-zero key against random keys, the message fixed) and
+  `poly1305_verify` (the right tag with its last byte flipped against the right tag with its first
+  byte flipped, both failing, the key and the message fixed, which measures crypto's comparison,
+  the probe of one that exits early) natively and on wasip2. A matching tag against a mismatching
+  one would measure the public verdict's return path, success against `authentication_failed`
+  (|t| 32.71 natively), not the comparison: as the AEAD open case of `dudect_test.cpp`, both
+  classes fail.
 - **Vectors**, `test/support/authenticator_checks.hpp`, run by `poly1305_sodium` and
   `poly1305_openssl`: RFC 8439 section 2.5.2 and Appendix A.3's eleven vectors, each through
   `authenticate`, `verify` and the free forms; the guards in their order; a tag with one bit flipped

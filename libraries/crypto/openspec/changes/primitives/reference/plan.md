@@ -1108,11 +1108,13 @@ natively and on wasip2, openssl memcheck); the generator's outputs.
 
 - [ ] **Step 1: Write the paths.** `one_time_tag`: a key, 200 bytes of message and a tag marked
   secret; `authenticate`, then `verify` with the right tag and with a tag differing in its last
-  byte; the tag read through `Checker::mark_public` of a checksum; `verify`'s verdict needs no
+  byte; the tag checked with `carries_mark<Checker>(tag)`; `verify`'s verdict needs no
   suppression (crypto declassifies it, D12). dudect: `poly1305_authenticate`, class 0 the all-zero
-  key and class 1 random keys, 64 bytes of message fixed; `poly1305_verify`, class 0 the matching
-  tag and class 1 a tag differing in its first byte, key and message fixed; both added to the
-  selection list and the program's comment.
+  key and class 1 random keys, 64 bytes of message fixed; `poly1305_verify`, class 0 the right tag
+  with its last byte flipped and class 1 the right tag with its first byte flipped, both failing,
+  key and message fixed (a matching tag against a mismatching one measures the public verdict's
+  return path, |t| 32.71, not the comparison; the AEAD open case also compares two failing
+  inputs); both added to the selection list and the program's comment.
 - [ ] **Step 2: Run the planted checks first**, then the lane:
   `$W/heavy.sh primitives $W/primitives/ct-run/linux.sh crypto constant-time`. Expected: the planted
   programs fail as designed, every path passes, no new suppression.
