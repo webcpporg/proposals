@@ -16,7 +16,7 @@ the end of every task. A plan with code goes in `reference/plan.md` when the pro
 
 ## 3. The table and the public API
 
-- [ ] 3.1 `crypto.json`'s family rows list their capabilities, one cell per capability; `generate.py` writes `supports_capability_v`, `detail::shipped_backends` and the specialization marker's check; `capabilities_test` checks the cells against the concepts both ways on every target and lane; `supports_v` header-free, meaning the use operations (D5, D7, R1, R7, R8)
+- [ ] 3.1 `crypto.json`'s family rows list their capabilities, one cell per capability; `generate.py` writes `supports_capability_v`, `detail::shipped_backends` and the specialization marker's check; `capabilities_test` checks the cells against the concepts both ways on every target and lane; `supports_v` header-free, meaning the use operations; a test that BearSSL's refusing `block_engine` carries no specialization marker (ruling 1.1-M10) (D5, D7, R1, R7, R8)
 - [ ] 3.2 Every public member asserts the capability it uses, after the primaries' generated refusals; message tests for each area (D9), including D5's diagnostic naming the concept and the operation an engine lacks (owned here by ruling 1.1-M7: task 1.1 proved the requirements with stand-ins, not messages)
 
 ## 4. The page and the delivery

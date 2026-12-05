@@ -63,6 +63,10 @@ merged. What that changes in the context above, ruled while building (`reference
   `client_session_keys`, `server_session_keys` and the three-argument sealed-box `open` are the
   engines' `seed_keypair`, `client`, `server` and `open(recipient_public, recipient_secret, sealed,
   out)`.
+- **The key engines take one set of names in task 2.1**: `import_secret`, `generate`,
+  `public_key` (fallible), `export_secret` (fallible) and `move` on every curve; X25519's engine,
+  stateless today, becomes state-based so that an opaque X25519 key has a state. P-256's
+  `p256_point` has no `compress` (the public type's, on bytes it has).
 - **The formats engines** are `ed25519_formats_engine` and `x25519_formats_engine` on libsodium;
   P-256's and secp256k1's formats call the curve's engine or library directly.
 - **HPKE** composes the curves' and webcpp::hash's public types and has no engine of its own.
