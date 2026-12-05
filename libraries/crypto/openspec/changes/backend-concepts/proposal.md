@@ -26,7 +26,7 @@ crypto's public types and the backends it ships.
   crypto_box), the sealed box, crypto_kx, Ed25519 (import, generate, sign, verify, export, to
   X25519), Ed25519ph, X25519 (import, generate, agree, export), P-256 (import, generate, public
   point, ECDSA sign and verify, ECDH, export, DER), secp256k1 (import, generate, public, export, ECDSA,
-  Schnorr, recoverable, ECDH, tweaks, ElligatorSwift, MuSig2, silent payments), constant-time base64, the
+  Schnorr, recoverable, ECDH, tweaks, ElligatorSwift, MuSig2, silent payments), the
   entropy source, and the asynchronous engine's operations. Each names its operations, their
   results (`result<void>`, `result<T>` or `bool` for a public predicate, outputs into fixed spans),
   `noexcept`, and states the semantic contract the compiler cannot check: who holds the timing
