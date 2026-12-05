@@ -1,9 +1,10 @@
 # webcpp::crypto backend-concepts: where the implementation stands
 
-2026-12-05: tasks 1.1, 1.2, 2.1 and 2.2 built and reviewed clean, on the primitives change's head;
-2.3 built; `origin/main` (primitives merged) merged into the three branches before 3.1, the full
-lanes green on the merged head; 3.1 built; 3.2 built and reviewed clean; 4.1 built and reviewed clean; 4.2 not
-started. Nothing is pushed.
+2026-12-05: tasks 1.1, 1.2, 2.1, 2.2 and 2.3 built and reviewed clean, on the primitives change's
+head; `origin/main` (primitives merged) merged into the three branches before 3.1, the full lanes
+green on the merged head; 3.1, 3.2 and 4.1 built and reviewed clean; `origin/main` merged again
+for 4.2; the final whole-branch review's fixes folded, their re-review and 4.2's final lanes
+pending. Nothing is pushed.
 
 ## The bases
 
@@ -423,8 +424,25 @@ started. Nothing is pushed.
 - **1.2-M9: MSVC 14.3/14.5 is on the delivery checklist** (`ledger.md`) for the
   `requires(Engine::state ...)` parameters without `typename` and `KeyEngine::state const&`.
   Cost: none.
-- **No implementer or reviewer subagents in this run**: the stream ran as a fork that may not start
-  subagents, so task 1.1 has no independent review yet. Cost: the review is owed before delivery.
+- **Final review M3: `async_from_secret` asks the import trait whatever its engine has**: the
+  trait's assertion was `imports || imports_secret_keys_v`, so an asynchronous engine with
+  `from_secret` on a backend that keeps its keys would have imported one; it now asserts the trait
+  first and alone, then the engine's `async_import_secret`, and calls the engine only under both.
+  Message test `kept_async_engine_imports` (with its MSVC twin) gives such an engine to a backend
+  of its own and expects the trait's message alone; it fails on the code before the fix. Cost:
+  none.
+- **Final review M4: `can_sign` and `can_verify` ask the curve's digest form for a prehashed
+  input**: `detail::signs_digest_v<Keypair, Scheme>` and `verifies_digest_v<PublicKey, Scheme>`
+  (`signing.hpp`), true unless the curve's header says otherwise; P-256's are true where the engine
+  is unmarked or has `p256_ecdsa_signing` (`_verifying`), as `p256_signing_checked` asks it.
+  `async_sign` keeps `input_valid_v` as its own check, so that on a synchronous message-only
+  backend a prehashed digest reaches `sign`'s own message (`p256_prehashed_message_only`).
+  `p256_message_form` asserts both concepts on the message-only stand-in. Cost: none.
+- **Final review M5: the public-key formats have a use case of their own**: `crypto.json`'s use
+  case for Ed25519's and X25519's key formats lists the key pair's operations
+  (`ed25519_formats`, `x25519_formats`), and a new one, "read or write an Ed25519 or X25519 public
+  key ... with no backend: raw or SPKI", lists the public-key rows, so `llms.txt` promises no
+  PKCS#8 of a public key. Cost: none.
 
 ## Verification
 
@@ -467,3 +485,24 @@ started. Nothing is pushed.
 - Task 2.2's review minors (crypto `d2482e5`, superproject `c37a20f`): every crypto test on Clang,
   `backend_concepts_secp256k1` on GCC 15 too, its new run-time guards mutation-checked (the entropy
   size and the recovery id); the macOS clang-tidy and the Linux lint clean.
+- Task 2.3's review fixes (crypto `ff217b7`, superproject `1e30171`): re-review approved; the
+  affected tests on Clang, the macOS clang-tidy and the Linux lint clean.
+- `origin/main` merged before 3.1 (crypto `96c2f82`, superproject `ec4af9b`): every crypto test on
+  Clang, GCC 15, wasip2 and Emscripten.
+- Task 3.1 (crypto `369a04c`, superproject `986c78c`) and its review fixes (crypto `0aa2f31`,
+  superproject `c5843e7`): every crypto test on Clang, GCC 15, wasip2 and Emscripten, the
+  generated `capabilities_test` among them; `generate.py --check` and `generate_test.py` (with the
+  capability cases now in `CASES`); the macOS clang-tidy and the Linux lint clean.
+- Task 3.2 (crypto `7cec9aa`, superproject `7040141`), its review fixes (crypto `db9fa30`) and
+  minors (crypto `ca53123`): every crypto test on Clang, GCC 15, wasip2 and Emscripten for 3.2, the
+  whole suite on Clang for its fixes (0 failed), the message tests with their MSVC twins
+  registered; the macOS clang-tidy and the Linux lint clean.
+- Task 4.1 (crypto `4cf9cb1`) and its review fixes (crypto `87889e1`, `2fdc397`): the page built
+  with its Doc Comment and rendered checks, `generate.py --check`, `generate_test.py`; the macOS
+  clang-tidy clean and the Linux lint clean at `4cf9cb1` (the fixes' Linux lint is 4.2's full
+  one).
+- The final review's fixes (crypto, after `2fdc397`): the affected message tests, `p256_message_form`,
+  `signing`, `opaque_backend` and `backend_concepts_asynchronous` on Clang, the new message test
+  failing on the code before the fix; `generate.py --check`, `generate_test.py` and the Jamfile
+  tools tests; the macOS clang-tidy. Task 4.2's full lanes (Clang, GCC 15, wasip2, wasip3,
+  Emscripten, MSVC 14.3 and 14.5, the constant-time lane, both full lints) run on the final head.

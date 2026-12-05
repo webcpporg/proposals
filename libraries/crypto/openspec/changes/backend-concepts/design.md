@@ -158,6 +158,12 @@ it, and is named after the capability, never after a backend: `backend::aead<Eng
 `backend::p256_ecdsa_signing<Engine>`. Each family header includes its area's header, and no
 concept header includes a backend.
 
+> **As built (`reference/STATUS.md`)**: no `encoding.hpp` (base64 moved to webcpp::codecs and the
+> PEM engine is gone, ruling "No `base64` concept"); `common.hpp` holds the shared contract and the
+> requirements every capability reuses, and `keys.hpp` the four key concepts that take no curve
+> (`key_import`, `key_generate`, `key_public`, `key_export`, ruling 1.2-M3), which each curve's
+> header names (`p256_import = key_import<Engine>`).
+
 ### D2. The contract every capability shares
 
 What a concept checks (C++ requirements):
@@ -393,6 +399,16 @@ uniform-types concepts (`crypto::keypair`, `crypto::aead`, ...) are the public a
 the backend concepts are what their members require of a backend, and the names never collide
 (`crypto::aead` versus `detail::backend::aead`).
 
+> **As built (task 3.2, `reference/STATUS.md`)**: a message says "this backend", not the
+> backend's name (a C++20 `static_assert` message is a literal; the instantiation notes name the
+> backend), and names the capability by its public tag: "webcpp::crypto: this backend has P-256
+> but not crypto::capabilities::p256_ecdsa_signing: ...". Before any capability, the secret-key
+> traits speak, each by its own message and alone (D3's and D6's amendments): `from_secret`,
+> `async_from_secret`, `secret()`, the private formats and `to_x25519()` on a backend that keeps
+> its keys name `crypto::imports_secret_keys_v` or `exports_secret_keys_v`, whatever its engine
+> has. `can_sign` and `can_verify` agree with `sign` and `verify` on P-256's two forms (final
+> review M4).
+
 ### D10. No public backend API (owner decision 5)
 
 The concepts, the engines and the states stay in `detail`; no `crypto::backend` namespace, no
@@ -485,6 +501,16 @@ struct opaque_p256_engine {
     static void reset(state&) noexcept;                                                // releases the handle
 };  // no import, no export: from_secret(bytes) and secret() refuse, naming p256_import and p256_export
 ```
+
+> **As built (`reference/STATUS.md`)**: the block above is the approved sketch. `supports_v`
+> counts the use operations alone (R8, ruling 3.1 "a capability's kind decides what `supports_v`
+> counts"): BearSSL's P-256 row is its signing, verifying and agreement, never `p256_import`, and
+> the generated `capabilities_test` checks each capability's cell against its concept both ways.
+> An opaque engine's public key is the fallible `public_key(state, point)` (the concept
+> `key_public`), not `void public_point`; and `from_secret(bytes)` and
+> `secret()` on it refuse by the secret-key traits, `crypto::imports_secret_keys_v` and
+> `exports_secret_keys_v`, before `p256_import` and `p256_export` (`test/backends/opaque.hpp`,
+> message test `opaque_keys_kept`).
 
 ## Risks / Trade-offs
 
