@@ -2,7 +2,7 @@
 
 2026-12-05: tasks 1.1 and 2.1 built and reviewed clean, 1.2 built and its two review rounds' fixes
 made, on the primitives change's head (primitives merged since; origin/main is merged in before
-delivery); task 2.2 in progress, 2.3 to 4.2 not started. Nothing is pushed.
+delivery); 2.2 built; 2.3 to 4.2 not started. Nothing is pushed.
 
 ## The bases
 
@@ -126,6 +126,33 @@ delivery); task 2.2 in progress, 2.3 to 4.2 not started. Nothing is pushed.
   unchanged on main) carry the suppression with its reason, as `random_device` does**, and
   `system_entropy`'s Doc Comment names no entropy API (the lint's clock, disk and network rule).
   Cost: none.
+- **2.2: one specialization per tag of `detail::backend::secp256k1_capabilities`** (key, point,
+  ecdsa, schnorr, recoverable, ecdh, tweak, ellswift, musig, silent_payments), the curve's headers
+  reaching them through `secp256k1_engine_of<Capability>`, fixed to `backends::secp256k1`: the curve
+  has one backend, so its public types take no backend parameter (D8 moves the calls, not the API).
+  D8's import, generate, public and export are one `key` engine, as every other curve's key engine
+  is. Cost if wrong: a backend parameter on the curve's types when a second backend comes.
+- **2.2: the engines name their native types** (`key_state`, `point`, `xonly_point`, MuSig2's
+  caches, nonces, sessions and signatures, silent payments' recipients, summaries and found
+  outputs), and the public layer holds them: the opaque classes keep their layout, the curve's
+  headers reach libsecp256k1 only through `backends/secp256k1.hpp` and call none of its functions. The backend header
+  asserts every engine reads the `key` engine's state and holds the `point` engine's types. Cost:
+  none.
+- **2.2: the context's storage stays in the public layer**: `secp256k1_import` requires
+  `context_size`, `valid_secret` and `start(state, storage, seed)`, the key pair allocating
+  `context_size()` bytes from its memory resource and the engine creating the context in them, so
+  that the memory option and the no-allocation test are unchanged and no engine allocates (D8). The
+  engine's `reset` wipes and destroys, the key pair returns the storage. Cost: none.
+- **2.2: the use engines read a `key_state const&`**, the key pair's context and keypair together;
+  only the tweak engine's `key_xonly_add` writes one. Cost: none.
+- **2.2: concepts beyond D4's list**: `secp256k1_point` (parse, serialize, compare, x-only), and
+  `secp256k1_ecdsa_forms` (compact validity, low S, DER), which the formats header and the verifier
+  policies need; `secp256k1_import`'s context functions. Cost if wrong: two concepts to fold.
+- **2.2: pointer arrays are spans of the C API's pointer type**: silent payments' outputs and
+  found outputs are `span<T*>`, as libsecp256k1 takes `T**`; the rest are `span<T const* const>`.
+  Cost: none.
+- **2.2: `recover` returns the key of any S**: refusing a high S is the caller's, as
+  libsecp256k1's own recovery leaves it; the public function still refuses one first. Cost: none.
 - **1.2-I1: the asynchronous concepts mirror `async.hpp`'s calls exactly**: the executor as
   `Executor const&`; a key pair, a public key, a signature, a scheme and a policy as const
   lvalues; the views as const lvalues of dynamic extent; the AEAD as a mutable lvalue (its
@@ -227,3 +254,8 @@ delivery); task 2.2 in progress, 2.3 to 4.2 not started. Nothing is pushed.
 - Task 1.2's second review fixes (crypto `b84dd2f`, superproject `b6aafc9`):
   `backend_concepts_keys` and `backend_concepts_asynchronous` green on Clang; the macOS clang-tidy
   and the Linux lint clean.
+- Task 2.2 (crypto `2eba99c`, superproject `b2de91d`): every crypto test on Clang, GCC 15, wasip2
+  and Emscripten, with `backend_concepts_secp256k1` new (every capability's concepts asserted on
+  libsecp256k1's engines, and on stand-ins that fail them with any one operation or shape wrong),
+  the concept header compiled alone, and the no-allocation, constant-time and wipe tests unchanged
+  and green; the macOS clang-tidy and the Linux lint clean.

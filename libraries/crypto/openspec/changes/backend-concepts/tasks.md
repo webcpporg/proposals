@@ -11,7 +11,7 @@ the end of every task. A plan with code goes in `reference/plan.md` when the pro
 ## 2. The engines checked
 
 - [x] 2.1 Every backend header asserts its engines' concepts; the formats engines dissolve into key and encoding capabilities (D5, R4)
-- [ ] 2.2 secp256k1's calls behind `secp256k1_engine<Capability, backends::secp256k1>`, split into its capabilities, each concept asserted; its no-allocation and constant-time tests unchanged (D8, R2)
+- [x] 2.2 secp256k1's calls behind `secp256k1_engine<Capability, backends::secp256k1>`, split into its capabilities, each concept asserted; its no-allocation and constant-time tests unchanged (D8, R2)
 - [ ] 2.3 The test-only opaque backend for P-256 and X25519, synchronous and asynchronous, outside the table; the `async_*` concepts tested on it; `generate()` through a backend's own generation (D3, R3, R6, R9)
 
 ## 3. The table and the public API

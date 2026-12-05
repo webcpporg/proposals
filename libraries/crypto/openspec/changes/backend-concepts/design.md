@@ -351,6 +351,14 @@ MuSig2, silent payments), in `backends/secp256k1.hpp`, so that the curve uses th
 curve uses and is split as they are (owner decision 3). The static context, the self test, the canary and the no-allocation verification stay as they
 are; the memory option's workspace for MuSig2 and silent payments is part of those concepts.
 
+> **As built (task 2.2, `reference/STATUS.md`)**: one specialization per tag of
+> `detail::backend::secp256k1_capabilities`, the key pair's four capabilities one `key` engine, with
+> two engines more than the list above, `point` (parsing, serializing and comparing points and
+> x-only keys) and ECDSA's signature forms in the `ecdsa` engine (`secp256k1_ecdsa_forms`). The
+> curve's headers reach them through `secp256k1_engine_of<Capability>`, fixed to
+> `backends::secp256k1`. The key pair keeps allocating the context's storage from its memory
+> resource; the engine creates the context in it (`context_size`, `start`).
+
 ### D9. The public API's constraints
 
 Each public type checks, in the member that needs it, the capability it uses: `basic_keypair<B>::from_secret`
