@@ -304,7 +304,10 @@ started. Nothing is pushed.
   `async_seal`, `async_open` or `async_agree`, by a message that names it, and call the engine only
   in the branch it opens; the other branch, never compiled into a program, completes through
   `detail::refused_by_engine` with the operation's own result, so the assertion is the build's only
-  error. Every asynchronous backend specialises `async_engine`, so no mark is asked. Cost: none.
+  error. Every asynchronous backend specialises `async_engine`, so no mark is asked. Message test
+  `opaque_async_engine_missing` pins it: Ed25519's `async_verify` on the opaque backend's
+  asynchronous form, whose engine verifies P-256 alone, stops with the assertion alone (re-review
+  3.2 N2). Cost: none.
 - **3.2: secp256k1's members assert no capability**: its one backend is libsecp256k1, every other
   refused by `secp256k1_refuses_others` before any engine is named (`secp256k1_engine` has no
   primary), and the backend header's D5 assertions prove every capability its cell promises;
