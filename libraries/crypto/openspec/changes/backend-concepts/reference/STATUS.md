@@ -2,7 +2,8 @@
 
 2026-12-05: tasks 1.1, 1.2, 2.1 and 2.2 built and reviewed clean, on the primitives change's head;
 2.3 built; `origin/main` (primitives merged) merged into the three branches before 3.1, the full
-lanes green on the merged head; 3.1 built; 3.2 to 4.2 not started. Nothing is pushed.
+lanes green on the merged head; 3.1 built; 3.2 built and its review's fixes folded; 4.1 and 4.2 not
+started. Nothing is pushed.
 
 ## The bases
 
@@ -250,8 +251,9 @@ lanes green on the merged head; 3.1 built; 3.2 to 4.2 not started. Nothing is pu
   `box_capability_checked`). Cost: none.
 - **3.2: a message says "this backend"**: a `static_assert` message is a literal in C++20 and
   cannot name its template argument; the compiler's instantiation notes name the backend and the
-  member. A curve names the capability in the message (`p256_point`, `ed25519_export`); a family
-  with one capability names it as the family's (`chacha20`, `gcm`). Cost: none.
+  member. Every message names a capability by its public tag, `crypto::capabilities::p256_point`,
+  `crypto::capabilities::chacha20`, curves and families alike, and a secret-key trait as
+  `crypto::imports_secret_keys_v` (review 3.2 M6). Cost: none.
 - **3.2: the symmetric families and the boxes ask one helper per family**
   (`gcm_capability_checked`, `stream_capability_checked`, `poly1305_capability_checked`, ...,
   beside each family's primary engine), from every public member that calls the engine:
@@ -271,16 +273,38 @@ lanes green on the merged head; 3.1 built; 3.2 to 4.2 not started. Nothing is pu
   `opaque_async_from_secret` show the order: the trait's errors alone. Cost: none.
 - **3.2: a key pair's private formats are refused for a kept key first** (D3's amendment, the
   formats change's D7): `*_private_formats_v` is false where a marked engine's secret neither
-  enters nor leaves the backend, and the new `refusal_reason::private_kept` names the two traits;
-  it speaks before `private_on_asynchronous`, WebCrypto's reason, on a backend that is both (the
-  opaque backend's asynchronous form). One reason covers both directions, as the formats' reasons
-  do: a backend that takes keys and gives none, or the reverse, has no private format, since
-  encoding and decoding are one pair. Cost if wrong: two reasons, one per direction.
-- **3.2: P-256's sign and verify assert the digest form for a message and a digest alike**
-  (1.2-I2): a message is hashed and signed as a digest today, so a message-only backend refuses
-  both, and the message names both; the message form's wiring (`sign_message`,
-  `verify_message`) is part B's, with its first backend. Message test
-  `p256_prehashed_message_only`, on the test-only `test/backends/message_only.hpp`. Cost: none.
+  enters nor leaves the backend, and the new `refusal_reason::private_kept_raw` (`raw`) and
+  `private_kept_pkcs8` (`pkcs8` and `pem(pkcs8)`) name the two traits, each format with a sentence
+  a test can tell apart (review 3.2 M1); they speak before `private_on_asynchronous`, WebCrypto's
+  reason, on a backend that is both (the opaque backend's asynchronous form). One reason covers both
+  directions, as the formats' reasons do: a backend that takes keys and gives none, or the reverse,
+  has no private format, since encoding and decoding are one pair. Cost if wrong: one reason per
+  direction.
+- **3.2: P-256's sign and verify of a message take the engine's message form when it has one**
+  (1.2-I2, review 3.2 I1, the coordinator's ruling): `sign_message` and `verify_message` when the
+  engine has `p256_ecdsa_message_signing` or `_verifying`, else the message's SHA-256 on the digest
+  form; the signature is made low S either way, and the policy is checked before either. A
+  prehashed digest asserts the digest form alone; an engine with neither form, for a message, gets
+  one message that names both. So `sign` and `verify` agree with `supports_v`, which counts a
+  message signed on either form. `detail::p256_signing_checked<Engine, Prehashed>` and
+  `p256_verifying_checked` ask it once per engine and kind of input. Run test
+  `p256_message_form` signs and verifies a message on the test-only
+  `test/backends/message_only.hpp` (the message reaches the engine whole, the S comes back low, a
+  high S is refused before the engine); message test `p256_prehashed_message_only` shows the
+  prehashed refusal, once though crypto's function and the member each ask it. Cost: none.
+- **3.2: a refusal is said once per engine, whatever the call shape** (review 3.2 M2): the
+  verifications and the DER codec ask a helper per engine, as the families do
+  (`p256_verifying_checked`, `ed25519_verifying_checked`, `ed25519ph_verifying_checked`,
+  `p256_der_checked`), not an assertion inside a function template over the policy and the input.
+  Cost: none.
+- **3.2: the asynchronous members assert their engine's `async_*` concept** (review 3.2 M4): on a
+  backend that completes by itself, `async_from_key`, `async_generate`, `async_sign`,
+  `async_verify` (P-256's and Ed25519's), GCM's `async_seal` and `async_open` and the two
+  `async_agree` each assert `async_import_key`, `async_generate`, `async_sign`, `async_verify`,
+  `async_seal`, `async_open` or `async_agree`, by a message that names it, and call the engine only
+  in the branch it opens; the other branch, never compiled into a program, completes through
+  `detail::refused_by_engine` with the operation's own result, so the assertion is the build's only
+  error. Every asynchronous backend specialises `async_engine`, so no mark is asked. Cost: none.
 - **3.2: secp256k1's members assert no capability**: its one backend is libsecp256k1, every other
   refused by `secp256k1_refuses_others` before any engine is named (`secp256k1_engine` has no
   primary), and the backend header's D5 assertions prove every capability its cell promises;
@@ -291,7 +315,9 @@ lanes green on the merged head; 3.1 built; 3.2 to 4.2 not started. Nothing is pu
   and the missing `decompress` as notes, ruling 1.1-M7), `chacha20_capability_missing`,
   `secretbox_capability_missing`, `opaque_async_from_secret`, `secp256k1_other_backend_first`;
   with `opaque_keys_kept` and `p256_prehashed_message_only`. Each runs `alone`, with an MSVC twin
-  and a fix in `crypto.json`. The fix texts name no test-only backend. Cost: none.
+  and a fix in `crypto.json`. The fix texts name no test-only backend, and speak in the program's
+  terms: a capability the table promises and the engine lacks is "a defect of the backend, not of
+  the program: report it" (review 3.2 M5). Cost: none.
 - **1.2-I1: the asynchronous concepts mirror `async.hpp`'s calls exactly**: the executor as
   `Executor const&`; a key pair, a public key, a signature, a scheme and a policy as const
   lvalues; the views as const lvalues of dynamic extent; the AEAD as a mutable lvalue (its
@@ -312,8 +338,8 @@ lanes green on the merged head; 3.1 built; 3.2 to 4.2 not started. Nothing is pu
   both. Task 3.1's cells name the form an engine has; `supports_v` counts signing and verifying a
   message as supported with either form, and a prehashed digest only with the digest form, which
   3.2's assertion for a prehashed input checks, so that a message-only backend (WebCrypto) refuses
-  it by name (1.2-fix review N1). Part B wires the public functions to the message form with its
-  engine; the delivery's note to part B names `p256_ecdsa_message_signing` and
+  it by name (1.2-fix review N1). Task 3.2's fix wires the public functions to the message form
+  (review 3.2 I1); the delivery's note to part B names `p256_ecdsa_message_signing` and
   `p256_ecdsa_message_verifying` and their functions `sign_message` and `verify_message`, which its
   browser engine takes in place of `sign` and `verify` (N2). The forms differ by name on purpose: a
   32-byte digest view converts to a view of any length, so a test shows an engine whose `sign` takes
