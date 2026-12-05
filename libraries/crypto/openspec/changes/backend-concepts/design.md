@@ -53,7 +53,16 @@ merged. What that changes in the context above, ruled while building (`reference
 - **base64 left crypto**: the codecs library (webcpp::codecs) encodes and decodes base64, and the
   PEM engine is gone; the encoding area of D4 has no concept, and R4's `base64_engine` is not built.
 - **The box families are tags without sizes**: both crypto_box families have a 24-byte nonce and a
-  16-byte tag, which the `box` concept names as constants.
+  16-byte tag, which the `box` concept names as constants; `box` therefore takes no family (D4's
+  `box<E, Family>` is `box<E>`).
+- **The key size is the engine class's, not the concept's**: `block_engine<B, KeySize>` and
+  `gcm_engine<B, KeySize>` are one class per key size and `init` takes a dynamic span the public
+  type has sized, so D4's `block_cipher<E, KeySize>` and `gcm<E, KeySize>` are `block_cipher<E>`
+  and `gcm<E>`, asserted once per key size.
+- **kx and the sealed box keep the engines' names**: D4's `derive_from_seed`,
+  `client_session_keys`, `server_session_keys` and the three-argument sealed-box `open` are the
+  engines' `seed_keypair`, `client`, `server` and `open(recipient_public, recipient_secret, sealed,
+  out)`.
 - **The formats engines** are `ed25519_formats_engine` and `x25519_formats_engine` on libsodium;
   P-256's and secp256k1's formats call the curve's engine or library directly.
 - **HPKE** composes the curves' and webcpp::hash's public types and has no engine of its own.
