@@ -157,3 +157,46 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   exports' names) finds it (review m7). The release correctness run of every browser test (no
   measurement) found the second: Asyncify refused main in every release build, the code before
   the review included; all 32 browser builds now pass in debug and release.
+
+## Task 1 fix re-review and Task 2 review rulings (review-1-fix.md, review-2.md)
+
+- **T21.** Amends T18: the counter skips every handle a table still holds (keys, pending promises,
+  promises settling, envelopes, abandoned envelopes), so that a handle is never given twice while
+  it names something, as D6 says (review 2 I2 = re-review N2; the test `high_handles` keeps a key
+  at 1 across the wrap). D6's text in Task 13.
+- **T22.** Amends T20: main's export is the first one Asyncify pushes on its empty stack while
+  `callMain` runs its entry function (the library wraps `_main` inside its `callMain` wrapper),
+  not the first while `callMain` runs: `callMain` calls `stackAlloc`, an instrumented export,
+  before a `main(argc, argv)`, and the exit functions after main (re-review N1). The twins
+  `browser_suspension_main_arguments` (main with its parameters) and `browser_suspension_minified`
+  (`<debug-symbols>off`, `-O3 -sASSERTIONS=0` at link: the exports' names minified in the debug
+  lane, so the CI's debug-only Emscripten lane guards T20) run in both variants.
+- **T23.** Closure Compiler is supported: the JavaScript libraries name their objects
+  (`webcppCrypto`, `webcppCryptoSuspension`), never `this`, which Closure leaves undefined
+  (re-review N3); the twin `browser_suspension_closure` (`-O2 --closure 1`) runs in both variants.
+- **T24.** The two-module test starts the runtimes in an order it chooses (each instance holds a
+  run dependency the first instance releases), and `browser_two_modules_reversed` starts the
+  second first, so that both orders of the nested restore run (re-review N4).
+- **T25.** A thread is identified by a number drawn once per thread from a counter, never reused,
+  not by `pthread_self()`, which a later thread reuses on another Worker; two threads sharing a
+  Worker refuse each other's keys, the safe side (review 2 I1).
+- **T26.** An asynchronous wait whose `io_context` is destroyed before its promise settles
+  abandons its envelope, which is dropped and zeroed when the promise settles; a released handle
+  is marked abandoned only while a wait's promise under it is settling, a promise no wait took has
+  its envelope dropped when it settles, and a double release changes nothing (review 2 I3, m4).
+- **T27.** The browser's asynchronous calls take every executor of an `io_context`, concrete or
+  type-erased, with any property, a strand over one, and strands in type-erased executors,
+  `strand<any_io_executor>` included. This needed webcpp::asio's `browser::async_await` (webcpp's
+  own browser addition, not upstream Asio code; coordinator ruling): it holds a standard-model
+  executor's work through `prefer(outstanding_work.tracked)` by value and a legacy-model one's
+  through `executor_work_guard`; before, `strand<any_io_executor>` did not compile, and an
+  executor that already tracks work was kept by reference. Branch `crypto/browser-backend` of
+  libs/asio; at delivery the asio pull request goes first in the order (review 2 I4).
+- **T28.** `async_settle`'s `io_context` is run on the calling thread, whose realm holds the
+  promise's envelope; the guide says so in Task 13 (review 2 m9). webcrypto.js takes an
+  operation's bytes without a copy, so that zeroing the envelope zeroes the only copy of a secret
+  (review 2 m5). The backends' facts show a backend's declared targets while it has no tested
+  operation (review 2 m1).
+- **T29.** Notes for later tasks: Task 8's faults pre-js reads `webcppCrypto.calls` instead of a
+  counter of its own; design D5, R5, the spike table row and plan Task 1's file table describe the
+  pre-js and are brought to the JavaScript library in Task 13 (T12).
