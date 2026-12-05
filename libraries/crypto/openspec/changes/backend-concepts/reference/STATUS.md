@@ -235,6 +235,63 @@ lanes green on the merged head; 3.1 built; 3.2 to 4.2 not started. Nothing is pu
   (review 3.1 M5). Cost: none.
 - **3.1: `llms.txt` was stale after task 2.3** (its `generate()` comments): regenerated in a commit
   of its own; every task now runs `generate.py --check` with its lanes. Cost: none.
+- **3.2: an assertion speaks only to a marked engine**: each member asserts its capability under
+  `if constexpr (detail::specialized_engine_v<engine>)`, and calls the engine in an `if constexpr`
+  branch that `detail::capability_usable_v` opens, so a refused member adds no error of its own. A
+  family's primary engine is unmarked: its generated refusal speaks, as D9 orders. A test's
+  unmarked stand-in is taken at its word, as task 3.1's two-way check takes it. No class-scope
+  constant asks a concept: it would instantiate a refusing primary wherever the class is named
+  (`supports_v` among them). Cost: none.
+- **3.2: the capability is asserted alone, not inside `||`**: clang explains a failed concept (its
+  notes name the concept and the operation the engine lacks, D5's diagnostic) only for a bare
+  concept-id; under `!marked || concept` it prints the expression and stops. Hence the
+  `if constexpr` guard above, and one `if constexpr` per family in the helpers of the families
+  that share an engine template (`aead_capability_checked`, `secretbox_capability_checked`,
+  `box_capability_checked`). Cost: none.
+- **3.2: a message says "this backend"**: a `static_assert` message is a literal in C++20 and
+  cannot name its template argument; the compiler's instantiation notes name the backend and the
+  member. A curve names the capability in the message (`p256_point`, `ed25519_export`); a family
+  with one capability names it as the family's (`chacha20`, `gcm`). Cost: none.
+- **3.2: the symmetric families and the boxes ask one helper per family**
+  (`gcm_capability_checked`, `stream_capability_checked`, `poly1305_capability_checked`, ...,
+  beside each family's primary engine), from every public member that calls the engine:
+  `from_key`, `seal`, `open`, the incremental members of GCM, `encrypt` and `decrypt` of AES's
+  block, `apply_keystream`, Poly1305's `compute`, `from_keys`, crypto_kx's `derive_from_seed` and
+  `session`. Moves and the destructor call `move` and `reset`, which every capability requires
+  (`stateful_engine`), and assert nothing. Cost: none.
+- **3.2: the secret-key traits are asked first, each by its own message, then the capability**
+  (D3's and D6's amendments, 1.2-M2): `detail::secret_keys_enter_v<Engine, Backend>` and
+  `detail::secret_keys_leave_v` (`detail/secret_keys.hpp`) read the backend's
+  `imports_secret_keys_v` and `exports_secret_keys_v` for a marked engine and are true otherwise;
+  the capability's assertion is conditioned on the trait holding, so one message speaks. An
+  Ed25519 key pair's `to_x25519()` asks the export trait (1.2-M1); `generate()` without a
+  backend's own generation asks the import trait and `*_import` ("neither *_generate nor
+  *_import"); `async_from_secret` on a backend that completes by itself asks the import trait
+  before its engine's `async_import_secret`. Message tests `opaque_keys_kept` and
+  `opaque_async_from_secret` show the order: the trait's errors alone. Cost: none.
+- **3.2: a key pair's private formats are refused for a kept key first** (D3's amendment, the
+  formats change's D7): `*_private_formats_v` is false where a marked engine's secret neither
+  enters nor leaves the backend, and the new `refusal_reason::private_kept` names the two traits;
+  it speaks before `private_on_asynchronous`, WebCrypto's reason, on a backend that is both (the
+  opaque backend's asynchronous form). One reason covers both directions, as the formats' reasons
+  do: a backend that takes keys and gives none, or the reverse, has no private format, since
+  encoding and decoding are one pair. Cost if wrong: two reasons, one per direction.
+- **3.2: P-256's sign and verify assert the digest form for a message and a digest alike**
+  (1.2-I2): a message is hashed and signed as a digest today, so a message-only backend refuses
+  both, and the message names both; the message form's wiring (`sign_message`,
+  `verify_message`) is part B's, with its first backend. Message test
+  `p256_prehashed_message_only`, on the test-only `test/backends/message_only.hpp`. Cost: none.
+- **3.2: secp256k1's members assert no capability**: its one backend is libsecp256k1, every other
+  refused by `secp256k1_refuses_others` before any engine is named (`secp256k1_engine` has no
+  primary), and the backend header's D5 assertions prove every capability its cell promises;
+  message test `secp256k1_other_backend_first` shows the refusal alone (review 2.2 M5). Cost if
+  wrong: a second secp256k1 backend adds the members' assertions.
+- **3.2: one message test per area of the capability tests** (keys, symmetric, boxes,
+  asynchronous, secp256k1): `p256_operation_named` (D5's diagnostic: the assertion, the concept
+  and the missing `decompress` as notes, ruling 1.1-M7), `chacha20_capability_missing`,
+  `secretbox_capability_missing`, `opaque_async_from_secret`, `secp256k1_other_backend_first`;
+  with `opaque_keys_kept` and `p256_prehashed_message_only`. Each runs `alone`, with an MSVC twin
+  and a fix in `crypto.json`. The fix texts name no test-only backend. Cost: none.
 - **1.2-I1: the asynchronous concepts mirror `async.hpp`'s calls exactly**: the executor as
   `Executor const&`; a key pair, a public key, a signature, a scheme and a policy as const
   lvalues; the views as const lvalues of dynamic extent; the AEAD as a mutable lvalue (its
