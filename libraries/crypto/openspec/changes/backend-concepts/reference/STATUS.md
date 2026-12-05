@@ -83,6 +83,48 @@
 - **1.2: `p256_point` has `valid_point` and `decompress`, no `compress`** (D4 listed validate,
   compress, decompress): compressing is the parity of y in a prefix byte, which the public type
   does on bytes it has, with no backend call. Cost if wrong: one operation to add.
+- **2.1: the formats engines dissolve into `detail::rfc8410`**: RFC 8410's SubjectPublicKeyInfo
+  and PKCS#8 for Ed25519 and X25519 are a fixed prefix and the 32-byte key, so encoding and
+  decoding need no backend; the SPKI codecs lose their `Backend` parameter, and PKCS#8's encoding
+  reads the secret through the key engine's `export_secret`, so a backend that refuses export
+  refuses PKCS#8 too (D6's export trait). `ed25519_formats_engine` and `x25519_formats_engine` and
+  their refusals are gone. Cost: none.
+- **2.1: X25519's engine is state-based**: `x25519_state<Name, Backend>` holds the key (libsodium's
+  `secret_key`), and the key pair calls `import_secret`, `public_key`, `export_secret`,
+  `agree(state, peer, out)`, `move` and `reset`. `x25519_access::secret_bytes`, which crypto_kx
+  and crypto_box read, reads `state_.secret_key`: those constructions are libsodium's alone, whose
+  state holds the bytes. Cost if wrong: kx and box read through `export_secret` instead.
+- **2.1: an engine's `move` copies the state, then wipes the source**; a key pair's move
+  constructor is the engine's `move`, its move assignment `reset` then `move`, and its destructor
+  `reset`, on every curve. Cost: none.
+- **2.1: a crypto_kx key pair on a backend without crypto_kx holds no X25519 key pair**: X25519's
+  special members now call its engine, whose refusal would follow kx's own (ruling C22 wants the
+  one message), so the refused key pair holds an empty placeholder. Cost: none.
+- **2.1: the shipped backends have no engine `generate`**: a key is still drawn from
+  `random_device` and imported (`import_secret`), the entropy policy of one source and no backend
+  generator; a backend's own generation is task 2.3's (R3), for a backend that keeps its keys.
+  Cost: none.
+- **2.1: the sized symmetric families live in `detail/families.hpp`** (ChaCha20-Poly1305 and its
+  two variants, ChaCha20, Poly1305, both secret boxes), which their public headers include: a
+  backend header includes none of those, and D5's assertions read the families' sizes. The names
+  and the public headers are unchanged. Cost: none.
+- **2.1: `detail::system_entropy`** wraps `fill_from_system` as an `entropy_source`, asserted in
+  `detail/entropy.hpp`; `random_device::fill` draws through it. The concept's contract names
+  `errc::not_supported` beside `entropy_unavailable` (an Emscripten audio worklet has no source).
+  Cost: none.
+- **2.1 review: a public key's RFC 8410 formats are a row of their own, on no backend**
+  (`ed25519_public_formats`, `x25519_public_formats` in `crypto.json`), beside the key pair's
+  formats on libsodium; `generate.py` names no default for an operation that runs on no backend,
+  and `rfc8410_no_backend` links none and round-trips both SPKIs (review M1, M2). Cost: none.
+- **2.1 review: `x25519_access::secret_bytes` refuses a backend whose state lacks `secret_key`**
+  by name (`x25519_state_holds_secret_key`), so a kx or box key pair of another backend stops with
+  that sentence, not a member-access error (review M3). Cost: none.
+- **2.1 review: libsodium's header includes each concept header in the section that asserts it**
+  (review M4). Cost: none.
+- **2.1 lint: the `<windows.h>` max-macro parentheses in `counter_overflows` (primitives' code,
+  unchanged on main) carry the suppression with its reason, as `random_device` does**, and
+  `system_entropy`'s Doc Comment names no entropy API (the lint's clock, disk and network rule).
+  Cost: none.
 - **No implementer or reviewer subagents in this run**: the stream ran as a fork that may not start
   subagents, so task 1.1 has no independent review yet. Cost: the review is owed before delivery.
 
@@ -98,3 +140,11 @@
   `backend_concepts_asynchronous` (with and without exceptions), with the symmetric and boxes tests
   and the ten `detail/backend` headers compiled alone, green on Clang, GCC 15, wasip2 and
   Emscripten; the macOS clang-tidy clean.
+- Task 2.1 (crypto `4f35e9d`, `f9123d3`, `669165c`; superproject `5042a34`, `9967677`,
+  `da064d5`): every crypto test, the four backend headers' D5 assertions and the new
+  `backend_concepts_keys` assertions on the shipped engines, green on Clang (the whole suite), GCC
+  15, wasip2 and Emscripten; the macOS clang-tidy and the Linux lint clean.
+- Task 2.1's review fixes (crypto `96ae0bd`, superproject `fcc1b0a`): the whole suite on Clang,
+  with `keypair_engine_failure` and `rfc8410_no_backend` new and mutation-checked; the generated
+  table files regenerated and `generate_test.py` passing; the macOS clang-tidy and the Linux lint
+  clean.

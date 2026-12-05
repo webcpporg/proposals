@@ -68,7 +68,11 @@ merged. What that changes in the context above, ruled while building (`reference
   stateless today, becomes state-based so that an opaque X25519 key has a state. P-256's
   `p256_point` has no `compress` (the public type's, on bytes it has).
 - **The formats engines** are `ed25519_formats_engine` and `x25519_formats_engine` on libsodium;
-  P-256's and secp256k1's formats call the curve's engine or library directly.
+  P-256's and secp256k1's formats call the curve's engine or library directly. Task 2.1 dissolves
+  the two into `detail::rfc8410`, a fixed prefix and the key, with no backend: PKCS#8 reads the
+  secret through the key engine's `export_secret`.
+- **The sized families move to `detail/families.hpp`**, so that a backend header, which includes
+  no public header, can assert D5's concepts after each specialization.
 - **HPKE** composes the curves' and webcpp::hash's public types and has no engine of its own.
 
 ## Intent (owner, 2026-11-22)
