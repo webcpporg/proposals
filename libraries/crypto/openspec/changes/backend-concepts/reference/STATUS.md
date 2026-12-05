@@ -215,6 +215,24 @@ lanes green on the merged head; 3.1 built; 3.2 to 4.2 not started. Nothing is pu
   forms, libsodium's Ed25519 and X25519 and libsecp256k1's keys without `*_generate`.
   `supports_header_free` asks `supports_v`, `supports_capability_v` and the traits with no backend
   header and no library. Cost: none.
+- **3.1 review: a public tag's comment speaks a program's terms** (review 3.1 I1, D10): each
+  capability carries a `text` in `crypto.json` (`p256_export`: "`secret()`, `pkcs8` and the
+  private PEM of a P-256 key pair"), which its tag's comment says; the concept it names is the
+  generated test's alone, and the generator refuses a capability without a text or one naming
+  `detail::`. Cost: none.
+- **3.1 review: a cell has its uses in one form** (review 3.1 M1): a capability that may stand for
+  another (`either`) names its `form` (P-256's `digest`, `message`), partners two forms; the
+  generator refuses a cell in which no one form has every use (signing a digest and verifying a
+  message alone), which `supports_v` would otherwise count. Cost: none.
+- **3.1 review: entropy and the asynchronous concepts have no tag yet** (review 3.1 M3): the
+  capabilities are those of the shipped backends; `entropy_source` and `async_*` get their tags and
+  cells with the first backend of the table that has them, part B's browser backend; the test-only
+  opaque backend is outside the table (R6). `crypto.json`'s comment says the same. Cost: none.
+- **3.1 review: generate_test's capability cases did not run** (found folding review 3.1): task
+  3.1's six cases were defined and not listed in `CASES`; they are listed, and generate_test now
+  refuses a case it defines and does not list. `supports_header_free` asks a public type,
+  `ciphers::aes256_gcm`, and generate.py checks that its guards name every tag of `backends`
+  (review 3.1 M5). Cost: none.
 - **3.1: `llms.txt` was stale after task 2.3** (its `generate()` comments): regenerated in a commit
   of its own; every task now runs `generate.py --check` with its lanes. Cost: none.
 - **1.2-I1: the asynchronous concepts mirror `async.hpp`'s calls exactly**: the executor as
