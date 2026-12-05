@@ -2,7 +2,7 @@
 
 2026-12-05: tasks 1.1, 1.2, 2.1 and 2.2 built and reviewed clean, on the primitives change's head;
 2.3 built; `origin/main` (primitives merged) merged into the three branches before 3.1, the full
-lanes green on the merged head; 3.1 built; 3.2 built and its review's fixes folded; 4.1 and 4.2 not
+lanes green on the merged head; 3.1 built; 3.2 built and reviewed clean; 4.1 built; 4.2 not
 started. Nothing is pushed.
 
 ## The bases
@@ -321,6 +321,20 @@ started. Nothing is pushed.
   and a fix in `crypto.json`. The fix texts name no test-only backend, and speak in the program's
   terms: a capability the table promises and the engine lacks is "a defect of the backend, not of
   the program: report it" (review 3.2 M5). Cost: none.
+- **4.1: the guide's catalogue is generated**: `generate.py` writes `generated/capabilities.adoc`
+  from `crypto.json`'s capability cells, each family's capabilities with their tag, kind, text and
+  the backends whose cell has them (targets named where fewer than the backend's own; "none yet"
+  for a capability no shipped backend has, `p256_generate` and the message forms among them), and
+  each backend's two secret-key traits; `generate_test` checks the page. The chapter on backends
+  ("What a backend has, operation by operation") states what `supports_v` counts, a partial cell,
+  `supports_capability_v`, P-256's two forms, the keys that never leave their backend and the
+  promises every backend keeps, and says the backend interfaces are crypto's own (D10).
+  `choosing_backend.adoc` names both traits of the table in place of "has the algorithm". Cost:
+  none.
+- **4.1: the reference's Doc Comment faults found by the page's build are fixed with it**: the
+  three briefs of `supports.hpp` (1.2's) held several sentences, and `secp256k1_same_key_state`,
+  `secp256k1_same_point` and `secp256k1_same_xonly_point` (2.2's) had no brief; the lanes build no
+  page, so only the documentation's build saw them. 4.2 builds the page with the lanes. Cost: none.
 - **1.2-I1: the asynchronous concepts mirror `async.hpp`'s calls exactly**: the executor as
   `Executor const&`; a key pair, a public key, a signature, a scheme and a policy as const
   lvalues; the views as const lvalues of dynamic extent; the AEAD as a mutable lvalue (its
