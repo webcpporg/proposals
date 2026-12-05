@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-11-30
+webcpp:
+  library: crypto
+  title: "crypto: RFC 8439's raw ChaCha20 and Poly1305 as building blocks: the stream cipher on libsodium, BearSSL and OpenSSL, the single-use key authenticator on libsodium and OpenSSL"
+  kind: wrapper
+  port_of: null
+  status: implementing
+  release: null
+  implementation: https://github.com/webcpporg/crypto
+  decided: 2026-11-23
