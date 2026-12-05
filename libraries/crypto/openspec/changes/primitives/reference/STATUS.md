@@ -1,8 +1,24 @@
 # webcpp::crypto primitives: where the implementation stands
 
-2026-12-05: implementation started from the merged mains below. hpke merged first, so
+2026-12-05: built and reviewed on the branches `crypto/primitives` (crypto `280006d`, the
+superproject `4cfb4b8` with its gitlink at `280006d`). Tasks 1 to 12 of `plan.md` are done, each
+reviewed clean; Task 13's final whole-branch review and its fix round are done and approved. The
+final lanes run on these heads; the pull requests (crypto, the superproject, then the proposals)
+follow. `tasks.md` ticks every item built; 7.3 (the final lanes, the pull requests, the merges and
+the one CI) stays open until then. 7.4's two notes, for backend-concepts and for part B, go in the
+HANDBACK.
+
+The implementation started from the merged mains below. hpke merged first, so
 `error::counter_overflow` takes 22 as the design says (R12). Every file and helper the plan names
-exists on these heads; the plan needed no change of substance.
+existed on these heads; the plan needed no change of substance.
+
+## The heads
+
+| Repository | Branch | Head |
+| --- | --- | --- |
+| webcpporg/crypto (`libs/crypto`) | `crypto/primitives` | `280006d` |
+| webcpporg/webcpp | `crypto/primitives` | `4cfb4b8` (the gitlink at `280006d`) |
+| webcpporg/proposals | `crypto/primitives` | this commit |
 
 ## The bases
 
@@ -15,6 +31,10 @@ exists on these heads; the plan needed no change of substance.
 | webcpporg/secure | `a88fc50` |
 | webcpporg/config | `9fb4210` |
 | BearSSL pin | `f8a2f3d` (our fork, bits2int and check_scalar patches) |
+
+At Task 13's start each branch merged its `origin/main` (never rebased): crypto's three
+constant-time and c_suites commits at `7576ecc`, the superproject at `5f4ae7c` (the `libs/crypto`
+gitlink's conflict resolved to `7576ecc`); the proposals' `main` had not moved.
 
 ## Rulings made while building
 

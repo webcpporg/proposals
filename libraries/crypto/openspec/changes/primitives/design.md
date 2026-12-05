@@ -547,7 +547,12 @@ wasip2), OpenSSL memcheck.
   `chacha20_default_not_linked`, `chacha20_header_not_included`,
   `apply_keystream_asynchronous_backend`, `async_apply_keystream_asynchronous_backend`,
   `async_from_key_chacha20_asynchronous_backend`, `apply_keystream_not_a_stream_cipher` (the free
-  form given an AEAD), and the changed text of `async_from_key`'s refusal.
+  form given an AEAD), `from_key_chacha20_asynchronous_backend` (a kept `from_key` result, D6),
+  `async_from_key_aead_without_member` and `async_from_key_stream_cipher_without_empty` (the free
+  `async_from_key`'s own refusals), and the changed text of `async_from_key`'s refusal; the final
+  round's `from_key_chacha20_poly1305_asynchronous_backend`, `from_key_secretbox_asynchronous_backend`
+  and `from_keys_box_asynchronous_backend` pin the AEADs', the secret boxes' and the boxes' silent
+  engine refusals alike.
 
 ### D10. The guide, the example, sizes and speed
 
@@ -782,8 +787,11 @@ compiled to wasm) runs every form.
 - **Message tests**, each with its `fixes` entry and `test/msvc/` twin: `poly1305_on_bearssl`,
   `poly1305_on_ctaes`, `poly1305_unknown_backend`, `poly1305_default_not_linked`,
   `poly1305_header_not_included`, `authenticate_not_a_single_use_key_authenticator` (a hash MAC's tag
-  or an AEAD given to the free form), `from_key_poly1305`, `authenticate_asynchronous_backend`,
-  `verify_asynchronous_backend`, `async_authenticate_asynchronous_backend`,
+  or an AEAD given to the free form), `verify_not_a_single_use_key_authenticator`,
+  `async_authenticate_not_a_single_use_key_authenticator`,
+  `async_verify_not_a_single_use_key_authenticator`, `from_key_poly1305`,
+  `authenticate_asynchronous_backend`, `verify_poly1305_asynchronous_backend` (Ed25519 already had
+  `verify_asynchronous_backend`), `async_authenticate_asynchronous_backend`,
   `async_verify_asynchronous_backend`.
 - **The page**: `doc/single_use_key_authentication.adoc` ("Single-use key authentication:
   `webcpp::crypto::single_use_key_authentication`", included after
@@ -796,7 +804,7 @@ compiled to wasm) runs every form.
   namespaces by purpose gains the row; `chacha.adoc` points to it beside the raw ChaCha20;
   `crypto.json` gains a rule ("a Poly1305 key authenticates one message") and a use case; the
   example `poly1305_one_time_tag` runs section 2.5.2; the sizes programs
-  `test/sizes/poly1305_{sodium,openssl}.cpp` and the bench cells (`tag<A>` of 16 KiB) are added,
+  `test/sizes/poly1305_{sodium,openssl}.cpp` and the bench cells (`one_time_tag<A>`, a tag of 16 KiB) are added,
   their numbers from release builds only (R16).
 
 ### D17. RFC 8439's AEAD composed from the raw pieces, as a cross-backend matrix (owner decision 6)

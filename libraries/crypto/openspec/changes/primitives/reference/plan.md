@@ -1001,7 +1001,7 @@ Model tier: standard. Covers tasks.md 6.2 and 6.3; design D14 to D17, R26, R27.
   one-backend-per-file rule does not apply to a cross-backend test) and its Emscripten twin
   `test/composition_rfc8439_emscripten_test.cpp` (libsodium and BearSSL),
   `test/async_authenticator_test.cpp`, the message tests
-  `test/messages/{authenticate_asynchronous_backend,verify_asynchronous_backend,async_authenticate_asynchronous_backend,async_verify_asynchronous_backend}/`
+  `test/messages/{authenticate_asynchronous_backend,verify_poly1305_asynchronous_backend,async_authenticate_asynchronous_backend,async_verify_asynchronous_backend}/`
   and their MSVC twins.
 
 **Interfaces:**
