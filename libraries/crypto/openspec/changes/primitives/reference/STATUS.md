@@ -76,7 +76,7 @@ exists on these heads; the plan needed no change of substance.
   `verify_asynchronous_backend`, so Poly1305's is `verify_poly1305_asynchronous_backend`. MSVC twins
   take shorter names where the object path would pass Windows' 260 characters
   (`async_authenticate_not_an_authenticator`, `async_verify_not_an_authenticator`,
-  `async_from_key_stream_cipher_no_empty`) or to match those siblings
+  `async_from_key_stream_cipher_no_empty`, `from_key_chacha20_poly1305_async_backend`) or to match those siblings
   (`verify_not_an_authenticator`).
 - **`check_rfc8439_composition` takes the cases `run_composition_matrix` draws once (Task 9):**
   every backend combination runs the same cases; the plan gave it no argument.
