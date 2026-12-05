@@ -5,7 +5,7 @@ webcpp:
   title: "hash: Base58Check registered into codecs, over a double SHA-256 checksum"
   kind: wrapper
   port_of: null
-  status: accepted
+  status: implementing
   release: null
-  implementation: null
+  implementation: https://github.com/webcpporg/hash
   decided: 2026-11-26

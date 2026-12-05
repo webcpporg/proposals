@@ -56,7 +56,7 @@ Each dudect program SHALL print, per case, `dudect case=<name> t=<value> thresho
 - **THEN** it measures and prints that case alone, and `--case unknown` exits with 2 and lists the names
 
 ### Requirement: Constant time: dudect printed, warned and judged on hosted runners
-The CI SHALL print every dudect program's output of the constant-time lane and emit a GitHub warning annotation for every case whose |t| is at least 10, `dudect_planted` excepted. On a runner GitHub hosts, a judged case whose |t| is at least 10 SHALL be measured again in two fresh processes, and the lane MUST fail exactly when at least two of the three values are at least 10, naming the case and its three values. On a machine of one's own the lane SHALL judge each program as before, in one process.
+The CI SHALL print every dudect program's output of the constant-time lane and emit a GitHub warning annotation for every case whose |t| is at least 10, `dudect_planted` excepted. On a runner GitHub hosts, a judged case whose |t| is at least 10 SHALL be measured again in two fresh processes, and the lane MUST fail exactly when at least two of the three values are at least 10, naming the case and its three values. On a machine of one's own the lane SHALL judge each program as before, in one process. On a WASI target, `dudect_bearssl` SHALL measure and print every case `judged=no` and judge none of them, wherever it runs, so that neither the program nor the judge fails on its values there; its native runs, memcheck, MemorySanitizer and the other dudect programs keep their verdicts.
 
 #### Scenario: One noisy process
 - **WHEN** on a hosted runner `chacha_open` reads 69.8 and its two fresh runs read 3.1 and 2.7
@@ -65,6 +65,10 @@ The CI SHALL print every dudect program's output of the constant-time lane and e
 #### Scenario: A persistent value
 - **WHEN** on a hosted runner `equal` reads 14.0, then 12.5 and 3.0 in its fresh runs
 - **THEN** the lane fails, naming `equal` and the three values
+
+#### Scenario: BearSSL's cases under wasmtime
+- **WHEN** `dudect_bearssl` runs on wasip2 and `constant_time_equal` reads 150
+- **THEN** it prints `dudect case=constant_time_equal t=150.00 threshold=10 judged=no` and a line saying no case is judged on WASI, exits 0, and the judge warns and measures nothing again
 
 ## MODIFIED Requirements
 

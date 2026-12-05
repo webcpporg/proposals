@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-04
+webcpp:
+  library: crypto
+  title: "crypto: RFC 9001 Appendix A's QUIC packet protection vectors as interop tests, on every AES-GCM backend, no QUIC API"
+  kind: wrapper
+  port_of: null
+  status: implementing
+  release: null
+  implementation: https://github.com/webcpporg/crypto
+  decided: 2026-12-01

@@ -715,6 +715,80 @@ returning to the owner.
   agreement and an AEAD, both already measured; a later measurement is a release build's, never a
   debug build's.
 
+## Rulings made while building (2026-12-04)
+
+Settled by the builder where the design left a choice open or met a fact it did not foresee; each
+keeps the owner's decisions and the design's rulings.
+
+- **R13: the asynchronous forms take one pack**, `Suite::async_begin_sending(executor,
+  arguments_then_token...)` and the same for `async_begin_receiving`, the single-shot `async_seal`
+  and `async_open`, member and free: the synchronous arguments then the completion token, the
+  arguments kept until the call runs as the synchronous call takes them (a span as a span, writable
+  where the argument is; a key, an encapsulated key and a pre-shared key by value; a key pair,
+  which cannot be copied, by reference) and handed to the synchronous overloads. Why: the four
+  argument lists stay the synchronous overloads' alone, with one catch-all diagnostic; sixteen more
+  declarations, each repeating them, would add nothing a reader needs. `async_derive_from_seed`
+  and the contexts' `async_seal` and `async_open` keep their fixed signatures.
+- **R14: the encapsulated key is default-constructible, to its zero value**, public: a regular
+  value type, as R5 calls it, which a moved-from sender holds (B14) and an error completion gives.
+  No recipient accepts it: X25519's agreement refuses it as `weak_public_key`, P-256's
+  `from_bytes` as `invalid_public_key`; the tests check both.
+- **R15: `default_backends` and `backends<KeyBackend, CipherBackend>` are declared in
+  `hpke/context.hpp`**, which `hpke.hpp` includes, rather than in `hpke.hpp` (B1): the contexts'
+  AEAD type is resolved from them. `detail::hpke_access` is in `hpke.hpp`, beside the setups it
+  calls. What a program writes is unchanged.
+- **R16: the catch-alls test the four argument lists through declared-only functions**
+  (`detail::hpke_forms<Suite>`, the four forms' parameter types, never defined), so that a call
+  that converts (a vector to a span) still reaches its real overload and any other list reaches
+  the catch-all and its one message (B2). A braced `{}` argument, which no template deduces,
+  reaches no catch-all: the compiler's own "no matching function" names the candidates.
+- **R17: `export_secret<Length>` declares `result<secure::secret<Length>>` for every valid
+  length and a one-byte secret outside the bounds**, so that its `static_assert` with the bounds is
+  the build's only error (`secure::secret<0>` would add webcpp::secure's own); the message test
+  pins it.
+- **R18: the counting test runs on the backends that allocate nothing**, libsodium and BearSSL
+  (X25519 beside BearSSL's AEADs, P-256 wholly on BearSSL), every suite: OpenSSL's AES-GCM,
+  AES-GCM's native default, allocates its context on the C heap, which the counting test counts
+  with operator new's, and is its page's (D10).
+- **R19: OpenSSL's limits include a plaintext of at least one byte**: `OSSL_HPKE_seal` refuses an
+  empty one, which RFC 9180 allows; the cross-check seals 1, 17 and 300 bytes, and the empty
+  message is checked by `hpke_test` (B10).
+- **R20: two vector programs**: on the defaults, every target (natively AES-GCM on OpenSSL), and
+  with BearSSL's AEADs (P-256 wholly on BearSSL, X25519 on `backends<sodium, bearssl>`, MLS's suite
+  natively without OpenSSL, the spec's first scenario), so that every vector runs on both AES-GCM
+  backends natively. The key encapsulation's and the key schedule's values are read through the
+  `detail` functions the setups call (`hpke_dhkem`, `hpke_key_schedule`), not stored in the
+  contexts (B11); `detail::hpke_access` keeps the seam and the sequence number (R9).
+- **R21: the vectors' superproject change lands first, on its own branch**: a library's CI checks
+  out webcpp's `main`, so `third_party/libs/hpke` and `/third_party//hpke` must be on `main` before
+  crypto's tests run there. The superproject's pull request `third_party/hpke-vectors` (the
+  submodule, `third_party/Jamfile`, the pin and refusal tests of `tools/test/third_party_test.py`,
+  the guidelines' table, the release notes) merges before crypto's; the gitlink of crypto follows
+  in its own pull request. The repository's licence (B3): an IETF Contribution under the IETF
+  Trust's Legal Provisions, code components under the Simplified BSD License; the submodule
+  redistributes nothing.
+- **R22: the constant-time paths derive the ephemeral key from a secret seed through the test
+  seam**: the generator's draws are not marked secret by the checkers, so a path with `generate()`
+  would trace nothing of the sender's agreement. dudect gains HPKE's key schedule against its
+  shared secret (`hpke_key_schedule`, P-256, HKDF-SHA256 and AES-128-GCM on BearSSL, auth_psk) with
+  its A/A control (`hpke_key_schedule_aa`): the composition HPKE adds, the curves and AEADs keeping
+  their own cases. The lane's path list in `crypto.json` names HPKE's.
+- **R23: twelve message tests**, D11's list (the two export lengths in one test), with the
+  specification's `ciphers::aes128_gcm` given as a suite's cipher; each has its MSVC twin in
+  `test/msvc`.
+- **R24: crypto's changelog keeps ten lines**: its unreleased section was at the limit, so its two
+  PEM lines became one and HPKE's line took the other place.
+
+- **R25: webcpp::hash writes `max` and `min` in parentheses**: HPKE's headers include
+  webcpp::hash's HKDF, whose `detail/limits.hpp` wrote `std::numeric_limits<std::size_t>::max()`,
+  which a bare `<windows.h>` before it turns into MSVC's C2589; crypto's `windows_h_before` test
+  found it on MSVC 14.3. webcpporg/hash's branch `hash/windows-h-macros` parenthesizes every `max`
+  and `min` of its headers and adds the test `windows_h`; the superproject's gitlink of hash moves
+  with the vectors (R21), before crypto's pull request.
+- **R26: no fuzz target**: crypto's fuzz lane fuzzes its formats' decoders; HPKE decodes nothing:
+  its untrusted inputs are an encapsulated key of a fixed size, which the curves' fuzzed
+  `from_bytes` validates, and AEAD ciphertexts, which the tag rejects.
+
 ## Risks / Trade-offs
 
 - **A dependency on a hash change** (R1): HPKE cannot start before `hkdf-pieces` merges; that
@@ -732,3 +806,17 @@ returning to the owner.
 Nothing migrates: HPKE is new. After crypto/uniform-types and hash's `hkdf-pieces` merge:
 branches `crypto/hpke` of webcpporg/crypto, webcpporg/proposals and the superproject (the vectors
 submodule); local verification on every lane; merged by the controller; one CI at the end.
+
+## As built
+
+Built on 2026-12-04: crypto's branch `crypto/hpke` (one commit), the superproject's
+`third_party/hpke-vectors` (webcpporg/webcpp#66, the vectors, R21) and hash's
+`hash/windows-h-macros` (webcpporg/hash#20, R25). Local verification, crypto's tests and examples:
+clang and gcc-15 natively, wasip2, wasip3 and Emscripten, every target clean (first run 684, 489,
+634, 616 and 410 passed, then the final head's rebuilt targets); MSVC 14.3 and 14.5 x64 debug
+690 passed each on the first run, whose five failures (C2589 of hash's `max` after a bare
+`<windows.h>`, C4459 of the asynchronous test's globals) were fixed (R25), then 273 rebuilt targets
+passed each on the final head, no new failure; the constant-time lane on Linux (memcheck,
+MemorySanitizer and dudect, HPKE's paths and `hpke_key_schedule` |t| 1.45, its A/A control 1.32)
+and natively; the macOS lint and the Linux lint clean. Each test was seen failing first: one label
+changed (576 failed exports in the vectors), the pre-shared key's bound at 31 (16 suites).
