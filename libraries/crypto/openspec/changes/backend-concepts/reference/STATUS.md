@@ -1,8 +1,8 @@
 # webcpp::crypto backend-concepts: where the implementation stands
 
-2026-12-05: tasks 1.1 (reviewed clean), 1.2 and 2.1 built and their review fixes made, on the
-primitives change's head (primitives merged since; origin/main is merged in before delivery);
-tasks 2.2 to 4.2 not started. Nothing is pushed.
+2026-12-05: tasks 1.1 and 2.1 built and reviewed clean, 1.2 built and its two review rounds' fixes
+made, on the primitives change's head (primitives merged since; origin/main is merged in before
+delivery); task 2.2 in progress, 2.3 to 4.2 not started. Nothing is pushed.
 
 ## The bases
 
@@ -143,8 +143,15 @@ tasks 2.2 to 4.2 not started. Nothing is pushed.
   (`sign_message(state, message, signature)`, fallible) and `p256_ecdsa_message_verifying`
   (`verify_message(point, message, signature)`, fallible: `invalid_signature` when it does not
   verify, another error when the backend fails, which WebCrypto can). A backend has either form or
-  both; task 3.1's `supports_v` counts P-256 signing and verifying as supported with either; part B
-  wires the public functions to the message form with its engine. The test proves a WebCrypto-like
+  both. Task 3.1's cells name the form an engine has; `supports_v` counts signing and verifying a
+  message as supported with either form, and a prehashed digest only with the digest form, which
+  3.2's assertion for a prehashed input checks, so that a message-only backend (WebCrypto) refuses
+  it by name (1.2-fix review N1). Part B wires the public functions to the message form with its
+  engine; the delivery's note to part B names `p256_ecdsa_message_signing` and
+  `p256_ecdsa_message_verifying` and their functions `sign_message` and `verify_message`, which its
+  browser engine takes in place of `sign` and `verify` (N2). The forms differ by name on purpose: a
+  32-byte digest view converts to a view of any length, so a test shows an engine whose `sign` takes
+  any length satisfies the digest concepts and never the message ones (N4). The test proves a WebCrypto-like
   engine satisfies the message form and not the digest one, and BearSSL's the reverse. Cost if
   wrong: two concepts to drop.
 - **1.2-I3: `ed25519ph<E, KeyEngine>`** (D4 wrote `ed25519ph<E>`): `sign` and `sign_digest` read
@@ -159,6 +166,10 @@ tasks 2.2 to 4.2 not started. Nothing is pushed.
   that completes by itself non-extractable, and its list of assumed concepts excludes it by name;
   `async.hpp` has no caller. The concept comes back with the first backend that exports
   asynchronously, its shape then fixed by that caller. Cost if wrong: one concept to add.
+- **1.2-fix review: the catalogue is corrected in place** (D4's P-256, Encoding and Asynchronous
+  rows, the formats paragraph, D6's paragraph on export, the proposal's list), the As-built notes
+  keeping the approved wording; `async.hpp` states the reason for no asynchronous export itself, not
+  another change's decision number (N3, N5). Cost: none.
 - **1.2-M1: `ed25519_to_x25519`'s `x25519_secret` is an export in all but name**: the concept's
   doc says the derived secret leaves the backend and is refused wherever `ed25519_export` is; task
   3.1's export trait governs it too. Cost: none.
@@ -210,3 +221,9 @@ tasks 2.2 to 4.2 not started. Nothing is pushed.
   `backend_concepts_asynchronous` green on Clang, each new requirement mutation-checked (a
   by-value executor, a fixed-extent message view); the macOS clang-tidy and the Linux lint clean.
   GCC 15, wasip2 and Emscripten run again on the final head (scoped fix round).
+- Task 2.1's re-review minors (crypto `8823fbb`, `98ab701`; superproject `cee8f8b`, `b6aafc9`):
+  the x25519 mock tests and `keypair_engine_failure` green on Clang; the macOS clang-tidy and the
+  Linux lint clean.
+- Task 1.2's second review fixes (crypto `b84dd2f`, superproject `b6aafc9`):
+  `backend_concepts_keys` and `backend_concepts_asynchronous` green on Clang; the macOS clang-tidy
+  and the Linux lint clean.

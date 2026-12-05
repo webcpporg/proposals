@@ -248,13 +248,13 @@ It is a test tool, not a shipped backend: outside the table, `supports_v` and th
 | Ed25519 | `ed25519_import`, `ed25519_generate`, `ed25519_public`, `ed25519_signing`, `ed25519_verifying`, `ed25519_export`, `ed25519_to_x25519` | per D3 | `ed25519_engine` on libsodium |
 | | `ed25519ph<E>` | `begin`, `update`, `sign`, `verify` | `ed25519ph_engine` on libsodium |
 | X25519 | `x25519_import`, `x25519_generate`, `x25519_public`, `x25519_agreement`, `x25519_export` | per D3; `agree` refuses an all-zero result | `x25519_engine` on libsodium |
-| P-256 | `p256_import`, `p256_generate`, `p256_public`, `p256_point` (validate, compress, decompress), `p256_ecdsa_signing`, `p256_ecdsa_verifying`, `p256_ecdh`, `p256_export`, `ecdsa_der` | per D3 | `p_curve_engine<families::p256, B>` on BearSSL (and OpenSSL where the table has it) |
+| P-256 | `p256_import`, `p256_generate`, `p256_public`, `p256_point` (validate, decompress), `p256_ecdsa_signing` and `p256_ecdsa_verifying` (over a digest), `p256_ecdsa_message_signing` and `p256_ecdsa_message_verifying` (over a message, hashed inside), `p256_ecdh`, `p256_export`, `ecdsa_der` | per D3 | `p_curve_engine<families::p256, B>` on BearSSL (and OpenSSL where the table has it) |
 | secp256k1 | `secp256k1_import`, `secp256k1_generate`, `secp256k1_public`, `secp256k1_export`, `secp256k1_ecdsa_signing`, `secp256k1_ecdsa_verifying`, `secp256k1_schnorr_signing`, `secp256k1_schnorr_verifying`, `secp256k1_recoverable` (sign and recover), `secp256k1_ecdh`, `secp256k1_tweak`, `secp256k1_ellswift`, `secp256k1_musig`, `secp256k1_silent_payments` | per D3 for the keys; one per protocol for the rest | `secp256k1_engine<Capability, backends::secp256k1>` (D8) |
-| Encoding | `base64<E>` | constant-time `encode` and `decode`, standard with padding and URL-safe without, into fixed spans | `pem_engine` on libsodium (renamed `base64_engine`) |
 | Entropy | `entropy_source<E>` | `fill(span)` returning `result<void>` (`entropy_unavailable`) | the platform sources of `detail/entropy.hpp` |
-| Asynchronous | `async_import<E, A>` (behind `async_from_secret` and `async_from_key`), `async_generate<E, K>`, `async_seal<E, A>`, `async_open<E, A>`, `async_sign<E, K, S>`, `async_verify<E, S, P>`, `async_agree<E, K>`, `async_export<E, K>` | the shapes `async.hpp` documents: executor first, token last, completion signatures as the public functions' | `async_engine<backends::browser>` (part B), the stand-in |
+| Asynchronous | `async_import_secret<E, K>` (behind `async_from_secret`), `async_import_key<E, C>` (behind `async_from_key`), `async_generate<E, K>`, `async_seal<E, A>`, `async_open<E, A>`, `async_sign<E, K, S>`, `async_verify<E, S, P>`, `async_agree<E, K>`, each over the executor and token types | the shapes `async.hpp` documents: executor first, token last, completion signatures as the public functions' | `async_engine<backends::browser>` (part B), the stand-in |
 
-> **As built (task 1.2 and its review, `reference/STATUS.md`)**: `ed25519ph<E, KeyEngine>` takes
+> **As built (task 1.2 and its review, `reference/STATUS.md`)**; the rows above are corrected in
+> place, and this note keeps what the approved text said: `ed25519ph<E, KeyEngine>` takes
 > the key engine whose state `sign` reads; P-256's signing and verifying come in two forms, the
 > digest one above (`sign(state, digest, signature)`, BearSSL's) and a message one,
 > `p256_ecdsa_message_signing` (`sign_message(state, message, signature)`) and
@@ -264,10 +264,12 @@ It is a test tool, not a shipped backend: outside the table, `supports_v` and th
 > `async_import_key<E, C>` (behind `async_from_key`), `async_generate`, `async_seal`, `async_open`,
 > `async_sign`, `async_verify`, `async_agree`, each over the executor and token types, and no
 > `async_export` (browser-backend's owner decision 6: a backend that completes by itself keeps its
-> keys). There is no `base64` (base64 left crypto), and `p256_point` has no `compress`.
+> keys). There is no `base64` (base64 left crypto), and `p256_point` has no `compress`. The approved
+> rows read `p256_point` (validate, compress, decompress), an Encoding row `base64<E>` on the PEM
+> engine, and an Asynchronous row of `async_import<E, A>` behind both imports and `async_export<E, K>`.
 
 The formats change's per-curve formats engines dissolve into these: a format codec needs a key's
-`*_public`, `*_import`, `*_export`, `p256_point`, `ecdsa_der` and `base64`, and holds no engine of
+`*_public`, `*_import`, `*_export`, `p256_point` and `ecdsa_der` (base64 is webcpp::codecs'), and holds no engine of
 its own.
 
 ### D5. Every engine is checked
@@ -296,15 +298,17 @@ failed).
 > public synchronous forms refuse only where the engine lacks the synchronous capability. Whether a
 > backend lets secret key bytes leave it is the trait `detail::exports_secret_keys_v<Backend>`
 > (browser-backend's D16, owner decision of 2026-11-30), checked against the `*_export` concepts.
-> The paragraph below is the text as approved.
+> The paragraph below is the text as approved, corrected in place by task 1.2's review (the note
+> after it keeps the approved sentence).
 
 A backend that completes by itself (`asynchronous_backend_v`) implements the `async_*` concepts and
 none of the synchronous ones; the public synchronous forms keep refusing with the name of their
-`async_` form (crypto/sign-unified's D9). Export of an extractable opaque key is `async_export`,
-the operation the formats change left to part B; a non-extractable key has none, and the private
-formats are refused by type.
+`async_` form (crypto/sign-unified's D9). Such a backend keeps every key non-extractable: there is
+no asynchronous export, and the private formats are refused by type.
 
-> **As built (task 1.2's review)**: there is no `async_export`. Browser-backend's owner decision 6
+> **As built (task 1.2's review)**: there is no `async_export` (the paragraph above is corrected in
+> place; the approved text said: "Export of an extractable opaque key is `async_export`, the
+> operation the formats change left to part B; a non-extractable key has none"). Browser-backend's owner decision 6
 > keeps every key of a backend that completes by itself non-extractable, so no caller exists; the
 > concept comes back with the first backend that exports asynchronously.
 
