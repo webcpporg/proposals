@@ -1,12 +1,11 @@
 # webcpp::crypto primitives: where the implementation stands
 
-2026-12-05: built and reviewed on the branches `crypto/primitives` (crypto `280006d`, the
-superproject `4cfb4b8` with its gitlink at `280006d`). Tasks 1 to 12 of `plan.md` are done, each
-reviewed clean; Task 13's final whole-branch review and its fix round are done and approved. The
-final lanes run on these heads; the pull requests (crypto, the superproject, then the proposals)
-follow. `tasks.md` ticks every item built; 7.3 (the final lanes, the pull requests, the merges and
-the one CI) stays open until then. 7.4's two notes, for backend-concepts and for part B, go in the
-HANDBACK.
+2026-12-05: delivered. crypto's branch `crypto/primitives` merged as webcpporg/crypto#30
+(`0467566`, head `2453484`), the superproject's as webcpporg/webcpp#69 (`bd1a788`, head `e4c9a8f`,
+the gitlink at `0467566`); the one CI on the superproject's `main` at `bd1a788` (run 47526278354)
+passed every job. Tasks 1 to 13 of `plan.md` are done, each reviewed clean, and the final
+whole-branch review and its fix round approved. `tasks.md` ticks every item. 7.4's two notes, for
+backend-concepts and for part B, are in the HANDBACK.
 
 The implementation started from the merged mains below. hpke merged first, so
 `error::counter_overflow` takes 22 as the design says (R12). Every file and helper the plan names
@@ -16,8 +15,8 @@ existed on these heads; the plan needed no change of substance.
 
 | Repository | Branch | Head |
 | --- | --- | --- |
-| webcpporg/crypto (`libs/crypto`) | `crypto/primitives` | `280006d` |
-| webcpporg/webcpp | `crypto/primitives` | `4cfb4b8` (the gitlink at `280006d`) |
+| webcpporg/crypto (`libs/crypto`) | `crypto/primitives` | `2453484`, merged as `0467566` (crypto#30) |
+| webcpporg/webcpp | `crypto/primitives` | `e4c9a8f` (the gitlink at `0467566`), merged as `bd1a788` (webcpp#69) |
 | webcpporg/proposals | `crypto/primitives` | this commit |
 
 ## The bases
@@ -35,6 +34,25 @@ existed on these heads; the plan needed no change of substance.
 At Task 13's start each branch merged its `origin/main` (never rebased): crypto's three
 constant-time and c_suites commits at `7576ecc`, the superproject at `5f4ae7c` (the `libs/crypto`
 gitlink's conflict resolved to `7576ecc`); the proposals' `main` had not moved.
+
+## The final lanes
+
+On crypto `2453484` / superproject `58d4931` (the merged trees; `0467566` has `2453484`'s tree),
+all local, all green; the native lanes, tools and macOS lint ran on `c638dbf`, after which only
+comments (`9d66d47`) and `main`'s dudect change (the merge) moved.
+
+| Lane | Result |
+| --- | --- |
+| clang / gcc-15 / wasip2 / wasip3 / Emscripten (crypto test+example) | 776 / 550 / 723 / 705 / 455 passed, 0 failed |
+| report.py over the five XMLs | every test and example passed in 5 lanes |
+| agreement at release (2^30 + 64 bytes included), c-suites x4, b2 doc, generate.py --check, generate_test, crypto_jamfiles(_format), third_party, doc_test, matrix_test | pass |
+| MSVC 14.3 x64 debug | 470 passed, 0 new failures |
+| MSVC 14.5 x64 debug (third-party rebuilt: the VM's full disk had left cache objects corrupt) | 786 passed, 0 new failures |
+| MSVC 14.5 arm64 timing_coverage_{sodium,bearssl,openssl,ctaes,secp256k1} | 5 passed, DIT checks ran |
+| Constant-time, Linux (memcheck, MemorySanitizer, dudect) | judge exit 0, planted leaks found |
+| Mac dudect, release (Apple M5 Max) | chacha20_keystream 2.02, poly1305_authenticate 0.84, poly1305_verify 2.43, every case <= 2.43; planted 194.24 |
+| macOS full lint, Linux full lint | clean |
+| CI on `main` at `bd1a788` | every job passed |
 
 ## Rulings made while building
 
