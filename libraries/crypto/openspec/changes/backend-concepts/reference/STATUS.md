@@ -2,7 +2,7 @@
 
 2026-12-05: tasks 1.1, 1.2, 2.1 and 2.2 built and reviewed clean, on the primitives change's head;
 2.3 built; `origin/main` (primitives merged) merged into the three branches before 3.1, the full
-lanes green on the merged head; 3.1 built; 3.2 built and reviewed clean; 4.1 built, its review's fixes folded; 4.2 not
+lanes green on the merged head; 3.1 built; 3.2 built and reviewed clean; 4.1 built and reviewed clean; 4.2 not
 started. Nothing is pushed.
 
 ## The bases
@@ -341,8 +341,11 @@ started. Nothing is pushed.
   decode. The bullet now names each backend against the facts page: BearSSL, ctaes and libsodium
   allocate nothing; OpenSSL a cipher's context through its own allocator (or
   `openssl_memory_resource()` under `WEBCPP_CRYPTO_OPENSSL_MEMORY_RESOURCE`), its failure an error
-  value; libsecp256k1 in the program's resource, whose failure is the resource's to report. Cost:
-  none.
+  value; libsecp256k1 in the program's resource, whose failure is the resource's to report. The
+  re-review (N1) found the lead "no backend allocates through the C++ heap" false too, since the
+  default resource is the heap: the bullet now leads with "what a backend allocates is named
+  in its row". OpenSSL's facts row (in `crypto.json`) and the chapter name Poly1305's MAC
+  context, made and freed at each call, as `backends/openssl.hpp` documents. Cost: none.
 - **4.1-I2: `imports_secret_keys_v` covers a key pair's secret alone**: the code consults it in a
   key pair's `from_secret`, `async_from_secret` and private decodes, never in a cipher's
   `from_key`; the brief now says so, matching the chapter. Whether a backend that keeps its keys
