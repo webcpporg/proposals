@@ -424,7 +424,7 @@ result<void>` (for ChaCha20 a 12-byte span and a `std::uint32_t`), `move(target,
 |---|---|---|---|---|
 | libsodium | `std::array<unsigned char, 32>` key | `sodium_ready()`, copy | `crypto_stream_chacha20_ietf_xor_ic(data, data, size, nonce, counter, key)`, in place (libsodium's contract allows `c == m`) | never past the guards; libsodium's own `sodium_misuse` is unreachable (R6) |
 | BearSSL | `std::array<std::uint8_t, 32>` key | copy | `detail::bearssl_chacha20()(key, nonce, counter, data, size)`, its SSE2 code where present, `br_chacha20_ct_run` under the seam `WEBCPP_CRYPTO_DETAIL_BEARSSL_PORTABLE` | never |
-| OpenSSL | one `EVP_CIPHER_CTX*`, keyed once for "ChaCha20" fetched by name | `openssl_context(..., "ChaCha20", key, ...)`, as ChaCha20-Poly1305's | a 16-byte IV, the counter little-endian then the nonce (OpenSSL's `ChaCha20` IV), set by `EVP_CipherInit_ex2(context, nullptr, nullptr, iv, 1, nullptr)`, then `EVP_CipherUpdate` in pieces of at most 2^30 bytes (its length is an `int`, R18) | `backend_failure`, the error queue left as GCM's engine leaves it |
+| OpenSSL | one `EVP_CIPHER_CTX*`, keyed once for "ChaCha20" fetched by name | `openssl_context(..., "ChaCha20", key, ...)`, as ChaCha20-Poly1305's | a 16-byte IV, the counter little-endian then the nonce (OpenSSL's `ChaCha20` IV), set by `EVP_CipherInit_ex(context, nullptr, nullptr, nullptr, iv, 1)`, as GCM's engine sets its nonce, then `EVP_CipherUpdate` in pieces of at most 2^30 bytes (its length is an `int`, R18) | `backend_failure`, the error queue left as GCM's engine leaves it |
 
 Each reads its backend's canary first, as the AEAD engines do; `move` copies and wipes (libsodium,
 BearSSL) or moves the pointer (OpenSSL); `reset` wipes the key or frees the context

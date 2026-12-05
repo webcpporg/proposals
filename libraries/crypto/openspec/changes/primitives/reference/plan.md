@@ -600,7 +600,7 @@ template <> struct stream_state<families::chacha20, backends::openssl> { EVP_CIP
 template <> struct stream_engine<families::chacha20, backends::openssl> {
     // init: openssl_context(made_context, "ChaCha20", key_bytes, ...) as ChaCha20-Poly1305's, with no IV.
     // apply: std::array<unsigned char, 16> iv: bytes 0-3 initial_counter little-endian, 4-15 the nonce;
-    //   EVP_CipherInit_ex2(context, nullptr, nullptr, iv.data(), 1, nullptr) == 1, else backend_failure;
+    //   EVP_CipherInit_ex(context, nullptr, nullptr, nullptr, iv.data(), 1) == 1 (as GCM's engine), else backend_failure;
     //   then EVP_CipherUpdate(context, out, &written, in, piece) over pieces of at most 2^30 bytes,
     //   each written == piece, else backend_failure; no EVP_CipherFinal (a stream cipher has no final block).
     // move: the pointer; reset: EVP_CIPHER_CTX_free, then wipe the state.
@@ -610,7 +610,7 @@ template <> struct stream_engine<families::chacha20, backends::openssl> {
   Read `openssl_context`'s parameters in `backends/openssl.hpp` (it is GCM's and
   ChaCha20-Poly1305's helper) and pass what a cipher without a tag needs; if it insists on an
   AEAD's IV length, the engine calls `EVP_CIPHER_fetch(nullptr, "ChaCha20", nullptr)`,
-  `EVP_CIPHER_CTX_new` and `EVP_CipherInit_ex2(context, cipher, key, nullptr, 1, nullptr)` itself,
+  `EVP_CIPHER_CTX_new` and `EVP_CipherInit_ex(context, cipher, nullptr, key, nullptr, 1)` itself,
   with the memory functions' check `openssl_context` does, and frees the fetched cipher.
 
 - [ ] **Step 1: Write the failing tests.** `chacha20_bearssl_test.cpp`, its portable twin and
@@ -812,8 +812,9 @@ memcheck, msan and dudect natively and on wasip2, openssl memcheck), the generat
 
 - [ ] **Step 1: Write the paths.** `keystream<Checker, Cipher>`: a key and 200 bytes of data
   marked secret (`Checker::mark_secret`), `from_key`, `apply_keystream` from counter 1, the result
-  read through `Checker::mark_public` of a checksum the test computes after, as `seal_and_open`
-  reads its outputs; the object destroyed (its wipe traced). Calls:
+  checked with `carries_mark<Checker>(data)`, the keystream XORed in carrying the secret mark, as
+  `seal_and_open` checks its outputs (ChaCha20 has no verdict: nothing is marked public); the
+  object destroyed (its wipe traced). Calls:
   `keystream<Checker, ciphers::chacha20<crypto::backends::bearssl>>("BearSSL ChaCha20")` and
   `<ciphers::chacha20<sodium>>("ChaCha20 on libsodium")`; in `ctgrind_test.cpp`,
   OpenSSL's `chacha20<crypto::backends::openssl>` as its ChaCha20-Poly1305 seal. dudect: the case
