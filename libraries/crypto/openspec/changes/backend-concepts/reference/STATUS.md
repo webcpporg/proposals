@@ -3,8 +3,8 @@
 2026-12-05: tasks 1.1, 1.2, 2.1, 2.2 and 2.3 built and reviewed clean, on the primitives change's
 head; `origin/main` (primitives merged) merged into the three branches before 3.1, the full lanes
 green on the merged head; 3.1, 3.2 and 4.1 built and reviewed clean; `origin/main` merged again
-for 4.2; the final whole-branch review's fixes folded, their re-review and 4.2's final lanes
-pending. Nothing is pushed.
+for 4.2; the final whole-branch review clean after two fix rounds; 4.2's final lanes green on
+crypto `fa3ed86` / superproject `14740f3`; the pull requests open, their one CI pending.
 
 ## The bases
 
@@ -519,3 +519,11 @@ pending. Nothing is pushed.
   failing on the code before the fix; `generate.py --check`, `generate_test.py` and the Jamfile
   tools tests; the macOS clang-tidy. Task 4.2's full lanes (Clang, GCC 15, wasip2, wasip3,
   Emscripten, MSVC 14.3 and 14.5, the constant-time lane, both full lints) run on the final head.
+- Task 4.2's final lanes, local (crypto `b56e53a`, superproject `021fd63`): Clang 820, GCC 15
+  584, wasip2 767, wasip3 748, Emscripten 489, 0 failed, with crypto's tests, examples and bench; hash's examples and
+  `openssl_one_copy` on Clang; the C suites on four toolsets; the page; `generate.py --check`,
+  `generate_test.py` and the tools tests; the five-lane report; the full macOS lint clean; Mac
+  dudect at release green, the planted leak found; the constant-time Linux lane (status 0); the
+  full Linux lint CLEAN; MSVC 14.5 arm64 timing set green; MSVC 14.3 (747 passed) and 14.5 with a
+  fresh third-party build (828 passed) found one defect, `p256_message_form`'s C4267 (a `size_t`
+  assigned to a byte, since 3.2), fixed in crypto `fa3ed86` and rerun green on both.
