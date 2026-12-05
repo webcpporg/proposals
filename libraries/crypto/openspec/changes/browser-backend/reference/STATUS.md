@@ -31,10 +31,13 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
     `is_specialization`; `detail::shipped_backends` is `detail::backend_list<...>` generated in
     `detail/capabilities.hpp`;
   - the secret-key traits are public: `crypto::exports_secret_keys_v<B>` and
-    `crypto::imports_secret_keys_v<B>` (`<webcpp/crypto/supports.hpp>`), both false for
-    `backends::browser` (non-extractable keys, owner decision 6); `imports_secret_keys_v` false
-    means `from_secret`, `async_from_secret` and the private decodes refuse; a cipher's `from_key`
-    does not consult it;
+    `crypto::imports_secret_keys_v<B>` (`<webcpp/crypto/supports.hpp>`). For `backends::browser`
+    `exports_secret_keys_v` is false (non-extractable keys, owner decision 6) and
+    `imports_secret_keys_v` is true: secret keys enter WebCrypto (`from_secret` and the private
+    decodes import PKCS#8 as non-extractable, design D6, owner decision 10) and never leave.
+    *(Corrected 2026-12-05 by the coordinator: this line first said both were false.)*
+    `imports_secret_keys_v` false would mean `from_secret`, `async_from_secret` and the private
+    decodes refuse; a cipher's `from_key` does not consult it;
   - the asynchronous import concepts are `async_import_secret` (a key pair from its secret) and
     `async_import_key` (a cipher's key); there is no `async_import` and no `async_export`;
   - P-256's ECDSA has two engine forms: the digest form (`p256_ecdsa_signing` /
@@ -73,3 +76,36 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   the spec and design R6 is updated in Task 13.
 - **T5.** The include boundary's exception for `backends/browser.hpp` is added with the header in
   Task 2: the boundary rule refuses an exception glob that matches no file.
+
+## Task 2 rulings (the backend, its target, the key table, the two waits)
+
+- **T6.** A `main_thread_context`'s executor is of Asio's older executor model: it answers no
+  `execution::context` query and no type-erased executor of the standard model (`any_io_executor`,
+  `any_completion_executor`) holds it. `async_settle` therefore refuses it, and any executor whose
+  context cannot be queried, at compile time (the message test `browser_async_main_thread_context`);
+  the run-time refusal of a type-erased executor over another context (`errc::invalid_argument`,
+  posted) is tested with an `any_io_executor` over a `thread_pool`'s executor. Accepted by the
+  coordinator.
+- **T7.** `operation_kind` splits the plan's `import` into `import_key` (a cipher's `from_key`:
+  `DataError` is `invalid_key_size`) and `import_secret` (`from_secret`, a private decode:
+  `invalid_secret_key`), D8's two errors of that row; a `DataError` of `generate`, which takes no
+  input, is `backend_failure`. Accepted by the coordinator.
+- **T8.** Each pthread is a JavaScript realm of its own, with its own `webcrypto.js` tables, so a key
+  handle names an entry of the realm that made it: the key's thread is kept in the C++ state
+  (`browser_key_state::thread`, from `pthread_self`), checked before any call
+  (`key_on_another_thread`); the JavaScript entry is the `CryptoKey` alone, and the plan's
+  `webcpp_crypto_key_thread` and `webcpp_crypto_thread_id` are not needed. A reset on another
+  thread cannot reach the entry, which stays until its realm ends. Accepted by the coordinator.
+- **T9.** `webcpp.compile-diagnostic` runs on the `emscripten` toolset too (`tools/webcpp.jam`'s
+  `clang-only`: em++ drives clang and passes `-verify` and `-MJ` to it), so that the Emscripten-only
+  refusals have message tests (`browser_async_main_thread_context`, `browser_not_linked`); the seven
+  existing diagnostics whose targets include emscripten (config's `predefined_*`, asio's
+  `forged_diagnostic` and `worker_header`) were run there and pass. Accepted by the coordinator.
+- **T10.** `/webcpp/crypto//browser` defines `WEBCPP_CRYPTO_HAS_BROWSER` on Emscripten, which the
+  generated `linked<backends::browser>` reads, and `backends/browser.hpp` refuses without it as the
+  other backends' headers do (the message test `browser_not_linked`); off Emscripten the alias adds
+  nothing and the header's D1 message is the refusal (`browser_off_emscripten`, with an MSVC twin).
+- **T11.** The secret-key part of Task 2's file list (the traits, `detail/secret_keys.hpp`'s
+  refusal, the generator's row traits, the opaque backend's message tests) shipped with
+  backend-concepts (P3); Task 2 sets the browser row's traits: `exports_secret_keys` false,
+  `imports_secret_keys` true.
