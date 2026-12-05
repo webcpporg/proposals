@@ -36,6 +36,28 @@ the engines it describes (typed keys and signatures, X25519's key pair, the boxe
   link. `capabilities_test` checks that a present cell has a specialization; nothing checks the
   specialization's operations.
 
+## As built from (2026-12-05)
+
+The implementation starts from crypto `c638dbf` (the primitives change, branch `crypto/primitives`,
+not yet merged) and the superproject `34ea790`; formats, codecs, HPKE, api-gaps and async part A are
+merged. What that changes in the context above, ruled while building (`reference/STATUS.md`):
+
+- **Two engines more**: the primitives change added `stream_engine<families::chacha20, B>` (`init`,
+  `apply(state, nonce, initial_counter, data)`, `move`, `reset`) on libsodium, BearSSL and OpenSSL,
+  and `authenticator_engine<families::poly1305, B>` (one static `authenticate(key, message, tag)`,
+  no state) on libsodium and OpenSSL. D4 gains `stream_cipher<E, Family>` and
+  `authenticator<E, Family>`.
+- **GCM is on BearSSL and OpenSSL only**, and the AES block cipher on ctaes and OpenSSL (BearSSL's
+  `block_engine` is a refusal of its own); the incremental open is today's `start`, `run` and
+  `check`, so `gcm_incremental_open` is not a concept of its own.
+- **base64 left crypto**: the codecs library (webcpp::codecs) encodes and decodes base64, and the
+  PEM engine is gone; the encoding area of D4 has no concept, and R4's `base64_engine` is not built.
+- **The box families are tags without sizes**: both crypto_box families have a 24-byte nonce and a
+  16-byte tag, which the `box` concept names as constants.
+- **The formats engines** are `ed25519_formats_engine` and `x25519_formats_engine` on libsodium;
+  P-256's and secp256k1's formats call the curve's engine or library directly.
+- **HPKE** composes the curves' and webcpp::hash's public types and has no engine of its own.
+
 ## Intent (owner, 2026-11-22)
 
 Put the library's capabilities into concepts; a backend implements only the concepts it has. The
@@ -151,6 +173,13 @@ and in `capabilities_test`, the coverage tests and the lanes):
 
 ### D3. The opaque key
 
+> **Amended on 2026-11-30 by device-backends**: "a backend whose keys never leave it implements
+> neither `*_import` nor `*_export`" is now said by two public traits generated from the table:
+> `crypto::exports_secret_keys_v` (no `*_export`, browser-backend's D16) and
+> `crypto::imports_secret_keys_v` (no `*_import`), whose refusals speak before the capability
+> assertions of D9; a backend may also keep `*_import` and refuse one key at run time (a PKCS#11 token,
+> `not_supported`). The text below is as approved.
+
 A key capability is split by what it does to the key:
 
 | Capability | Meaning | Needs the secret in memory |
@@ -185,10 +214,12 @@ It is a test tool, not a shipped backend: outside the table, `supports_v` and th
 | Area | Concept (`detail::backend::`) | Operations | Engines checked |
 |---|---|---|---|
 | Symmetric | `block_cipher<E, KeySize>` | `init`, `encrypt`, `decrypt`, `move`, `reset` | `block_engine` on OpenSSL, ctaes |
-| | `gcm<E, KeySize>` | `init`, `start`, `run`, `tag`, `check`, `move`, `abandon`, `reset` | `gcm_engine` on BearSSL, OpenSSL, ctaes |
+| | `gcm<E, KeySize>` | `init`, `start`, `run`, `tag`, `check`, `move`, `abandon`, `reset` | `gcm_engine` on BearSSL, OpenSSL |
 | | `gcm_incremental_open<E, KeySize>` | the incremental open's `start`, `authenticate`, `decrypt`, `verify`, `finish` | as GCM where offered |
 | | `aead<E, Family>` | `init`, `seal(iv, ad, data, tag)`, `open(iv, ad, data, tag)`, `move`, `reset` | `aead_engine` for each family on BearSSL, OpenSSL, libsodium |
 | | `authenticated_box<E, Family>` | `init`, `seal(iv, data, tag)`, `open(iv, data, tag)`, `move`, `reset` | secretbox on libsodium |
+| | `stream_cipher<E, Family>` | `init`, `apply(nonce, initial_counter, data)`, `move`, `reset`; the nonce the family's `nonce_size`, the counter its `counter_type` | `stream_engine<families::chacha20, B>` on libsodium, BearSSL, OpenSSL |
+| | `authenticator<E, Family>` | one static `authenticate(key, message, tag)`, no state; `verify` is crypto's own constant-time comparison | `authenticator_engine<families::poly1305, B>` on libsodium, OpenSSL |
 | Public-key encryption | `box<E, Family>` | `init(own, peer)`, `seal`, `open`, `move`, `reset` | `box_engine` on libsodium |
 | | `sealed_box<E>` | `seal(recipient, data, out)`, `open(recipient, sealed, out)` | `sealed_box_engine` on libsodium |
 | Key exchange | `kx<E>` | `derive_from_seed`, `client_session_keys`, `server_session_keys` over X25519 states | `kx_engine` on libsodium |
@@ -223,6 +254,15 @@ operation (each concept is a conjunction of named sub-requirements, so compilers
 failed).
 
 ### D6. Asynchronous and opaque together
+
+> **Amended on 2026-11-30 by browser-backend** (owner decision of 2026-11-23): a backend that
+> completes by itself may also implement the synchronous concepts by waiting for its own
+> completion; `backends::browser` does, its synchronous engine functions suspending the
+> WebAssembly stack (and refusing with `error::cannot_suspend` where it cannot suspend). The
+> public synchronous forms refuse only where the engine lacks the synchronous capability. Whether a
+> backend lets secret key bytes leave it is the trait `detail::exports_secret_keys_v<Backend>`
+> (browser-backend's D16, owner decision of 2026-11-30), checked against the `*_export` concepts.
+> The paragraph below is the text as approved.
 
 A backend that completes by itself (`asynchronous_backend_v`) implements the `async_*` concepts and
 none of the synchronous ones; the public synchronous forms keep refusing with the name of their
