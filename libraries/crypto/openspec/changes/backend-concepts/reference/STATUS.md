@@ -2,7 +2,7 @@
 
 2026-12-05: tasks 1.1, 1.2, 2.1 and 2.2 built and reviewed clean, on the primitives change's head;
 2.3 built; `origin/main` (primitives merged) merged into the three branches before 3.1, the full
-lanes green on the merged head; 3.1 built; 3.2 built and reviewed clean; 4.1 built; 4.2 not
+lanes green on the merged head; 3.1 built; 3.2 built and reviewed clean; 4.1 built, its review's fixes folded; 4.2 not
 started. Nothing is pushed.
 
 ## The bases
@@ -335,6 +335,23 @@ started. Nothing is pushed.
   three briefs of `supports.hpp` (1.2's) held several sentences, and `secp256k1_same_key_state`,
   `secp256k1_same_point` and `secp256k1_same_xonly_point` (2.2's) had no brief; the lanes build no
   page, so only the documentation's build saw them. 4.2 builds the page with the lanes. Cost: none.
+- **4.1-I1: the contract names each backend's allocations**: the chapter's promise "no backend
+  allocates through the program's allocators" was false for libsecp256k1, whose key pair allocates
+  its signing context in the `std::pmr::memory_resource` the program gives `from_secret` or a
+  decode. The bullet now names each backend against the facts page: BearSSL, ctaes and libsodium
+  allocate nothing; OpenSSL a cipher's context through its own allocator (or
+  `openssl_memory_resource()` under `WEBCPP_CRYPTO_OPENSSL_MEMORY_RESOURCE`), its failure an error
+  value; libsecp256k1 in the program's resource, whose failure is the resource's to report. Cost:
+  none.
+- **4.1-I2: `imports_secret_keys_v` covers a key pair's secret alone**: the code consults it in a
+  key pair's `from_secret`, `async_from_secret` and private decodes, never in a cipher's
+  `from_key`; the brief now says so, matching the chapter. Whether a backend that keeps its keys
+  should refuse a cipher's raw key too is the device backends' question, raised with them, not
+  decided here. Cost: none.
+- **4.1-M5: the secret-key traits are a generated page of their own**: `generate.py` writes
+  `generated/secret-key-traits.adoc`, one table whose headers name the two traits, included in
+  "Keys that never leave their backend", where the traits are explained; `capabilities.adoc` is the
+  catalogue's one table. `generate_test` checks both pages. Cost: none.
 - **1.2-I1: the asynchronous concepts mirror `async.hpp`'s calls exactly**: the executor as
   `Executor const&`; a key pair, a public key, a signature, a scheme and a policy as const
   lvalues; the views as const lvalues of dynamic extent; the AEAD as a mutable lvalue (its
