@@ -1,16 +1,16 @@
 # webcpp::crypto backend-concepts: where the implementation stands
 
-2026-12-05: tasks 1.1 and 2.1 built and reviewed clean, 1.2 built and its two review rounds' fixes
-made, on the primitives change's head (primitives merged since; origin/main is merged in before
-delivery); 2.2 built; 2.3 to 4.2 not started. Nothing is pushed.
+2026-12-05: tasks 1.1, 1.2, 2.1 and 2.2 built and reviewed clean, on the primitives change's head;
+2.3 built; `origin/main` (primitives merged) merged into the three branches before 3.1, the full
+lanes green on the merged head; 3.1 to 4.2 not started. Nothing is pushed.
 
 ## The bases
 
 | Repository | Branch | Base |
 | --- | --- | --- |
-| webcpporg/crypto | `crypto/backend-concepts` | `c638dbf` (primitives, `crypto/primitives`) |
-| webcpporg/webcpp | `backend-concepts` | `34ea790` (primitives' superproject) |
-| webcpporg/proposals | `crypto/backend-concepts` | `origin/main`, with this change's text from `629bfb3` (the device-backends planning branch, the newest) |
+| webcpporg/crypto | `crypto/backend-concepts` | `c638dbf` (primitives, `crypto/primitives`); `origin/main` merged at `96c2f82` |
+| webcpporg/webcpp | `backend-concepts` | `34ea790` (primitives' superproject); `origin/main` merged at `ec4af9b` |
+| webcpporg/proposals | `crypto/backend-concepts` | `origin/main`, with this change's text from `629bfb3` (the device-backends planning branch, the newest); `origin/main` merged at `91cfe2a` |
 
 ## Rulings made while building
 
@@ -153,6 +153,25 @@ delivery); 2.2 built; 2.3 to 4.2 not started. Nothing is pushed.
   Cost: none.
 - **2.2: `recover` returns the key of any S**: refusing a high S is the caller's, as
   libsecp256k1's own recovery leaves it; the public function still refuses one first. Cost: none.
+- **2.2 review: the secp256k1 engines check what libsecp256k1 would misread** (M2): ECDSA's
+  `sign` refuses extra entropy of a size other than 0 or 32 (`backend_failure`), `from_der` an
+  empty view, as `recover` refuses an id above 3; the public functions refuse all three first, so
+  no public behaviour changes. The scan runs the self test again (M3). Cost: none.
+- **2.3: `generate()` asks the engine first on every curve with a generate concept** (Ed25519,
+  X25519, P-256): a private `generated()` calls the engine's `generate` when it satisfies
+  `*_generate`, else draws from `random_device` and imports, as before (R3). The shipped backends
+  have no `generate`, so their path is unchanged. secp256k1 has one backend and no generate: R3
+  is not wired there. Cost if wrong: one branch on secp256k1 when a backend draws its keys.
+- **2.3: the asynchronous engine reaches a key pair's work through `detail::async_access`**,
+  already every key pair's friend: `generated<Keypair>()`, `agreed(key_pair, peer)` and P-256's
+  `signed_digest(key_pair, digest)`, each the synchronous member's work without its guard and its
+  refusal on a backend that completes by itself (P-256's and X25519's `agree` now call a private
+  `agreed`). Part B's engine needs the same doors. Cost if wrong: the doors change with part B.
+- **2.3: the opaque backend's keys are BearSSL's and libsodium's states in its table**, so that
+  its signatures and agreements are checked against the shipped backends; it draws the key
+  itself. The handle is a slot index; the table has eight slots per curve and is not thread-safe
+  (one test drives it). Its asynchronous form runs the same engines and posts through
+  `complete_by_post`. Cost: none.
 - **1.2-I1: the asynchronous concepts mirror `async.hpp`'s calls exactly**: the executor as
   `Executor const&`; a key pair, a public key, a signature, a scheme and a policy as const
   lvalues; the views as const lvalues of dynamic extent; the AEAD as a mutable lvalue (its
@@ -259,3 +278,9 @@ delivery); 2.2 built; 2.3 to 4.2 not started. Nothing is pushed.
   libsecp256k1's engines, and on stand-ins that fail them with any one operation or shape wrong),
   the concept header compiled alone, and the no-allocation, constant-time and wipe tests unchanged
   and green; the macOS clang-tidy and the Linux lint clean.
+- Task 2.3 (crypto `9e896b2`, superproject `a0e0666`): every crypto test on Clang, GCC 15, wasip2
+  and Emscripten, with `opaque_backend` new (with and without exceptions); the macOS clang-tidy and
+  the Linux lint clean.
+- Task 2.2's review minors (crypto `d2482e5`, superproject `c37a20f`): every crypto test on Clang,
+  `backend_concepts_secp256k1` on GCC 15 too, its new run-time guards mutation-checked (the entropy
+  size and the recovery id); the macOS clang-tidy and the Linux lint clean.

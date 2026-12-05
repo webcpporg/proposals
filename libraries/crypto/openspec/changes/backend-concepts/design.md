@@ -231,6 +231,12 @@ shape is proven before part B exists; it has a synchronous form and an asynchron
 It is a test tool, not a shipped backend: outside the table, `supports_v` and the two-way check
 (R6). Part B's browser backend is the first real consumer of both shapes.
 
+> **As built (task 2.3, `reference/STATUS.md`)**: `test/backends/opaque.hpp`, backends `opaque`
+> and `opaque_async` of `webcpp::test::opaque_backend`, whose table holds BearSSL's P-256 and
+> libsodium's X25519 states; `generate()` on Ed25519, X25519 and P-256 calls the engine's
+> `generate` when it has one. The asynchronous engine reaches a key pair's work through
+> `detail::async_access` (`generated`, `agreed`, `signed_digest`).
+
 ### D4. The catalogue
 
 | Area | Concept (`detail::backend::`) | Operations | Engines checked |
@@ -397,8 +403,8 @@ The public factories are named by their input (uniform-types' owner decision 9: 
 - **R2 (owner decision 3): secp256k1 moves behind engines, split into capabilities** (D8).
 - **R3 (owner decision 4): `generate()` uses the engine's `*_generate` when the backend has one**,
   mandatory for opaque keys; else `random_device` and `*_import`.
-- **R4: the formats engines dissolve** (D4) into key and encoding capabilities; the PEM family's
-  engine becomes `base64_engine` under the family `families::pem`, which keeps its table row.
+- **R4: the formats engines dissolve** (D4) into key capabilities; the PEM family's engine is gone
+  with base64, which left crypto for webcpp::codecs, so no `base64_engine` is built.
 - **R5: the concepts' headers live in `detail/backend/`**, not `detail/capabilities/`, which would
   sit beside the generated `detail/capabilities.hpp` and read as its part.
 - **R6 (coordinator): the test-only opaque backend lives outside the table and the two-way check**;
