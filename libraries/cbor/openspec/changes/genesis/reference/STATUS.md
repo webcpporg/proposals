@@ -8,7 +8,7 @@ Updated 2026-12-06. The owner approved spec.md and authorized complete implement
 | --- | --- | --- |
 | 1. Library foundation and owned diagnostics | Complete | 36ea893; native B2, five headers alone, exceptions on/off |
 | 2. Wire headers, numeric representations and UTF-8 | Complete | 95d0dfc; native B2, eight headers alone, exceptions on/off, all 65536 binary16 payloads |
-| 3. Bounded structural scanner and lazy item entry | Not started | None |
+| 3. Bounded structural scanner and lazy item entry | Complete | dd98641; native B2, eleven headers alone, exceptions on/off |
 | 4. Error-aware container and string iteration | Not started | None |
 | 5. Checked indexes and standard algorithms | Not started | None |
 | 6. Incremental event parser and cursor | Not started | None |

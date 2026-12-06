@@ -12,3 +12,4 @@ webcpp.headers-alone cbor : ../include ;
 webcpp.run foundation : foundation_test.cpp ;
 webcpp.run wire : wire_test.cpp ;
 webcpp.run views : views_test.cpp ;
+webcpp.run iteration : iteration_test.cpp ;

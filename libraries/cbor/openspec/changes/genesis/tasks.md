@@ -12,9 +12,9 @@
 
 ## 3. Bounded structural scanner and lazy item entry
 
-- [ ] 3.1 Add and observe failing behavioral tests (plan: Task 3, Steps 1-2).
-- [ ] 3.2 Implement and document the contract (plan: Task 3, Step 3).
-- [ ] 3.3 Verify and commit the deliverable (plan: Task 3, Steps 4-5).
+- [x] 3.1 Add and observe failing behavioral tests (plan: Task 3, Steps 1-2).
+- [x] 3.2 Implement and document the contract (plan: Task 3, Step 3).
+- [x] 3.3 Verify and commit the deliverable (plan: Task 3, Steps 4-5).
 
 ## 4. Error-aware container and string iteration
 
