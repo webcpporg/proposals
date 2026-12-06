@@ -711,4 +711,9 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   answers `async_p256` alone, and the subsection closes the cheap functions' section. The full
   lanes found `browser_hpke`'s positive stack-scan control failing in every release build (an
   optimized build keeps the key in WebAssembly locals): the scan's checks are made in unoptimized
-  builds alone, as T104 says. tasks.md 4.1 is ticked once the final lanes are green.
+  builds alone, as T104 says. Fix 2 (review-10-fix.md N1-N3): the slotted sign's signal is the
+  caller's and outlives the operation (a probe showed the operation in flight, its state in the
+  signal's slot, when the signal died; ASan on Emscripten saw no access yet); the race runs only
+  after the slotted sign completed with `operation_aborted` (with the cancellation disabled the
+  build without exceptions failed at once instead of at the 120 s bound); the use case names
+  `/webcpp/crypto//browser` for Emscripten alone. tasks.md 4.1 is ticked: the full lanes are green.
