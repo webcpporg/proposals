@@ -1,0 +1,245 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+#include <webcpp/cbor/config.hpp>
+
+#include <array>
+#include <boost/core/lightweight_test.hpp>
+#include <string_view>
+#include <vector>
+#include <webcpp/cbor/validate.hpp>
+#include <webcpp/cbor/views/semantic.hpp>
+
+namespace cbor = webcpp::cbor;
+
+// Given structurally valid values, semantic checks apply only when explicitly selected.
+void known_tags() {
+    cbor::validation_options semantics;
+    semantics.known_tags = true;
+    const std::array<std::uint8_t, 2> date_number{0xc0, 0x00}, epoch_null{0xc1, 0xf6},
+        positive_text{0xc2, 0x60}, negative_array{0xc3, 0x80}, fraction_empty{0xc4, 0x80},
+        bigfloat_empty{0xc5, 0x80};
+    const std::array<std::uint8_t, 4> epoch_decimal{0xc1, 0xc4, 0x82, 0};
+    const std::array<std::uint8_t, 5> epoch_decimal_complete{0xc1, 0xc4, 0x82, 0, 1};
+    const cbor::bytes_view invalid[]{date_number,           epoch_null,     positive_text,
+                                     negative_array,        fraction_empty, bigfloat_empty,
+                                     epoch_decimal_complete};
+    for (auto input : invalid) {
+        BOOST_TEST(cbor::views::validate(input).has_value());
+        auto result = cbor::views::validate(input, {}, semantics);
+        BOOST_TEST(!result);
+        if (!result)
+            BOOST_TEST(result.error().code ==
+                       cbor::make_error_code(cbor::errc::invalid_tag_content));
+    }
+    static_cast<void>(epoch_decimal);
+    const std::array<std::uint8_t, 4> unknown{0xd9, 0x03, 0xe8, 0xf6};
+    const std::array<std::uint8_t, 4> fraction{0xc4, 0x82, 0x21, 0x01};
+    const std::array<std::uint8_t, 3> bignum{0xc2, 0x41, 0x01};
+    const std::array<std::uint8_t, 2> negative_epoch{0xc1, 0x20};
+    const std::array<std::uint8_t, 4> nonfinite_epoch{0xc1, 0xf9, 0x7c, 0x00};
+    for (auto input :
+         {cbor::bytes_view(unknown), cbor::bytes_view(fraction), cbor::bytes_view(bignum),
+          cbor::bytes_view(negative_epoch), cbor::bytes_view(nonfinite_epoch)})
+        BOOST_TEST(cbor::views::validate(input, {}, semantics).has_value());
+}
+
+// Given textual keys with different chunk layouts, text equality is independent of encoding.
+void duplicate_keys() {
+    const std::array<std::uint8_t, 13> map{0xa2, 0x62, 'a', 'b',  0, 0x7f, 0x61,
+                                           'a',  0x61, 'b', 0xff, 1, 0};
+    auto input = cbor::bytes_view(map).first(12);
+    cbor::validation_options checks;
+    checks.unique_keys = cbor::key_equivalence::text;
+    auto duplicate = cbor::views::validate(input, {}, checks);
+    BOOST_TEST(!duplicate);
+    if (!duplicate) {
+        BOOST_TEST(duplicate.error().code == cbor::make_error_code(cbor::errc::duplicate_key));
+        BOOST_TEST_EQ(*duplicate.error().offset, 5U);
+    }
+    checks.unique_keys = cbor::key_equivalence::encoded;
+    BOOST_TEST(cbor::views::validate(input, {}, checks).has_value());
+    const std::array<std::uint8_t, 5> encoded_duplicate{0xa2, 0, 0, 0, 1};
+    auto encoded = cbor::views::validate(encoded_duplicate, {}, checks);
+    BOOST_TEST(!encoded);
+    if (!encoded)
+        BOOST_TEST(encoded.error().code == cbor::make_error_code(cbor::errc::duplicate_key));
+    checks.unique_keys = cbor::key_equivalence::text;
+    auto nontext = cbor::views::validate(encoded_duplicate, {}, checks);
+    BOOST_TEST(!nontext);
+    if (!nontext)
+        BOOST_TEST(nontext.error().code ==
+                   cbor::make_error_code(cbor::errc::unsupported_representation));
+}
+
+// Given fragmented embedded CBOR, diagnostics retain outer physical byte locations.
+void embedded() {
+    cbor::validation_options checks;
+    checks.known_tags = true;
+    const std::array<std::uint8_t, 8> good{0xd8, 0x18, 0x5f, 0x41, 0x18, 0x41, 0x2a, 0xff};
+    BOOST_TEST(cbor::views::validate(good, {}, checks).has_value());
+    const std::array<std::uint8_t, 6> bad{0xd8, 0x18, 0x5f, 0x41, 0x18, 0xff};
+    auto truncated = cbor::views::validate(bad, {}, checks);
+    BOOST_TEST(!truncated);
+    if (!truncated) {
+        BOOST_TEST(truncated.error().code == cbor::make_error_code(cbor::errc::unexpected_eof));
+        BOOST_TEST_EQ(*truncated.error().offset, 5U);
+        BOOST_TEST_EQ(*truncated.error().item_offset, 4U);
+        BOOST_TEST_EQ(truncated.error().path_size, 1U);
+        BOOST_TEST(truncated.error().path[0].kind == cbor::path_kind::embedded_item);
+    }
+    const std::array<std::uint8_t, 4> empty{0xd8, 0x18, 0x5f, 0xff};
+    auto absent = cbor::views::validate(empty, {}, checks);
+    BOOST_TEST(!absent);
+    if (!absent)
+        BOOST_TEST_EQ(*absent.error().offset, 3U);
+    const std::array<std::uint8_t, 7> nested{0xd8, 0x18, 0x44, 0xd8, 0x18, 0x41, 0x00};
+    cbor::read_options limits;
+    limits.max_depth = 1;
+    auto deep = cbor::views::validate(nested, limits, checks);
+    BOOST_TEST(!deep);
+    if (!deep)
+        BOOST_TEST(deep.error().code == cbor::make_error_code(cbor::errc::depth_limit));
+    limits.max_depth = 2;
+    BOOST_TEST(cbor::views::validate(nested, limits, checks).has_value());
+    const std::array<std::uint8_t, 5> trailing{0xd8, 0x18, 0x42, 0, 1};
+    auto extra = cbor::views::validate(trailing, {}, checks);
+    BOOST_TEST(!extra);
+    if (!extra)
+        BOOST_TEST(extra.error().code == cbor::make_error_code(cbor::errc::trailing_data));
+}
+
+// Given semantic component views, integer conversion never rounds or narrows silently.
+void components() {
+    const std::array<std::uint8_t, 5> input{0xc2, 0x43, 0x00, 0x01, 0x00};
+    auto document = cbor::views::read(input);
+    BOOST_TEST(document.has_value());
+    if (!document)
+        return;
+    auto magnitude = cbor::views::as_bignum(document->root());
+    BOOST_TEST(magnitude.has_value());
+    if (!magnitude)
+        return;
+    auto value = magnitude->as_uint64();
+    BOOST_TEST(value.has_value());
+    if (value)
+        BOOST_TEST_EQ(*value, 256U);
+    const std::array<std::uint8_t, 5> decimal{0xc4, 0x82, 0x21, 0x18, 0x7b};
+    auto fraction_document = cbor::views::read(decimal);
+    BOOST_TEST(fraction_document.has_value());
+    if (!fraction_document)
+        return;
+    auto fraction = cbor::views::as_decimal_fraction(fraction_document->root());
+    BOOST_TEST(fraction.has_value());
+    if (fraction) {
+        BOOST_TEST_EQ(fraction->radix(), 10U);
+        auto exponent = fraction->exponent().as_int64();
+        auto mantissa = fraction->mantissa().as_uint64();
+        BOOST_TEST(exponent.has_value());
+        BOOST_TEST(mantissa.has_value());
+        if (exponent)
+            BOOST_TEST_EQ(*exponent, -2);
+        if (mantissa)
+            BOOST_TEST_EQ(*mantissa, 123U);
+    }
+}
+
+// Given multiple levels of fragmented byte strings, nested errors still use physical offsets.
+void nested_fragments() {
+    cbor::validation_options checks;
+    checks.known_tags = true;
+    const std::array<std::uint8_t, 20> good{0xd8, 0x18, 0x5f, 0x41, 0xd8, 0x41, 0x18,
+                                            0x41, 0x5f, 0x41, 0x41, 0x41, 0x18, 0x41,
+                                            0x41, 0x41, 0x2a, 0x41, 0xff, 0xff};
+    BOOST_TEST(cbor::views::validate(good, {}, checks).has_value());
+    const std::array<std::uint8_t, 16> bad{0xd8, 0x18, 0x5f, 0x41, 0xd8, 0x41, 0x18, 0x41,
+                                           0x5f, 0x41, 0x41, 0x41, 0x18, 0x41, 0xff, 0xff};
+    const auto error = cbor::views::validate(bad, {}, checks);
+    BOOST_TEST(!error);
+    if (!error) {
+        BOOST_TEST(error.error().code == cbor::make_error_code(cbor::errc::unexpected_eof));
+        BOOST_TEST_EQ(*error.error().offset, 13U);
+        BOOST_TEST_EQ(*error.error().item_offset, 12U);
+        BOOST_TEST_EQ(error.error().path_size, 2U);
+        BOOST_TEST(error.error().path[0].kind == cbor::path_kind::embedded_item);
+        BOOST_TEST(error.error().path[1].kind == cbor::path_kind::embedded_item);
+    }
+    // When each nested root is a scalar byte string, the embedded depth still counts.
+    std::vector<std::uint8_t> input{0};
+    for (unsigned level = 0; level < 64; ++level) {
+        std::vector<std::uint8_t> outer{0xd8, 0x18};
+        if (input.size() < 24)
+            outer.push_back(static_cast<std::uint8_t>(0x40U + input.size()));
+        else if (input.size() < 256) {
+            outer.push_back(0x58);
+            outer.push_back(static_cast<std::uint8_t>(input.size()));
+        } else {
+            outer.push_back(0x59);
+            outer.push_back(static_cast<std::uint8_t>(input.size() >> 8U));
+            outer.push_back(static_cast<std::uint8_t>(input.size()));
+        }
+        outer.insert(outer.end(), input.begin(), input.end());
+        input = std::move(outer);
+    }
+    BOOST_TEST(cbor::views::validate(input, {}, checks).has_value());
+    cbor::read_options limits;
+    limits.max_depth = 63;
+    auto exhausted = cbor::views::validate(input, limits, checks);
+    BOOST_TEST(!exhausted);
+    if (!exhausted)
+        BOOST_TEST(exhausted.error().code == cbor::make_error_code(cbor::errc::depth_limit));
+}
+
+// Given date text, calendar constraints and RFC4287 uppercase separators are mandatory.
+void dates_and_budget() {
+    cbor::validation_options checks;
+    checks.known_tags = true;
+
+    struct sample {
+        std::string_view text;
+        bool valid;
+    };
+
+    const sample samples[]{{"2000-02-29T23:59:59Z", true},
+                           {"1900-02-29T23:59:59Z", false},
+                           {"2026-12-06T01:02:03.123456+03:30", true},
+                           {"2026-12-06t01:02:03Z", false},
+                           {"2026-12-06T01:02:03z", false},
+                           {"2026-12-06T24:00:00Z", false},
+                           {"2026-12-06T01:02:03.Z", false},
+                           {"2026-12-06T01:02:03+24:00", false},
+                           {"2026-12-06T01:02:03", false}};
+    for (auto const& sample : samples) {
+        std::vector<std::uint8_t> input{0xc0};
+        if (sample.text.size() < 24)
+            input.push_back(static_cast<std::uint8_t>(0x60U + sample.text.size()));
+        else {
+            input.push_back(0x78);
+            input.push_back(static_cast<std::uint8_t>(sample.text.size()));
+        }
+        input.insert(input.end(), sample.text.begin(), sample.text.end());
+        BOOST_TEST_EQ(cbor::views::validate(input, {}, checks).has_value(), sample.valid);
+    }
+    checks.known_tags = false;
+    checks.unique_keys = cbor::key_equivalence::encoded;
+    const std::array<std::uint8_t, 7> map{0xa3, 0, 0, 1, 0, 2, 0};
+    cbor::read_options limits;
+    limits.max_items = 7;
+    const auto bounded = cbor::views::validate(map, limits, checks);
+    BOOST_TEST(!bounded);
+    if (!bounded)
+        BOOST_TEST(bounded.error().code == cbor::make_error_code(cbor::errc::size_limit));
+}
+
+int main() {
+    nested_fragments();
+    dates_and_budget();
+    known_tags();
+    duplicate_keys();
+    embedded();
+    components();
+    return boost::report_errors();
+}

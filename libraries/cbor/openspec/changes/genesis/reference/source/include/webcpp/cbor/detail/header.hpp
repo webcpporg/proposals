@@ -98,8 +98,8 @@ inline kind header_kind(header const& value) noexcept {
 }
 
 /** Decodes one initial header, leaving leading-tag aggregation to its caller. */
-template <class Traits>
-inline basic_result<header, Traits> read_wire_header(bytes_view input, std::size_t position,
+template <class Traits, class Input>
+inline basic_result<header, Traits> read_wire_header(Input const& input, std::size_t position,
                                                      read_options const& options,
                                                      traversal_state& state) {
     if (position >= input.size()) {
@@ -145,8 +145,8 @@ inline basic_result<header, Traits> read_wire_header(bytes_view input, std::size
 }
 
 /** Recognizes a complete leading tag chain and one structural header, never its descendants. */
-template <class Traits>
-inline basic_result<header, Traits> read_header(bytes_view input, std::size_t position,
+template <class Traits, class Input>
+inline basic_result<header, Traits> read_header(Input const& input, std::size_t position,
                                                 read_options const& options,
                                                 traversal_state& state) {
     const auto configuration = check_read_options<Traits>(options, input.size());

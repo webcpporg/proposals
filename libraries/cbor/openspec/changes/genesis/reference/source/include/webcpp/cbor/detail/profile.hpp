@@ -62,7 +62,8 @@ inline float_bits preferred_float(float_bits value) noexcept {
 }
 
 /** Orders complete preferred key encodings under the explicitly selected RFC profile. */
-inline int compare_keys(bytes_view left, bytes_view right, encoding_profile profile) noexcept {
+template <class Left, class Right>
+inline int compare_keys(Left const& left, Right const& right, encoding_profile profile) noexcept {
     if (profile == encoding_profile::rfc8949_length_first && left.size() != right.size())
         return left.size() < right.size() ? -1 : 1;
     const auto common = std::min(left.size(), right.size());
@@ -74,7 +75,8 @@ inline int compare_keys(bytes_view left, bytes_view right, encoding_profile prof
 }
 
 /** Checks shortest nonfloating arguments in an already recognized header. */
-inline bool preferred_argument(bytes_view input, std::size_t position) noexcept {
+template <class Input>
+inline bool preferred_argument(Input const& input, std::size_t position) noexcept {
     const auto additional = input[position] & 31U;
     if (additional < 24)
         return true;
@@ -89,7 +91,8 @@ inline bool preferred_argument(bytes_view input, std::size_t position) noexcept 
 }
 
 /** Checks all leading tags and the terminal header without charging a second item visit. */
-inline bool preferred_header(bytes_view input, header const& value) noexcept {
+template <class Input>
+inline bool preferred_header(Input const& input, header const& value) noexcept {
     if (value.indefinite)
         return false;
     std::size_t tag = value.start;

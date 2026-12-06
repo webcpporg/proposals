@@ -17,3 +17,4 @@ webcpp.run index : index_test.cpp ;
 webcpp.run parser : parser_test.cpp ;
 webcpp.run encoder : encoder_test.cpp ;
 webcpp.run profiles : profiles_test.cpp ;
+webcpp.run semantics : semantics_test.cpp ;

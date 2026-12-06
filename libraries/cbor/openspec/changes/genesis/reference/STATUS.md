@@ -13,7 +13,7 @@ Updated 2026-12-06. The owner approved spec.md and authorized complete implement
 | 5. Checked indexes and standard algorithms | Complete | a020a9a; native B2, sixteen headers alone, exceptions on/off and range concepts |
 | 6. Incremental event parser and cursor | Complete | 8bb3798; native B2, twenty-one headers alone, exceptions on/off, parser ASan/UBSan |
 | 7. Span/counting sinks and streaming encoder | Complete | 8c4b526; native B2, twenty-three headers alone, exceptions on/off, ASan/UBSan |
-| 8. Deterministic profiles and key workspace | Not started | None |
+| 8. Deterministic profiles and key workspace | Complete | 4e70200; native B2, all tests without exceptions, profiles ASan/UBSan, all binary16 patterns |
 | 9. Known tags, duplicate policies and embedded CBOR | Not started | None |
 | 10. Codecs value bridge, contexts and diagnostic entry hook | Not started | None |
 | 11. Strict Boost.JSON adapter | Not started | None |

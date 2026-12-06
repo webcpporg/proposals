@@ -6,209 +6,23 @@
 
 #ifndef WEBCPP_CBOR_DETAIL_SCANNER_HPP
 #define WEBCPP_CBOR_DETAIL_SCANNER_HPP
-
 #include <webcpp/cbor/config.hpp>
 
-#include <webcpp/cbor/detail/header.hpp>
-#include <webcpp/cbor/detail/profile.hpp>
-#include <webcpp/cbor/detail/utf8.hpp>
-
-#include <array>
+#include <webcpp/cbor/detail/semantic_validator.hpp>
 
 namespace webcpp::cbor::detail {
-
-/** Identifies the container kinds that consume structural depth. */
-inline bool is_container(header const& value) noexcept {
-    return value.major == 4 || value.major == 5;
-}
-
-/** Checks opening a container against its inherited structural depth. */
-template <class Traits>
-inline basic_result<void, Traits> check_depth(header const& value, std::size_t depth,
-                                              read_options const& options) {
-    if (is_container(value) && depth >= options.max_depth.value_or(Traits::max_depth)) {
-        return failure<Traits>(errc::depth_limit, error_stage::resource, value.type_offset,
-                               value.start);
-    }
-    return {};
-}
-
-/** A bounded structural traversal with no recursive calls or payload ownership. */
+/** Combines structural validation and independently selected semantic checks. */
 template <class Traits>
 class structural_scanner {
-    /** One open array, map or indefinite string. */
-    struct frame {
-        /** Recognized parent header. */
-        header value{};
-        /** Number of completed elements, pairs or chunks. */
-        std::uint64_t index{};
-        /** Whether a map key has completed without its value. */
-        bool value_pending{};
-        /** Concatenated payload bytes of an indefinite string. */
-        std::size_t string_bytes{};
-        /** Current and previous complete map-key boundaries in the immutable input. */
-        std::size_t key_start{}, previous_start{}, previous_end{};
-    };
-
-    /** Immutable original bytes for physical diagnostics. */
+    /** Borrowed input, policies and operation-local shared accounting. */
     bytes_view input_;
-    /** The traversal's resource policy. */
     read_options options_;
-    /** Selected additional checks. */
     validation_options validation_;
-    /** Shared examined-header budget. */
     traversal_state& work_;
-    /** Explicit stack, with one extra slot for a terminal indefinite string. */
-    std::array<frame, Traits::max_depth + 1> stack_{};
-    /** Number of open frames. */
-    std::size_t stack_size_{};
-    /** Inherited and currently open container levels. */
-    std::size_t depth_{};
-    /** Next unconsumed physical position. */
-    std::size_t position_{};
-
-    /** Adds the currently visited child positions without replacing the original error. */
-    basic_diagnostic<Traits> located(basic_diagnostic<Traits> error) const noexcept {
-        for (std::size_t i = 0; i < stack_size_; ++i) {
-            auto const& parent = stack_[i];
-            const auto relation =
-                parent.value.major == 4 ? path_kind::array_element
-                : parent.value.major == 5
-                    ? (parent.value_pending ? path_kind::map_value : path_kind::map_key)
-                    : path_kind::string_chunk;
-            error.append({relation, parent.index});
-        }
-        return error;
-    }
-
-    /** Checks a definite payload before exposing its end. */
-    basic_result<void, Traits> payload(header const& value) {
-        if (value.argument > options_.max_string_bytes ||
-            value.argument > std::numeric_limits<std::size_t>::max()) {
-            return located(failure<Traits>(errc::size_limit, error_stage::resource,
-                                           value.type_offset, value.start));
-        }
-        const auto length = static_cast<std::size_t>(value.argument);
-        if (length > input_.size() - value.payload) {
-            return located(failure<Traits>(errc::unexpected_eof, error_stage::syntax, input_.size(),
-                                           value.start));
-        }
-        const std::size_t end = value.payload + length;
-        if (value.major == 3 && validation_.utf8) {
-            utf8_state utf8;
-            for (std::size_t i = value.payload; i < end; ++i) {
-                if (!utf8.push(input_[i])) {
-                    return located(
-                        failure<Traits>(errc::invalid_utf8, error_stage::text, i, value.start));
-                }
-            }
-            if (!utf8.complete()) {
-                return located(
-                    failure<Traits>(errc::invalid_utf8, error_stage::text, end, value.start));
-            }
-        }
-        position_ = end;
-        return {};
-    }
-
-    /** Opens a container/string or finishes a scalar/definite string immediately. */
-    basic_result<bool, Traits> visit(header const& value) {
-        if (validation_.profile && *validation_.profile != encoding_profile::general &&
-            !preferred_header(input_, value))
-            return located(failure<Traits>(errc::non_deterministic_encoding,
-                                           error_stage::validation, value.type_offset,
-                                           value.start));
-        const auto depth = check_depth<Traits>(value, depth_, options_);
-        if (!depth) {
-            return located(depth.error());
-        }
-        position_ = value.payload;
-        if (is_container(value) || ((value.major == 2 || value.major == 3) && value.indefinite)) {
-            if (stack_size_ == stack_.size()) {
-                return located(failure<Traits>(errc::depth_limit, error_stage::resource,
-                                               value.type_offset, value.start));
-            }
-            stack_[stack_size_++] = frame{value};
-            if (is_container(value)) {
-                ++depth_;
-            }
-            return false;
-        }
-        if (value.major == 2 || value.major == 3) {
-            const auto checked = payload(value);
-            if (!checked) {
-                return checked.error();
-            }
-        }
-        return true;
-    }
-
-    /** Records one complete child, preserving map pair boundaries. */
-    basic_result<void, Traits> complete_child() {
-        auto& parent = stack_[stack_size_ - 1];
-        if (parent.value.major == 5 && !parent.value_pending) {
-            if (validation_.profile && *validation_.profile != encoding_profile::general &&
-                parent.previous_end != 0 &&
-                compare_keys(input_.subspan(parent.previous_start,
-                                            parent.previous_end - parent.previous_start),
-                             input_.subspan(parent.key_start, position_ - parent.key_start),
-                             *validation_.profile) >= 0)
-                return located(failure<Traits>(errc::non_deterministic_encoding,
-                                               error_stage::validation, parent.key_start,
-                                               parent.key_start));
-            parent.previous_start = parent.key_start;
-            parent.previous_end = position_;
-            parent.value_pending = true;
-        } else {
-            parent.value_pending = false;
-            ++parent.index;
-        }
-        return {};
-    }
-
-    /** Reports whether the next operation closes the current frame. */
-    basic_result<bool, Traits> closing() {
-        auto const& parent = stack_[stack_size_ - 1];
-        if (!parent.value.indefinite) {
-            return parent.index == parent.value.argument && !parent.value_pending;
-        }
-        if (position_ == input_.size() || input_[position_] != 0xff) {
-            return false;
-        }
-        if (parent.value.major == 5 && parent.value_pending) {
-            return located(
-                failure<Traits>(errc::unexpected_break, error_stage::syntax, position_, position_));
-        }
-        ++position_;
-        return true;
-    }
-
-    /** Validates one definite chunk without permitting tags or nested indefinite chunks. */
-    basic_result<void, Traits> chunk() {
-        auto& parent = stack_[stack_size_ - 1];
-        auto value = read_wire_header<Traits>(input_, position_, options_, work_);
-        if (!value) {
-            return located(value.error());
-        }
-        if (value->major != parent.value.major || value->indefinite) {
-            return located(failure<Traits>(errc::invalid_string_chunk, error_stage::syntax,
-                                           position_, position_));
-        }
-        if (value->argument > options_.max_string_bytes - parent.string_bytes) {
-            return located(
-                failure<Traits>(errc::size_limit, error_stage::resource, position_, value->start));
-        }
-        const auto checked = payload(*value);
-        if (!checked) {
-            return checked.error();
-        }
-        parent.string_bytes += static_cast<std::size_t>(value->argument);
-        ++parent.index;
-        return {};
-    }
+    std::size_t depth_;
 
 public:
-    /** Binds a single traversal's immutable input, limits and shared work count. */
+    /** Binds a traversal without allocating payload or index storage. */
     structural_scanner(bytes_view input, read_options options, validation_options validation,
                        traversal_state& work, std::size_t inherited_depth)
         : input_(input),
@@ -217,61 +31,19 @@ public:
           work_(work),
           depth_(inherited_depth) {}
 
-    /** Finishes a recognized root whose header has already been charged to the work count. */
+    /** Finishes a recognized root, charging its already-read header only once. */
     basic_result<std::size_t, Traits> run(header const& root) {
+        wire_scanner<Traits> wire(input_, options_, validation_, work_, depth_);
+        const auto end = wire.run(root);
+        if (!end)
+            return end.error();
         if (validation_.known_tags || validation_.unique_keys != key_equivalence::none) {
-            return failure<Traits>(errc::unsupported_representation, error_stage::validation,
-                                   root.type_offset, root.start);
+            semantic_validator<Traits> semantics(input_, options_, validation_, work_, depth_);
+            const auto checked = semantics.run(root, *end);
+            if (!checked)
+                return checked.error();
         }
-        const auto first = visit(root);
-        if (!first) {
-            return first.error();
-        }
-        if (*first) {
-            return position_;
-        }
-        while (stack_size_ != 0) {
-            const auto close = closing();
-            if (!close) {
-                return close.error();
-            }
-            if (*close) {
-                if (is_container(stack_[stack_size_ - 1].value)) {
-                    --depth_;
-                }
-                --stack_size_;
-                if (stack_size_ != 0) {
-                    const auto completed = complete_child();
-                    if (!completed)
-                        return completed.error();
-                }
-                continue;
-            }
-            if (stack_[stack_size_ - 1].value.major < 4) {
-                const auto next_chunk = chunk();
-                if (!next_chunk) {
-                    return next_chunk.error();
-                }
-                continue;
-            }
-            auto& parent = stack_[stack_size_ - 1];
-            if (parent.value.major == 5 && !parent.value_pending)
-                parent.key_start = position_;
-            const auto next = read_header<Traits>(input_, position_, options_, work_);
-            if (!next) {
-                return located(next.error());
-            }
-            const auto complete = visit(*next);
-            if (!complete) {
-                return complete.error();
-            }
-            if (*complete) {
-                const auto completed = complete_child();
-                if (!completed)
-                    return completed.error();
-            }
-        }
-        return position_;
+        return *end;
     }
 };
 
@@ -282,13 +54,10 @@ inline basic_result<std::size_t, Traits> scan_item(bytes_view input, std::size_t
                                                    traversal_state& work, std::size_t depth = 0,
                                                    validation_options validation = {}) {
     const auto root = read_header<Traits>(input, start, options, work);
-    if (!root) {
+    if (!root)
         return root.error();
-    }
     structural_scanner<Traits> scanner(input, options, validation, work, depth);
     return scanner.run(*root);
 }
-
 }  // namespace webcpp::cbor::detail
-
 #endif  // WEBCPP_CBOR_DETAIL_SCANNER_HPP

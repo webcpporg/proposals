@@ -42,9 +42,9 @@
 
 ## 8. Deterministic profiles and key workspace
 
-- [ ] 8.1 Add and observe failing behavioral tests (plan: Task 8, Steps 1-2).
-- [ ] 8.2 Implement and document the contract (plan: Task 8, Step 3).
-- [ ] 8.3 Verify and commit the deliverable (plan: Task 8, Steps 4-5).
+- [x] 8.1 Add and observe failing behavioral tests (plan: Task 8, Steps 1-2).
+- [x] 8.2 Implement and document the contract (plan: Task 8, Step 3).
+- [x] 8.3 Verify and commit the deliverable (plan: Task 8, Steps 4-5).
 
 ## 9. Known tags, duplicate policies and embedded CBOR
 
