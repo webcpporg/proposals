@@ -21,3 +21,7 @@ webcpp.run semantics : semantics_test.cpp ;
 webcpp.run codecs : codecs_test.cpp ;
 webcpp.run boost_json : boost_json_test.cpp : <library>/webcpp/cbor//boost_json ;
 webcpp.run document : document_test.cpp : <library>/webcpp/cbor//document ;
+webcpp.run acceptance : acceptance_test.cpp ;
+webcpp.run allocation : allocation_test.cpp ;
+webcpp.run robustness : robustness_test.cpp ;
+webcpp.run corpus : corpus_test.cpp : <library>/webcpp/cbor//document ;

@@ -17,9 +17,9 @@ Updated 2026-12-06. The owner approved spec.md and authorized complete implement
 | 9. Known tags, duplicate policies and embedded CBOR | Complete | f086c9a; native B2, all tests without exceptions, semantic ASan/UBSan, physical offsets through nested fragments |
 | 10. Codecs value bridge, contexts and diagnostic entry hook | Complete | a6a7ebb; bridge exceptions on/off and ASan/UBSan; B2 plus ten codecs regression targets in both exception modes; pinned dependency patch |
 | 11. Strict Boost.JSON adapter | Complete | 0431ec8; exceptions on/off, ASan/UBSan and native B2 |
-| 12. Exact document adapter and explicit dates | In progress | Behavioral tests first |
-| 13. Pinned corpus, robustness and cross-target acceptance | Not started | None |
-| 14. Examples, documentation, lint and final review | Not started | None |
+| 12. Exact document adapter and explicit dates | Complete | b839fed; native B2, exceptions on/off, ASan/UBSan and exact mapping regressions |
+| 13. Pinned corpus, robustness and cross-target acceptance | Complete | 338 pinned fixtures; 16 tests on Clang/GCC, Emscripten and WASI 2/3 with exceptions on/off; ASan/UBSan and 50000 fuzz runs |
+| 14. Examples, documentation, lint and final review | In progress | Documentation, examples and final quality gates |
 
 ## Baseline
 
@@ -27,4 +27,4 @@ The isolated proposal checkout starts at 21fc1015121ea520ab57eedbfcf863c0fddc087
 
 ## How to resume
 
-Read spec.md, plan.md, the task checklist and this plan's local execution ledger. Resume the first uncompleted task. Production source belongs in source/. Dependency changes belong in patches/ with exact base commits. No implementation or platform verification is claimed yet.
+Read spec.md, plan.md, the task checklist and this plan's local execution ledger. Resume the first uncompleted task. Production source belongs in source/. Dependency changes belong in patches/ with exact base commits. The table above records measured implementation and platform evidence; unmeasured platforms are not claimed.

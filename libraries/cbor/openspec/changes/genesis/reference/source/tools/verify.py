@@ -64,9 +64,9 @@ def main() -> int:
                 parser.error(f"Test does not exist: {test.name}")
             executable = Path(temporary) / test.stem
             command = [compiler, *flags, str(test)]
-            if test.stem in {"boost_json_test", "document_test"}:
+            if test.stem in {"boost_json_test", "document_test", "corpus_test"}:
                 command.append(str(args.webcpp / "tools/boost_json.cpp"))
-            if test.stem == "document_test":
+            if test.stem in {"document_test", "corpus_test"}:
                 charconv = sorted((args.webcpp / ".local/boost-source/libs/charconv/src").glob("*.cpp"))
                 if not charconv:
                     parser.error("Document tests require Boost.Charconv sources in .local/boost-source")

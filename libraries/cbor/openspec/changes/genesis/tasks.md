@@ -66,15 +66,15 @@
 
 ## 12. Exact document adapter and explicit dates
 
-- [ ] 12.1 Add and observe failing behavioral tests (plan: Task 12, Steps 1-2).
-- [ ] 12.2 Implement and document the contract (plan: Task 12, Step 3).
-- [ ] 12.3 Verify and commit the deliverable (plan: Task 12, Steps 4-5).
+- [x] 12.1 Add and observe failing behavioral tests (plan: Task 12, Steps 1-2).
+- [x] 12.2 Implement and document the contract (plan: Task 12, Step 3).
+- [x] 12.3 Verify and commit the deliverable (plan: Task 12, Steps 4-5).
 
 ## 13. Pinned corpus, robustness and cross-target acceptance
 
-- [ ] 13.1 Add and observe failing behavioral tests (plan: Task 13, Steps 1-2).
-- [ ] 13.2 Implement and document the contract (plan: Task 13, Step 3).
-- [ ] 13.3 Verify and commit the deliverable (plan: Task 13, Steps 4-5).
+- [x] 13.1 Add and observe failing behavioral tests (plan: Task 13, Steps 1-2).
+- [x] 13.2 Implement and document the contract (plan: Task 13, Step 3).
+- [x] 13.3 Verify and commit the deliverable (plan: Task 13, Steps 4-5).
 
 ## 14. Examples, documentation, lint and final review
 
