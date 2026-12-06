@@ -320,3 +320,41 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   `curves/ed25519/formats.hpp` to `detail/rfc8410.hpp`, so the browser engine builds its PKCS#8
   without the formats header. The browser tests' completion helpers moved from
   `browser_gcm_test.cpp` to `test/support/browser_completion.hpp`, shared by every family test.
+
+## Task 4 review rulings (review-4.md's findings)
+
+- **T51.** A `DataError` or `InvalidAccessError` of Ed25519's `verify` (WebCrypto refusing the
+  public key, as a runtime that rejects an off-curve point does) is `invalid_signature`, as on
+  libsodium, not `invalid_public_key`: the verify row of `envelope.hpp`'s map, its row in
+  `browser_backend_test`'s table, and `browser_ed25519`'s off-curve case (A = 02 00..00, under a
+  Proxy that rejects the point and under node, which accepts it). Agreements keep
+  `invalid_public_key`.
+- **T52.** `secret()` and an Ed25519 key pair's `to_x25519()` keep part A's text of their family
+  ("this backend keeps its keys: no secret key leaves it ..."), which names the call and the
+  capability it needs; the private encodes keep D16's one text (T49). Both come from the one trait
+  and both stop before any capability assertion. No C++20 `static_assert` text can name the
+  backend: the compiler's instantiation note names it. The spec's sentence and its two scenarios
+  say so, as do design D10, D16 and the amendment to formats.
+- **T53.** The browser's asynchronous `from_secret` reads the seed once, at the call: it writes the
+  PKCS#8 into one owned `secure::secret` and computes the public key from that copy's seed, so a
+  deferred token whose launch follows a refill of the caller's buffer imports the bytes it was
+  given (`browser_ed25519`'s `deferred_from_secret`).
+- **T54.** The public-key helper's default backend is `default_backend_t<families::ed25519>`, with
+  a `static_assert` that it is libsodium, which the helper calls: a change of Ed25519's default in
+  `crypto.json` stops the build there rather than computing with another backend's call.
+- **T55.** Of the four `synchronous_wait::allowed()` calls in `curves/ed25519.hpp`, `from_secret`'s
+  and `sign`'s are observably first (`browser_ed25519`'s `refused_in_a_plain_export`: a 31-byte
+  seed and a moved-from key pair give `cannot_suspend`, not `invalid_key_size` or
+  `invalid_state`; removing either call fails it). `generate`'s and `verify`'s are redundant with
+  the engine's own `require_suspension`, which they precede: kept, so the public function states
+  its order whatever its engine.
+- **T56.** An Ed25519 key pair's `sign` under `eddsa_prehashed` on a backend that completes by
+  itself stopped the build with two errors on the browser's backend itself (whose synchronous
+  forms wait): the refusal, then `check_input`'s "cannot sign or verify a digest". `sign` now
+  compiles nothing after the refusal (`browser_sign_ed25519_prehashed`, alone). The other six
+  refusal sites already did. `prehashed_signer<..., backends::browser>` stops with the capability
+  table's "browser has no Ed25519", one error but the wrong words: Task 7 words it (the table's
+  browser cells and the Ed25519ph refusal for both forms).
+- **T57.** `browser_from_secret_without_default` pins the generated refusal that names
+  `/webcpp/crypto//ed25519-default` for a browser `from_secret` in a program that does not link
+  it (owner decision 8); `generate` needs no such line (`browser_secret_ed25519`).

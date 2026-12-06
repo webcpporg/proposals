@@ -35,7 +35,7 @@ Every key of `backends::browser` SHALL be a non-extractable `CryptoKey` held in 
 
 #### Scenario: The secret stays in the browser
 - **WHEN** a program calls `secret()` on `curves::x25519::basic_keypair<backends::browser>`, or `crypto::encode(crypto::formats::pkcs8, key_pair)` on a P-256 browser key pair
-- **THEN** compilation stops with the message that this backend keeps its secret keys, naming `backends::browser`
+- **THEN** compilation stops with the message that this backend keeps its keys, the compiler's instantiation note naming `backends::browser`
 
 #### Scenario: A key destroyed while it signs
 - **WHEN** a browser Ed25519 key pair is destroyed after `async_sign` is initiated and before it completes
@@ -46,11 +46,11 @@ Every key of `backends::browser` SHALL be a non-extractable `CryptoKey` held in 
 - **THEN** each signature verifies under the other's public key, and the two public keys' `raw` encodings are equal
 
 ### Requirement: Backends: a trait for secret keys that never leave
-`detail::exports_secret_keys_v<Backend>` (public as `crypto::exports_secret_keys_v` since crypto/device-backends, amended on 2026-11-30, one of its five backend traits) SHALL be generated from the capability table, needing no backend header, true for every native backend and false for `backends::browser`. Every call that hands out the bytes of a secret key a backend holds (`secret()` of every key pair, the encodes of `formats::pkcs8`, `pem(pkcs8)` and a key pair's `raw` through `crypto::encode`, the members and `codecs::encode`, a conversion that reads the secret key into another key, and any later call of that kind) MUST stop the build on a backend whose trait is false, with one text naming the backend, before any capability assertion. Imports, agreements' shared secrets, decryptions and HPKE's exported secrets MUST NOT be refused by it. A backend whose trait is false MUST have no engine that satisfies an `*_export` concept, checked by `capabilities_test`.
+`detail::exports_secret_keys_v<Backend>` (public as `crypto::exports_secret_keys_v` since crypto/device-backends, amended on 2026-11-30, one of its five backend traits) SHALL be generated from the capability table, needing no backend header, true for every native backend and false for `backends::browser`. Every call that hands out the bytes of a secret key a backend holds (`secret()` of every key pair, the encodes of `formats::pkcs8`, `pem(pkcs8)` and a key pair's `raw` through `crypto::encode`, the members and `codecs::encode`, a conversion that reads the secret key into another key, and any later call of that kind) MUST stop the build on a backend whose trait is false, before any capability assertion, with the trait's text: one text for the private encodes, and for `secret()` and a conversion that reads the secret key the text of their family, which names the call and its capability; the compiler's instantiation note names the backend, which a C++20 `static_assert` text cannot. Imports, agreements' shared secrets, decryptions and HPKE's exported secrets MUST NOT be refused by it. A backend whose trait is false MUST have no engine that satisfies an `*_export` concept, checked by `capabilities_test`.
 
 #### Scenario: A backend that declares false
 - **WHEN** the test-only opaque backend (outside the table) declares the trait false in its test header and its key pair's `secret()`, `encode(formats::pkcs8, ...)` and `encode(formats::raw, ...)` are compiled
-- **THEN** each stops with the trait's one text naming that backend, with no change to any curve or formats header
+- **THEN** each stops with the trait's text, the instantiation note naming that backend, with no change to any curve or formats header
 
 ### Requirement: Browser: verification policies and signatures keep their meaning
 On `backends::browser`, Ed25519's `canonical` policy SHALL be checked in C++ on the public bytes before WebCrypto verifies (S below L, canonical encodings of R and A, A not of small order), and P-256's `low_s_only` SHALL refuse an S above (n - 1) / 2 before WebCrypto verifies; a failed check MUST be `invalid_signature` with no WebCrypto call. P-256's signatures MUST be normalized to low S. Ed25519's signatures MUST equal libsodium's for the same key and message; P-256's, randomized by WebCrypto, MUST verify on every backend.

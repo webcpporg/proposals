@@ -461,9 +461,9 @@ key's bytes (32 or 65), which every public format and `public_key()` read with n
 The policies of crypto/formats (its D9) keep their meaning on the browser, checked in C++ on public
 bytes before WebCrypto runs, with no backend:
 
-- **Ed25519's `canonical`**: S below L, A's and R's encodings canonical (y below p), A not of small
-  order (A's encoding compared, in constant time over public data, with the eight small-order
-  encodings and their non-canonical twins, libsodium's blocklist); a signature that fails is
+- **Ed25519's `canonical`**: S below L, A's and R's encodings canonical (y below p), A and R not
+  of small order (each encoding compared, over public data, with libsodium's blocklist: the seven
+  small-order encodings with the sign bit masked, fourteen with it; T45); a signature that fails is
   `invalid_signature` without a WebCrypto call. WebCrypto then verifies (Chrome does not refuse a
   small-order A; with the checks first, every engine gives crypto's verdict).
 - **P-256's `low_s_only`**: S above (n - 1) / 2 is `invalid_signature` before WebCrypto, as on
@@ -484,7 +484,7 @@ A settled envelope that failed maps by the operation and the error's `name`:
 | `seal` | `backend_failure`, `data` zeroed | `not_supported` | `invalid_input_size` | `backend_failure` |
 | `agree` (X25519) | `weak_public_key` (all-zero result) | `not_supported` | `invalid_public_key` | `backend_failure` |
 | `agree` (P-256) | `backend_failure` | `not_supported` | `invalid_public_key` | `backend_failure` |
-| `verify` | `invalid_signature` | `not_supported` | `invalid_public_key` | `backend_failure` |
+| `verify` | `invalid_signature` | `not_supported` | `invalid_signature` (T51) | `backend_failure` |
 | `from_key`, `from_secret`, `generate` | `not_supported` (AES-192 in Chrome) | `not_supported` | `invalid_key_size`, `invalid_secret_key` | `backend_failure` |
 | `sign` | `backend_failure` | `not_supported` | `backend_failure` | `backend_failure` |
 
@@ -528,8 +528,8 @@ crypto/formats' value codecs work on a browser key as its capabilities allow:
   `from_secret` under the format's name (formats' R2): on the browser they import, so they suspend
   in the synchronous form (D4) and refuse with `cannot_suspend` where they cannot.
 - **Private encodes** (`encode(formats::pkcs8, k)`, `pem(pkcs8)`, a key pair's `raw`, and
-  `secret()`) stop the build through D16's trait, with its one text for every backend whose keys
-  never leave it.
+  `secret()`) stop the build through D16's trait, whatever the backend whose keys never leave
+  it: the private encodes with D16's text, `secret()` with part A's text of its family (T52).
 
 ### D16. A backend whose secret keys never leave it: one trait (owner decision 6)
 
@@ -559,7 +559,10 @@ once in `detail::refuse_secret_key_export<Backend>()`: "webcpp::crypto: this bac
 secret keys (exports_secret_keys_v is false for it): secret(), the private formats (pkcs8,
 pem(pkcs8), a key pair's raw) and every call that hands out a secret key's bytes are not
 available. Generate the key on a backend that exports secret keys and import it with from_secret
-where you must keep its secret." The template arguments print the backend's name. It fires before
+where you must keep its secret." The template arguments print the backend's name. As built
+(T52): the private encodes have this text; `secret()` and the conversion keep part A's text of
+their family ("this backend keeps its keys: no secret key leaves it ..."), which names the call
+and the capability it needs; every one stops by the same trait, before the capability. It fires before
 backend-concepts' capability assertion (its D9), so a backend that keeps its keys gets this text,
 never "missing p256_export". What it does not cover: secrets a call computes for the program (an
 agreement's shared secret, HPKE's `export_secret`, a decryption's plaintext), which are outputs,
@@ -834,7 +837,8 @@ browser-backend":
   waiting (the browser does); the public synchronous forms refuse only where its engine lacks them.
 - **formats** D7 and its task 2.9: the private decodes are imports and work on the browser
   (suspending); only the private encodes and `secret()` are refused, by the trait
-  `detail::exports_secret_keys_v<Backend>` (D16), whatever the backend, with its one text.
+  `detail::exports_secret_keys_v<Backend>` (D16), whatever the backend: the encodes with D16's
+  text, `secret()` with part A's text of its family (T52).
 - **hpke** R8: lifted (D11).
 
 ## Before and after
