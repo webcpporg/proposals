@@ -447,3 +447,49 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
 - **T74.** (Review 6 m4.) T68 is carried into the design and the plan before Task 7 builds the
   cells: D3's catalogue and D14's `p256` cell name `p256_ecdsa_message_signing` and
   `p256_ecdsa_message_verifying`, with no digest forms, and plan Task 6's Interfaces say the same.
+
+## Task 7 rulings (the capability table and the refusals for both forms)
+
+- **T75.** The browser's engines meet `backend::gcm_one_shot`, not `backend::gcm` (no incremental
+  members, T32), so the two-way check could not hold with the browser's cell naming `gcm`. The
+  `gcm` family's capability splits into two forms, `gcm` (`form: incremental`) and the new
+  `gcm_one_shot` (`form: one-shot`), each the other's `either`: `supports_v` counts AES-GCM
+  present with either, native cells list `gcm`, the browser's `gcm_one_shot`, and
+  `browser_capabilities` asserts `supports_capability_v<capabilities::gcm_one_shot, browser>` and
+  `!supports_capability_v<capabilities::gcm, browser>`.
+- **T76.** A cell has the algorithms whose every use it lists (`cell_algorithms`): the browser's
+  Ed25519 cell lists Ed25519's uses and not `ed25519ph`, so `supported<ed25519, ed25519,
+  browser>` is written and `supported<ed25519, ed25519ph, browser>` is not; the generated test
+  asserts both. `check_capabilities` still faults a cell that lists part of one algorithm's uses,
+  and now one that has none of its algorithms.
+- **T77.** `runtime` is `true`, `false` or the list of the cell's algorithms decided at run time:
+  the browser's AES-GCM cell is `["aes192_gcm"]` (R14), so a refusal names it "browser
+  (emscripten, aes192_gcm at run time)" and AES-128 and AES-256 stay sure. Ed25519 and X25519 are
+  `true` (Secure Curves, which older runtimes lack, design's coverage table); P-256 is `false`.
+  `browser_capabilities` runs each in node with the algorithm removed from crypto.subtle:
+  `not_supported` at the call that makes the key, in both waits, and the other algorithms still
+  there.
+- **T78.** `needs_default` marks a cell that needs the family's default linked beside it: the
+  browser's P-256 needs BearSSL's (the point check, the scalar's draw, T70), so a refusal of
+  P-256's default never offers the browser in its place, as a cell decided at run time is never
+  offered.
+- **T79.** The generator reads `browser-run` as a program on Emscripten and its `_asyncify` twin,
+  so the operations' browser entries cite `browser_*` tests and the "claimed where no test runs"
+  check covers them.
+- **T80.** R11: no refusal text left says "backends::browser is asynchronous: call async_<name>";
+  the "completes asynchronously: call async_<name>" texts remain for a backend that completes by
+  itself and does not wait (the tests' opaque backend), which the browser is not. The refusal of
+  a digest on the browser now names both forms and a native backend ("WebCrypto has no prehash
+  mode: crypto::signing_schemes::prehashed's sign, verify, async_sign and async_verify run on a
+  native backend; on this one pass the message."), pinned by the new message test
+  `browser_sign_p256_prehashed` (sync sign and async_sign: one error, written once). The
+  ChaCha20-Poly1305, ChaCha20, Poly1305 and Ed25519ph refusals already named both forms.
+- **T81.** The browser's cells join every refusal's list of "the backends that have it", on every
+  target (the list is the family's, as for OpenSSL's), so the texts pinned by
+  `ed25519_on_bearssl`, `p256_on_sodium`, `gcm_default_openssl_not_linked`, `no_backend_wasm`,
+  `openssl_only_on_wasi` and the superproject's fixtures `ed25519_on_bearssl_on_emscripten` and
+  `p256_on_sodium_on_emscripten` gain "browser (...)". On Emscripten, the refusal of AES-GCM's
+  default not linked names the browser as the other backend (`others_of`: its cell is sure for
+  AES-128 and AES-256); a program that then uses the incremental members meets the one-shot
+  refusal (`gcm_incremental_on_browser`), which names a native backend. Ed25519's and X25519's
+  cells (`runtime: true`) and P-256's (`needs_default`) are never offered in a default's place.
