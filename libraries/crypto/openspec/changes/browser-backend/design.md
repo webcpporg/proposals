@@ -420,6 +420,11 @@ JavaScript function called synchronously from C++ that calls a plain export of t
 JavaScript frames between make the stack unsuspendable while a promising activation runs), which
 gives JSPI's `SuspendError`; under Asyncify a plain export called directly, not through `ccall`
 with `async: true`, after `main` returned, which waits but returns early to its caller.
+A third case is refused rather than unseen: under Asyncify a program that links dynamically
+(`-sMAIN_MODULE`) finds `main` through `resolveGlobalSymbol`, not `_main`, so no export is known
+as `main`'s and a synchronous form refuses (`cannot_suspend`) on `main`'s stack; its asynchronous
+forms and an export through `ccall` with `async: true` are unchanged. A program without `main`
+(`--no-entry`) has no `main` to know, and links with Closure Compiler.
 
 ### D6. The keys
 
@@ -776,7 +781,8 @@ Each says what was ruled, why, and the cost if the ruling is wrong.
 - **R6. The two cases the detector cannot see are documented, not guarded** (D5) - why: neither
   has a JavaScript-visible marker short of patching Emscripten's runtime, and asio documents its
   own four undetectable calls the same way - cost if wrong: a program in one of them gets JSPI's
-  `SuspendError` or Asyncify's early return; the guide names both.
+  `SuspendError` or Asyncify's early return; the guide names both, and the refusal on `main`'s
+  stack of a program that links dynamically under Asyncify (D5).
 - **R7. `require_suspension` runs first, before any check of the inputs** - why: a refusal that
   depends on where the call is made must not depend on what the call holds, and a test can then
   pin it with any input - cost if wrong: none.

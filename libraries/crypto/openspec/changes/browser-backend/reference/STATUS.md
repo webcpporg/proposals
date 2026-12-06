@@ -235,3 +235,23 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
 - **T35.** The tests' JavaScript helpers live in `webcpp::test::crypto_browser`: the former
   `webcpp::test::crypto::browser` hid the `crypto` alias that `support/gcm_checks.hpp` declares in
   `webcpp::test`.
+- **T36.** (review 2 re-review NF1) suspension.js's `recordMain` compiles to nothing where the
+  program has no `_main` to wrap: `#if !HAS_MAIN || MAIN_MODULE`. A program without `main`
+  (`--no-entry`) linked with `--closure 1` under Asyncify was refused by Closure
+  (`JSC_UNDEFINED_VARIABLE _main`); the twins `browser_no_entry` and `browser_no_entry_closure`
+  (both variants, exceptions on and off) call a plain and a listed export from the page.
+- **T37.** (NF2) Under Asyncify a program that links dynamically (`-sMAIN_MODULE`) refuses the
+  synchronous forms on `main`'s stack: its `callMain` finds `main` through `resolveGlobalSymbol`,
+  and wrapping that internal function, with every dependency built `-fPIC` for a twin, is not a
+  clean support. Documented in design D5 and R6; the Task 13 guide names it.
+- **T38.** (NF3, NF4) The test's echo keeps the value it fulfilled with, and
+  `browser_backend` checks that a released or dropped envelope zeroed the operation's own bytes
+  (stray releases, a context destroyed in flight). webcrypto.js's `view()` takes an operation's
+  bytes, at the top or in `{key, bytes}`, without a copy; `object_bytes_are_viewed` checks it.
+- **T39.** Every call of an Emscripten JavaScript macro (`EM_JS`, `EM_ASYNC_JS`, `EM_ASM` and its
+  forms) is between `// clang-format off` and `on`, which the superproject's lint rule
+  `javascript-unformatted` asks for: clang-format breaks their JavaScript (`() =>` into
+  `() = >`, `===` into `== =`, a regular expression `/w+/` into `/ w + /`), and
+  `WhitespaceSensitiveMacros` does not reach a braced argument. Applied in crypto, asio, beast,
+  cobalt and hash (webcpp's own files only; none upstream-derived), each on its
+  crypto/browser-backend branch.
