@@ -421,11 +421,12 @@ bookkeeping of `src/browser/suspension.js`, a pre-js:
   `browser_worker_promises` (Chrome's workers).
 
 The error's message: "webcpp::crypto: this call waits for the browser's WebCrypto, but the
-WebAssembly stack cannot suspend here (a static initializer before main, a plain export called
-from a JavaScript event, an export called while main or another export is suspended, an export
-called from JavaScript that main called, a main_thread_context handler, a worker thread); call it
-on main's stack or an export listed for suspension, or call its async_ form". The refusal writes nothing to the
-outputs (spans untouched, as a guard's refusal), consumes nothing and calls no WebCrypto function.
+WebAssembly stack cannot suspend here (a static initializer before main, a plain export called from
+a JavaScript event, an export called while main or another export is suspended, an export called
+from JavaScript that main called, a main_thread_context handler, a worker thread); call it on
+main's stack or an export listed for suspension, or call its async_ form". The refusal writes
+nothing to the outputs (spans untouched, as a guard's refusal), consumes nothing and calls no
+WebCrypto function.
 
 What the detector cannot see (R6), documented beside asio's undetectable calls: under JSPI a
 JavaScript function called synchronously from C++ that calls a plain export of the module (the
@@ -453,14 +454,14 @@ handle, counted from 1 and never reused while the module lives, to an entry `{ke
 engine's state is `{std::uint32_t handle; std::uint32_t thread;}` plus, for a key pair, the public
 key's bytes (32 or 65), which every public format and `public_key()` read with no WebCrypto call.
 
-- **Made non-extractable** (owner decision 6): on Ed25519 and X25519 `generate()` calls `generateKey` with
-  `extractable = false` for the private key (the public key is always extractable in WebCrypto)
-  and reads the public key once with `exportKey("raw")`; on P-256 it draws the scalar and imports
-  it as `from_secret` does (R9, owner decision 10); `from_secret(bytes)` checks the bytes as the native backends do
-  (`invalid_key_size`, P-256's range, `invalid_secret_key`), computes the public key (owner decision 8), writes
-  the key's PKCS#8 with crypto/formats' encoder into a `secure::secret` buffer, and imports it with
-  `importKey("pkcs8", ..., extractable = false)`; the C++ buffer is wiped by `secure`, the
-  JavaScript copy zeroed when the promise settles.
+- **Made non-extractable** (owner decision 6): on Ed25519 and X25519 `generate()` calls
+  `generateKey` with `extractable = false` for the private key (the public key is always extractable
+  in WebCrypto) and reads the public key once with `exportKey("raw")`; on P-256 it draws the scalar
+  and imports it as `from_secret` does (R9, owner decision 10); `from_secret(bytes)` checks the
+  bytes as the native backends do (`invalid_key_size`, P-256's range, `invalid_secret_key`),
+  computes the public key (owner decision 8), writes the key's PKCS#8 with crypto/formats' encoder
+  into a `secure::secret` buffer, and imports it with `importKey("pkcs8", ..., extractable =
+  false)`; the C++ buffer is wiped by `secure`, the JavaScript copy zeroed when the promise settles.
 - **Move-only**, as every key pair and AEAD object of crypto: `move` takes the handle and leaves the
   source empty (every member then `invalid_state`); `reset` (the destructor) deletes the table
   entry. An operation in flight keeps its `CryptoKey` in its JavaScript closure, so destroying the
