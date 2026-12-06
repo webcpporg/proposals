@@ -550,3 +550,27 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   with them.
 - **T93.** A `needs` names one of build.jam's defaults' aliases (one per family with a default),
   or generate.py stops, naming them.
+
+## Task 8 rulings (errors, cancellation, key lifetime, the entries)
+
+- **T94.** (Coordinator ruling.) A P-256 `generate` imports a drawn scalar twice (R9), so it maps
+  WebCrypto's errors as `from_secret` does (`DataError` and `InvalidAccessError`:
+  `invalid_secret_key`); Ed25519's and X25519's `generate` call `generateKey`, whose `DataError`
+  and `InvalidAccessError` are `backend_failure`. D8's table gives each its row; pinned by
+  `browser_errors`.
+- **T95.** The fault injection of `browser_errors` is `test/support/browser_faults.hpp` (an
+  `EM_JS` proxy over `webcppCrypto.subtle` that rejects or throws a named `DOMException` from one
+  method and counts its calls), not the plan's `browser_faults.js` pre-js: one header the test
+  includes, no link flag, and the proxy is installed and removed per case.
+- **T96.** (Coordinator ruling (c), not (b).) Every asynchronous form hung on a worker: a worker's
+  `io_context` waited in Emscripten 6.0.11's proxied poll, which blocks the worker, so the worker's
+  event loop never ran and no promise of a WebCrypto call made there settled (`Promise.resolve`'s
+  did, `setTimeout(0)`'s and `crypto.subtle.digest`'s did not). Refusing the asynchronous forms on
+  a worker would have cut a specified feature to hide the defect. Reproduced without crypto in
+  asio (`worker_promises` under node, four builds; `browser_worker_promises` in Chrome's
+  workers): it fails before the fix (1, 0 of 7 bits under node; 5, 0 in Chrome). Fixed in asio's
+  own `browser/src.hpp` (webcpp-authored, no upstream-derived code touched): a worker's poll with
+  a timeout goes to the SDK's async poll on the main thread through a proxied task
+  (`emscripten_proxy_callback_with_ctx`), and the worker suspends until it ends; a zero timeout
+  keeps the SDK's route. asio's matrix and building guide say what works on a worker; D5 and D9
+  are amended.

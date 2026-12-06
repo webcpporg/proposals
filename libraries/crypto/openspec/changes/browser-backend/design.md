@@ -407,9 +407,15 @@ bookkeeping of `src/browser/suspension.js`, a pre-js:
   (`Asyncify.currData === null` and `Asyncify.state === Asyncify.State.Normal`), and the
   outermost export on Asyncify's export stack is `main` or a call through `ccall(..., {async:
   true})` (the pre-js wraps the module's `ccall` to mark it).
-- **On a worker thread** (pthreads builds) neither holds: a pthread's entry is not promising and
-  is not `main`; the synchronous forms refuse there, the asynchronous ones work with an
-  `io_context` run on that worker.
+- **On a worker thread** (pthreads builds) neither holds: a pthread's entry is neither `main` nor
+  an export of `JSPI_EXPORTS`, and is not called through `ccall`, so the detector sees no
+  activation; the synchronous forms refuse there. The asynchronous ones work with an
+  `io_context` constructed and run on that worker: while its run waits, asio suspends the worker
+  instead of blocking it (asio's worker poll adapter, `browser/src.hpp`), so the worker's own
+  event loop runs and the promise of a WebCrypto call made on the worker settles; a key made on
+  the worker is used there (D6). Pinned by `browser_entries_threads` and `browser_keys_threads`
+  on the four Emscripten builds, and in asio by `worker_promises` (node) and
+  `browser_worker_promises` (Chrome's workers).
 
 The error's message: "webcpp::crypto: this call waits for the browser's WebCrypto, but the
 WebAssembly stack cannot suspend here (a static initializer before main, a plain export called
@@ -487,7 +493,8 @@ A settled envelope that failed maps by the operation and the error's `name`:
 | `agree` (X25519) | `weak_public_key` (all-zero result) | `not_supported` | `invalid_public_key` | `backend_failure` |
 | `agree` (P-256) | `backend_failure` | `not_supported` | `invalid_public_key` | `backend_failure` |
 | `verify` | `invalid_signature` | `not_supported` | `DataError`: `invalid_signature` (T51); `InvalidAccessError`: `backend_failure` | `backend_failure` |
-| `from_key`, `from_secret`, `generate` | `not_supported` (AES-192 in Chrome) | `not_supported` | `invalid_key_size`, `invalid_secret_key` | `backend_failure` |
+| `from_key`, `from_secret`, P-256 `generate` (an import, R9) | `not_supported` (AES-192 in Chrome) | `not_supported` | `invalid_key_size`, `invalid_secret_key` | `backend_failure` |
+| Ed25519 and X25519 `generate` (`generateKey`) | `not_supported` | `not_supported` | `backend_failure` | `backend_failure` |
 | `sign` | `backend_failure` | `not_supported` | `backend_failure` | `backend_failure` |
 
 A runtime with no `crypto.subtle` (an insecure context, a worker without it) is `not_supported`.
@@ -515,7 +522,7 @@ with `asio::error::operation_aborted` and the outputs zeroed (the foundation's r
 promise left to settle into nothing. The caller's objects and spans stay the caller's until the
 completion (the inputs are copied at initiation, but the rule is the family's one rule). An
 asynchronous form never suspends the WebAssembly stack, so it runs from any entry that can run an
-`io_context`'s handlers.
+`io_context`'s handlers, a worker whose `io_context` runs on that worker included (D5).
 
 ### D10. Formats on browser keys
 
