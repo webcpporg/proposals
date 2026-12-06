@@ -626,3 +626,17 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   a function pointer while an export runs. N3: explicit hold and release of WebCrypto's
   settlements. N5: cannot_suspend's message names an export called from JavaScript that main
   called.
+- **T101.** Task 9 (tasks.md 3.2): HPKE on the browser (crypto d7a1b60). The composed operation
+  (D11) lives in async.hpp beside the native post: a suite with a step on a backend that
+  completes by itself composes `async_generate` (or `async_from_secret` of a key derived in C++
+  for `derive_from_seed` and the test seam), `async_agree` (twice in auth modes), the key schedule
+  in C++, `async_from_key` and, for a single-shot call, the AEAD's message; the contexts' messages
+  go through the core's two halves. The steps are started through a function pointer, so that
+  the analysis of calls sees no cycle through the composed loop (misc-no-recursion). A backend
+  that keeps its keys (`imports_secret_keys_v` false) refuses `async_derive_from_seed` and the
+  seam at compile time. ChaCha20-Poly1305 wholly on the browser stops the build
+  (`hpke_chacha_on_browser`); R8's message test and its MSVC twin are removed. Evidence:
+  `browser_hpke` x4 (every CFRG entry of crypto's suites synchronously and through the seam's
+  composed form, a cancelled setup, a static initializer's `cannot_suspend`), `hpke_async`'s
+  composed cases on the opaque backend, the vectors through a checker parameter of
+  `support/hpke_vectors.hpp`.

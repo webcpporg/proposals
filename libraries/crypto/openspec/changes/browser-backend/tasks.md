@@ -21,7 +21,7 @@ builds at the end of every task. The plan is `reference/plan.md`; the owner answ
 ## 3. Errors, lifetime, HPKE
 
 - [ ] 3.1 The error mapping, cancellation, key lifetime and thread binding, the detector's table rerun on every Emscripten lane (D5, D6, D8, D9)
-- [ ] 3.2 HPKE on the browser: the synchronous chain, the composed asynchronous operation, `hpke::backends<backends::browser, N>`, ChaCha20-Poly1305's refusal, the CFRG vectors; hpke's R8 lifted (D11)
+- [x] 3.2 HPKE on the browser: the synchronous chain, the composed asynchronous operation, `hpke::backends<backends::browser, N>`, ChaCha20-Poly1305's refusal, the CFRG vectors; hpke's R8 lifted (D11)
 
 ## 4. Cobalt, mixing, lanes
 
