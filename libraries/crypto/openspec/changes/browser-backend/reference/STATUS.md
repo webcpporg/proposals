@@ -323,12 +323,15 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
 
 ## Task 4 review rulings (review-4.md's findings)
 
-- **T51.** A `DataError` or `InvalidAccessError` of Ed25519's `verify` (WebCrypto refusing the
-  public key, as a runtime that rejects an off-curve point does) is `invalid_signature`, as on
-  libsodium, not `invalid_public_key`: the verify row of `envelope.hpp`'s map, its row in
+- **T51.** A `DataError` of Ed25519's `verify` (WebCrypto refusing the public key, as a runtime
+  that rejects an off-curve point does) is `invalid_signature`, as on libsodium, not
+  `invalid_public_key`: the verify row of `envelope.hpp`'s map, its row in
   `browser_backend_test`'s table, and `browser_ed25519`'s off-curve case (A = 02 00..00, under a
   Proxy that rejects the point and under node, which accepts it). Agreements keep
-  `invalid_public_key`.
+  `invalid_public_key`. *(Amended by the Task 4 re-review, N2.)* An `InvalidAccessError` of
+  `verify` is a key used for what it was not imported for, the library's defect and not a
+  signature's verdict: `backend_failure`, in its own column of `browser_backend_test`'s table. The
+  spec's mapping sentence and design D8's verify row say so.
 - **T52.** `secret()` and an Ed25519 key pair's `to_x25519()` keep part A's text of their family
   ("this backend keeps its keys: no secret key leaves it ..."), which names the call and the
   capability it needs; the private encodes keep D16's one text (T49). Both come from the one trait

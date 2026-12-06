@@ -484,7 +484,7 @@ A settled envelope that failed maps by the operation and the error's `name`:
 | `seal` | `backend_failure`, `data` zeroed | `not_supported` | `invalid_input_size` | `backend_failure` |
 | `agree` (X25519) | `weak_public_key` (all-zero result) | `not_supported` | `invalid_public_key` | `backend_failure` |
 | `agree` (P-256) | `backend_failure` | `not_supported` | `invalid_public_key` | `backend_failure` |
-| `verify` | `invalid_signature` | `not_supported` | `invalid_signature` (T51) | `backend_failure` |
+| `verify` | `invalid_signature` | `not_supported` | `DataError`: `invalid_signature` (T51); `InvalidAccessError`: `backend_failure` | `backend_failure` |
 | `from_key`, `from_secret`, `generate` | `not_supported` (AES-192 in Chrome) | `not_supported` | `invalid_key_size`, `invalid_secret_key` | `backend_failure` |
 | `sign` | `backend_failure` | `not_supported` | `backend_failure` | `backend_failure` |
 
