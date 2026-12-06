@@ -6,9 +6,9 @@
 
 ## 2. Wire headers, numeric representations and UTF-8
 
-- [ ] 2.1 Add and observe failing behavioral tests (plan: Task 2, Steps 1-2).
-- [ ] 2.2 Implement and document the contract (plan: Task 2, Step 3).
-- [ ] 2.3 Verify and commit the deliverable (plan: Task 2, Steps 4-5).
+- [x] 2.1 Add and observe failing behavioral tests (plan: Task 2, Steps 1-2).
+- [x] 2.2 Implement and document the contract (plan: Task 2, Step 3).
+- [x] 2.3 Verify and commit the deliverable (plan: Task 2, Steps 4-5).
 
 ## 3. Bounded structural scanner and lazy item entry
 
