@@ -22,4 +22,4 @@ the end of every task. A plan with code goes in `reference/plan.md` when the pro
 ## 4. The page and the delivery
 
 - [x] 4.1 The guide's chapter on backends: the catalogue, the contract, the opaque key as a program sees it, no public backend API (D10); `crypto.json`'s generated files; the changelog line; the chapter names `supports_capability_v`, `exports_secret_keys_v` and `imports_secret_keys_v`, what a partial cell means (`supports_v` counts the use operations alone), and P-256's digest and message forms, and `doc/backends.adoc` and `doc/choosing_backend.adoc` stop saying `supports_v` "has the algorithm" (review 3.1 M6)
-- [ ] 4.2 Full local verification on every lane, pull requests, merge, one CI at the end
+- [x] 4.2 Full local verification on every lane, pull requests, merge, one CI at the end
