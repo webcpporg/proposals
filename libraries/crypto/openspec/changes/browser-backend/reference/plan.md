@@ -70,7 +70,7 @@ The lanes:
 - MSVC, the essential set: `$W/heavy.sh browser-backend $W/msvc-lane/run-lane.sh <14.3|14.5> --tree $W/browser-backend/lane-tree [--arch arm64] -- <targets>`,
   read with `$W/msvc-lane/summarize.sh <14.3|14.5> <console>` (`new failures:` empty): x64 debug
   on 14.3 and 14.5 over the task's targets when its "Lanes" line names MSVC; arm64 14.5's timing set
-  (`libs/crypto/test//timing libs/crypto/test//timing_sodium libs/crypto/test//timing_coverage_sodium libs/crypto/test//timing_coverage_bearssl libs/crypto/test//timing_coverage_secp256k1 libs/crypto/test//timing_coverage_openssl libs/crypto/test/constant_time//dudect`)
+  (`libs/crypto/test//timing libs/crypto/test//timing_sodium libs/crypto/test//timing_coverage_sodium libs/crypto/test//timing_coverage_bearssl libs/crypto/test//timing_coverage_secp256k1 libs/crypto/test//timing_coverage_openssl libs/crypto/test/constant_time//dudect_bearssl libs/crypto/test/constant_time//dudect_sodium`)
   only where a task adds or changes a guarded native function, and on the final head. No release.
   Commit, then `$W/browser-backend/refresh-tree.sh`, before a run.
 - The constant-time and fuzz lanes on Linux: `$W/heavy.sh browser-backend $W/browser-backend/ct-run/linux.sh crypto <constant-time|fuzz>`.

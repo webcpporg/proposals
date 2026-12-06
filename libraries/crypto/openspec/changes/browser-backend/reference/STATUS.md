@@ -358,3 +358,6 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
 - **T57.** `browser_from_secret_without_default` pins the generated refusal that names
   `/webcpp/crypto//ed25519-default` for a browser `from_secret` in a program that does not link
   it (owner decision 8); `generate` needs no such line (`browser_secret_ed25519`).
+- **T58.** The plan's arm64 timing set named `libs/crypto/test/constant_time//dudect`, a target
+  that no longer exists (renamed `dudect_bearssl` beside `dudect_sodium`): b2 stopped on it and ran
+  nothing. The plan now names both; the fold's arm64 run uses them.
