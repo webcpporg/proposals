@@ -1,0 +1,136 @@
+diff --git a/third_party/Jamfile b/third_party/Jamfile
+index c5de848..8cfc6bb 100644
+--- a/third_party/Jamfile
++++ b/third_party/Jamfile
+@@ -96,3 +96,30 @@ import webcpp-ca-certificates ;
+ webcpp-ca-certificates.declare ca_certificates/cacert.pem ca_certificates/manifest.json
+     ../tools/ca_certificates/generate.py ../tools/ca_certificates/bundle.py ;
+ explicit ca_certificates ca_certificates-header ;
++
++# Pinned codecs tests consume Bitcoin Core test data without linking its code.
++path-constant BITCOIN : libs/bitcoin ;
++
++rule bitcoin-checked-out ( properties * )
++{
++    if ! [ path.exists [ path.native $(BITCOIN)/src/crypto/ctaes/ctaes.h ] ]
++    {
++        errors.user-error "third_party/libs/bitcoin is not checked out: it holds no"
++            "src/crypto/ctaes/ctaes.h. Check it out with `git submodule update --init"
++            "--depth 1 third_party/libs/bitcoin`." ;
++    }
++}
++
++# Bitcoin Core's base58 vectors (MIT), src/test/data/base58_encode_decode.json
++# and key_io_valid.json of the same submodule at the tag, read at run time by
++# codecs' tests (the first) and by hash's Base58Check test (the second) from
++# the directory WEBCPP_TEST_BITCOIN_BASE58_VECTORS gives, on every target, as
++# test data that nothing compiles. Quoted as blake3_vectors' define is, with
++# forward slashes, so that a path with a space or a backslash survives.
++.bitcoin-base58-vectors = [ regex.replace $(BITCOIN)/src/test/data "\\\\" "/" ] ;
++alias bitcoin_base58_vectors : : <conditional>@bitcoin-checked-out : :
++    <define>"\"WEBCPP_TEST_BITCOIN_BASE58_VECTORS=\\\"$(.bitcoin-base58-vectors)\\\"\""
++    [ webcpp.data $(BITCOIN)/src/test/data ]
++    <dependency>libs/bitcoin/src/test/data/base58_encode_decode.json
++    <dependency>libs/bitcoin/src/test/data/key_io_valid.json ;
++explicit bitcoin_base58_vectors ;
+diff --git a/tools/lint/lint.sh b/tools/lint/lint.sh
+index fa92041..cec8612 100755
+--- a/tools/lint/lint.sh
++++ b/tools/lint/lint.sh
+@@ -230,8 +230,16 @@ PYTHON
+         # neither.
+         host_target=''
+         host_sysroot=''
++        host_resource=''
+         if [ -n "$(cat "${work_directory}/compiler")" ]; then
+             host_target="$("$(cat "${work_directory}/compiler")" -dumpmachine)"
++            # Keep clang-tidy's own builtins first, but allow native-only runtime headers
++            # such as MemorySanitizer's from the compiler that builds this translation unit.
++            host_resource="$("$(cat "${work_directory}/compiler")" -print-resource-dir 2>/dev/null)" \
++                || host_resource=''
++            if [ ! -d "${host_resource}/include" ]; then
++                host_resource=''
++            fi
+             if [ "$(uname -s)" = Darwin ] && command -v xcrun >/dev/null 2>&1; then
+                 host_sysroot="$(xcrun --show-sdk-path)"
+             fi
+@@ -247,6 +255,9 @@ PYTHON
+             local arguments=(-p "${work_directory}/database")
+             if [ "${kind}" = host ]; then
+                 arguments+=("--extra-arg=--target=${host_target}")
++                if [ -n "${host_resource}" ]; then
++                    arguments+=(--extra-arg=-idirafter "--extra-arg=${host_resource}/include")
++                fi
+                 if [ -n "${host_sysroot}" ]; then
+                     arguments+=(--extra-arg=-isysroot "--extra-arg=${host_sysroot}")
+                 fi
+@@ -257,7 +268,7 @@ PYTHON
+             printf '%s\n' "${status}" > "${work_directory}/${index}.status"
+         }
+         export -f tidy_one
+-        export clang_tidy host_target host_sysroot work_directory
++        export clang_tidy host_target host_sysroot host_resource work_directory
+ 
+         # This shard's slice: the files whose position in the sorted list is K modulo N.
+         # Interleaving keeps the slices alike, since neighbours are alike (the examples of one
+diff --git a/tools/lint/lint_test.py b/tools/lint/lint_test.py
+index 9607291..6baf359 100755
+--- a/tools/lint/lint_test.py
++++ b/tools/lint/lint_test.py
+@@ -251,6 +251,22 @@ def test_clean_tree_passes(root):
+     assert int(analysed.group(1)) > 1, analysed.group(0)
+ 
+ 
++def test_native_compiler_resource_headers_are_available(root):
++    prepare(root)
++    resource = compile_commands.resource_dir('clang++')
++    if resource is None or not (Path(resource) / 'include/sanitizer/msan_interface.h').is_file():
++        return
++    write(root, 'libs/demo/test/native_resource.cpp', CPP + '\n'
++          '#include <sanitizer/msan_interface.h>\n'
++          '\n'
++          'int main() {\n'
++          '    return 0;\n'
++          '}\n')
++    append(root, 'libs/demo/test/Jamfile',
++           '\nwebcpp.run native_resource : native_resource.cpp : : native ;\n')
++    expect_clean(lint(root))
++
++
+ def test_no_library_passes(root):
+     prepare(root)
+     shutil.rmtree(root / 'libs/demo')
+@@ -2076,6 +2092,7 @@ def test_third_party_code_is_never_read(root):
+ 
+ CASES = [
+     test_clean_tree_passes,
++    test_native_compiler_resource_headers_are_available,
+     test_no_library_passes,
+     test_a_user_config_the_environment_names_is_read,
+     test_compile_database_lists_what_b2_builds,
+diff --git a/tools/webcpp.jam b/tools/webcpp.jam
+index 67c2e3b..bf112c3 100644
+--- a/tools/webcpp.jam
++++ b/tools/webcpp.jam
+@@ -603,10 +603,19 @@ rule compile-fail ( name : sources + : requirements * : targets * )
+ # skipped, as a program is for a target it does not declare, rather than
+ # refused, which would turn red every lane of gcc or msvc for a declaration
+ # that holds; the report shows it there as not built.
+-rule compile-diagnostic ( name : sources + : requirements * : targets * )
++rule compile-diagnostic ( name : sources + : requirements * : targets * : alone ? )
+ {
++    local ignored = error,note ;
++    if $(alone)
++    {
++        if $(alone) != alone
++        {
++            errors.user-error "webcpp.compile-diagnostic $(name): the fifth argument must be alone" ;
++        }
++        ignored = note ;
++    }
+     testing.compile $(sources)
+-      : $(requirements) <cxxflags>"-Xclang -verify -Xclang -verify-ignore-unexpected=error,note"
++      : $(requirements) <cxxflags>"-Xclang -verify -Xclang -verify-ignore-unexpected=$(ignored)"
+         <conditional>@webcpp%clang-only [ program compile-diagnostic : $(name) : $(targets) ]
+         $(.node-test)
+       : $(name) ;

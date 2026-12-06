@@ -37,7 +37,7 @@ concept event_handler_for = requires(Handler& handler, event_location location) 
         handler.on_negative_integer(std::uint64_t{}, location)
     } -> std::same_as<basic_result<event_action, Traits>>;
     {
-        handler.on_floating_point(float_bits{}, location)
+        handler.on_floating_point(float_bits(), location)
     } -> std::same_as<basic_result<event_action, Traits>>;
     { handler.on_boolean(bool{}, location) } -> std::same_as<basic_result<event_action, Traits>>;
     { handler.on_null(location) } -> std::same_as<basic_result<event_action, Traits>>;
@@ -101,7 +101,7 @@ class basic_parser {
         chunk_end,
         string_end,
         document_end,
-        complete
+        complete,
     };
 
     /** Explicit bounded container or string state. */
@@ -132,7 +132,7 @@ class basic_parser {
         detail::utf8_state utf8{};
 
         /** Identifies the actual encoded item affected by a payload failure. */
-        std::size_t payload_item_offset() const noexcept {
+        [[nodiscard]] std::size_t payload_item_offset() const noexcept {
             return indefinite ? chunk_start : item_start;
         }
     };
@@ -184,16 +184,18 @@ class basic_parser {
     using next_result = basic_result<std::optional<event_type>, Traits>;
 
     /** Adds the currently active root-most structural path. */
-    basic_diagnostic<Traits> located(errc code, error_stage stage, std::size_t offset,
-                                     std::size_t item) const {
+    [[nodiscard]] basic_diagnostic<Traits> located(errc code, error_stage stage, std::size_t offset,
+                                                   std::size_t item) const {
         auto error = detail::failure<Traits>(code, stage, offset, item);
         for (std::size_t i = 0; i < stack_size_; ++i) {
             auto const& current = stack_[i];
             if (current.major == 4) {
                 error.append({path_kind::array_element, current.observed});
             } else if (current.major == 5) {
-                error.append({current.value_pending ? path_kind::map_value : path_kind::map_key,
-                              current.observed});
+                error.append({
+                    current.value_pending ? path_kind::map_value : path_kind::map_key,
+                    current.observed,
+                });
             } else if (current.indefinite) {
                 error.append({path_kind::string_chunk, current.chunk_index});
             }
@@ -255,7 +257,7 @@ class basic_parser {
     }
 
     /** Recognizes container completion without requiring input for definite end events. */
-    bool definite_container_done() const noexcept {
+    [[nodiscard]] bool definite_container_done() const noexcept {
         if (stack_size_ == 0) {
             return false;
         }
@@ -265,7 +267,7 @@ class basic_parser {
     }
 
     /** Checks whether this header belongs to an encoded indefinite string chunk. */
-    bool in_chunks() const noexcept {
+    [[nodiscard]] bool in_chunks() const noexcept {
         return stack_size_ != 0 && stack_[stack_size_ - 1].major < 4;
     }
 
@@ -318,7 +320,7 @@ class basic_parser {
 
     /** Publishes a scalar after committing the completed-item state. */
     next_result scalar(detail::header const& value) {
-        const event_location location{value.type_offset, value.start};
+        const event_location location{.offset = value.type_offset, .item_offset = value.start};
         complete_value();
         switch (value.type) {
             case kind::unsigned_integer:
@@ -358,7 +360,8 @@ class basic_parser {
         }
         if (value.major < 4 && !value.indefinite &&
             (value.argument > options_.max_string_bytes ||
-             value.argument > std::numeric_limits<std::size_t>::max())) {
+             // NOLINTNEXTLINE(readability-redundant-parentheses)
+             value.argument > (std::numeric_limits<std::size_t>::max)())) {
             return located(errc::size_limit, error_stage::resource, value.type_offset, value.start);
         }
         frame current{};
@@ -378,13 +381,17 @@ class basic_parser {
         } else {
             phase_ = value.indefinite ? phase::header : phase::chunk_begin;
         }
-        const auto event = value.major == 2   ? event_kind::begin_bytes
-                           : value.major == 3 ? event_kind::begin_text
-                           : value.major == 4 ? event_kind::begin_array
-                                              : event_kind::begin_map;
-        return std::optional<event_type>(std::in_place, event,
-                                         event_location{value.type_offset, value.start},
-                                         value.declared_size());
+        constexpr std::array<event_kind, 4> opening{
+            event_kind::begin_bytes,
+            event_kind::begin_text,
+            event_kind::begin_array,
+            event_kind::begin_map,
+        };
+        const auto event = opening[value.major - 2];
+        return std::optional<event_type>(
+            std::in_place, event,
+            event_location{.offset = value.type_offset, .item_offset = value.start},
+            value.declared_size());
     }
 
     /** Accepts only definite same-kind chunks and checks aggregate size before payload. */
@@ -395,7 +402,8 @@ class basic_parser {
                            value.type_offset);
         }
         if (value.argument > options_.max_string_bytes - current.observed ||
-            value.argument > std::numeric_limits<std::size_t>::max()) {
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
+            value.argument > (std::numeric_limits<std::size_t>::max)()) {
             return located(errc::size_limit, error_stage::resource, value.type_offset,
                            value.type_offset);
         }
@@ -407,7 +415,20 @@ class basic_parser {
         return std::optional<event_type>(
             std::in_place,
             current.major == 3 ? event_kind::begin_text_chunk : event_kind::begin_bytes_chunk,
-            event_location{value.type_offset, value.type_offset}, value.argument);
+            event_location{.offset = value.type_offset, .item_offset = value.type_offset},
+            value.argument);
+    }
+
+    /** Emits one tag after checking the fixed per-item tag capacity. */
+    next_result tag_event(detail::header const& value) {
+        if (tags_ >= options_.max_tags_per_item.value_or(Traits::max_tags_per_item)) {
+            return located(errc::tag_limit, error_stage::resource, value.type_offset, value.start);
+        }
+        ++tags_;
+        return std::optional<event_type>(
+            std::in_place, event_kind::tag,
+            event_location{.offset = value.type_offset, .item_offset = value.start},
+            value.argument);
     }
 
     /** Produces a header/boundary event or asks for more transport input. */
@@ -445,14 +466,7 @@ class basic_parser {
             return open_chunk(*value);
         }
         if (value->major == 6) {
-            if (tags_ >= options_.max_tags_per_item.value_or(Traits::max_tags_per_item)) {
-                return located(errc::tag_limit, error_stage::resource, value->type_offset,
-                               value->start);
-            }
-            ++tags_;
-            return std::optional<event_type>(std::in_place, event_kind::tag,
-                                             event_location{value->type_offset, value->start},
-                                             value->argument);
+            return tag_event(*value);
         }
         if (value->major >= 2 && value->major <= 5) {
             return open_value(*value);
@@ -466,8 +480,13 @@ class basic_parser {
         if (consumed == input.size()) {
             return std::optional<event_type>{};
         }
-        const auto length = std::min({static_cast<std::size_t>(current.chunk_remaining),
-                                      input.size() - consumed, options_.max_input_bytes - offset_});
+        const auto length =
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
+            (std::min)({
+                static_cast<std::size_t>(current.chunk_remaining),
+                input.size() - consumed,
+                options_.max_input_bytes - offset_,
+            });
         if (length == 0) {
             return located(errc::size_limit, error_stage::resource, offset_,
                            current.payload_item_offset());
@@ -511,7 +530,7 @@ class basic_parser {
                 case phase::document_begin:
                     phase_ = phase::header;
                     return std::optional<event_type>(std::in_place, event_kind::document_begin,
-                                                     event_location{0, 0});
+                                                     event_location{.offset = 0, .item_offset = 0});
                 case phase::header: return header_event(input, consumed);
                 case phase::chunk_begin: {
                     auto const& current = stack_[stack_size_ - 1];
@@ -546,8 +565,9 @@ class basic_parser {
                 case phase::string_end: return std::optional<event_type>(close_string());
                 case phase::document_end:
                     phase_ = phase::complete;
-                    return std::optional<event_type>(std::in_place, event_kind::document_end,
-                                                     event_location{offset_, 0});
+                    return std::optional<event_type>(
+                        std::in_place, event_kind::document_end,
+                        event_location{.offset = offset_, .item_offset = 0});
                 case phase::complete: return std::optional<event_type>{};
             }
         }
@@ -617,7 +637,7 @@ public:
     /** Accesses immutable handler-owned output state.
      @return The handler owned by this parser.
     */
-    Handler const& handler() const noexcept { return handler_; }
+    [[nodiscard]] Handler const& handler() const noexcept { return handler_; }
 
     /** Consumes one root while preserving partial headers and UTF-8 across writes.
      @param input Borrowed transport input valid during this call and its callbacks.
@@ -639,14 +659,14 @@ public:
         for (;;) {
             if (phase_ == phase::complete) {
                 reported_complete_ = true;
-                return parse_progress{consumed, parse_status::item_complete};
+                return parse_progress{.consumed = consumed, .status = parse_status::item_complete};
             }
             const auto event = next_event(input, consumed);
             if (!event) {
                 return poison(event.error());
             }
             if (!*event) {
-                return parse_progress{consumed, parse_status::need_input};
+                return parse_progress{.consumed = consumed, .status = parse_status::need_input};
             }
             const auto action = dispatch(**event);
             if (!action) {
@@ -654,7 +674,7 @@ public:
             }
             if (*action == event_action::stop) {
                 stopped_ = true;
-                return parse_progress{consumed, parse_status::stopped};
+                return parse_progress{.consumed = consumed, .status = parse_status::stopped};
             }
         }
     }

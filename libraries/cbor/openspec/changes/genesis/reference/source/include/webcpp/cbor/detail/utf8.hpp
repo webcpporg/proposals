@@ -67,7 +67,7 @@ public:
     }
 
     /** Reports a complete valid chunk, including an empty one. */
-    bool complete() const noexcept { return !invalid_ && remaining_ == 0; }
+    [[nodiscard]] bool complete() const noexcept { return !invalid_ && remaining_ == 0; }
 };
 
 }  // namespace webcpp::cbor::detail

@@ -27,7 +27,7 @@ public:
     Consumer& consumer() noexcept { return consumer_; }
 
     /** Returns immutable consumer state. */
-    Consumer const& consumer() const noexcept { return consumer_; }
+    [[nodiscard]] Consumer const& consumer() const noexcept { return consumer_; }
 
     /** Start of one root before leading tags. */
     basic_result<event_action, Traits> on_document_begin(event_location location) {

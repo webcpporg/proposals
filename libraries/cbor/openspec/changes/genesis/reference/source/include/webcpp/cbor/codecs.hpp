@@ -21,37 +21,44 @@ namespace webcpp::cbor::detail {
 template <class Format>
 struct sizing_format {
     /** The unchanged capacity, context and native diagnostic aliases. */
-    using traits_type = typename Format::traits_type;
-    using context_type = typename Format::context_type;
-    using diagnostic_type = typename Format::diagnostic_type;
-    using format_identity = typename Format::format_identity;
+    using traits_type = Format::traits_type;
+    /** The unchanged mapping context. */
+    using context_type = Format::context_type;
+    /** The unchanged owned diagnostic. */
+    using diagnostic_type = Format::diagnostic_type;
+    /** The transparent format family marker. */
+    using format_identity = Format::format_identity;
     /** The unchanged public format name. */
     static constexpr auto name = Format::name;
     /** Borrowed format valid throughout this synchronous sizing pass. */
     Format const& base;
 
     /** Forwards the concrete mapping context. */
-    context_type const& get_context() const noexcept { return base.get_context(); }
+    [[nodiscard]] context_type const& get_context() const noexcept { return base.get_context(); }
 
     /** Forwards the read policy. */
-    read_options const& read_settings() const noexcept { return base.read_settings(); }
+    [[nodiscard]] read_options const& read_settings() const noexcept {
+        return base.read_settings();
+    }
 
     /** Forwards the validation policy. */
-    validation_options const& validation_settings() const noexcept {
+    [[nodiscard]] validation_options const& validation_settings() const noexcept {
         return base.validation_settings();
     }
 
     /** Forwards the encoding policy. */
-    encode_options const& encode_settings() const noexcept { return base.encode_settings(); }
+    [[nodiscard]] encode_options const& encode_settings() const noexcept {
+        return base.encode_settings();
+    }
 
     /** Forwards the exclusive map-key workspace. */
-    encoding_workspace key_workspace() const noexcept { return base.key_workspace(); }
+    [[nodiscard]] encoding_workspace key_workspace() const noexcept { return base.key_workspace(); }
 
     /** A size-only pass is not a public conversion. */
     void begin_operation() const noexcept {}
 
     /** A size-only pass must not publish a native conversion diagnostic. */
-    void report(diagnostic_type const&) const noexcept {}
+    void report(diagnostic_type const& /*unused*/) const noexcept {}
 };
 
 /** Concrete counting and writing encoder types preserve each configured format's traits. */
@@ -74,15 +81,17 @@ template <configured_format Format, class T>
     requires format_writable<Format, T>
 basic_result<std::size_t, typename Format::traits_type> count_value(Format const& format,
                                                                     T const& value) {
-    using traits = typename Format::traits_type;
+    using traits = Format::traits_type;
     counting_encoder<Format> encoder(basic_counting_sink<traits>{}, format.encode_settings(),
                                      format.key_workspace());
     const auto written = value_traits<T>::write(encoder, value, format.get_context());
-    if (!written)
+    if (!written) {
         return written.error();
+    }
     const auto complete = encoder.finish();
-    if (!complete)
+    if (!complete) {
         return complete.error();
+    }
     return encoder.bytes_written();
 }
 }  // namespace webcpp::cbor::detail
@@ -117,9 +126,11 @@ struct value_codec<Format, T> {
         requires cbor::detail::format_writable<Format, T>
     {
         const auto size = cbor::detail::count_value(format, value);
-        if (size)
+        if (size) {
             return *size;
+        }
         return size.error().code == cbor::make_error_code(cbor::errc::size_limit)
+                   // NOLINTNEXTLINE(readability-redundant-parentheses)
                    ? (std::numeric_limits<std::size_t>::max)()
                    : 0;
     }
@@ -134,7 +145,7 @@ struct value_codec<Format, T> {
                                       std::span<std::uint8_t> output_buffer)
         requires cbor::detail::format_writable<Format, T>
     {
-        using traits = typename Format::traits_type;
+        using traits = Format::traits_type;
         const auto size = cbor::detail::count_value(format, value);
         if (!size) {
             format.report(size.error());
@@ -172,7 +183,7 @@ struct value_codec<Format, T> {
                                                std::span<std::uint8_t> output_buffer)
         requires cbor::detail::format_writable<Format, T>
     {
-        cbor::detail::sizing_format<Format> silent{format};
+        cbor::detail::sizing_format<Format> const silent{format};
         return value_codec<decltype(silent), T>::encode(silent, value, output_buffer);
     }
 
@@ -185,7 +196,7 @@ struct value_codec<Format, T> {
         requires cbor::value_readable<T, cbor::basic_value_reader<typename Format::traits_type>,
                                       typename Format::context_type>
     {
-        using traits = typename Format::traits_type;
+        using traits = Format::traits_type;
         const auto valid = cbor::views::validate<traits>(input_bytes, format.read_settings(),
                                                          format.validation_settings());
         if (!valid) {

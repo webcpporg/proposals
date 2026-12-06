@@ -27,15 +27,15 @@ inline std::uint64_t widen_binary(std::uint64_t bits, unsigned fraction_width,
         return sign | (std::uint64_t{0x7ff} << 52U) | (fraction << (52U - fraction_width));
     }
     if (exponent != 0) {
-        const auto widened = static_cast<std::uint64_t>(static_cast<int>(exponent) - bias + 1023);
+        const auto widened = exponent + 1023U - static_cast<std::uint64_t>(bias);
         return sign | (widened << 52U) | (fraction << (52U - fraction_width));
     }
     if (fraction == 0) {
         return sign;
     }
-    const auto highest = static_cast<unsigned>(std::bit_width(fraction) - 1U);
-    const auto widened = static_cast<std::uint64_t>(1024 - bias - static_cast<int>(fraction_width) +
-                                                    static_cast<int>(highest));
+    const auto highest = (std::bit_width(fraction) - 1U);
+    const auto widened =
+        std::uint64_t{1024} + highest - static_cast<std::uint64_t>(bias) - fraction_width;
     return sign | (widened << 52U) |
            ((fraction ^ (std::uint64_t{1} << highest)) << (52U - highest));
 }

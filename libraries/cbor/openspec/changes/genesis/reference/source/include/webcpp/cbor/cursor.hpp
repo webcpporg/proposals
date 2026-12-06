@@ -19,7 +19,7 @@ namespace webcpp::cbor {
 /** Explicit complete-buffer cursor framing. */
 enum class cursor_mode {
     /** Require exactly one root and reject trailing bytes. */ single,
-    /** Accept zero or more consecutive complete roots. */ sequence
+    /** Accept zero or more consecutive complete roots. */ sequence,
 };
 
 namespace detail {
@@ -68,7 +68,7 @@ class basic_cursor {
     bool ended_{};
 
     /** Relocates a parser diagnostic into original sequence input. */
-    basic_diagnostic<Traits> relocate(basic_diagnostic<Traits> error) const {
+    [[nodiscard]] basic_diagnostic<Traits> relocate(basic_diagnostic<Traits> error) const {
         if (error.offset) {
             *error.offset += root_origin_;
         }
@@ -84,7 +84,7 @@ public:
      @param options Limits for the full cursor traversal.
      @param mode Explicit root framing.
     */
-    explicit basic_cursor(bytes_view input, read_options options = {},
+    explicit basic_cursor(bytes_view input, read_options options = read_options(),
                           cursor_mode mode = cursor_mode::single)
         : input_(input),
           options_(options),
@@ -99,7 +99,7 @@ public:
     */
     template <class Range>
         requires(std::ranges::contiguous_range<Range> && !std::ranges::borrowed_range<Range>)
-    basic_cursor(Range&& input, read_options options = {},
+    basic_cursor(Range&& input, read_options options = read_options(),
                  cursor_mode mode = cursor_mode::single) = delete;
 
     /** Delivers one accepted event, normal end or the sticky first failure.

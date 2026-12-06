@@ -13,6 +13,7 @@
 
 namespace webcpp::cbor::adapters {
 /** Collects a complete native diagnostic before the codecs bridge reduces it to error_code.
+
  The collector must outlive the adapter and must not serve concurrent conversions.
  @tparam Format The concrete CBOR format, including context adapters.
 */
@@ -25,13 +26,13 @@ class diagnostic_adapter {
 
 public:
     /** Unchanged context type. */
-    using context_type = typename Format::context_type;
+    using context_type = Format::context_type;
     /** Unchanged fixed capacities. */
-    using traits_type = typename Format::traits_type;
+    using traits_type = Format::traits_type;
     /** Unchanged owned diagnostic type. */
-    using diagnostic_type = typename Format::diagnostic_type;
+    using diagnostic_type = Format::diagnostic_type;
     /** Transparent CBOR family identity. */
-    using format_identity = typename Format::format_identity;
+    using format_identity = Format::format_identity;
     /** The underlying format name. */
     static constexpr auto name = Format::name;
 
@@ -45,29 +46,35 @@ public:
     /** Forwards the underlying concrete value context.
      @return The original context by immutable reference.
     */
-    context_type const& get_context() const noexcept { return base_.get_context(); }
+    [[nodiscard]] context_type const& get_context() const noexcept { return base_.get_context(); }
 
     /** Forwards read policy.
      @return The underlying runtime limits.
     */
-    read_options const& read_settings() const noexcept { return base_.read_settings(); }
+    [[nodiscard]] read_options const& read_settings() const noexcept {
+        return base_.read_settings();
+    }
 
     /** Forwards validation policy.
      @return The underlying selected checks.
     */
-    validation_options const& validation_settings() const noexcept {
+    [[nodiscard]] validation_options const& validation_settings() const noexcept {
         return base_.validation_settings();
     }
 
     /** Forwards encode policy.
      @return The underlying profile and output limits.
     */
-    encode_options const& encode_settings() const noexcept { return base_.encode_settings(); }
+    [[nodiscard]] encode_options const& encode_settings() const noexcept {
+        return base_.encode_settings();
+    }
 
     /** Forwards the exclusive map-key workspace.
      @return The caller-owned key storage.
     */
-    encoding_workspace key_workspace() const noexcept { return base_.key_workspace(); }
+    [[nodiscard]] encoding_workspace key_workspace() const noexcept {
+        return base_.key_workspace();
+    }
 
     /** Clears this collector once at public operation entry and forwards entry once. */
     void begin_operation() const noexcept {

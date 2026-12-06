@@ -13,7 +13,8 @@
 
 namespace webcpp::cbor::views {
 
-/** Caller-stored relative locations and recognized metadata for one indexed element or pair. */
+/** Caller-stored relative locations and recognized metadata for one indexed
+ * element or pair. */
 class index_record {
     /** First item metadata, using offsets relative to the original input. */
     detail::header first_{};
@@ -46,7 +47,8 @@ class index_workspace {
 
 public:
     /** Binds typed storage without allocating.
-     @param records Caller-owned records that outlive the resulting view and iterators.
+     @param records Caller-owned records that outlive the resulting view and
+     iterators.
      @note Reusing this storage invalidates previously built indexed views.
     */
     explicit index_workspace(std::span<index_record> records) : records_(records) {}
@@ -54,10 +56,11 @@ public:
     /** Reports available records.
      @return The constant-time storage capacity.
     */
-    std::size_t capacity() const noexcept { return records_.size(); }
+    [[nodiscard]] std::size_t capacity() const noexcept { return records_.size(); }
 };
 
-/** An indexed map entry whose key and value extents were structurally and text validated.
+/** An indexed map entry whose key and value extents were structurally and text
+ validated.
  @tparam Traits Fixed storage and diagnostic capacities.
 */
 template <class Traits>
@@ -76,7 +79,8 @@ struct basic_checked_entry_view {
         : key(entry_key), value(entry_value) {}
 };
 
-/** A caller-indexed borrowed forward range with constant-time position operations.
+/** A caller-indexed borrowed forward range with constant-time position
+ operations.
  @tparam Traits Fixed storage and diagnostic capacities.
  @tparam Map Whether elements are checked map pairs.
 */
@@ -94,25 +98,33 @@ class basic_indexed_view : public std::ranges::view_interface<basic_indexed_view
                        std::span<index_record const> records)
         : parent_(parent), records_(records) {}
 
-    /** Constructs a checked child using only recorded offsets and fixed-size metadata. */
+    /** Constructs a checked child using only recorded offsets and fixed-size
+     * metadata. */
     static basic_validated_item_view<Traits> child(detail::view_descriptor<Traits> const& parent,
                                                    detail::header const& header, std::size_t length,
                                                    path_kind relation, std::size_t position) {
         auto prefix = parent.ancestry;
         prefix.append({relation, position});
         const auto item = detail::view_access::item(detail::view_descriptor<Traits>{
-            parent.input, header, parent.options, parent.depth + 1, prefix});
+            parent.input,
+            header,
+            parent.options,
+            parent.depth + 1,
+            prefix,
+        });
         return detail::view_access::checked(item, parent.input.subspan(header.start, length), {});
     }
 
 public:
-    /** The nonfallible iteration value with already validated structural extents. */
+    /** The nonfallible iteration value with already validated structural extents.
+     */
     using element_type = std::conditional_t<Map, basic_checked_entry_view<Traits>,
                                             basic_validated_item_view<Traits>>;
 
     /** An independent standard forward iterator with no subtree scans. */
     class iterator {
-        /** Owned input/ancestry descriptor independent of the range object's lifetime. */
+        /** Owned input/ancestry descriptor independent of the range object's
+         * lifetime. */
         detail::view_descriptor<Traits> parent_{};
         /** Caller-owned index records. */
         std::span<index_record const> records_{};
@@ -143,17 +155,18 @@ public:
                  std::size_t position)
             : parent_(parent), records_(records), position_(position) {}
 
-        /** Returns the checked record without reading encoded headers or descendants.
+        /** Returns the checked record without reading encoded headers or
+         descendants.
          @pre This iterator is dereferenceable.
          @return An independent checked item or pair.
         */
         value_type operator*() const {
             auto const& record = records_[position_];
-            auto first = basic_indexed_view::child(
+            auto const first = basic_indexed_view::child(
                 parent_, record.first_, record.first_length_,
                 Map ? path_kind::map_key : path_kind::array_element, position_);
             if constexpr (Map) {
-                auto second =
+                auto const second =
                     basic_indexed_view::child(parent_, record.second_, record.second_length_,
                                               path_kind::map_value, position_);
                 return value_type(first, second);
@@ -198,17 +211,17 @@ public:
     /** Returns the first checked position in constant time.
      @return An iterator independent of this descriptor's lifetime.
     */
-    iterator begin() const noexcept { return {parent_, records_, 0}; }
+    [[nodiscard]] iterator begin() const noexcept { return {parent_, records_, 0}; }
 
     /** Returns the common checked end position in constant time.
      @return The end iterator.
     */
-    iterator end() const noexcept { return {parent_, records_, records_.size()}; }
+    [[nodiscard]] iterator end() const noexcept { return {parent_, records_, records_.size()}; }
 
     /** Returns the number of completely checked records.
      @return The constant-time element or pair count.
     */
-    std::size_t size() const noexcept { return records_.size(); }
+    [[nodiscard]] std::size_t size() const noexcept { return records_.size(); }
 };
 
 /** Default-capacity checked array range. */
@@ -241,7 +254,8 @@ struct index_access {
         return workspace.records_;
     }
 
-    /** Records validated extents without storing process-specific payload pointers. */
+    /** Records validated extents without storing process-specific payload
+     * pointers. */
     static void assign(views::index_record& record, header first, std::size_t first_length,
                        header second, std::size_t second_length) {
         record.first_ = first;
@@ -258,7 +272,8 @@ struct index_access {
     }
 };
 
-/** Builds or measures one immediate-child index while validating all descendants. */
+/** Builds or measures one immediate-child index while validating all
+ * descendants. */
 template <class Traits, bool Map>
 class index_builder {
     /** Recognized parent with inherited limits. */
@@ -283,13 +298,15 @@ class index_builder {
     };
 
     /** Adds the parent's ancestry and current child position. */
-    basic_diagnostic<Traits> located(basic_diagnostic<Traits> error, path_kind relation) const {
+    [[nodiscard]] basic_diagnostic<Traits> located(basic_diagnostic<Traits> error,
+                                                   path_kind relation) const {
         auto prefix = parent_.ancestry;
         prefix.append({relation, count_});
         return prefix_path(error, prefix);
     }
 
-    /** Checks one child's complete structure and UTF-8 with the shared operation budget. */
+    /** Checks one child's complete structure and UTF-8 with the shared operation
+     * budget. */
     basic_result<checked_child, Traits> child(path_kind relation) {
         const auto value = read_header<Traits>(parent_.input, position_, parent_.options, work_);
         if (!value) {
@@ -306,7 +323,7 @@ class index_builder {
     }
 
     /** Recognizes an allowed parent end without treating EOF as success. */
-    bool complete() const noexcept {
+    [[nodiscard]] bool complete() const noexcept {
         if (!parent_.value.indefinite) {
             return count_ == parent_.value.argument;
         }
@@ -326,7 +343,8 @@ public:
     /** Returns the exact record count only after all children pass validation. */
     basic_result<std::size_t, Traits> run() {
         while (!complete()) {
-            if (count_ == static_cast<std::size_t>(std::numeric_limits<std::ptrdiff_t>::max())) {
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
+            if (count_ == static_cast<std::size_t>((std::numeric_limits<std::ptrdiff_t>::max)())) {
                 return prefix_path(failure<Traits>(errc::size_limit, error_stage::resource),
                                    parent_.ancestry);
             }
@@ -339,17 +357,19 @@ public:
             if (!first) {
                 return first.error();
             }
-            checked_child second{};
-            if constexpr (Map) {
-                const auto value = child(path_kind::map_value);
-                if (!value) {
-                    return value.error();
+            const auto second = [&]() -> basic_result<checked_child, Traits> {
+                if constexpr (Map) {
+                    return child(path_kind::map_value);
+                } else {
+                    return checked_child{};
                 }
-                second = *value;
+            }();
+            if (!second) {
+                return second.error();
             }
             if (!measure_) {
-                index_access::assign(records_[count_], first->value, first->length, second.value,
-                                     second.length);
+                index_access::assign(records_[count_], first->value, first->length, second->value,
+                                     second->length);
             }
             ++count_;
         }
@@ -357,7 +377,8 @@ public:
     }
 };
 
-/** Constructs an index without publishing partially written records on failure. */
+/** Constructs an index without publishing partially written records on failure.
+ */
 template <class Traits, bool Map>
 inline basic_result<views::basic_indexed_view<Traits, Map>, Traits> build_index(
     view_descriptor<Traits> parent, views::index_workspace& workspace) {
@@ -422,9 +443,13 @@ template <class Traits>
 
 }  // namespace webcpp::cbor::views
 
+// The standard explicitly permits enable_borrowed_range specializations for
+// program-defined types.
+// NOLINTNEXTLINE(bugprone-std-namespace-modification,cert-dcl58-cpp)
 namespace std::ranges {
 
-/** Indexed iterators retain descriptors independently of their range object's lifetime.
+/** Indexed iterators retain descriptors independently of their range object's
+ lifetime.
  @tparam Traits Fixed storage and diagnostic capacities.
  @tparam Map Whether the range yields map entries.
 */

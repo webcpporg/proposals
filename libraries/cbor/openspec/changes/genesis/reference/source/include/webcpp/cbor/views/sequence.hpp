@@ -31,14 +31,14 @@ public:
     /** Prepares the first root, configuration error or normal end.
      @return An independent lazy sequence iterator.
     */
-    basic_traversal_iterator<Traits, false, true> begin() const {
+    [[nodiscard]] basic_traversal_iterator<Traits, false, true> begin() const {
         return basic_traversal_iterator<Traits, false, true>(state_);
     }
 
     /** Constructs a nonparsing end marker.
      @return The end sentinel.
     */
-    item_sentinel end() const noexcept { return {}; }
+    [[nodiscard]] item_sentinel end() const noexcept { return {}; }
 };
 
 /** Default-capacity sequence descriptor. */

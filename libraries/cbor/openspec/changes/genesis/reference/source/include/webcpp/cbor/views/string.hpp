@@ -45,7 +45,7 @@ private:
     std::optional<result_type> cached_{};
 
     /** Preserves ancestor and encoded-chunk positions in failures. */
-    basic_diagnostic<Traits> located(basic_diagnostic<Traits> error) const {
+    [[nodiscard]] basic_diagnostic<Traits> located(basic_diagnostic<Traits> error) const {
         auto prefix = parent_.ancestry;
         if (parent_.value.indefinite) {
             prefix.append({path_kind::string_chunk, index_});
@@ -56,7 +56,8 @@ private:
     /** Checks the next complete payload without publishing a provisional text chunk. */
     void payload(detail::header const& value) {
         if (value.argument > parent_.options.max_string_bytes - total_ ||
-            value.argument > std::numeric_limits<std::size_t>::max()) {
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
+            value.argument > (std::numeric_limits<std::size_t>::max)()) {
             cached_.emplace(located(detail::failure<Traits>(errc::size_limit, error_stage::resource,
                                                             value.type_offset, value.start)));
             return;
@@ -190,14 +191,14 @@ public:
     /** Prepares the first checked chunk or a diagnostic.
      @return An independent lazy chunk iterator.
     */
-    basic_chunk_iterator<Traits, Text> begin() const {
+    [[nodiscard]] basic_chunk_iterator<Traits, Text> begin() const {
         return basic_chunk_iterator<Traits, Text>(state_);
     }
 
     /** Constructs an end marker without reading input.
      @return The end sentinel.
     */
-    item_sentinel end() const noexcept { return {}; }
+    [[nodiscard]] item_sentinel end() const noexcept { return {}; }
 };
 
 /** Borrowed string access with explicit chunking and transactional copying.
@@ -215,7 +216,7 @@ class basic_string_view {
     explicit basic_string_view(detail::view_descriptor<Traits> state) : state_(state) {}
 
     /** Creates a located content/access failure. */
-    basic_diagnostic<Traits> error(errc code, error_stage stage) const {
+    [[nodiscard]] basic_diagnostic<Traits> error(errc code, error_stage stage) const {
         return detail::prefix_path(
             detail::failure<Traits>(code, stage, state_.value.type_offset, state_.value.start),
             state_.ancestry);
@@ -240,7 +241,7 @@ public:
     /** Exposes encoded chunks, including the one logical chunk of a definite string.
      @return An independent range of validated chunk results.
     */
-    basic_chunk_range<Traits, Text> chunks() const {
+    [[nodiscard]] basic_chunk_range<Traits, Text> chunks() const {
         return basic_chunk_range<Traits, Text>(state_);
     }
 

@@ -34,12 +34,13 @@ class basic_value_reader {
 
     /** Records a completed value at its parent element/pair position. */
     void complete() noexcept {
-        if (used_ == 0)
+        if (used_ == 0) {
             return;
+        }
         auto& parent = stack_[used_ - 1];
-        if (parent.type == event_kind::begin_map && !parent.value_pending)
+        if (parent.type == event_kind::begin_map && !parent.value_pending) {
             parent.value_pending = true;
-        else {
+        } else {
             parent.value_pending = false;
             ++parent.index;
         }
@@ -50,20 +51,24 @@ class basic_value_reader {
         const auto type = event.type();
         const bool closing = type == event_kind::end_array || type == event_kind::end_map ||
                              type == event_kind::end_text || type == event_kind::end_bytes;
-        if (closing)
+        if (closing) {
             --used_;
+        }
         last_ = {};
         last_.offset = event.location().offset;
         last_.item_offset = event.location().item_offset;
         for (std::size_t i = 0; i < used_; ++i) {
             auto const& parent = stack_[i];
-            if (parent.type == event_kind::begin_array)
+            if (parent.type == event_kind::begin_array) {
                 last_.append({path_kind::array_element, parent.index});
-            else if (parent.type == event_kind::begin_map)
-                last_.append({parent.value_pending ? path_kind::map_value : path_kind::map_key,
-                              parent.index});
-            else if (parent.indefinite)
+            } else if (parent.type == event_kind::begin_map) {
+                last_.append({
+                    parent.value_pending ? path_kind::map_value : path_kind::map_key,
+                    parent.index,
+                });
+            } else if (parent.indefinite) {
                 last_.append({path_kind::string_chunk, parent.index});
+            }
         }
         switch (type) {
             case event_kind::begin_array:
@@ -111,38 +116,51 @@ public:
     */
     [[nodiscard]] basic_result<std::optional<event_type>, Traits> next() {
         auto event = cursor_.next();
-        if (event && *event)
-            observe(**event);
+        if (event) {
+            auto const& value = *event;
+            if (value.has_value()) {
+                observe(*value);
+            }
+        }
         return event;
     }
 
     /** Creates a conversion failure at the most recently accepted event.
      @param code The mapping/range error.
      @param stage The conversion or semantic stage.
-     @return An owned diagnostic with physical source location and bounded rootmost path.
+     @return An owned diagnostic with physical source location and bounded
+     rootmost path.
     */
-    diagnostic_type failure(errc code, error_stage stage = error_stage::conversion) const {
+    [[nodiscard]] diagnostic_type failure(errc code,
+                                          error_stage stage = error_stage::conversion) const {
         auto error = last_;
         error.code = make_error_code(code);
         error.stage = stage;
         return error;
     }
 
-    /** Requires the value adapter to have consumed its complete value and validates framing.
-     @return Success after optional document_end, or a native/unconsumed-event diagnostic.
+    /** Requires the value adapter to have consumed its complete value and
+     validates framing.
+     @return Success after optional document_end, or a native/unconsumed-event
+     diagnostic.
     */
     [[nodiscard]] basic_result<void, Traits> finish() {
         auto remaining = next();
-        if (!remaining)
+        if (!remaining) {
             return remaining.error();
-        if (*remaining) {
-            if ((*remaining)->type() != event_kind::document_end)
+        }
+        auto const& value = *remaining;
+        if (value.has_value()) {
+            if (value->type() != event_kind::document_end) {
                 return failure(errc::invalid_state);
+            }
             remaining = next();
-            if (!remaining)
+            if (!remaining) {
                 return remaining.error();
-            if (*remaining)
+            }
+            if (*remaining) {
                 return failure(errc::invalid_state);
+            }
         }
         return {};
     }

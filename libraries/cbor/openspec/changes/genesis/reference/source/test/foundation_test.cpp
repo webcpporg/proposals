@@ -18,6 +18,11 @@ namespace cbor = webcpp::cbor;
 namespace {
 
 void diagnostics_own_locations_and_format_without_partial_output() {
+    // Scenario: diagnostics own locations and format without partial output.
+    // Given an owned diagnostic and bounded output buffers.
+    // When copy the diagnostic and format into adequate and short storage.
+    // Then locations survive copying and a short buffer stays unchanged.
+
     // Scenario: a saved error owns its location after its producer disappears.
     // Given a diagnostic with an array path and no reference to the input.
     cbor::diagnostic saved{};
@@ -27,12 +32,12 @@ void diagnostics_own_locations_and_format_without_partial_output() {
         local.stage = cbor::error_stage::syntax;
         local.offset = 4;
         local.item_offset = 3;
-        local.path[0] = {cbor::path_kind::array_element, 2};
+        local.path[0] = {.kind = cbor::path_kind::array_element, .index = 2};
         local.path_size = 1;
         saved = local;
     }
     // When the saved diagnostic is consumed and formatted.
-    cbor::result<int> value = saved;
+    cbor::result<int> const value = saved;
     if (!BOOST_TEST(value.has_error())) {
         return;
     }
@@ -65,14 +70,19 @@ struct wide_traits : cbor::default_traits {
 };
 
 void custom_traits_preserve_the_error_type() {
+    // Scenario: custom traits preserve the error type.
+    // Given a traits policy with nondefault diagnostic capacity.
+    // When construct a failed result and validate configured limits.
+    // Then the native result retains the selected policy and rejects excess capacity.
+
     // Scenario: a custom diagnostic retains a path longer than the default.
     cbor::basic_diagnostic<wide_traits> diagnostic{};
     diagnostic.code = cbor::make_error_code(cbor::errc::depth_limit);
     diagnostic.path_size = 24;
     for (std::size_t i = 0; i < diagnostic.path_size; ++i) {
-        diagnostic.path[i] = {cbor::path_kind::array_element, i};
+        diagnostic.path[i] = {.kind = cbor::path_kind::array_element, .index = i};
     }
-    cbor::basic_result<void, wide_traits> result = diagnostic;
+    cbor::basic_result<void, wide_traits> const result = diagnostic;
     if (!BOOST_TEST(result.has_error())) {
         return;
     }
@@ -86,11 +96,16 @@ void custom_traits_preserve_the_error_type() {
 }
 
 void external_errors_keep_the_original_category() {
+    // Scenario: external errors keep the original category.
+    // Given an error code from a foreign category.
+    // When carry it in a native diagnostic.
+    // Then the original category and value remain intact.
+
     // Scenario: a sink error is preserved rather than replaced by a CBOR code.
     cbor::diagnostic diagnostic{};
     diagnostic.code = boost::system::errc::make_error_code(boost::system::errc::no_space_on_device);
     diagnostic.stage = cbor::error_stage::output;
-    cbor::result<void> result = diagnostic;
+    cbor::result<void> const result = diagnostic;
     if (BOOST_TEST(result.has_error())) {
         BOOST_TEST(result.error().code == boost::system::errc::no_space_on_device);
         BOOST_TEST(result.error().code.category() != cbor::error_category());

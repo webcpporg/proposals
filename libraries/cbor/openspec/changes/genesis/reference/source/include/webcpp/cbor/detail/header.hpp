@@ -44,15 +44,18 @@ struct header {
     bool indefinite{};
 
     /** Returns the preserved IEEE payload of a recognized floating header. */
-    float_bits floating() const noexcept {
-        const auto width = additional == 25   ? float_width::binary16
-                           : additional == 26 ? float_width::binary32
-                                              : float_width::binary64;
-        return {width, argument};
+    [[nodiscard]] float_bits floating() const noexcept {
+        auto width = float_width::binary64;
+        if (additional == 25) {
+            width = float_width::binary16;
+        } else if (additional == 26) {
+            width = float_width::binary32;
+        }
+        return {.width = width, .bits = argument};
     }
 
     /** Returns the declared container or string count, absent when indefinite. */
-    std::optional<std::uint64_t> declared_size() const noexcept {
+    [[nodiscard]] std::optional<std::uint64_t> declared_size() const noexcept {
         return indefinite ? std::nullopt : std::optional<std::uint64_t>(argument);
     }
 };
@@ -166,7 +169,8 @@ inline basic_result<header, Traits> read_header(Input const& input, std::size_t 
             value->start = start;
             value->tag_count = tags;
             if ((value->major == 2 || value->major == 3) && !value->indefinite &&
-                (value->argument > std::numeric_limits<std::size_t>::max() ||
+                // NOLINTNEXTLINE(readability-redundant-parentheses)
+                (value->argument > (std::numeric_limits<std::size_t>::max)() ||
                  value->argument > options.max_string_bytes)) {
                 return failure<Traits>(errc::size_limit, error_stage::resource, value->type_offset,
                                        start);

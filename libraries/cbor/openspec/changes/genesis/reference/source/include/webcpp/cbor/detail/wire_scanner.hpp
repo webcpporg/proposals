@@ -68,14 +68,15 @@ class wire_scanner {
     std::size_t position_{};
 
     /** Adds the currently visited child positions without replacing the original error. */
-    basic_diagnostic<Traits> located(basic_diagnostic<Traits> error) const noexcept {
+    [[nodiscard]] basic_diagnostic<Traits> located(basic_diagnostic<Traits> error) const noexcept {
         for (std::size_t i = 0; i < stack_size_; ++i) {
             auto const& parent = stack_[i];
-            const auto relation =
-                parent.value.major == 4 ? path_kind::array_element
-                : parent.value.major == 5
-                    ? (parent.value_pending ? path_kind::map_value : path_kind::map_key)
-                    : path_kind::string_chunk;
+            auto relation = path_kind::string_chunk;
+            if (parent.value.major == 4) {
+                relation = path_kind::array_element;
+            } else if (parent.value.major == 5) {
+                relation = parent.value_pending ? path_kind::map_value : path_kind::map_key;
+            }
             error.append({relation, parent.index});
         }
         return error;
@@ -84,7 +85,8 @@ class wire_scanner {
     /** Checks a definite payload before exposing its end. */
     basic_result<void, Traits> payload(header const& value) {
         if (value.argument > options_.max_string_bytes ||
-            value.argument > std::numeric_limits<std::size_t>::max()) {
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
+            value.argument > (std::numeric_limits<std::size_t>::max)()) {
             return located(failure<Traits>(errc::size_limit, error_stage::resource,
                                            value.type_offset, value.start));
         }
@@ -114,10 +116,11 @@ class wire_scanner {
     /** Opens a container/string or finishes a scalar/definite string immediately. */
     basic_result<bool, Traits> visit(header const& value) {
         if (validation_.profile && *validation_.profile != encoding_profile::general &&
-            !preferred_header(input_, value))
+            !preferred_header(input_, value)) {
             return located(failure<Traits>(errc::non_deterministic_encoding,
                                            error_stage::validation, value.type_offset,
                                            value.start));
+        }
         const auto depth = check_depth<Traits>(value, depth_, options_);
         if (!depth) {
             return located(depth.error());
@@ -152,10 +155,11 @@ class wire_scanner {
                 compare_keys(input_.subspan(parent.previous_start,
                                             parent.previous_end - parent.previous_start),
                              input_.subspan(parent.key_start, position_ - parent.key_start),
-                             *validation_.profile) >= 0)
+                             *validation_.profile) >= 0) {
                 return located(failure<Traits>(errc::non_deterministic_encoding,
                                                error_stage::validation, parent.key_start,
                                                parent.key_start));
+            }
             parent.previous_start = parent.key_start;
             parent.previous_end = position_;
             parent.value_pending = true;
@@ -207,6 +211,53 @@ class wire_scanner {
         return {};
     }
 
+    /** Advances exactly one explicit container or string frame. */
+    basic_result<void, Traits> step() {
+        const auto close = closing();
+        if (!close) {
+            return close.error();
+        }
+        if (*close) {
+            if (is_container(stack_[stack_size_ - 1].value)) {
+                --depth_;
+            }
+            --stack_size_;
+            if (stack_size_ != 0) {
+                const auto completed = complete_child();
+                if (!completed) {
+                    return completed.error();
+                }
+            }
+            return {};
+        }
+        if (stack_[stack_size_ - 1].value.major < 4) {
+            const auto next_chunk = chunk();
+            if (!next_chunk) {
+                return next_chunk.error();
+            }
+            return {};
+        }
+        auto& parent = stack_[stack_size_ - 1];
+        if (parent.value.major == 5 && !parent.value_pending) {
+            parent.key_start = position_;
+        }
+        const auto next = read_header<Traits>(input_, position_, options_, work_);
+        if (!next) {
+            return located(next.error());
+        }
+        const auto complete = visit(*next);
+        if (!complete) {
+            return complete.error();
+        }
+        if (*complete) {
+            const auto completed = complete_child();
+            if (!completed) {
+                return completed.error();
+            }
+        }
+        return {};
+    }
+
 public:
     /** Binds a single traversal's immutable input, limits and shared work count. */
     wire_scanner(Input const& input, read_options options, validation_options validation,
@@ -227,44 +278,9 @@ public:
             return position_;
         }
         while (stack_size_ != 0) {
-            const auto close = closing();
-            if (!close) {
-                return close.error();
-            }
-            if (*close) {
-                if (is_container(stack_[stack_size_ - 1].value)) {
-                    --depth_;
-                }
-                --stack_size_;
-                if (stack_size_ != 0) {
-                    const auto completed = complete_child();
-                    if (!completed)
-                        return completed.error();
-                }
-                continue;
-            }
-            if (stack_[stack_size_ - 1].value.major < 4) {
-                const auto next_chunk = chunk();
-                if (!next_chunk) {
-                    return next_chunk.error();
-                }
-                continue;
-            }
-            auto& parent = stack_[stack_size_ - 1];
-            if (parent.value.major == 5 && !parent.value_pending)
-                parent.key_start = position_;
-            const auto next = read_header<Traits>(input_, position_, options_, work_);
-            if (!next) {
-                return located(next.error());
-            }
-            const auto complete = visit(*next);
-            if (!complete) {
-                return complete.error();
-            }
-            if (*complete) {
-                const auto completed = complete_child();
-                if (!completed)
-                    return completed.error();
+            const auto advanced = step();
+            if (!advanced) {
+                return advanced.error();
             }
         }
         return position_;

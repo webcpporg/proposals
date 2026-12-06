@@ -114,7 +114,8 @@ public:
     const char* message(int value, char* buffer, std::size_t size) const noexcept override {
         const char* text = error_name(value);
         if (buffer != nullptr && size != 0) {
-            const auto length = std::min(std::strlen(text), size - 1);
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
+            const auto length = (std::min)(std::strlen(text), size - 1);
             std::memcpy(buffer, text, length);
             buffer[length] = '\0';
         }

@@ -11,14 +11,20 @@
 
 // Fixed-seed mutations exercise malformed lengths, framing, UTF-8 and state transitions.
 int main() {
+    // Scenario: malformed and mutated input cannot make bounded readers disagree.
+    // Given source-pinned bytes, deterministic mutations and seeded random buffers.
+    // When validation, cursor and incremental parsing inspect the same bounded input.
+    // Then acceptance agrees and traversal terminates within the selected limits.
+
     std::size_t cases = 0;
     for (auto const& fixture : corpus::cases) {
         auto input = corpus::unhex(fixture.hex);
         corpus::check_input(input);
         ++cases;
         for (std::size_t index = 0; index < input.size(); ++index) {
-            if (index >= 8 && index + 2 < input.size())
+            if (index >= 8 && index + 2 < input.size()) {
                 continue;
+            }
             for (unsigned bit = 0; bit < 8; ++bit) {
                 input[index] ^= static_cast<std::uint8_t>(1U << bit);
                 corpus::check_input(input);

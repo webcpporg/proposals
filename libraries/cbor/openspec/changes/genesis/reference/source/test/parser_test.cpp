@@ -29,15 +29,13 @@ struct trace {
             if (!BOOST_TEST(part.has_value())) {
                 return;
             }
-            for (char value : *part) {
+            for (char const value : *part) {
                 if (text_size < text.size()) {
                     text[text_size++] = value;
                 }
             }
-        } else if (event.type() != cbor::event_kind::bytes_part) {
-            if (count < kinds.size()) {
-                kinds[count++] = event.type();
-            }
+        } else if ((event.type() != cbor::event_kind::bytes_part) && (count < kinds.size())) {
+            kinds[count++] = event.type();
         }
     }
 };
@@ -51,8 +49,17 @@ auto parser_for(trace& events, bool stop_every_event = false) {
         }));
 }
 
-constexpr std::array<std::uint8_t, 9> fragmented_text{0x82, 1,    0x7f, 0x62, 0xc3,
-                                                      0xa9, 0x61, 'x',  0xff};
+constexpr auto fragmented_text = std::to_array<std::uint8_t>({
+    0x82,
+    1,
+    0x7f,
+    0x62,
+    0xc3,
+    0xa9,
+    0x61,
+    'x',
+    0xff,
+});
 
 void expect_trace(trace const& events) {
     constexpr std::array expected{
@@ -61,7 +68,8 @@ void expect_trace(trace const& events) {
         cbor::event_kind::begin_text_chunk, cbor::event_kind::end_text_chunk,
         cbor::event_kind::begin_text_chunk, cbor::event_kind::end_text_chunk,
         cbor::event_kind::end_text,         cbor::event_kind::end_array,
-        cbor::event_kind::document_end};
+        cbor::event_kind::document_end,
+    };
     if (!BOOST_TEST_EQ(events.count, expected.size())) {
         return;
     }
@@ -72,7 +80,13 @@ void expect_trace(trace const& events) {
 }
 
 void every_transport_split_preserves_semantic_events() {
-    // Scenario A14: UTF-8 may cross transport writes while encoded chunk events stay stable.
+    // Scenario: every transport split preserves semantic events.
+    // Given a fragmented text array split at every transport boundary.
+    // When feed each pair of spans and then one byte at a time.
+    // Then semantic events and concatenated valid text remain identical.
+
+    // Scenario A14: UTF-8 may cross transport writes while encoded chunk events
+    // stay stable.
     for (std::size_t split = 0; split <= fragmented_text.size(); ++split) {
         trace events;
         auto parser = parser_for(events);
@@ -109,7 +123,13 @@ void every_transport_split_preserves_semantic_events() {
 }
 
 void stopping_accepts_each_event_exactly_once() {
-    // Scenario: every event can suspend, including document_end and zero-byte chunk ends.
+    // Scenario: stopping accepts each event exactly once.
+    // Given a receiver that stops after every event.
+    // When resume using only the reported consumed bytes.
+    // Then each accepted event occurs once, including zero-byte completions.
+
+    // Scenario: every event can suspend, including document_end and zero-byte
+    // chunk ends.
     trace events;
     auto parser = parser_for(events, true);
     std::size_t position = 0;
@@ -134,6 +154,11 @@ void stopping_accepts_each_event_exactly_once() {
 }
 
 void incomplete_and_stopped_finish_errors_are_sticky() {
+    // Scenario: incomplete and stopped finish errors are sticky.
+    // Given an incomplete root and a suspended receiver.
+    // When finish early and attempt later writes.
+    // Then the first error remains sticky until reset.
+
     constexpr std::array<std::uint8_t, 4> truncated{0x83, 1, 2, 0x18};
     trace events;
     auto parser = parser_for(events);
@@ -170,6 +195,11 @@ void incomplete_and_stopped_finish_errors_are_sticky() {
 }
 
 void cursor_uses_the_same_events_and_explicit_sequence_framing() {
+    // Scenario: cursor uses the same events and explicit sequence framing.
+    // Given complete-buffer single-root and sequence fixtures.
+    // When pull events until completion or error.
+    // Then events match the parser and extra roots require sequence framing.
+
     cbor::bytes_cursor cursor(fragmented_text);
     trace events;
     for (;;) {
@@ -200,7 +230,7 @@ void cursor_uses_the_same_events_and_explicit_sequence_framing() {
     if (BOOST_TEST(repeated.has_error())) {
         BOOST_TEST(repeated.error().code == cbor::errc::trailing_data);
     }
-    cbor::bytes_cursor sequence(roots, {}, cbor::cursor_mode::sequence);
+    cbor::bytes_cursor sequence(roots, cbor::read_options(), cbor::cursor_mode::sequence);
     std::uint64_t expected = 1;
     for (;;) {
         const auto next = sequence.next();
@@ -217,7 +247,7 @@ void cursor_uses_the_same_events_and_explicit_sequence_framing() {
         }
     }
     BOOST_TEST_EQ(expected, 3U);
-    cbor::bytes_cursor empty({}, {}, cbor::cursor_mode::sequence);
+    cbor::bytes_cursor empty(cbor::bytes_view(), cbor::read_options(), cbor::cursor_mode::sequence);
     const auto end = empty.next();
     if (BOOST_TEST(end.has_value())) {
         BOOST_TEST(!end->has_value());
@@ -225,7 +255,13 @@ void cursor_uses_the_same_events_and_explicit_sequence_framing() {
 }
 
 void tagged_string_failures_retain_the_tagged_item_start() {
-    // Scenario A18: public parser diagnostics include the leading tag of a definite string.
+    // Scenario: tagged string failures retain the tagged item start.
+    // Given truncated or invalid tagged string payloads.
+    // When parse or traverse the affected item.
+    // Then diagnostics retain the tagged outer item start.
+
+    // Scenario A18: public parser diagnostics include the leading tag of a
+    // definite string.
     struct fixture {
         std::array<std::uint8_t, 4> bytes;
         std::size_t size;
@@ -233,15 +269,32 @@ void tagged_string_failures_retain_the_tagged_item_start() {
         std::size_t offset;
     };
 
-    constexpr std::array cases{fixture{{0xc0, 0x62, 0xc0, 0x80}, 4, cbor::errc::invalid_utf8, 2},
-                               fixture{{0xc0, 0x42, 0x00, 0x00}, 3, cbor::errc::unexpected_eof, 3},
-                               fixture{{0xc0, 0x61, 0xc3, 0x00}, 3, cbor::errc::invalid_utf8, 3}};
+    constexpr std::array cases{
+        fixture{
+            .bytes = {0xc0, 0x62, 0xc0, 0x80},
+            .size = 4,
+            .error = cbor::errc::invalid_utf8,
+            .offset = 2,
+        },
+        fixture{
+            .bytes = {0xc0, 0x42, 0x00, 0x00},
+            .size = 3,
+            .error = cbor::errc::unexpected_eof,
+            .offset = 3,
+        },
+        fixture{
+            .bytes = {0xc0, 0x61, 0xc3, 0x00},
+            .size = 3,
+            .error = cbor::errc::invalid_utf8,
+            .offset = 3,
+        },
+    };
     for (auto const& fixture : cases) {
         trace events;
         auto parser = parser_for(events);
         const auto progress =
             parser.write_some(cbor::bytes_view(fixture.bytes).first(fixture.size));
-        cbor::result<void> terminal =
+        cbor::result<void> const terminal =
             progress ? parser.finish() : cbor::result<void>(progress.error());
         if (!BOOST_TEST(terminal.has_error())) {
             return;
@@ -253,6 +306,12 @@ void tagged_string_failures_retain_the_tagged_item_start() {
 }
 
 void scalar_tag_container_and_binary_fixtures_accept_every_split() {
+    // Scenario: scalar tag container and binary fixtures accept every split.
+    // Given literal scalar, tag, container and byte-string fixtures.
+    // When parse at every possible transport split.
+    // Then completion and event semantics are independent of transport
+    // boundaries.
+
     // RFC 8949 well-formed values with literal expected callback sequences.
     using event = cbor::event_kind;
 
@@ -264,37 +323,98 @@ void scalar_tag_container_and_binary_fixtures_accept_every_split() {
     };
 
     constexpr std::array cases{
-        fixture{{1}, 1, {event::document_begin, event::unsigned_integer, event::document_end}, 3},
         fixture{
-            {0x18, 1}, 2, {event::document_begin, event::unsigned_integer, event::document_end}, 3},
-        fixture{{0xc0, 1},
-                2,
-                {event::document_begin, event::tag, event::unsigned_integer, event::document_end},
-                4},
-        fixture{{0xa1, 1, 2},
-                3,
-                {event::document_begin, event::begin_map, event::unsigned_integer,
-                 event::unsigned_integer, event::end_map, event::document_end},
-                6},
-        fixture{{0x9f, 1, 0xff},
-                3,
-                {event::document_begin, event::begin_array, event::unsigned_integer,
-                 event::end_array, event::document_end},
-                5},
-        fixture{{0x5f, 0x41, 0, 0xff},
-                4,
-                {event::document_begin, event::begin_bytes, event::begin_bytes_chunk,
-                 event::end_bytes_chunk, event::end_bytes, event::document_end},
-                6},
-        fixture{{0x60},
-                1,
-                {event::document_begin, event::begin_text, event::begin_text_chunk,
-                 event::end_text_chunk, event::end_text, event::document_end},
-                6},
-        fixture{{0x7f, 0xff},
-                2,
-                {event::document_begin, event::begin_text, event::end_text, event::document_end},
-                4}};
+            .bytes = {1},
+            .size = 1,
+            .events = {event::document_begin, event::unsigned_integer, event::document_end},
+            .count = 3,
+        },
+        fixture{
+            .bytes = {0x18, 1},
+            .size = 2,
+            .events = {event::document_begin, event::unsigned_integer, event::document_end},
+            .count = 3,
+        },
+        fixture{
+            .bytes = {0xc0, 1},
+            .size = 2,
+            .events =
+                {
+                    event::document_begin,
+                    event::tag,
+                    event::unsigned_integer,
+                    event::document_end,
+                },
+            .count = 4,
+        },
+        fixture{
+            .bytes = {0xa1, 1, 2},
+            .size = 3,
+            .events =
+                {
+                    event::document_begin,
+                    event::begin_map,
+                    event::unsigned_integer,
+                    event::unsigned_integer,
+                    event::end_map,
+                    event::document_end,
+                },
+            .count = 6,
+        },
+        fixture{
+            .bytes = {0x9f, 1, 0xff},
+            .size = 3,
+            .events =
+                {
+                    event::document_begin,
+                    event::begin_array,
+                    event::unsigned_integer,
+                    event::end_array,
+                    event::document_end,
+                },
+            .count = 5,
+        },
+        fixture{
+            .bytes = {0x5f, 0x41, 0, 0xff},
+            .size = 4,
+            .events =
+                {
+                    event::document_begin,
+                    event::begin_bytes,
+                    event::begin_bytes_chunk,
+                    event::end_bytes_chunk,
+                    event::end_bytes,
+                    event::document_end,
+                },
+            .count = 6,
+        },
+        fixture{
+            .bytes = {0x60},
+            .size = 1,
+            .events =
+                {
+                    event::document_begin,
+                    event::begin_text,
+                    event::begin_text_chunk,
+                    event::end_text_chunk,
+                    event::end_text,
+                    event::document_end,
+                },
+            .count = 6,
+        },
+        fixture{
+            .bytes = {0x7f, 0xff},
+            .size = 2,
+            .events =
+                {
+                    event::document_begin,
+                    event::begin_text,
+                    event::end_text,
+                    event::document_end,
+                },
+            .count = 4,
+        },
+    };
     for (auto const& fixture : cases) {
         for (std::size_t split = 0; split <= fixture.size; ++split) {
             trace events;

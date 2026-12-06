@@ -18,6 +18,11 @@ namespace views = cbor::views;
 namespace {
 
 void deferred_errors_are_values_then_end() {
+    // Scenario: deferred errors are values then end.
+    // Given a container with a malformed later child.
+    // When iterate and copy traversal positions.
+    // Then the error is yielded once and copies advance independently.
+
     // Scenario A01: repeated dereference caches the error and increment consumes it once.
     constexpr std::array<std::uint8_t, 4> bytes{0x83, 1, 2, 0x18};
     const auto document = views::read(bytes);
@@ -29,7 +34,7 @@ void deferred_errors_are_values_then_end() {
         return;
     }
     auto iterator = array->begin();
-    auto copy = iterator;
+    auto const copy = iterator;
     const auto first = *iterator;
     if (!BOOST_TEST(first.has_value())) {
         return;
@@ -54,6 +59,11 @@ void deferred_errors_are_values_then_end() {
 }
 
 void skipping_nested_failures_does_not_become_end() {
+    // Scenario: skipping nested failures does not become end.
+    // Given a malformed nested subtree.
+    // When advance without inspecting its descendants.
+    // Then the skipped error remains observable instead of becoming normal end.
+
     // Scenario A02: traversing and skipping a malformed child independently find the failure.
     constexpr std::array<std::uint8_t, 3> bytes{0x82, 0x81, 0x18};
     const auto document = views::read(bytes);
@@ -89,6 +99,11 @@ void skipping_nested_failures_does_not_become_end() {
 }
 
 void conversion_does_not_poison_and_sequences_preserve_framing() {
+    // Scenario: conversion does not poison and sequences preserve framing.
+    // Given valid items with incompatible scalar access and sequence input.
+    // When attempt conversion and traverse explicit sequence roots.
+    // Then conversion errors leave traversal usable and framing remains explicit.
+
     // Scenario A03: a conversion error has no traversal side effect.
     constexpr std::array<std::uint8_t, 4> bytes{0x82, 0x61, 'a', 1};
     const auto document = views::read(bytes);
@@ -121,9 +136,9 @@ void conversion_does_not_poison_and_sequences_preserve_framing() {
         ++count;
     }
     BOOST_TEST_EQ(count, 2U);
-    auto empty = views::sequence(cbor::bytes_view{});
+    auto const empty = views::sequence(cbor::bytes_view{});
     BOOST_TEST(empty.begin() == empty.end());
-    auto invalid = views::sequence(cbor::bytes_view{}, {.max_depth = 65});
+    auto const invalid = views::sequence(cbor::bytes_view{}, {.max_depth = 65});
     auto fault = invalid.begin();
     BOOST_TEST(fault != invalid.end());
     BOOST_TEST((*fault).has_error());
@@ -132,6 +147,11 @@ void conversion_does_not_poison_and_sequences_preserve_framing() {
 }
 
 void maps_preserve_duplicate_keys_and_require_complete_pairs() {
+    // Scenario: maps preserve duplicate keys and require complete pairs.
+    // Given repeated map keys and an incomplete key/value pair.
+    // When traverse encoded entries.
+    // Then duplicates stay in wire order and an incomplete pair fails.
+
     // Scenario A05: no partial map entry is published when its value is missing.
     constexpr std::array<std::uint8_t, 4> missing{0xbf, 0x61, 'a', 0xff};
     const auto document = views::read(missing);
@@ -169,6 +189,11 @@ void maps_preserve_duplicate_keys_and_require_complete_pairs() {
 }
 
 void strings_are_chunked_and_copy_is_transactional() {
+    // Scenario: strings are chunked and copy is transactional.
+    // Given fragmented strings and bounded destination storage.
+    // When iterate chunks and request copies.
+    // Then chunks preserve content and a short copy leaves output unchanged.
+
     // Scenario A09: encoded chunks remain distinct and copy concatenates validated payloads.
     constexpr std::array<std::uint8_t, 7> bytes{0x7f, 0x61, 'a', 0x62, 0xc3, 0xa9, 0xff};
     const auto document = views::read(bytes);
@@ -184,7 +209,7 @@ void strings_are_chunked_and_copy_is_transactional() {
         BOOST_TEST(contiguous.error().code == cbor::errc::non_contiguous);
     }
     std::size_t chunks = 0;
-    for (auto chunk : text->chunks()) {
+    for (auto const chunk : text->chunks()) {
         if (!BOOST_TEST(chunk.has_value())) {
             return;
         }
@@ -224,6 +249,11 @@ void strings_are_chunked_and_copy_is_transactional() {
 }
 
 void empty_strings_have_precise_logical_chunk_counts() {
+    // Scenario: empty strings have precise logical chunk counts.
+    // Given definite and indefinite empty strings.
+    // When enumerate their chunks.
+    // Then logical chunk counts match the encoded form.
+
     constexpr std::array<std::uint8_t, 1> definite{0x60};
     constexpr std::array<std::uint8_t, 2> indefinite{0x7f, 0xff};
     const auto one = views::read(definite);

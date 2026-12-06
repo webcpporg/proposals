@@ -30,7 +30,7 @@ public:
     /** Binds caller-owned output at its beginning.
      @param output Writable storage that outlives the sink.
     */
-    basic_span_sink(writable_bytes output) : output_(output) {}
+    explicit basic_span_sink(writable_bytes output) : output_(output) {}
 
     /** Copies an entire span or leaves output unchanged on capacity failure.
      @param input Bytes valid for the duration of this synchronous call.
@@ -51,7 +51,7 @@ public:
     /** Reports bytes accepted by this sink.
      @return The constant-time written byte count.
     */
-    std::size_t bytes_written() const noexcept { return position_; }
+    [[nodiscard]] std::size_t bytes_written() const noexcept { return position_; }
 };
 
 /** A checked counting sink that neither reads payloads nor allocates.
@@ -71,7 +71,8 @@ public:
      @return Success or size_limit with an unchanged count.
     */
     [[nodiscard]] basic_result<void, Traits> write(bytes_view input) {
-        if (input.size() > std::numeric_limits<std::size_t>::max() - position_) {
+        // NOLINTNEXTLINE(readability-redundant-parentheses)
+        if (input.size() > (std::numeric_limits<std::size_t>::max)() - position_) {
             return detail::failure<Traits>(errc::size_limit, error_stage::resource);
         }
         position_ += input.size();
@@ -81,7 +82,7 @@ public:
     /** Reports accepted encoded bytes.
      @return The constant-time count.
     */
-    std::size_t bytes_written() const noexcept { return position_; }
+    [[nodiscard]] std::size_t bytes_written() const noexcept { return position_; }
 };
 
 /** Default-capacity caller-buffer sink. */

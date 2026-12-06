@@ -179,12 +179,12 @@ public:
     /** Returns the first recognized tag.
      @return A bounded constant-time tag iterator.
     */
-    iterator begin() const noexcept { return {input_, begin_}; }
+    [[nodiscard]] iterator begin() const noexcept { return {input_, begin_}; }
 
     /** Returns the position after the final tag.
      @return The common end iterator.
     */
-    iterator end() const noexcept { return {input_, end_}; }
+    [[nodiscard]] iterator end() const noexcept { return {input_, end_}; }
 };
 
 /** A lazy borrowed CBOR item with independent immutable descriptor state.
@@ -201,7 +201,7 @@ class basic_item_view {
     explicit basic_item_view(detail::view_descriptor<Traits> state) : state_(state) {}
 
     /** Creates a conversion error with the complete inherited root-most path. */
-    basic_diagnostic<Traits> conversion_error(errc code) const {
+    [[nodiscard]] basic_diagnostic<Traits> conversion_error(errc code) const {
         return detail::prefix_path(
             detail::failure<Traits>(code, error_stage::conversion, state_.value.type_offset,
                                     state_.value.start),
@@ -212,17 +212,17 @@ public:
     /** Returns the untagged structural kind.
      @return The recognized kind without validating descendants.
     */
-    kind type() const noexcept { return state_.value.type; }
+    [[nodiscard]] kind type() const noexcept { return state_.value.type; }
 
     /** Returns the tagged item's physical starting offset.
      @return A zero-based offset in the original input.
     */
-    std::size_t offset() const noexcept { return state_.value.start; }
+    [[nodiscard]] std::size_t offset() const noexcept { return state_.value.start; }
 
     /** Exposes every leading tag without interpreting its meaning.
      @return A borrowed range in encoded order.
     */
-    tag_range tags() const noexcept {
+    [[nodiscard]] tag_range tags() const noexcept {
         return {state_.input, state_.value.start, state_.value.type_offset};
     }
 
@@ -245,7 +245,8 @@ public:
             return value.error();
         }
         if (value->argument >
-            static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max())) {
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
+            static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)())) {
             return conversion_error(errc::number_out_of_range);
         }
         const auto magnitude = static_cast<std::int64_t>(value->argument);
@@ -376,12 +377,12 @@ public:
     /** Returns the already checked encoded extent in constant time.
      @return Original bytes including leading tags.
     */
-    bytes_view encoded_bytes() const noexcept { return encoded_; }
+    [[nodiscard]] bytes_view encoded_bytes() const noexcept { return encoded_; }
 
     /** Reports the checks completed when the view was built.
      @return The selected validation policy.
     */
-    validation_options checks() const noexcept { return checks_; }
+    [[nodiscard]] validation_options checks() const noexcept { return checks_; }
 };
 
 /** A lazy single-root document descriptor over immutable borrowed bytes.
@@ -401,7 +402,7 @@ public:
     /** Returns an independent descriptor of the recognized root.
      @return The root without additional validation.
     */
-    basic_item_view<Traits> root() const noexcept { return root_; }
+    [[nodiscard]] basic_item_view<Traits> root() const noexcept { return root_; }
 
     /** Requires a complete root and rejects trailing bytes.
      @param options Additional selected checks.
@@ -512,7 +513,7 @@ basic_result<basic_document_view<Traits>, Traits> read(Range&& input,
 */
 template <class Traits = default_traits>
 [[nodiscard]] inline basic_result<basic_validated_item_view<Traits>, Traits> read_item(
-    bytes_view input, read_options reads = {}, validation_options validation = {}) {
+    bytes_view input, read_options reads = read_options(), validation_options validation = {}) {
     detail::traversal_state work{};
     const auto header = detail::read_header<Traits>(input, 0, reads, work);
     if (!header) {
@@ -541,7 +542,8 @@ template <class Traits = default_traits>
 template <class Traits = default_traits, class Range>
     requires(std::ranges::contiguous_range<Range> && !std::ranges::borrowed_range<Range>)
 basic_result<basic_validated_item_view<Traits>, Traits> read_item(
-    Range&& input, read_options reads = {}, validation_options validation = {}) = delete;
+    Range&& input, read_options reads = read_options(),
+    validation_options validation = {}) = delete;
 
 }  // namespace webcpp::cbor::views
 

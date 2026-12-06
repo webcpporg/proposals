@@ -7,6 +7,8 @@
 #include "fuzz_support.hpp"
 
 /** LibFuzzer entry; build separately with -fsanitize=fuzzer,address,undefined. */
+// LibFuzzer requires this ABI spelling.
+// NOLINTNEXTLINE(readability-identifier-naming)
 extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size) {
     corpus::check_input({data, size});
     return 0;

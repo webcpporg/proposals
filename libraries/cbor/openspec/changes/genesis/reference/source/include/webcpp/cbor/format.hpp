@@ -52,27 +52,29 @@ struct basic_format {
     /** Returns the context for this configured value conversion.
      @return The value-owned context by immutable reference.
     */
-    Context const& get_context() const noexcept { return context; }
+    [[nodiscard]] Context const& get_context() const noexcept { return context; }
 
     /** Returns this format's read policy.
      @return Limits for an independent decoding traversal.
     */
-    read_options const& read_settings() const noexcept { return reading; }
+    [[nodiscard]] read_options const& read_settings() const noexcept { return reading; }
 
     /** Returns the selected complete-validation checks.
      @return Explicit syntax/semantic/profile policy.
     */
-    validation_options const& validation_settings() const noexcept { return validation; }
+    [[nodiscard]] validation_options const& validation_settings() const noexcept {
+        return validation;
+    }
 
     /** Returns this format's encode policy.
      @return Profile and runtime output limits.
     */
-    encode_options const& encode_settings() const noexcept { return encoding; }
+    [[nodiscard]] encode_options const& encode_settings() const noexcept { return encoding; }
 
     /** Returns the caller's exclusive map-key arena.
      @return The borrowed writable key span.
     */
-    encoding_workspace key_workspace() const noexcept { return workspace; }
+    [[nodiscard]] encoding_workspace key_workspace() const noexcept { return workspace; }
 
     /** Starts a public conversion; the unadapted format owns no operation collector. */
     void begin_operation() const noexcept {}
@@ -90,7 +92,7 @@ using format = basic_format<>;
  @tparam Format Candidate format or transparent format adapter.
 */
 template <class Format>
-concept configured_format = requires(Format const& value, typename Format::diagnostic_type error) {
+concept configured_format = requires(Format const& value, Format::diagnostic_type error) {
     typename Format::traits_type;
     typename Format::context_type;
     requires std::same_as<typename Format::format_identity, detail::format_identity>;

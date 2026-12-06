@@ -16,14 +16,19 @@ namespace corpus {
 /** Materializes checked fixture hex without depending on a production CBOR conversion. */
 inline std::vector<std::uint8_t> unhex(std::string_view input) {
     const auto digit = [](char c) -> unsigned {
-        return c >= 'a'   ? static_cast<unsigned>(c - 'a' + 10)
-               : c >= 'A' ? static_cast<unsigned>(c - 'A' + 10)
-                          : static_cast<unsigned>(c - '0');
+        if (c >= 'a') {
+            return static_cast<unsigned>(c - 'a' + 10);
+        }
+        if (c >= 'A') {
+            return static_cast<unsigned>(c - 'A' + 10);
+        }
+        return static_cast<unsigned>(c - '0');
     };
     std::vector<std::uint8_t> result;
     result.reserve(input.size() / 2);
-    for (std::size_t i = 0; i < input.size(); i += 2)
+    for (std::size_t i = 0; i < input.size(); i += 2) {
         result.push_back(static_cast<std::uint8_t>((digit(input[i]) << 4U) | digit(input[i + 1])));
+    }
     return result;
 }
 
@@ -32,8 +37,8 @@ struct trace {
     std::string value;
 
     void hex(webcpp::cbor::bytes_view bytes) {
-        constexpr char digits[] = "0123456789abcdef";
-        for (auto byte : bytes) {
+        constexpr std::string_view digits = "0123456789abcdef";
+        for (auto const byte : bytes) {
             value += digits[byte >> 4U];
             value += digits[byte & 15U];
         }
@@ -60,15 +65,15 @@ struct trace {
             case cbor::event_kind::null: value += "null;"; break;
             case cbor::event_kind::undefined: value += "undefined;"; break;
             case cbor::event_kind::begin_array: value += "a["; break;
-            case cbor::event_kind::end_array: value += "]"; break;
+            case cbor::event_kind::end_array: value += ']'; break;
             case cbor::event_kind::begin_map: value += "m{"; break;
-            case cbor::event_kind::end_map: value += "}"; break;
+            case cbor::event_kind::end_map: value += '}'; break;
             case cbor::event_kind::begin_text: value += "s:"; break;
             case cbor::event_kind::begin_bytes: value += "b:"; break;
             case cbor::event_kind::end_text:
-            case cbor::event_kind::end_bytes: value += ";"; break;
+            case cbor::event_kind::end_bytes: value += ';'; break;
             case cbor::event_kind::text_part: {
-                auto text = *event.as_text_part();
+                auto const text = *event.as_text_part();
                 hex({reinterpret_cast<std::uint8_t const*>(text.data()), text.size()});
                 break;
             }
@@ -76,15 +81,15 @@ struct trace {
             case cbor::event_kind::floating_point: {
                 const auto bits = cbor::detail::binary64_bits(*event.as_float_bits());
                 if ((bits & 0x7ff0000000000000ULL) == 0x7ff0000000000000ULL &&
-                    (bits & 0xfffffffffffffULL) != 0)
+                    (bits & 0xfffffffffffffULL) != 0) {
                     value += "nan;";
-                else {
+                } else {
                     value += "f:";
                     for (unsigned i = 8; i != 0; --i) {
-                        const std::uint8_t byte = static_cast<std::uint8_t>(bits >> ((i - 1) * 8U));
+                        const auto byte = static_cast<std::uint8_t>(bits >> ((i - 1) * 8U));
                         hex({&byte, 1});
                     }
-                    value += ";";
+                    value += ';';
                 }
                 break;
             }

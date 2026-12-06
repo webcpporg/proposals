@@ -50,7 +50,9 @@ UNDEFINED = object()
 class Edn:
     """Read only the explicit EDN syntax used by the pinned files, rejecting unknown syntax."""
 
-    pattern = re.compile(r'\s+|\#[^\n]*|"(?:\\.|[^"\\])*"|h\'[^\']*\'|[{}\[\]():,]|[^\s{}\[\]():,]+')
+    pattern = re.compile(
+        r'\s+|\#[^\n]*|"(?:\\.|[^"\\])*"|h\'[^\']*\'|[{}\[\]():,]|[^\s{}\[\]():,]+'
+    )
 
     def __init__(self, text):
         self.tokens = [m.group() for m in self.pattern.finditer(text)
@@ -120,6 +122,8 @@ class Edn:
             value = self.value()
             if self.take() != ")":
                 raise ValueError("Expected tag closing")
+            if not isinstance(number, int):
+                raise ValueError("A CBOR tag number must be an integer")
             return Tag(number, value)
         return number
 
@@ -264,15 +268,23 @@ def rejection(data):
 def generate():
     fixtures = []
     sources = []
-    for path in sorted((ROOT/"test/external/cbor-wg").rglob("*.edn")):
+    for path in sorted((ROOT / "test/external/cbor-wg").rglob("*.edn")):
         contents = path.read_text()
-        document = dict(Edn(contents).document().pairs)
-        relative = path.relative_to(ROOT/"test/external/cbor-wg").as_posix()
-        sources.append({"path": path.relative_to(ROOT).as_posix(),
-                        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
-                        "url": f"https://github.com/cbor-wg/cbor-test-vectors/blob/{WG_PIN}/{relative}",
-                        "commit": WG_PIN, "license": "BSD-2-Clause"})
+        parsed = Edn(contents).document()
+        if not isinstance(parsed, Map):
+            raise ValueError("Expected an EDN fixture document map")
+        document = dict(parsed.pairs)
+        relative = path.relative_to(ROOT / "test/external/cbor-wg").as_posix()
+        sources.append({
+            "path": path.relative_to(ROOT).as_posix(),
+            "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            "url": f"https://github.com/cbor-wg/cbor-test-vectors/blob/{WG_PIN}/{relative}",
+            "commit": WG_PIN,
+            "license": "BSD-2-Clause",
+        })
         for index, raw in enumerate(document["tests"]):
+            if not isinstance(raw, Map):
+                raise ValueError("Expected an EDN fixture entry map")
             entry = dict(raw.pairs)
             encoded = entry["encoded"]
             failed = entry.get("fail", document.get("fail", False))
@@ -287,56 +299,121 @@ def generate():
                 if depth(entry["decoded"]) > 64:
                     failed = True
                     error, offset = rejection(encoded)
-                    deviation = "Valid CBOR exceeds selected default max_depth=64; resource rejection."
-            fixtures.append({"id": f"wg/{relative}#{index}",
-                "description": entry["description"], "hex": encoded.hex(), "accepted": not failed,
-                "semantic": semantic, "common": not failed and common_value(entry.get("decoded", UNDEFINED)), "error": error, "offset": offset,
-                "trace": expected, "roundtrip": entry.get("roundtrip", True),
-                "layer": "tag semantics" if semantic else "resource" if deviation else "syntax/UTF-8",
-                "deviation": deviation, "source": sources[-1]["url"]})
-    path = ROOT/"test/external/qcbor/not_well_formed_cbor.h"
-    sources.append({"path":path.relative_to(ROOT).as_posix(),
-                    "sha256":hashlib.sha256(path.read_bytes()).hexdigest(),
-                    "url":f"https://github.com/laurencelundblade/QCBOR/blob/{QCBOR_PIN}/test/not_well_formed_cbor.h",
-                    "commit":QCBOR_PIN,"license":"BSD-3-Clause",
-                    "configuration":"All QCBOR_DISABLE_* macros undefined; all conditional vectors retained."})
-    matches = re.findall(r"\{\(uint8_t\[\]\)\{([^}]+)\},\s*(\d+)\}",path.read_text())
+                    deviation = (
+                        "Valid CBOR exceeds selected default max_depth=64; resource rejection."
+                    )
+            fixtures.append({
+                "id": f"wg/{relative}#{index}",
+                "description": entry["description"],
+                "hex": encoded.hex(),
+                "accepted": not failed,
+                "semantic": semantic,
+                "common": not failed and common_value(entry.get("decoded", UNDEFINED)),
+                "error": error,
+                "offset": offset,
+                "trace": expected,
+                "roundtrip": entry.get("roundtrip", True),
+                "layer": (
+                    "tag semantics" if semantic else "resource" if deviation else "syntax/UTF-8"
+                ),
+                "deviation": deviation,
+                "source": sources[-1]["url"],
+            })
+    path = ROOT / "test/external/qcbor/not_well_formed_cbor.h"
+    sources.append({
+        "path": path.relative_to(ROOT).as_posix(),
+        "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "url": (
+            f"https://github.com/laurencelundblade/QCBOR/blob/{QCBOR_PIN}/"
+            "test/not_well_formed_cbor.h"
+        ),
+        "commit": QCBOR_PIN,
+        "license": "BSD-3-Clause",
+        "configuration": (
+            "All QCBOR_DISABLE_* macros undefined; all conditional vectors retained."
+        ),
+    })
+    matches = re.findall(r"\{\(uint8_t\[\]\)\{([^}]+)\},\s*(\d+)\}", path.read_text())
     if len(matches) != 122:
         raise ValueError(f"Pinned QCBOR fixture count changed: {len(matches)}")
-    for index, (raw,length) in enumerate(matches):
-        values = bytes(int(part.strip(),0) for part in raw.split(",") if part.strip())
+    for index, (raw, length) in enumerate(matches):
+        values = bytes(int(part.strip(), 0) for part in raw.split(",") if part.strip())
         if len(values) != int(length):
             raise ValueError("QCBOR declared length differs from initializer")
         error, offset = rejection(values)
-        fixtures.append({"id":f"qcbor/not_well_formed_cbor.h#{index}",
-            "description":"Not-well-formed vector, all upstream optional features enabled",
-            "hex":values.hex(),"accepted":False,"semantic":False,"common":False,"error":error,"offset":offset,
-            "trace":"","roundtrip":False,"layer":"syntax/UTF-8","deviation":None,
-            "source":sources[-1]["url"]})
-    manifest = {"schema":1,"generator":"tools/import_corpus.py",
-        "semantic_expectations":"Upstream decoded EDN fields, normalized to typed event traces.",
-        "rejections":"Independent offline RFC syntax classifier; selected defaults max_depth=64.",
-        "roundtrip":"Upstream expectation retained separately; wire identity is not inferred from DOM mapping.",
-        "sources":sources,"fixtures":fixtures}
+        fixtures.append({
+            "id": f"qcbor/not_well_formed_cbor.h#{index}",
+            "description": "Not-well-formed vector, all upstream optional features enabled",
+            "hex": values.hex(),
+            "accepted": False,
+            "semantic": False,
+            "common": False,
+            "error": error,
+            "offset": offset,
+            "trace": "",
+            "roundtrip": False,
+            "layer": "syntax/UTF-8",
+            "deviation": None,
+            "source": sources[-1]["url"],
+        })
+    manifest = {
+        "schema": 1,
+        "generator": "tools/import_corpus.py",
+        "semantic_expectations": "Upstream decoded EDN fields, normalized to typed event traces.",
+        "rejections": "Independent offline RFC syntax classifier; selected defaults max_depth=64.",
+        "roundtrip": (
+            "Upstream expectation retained separately; "
+            "wire identity is not inferred from DOM mapping."
+        ),
+        "sources": sources,
+        "fixtures": fixtures,
+    }
     header = [
+        "// Copyright (c) 2026 WebCpp.org",
+        "//",
+        "// Distributed under the Boost Software License, Version 1.0. (See",
+        "// accompanying file LICENSE_1_0.txt or copy at",
+        "// https://www.boost.org/LICENSE_1_0.txt)",
+        "",
         "// Generated by tools/import_corpus.py. Do not edit.",
         "// Derived from IETF CBOR WG (BSD-2-Clause) and QCBOR (BSD-3-Clause).",
         "// Original sources, licenses and immutable pins are retained in test/external.",
+        "// Keep each generated fixture on one line for reproducible source correspondence.",
+        "// clang-format off",
         "#ifndef WEBCPP_CBOR_TEST_CORPUS_DATA_HPP",
         "#define WEBCPP_CBOR_TEST_CORPUS_DATA_HPP",
-        "#include <array>", "#include <cstddef>", "#include <optional>", "#include <string_view>",
+        "#include <array>",
+        "#include <cstddef>",
+        "#include <optional>",
+        "#include <string_view>",
         "namespace corpus {",
-        "struct fixture { std::string_view id, hex, trace; bool accepted, semantic, common; int error; std::optional<std::size_t> offset; };",
+        "struct fixture {",
+        "    std::string_view id{};",
+        "    std::string_view hex{};",
+        "    std::string_view trace{};",
+        "    bool accepted{};",
+        "    bool semantic{};",
+        "    bool common{};",
+        "    int error{};",
+        "    std::optional<std::size_t> offset{};",
+        "};",
         f"inline constexpr std::array<fixture,{len(fixtures)}> cases{{{{",
     ]
     for fixture in fixtures:
         offset = "std::nullopt" if fixture["offset"] is None else str(fixture["offset"])
-        header.append("  {"+", ".join([json.dumps(fixture["id"]),json.dumps(fixture["hex"]),
-            json.dumps(fixture["trace"]),str(fixture["accepted"]).lower(),
-            str(fixture["semantic"]).lower(),str(fixture["common"]).lower(),str(fixture["error"]),offset])+"},")
-    header += ["}};","} // namespace corpus","#endif",""]
-    return {"test/corpus_data.hpp":"\n".join(header),
-            "research/corpus-manifest.json":json.dumps(manifest,indent=2,ensure_ascii=True)+"\n"}
+        fields = [
+            json.dumps(fixture["id"]), json.dumps(fixture["hex"]), json.dumps(fixture["trace"]),
+            str(fixture["accepted"]).lower(), str(fixture["semantic"]).lower(),
+            str(fixture["common"]).lower(), str(fixture["error"]), offset,
+        ]
+        names = ["id", "hex", "trace", "accepted", "semantic", "common", "error", "offset"]
+        values = [f".{name} = {value}" for name, value in zip(names, fields, strict=True)]
+        header.append("  {" + ", ".join(values) + "},")
+    header += ["},};", "} // namespace corpus", "#endif", "// clang-format on", ""]
+    return {
+        "test/corpus_data.hpp": "\n".join(header),
+        "research/corpus-manifest.json": json.dumps(manifest, indent=2, ensure_ascii=True) + "\n",
+    }
 
 
 def main():

@@ -22,14 +22,14 @@ namespace webcpp::cbor {
 /** A parser callback's successful control decision. */
 enum class event_action {
     /** Continue consuming input and pending events. */ proceed,
-    /** Suspend after accepting this event exactly once. */ stop
+    /** Suspend after accepting this event exactly once. */ stop,
 };
 
 /** A parser's successful incremental progress state. */
 enum class parse_status {
     /** All pending zero-byte events were emitted and more input is needed. */ need_input,
     /** The single root and its document-end event completed. */ item_complete,
-    /** A callback accepted its event and requested suspension. */ stopped
+    /** A callback accepted its event and requested suspension. */ stopped,
 };
 
 /** Successful progress over one supplied input span. */
@@ -105,7 +105,7 @@ class basic_event_view {
 
     /** Returns a typed payload only after the public accessor checked its kind. */
     template <class T>
-    basic_result<T, Traits> payload() const {
+    [[nodiscard]] basic_result<T, Traits> payload() const {
         const auto* value = boost::variant2::get_if<T>(&payload_);
         if (value == nullptr) {
             return mismatch();
@@ -114,7 +114,7 @@ class basic_event_view {
     }
 
     /** Creates a nonallocating location-preserving type error. */
-    basic_diagnostic<Traits> mismatch() const {
+    [[nodiscard]] basic_diagnostic<Traits> mismatch() const {
         return detail::failure<Traits>(errc::type_mismatch, error_stage::conversion,
                                        location_.offset, location_.item_offset);
     }
@@ -140,12 +140,12 @@ public:
     /** Returns the callback discriminator.
      @return The event kind.
     */
-    event_kind type() const noexcept { return kind_; }
+    [[nodiscard]] event_kind type() const noexcept { return kind_; }
 
     /** Returns the physical source location.
      @return The event and item offsets.
     */
-    event_location location() const noexcept { return location_; }
+    [[nodiscard]] event_location location() const noexcept { return location_; }
 
     /** Accesses this event's exact std::uint64_t callback payload.
      @return The payload or a located type_mismatch diagnostic.
@@ -182,50 +182,50 @@ public:
      @return The payload or a located type_mismatch diagnostic.
     */
     [[nodiscard]] basic_result<std::uint8_t, Traits> as_simple() const {
-        switch (kind_) {
-            case event_kind::simple: return payload<std::uint8_t>();
-            default: return mismatch();
+        if (kind_ == event_kind::simple) {
+            return payload<std::uint8_t>();
         }
+        return mismatch();
     }
 
     /** Accesses this event's exact bool callback payload.
      @return The payload or a located type_mismatch diagnostic.
     */
     [[nodiscard]] basic_result<bool, Traits> as_bool() const {
-        switch (kind_) {
-            case event_kind::boolean: return payload<bool>();
-            default: return mismatch();
+        if (kind_ == event_kind::boolean) {
+            return payload<bool>();
         }
+        return mismatch();
     }
 
     /** Accesses this event's exact float_bits callback payload.
      @return The payload or a located type_mismatch diagnostic.
     */
     [[nodiscard]] basic_result<float_bits, Traits> as_float_bits() const {
-        switch (kind_) {
-            case event_kind::floating_point: return payload<float_bits>();
-            default: return mismatch();
+        if (kind_ == event_kind::floating_point) {
+            return payload<float_bits>();
         }
+        return mismatch();
     }
 
     /** Accesses this event's exact std::string_view callback payload.
      @return The payload or a located type_mismatch diagnostic.
     */
     [[nodiscard]] basic_result<std::string_view, Traits> as_text_part() const {
-        switch (kind_) {
-            case event_kind::text_part: return payload<std::string_view>();
-            default: return mismatch();
+        if (kind_ == event_kind::text_part) {
+            return payload<std::string_view>();
         }
+        return mismatch();
     }
 
     /** Accesses this event's exact bytes_view callback payload.
      @return The payload or a located type_mismatch diagnostic.
     */
     [[nodiscard]] basic_result<bytes_view, Traits> as_bytes_part() const {
-        switch (kind_) {
-            case event_kind::bytes_part: return payload<bytes_view>();
-            default: return mismatch();
+        if (kind_ == event_kind::bytes_part) {
+            return payload<bytes_view>();
         }
+        return mismatch();
     }
 };
 

@@ -20,7 +20,7 @@ namespace webcpp::cbor {
 enum class encoding_profile {
     /** General CBOR with minimal integer arguments and preserved float bits. */ general,
     /** RFC 8949 core deterministic ordering and preferred encodings. */ rfc8949_core_deterministic,
-    /** RFC 8949 length-first map ordering and preferred encodings. */ rfc8949_length_first
+    /** RFC 8949 length-first map ordering and preferred encodings. */ rfc8949_length_first,
 };
 
 /** Independent per-traversal resource limits. */
@@ -30,18 +30,21 @@ struct read_options {
     /** Maximum leading tags, absent for the traits capacity. */
     std::optional<std::size_t> max_tags_per_item{};
     /** Maximum physical input length accepted by an operation. */
-    std::size_t max_input_bytes = std::numeric_limits<std::size_t>::max();
+    // NOLINTNEXTLINE(readability-redundant-parentheses)
+    std::size_t max_input_bytes = (std::numeric_limits<std::size_t>::max)();
     /** Maximum concatenated payload length of a string. */
-    std::size_t max_string_bytes = std::numeric_limits<std::size_t>::max();
+    // NOLINTNEXTLINE(readability-redundant-parentheses)
+    std::size_t max_string_bytes = (std::numeric_limits<std::size_t>::max)();
     /** Maximum examined data-item headers, including tags. */
-    std::uint64_t max_items = std::numeric_limits<std::uint64_t>::max();
+    // NOLINTNEXTLINE(readability-redundant-parentheses)
+    std::uint64_t max_items = (std::numeric_limits<std::uint64_t>::max)();
 };
 
 /** Explicit equality used by duplicate-key validation. */
 enum class key_equivalence {
     /** Preserve keys without asserting uniqueness. */ none,
     /** Require text keys and compare their complete valid UTF-8 content. */ text,
-    /** Compare complete encoded bytes including tags. */ encoded
+    /** Compare complete encoded bytes including tags. */ encoded,
 };
 
 /** Additional checks beyond mandatory structural validity. */
@@ -65,9 +68,11 @@ struct encode_options {
     /** Maximum leading tags, absent for the traits capacity. */
     std::optional<std::size_t> max_tags_per_item{};
     /** Maximum total emitted bytes. */
-    std::size_t max_output_bytes = std::numeric_limits<std::size_t>::max();
+    // NOLINTNEXTLINE(readability-redundant-parentheses)
+    std::size_t max_output_bytes = (std::numeric_limits<std::size_t>::max)();
     /** Maximum concatenated string payload bytes. */
-    std::size_t max_string_bytes = std::numeric_limits<std::size_t>::max();
+    // NOLINTNEXTLINE(readability-redundant-parentheses)
+    std::size_t max_string_bytes = (std::numeric_limits<std::size_t>::max)();
 };
 
 /** Caller-owned arena for simultaneous deterministic map-key encodings. */

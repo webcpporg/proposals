@@ -2,7 +2,7 @@
 #
 # Distributed under the Boost Software License, Version 1.0. (See
 # accompanying file LICENSE_1_0.txt or copy at
-# https:#www.boost.org/LICENSE_1_0.txt)
+# https://www.boost.org/LICENSE_1_0.txt)
 
 """Compile and execute named reference tests against real dependency headers."""
 
@@ -64,13 +64,20 @@ def main() -> int:
                 parser.error(f"Test does not exist: {test.name}")
             executable = Path(temporary) / test.stem
             command = [compiler, *flags, str(test)]
+            if test.stem == "allocation_test":
+                command.append(str(source / "test/allocation_support/hooks.cpp"))
             if test.stem in {"boost_json_test", "document_test", "corpus_test"}:
                 command.append(str(args.webcpp / "tools/boost_json.cpp"))
             if test.stem in {"document_test", "corpus_test"}:
-                charconv = sorted((args.webcpp / ".local/boost-source/libs/charconv/src").glob("*.cpp"))
+                charconv_root = args.webcpp / ".local/boost-source/libs/charconv/src"
+                charconv = sorted(charconv_root.glob("*.cpp"))
                 if not charconv:
-                    parser.error("Document tests require Boost.Charconv sources in .local/boost-source")
-                command += ["-DBOOST_CHARCONV_SOURCE=1", "-DBOOST_CHARCONV_NO_LIB=1", *map(str, charconv)]
+                    parser.error(
+                        "Document tests require Boost.Charconv sources in .local/boost-source"
+                    )
+                command += [
+                    "-DBOOST_CHARCONV_SOURCE=1", "-DBOOST_CHARCONV_NO_LIB=1", *map(str, charconv)
+                ]
             if args.no_exceptions:
                 command.append(str(args.webcpp / "tools/throw_exception.cpp"))
             command += ["-o", str(executable)]

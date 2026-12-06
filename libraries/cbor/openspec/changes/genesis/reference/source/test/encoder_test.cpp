@@ -17,6 +17,11 @@ namespace cbor = webcpp::cbor;
 namespace {
 
 void the_first_output_failure_is_sticky_until_explicit_reset() {
+    // Scenario: the first output failure is sticky until explicit reset.
+    // Given a span sink too small for a later write.
+    // When continue after output failure and reset with new storage.
+    // Then the first failure is retained and only reset starts a new operation.
+
     // Scenario A12: every operation after the first failure leaves output unchanged.
     std::array<std::uint8_t, 1> small{0xaa};
     cbor::bytes_encoder encoder{cbor::span_sink(small)};
@@ -49,6 +54,11 @@ void the_first_output_failure_is_sticky_until_explicit_reset() {
 }
 
 void containers_tags_and_completion_require_balanced_state() {
+    // Scenario: containers tags and completion require balanced state.
+    // Given nested containers, pending tags and wrong close operations.
+    // When write roots and request completion.
+    // Then only a balanced single root finishes successfully.
+
     std::array<std::uint8_t, 16> output{};
     cbor::bytes_encoder encoder{cbor::span_sink(output)};
     BOOST_TEST(encoder.begin_array(2).has_value());
@@ -86,6 +96,11 @@ void containers_tags_and_completion_require_balanced_state() {
 }
 
 void streaming_strings_validate_transport_and_encoded_chunk_boundaries() {
+    // Scenario: streaming strings validate transport and encoded chunk boundaries.
+    // Given text and byte strings written in fragments.
+    // When split transport payload and encoded chunks.
+    // Then UTF-8 state crosses transport writes but never an encoded chunk boundary.
+
     std::array<std::uint8_t, 16> output{};
     cbor::bytes_encoder encoder{cbor::span_sink(output)};
     BOOST_TEST(encoder.begin_text(2).has_value());
@@ -128,6 +143,11 @@ void streaming_strings_validate_transport_and_encoded_chunk_boundaries() {
 }
 
 void raw_half_bits_and_integer_boundaries_are_preserved() {
+    // Scenario: raw half bits and integer boundaries are preserved.
+    // Given all binary16 payloads and integer boundary values.
+    // When encode with the general profile.
+    // Then literal bit patterns and full wire arguments are preserved.
+
     std::array<std::uint8_t, 9> output{};
     cbor::bytes_encoder encoder{cbor::span_sink(output)};
     for (std::uint32_t bits = 0; bits < 65536; ++bits) {
@@ -155,6 +175,11 @@ void raw_half_bits_and_integer_boundaries_are_preserved() {
 }
 
 void counting_and_sink_errors_do_not_silently_truncate() {
+    // Scenario: counting and sink errors do not silently truncate.
+    // Given a counting sink and explicit sink failures.
+    // When measure and write output under bounds.
+    // Then counts are exact and failures are returned without silent truncation.
+
     cbor::basic_encoder<cbor::counting_sink> encoder(cbor::counting_sink{});
     BOOST_TEST(encoder.begin_array(2).has_value());
     BOOST_TEST(encoder.text("ab").has_value());

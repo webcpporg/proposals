@@ -19,7 +19,13 @@ namespace views = cbor::views;
 namespace {
 
 void lazy_headers_do_not_claim_complete_validation() {
-    // Scenario A01: a root header succeeds before a truncated third element is visited.
+    // Scenario: lazy headers do not claim complete validation.
+    // Given a readable outer header with malformed unread descendants.
+    // When create a lazy root and then validate completely.
+    // Then initial success does not hide the deferred failure.
+
+    // Scenario A01: a root header succeeds before a truncated third element is
+    // visited.
     constexpr std::array<std::uint8_t, 4> bytes{0x83, 1, 2, 0x18};
     const auto document = views::read(bytes);
     if (!BOOST_TEST(document.has_value())) {
@@ -34,7 +40,8 @@ void lazy_headers_do_not_claim_complete_validation() {
         BOOST_TEST_EQ(checked.error().path_size, 1U);
         BOOST_TEST_EQ(checked.error().path[0].index, 2U);
     }
-    // Scenario A02: a nested incomplete header has the original physical location.
+    // Scenario A02: a nested incomplete header has the original physical
+    // location.
     constexpr std::array<std::uint8_t, 3> nested{0x82, 0x81, 0x18};
     const auto root = views::read(nested);
     if (!BOOST_TEST(root.has_value())) {
@@ -49,6 +56,11 @@ void lazy_headers_do_not_claim_complete_validation() {
 }
 
 void single_root_framing_and_checked_extents() {
+    // Scenario: single root framing and checked extents.
+    // Given a complete root followed by additional bytes.
+    // When request single-root and prefix extents.
+    // Then framing and consumed extents follow the selected operation.
+
     // Scenario A04: recognizing one root does not consume trailing data.
     constexpr std::array<std::uint8_t, 2> bytes{1, 2};
     const auto document = views::read(bytes);
@@ -78,9 +90,23 @@ void single_root_framing_and_checked_extents() {
 }
 
 void types_and_full_width_numbers_are_exact() {
+    // Scenario: types and full width numbers are exact.
+    // Given all supported scalar kinds and full-width integers.
+    // When request matching and incompatible scalar accessors.
+    // Then exact values survive and incompatible conversions fail.
+
     // Scenario A13: integer access never narrows the -2^64 representation.
-    constexpr std::array<std::uint8_t, 9> bytes{0x3b, 0xff, 0xff, 0xff, 0xff,
-                                                0xff, 0xff, 0xff, 0xff};
+    constexpr auto bytes = std::to_array<std::uint8_t>({
+        0x3b,
+        0xff,
+        0xff,
+        0xff,
+        0xff,
+        0xff,
+        0xff,
+        0xff,
+        0xff,
+    });
     const auto document = views::read(bytes);
     if (!BOOST_TEST(document.has_value())) {
         return;
@@ -105,7 +131,7 @@ void types_and_full_width_numbers_are_exact() {
     }
     std::array<std::uint64_t, 2> observed{};
     std::size_t count = 0;
-    for (auto tag : tags->root().tags()) {
+    for (auto const tag : tags->root().tags()) {
         if (count < observed.size()) {
             observed[count] = tag;
         }
@@ -117,7 +143,13 @@ void types_and_full_width_numbers_are_exact() {
 }
 
 void inherited_limits_and_truncated_paths() {
-    // Scenario A10: limits are enforced without recursion or proportional allocation.
+    // Scenario: inherited limits and truncated paths.
+    // Given nested items and constrained depth/path capacity.
+    // When traverse with inherited limits.
+    // Then resource errors retain bounded paths and explicit truncation.
+
+    // Scenario A10: limits are enforced without recursion or proportional
+    // allocation.
     constexpr std::array<std::uint8_t, 1> scalar{0x00};
     BOOST_TEST(views::read(scalar, {.max_depth = 0}).has_value());
     constexpr std::array<std::uint8_t, 1> empty_array{0x80};
@@ -150,6 +182,11 @@ void inherited_limits_and_truncated_paths() {
 }
 
 void structural_extent_is_separate_from_text_validity() {
+    // Scenario: structural extent is separate from text validity.
+    // Given a structurally delimited string containing invalid UTF-8.
+    // When measure extent and request complete validation.
+    // Then structural success does not claim valid text.
+
     // Scenario: encoded bytes remain accessible when text validity fails.
     constexpr std::array<std::uint8_t, 3> text{0x62, 0xc0, 0x80};
     const auto document = views::read(text);

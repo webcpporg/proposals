@@ -21,7 +21,8 @@ namespace webcpp::cbor::views {
  @return Success or the first owned diagnostic.
 */
 template <class Traits = default_traits>
-[[nodiscard]] inline basic_result<void, Traits> validate(bytes_view input, read_options reads = {},
+[[nodiscard]] inline basic_result<void, Traits> validate(bytes_view input,
+                                                         read_options reads = read_options(),
                                                          validation_options validation = {}) {
     const auto checked = read_item<Traits>(input, reads, validation);
     if (!checked) {

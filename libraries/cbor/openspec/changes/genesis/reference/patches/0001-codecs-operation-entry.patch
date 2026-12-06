@@ -1,20 +1,3 @@
-From 61a89e925963caca43cde2cd448eed6bdf305497 Mon Sep 17 00:00:00 2001
-From: R <github.overboard312@passmail.net>
-Date: Sun, 6 Dec 2026 18:45:59 -0300
-Subject: [PATCH] codecs: observe public conversions and preserve size-query
- diagnostics
-
----
- doc/writing_a_format.adoc                     |   6 +
- .../webcpp/codecs/detail/core/contract.hpp    |  33 +++++
- .../webcpp/codecs/detail/core/operations.hpp  |  10 ++
- include/webcpp/codecs/detail/core/over.hpp    |  81 +++++++++++-
- include/webcpp/codecs/detail/core/sizes.hpp   |   2 +
- test/Jamfile                                  |   3 +
- test/operation_entry_test.cpp                 | 121 ++++++++++++++++++
- 7 files changed, 250 insertions(+), 6 deletions(-)
- create mode 100644 test/operation_entry_test.cpp
-
 diff --git a/doc/writing_a_format.adoc b/doc/writing_a_format.adoc
 index f683ae7..167919e 100644
 --- a/doc/writing_a_format.adoc
@@ -81,7 +64,7 @@ index 0d8ab22..537a29f 100644
   A list of formats, by type: what a @ref value_formats declaration states, and what a refusal of a
   format the type does not have prints, in its failed requirement's template arguments.
 diff --git a/include/webcpp/codecs/detail/core/operations.hpp b/include/webcpp/codecs/detail/core/operations.hpp
-index 25a875f..6aaf15f 100644
+index 25a875f..f256280 100644
 --- a/include/webcpp/codecs/detail/core/operations.hpp
 +++ b/include/webcpp/codecs/detail/core/operations.hpp
 @@ -736,6 +736,7 @@ template <format F, class Input>
@@ -116,25 +99,27 @@ index 25a875f..6aaf15f 100644
      if constexpr (detail::has_codec<F>) {
          return detail::decode_as<detail::default_decode_result<F, Text>, false>(format_value,
                                                                                  text_value);
-@@ -929,6 +933,8 @@ template <format F, class Input, class Token>
+@@ -929,6 +933,9 @@ template <format F, class Input, class Token>
               !detail::declaration_refuses<direction::encode, Input, F>)
  [[nodiscard]] auto encode(F const& format_value, Input const& input_value, Token&& token) noexcept(
      detail::encode_token_is_noexcept<F, Input, Token>()) {
-+    if constexpr (!std::same_as<std::remove_cvref_t<Token>, tokens::automatic>)
++    if constexpr (!std::same_as<std::remove_cvref_t<Token>, tokens::automatic>) {
 +        detail::enter_operation(format_value);
++    }
      using tag_type = std::remove_cvref_t<Token>;
      if constexpr (std::same_as<tag_type, tokens::automatic>) {
          return encode(format_value, input_value);
-@@ -1017,6 +1023,8 @@ template <format F, detail::text_input Text, class Token>
+@@ -1017,6 +1024,9 @@ template <format F, detail::text_input Text, class Token>
      requires detail::token_argument<Token>
  [[nodiscard]] auto decode(F const& format_value, Text const& text_value, Token&& token) noexcept(
      detail::decode_token_is_noexcept<F, Text, Token>()) {
-+    if constexpr (!std::same_as<std::remove_cvref_t<Token>, tokens::automatic>)
++    if constexpr (!std::same_as<std::remove_cvref_t<Token>, tokens::automatic>) {
 +        detail::enter_operation(format_value);
++    }
      using tag_type = std::remove_cvref_t<Token>;
      if constexpr (!detail::has_codec<F>) {
          detail::refuse<detail::decoded_bytes, F>();
-@@ -1083,6 +1091,7 @@ template <format F, detail::text_input Text, class Token>
+@@ -1083,6 +1093,7 @@ template <format F, detail::text_input Text, class Token>
  template <class Value, class F, class Input>
  [[nodiscard]] result<Value> decode(F const& format_value, Input const& input_value) noexcept(
      detail::typed_decode_is_noexcept<Value, F, Input>()) {
@@ -142,7 +127,7 @@ index 25a875f..6aaf15f 100644
      constexpr bool secret = detail::secret_operation_v<F, Value, void>;
      if constexpr (detail::value_decodable<Value, F> &&
                    !detail::declaration_refuses<direction::decode, Value, F>) {
-@@ -1159,6 +1168,7 @@ template <class Value, class F, class Input>
+@@ -1159,6 +1170,7 @@ template <class Value, class F, class Input>
  template <class Value, class F, class Input, class Allocator>
  [[nodiscard]] result<Value> decode(F const& format_value, Input const& input_value,
                                     Allocator const& allocator_value) {
@@ -151,7 +136,7 @@ index 25a875f..6aaf15f 100644
          detail::refuse<detail::decoded_bytes, F>();
          return make_error_code(error::invalid_length);
 diff --git a/include/webcpp/codecs/detail/core/over.hpp b/include/webcpp/codecs/detail/core/over.hpp
-index d31b4b0..99da41f 100644
+index d31b4b0..f535886 100644
 --- a/include/webcpp/codecs/detail/core/over.hpp
 +++ b/include/webcpp/codecs/detail/core/over.hpp
 @@ -248,6 +248,22 @@ over(Outer, Inner) -> over<Outer, Inner>;
@@ -278,7 +263,7 @@ index d31b4b0..99da41f 100644
 +
 +    /** Preserves secret arithmetic and intermediate wiping during a size-only write. */
 +    [[nodiscard]] static result<std::size_t> encode_for_size(
-+        secret_tag, over<Outer, Inner, Allocator> const& chain, Value const& held_value,
++        secret_tag /*unused*/, over<Outer, Inner, Allocator> const& chain, Value const& held_value,
 +        std::span<char> output_characters) noexcept(over_value_encode_is_noexcept<true, Outer,
 +                                                                                  Inner, Value>()) {
 +        return over_value_encode<true, true>(chain, held_value, output_characters);
@@ -319,10 +304,10 @@ index a1782ab..7dd24b6 100644
 +codecs-run operation_entry : operation_entry_test.cpp ;
 diff --git a/test/operation_entry_test.cpp b/test/operation_entry_test.cpp
 new file mode 100644
-index 0000000..c185aa6
+index 0000000..3c6aca6
 --- /dev/null
 +++ b/test/operation_entry_test.cpp
-@@ -0,0 +1,121 @@
+@@ -0,0 +1,135 @@
 +// Copyright (c) 2026 WebCpp.org
 +//
 +// Distributed under the Boost Software License, Version 1.0. (See
@@ -338,6 +323,7 @@ index 0000000..c185aa6
 +
 +namespace codecs = webcpp::codecs;
 +
++namespace {
 +struct observed_format : codecs::formats::hex_t {
 +    unsigned* entries;
 +    bool invalid{};
@@ -350,6 +336,8 @@ index 0000000..c185aa6
 +    unsigned* published;
 +    bool invalid;
 +};
++
++}  // namespace
 +
 +namespace webcpp::codecs {
 +template <>
@@ -368,33 +356,41 @@ index 0000000..c185aa6
 +struct value_codec<observed_format, observed_value> {
 +    static constexpr output_kind output = output_kind::bytes;
 +
-+    static std::size_t encoded_size(observed_format const&, observed_value const& value) noexcept {
++    static std::size_t encoded_size(observed_format const& /*unused*/,
++                                    observed_value const& value) noexcept {
 +        return value.invalid ? 0 : 1;
 +    }
 +
-+    static result<std::size_t> encode(observed_format const&, observed_value const& value,
++    static result<std::size_t> encode(observed_format const& /*unused*/,
++                                      observed_value const& value,
 +                                      std::span<std::uint8_t> output) noexcept {
 +        ++*value.published;
-+        if (value.invalid)
++        if (value.invalid) {
 +            return error::invalid_length;
-+        if (output.empty())
++        }
++        if (output.empty()) {
 +            return error::output_too_small;
++        }
 +        output[0] = 0xab;
 +        return 1;
 +    }
 +
-+    static result<std::size_t> encode_for_size(observed_format const&, observed_value const& value,
++    static result<std::size_t> encode_for_size(observed_format const& /*unused*/,
++                                               observed_value const& value,
 +                                               std::span<std::uint8_t> output) noexcept {
-+        if (value.invalid)
++        if (value.invalid) {
 +            return error::invalid_length;
-+        if (output.empty())
++        }
++        if (output.empty()) {
 +            return error::output_too_small;
++        }
 +        output[0] = 0xab;
 +        return 1;
 +    }
 +};
 +}  // namespace webcpp::codecs
 +
++namespace {
 +// Given an observer, every public byte conversion enters once before any rejection.
 +void public_forms() {
 +    unsigned entries = 0;
@@ -427,9 +423,10 @@ index 0000000..c185aa6
 +
 +// Given exact sizing through nested compositions, intermediate writes cannot publish diagnostics.
 +void quiet_composition() {
-+    unsigned entries = 0, published = 0;
-+    auto chain = codecs::over{codecs::formats::base64, observed_format(entries)};
-+    auto nested = codecs::over{codecs::formats::base64, chain};
++    unsigned entries = 0;
++    unsigned published = 0;
++    auto const chain = codecs::over{codecs::formats::base64, observed_format(entries)};
++    auto const nested = codecs::over{codecs::formats::base64, chain};
 +    BOOST_TEST_EQ(codecs::encoded_size(chain, observed_value{&published, true}), 0U);
 +    BOOST_TEST_EQ(codecs::encoded_size(nested, observed_value{&published, true}), 0U);
 +    BOOST_TEST_EQ(entries, 0U);
@@ -439,11 +436,10 @@ index 0000000..c185aa6
 +    BOOST_TEST_EQ(published, 1U);
 +}
 +
++}  // namespace
++
 +int main() {
 +    public_forms();
 +    quiet_composition();
 +    return boost::report_errors();
 +}
--- 
-2.55.0
-

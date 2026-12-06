@@ -32,7 +32,7 @@ enum class error_stage {
     /** Unsupported or inexact destination conversion. */ conversion,
     /** An explicitly selected semantic or profile check. */ validation,
     /** An exceeded input or storage limit. */ resource,
-    /** Output sink or encoder-state failure. */ output
+    /** Output sink or encoder-state failure. */ output,
 };
 
 /** The meaning of one positional path component. */
@@ -41,7 +41,7 @@ enum class path_kind {
     /** A map entry's key. */ map_key,
     /** A map entry's value. */ map_value,
     /** An encoded string chunk. */ string_chunk,
-    /** A root inside an embedded CBOR payload. */ embedded_item
+    /** A root inside an embedded CBOR payload. */ embedded_item,
 };
 
 /** A location component independent of input lifetime. */
@@ -104,7 +104,8 @@ using result = basic_result<T>;
  @tparam Traits The diagnostic storage policy.
  @param error The failed result's owned diagnostic.
  @param location The source location reported by Boost.System.
- @throws boost::system::system_error When exception access is enabled.
+ @par Exceptions
+ Throws boost::system::system_error when exceptions are enabled; otherwise terminates.
 */
 template <class Traits>
 [[noreturn]] inline void throw_exception_from_error(basic_diagnostic<Traits> const& error,
@@ -147,8 +148,7 @@ public:
     /** Appends an already bounded spelling. */
     void append(std::string_view text) noexcept {
         if (!output_.empty()) {
-            std::copy(text.begin(), text.end(),
-                      output_.begin() + static_cast<std::ptrdiff_t>(size_));
+            std::ranges::copy(text, output_.begin() + static_cast<std::ptrdiff_t>(size_));
         }
         size_ += text.size();
     }
@@ -161,7 +161,7 @@ public:
     }
 
     /** Returns the counted or emitted size. */
-    std::size_t size() const noexcept { return size_; }
+    [[nodiscard]] std::size_t size() const noexcept { return size_; }
 };
 
 /** Writes common location fields without formatting an allocating external error message. */
@@ -187,7 +187,8 @@ inline void write_diagnostic(diagnostic_writer& writer, basic_diagnostic<Traits>
         writer.number(*error.item_offset);
     }
     writer.append(" path=$");
-    const auto count = std::min(error.path_size, error.path.size());
+    // NOLINTNEXTLINE(readability-redundant-parentheses)
+    const auto count = (std::min)(error.path_size, error.path.size());
     for (std::size_t i = 0; i < count; ++i) {
         switch (error.path[i].kind) {
             case path_kind::array_element: break;

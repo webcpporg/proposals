@@ -9,6 +9,7 @@
 
 #include <webcpp/cbor/config.hpp>
 
+#include <cassert>
 #include <webcpp/cbor/views/item.hpp>
 
 namespace webcpp::cbor::detail {
@@ -61,7 +62,8 @@ struct basic_entry_view {
         : key(entry_key), value(entry_value) {}
 };
 
-/** Independent error-aware traversal without standard iterator complexity claims.
+/** Independent error-aware traversal without standard iterator complexity
+ claims.
  @tparam Traits Fixed storage and diagnostic capacities.
  @tparam Map Whether traversal yields complete map entries.
  @tparam Sequence Whether traversal walks consecutive top-level roots.
@@ -89,7 +91,7 @@ private:
     std::optional<result_type> cached_{};
 
     /** Builds one child's owned ancestor prefix. */
-    basic_diagnostic<Traits> ancestry(path_kind relation) const {
+    [[nodiscard]] basic_diagnostic<Traits> ancestry(path_kind relation) const {
         auto prefix = parent_.ancestry;
         if constexpr (!Sequence) {
             prefix.append({relation, index_});
@@ -128,7 +130,7 @@ private:
     }
 
     /** Checks only the boundary at which a complete element or pair may end. */
-    bool at_end() const noexcept {
+    [[nodiscard]] bool at_end() const noexcept {
         if constexpr (Sequence) {
             return position_ == parent_.input.size();
         }
@@ -171,7 +173,8 @@ public:
     /** Constructs an end/singular descriptor. */
     basic_traversal_iterator() = default;
 
-    /** Begins one independent traversal from a recognized parent or sequence descriptor.
+    /** Begins one independent traversal from a recognized parent or sequence
+     descriptor.
      @param parent Immutable descriptor owned by this iterator.
     */
     explicit basic_traversal_iterator(detail::view_descriptor<Traits> parent)
@@ -192,7 +195,10 @@ public:
      @pre This iterator is not at end.
      @return An independent value or owned diagnostic.
     */
-    [[nodiscard]] result_type operator*() const { return *cached_; }
+    [[nodiscard]] result_type operator*() const {
+        assert(cached_.has_value());
+        return *cached_;
+    }
 
     /** Skips the current subtree or consumes the current error element.
      @pre This iterator is not at end.
@@ -275,22 +281,24 @@ public:
     /** Returns an independent range descriptor.
      @return A lazy range of result-bearing items.
     */
-    basic_array_view items() const { return basic_array_view(state_); }
+    [[nodiscard]] basic_array_view items() const { return basic_array_view(state_); }
 
     /** Prepares the first child or its diagnostic.
      @return An independent lazy iterator.
     */
-    basic_item_iterator<Traits> begin() const { return basic_item_iterator<Traits>(state_); }
+    [[nodiscard]] basic_item_iterator<Traits> begin() const {
+        return basic_item_iterator<Traits>(state_);
+    }
 
     /** Constructs a sentinel without reading input.
      @return The end marker.
     */
-    item_sentinel end() const noexcept { return {}; }
+    [[nodiscard]] item_sentinel end() const noexcept { return {}; }
 
     /** Returns the untrusted declared count without scanning.
      @return The header count, or nullopt for indefinite form.
     */
-    std::optional<std::uint64_t> declared_size() const noexcept {
+    [[nodiscard]] std::optional<std::uint64_t> declared_size() const noexcept {
         return state_.value.declared_size();
     }
 
@@ -358,22 +366,24 @@ public:
     /** Returns an independent map-entry range.
      @return A range of result-bearing complete entries.
     */
-    basic_map_view entries() const { return basic_map_view(state_); }
+    [[nodiscard]] basic_map_view entries() const { return basic_map_view(state_); }
 
     /** Prepares both headers of the first entry or a diagnostic.
      @return An independent lazy iterator.
     */
-    basic_entry_iterator<Traits> begin() const { return basic_entry_iterator<Traits>(state_); }
+    [[nodiscard]] basic_entry_iterator<Traits> begin() const {
+        return basic_entry_iterator<Traits>(state_);
+    }
 
     /** Constructs a sentinel without reading input.
      @return The end marker.
     */
-    entry_sentinel end() const noexcept { return {}; }
+    [[nodiscard]] entry_sentinel end() const noexcept { return {}; }
 
     /** Returns the untrusted pair count without scanning.
      @return The declared pair count, or nullopt for indefinite form.
     */
-    std::optional<std::uint64_t> declared_size() const noexcept {
+    [[nodiscard]] std::optional<std::uint64_t> declared_size() const noexcept {
         return state_.value.declared_size();
     }
 

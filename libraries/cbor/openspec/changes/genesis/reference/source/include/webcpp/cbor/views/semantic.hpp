@@ -27,10 +27,11 @@ basic_diagnostic<Traits> semantic_error(views::basic_item_view<Traits> const& it
 /** Requires one explicit semantic tag without silently discarding surrounding tags. */
 template <class Traits>
 bool sole_tag(views::basic_item_view<Traits> const& item, std::uint64_t number) noexcept {
-    auto tags = item.tags();
+    auto const tags = item.tags();
     auto first = tags.begin();
-    if (first == tags.end() || *first != number)
+    if (first == tags.end() || *first != number) {
         return false;
+    }
     return ++first == tags.end();
 }
 }  // namespace webcpp::cbor::detail
@@ -56,12 +57,12 @@ public:
     /** Reports whether tag 3 applies the mathematical value -1-magnitude.
      @return True for the negative bignum tag.
     */
-    bool negative() const noexcept { return negative_; }
+    [[nodiscard]] bool negative() const noexcept { return negative_; }
 
     /** Returns the borrowed unsigned big-endian magnitude.
      @return A definite or fragmented byte-string view.
     */
-    basic_byte_string_view<Traits> magnitude() const noexcept { return magnitude_; }
+    [[nodiscard]] basic_byte_string_view<Traits> magnitude() const noexcept { return magnitude_; }
 
     /** Converts the magnitude to the full native CBOR sign/argument range.
      @return Exact sign/argument, or number_out_of_range without truncation.
@@ -69,15 +70,18 @@ public:
     [[nodiscard]] basic_result<integer, Traits> as_integer() const {
         std::uint64_t value = 0;
         for (auto const& chunk : magnitude_.chunks()) {
-            if (!chunk)
+            if (!chunk) {
                 return chunk.error();
-            for (auto byte : *chunk) {
-                if (value > (std::numeric_limits<std::uint64_t>::max() >> 8U))
+            }
+            for (auto const byte : *chunk) {
+                // NOLINTNEXTLINE(readability-redundant-parentheses)
+                if (value > ((std::numeric_limits<std::uint64_t>::max)() >> 8U)) {
                     return detail::semantic_error(item_, errc::number_out_of_range);
+                }
                 value = (value << 8U) | byte;
             }
         }
-        return integer{negative_, value};
+        return integer{.negative = negative_, .argument = value};
     }
 
     /** Converts a nonnegative bignum exactly.
@@ -85,10 +89,12 @@ public:
     */
     [[nodiscard]] basic_result<std::uint64_t, Traits> as_uint64() const {
         const auto value = as_integer();
-        if (!value)
+        if (!value) {
             return value.error();
-        if (value->negative)
+        }
+        if (value->negative) {
             return detail::semantic_error(item_, errc::number_out_of_range);
+        }
         return value->argument;
     }
 
@@ -97,10 +103,14 @@ public:
     */
     [[nodiscard]] basic_result<std::int64_t, Traits> as_int64() const {
         const auto value = as_integer();
-        if (!value)
+        if (!value) {
             return value.error();
-        if (value->argument > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()))
+        }
+        if (value->argument >
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
+            static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)())) {
             return detail::semantic_error(item_, errc::number_out_of_range);
+        }
         const auto argument = static_cast<std::int64_t>(value->argument);
         return value->negative ? -1 - argument : argument;
     }
@@ -126,17 +136,17 @@ public:
     /** Returns the native CBOR integer exponent.
      @return Its exact view, retaining full signed/unsigned wire range.
     */
-    basic_item_view<Traits> exponent() const noexcept { return exponent_; }
+    [[nodiscard]] basic_item_view<Traits> exponent() const noexcept { return exponent_; }
 
     /** Returns the native integer or tagged bignum mantissa.
      @return Its exact view without binary floating conversion.
     */
-    basic_item_view<Traits> mantissa() const noexcept { return mantissa_; }
+    [[nodiscard]] basic_item_view<Traits> mantissa() const noexcept { return mantissa_; }
 
     /** Returns the scaling radix.
      @return Ten for a decimal fraction or two for a bigfloat.
     */
-    unsigned radix() const noexcept { return radix_; }
+    [[nodiscard]] unsigned radix() const noexcept { return radix_; }
 };
 
 /** Default-capacity exact bignum descriptor. */
@@ -167,21 +177,27 @@ struct semantic_access {
 template <class Traits>
 basic_result<views::basic_fraction_view<Traits>, Traits> fraction_components(
     views::basic_item_view<Traits> item, std::uint64_t tag, unsigned radix) {
-    if (!sole_tag(item, tag))
+    if (!sole_tag(item, tag)) {
         return semantic_error(item, errc::invalid_tag_content);
+    }
     validation_options validation;
     validation.known_tags = true;
     const auto valid = item.validate(validation);
-    if (!valid)
+    if (!valid) {
         return valid.error();
+    }
     const auto array = item.as_array();
-    if (!array)
+    if (!array) {
         return array.error();
-    const auto exponent = array->at(0), mantissa = array->at(1);
-    if (!exponent)
+    }
+    const auto exponent = array->at(0);
+    const auto mantissa = array->at(1);
+    if (!exponent) {
         return exponent.error();
-    if (!mantissa)
+    }
+    if (!mantissa) {
         return mantissa.error();
+    }
     return semantic_access::fraction(*exponent, *mantissa, radix);
 }
 }  // namespace webcpp::cbor::detail
@@ -196,14 +212,17 @@ template <class Traits>
 [[nodiscard]] basic_result<basic_bignum_view<Traits>, Traits> as_bignum(
     basic_item_view<Traits> item) {
     const bool negative = detail::sole_tag(item, 3);
-    if (!negative && !detail::sole_tag(item, 2))
+    if (!negative && !detail::sole_tag(item, 2)) {
         return detail::semantic_error(item, errc::invalid_tag_content);
+    }
     const auto valid = item.validate();
-    if (!valid)
+    if (!valid) {
         return valid.error();
+    }
     const auto magnitude = item.as_bytes();
-    if (!magnitude)
+    if (!magnitude) {
         return magnitude.error();
+    }
     return detail::semantic_access::bignum(item, *magnitude, negative);
 }
 

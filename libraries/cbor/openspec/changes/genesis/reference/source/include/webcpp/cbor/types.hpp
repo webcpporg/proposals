@@ -32,7 +32,7 @@ enum class kind {
     /** The null value. */ null,
     /** The undefined value. */ undefined,
     /** IEEE binary floating point. */ floating_point,
-    /** An otherwise unassigned legal simple value. */ simple
+    /** An otherwise unassigned legal simple value. */ simple,
 };
 
 /** An exact CBOR integer, including negative two to the sixty-fourth power. */
@@ -47,7 +47,7 @@ struct integer {
 enum class float_width {
     /** Sixteen encoded bits. */ binary16,
     /** Thirty-two encoded bits. */ binary32,
-    /** Sixty-four encoded bits. */ binary64
+    /** Sixty-four encoded bits. */ binary64,
 };
 
 /** Raw floating-point representation without loading a signaling NaN. */

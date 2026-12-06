@@ -18,31 +18,93 @@
 #include "corpus_data.hpp"
 #include "test_trace.hpp"
 
+namespace {
 namespace cbor = webcpp::cbor;
 
-// Independent EDN expectations agree with eager validation, pull events and every input split.
+/** A complete fixture's proper prefixes must all remain incomplete. */
+void prefixes(cbor::bytes_view bytes) {
+    for (std::size_t prefix = 0; prefix < bytes.size(); ++prefix) {
+        BOOST_TEST(!cbor::views::validate(bytes.first(prefix)));
+    }
+}
+
+/** One input partition produces the same literal semantic trace. */
+void transport_split(cbor::bytes_view bytes, std::size_t split, std::string_view expected) {
+    corpus::trace pushed;
+    const auto handler = cbor::adapters::event_handler(std::ref(pushed));
+    cbor::basic_parser parser(handler);
+    const auto first = parser.write_some(bytes.first(split));
+    if (!BOOST_TEST(first.has_value())) {
+        return;
+    }
+    if (split != bytes.size()) {
+        const auto second = parser.write_some(bytes.subspan(split));
+        if (!BOOST_TEST(second.has_value())) {
+            return;
+        }
+    }
+    BOOST_TEST(parser.finish().has_value());
+    BOOST_TEST_EQ(pushed.value, expected);
+}
+
+/** Pull events and incremental events both match an independently authored fixture. */
+void accepted_fixture(corpus::fixture const& fixture, cbor::bytes_view bytes) {
+    corpus::trace pull;
+    cbor::bytes_cursor cursor(bytes);
+    for (;;) {
+        const auto event = cursor.next();
+        BOOST_TEST(event.has_value());
+        if (!event || !*event) {
+            break;
+        }
+        pull(**event);
+    }
+    BOOST_TEST_EQ(pull.value, fixture.trace);
+    if (pull.value != fixture.trace) {
+        std::cerr << "Trace mismatch: " << fixture.id << "\n";
+    }
+    prefixes(bytes);
+    for (std::size_t split = 0; split <= bytes.size(); ++split) {
+        transport_split(bytes, split, fixture.trace);
+    }
+}
+
+/** Rejections preserve the independently classified native error and physical offset. */
+void rejected_fixture(corpus::fixture const& fixture, cbor::result<void> const& validated) {
+    if (validated) {
+        std::cerr << "Unexpected acceptance: " << fixture.id << "\n";
+        return;
+    }
+    if (fixture.error == 0) {
+        return;
+    }
+    if (validated.error().code.value() != fixture.error ||
+        validated.error().offset != fixture.offset) {
+        std::cerr << "Diagnostic mismatch: " << fixture.id << " actual "
+                  << validated.error().code.value() << ":" << validated.error().offset.value_or(0)
+                  << " expected " << fixture.error << ":" << fixture.offset.value_or(0) << "\n";
+    }
+    BOOST_TEST_EQ(validated.error().code.value(), fixture.error);
+    BOOST_TEST(validated.error().offset == fixture.offset);
+}
+
+// Independent EDN expectations agree with validation, pull events and every input split.
 void imported_cases() {
-    std::size_t accepted = 0, rejected = 0;
+    // Scenario: imported cases.
+    // Given pinned fixtures with independent semantic/error expectations.
+    // When validating each case, every proper prefix and every transport split.
+    // Then wire results, offsets and traces match the independent expectations.
+    std::size_t accepted = 0;
+    std::size_t rejected = 0;
     for (auto const& fixture : corpus::cases) {
         const auto bytes = corpus::unhex(fixture.hex);
         cbor::validation_options options;
         options.known_tags = fixture.semantic;
-        auto validated = cbor::views::validate(bytes, {}, options);
+        const auto validated = cbor::views::validate(bytes, cbor::read_options(), options);
         BOOST_TEST_EQ(validated.has_value(), fixture.accepted);
         if (!fixture.accepted) {
             ++rejected;
-            if (validated)
-                std::cerr << "Unexpected acceptance: " << fixture.id << "\n";
-            if (!validated && fixture.error != 0) {
-                if (validated.error().code.value() != fixture.error ||
-                    validated.error().offset != fixture.offset)
-                    std::cerr << "Diagnostic mismatch: " << fixture.id << " actual "
-                              << validated.error().code.value() << ":"
-                              << validated.error().offset.value_or(0) << " expected "
-                              << fixture.error << ":" << fixture.offset.value_or(0) << "\n";
-                BOOST_TEST_EQ(validated.error().code.value(), fixture.error);
-                BOOST_TEST(validated.error().offset == fixture.offset);
-            }
+            rejected_fixture(fixture, validated);
             continue;
         }
         ++accepted;
@@ -50,44 +112,13 @@ void imported_cases() {
             std::cerr << "Unexpected rejection: " << fixture.id << "\n";
             continue;
         }
-        corpus::trace pull;
-        cbor::bytes_cursor cursor(bytes);
-        for (;;) {
-            auto event = cursor.next();
-            BOOST_TEST(event.has_value());
-            if (!event || !*event)
-                break;
-            pull(**event);
-        }
-        BOOST_TEST_EQ(pull.value, fixture.trace);
-        if (pull.value != fixture.trace)
-            std::cerr << "Trace mismatch: " << fixture.id << "\n";
-
-        // Every proper prefix of a complete single item is incomplete.
-        for (std::size_t prefix = 0; prefix < bytes.size(); ++prefix)
-            BOOST_TEST(!cbor::views::validate(cbor::bytes_view(bytes).first(prefix)));
-
-        for (std::size_t split = 0; split <= bytes.size(); ++split) {
-            corpus::trace pushed;
-            auto handler = cbor::adapters::event_handler(std::ref(pushed));
-            cbor::basic_parser parser(handler);
-            auto first = parser.write_some(cbor::bytes_view(bytes).first(split));
-            BOOST_TEST(first.has_value());
-            if (!first)
-                continue;
-            if (split != bytes.size()) {
-                auto second = parser.write_some(cbor::bytes_view(bytes).subspan(split));
-                BOOST_TEST(second.has_value());
-                if (!second)
-                    continue;
-            }
-            BOOST_TEST(parser.finish().has_value());
-            BOOST_TEST_EQ(pushed.value, fixture.trace);
-        }
+        accepted_fixture(fixture, bytes);
     }
     BOOST_TEST(accepted >= 80U);
     BOOST_TEST(rejected >= 120U);
 }
+
+}  // namespace
 
 int main() {
     imported_cases();

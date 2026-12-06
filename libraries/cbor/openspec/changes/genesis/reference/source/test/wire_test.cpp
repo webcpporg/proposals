@@ -25,6 +25,11 @@ cbor::result<detail::header> read(cbor::bytes_view bytes, cbor::read_options opt
 }
 
 void exact_integer_headers_and_truncation() {
+    // Scenario: exact integer headers and truncation.
+    // Given literal width-boundary integer headers and their prefixes.
+    // When decode their wire headers.
+    // Then arguments remain exact and missing bytes report truncation.
+
     // Scenario: encoded integer widths preserve their full unsigned argument.
     struct fixture {
         std::array<std::uint8_t, 9> bytes;
@@ -33,15 +38,20 @@ void exact_integer_headers_and_truncation() {
     };
 
     constexpr std::array cases{
-        fixture{{0x17}, 1, 23},
-        fixture{{0x18, 0x18}, 2, 24},
-        fixture{{0x18, 0xff}, 2, 255},
-        fixture{{0x19, 0x01, 0x00}, 3, 256},
-        fixture{{0x19, 0xff, 0xff}, 3, 65535},
-        fixture{{0x1a, 0, 1, 0, 0}, 5, 65536},
-        fixture{{0x1a, 0xff, 0xff, 0xff, 0xff}, 5, 0xffffffffULL},
-        fixture{{0x1b, 0, 0, 0, 1, 0, 0, 0, 0}, 9, 0x100000000ULL},
-        fixture{{0x1b, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff}, 9, UINT64_MAX}};
+        fixture{.bytes = {0x17}, .size = 1, .argument = 23},
+        fixture{.bytes = {0x18, 0x18}, .size = 2, .argument = 24},
+        fixture{.bytes = {0x18, 0xff}, .size = 2, .argument = 255},
+        fixture{.bytes = {0x19, 0x01, 0x00}, .size = 3, .argument = 256},
+        fixture{.bytes = {0x19, 0xff, 0xff}, .size = 3, .argument = 65535},
+        fixture{.bytes = {0x1a, 0, 1, 0, 0}, .size = 5, .argument = 65536},
+        fixture{.bytes = {0x1a, 0xff, 0xff, 0xff, 0xff}, .size = 5, .argument = 0xffffffffULL},
+        fixture{.bytes = {0x1b, 0, 0, 0, 1, 0, 0, 0, 0}, .size = 9, .argument = 0x100000000ULL},
+        fixture{
+            .bytes = {0x1b, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff},
+            .size = 9,
+            .argument = UINT64_MAX,
+        },
+    };
     for (auto const& fixture : cases) {
         const auto value = read(cbor::bytes_view(fixture.bytes).first(fixture.size));
         if (!BOOST_TEST(value.has_value())) {
@@ -60,8 +70,17 @@ void exact_integer_headers_and_truncation() {
             BOOST_TEST_EQ(*truncated.error().item_offset, 0U);
         }
     }
-    constexpr std::array<std::uint8_t, 9> minimum{0x3b, 0xff, 0xff, 0xff, 0xff,
-                                                  0xff, 0xff, 0xff, 0xff};
+    constexpr auto minimum = std::to_array<std::uint8_t>({
+        0x3b,
+        0xff,
+        0xff,
+        0xff,
+        0xff,
+        0xff,
+        0xff,
+        0xff,
+        0xff,
+    });
     const auto negative = read(minimum);
     if (BOOST_TEST(negative.has_value())) {
         BOOST_TEST(negative->type == cbor::kind::negative_integer);
@@ -70,11 +89,17 @@ void exact_integer_headers_and_truncation() {
 }
 
 void malformed_headers_and_limits() {
+    // Scenario: malformed headers and limits.
+    // Given reserved headers and explicit resource limits.
+    // When read the malformed or over-limit item.
+    // Then the appropriate syntax or resource diagnostic is returned.
+
     // Scenario: reserved encodings and resource faults precede payload access.
     for (std::uint8_t major = 0; major < 8; ++major) {
         for (std::uint8_t additional = 28; additional < 31; ++additional) {
-            const std::array<std::uint8_t, 1> bytes{
-                static_cast<std::uint8_t>((major << 5U) | additional)};
+            const auto initial = static_cast<std::uint8_t>((static_cast<unsigned>(major) << 5U) |
+                                                           static_cast<unsigned>(additional));
+            const std::array<std::uint8_t, 1> bytes{initial};
             const auto result = read(bytes);
             if (BOOST_TEST(result.has_error())) {
                 BOOST_TEST(result.error().code == cbor::errc::reserved_additional_info);
@@ -115,10 +140,19 @@ void malformed_headers_and_limits() {
 }
 
 void all_half_payloads_are_exact() {
-    // Scenario: raw half values retain NaN payloads and signs without floating conversion.
+    // Scenario: all half payloads are exact.
+    // Given every raw binary16 bit pattern.
+    // When convert through the numeric helpers.
+    // Then finite values, infinities, NaNs and signed zero obey exact bit rules.
+
+    // Scenario: raw half values retain NaN payloads and signs without floating
+    // conversion.
     for (std::uint32_t bits = 0; bits < 65536; ++bits) {
-        const std::array<std::uint8_t, 3> bytes{0xf9, static_cast<std::uint8_t>(bits >> 8U),
-                                                static_cast<std::uint8_t>(bits)};
+        const std::array<std::uint8_t, 3> bytes{
+            0xf9,
+            static_cast<std::uint8_t>(bits >> 8U),
+            static_cast<std::uint8_t>(bits),
+        };
         const auto value = read(bytes);
         if (!BOOST_TEST(value.has_value())) {
             return;
@@ -128,7 +162,8 @@ void all_half_payloads_are_exact() {
         BOOST_TEST(raw.width == cbor::float_width::binary16);
         BOOST_TEST_EQ(raw.bits, bits);
     }
-    // Independent IEEE binary64 expectations for widened finite and special patterns.
+    // Independent IEEE binary64 expectations for widened finite and special
+    // patterns.
     BOOST_TEST_EQ(detail::binary64_bits({cbor::float_width::binary16, 0x3e00}),
                   0x3ff8000000000000ULL);
     BOOST_TEST_EQ(detail::binary64_bits({cbor::float_width::binary16, 0x8000}),
@@ -140,6 +175,11 @@ void all_half_payloads_are_exact() {
 }
 
 void utf8_state_crosses_transport_parts_but_not_chunks() {
+    // Scenario: utf8 state crosses transport parts but not chunks.
+    // Given valid and invalid UTF-8 sequences split across parts.
+    // When feed the validator and close encoded chunks.
+    // Then partial transport sequences are retained and incomplete chunks fail.
+
     // Scenario: a four-byte scalar can span writes, while malformed scalars fail.
     detail::utf8_state state;
     BOOST_TEST(state.push(0xf0));
@@ -148,15 +188,19 @@ void utf8_state_crosses_transport_parts_but_not_chunks() {
     BOOST_TEST(state.push(0x98));
     BOOST_TEST(state.push(0x80));
     BOOST_TEST(state.complete());
-    constexpr std::array<std::array<std::uint8_t, 4>, 5> malformed{{{0xc0, 0x80, 0, 0},
-                                                                    {0xe0, 0x80, 0x80, 0},
-                                                                    {0xed, 0xa0, 0x80, 0},
-                                                                    {0xf4, 0x90, 0x80, 0x80},
-                                                                    {0x80, 0, 0, 0}}};
-    for (auto bytes : malformed) {
+    constexpr std::array<std::array<std::uint8_t, 4>, 5> malformed{
+        {
+            {0xc0, 0x80, 0, 0},
+            {0xe0, 0x80, 0x80, 0},
+            {0xed, 0xa0, 0x80, 0},
+            {0xf4, 0x90, 0x80, 0x80},
+            {0x80, 0, 0, 0},
+        },
+    };
+    for (auto const bytes : malformed) {
         detail::utf8_state invalid;
         bool accepted = true;
-        for (auto byte : bytes) {
+        for (auto const byte : bytes) {
             accepted = invalid.push(byte) && accepted;
         }
         BOOST_TEST(!accepted);

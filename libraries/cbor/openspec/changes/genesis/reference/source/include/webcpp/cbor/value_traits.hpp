@@ -13,6 +13,7 @@
 
 namespace webcpp::cbor {
 /** Exact value adaptation customization point, specialized for supported directions only.
+
  A writer provides write(Encoder&, T const&, Context const&) returning the encoder's
  basic_result<void,traits_type>. It writes one complete root, leaving finish to the bridge.
  A reader provides read(Reader&, Context const&) returning basic_result<T,traits_type>.
