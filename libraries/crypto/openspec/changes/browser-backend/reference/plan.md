@@ -731,7 +731,10 @@ for each twin (exceptions on and off), `webcpp.variants` (both suspension varian
 `webcpp.lane browser : $(.drives) : emscripten ;`. `browser_oracle_test.cpp` runs, for AES-GCM,
 Ed25519, X25519 and P-256, the vectors and 200 seeded random cases against every native backend
 that has the algorithm on Emscripten (libsodium, BearSSL), byte for byte where deterministic and
-by cross-verification where not, and prints the line.
+by cross-verification where not, and prints the line. In the real browsers (Chrome, and Firefox
+where the lane drives it) the oracle also runs Wycheproof's `x25519_test.json` through the four
+forms of `agree`, each verdict libsodium's (T64): a browser that refuses some peer keys at import
+breaks the parity with libsodium that node's run shows.
 
 - [ ] **Step 1:** the oracle test (node first, as a `browser-run` in the ordinary lane, then the
   Chrome drive); the Asyncify stack test (debug and release, exceptions on and off; reads the

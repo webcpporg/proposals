@@ -391,3 +391,16 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   libsodium's verdict in the four forms (518 cases, 31 weak). The test support's Ed25519 refusal
   and key check are generalised to a curve (`refuse_curve`, `last_curve_locked`), the Ed25519
   names kept.
+- **T64.** (Review 5's note for Task 12.) node imports every 32-byte X25519 peer, so
+  `browser_x25519`'s Wycheproof parity holds there; a browser that refuses some peer keys at
+  `importKey` (a non-canonical u, the high bit set, a point of low order) would break it. Task 12's
+  real-browser oracle runs Wycheproof's `x25519_test.json` through the four forms of `agree`, each
+  verdict libsodium's; the plan's Task 12 says so.
+- **T65.** (Review 5 m1.) The all-zero refusal of the browser's X25519 agreement is tested by a
+  SubtleCrypto whose `deriveBits` resolves to zeros (`zero_derived_bits`, `all_zero_result`):
+  `weak_public_key` in the four forms. With the engine's check disabled the two asynchronous forms
+  fail; the synchronous ones still refuse, through the family's own check
+  (`x25519_operations::agree`), so the engine's check is the asynchronous forms' only one.
+  (Review 5 m2.) webcrypto.js's long comment is wrapped; a line-length rule for JavaScript is not
+  added: over two hundred lines of other libraries' `.mjs` files pass 100 columns today, which a
+  rule would fail in streams that are not this one.
