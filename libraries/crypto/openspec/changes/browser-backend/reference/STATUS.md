@@ -660,3 +660,20 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   unused parameter gone. The interface lives in `webcpp::crypto::detail` (beside `hpke_access`),
   `hpke_async_chain<Suite, Operation, Executor>` with its tags in `hpke_operations`: a deviation
   from the brief's namespace, recorded here.
+- **T103.** Review 9 fix 2 (review-9-fix.md N1-N4). N1: the KEM's shared secret and the key
+  schedule's result live in `key_schedule`'s frame alone, and a step's agreement value is consumed
+  (moved, its source wiped) as it is recorded or when the step failed: on an export-only suite
+  nothing of them is alive on the stack when the handler runs (`browser_hpke` scans the stack below
+  the handler; the four export-only entries of each program failed before). N2: assigning over a
+  context whose own message is in flight asserts and, with assertions off, changes neither side.
+  N3: each `browser_hpke` program pins its share (16 entries, 4 per mode, 4 export-only, 12 x 257
+  encryptions, 96 exports); the freed-state scan looks for `secret` (the schedule's), not
+  `shared_secret` (never in the state). N4: `browser_hpke_moved_asserts_off` checks the ruling with
+  assertions off. Ruling (coordinator): `browser_hpke` stays four programs (debug builds keep
+  their names; the code section is 3 MB). Correction of T102 and crypto 70ea1f1's message, which
+  named Asyncify alone: the one program of every suite was 1,050,757,904 bytes of WebAssembly
+  under JSPI with Wasm exceptions, 1,048,687,484 without exceptions, 1,070,543,095 under Asyncify
+  without exceptions and 1,086,018,120 under Asyncify with JavaScript exceptions, every variant
+  past 1 GB; the last passed V8's 1 GiB (1,073,741,824 bytes) module limit and failed to
+  instantiate.
+
