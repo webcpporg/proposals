@@ -1,0 +1,30 @@
+# CBOR reference implementation status
+
+Updated 2026-12-06. The owner approved spec.md and authorized complete implementation. The formal OpenSpec change remains draft while reference work is in progress.
+
+## Progress
+
+| Task | State | Evidence |
+| --- | --- | --- |
+| 1. Library foundation and owned diagnostics | Not started | None |
+| 2. Wire headers, numeric representations and UTF-8 | Not started | None |
+| 3. Bounded structural scanner and lazy item entry | Not started | None |
+| 4. Error-aware container and string iteration | Not started | None |
+| 5. Checked indexes and standard algorithms | Not started | None |
+| 6. Incremental event parser and cursor | Not started | None |
+| 7. Span/counting sinks and streaming encoder | Not started | None |
+| 8. Deterministic profiles and key workspace | Not started | None |
+| 9. Known tags, duplicate policies and embedded CBOR | Not started | None |
+| 10. Codecs value bridge, contexts and diagnostic entry hook | Not started | None |
+| 11. Strict Boost.JSON adapter | Not started | None |
+| 12. Exact document adapter and explicit dates | Not started | None |
+| 13. Pinned corpus, robustness and cross-target acceptance | Not started | None |
+| 14. Examples, documentation, lint and final review | Not started | None |
+
+## Baseline
+
+The isolated proposal checkout starts at 21fc1015121ea520ab57eedbfcf863c0fddc0874. All 18 repository proposal-tool tests passed before adding this change. Their deliberate malformed-fixture messages are expected test output.
+
+## How to resume
+
+Read spec.md, plan.md, the task checklist and this plan's local execution ledger. Resume the first uncompleted task. Production source belongs in source/. Dependency changes belong in patches/ with exact base commits. No implementation or platform verification is claimed yet.

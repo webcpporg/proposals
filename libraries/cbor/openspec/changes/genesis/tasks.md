@@ -1,0 +1,83 @@
+## 1. Library foundation and owned diagnostics
+
+- [ ] 1.1 Add and observe failing behavioral tests (plan: Task 1, Steps 1-2).
+- [ ] 1.2 Implement and document the contract (plan: Task 1, Step 3).
+- [ ] 1.3 Verify and commit the deliverable (plan: Task 1, Steps 4-5).
+
+## 2. Wire headers, numeric representations and UTF-8
+
+- [ ] 2.1 Add and observe failing behavioral tests (plan: Task 2, Steps 1-2).
+- [ ] 2.2 Implement and document the contract (plan: Task 2, Step 3).
+- [ ] 2.3 Verify and commit the deliverable (plan: Task 2, Steps 4-5).
+
+## 3. Bounded structural scanner and lazy item entry
+
+- [ ] 3.1 Add and observe failing behavioral tests (plan: Task 3, Steps 1-2).
+- [ ] 3.2 Implement and document the contract (plan: Task 3, Step 3).
+- [ ] 3.3 Verify and commit the deliverable (plan: Task 3, Steps 4-5).
+
+## 4. Error-aware container and string iteration
+
+- [ ] 4.1 Add and observe failing behavioral tests (plan: Task 4, Steps 1-2).
+- [ ] 4.2 Implement and document the contract (plan: Task 4, Step 3).
+- [ ] 4.3 Verify and commit the deliverable (plan: Task 4, Steps 4-5).
+
+## 5. Checked indexes and standard algorithms
+
+- [ ] 5.1 Add and observe failing behavioral tests (plan: Task 5, Steps 1-2).
+- [ ] 5.2 Implement and document the contract (plan: Task 5, Step 3).
+- [ ] 5.3 Verify and commit the deliverable (plan: Task 5, Steps 4-5).
+
+## 6. Incremental event parser and cursor
+
+- [ ] 6.1 Add and observe failing behavioral tests (plan: Task 6, Steps 1-2).
+- [ ] 6.2 Implement and document the contract (plan: Task 6, Step 3).
+- [ ] 6.3 Verify and commit the deliverable (plan: Task 6, Steps 4-5).
+
+## 7. Span/counting sinks and streaming encoder
+
+- [ ] 7.1 Add and observe failing behavioral tests (plan: Task 7, Steps 1-2).
+- [ ] 7.2 Implement and document the contract (plan: Task 7, Step 3).
+- [ ] 7.3 Verify and commit the deliverable (plan: Task 7, Steps 4-5).
+
+## 8. Deterministic profiles and key workspace
+
+- [ ] 8.1 Add and observe failing behavioral tests (plan: Task 8, Steps 1-2).
+- [ ] 8.2 Implement and document the contract (plan: Task 8, Step 3).
+- [ ] 8.3 Verify and commit the deliverable (plan: Task 8, Steps 4-5).
+
+## 9. Known tags, duplicate policies and embedded CBOR
+
+- [ ] 9.1 Add and observe failing behavioral tests (plan: Task 9, Steps 1-2).
+- [ ] 9.2 Implement and document the contract (plan: Task 9, Step 3).
+- [ ] 9.3 Verify and commit the deliverable (plan: Task 9, Steps 4-5).
+
+## 10. Codecs value bridge, contexts and diagnostic entry hook
+
+- [ ] 10.1 Add and observe failing behavioral tests (plan: Task 10, Steps 1-2).
+- [ ] 10.2 Implement and document the contract (plan: Task 10, Step 3).
+- [ ] 10.3 Verify and commit the deliverable (plan: Task 10, Steps 4-5).
+
+## 11. Strict Boost.JSON adapter
+
+- [ ] 11.1 Add and observe failing behavioral tests (plan: Task 11, Steps 1-2).
+- [ ] 11.2 Implement and document the contract (plan: Task 11, Step 3).
+- [ ] 11.3 Verify and commit the deliverable (plan: Task 11, Steps 4-5).
+
+## 12. Exact document adapter and explicit dates
+
+- [ ] 12.1 Add and observe failing behavioral tests (plan: Task 12, Steps 1-2).
+- [ ] 12.2 Implement and document the contract (plan: Task 12, Step 3).
+- [ ] 12.3 Verify and commit the deliverable (plan: Task 12, Steps 4-5).
+
+## 13. Pinned corpus, robustness and cross-target acceptance
+
+- [ ] 13.1 Add and observe failing behavioral tests (plan: Task 13, Steps 1-2).
+- [ ] 13.2 Implement and document the contract (plan: Task 13, Step 3).
+- [ ] 13.3 Verify and commit the deliverable (plan: Task 13, Steps 4-5).
+
+## 14. Examples, documentation, lint and final review
+
+- [ ] 14.1 Add and observe failing behavioral tests (plan: Task 14, Steps 1-2).
+- [ ] 14.2 Implement and document the contract (plan: Task 14, Step 3).
+- [ ] 14.3 Verify and commit the deliverable (plan: Task 14, Steps 4-5).

@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-06
+webcpp:
+  library: cbor
+  title: "cbor: native CBOR encoding, events and borrowed views"
+  kind: own
+  port_of: null
+  status: draft
+  release: null
+  implementation: null
+  decided: null
