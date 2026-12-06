@@ -24,9 +24,9 @@
 
 ## 5. Checked indexes and standard algorithms
 
-- [ ] 5.1 Add and observe failing behavioral tests (plan: Task 5, Steps 1-2).
-- [ ] 5.2 Implement and document the contract (plan: Task 5, Step 3).
-- [ ] 5.3 Verify and commit the deliverable (plan: Task 5, Steps 4-5).
+- [x] 5.1 Add and observe failing behavioral tests (plan: Task 5, Steps 1-2).
+- [x] 5.2 Implement and document the contract (plan: Task 5, Step 3).
+- [x] 5.3 Verify and commit the deliverable (plan: Task 5, Steps 4-5).
 
 ## 6. Incremental event parser and cursor
 

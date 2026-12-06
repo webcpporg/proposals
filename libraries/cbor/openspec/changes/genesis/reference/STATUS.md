@@ -10,7 +10,7 @@ Updated 2026-12-06. The owner approved spec.md and authorized complete implement
 | 2. Wire headers, numeric representations and UTF-8 | Complete | 95d0dfc; native B2, eight headers alone, exceptions on/off, all 65536 binary16 payloads |
 | 3. Bounded structural scanner and lazy item entry | Complete | dd98641; native B2, eleven headers alone, exceptions on/off |
 | 4. Error-aware container and string iteration | Complete | 9642d59; native B2, fifteen headers alone, exceptions on/off |
-| 5. Checked indexes and standard algorithms | Not started | None |
+| 5. Checked indexes and standard algorithms | Complete | a020a9a; native B2, sixteen headers alone, exceptions on/off and range concepts |
 | 6. Incremental event parser and cursor | Not started | None |
 | 7. Span/counting sinks and streaming encoder | Not started | None |
 | 8. Deterministic profiles and key workspace | Not started | None |
