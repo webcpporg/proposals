@@ -640,3 +640,23 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   composed form, a cancelled setup, a static initializer's `cannot_suspend`), `hpke_async`'s
   composed cases on the opaque backend, the vectors through a checker parameter of
   `support/hpke_vectors.hpp`.
+- **T102.** Review 9 fold (review-9.md). C1: `async_derive_from_seed` on a composing suite launches
+  the composed operation with its seed (`hpke_compose` refuses that operation); `browser_hpke`
+  derives each entry asynchronously. I1: the composed operation checks the cancellation at every
+  successful step completion, the last included (a native AEAD's posted `async_from_key` ignores
+  the slot), in place of the four between-step checks. I2: `hpke_async` cancels every setup and
+  single-shot call after each of its steps on the opaque backend (one `run_one` per step), base
+  and auth modes; `browser_hpke` scans the freed state for the entry's secrets. Mutations: no
+  step check 138 failures, no open message check 12, state freed after the handler 184, no
+  destructor before the free 64, a composed core without its exporter secret 432. I3: the state is
+  wiped and freed before the handler (`finish`). I4: every ciphertext and export of the composed
+  contexts, the export-only entries' included, and the composed single-shot calls on the
+  browser's AEAD. `browser_hpke` runs as four programs (one per KEM and KDF): one of every suite
+  exceeded WebAssembly's 1 GiB module under Asyncify in a debug build. M1: the ChaCha refusal
+  reads the cipher backend (`hpke_chacha_on_browser_cipher`). M2: `hpke_derive_on_kept_keys`,
+  `hpke_seam_on_kept_keys`, with MSVC twins. M3: the hpke row's allocation claim narrowed.
+  M4 (ruling): a context with a message in flight must not move; a debug build asserts, and with
+  assertions off the context moved to is empty (`browser_hpke_moved`). M5: the alias renamed, the
+  unused parameter gone. The interface lives in `webcpp::crypto::detail` (beside `hpke_access`),
+  `hpke_async_chain<Suite, Operation, Executor>` with its tags in `hpke_operations`: a deviation
+  from the brief's namespace, recorded here.
