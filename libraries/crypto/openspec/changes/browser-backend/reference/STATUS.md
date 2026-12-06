@@ -268,9 +268,13 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
 - **T42.** (review 3 m4) `key_on_another_thread` for a browser key is checked once, in
   `browser::require_key`, which every engine calls first; `browser_backend_threads` runs it on a
   pthread. `browser_gcm` has no threads build, and no family test repeats the check.
-- **T43.** (review 3 m5) Where WebCrypto has no 192-bit AES (Chrome), `from_key` of an AES-192
-  `gcm` gives `errc::not_supported`; the browser tests accept it and count Wycheproof's 192-bit
-  tests so, and `wycheproof(true)` runs the file with node made to refuse them.
+- **T43.** (review 3 m5, review 3 fix N1) Where WebCrypto has no 192-bit AES (Chrome), `from_key`
+  of an AES-192 `gcm` gives `errc::not_supported`. browser_gcm asks the runtime's own
+  `crypto.subtle` whether it imports a 24-byte AES-GCM key (`runtime_imports_aes192`) and holds
+  node to it: where the runtime imports them, the six AES-192 specification cases, Wycheproof's
+  192-bit tests and `errors`' AES-192 cell must pass; only where it does not is each of them
+  `not_supported` at every form of `from_key`, which the test also runs with node made to refuse
+  them (`four_forms(false)`, `wycheproof(..., true)`).
 - **T44.** (the page's build, a lane gap of Tasks 1 to 3) crypto's reference is read natively, and
   a native reference now leaves out a public header whose body opens with `#ifndef __EMSCRIPTEN__`
   and an `#error` (tools/doc/reference.py, doc_test): `backends/browser.hpp` and its detail
