@@ -30,9 +30,9 @@
 
 ## 6. Incremental event parser and cursor
 
-- [ ] 6.1 Add and observe failing behavioral tests (plan: Task 6, Steps 1-2).
-- [ ] 6.2 Implement and document the contract (plan: Task 6, Step 3).
-- [ ] 6.3 Verify and commit the deliverable (plan: Task 6, Steps 4-5).
+- [x] 6.1 Add and observe failing behavioral tests (plan: Task 6, Steps 1-2).
+- [x] 6.2 Implement and document the contract (plan: Task 6, Step 3).
+- [x] 6.3 Verify and commit the deliverable (plan: Task 6, Steps 4-5).
 
 ## 7. Span/counting sinks and streaming encoder
 
