@@ -692,3 +692,15 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   baseline checks the first ciphertext against the file and its positive control (the AEAD's key
   alone on the stack, in the context the handler holds); the low-order failure probes skEm
   alone meaningfully.
+- **T105.** Task 10 (tasks.md 4.1): crypto with Cobalt (crypto 618b45a). `example/async_cobalt.cpp`
+  is D13's program (the browser on Emscripten, P-256's default elsewhere), on the asynchronous
+  chapter's page with D13's guide paragraph (section `crypto-async-cobalt`) and in the use cases.
+  `test/async_cobalt_test.cpp` checks every completion's error and value, a changed message's
+  `invalid_signature` through `as_result` and, with exceptions, as a `system_error`, and on the
+  browser a sign that loses `cobalt::race` to a timer, WebCrypto's settlements held back. Without
+  exceptions the race takes the sign's operation itself: Cobalt's pinned race makes an
+  `exception_ptr` of an interrupted promise even then (it aborted under JSPI and Asyncify), so the
+  sign's own `operation_aborted` is checked where the build has exceptions. The test's builds are
+  declared one by one (generate.py evaluates no loop); Cobalt's `native-main-supported` and its
+  native diagnostic rule are copied into crypto's test and example Jamfiles.
+
