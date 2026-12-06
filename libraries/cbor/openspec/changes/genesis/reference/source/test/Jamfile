@@ -10,3 +10,4 @@ project : requirements <library>/webcpp/cbor//cbor ;
 webcpp.targets native emscripten wasip2 wasip3 ;
 webcpp.headers-alone cbor : ../include ;
 webcpp.run foundation : foundation_test.cpp ;
+webcpp.run wire : wire_test.cpp ;

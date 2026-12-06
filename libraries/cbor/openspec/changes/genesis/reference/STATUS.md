@@ -6,7 +6,7 @@ Updated 2026-12-06. The owner approved spec.md and authorized complete implement
 
 | Task | State | Evidence |
 | --- | --- | --- |
-| 1. Library foundation and owned diagnostics | Not started | None |
+| 1. Library foundation and owned diagnostics | Complete | 36ea893; native B2, five headers alone, exceptions on/off |
 | 2. Wire headers, numeric representations and UTF-8 | Not started | None |
 | 3. Bounded structural scanner and lazy item entry | Not started | None |
 | 4. Error-aware container and string iteration | Not started | None |

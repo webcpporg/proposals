@@ -1,8 +1,8 @@
 ## 1. Library foundation and owned diagnostics
 
-- [ ] 1.1 Add and observe failing behavioral tests (plan: Task 1, Steps 1-2).
-- [ ] 1.2 Implement and document the contract (plan: Task 1, Step 3).
-- [ ] 1.3 Verify and commit the deliverable (plan: Task 1, Steps 4-5).
+- [x] 1.1 Add and observe failing behavioral tests (plan: Task 1, Steps 1-2).
+- [x] 1.2 Implement and document the contract (plan: Task 1, Step 3).
+- [x] 1.3 Verify and commit the deliverable (plan: Task 1, Steps 4-5).
 
 ## 2. Wire headers, numeric representations and UTF-8
 
