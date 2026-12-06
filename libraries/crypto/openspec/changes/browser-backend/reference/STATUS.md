@@ -364,3 +364,30 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
 - **T58.** The plan's arm64 timing set named `libs/crypto/test/constant_time//dudect`, a target
   that no longer exists (renamed `dudect_bearssl` beside `dudect_sodium`): b2 stopped on it and ran
   nothing. The plan now names both; the fold's arm64 run uses them.
+
+## Task 5 rulings (X25519 on the browser)
+
+- **T59.** `x25519_spki_prefix` and `x25519_pkcs8_prefix` moved from `curves/x25519/formats.hpp`
+  to `detail/rfc8410.hpp`, as T50 moved Ed25519's, so the browser engine builds its PKCS#8 without
+  the formats header.
+- **T60.** X25519's private formats follow Ed25519's (T49, D16): on the browser they decode,
+  `from_secret` under the format's name, and their encode is refused with D16's one text
+  (`encode_refusal_reason_v`, `private_export_kept`); `x25519_secret_passes_v` is split into
+  `x25519_secret_enters_v` and `x25519_secret_leaves_v`, and the private formats exist where a key
+  enters and the synchronous forms run (`waits_synchronously_v`). `formats_asynchronous_test`'s
+  stand-in keeps D7's refusal. Message tests `browser_secret_x25519` (with T52's note) and
+  `browser_pkcs8_encode_x25519`.
+- **T61.** The X25519 key pair keeps its public key apart from its engine state, so an
+  asynchronous `from_secret` or `generate` copies it from the state when it settles, as the
+  synchronous forms do: `detail::async_access::mark_keyed_with_public`. Found by
+  `browser_x25519`'s async forms giving a zero public key before it.
+- **T62.** X25519's public-key helper, `detail::browser::x25519_public_from_secret`, is in
+  `detail/browser/public_keys.hpp` beside Ed25519's (T46); `timing_coverage_sodium` checks it
+  `uncovered` and equal to libsodium's key pair's public key, and the constant-time lane's
+  `paths.hpp` checks it beside Ed25519's (`browser_x25519_public_helper`).
+- **T63.** A peer WebCrypto refuses at an agreement's `deriveBits` with `OperationError` (a peer of
+  low order, an all-zero result) is `weak_public_key`, and an all-zero result a runtime returns
+  without refusing is refused as `weak_public_key` too: Wycheproof's `x25519_test.json` gives
+  libsodium's verdict in the four forms (518 cases, 31 weak). The test support's Ed25519 refusal
+  and key check are generalised to a curve (`refuse_curve`, `last_curve_locked`), the Ed25519
+  names kept.
