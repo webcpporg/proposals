@@ -725,7 +725,9 @@ Model tier: standard. Covers tasks.md 4.3; D15, R13; the foundation's task 4.4.
 `example/sizes` entries (`webcpp.size-table` of the two examples); modify `test/Jamfile`
 (`build-project browser ;`; `webcpp.lane asyncify : $(.asyncify) : emscripten ;` is there
 since the review 7 fold, T89),
-`meta/` (the lanes' descriptions if crypto lists them), `doc/tables/crypto.json` (the lanes).
+`meta/` (the lanes' descriptions if crypto lists them), `doc/tables/crypto.json` (the lanes);
+the superproject's `AGENTS.md`, whose crypto row names only the lane `c-suites`: it names all of
+crypto's own lanes, `c-suites`, `constant-time`, `fuzz`, `sizes`, `asyncify` and `browser` (T90).
 
 **Interfaces:** `test/browser/Jamfile` is webrtc's model: a local rule `program` that declares,
 for each twin (exceptions on and off), `webcpp.variants` (both suspension variants) and a

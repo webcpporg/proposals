@@ -537,3 +537,6 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   targets of libs/crypto/test they broke every build with no emscripten configured, the MSVC lane
   over libs/crypto/test first ("unknown feature <exception-handling-method>", the composition of
   `<webcpp-suspend>asyncify`), as asio's and webrtc's lanes asyncify avoid.
+- **T90.** The superproject's `AGENTS.md` row of crypto names only its own lane `c-suites`; Task
+  12 makes it name all of them: `c-suites`, `constant-time`, `fuzz`, `sizes`, `asyncify` and
+  `browser` (the plan's Task 12 lists the file).
