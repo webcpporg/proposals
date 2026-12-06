@@ -253,5 +253,21 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   `javascript-unformatted` asks for: clang-format breaks their JavaScript (`() =>` into
   `() = >`, `===` into `== =`, a regular expression `/w+/` into `/ w + /`), and
   `WhitespaceSensitiveMacros` does not reach a braced argument. Applied in crypto, asio, beast,
-  cobalt and hash (webcpp's own files only; none upstream-derived), each on its
-  crypto/browser-backend branch.
+  cobalt, hash, trystero and webrtc (webcpp's own files only; none upstream-derived), each on its
+  crypto/browser-backend branch. The rule reads only the switches clang-format obeys
+  (`// clang-format off`, alone or followed by a colon, and `/* clang-format off */`, the same for
+  `on`) and counts the deprecated spellings `EM_ASM_`, `EM_ASM_ARGS`, `EM_ASM_INT_V` and
+  `EM_ASM_DOUBLE_V` (review 3 I4, m2).
+- **T40.** (review 3 m1) Each browser engine is the specialization its family looks up
+  (`detail::gcm_engine<backends::browser, KeySize>` for AES-GCM) and carries design D3's name as
+  an alias in `detail`: `browser_gcm_engine<KeySize>`, and so for the engines of Tasks 4 to 6.
+- **T41.** (review 3 I2) webcrypto.js copies an operation's inputs inside `settle`'s operation, so
+  that a copy that throws (an allocation that fails) fails the envelope with `backend_failure`
+  instead of throwing into C++ frames (ruling R2); a secret's copy joins the list `settle` zeroes.
+  The engines of Tasks 4 to 6 copy the same way.
+- **T42.** (review 3 m4) `key_on_another_thread` for a browser key is checked once, in
+  `browser::require_key`, which every engine calls first; `browser_backend_threads` runs it on a
+  pthread. `browser_gcm` has no threads build, and no family test repeats the check.
+- **T43.** (review 3 m5) Where WebCrypto has no 192-bit AES (Chrome), `from_key` of an AES-192
+  `gcm` gives `errc::not_supported`; the browser tests accept it and count Wycheproof's 192-bit
+  tests so, and `wycheproof(true)` runs the file with node made to refuse them.
