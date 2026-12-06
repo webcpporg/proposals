@@ -281,3 +281,28 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   headers. `backends::browser` stays in the reference through its documented declaration in
   `config.hpp`. browser.hpp's `@see "The browser's backend"` is gone until Task 13 writes that
   section of the guide, and returns with it.
+
+## Task 4 rulings (Ed25519 on the browser)
+
+- **T45.** `detail::ed25519_canonical` checks, before any WebCrypto call, S below L, A and R
+  canonical encodings, and A and R not of small order (libsodium's seven encodings, the sign bit
+  masked). The check of R's small order follows `signing.hpp:422`'s strict verification, which
+  libsodium's `crypto_sign_verify_detached` also makes; a non-canonical signature gives
+  `invalid_signature` with no call. The new fuzz target `ed25519_canonical` compares it with a
+  plain reference and with libsodium (libsodium's acceptance implies canonical).
+- **T46.** Only Ed25519's public-key helper is in `detail/browser/public_keys.hpp`; X25519's and
+  P-256's arrive with Tasks 5 and 6, which first use them. The helper holds no timing guard
+  (the browser's `from_secret` calls it inside its own); `timing_coverage_sodium` checks it
+  `uncovered` and equal to libsodium's key pair's public key.
+- **T47.** webcrypto.js has no `_public_raw`: `webcpp_crypto_ed25519_generate` exports the new
+  public key's raw bytes in the same operation and settles with `{key, bytes}`, one round trip.
+- **T48.** `not_supported` is tested by a test-support Proxy over `crypto.subtle` that rejects
+  Ed25519 with `NotSupportedError` (support/browser.hpp, `refuse_ed25519`), not by a pre-js.
+- **T49.** A backend that imports secret keys and keeps them (the browser) decodes the private
+  formats (raw of a key pair, pkcs8, pem(pkcs8)) through `from_secret` and refuses to encode
+  them: `formats.hpp`'s new `encode_refusal_reason_v` and `refusal_reason::private_export_kept`
+  (D16's sentence), tested by the message `browser_pkcs8_encode_ed25519`.
+- **T50.** `ed25519_spki_prefix` and `ed25519_pkcs8_prefix` moved from
+  `curves/ed25519/formats.hpp` to `detail/rfc8410.hpp`, so the browser engine builds its PKCS#8
+  without the formats header. The browser tests' completion helpers moved from
+  `browser_gcm_test.cpp` to `test/support/browser_completion.hpp`, shared by every family test.
