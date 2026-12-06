@@ -54,9 +54,9 @@
 
 ## 10. Codecs value bridge, contexts and diagnostic entry hook
 
-- [ ] 10.1 Add and observe failing behavioral tests (plan: Task 10, Steps 1-2).
-- [ ] 10.2 Implement and document the contract (plan: Task 10, Step 3).
-- [ ] 10.3 Verify and commit the deliverable (plan: Task 10, Steps 4-5).
+- [x] 10.1 Add and observe failing behavioral tests (plan: Task 10, Steps 1-2).
+- [x] 10.2 Implement and document the contract (plan: Task 10, Step 3).
+- [x] 10.3 Verify and commit the deliverable (plan: Task 10, Steps 4-5).
 
 ## 11. Strict Boost.JSON adapter
 

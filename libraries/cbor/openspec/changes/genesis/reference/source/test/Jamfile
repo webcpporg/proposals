@@ -19,3 +19,4 @@ webcpp.run encoder : encoder_test.cpp ;
 webcpp.run profiles : profiles_test.cpp ;
 webcpp.run semantics : semantics_test.cpp ;
 webcpp.run codecs : codecs_test.cpp ;
+webcpp.run boost_json : boost_json_test.cpp : <library>/webcpp/cbor//boost_json ;

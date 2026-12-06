@@ -64,6 +64,8 @@ def main() -> int:
                 parser.error(f"Test does not exist: {test.name}")
             executable = Path(temporary) / test.stem
             command = [compiler, *flags, str(test)]
+            if test.stem in {"boost_json_test", "document_test"}:
+                command.append(str(args.webcpp / "tools/boost_json.cpp"))
             if args.no_exceptions:
                 command.append(str(args.webcpp / "tools/throw_exception.cpp"))
             command += ["-o", str(executable)]

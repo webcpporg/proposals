@@ -11,3 +11,6 @@ alias cbor : : : : <include>include <library>/boost//headers
 
 # Optional whole-value integration; the core target has no codecs dependency.
 alias codecs : : : : <library>cbor <library>/webcpp/codecs//codecs ;
+
+# Optional direct Boost.JSON value mappings.
+alias boost_json : : : : <library>codecs <library>/webcpp//boost_json ;

@@ -485,6 +485,11 @@ public:
     /** The exact fixed-capacity policy exposed to value adapters. */
     using traits_type = Traits;
 
+    /** Reports the selected profile to direct value adapters.
+     @return The explicit general or deterministic encoding profile.
+    */
+    encoding_profile profile() const noexcept { return options_.profile; }
+
     /** Owns an explicit sink, profile and optional deterministic-key arena.
      @param sink Synchronous sink receiving complete byte spans.
      @param options Runtime profile and bounded resource limits.
