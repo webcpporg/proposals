@@ -541,10 +541,11 @@ use), `webcrypto.js` (`_p256_import_twice`, `_p256_sign`, `_p256_verify`, `_p256
 constructor now calls `p256::basic_keypair<backends::browser>::generate()`); create
 `test/browser_p256_test.cpp`, `test/messages/browser_secret_p256/`.
 
-**Interfaces:** the key pair satisfies `p256_import`, `p256_public`, `p256_ecdsa_signing`,
-`p256_ecdh` and the asynchronous ones; no `p256_generate`: `generate()` takes backend-concepts'
-path (`random_device`, then `p256_import`) (owner decision 10); the public key type satisfies
-`p256_ecdsa_verifying`. `sign` returns `ecdsa_signature{...}.low_s()`; `verify` under
+**Interfaces:** the key pair satisfies `p256_import`, `p256_public`,
+`p256_ecdsa_message_signing`, `p256_ecdh` and the asynchronous ones; no `p256_generate`:
+`generate()` takes backend-concepts' path (`random_device`, then `p256_import`) (owner decision
+10); the public key type satisfies `p256_ecdsa_message_verifying`; no digest forms
+(`p256_ecdsa_signing`, `p256_ecdsa_verifying`): WebCrypto's ECDSA hashes the message itself (T68). `sign` returns `ecdsa_signature{...}.low_s()`; `verify` under
 `low_s_only` refuses a high S before WebCrypto.
 
 - [ ] **Step 1:** RFC 6979 A.2.5's key (from_secret): its signature of "sample" verifies on BearSSL

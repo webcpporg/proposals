@@ -134,8 +134,10 @@ Designed against `libraries/crypto/openspec/changes/backend-concepts/` (proposed
 3. **The catalogue's names** (its D4) for the capabilities this backend implements:
    `gcm<E, KeySize>`, `ed25519_import`, `ed25519_generate`, `ed25519_public`,
    `ed25519_signing`, `ed25519_verifying`, `x25519_import`, `x25519_generate`, `x25519_public`,
-   `x25519_agreement`, `p256_import`, `p256_public`, `p256_ecdsa_signing`,
-   `p256_ecdsa_verifying`, `p256_ecdh`, and the asynchronous ones `async_import`,
+   `x25519_agreement`, `p256_import`, `p256_public`, `p256_ecdsa_message_signing`,
+   `p256_ecdsa_message_verifying` (the message forms alone: WebCrypto's ECDSA hashes the message
+   itself, so the digest forms `p256_ecdsa_signing` and `p256_ecdsa_verifying` are absent, T68),
+   `p256_ecdh`, and the asynchronous ones `async_import`,
    `async_generate`, `async_seal`, `async_open`, `async_sign`, `async_verify`, `async_agree`
    (not `async_export`: owner decision 6).
 4. **The check in both directions** (its D5, D7, R7, R8): each engine asserts its concepts, the
@@ -709,7 +711,8 @@ and refused where the stack cannot suspend."
 its Jamfile line; its fixes) and its cells, each with its capabilities (backend-concepts' one cell
 per capability): `gcm` (128 and 256 present; 192 present, `runtime`), `ed25519` (import, generate,
 public, signing, verifying; `runtime`), `x25519` (import, generate, public, agreement; `runtime`),
-`p256` (import, public, ECDSA signing and verifying, ECDH; no generate, owner decision 10); no export cell
+`p256` (import, public, ECDSA signing and verifying of the message alone, ECDH; no generate,
+owner decision 10; no digest forms, `p256_ecdsa_signing` and `p256_ecdsa_verifying`, T68); no export cell
 anywhere (owner decision 6);
 the asynchronous operations (`async_gcm`, `async_ed25519`, `async_x25519`, `async_p256`) gain the
 browser; HPKE has no family (hpke's B9). The generator writes `supports_v`,

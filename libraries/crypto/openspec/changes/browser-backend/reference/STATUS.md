@@ -444,3 +444,6 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
 - **T73.** `browser_static_initializer`'s static object now generates a P-256 key pair on the
   browser (the plan's Task 6 step), linking `p256-default`; the pinned line is unchanged in the
   four builds.
+- **T74.** (Review 6 m4.) T68 is carried into the design and the plan before Task 7 builds the
+  cells: D3's catalogue and D14's `p256` cell name `p256_ecdsa_message_signing` and
+  `p256_ecdsa_message_verifying`, with no digest forms, and plan Task 6's Interfaces say the same.
