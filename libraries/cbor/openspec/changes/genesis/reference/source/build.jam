@@ -8,3 +8,6 @@ project /webcpp/cbor ;
 
 alias cbor : : : : <include>include <library>/boost//headers
     <library>/webcpp/config//config ;
+
+# Optional whole-value integration; the core target has no codecs dependency.
+alias codecs : : : : <library>cbor <library>/webcpp/codecs//codecs ;

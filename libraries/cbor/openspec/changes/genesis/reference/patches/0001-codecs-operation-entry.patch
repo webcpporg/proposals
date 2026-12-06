@@ -1,0 +1,449 @@
+From 61a89e925963caca43cde2cd448eed6bdf305497 Mon Sep 17 00:00:00 2001
+From: R <github.overboard312@passmail.net>
+Date: Sun, 6 Dec 2026 18:45:59 -0300
+Subject: [PATCH] codecs: observe public conversions and preserve size-query
+ diagnostics
+
+---
+ doc/writing_a_format.adoc                     |   6 +
+ .../webcpp/codecs/detail/core/contract.hpp    |  33 +++++
+ .../webcpp/codecs/detail/core/operations.hpp  |  10 ++
+ include/webcpp/codecs/detail/core/over.hpp    |  81 +++++++++++-
+ include/webcpp/codecs/detail/core/sizes.hpp   |   2 +
+ test/Jamfile                                  |   3 +
+ test/operation_entry_test.cpp                 | 121 ++++++++++++++++++
+ 7 files changed, 250 insertions(+), 6 deletions(-)
+ create mode 100644 test/operation_entry_test.cpp
+
+diff --git a/doc/writing_a_format.adoc b/doc/writing_a_format.adoc
+index f683ae7..167919e 100644
+--- a/doc/writing_a_format.adoc
++++ b/doc/writing_a_format.adoc
+@@ -287,3 +287,9 @@ include::{examples}/own_format.cpp[tag=stream_codec,indent=0]
+ * A format that claims `constant_time` indexes no table by a data byte and
+   branches on none: use the blocks of `secure::constant_time` and declassify the
+   verdict once.
++
++=== Observing public conversions
++
++Specialize `operation_entry<Format>` with `static void begin(Format const&) noexcept` to reset caller-owned operation state. Every public `encode` and `decode` overload invokes it once before configuration checks, capacity checks, token preparation or allocation. Size queries and internal conversion phases never invoke it. A composition forwards entry once to each link.
++
++A value codec that reports native diagnostics can provide `encode_for_size` with the same signature, bytes, errors and nonthrowing guarantee as `encode`, but without publishing conversion state. Exact size queries through `over` use this optional intermediate write, including nested compositions. Secret arithmetic follows the corresponding secret overload. Existing value codecs need no change.
+diff --git a/include/webcpp/codecs/detail/core/contract.hpp b/include/webcpp/codecs/detail/core/contract.hpp
+index 0d8ab22..537a29f 100644
+--- a/include/webcpp/codecs/detail/core/contract.hpp
++++ b/include/webcpp/codecs/detail/core/contract.hpp
+@@ -161,6 +161,14 @@ struct codec;
+  bounds with `max_decode_input_size` below `max_encoded_size` stops the build: its decode would
+  refuse its own longest encoding.
+ 
++ A value codec that publishes conversion diagnostics may additionally provide
++ `encode_for_size` with the same parameters, result and nonthrowing contract as `encode`.
++ It writes identical bytes/errors into explicit intermediate storage without publishing
++ conversion state. Exact size calculations through `over` use this optional operation and
++ propagate it through nested compositions; absent it, existing codecs retain their `encode`.
++ Secret encoders may provide the corresponding `secret_tag` overload, preserving their
++ secret arithmetic. Public operation entry is independent of this internal size-only write.
++
+  A value codec whose `output` is @ref output_kind::text writes a `std::span<char>` and reads a
+  `std::string_view`. The errors it returns, of any category, reach the caller unchanged. Its
+  `decode` takes `std::span<std::uint8_t const>` or `std::string_view`, not a deduced parameter, as
+@@ -175,6 +183,31 @@ struct codec;
+ template <class Format, class Value>
+ struct value_codec;
+ 
++/**
++ Observes the start of one public encode/decode operation without reading its input.
++ A specialization supplies static void begin(Format const&) noexcept. The public operation
++ invokes it once before configuration checks, capacity checks, token preparation or allocation.
++ Internal counting/writing phases and standalone size queries never invoke it.
++ @tparam Format The concrete configured format.
++*/
++template <class Format>
++struct operation_entry {
++    /** Starts an operation; the default format has no operation-local collector.
++     @param format_value The selected configured format.
++    */
++    static void begin(Format const& format_value) noexcept { static_cast<void>(format_value); }
++};
++
++namespace detail {
++/** Invokes the public hook only when its declared nonthrowing contract is satisfied. */
++template <class Format>
++void enter_operation(Format const& format_value) noexcept {
++    static_assert(noexcept(operation_entry<Format>::begin(format_value)),
++                  "webcpp::codecs: operation_entry::begin must be noexcept");
++    operation_entry<Format>::begin(format_value);
++}
++}  // namespace detail
++
+ /**
+  A list of formats, by type: what a @ref value_formats declaration states, and what a refusal of a
+  format the type does not have prints, in its failed requirement's template arguments.
+diff --git a/include/webcpp/codecs/detail/core/operations.hpp b/include/webcpp/codecs/detail/core/operations.hpp
+index 25a875f..6aaf15f 100644
+--- a/include/webcpp/codecs/detail/core/operations.hpp
++++ b/include/webcpp/codecs/detail/core/operations.hpp
+@@ -736,6 +736,7 @@ template <format F, class Input>
+ [[nodiscard]] auto encode(F const& format_value, Input const& input_value) noexcept(
+     detail::is_fixed_result<detail::default_encode_result<F, Input>> &&
+     detail::encode_calls_are_noexcept<F, Input, detail::secret_operation_v<F, Input, void>>()) {
++    detail::enter_operation(format_value);
+     using result_type = detail::default_encode_result<F, Input>;
+     if constexpr (!encodable<Input, F>) {
+         detail::refuse_conversion<direction::encode, Input, F>();
+@@ -797,6 +798,7 @@ template <format F, class Input>
+ [[nodiscard]] result<std::size_t> encode(
+     F const& format_value, Input const& input_value,
+     std::span<std::uint8_t> output_buffer) noexcept(detail::encode_form_is_noexcept<F, Input>()) {
++    detail::enter_operation(format_value);
+     if constexpr (detail::declaration_refuses<direction::encode, Input, F>) {
+         detail::refuse_conversion<direction::encode, Input, F>();
+         // Unreachable once the refusal stops the build: an error, never a size written.
+@@ -837,6 +839,7 @@ template <format F, class Input>
+ [[nodiscard]] result<std::size_t> encode(
+     F const& format_value, Input const& input_value,
+     std::span<char> output_buffer) noexcept(detail::encode_form_is_noexcept<F, Input>()) {
++    detail::enter_operation(format_value);
+     if constexpr (detail::declaration_refuses<direction::encode, Input, F>) {
+         detail::refuse_conversion<direction::encode, Input, F>();
+         // Unreachable once the refusal stops the build: an error, never a size written.
+@@ -872,6 +875,7 @@ template <format F, detail::text_input Text>
+ [[nodiscard]] auto decode(F const& format_value, Text const& text_value) noexcept(
+     detail::is_fixed_result<detail::default_decode_result<F, Text>> &&
+     detail::decode_calls_are_noexcept<F, Text, false>()) {
++    detail::enter_operation(format_value);
+     if constexpr (detail::has_codec<F>) {
+         return detail::decode_as<detail::default_decode_result<F, Text>, false>(format_value,
+                                                                                 text_value);
+@@ -929,6 +933,8 @@ template <format F, class Input, class Token>
+              !detail::declaration_refuses<direction::encode, Input, F>)
+ [[nodiscard]] auto encode(F const& format_value, Input const& input_value, Token&& token) noexcept(
+     detail::encode_token_is_noexcept<F, Input, Token>()) {
++    if constexpr (!std::same_as<std::remove_cvref_t<Token>, tokens::automatic>)
++        detail::enter_operation(format_value);
+     using tag_type = std::remove_cvref_t<Token>;
+     if constexpr (std::same_as<tag_type, tokens::automatic>) {
+         return encode(format_value, input_value);
+@@ -1017,6 +1023,8 @@ template <format F, detail::text_input Text, class Token>
+     requires detail::token_argument<Token>
+ [[nodiscard]] auto decode(F const& format_value, Text const& text_value, Token&& token) noexcept(
+     detail::decode_token_is_noexcept<F, Text, Token>()) {
++    if constexpr (!std::same_as<std::remove_cvref_t<Token>, tokens::automatic>)
++        detail::enter_operation(format_value);
+     using tag_type = std::remove_cvref_t<Token>;
+     if constexpr (!detail::has_codec<F>) {
+         detail::refuse<detail::decoded_bytes, F>();
+@@ -1083,6 +1091,7 @@ template <format F, detail::text_input Text, class Token>
+ template <class Value, class F, class Input>
+ [[nodiscard]] result<Value> decode(F const& format_value, Input const& input_value) noexcept(
+     detail::typed_decode_is_noexcept<Value, F, Input>()) {
++    detail::enter_operation(format_value);
+     constexpr bool secret = detail::secret_operation_v<F, Value, void>;
+     if constexpr (detail::value_decodable<Value, F> &&
+                   !detail::declaration_refuses<direction::decode, Value, F>) {
+@@ -1159,6 +1168,7 @@ template <class Value, class F, class Input>
+ template <class Value, class F, class Input, class Allocator>
+ [[nodiscard]] result<Value> decode(F const& format_value, Input const& input_value,
+                                    Allocator const& allocator_value) {
++    detail::enter_operation(format_value);
+     if constexpr (!detail::has_codec<F>) {
+         detail::refuse<detail::decoded_bytes, F>();
+         return make_error_code(error::invalid_length);
+diff --git a/include/webcpp/codecs/detail/core/over.hpp b/include/webcpp/codecs/detail/core/over.hpp
+index d31b4b0..99da41f 100644
+--- a/include/webcpp/codecs/detail/core/over.hpp
++++ b/include/webcpp/codecs/detail/core/over.hpp
+@@ -248,6 +248,22 @@ over(Outer, Inner) -> over<Outer, Inner>;
+ template <class Outer, class Inner, class Allocator>
+ over(Outer, Inner, Allocator) -> over<Outer, Inner, Allocator>;
+ 
++/** Forwards operation entry once to each link before any composed preflight.
++ @tparam Outer The outer representation.
++ @tparam Inner The inner value representation.
++ @tparam Allocator The intermediate allocator.
++*/
++template <format Outer, format Inner, class Allocator>
++struct operation_entry<over<Outer, Inner, Allocator>> {
++    /** Enters both links without running their conversions or size calculations.
++     @param chain The configured format composition.
++    */
++    static void begin(over<Outer, Inner, Allocator> const& chain) noexcept {
++        detail::enter_operation(chain.outer);
++        detail::enter_operation(chain.inner);
++    }
++};
++
+ namespace detail {
+ 
+ /**
+@@ -899,18 +915,50 @@ template <bool Secret, class Outer, class Inner, class Value, class View>
+            value_decode_is_noexcept<Secret, Inner, Value, middle_view>();
+ }
+ 
++/** Runs an optional side-effect-free intermediate write during an exact size query. */
++template <bool Sizing, bool Secret, class Format, class Value>
++result<std::size_t> value_encode_phase(
++    Format const& format_value, Value const& held_value,
++    value_output_span<Format, Value>
++        output_span) noexcept(value_encode_is_noexcept<Secret, Format, Value>()) {
++    if constexpr (Sizing && Secret && requires {
++                      value_codec<Format, Value>::encode_for_size(secret_tag{}, format_value,
++                                                                  held_value, output_span);
++                  }) {
++        static_assert(!value_encode_is_noexcept<Secret, Format, Value>() ||
++                          noexcept(value_codec<Format, Value>::encode_for_size(
++                              secret_tag{}, format_value, held_value, output_span)),
++                      "webcpp::codecs: encode_for_size must preserve encode's noexcept");
++        return value_codec<Format, Value>::encode_for_size(secret_tag{}, format_value, held_value,
++                                                           output_span);
++    } else if constexpr (Sizing && (!Secret || !has_secret_value_encode<Format, Value>) &&
++                         requires {
++                             value_codec<Format, Value>::encode_for_size(format_value, held_value,
++                                                                         output_span);
++                         }) {
++        static_assert(!value_encode_is_noexcept<Secret, Format, Value>() ||
++                          noexcept(value_codec<Format, Value>::encode_for_size(
++                              format_value, held_value, output_span)),
++                      "webcpp::codecs: encode_for_size must preserve encode's noexcept");
++        return value_codec<Format, Value>::encode_for_size(format_value, held_value, output_span);
++    } else {
++        return value_encode<Secret>(format_value, held_value, output_span);
++    }
++}
++
+ /**
+  Runs the value codec of `Inner` into `middle`, as the span its output kind writes: its secret
+  overload when `Secret` and it has one (R7).
+ */
+-template <bool Secret, class Inner, class Value, class Intermediate>
++template <bool Secret, bool Sizing = false, class Inner, class Value, class Intermediate>
+ [[nodiscard]] result<std::size_t> encode_value_into(
+     Inner const& inner_format, Value const& held_value,
+     Intermediate& middle) noexcept(value_encode_is_noexcept<Secret, Inner, Value>()) {
+     if constexpr (value_codec<Inner, Value>::output == output_kind::bytes) {
+-        return value_encode<Secret>(inner_format, held_value, middle.bytes());
++        return value_encode_phase<Sizing, Secret>(inner_format, held_value, middle.bytes());
+     } else {
+-        return value_encode<Secret>(inner_format, held_value, intermediate_characters(middle));
++        return value_encode_phase<Sizing, Secret>(inner_format, held_value,
++                                                  intermediate_characters(middle));
+     }
+ }
+ 
+@@ -933,7 +981,8 @@ template <bool Secret, class Outer, class Inner, class Allocator, class Value>
+         return detail::size_maximum;
+     }
+     over_intermediate<middle_bound, Secret, Allocator> middle{middle_size, chain.allocator};
+-    result<std::size_t> const written = encode_value_into<Secret>(chain.inner, held_value, middle);
++    result<std::size_t> const written =
++        encode_value_into<Secret, true>(chain.inner, held_value, middle);
+     if (!written) {
+         return refused_link_size(written.error());
+     }
+@@ -943,7 +992,7 @@ template <bool Secret, class Outer, class Inner, class Allocator, class Value>
+ }
+ 
+ /** Writes the text of `held_value` into `output_characters`. */
+-template <bool Secret, class Outer, class Inner, class Allocator, class Value>
++template <bool Secret, bool Sizing = false, class Outer, class Inner, class Allocator, class Value>
+ [[nodiscard]] result<std::size_t> over_value_encode(
+     over<Outer, Inner, Allocator> const& chain, Value const& held_value,
+     std::span<char>
+@@ -954,7 +1003,8 @@ template <bool Secret, class Outer, class Inner, class Allocator, class Value>
+         return error::input_too_long;
+     }
+     over_intermediate<middle_bound, Secret, Allocator> middle{middle_size, chain.allocator};
+-    result<std::size_t> const written = encode_value_into<Secret>(chain.inner, held_value, middle);
++    result<std::size_t> const written =
++        encode_value_into<Secret, Sizing>(chain.inner, held_value, middle);
+     if (!written) {
+         return written;
+     }
+@@ -1070,6 +1120,25 @@ struct over_value_encoding<Outer, Inner, Allocator, Value> {
+                                                                                   Inner, Value>()) {
+         return over_value_encode<true>(chain, held_value, output_characters);
+     }
++
++    /** Writes an intermediate for an exact size query without publishing conversion diagnostics. */
++    [[nodiscard]] static result<std::size_t> encode_for_size(
++        over<Outer, Inner, Allocator> const& chain, Value const& held_value,
++        std::span<char>
++            output_characters) noexcept(over_value_encode_is_noexcept<over_value_is_secret<Inner,
++                                                                                           Value>,
++                                                                      Outer, Inner, Value>()) {
++        return over_value_encode<over_value_is_secret<Inner, Value>, true>(chain, held_value,
++                                                                           output_characters);
++    }
++
++    /** Preserves secret arithmetic and intermediate wiping during a size-only write. */
++    [[nodiscard]] static result<std::size_t> encode_for_size(
++        secret_tag, over<Outer, Inner, Allocator> const& chain, Value const& held_value,
++        std::span<char> output_characters) noexcept(over_value_encode_is_noexcept<true, Outer,
++                                                                                  Inner, Value>()) {
++        return over_value_encode<true, true>(chain, held_value, output_characters);
++    }
+ };
+ 
+ /** The decoding half of a chain's value codec, which exists when the inner value codec decodes. */
+diff --git a/include/webcpp/codecs/detail/core/sizes.hpp b/include/webcpp/codecs/detail/core/sizes.hpp
+index f5be7c4..589c5ed 100644
+--- a/include/webcpp/codecs/detail/core/sizes.hpp
++++ b/include/webcpp/codecs/detail/core/sizes.hpp
+@@ -339,6 +339,7 @@ template <format F, detail::byte_input Input>
+ [[nodiscard]] result<std::size_t>
+ encode(F const& format_value, Input const& input_value, std::span<char> output_buffer) noexcept(
+     detail::encode_calls_are_noexcept<F, Input, detail::secret_operation_v<F, Input, void>>()) {
++    detail::enter_operation(format_value);
+     if constexpr (!detail::has_codec<F>) {
+         detail::refuse<Input, F>();
+         return std::size_t{0};
+@@ -377,6 +378,7 @@ template <format F, detail::text_input Text>
+     F const& format_value, Text const& text_value,
+     std::span<std::uint8_t>
+         output_buffer) noexcept(detail::decode_calls_are_noexcept<F, Text, false>()) {
++    detail::enter_operation(format_value);
+     if constexpr (detail::has_codec<F>) {
+         return detail::decode_into_buffer<false>(format_value, text_value, output_buffer);
+     } else {
+diff --git a/test/Jamfile b/test/Jamfile
+index a1782ab..7dd24b6 100644
+--- a/test/Jamfile
++++ b/test/Jamfile
+@@ -281,3 +281,6 @@ build-project constant_time ;
+ # The own lane fuzz: libFuzzer on Linux over every decoder and over, and each
+ # target replayed here on every lane, over its corpus and a fixed stream.
+ build-project fuzz ;
++
++# Public operation entry and side-effect-free composed exact sizing.
++codecs-run operation_entry : operation_entry_test.cpp ;
+diff --git a/test/operation_entry_test.cpp b/test/operation_entry_test.cpp
+new file mode 100644
+index 0000000..c185aa6
+--- /dev/null
++++ b/test/operation_entry_test.cpp
+@@ -0,0 +1,121 @@
++// Copyright (c) 2026 WebCpp.org
++//
++// Distributed under the Boost Software License, Version 1.0. (See
++// accompanying file LICENSE_1_0.txt or copy at
++// https://www.boost.org/LICENSE_1_0.txt)
++
++#include <webcpp/codecs/config.hpp>
++
++#include <array>
++#include <boost/core/lightweight_test.hpp>
++#include <webcpp/codecs/base64.hpp>
++#include <webcpp/codecs/hex.hpp>
++
++namespace codecs = webcpp::codecs;
++
++struct observed_format : codecs::formats::hex_t {
++    unsigned* entries;
++    bool invalid{};
++
++    explicit observed_format(unsigned& calls)
++        : codecs::formats::hex_t(codecs::formats::hex), entries(&calls) {}
++};
++
++struct observed_value {
++    unsigned* published;
++    bool invalid;
++};
++
++namespace webcpp::codecs {
++template <>
++struct codec<observed_format> : codec<formats::hex_t> {
++    static std::optional<error> configuration_fault(observed_format const& format) noexcept {
++        return format.invalid ? std::optional<error>{error::invalid_prefix} : std::nullopt;
++    }
++};
++
++template <>
++struct operation_entry<observed_format> {
++    static void begin(observed_format const& format) noexcept { ++*format.entries; }
++};
++
++template <>
++struct value_codec<observed_format, observed_value> {
++    static constexpr output_kind output = output_kind::bytes;
++
++    static std::size_t encoded_size(observed_format const&, observed_value const& value) noexcept {
++        return value.invalid ? 0 : 1;
++    }
++
++    static result<std::size_t> encode(observed_format const&, observed_value const& value,
++                                      std::span<std::uint8_t> output) noexcept {
++        ++*value.published;
++        if (value.invalid)
++            return error::invalid_length;
++        if (output.empty())
++            return error::output_too_small;
++        output[0] = 0xab;
++        return 1;
++    }
++
++    static result<std::size_t> encode_for_size(observed_format const&, observed_value const& value,
++                                               std::span<std::uint8_t> output) noexcept {
++        if (value.invalid)
++            return error::invalid_length;
++        if (output.empty())
++            return error::output_too_small;
++        output[0] = 0xab;
++        return 1;
++    }
++};
++}  // namespace webcpp::codecs
++
++// Given an observer, every public byte conversion enters once before any rejection.
++void public_forms() {
++    unsigned entries = 0;
++    observed_format format(entries);
++    const std::array<std::uint8_t, 1> bytes{0xab};
++    std::array<char, 2> text{};
++    std::array<std::uint8_t, 1> output{};
++    BOOST_TEST_EQ(codecs::encoded_size(format, bytes), 2U);
++    BOOST_TEST_EQ(entries, 0U);
++    BOOST_TEST(codecs::encode(format, bytes, std::span<char>(text)).has_value());
++    BOOST_TEST_EQ(entries, 1U);
++    BOOST_TEST(codecs::encode(format, bytes, codecs::tokens::automatic{}).has_value());
++    BOOST_TEST_EQ(entries, 2U);
++    BOOST_TEST(codecs::encode(format, bytes, codecs::tokens::fixed<2>{}).has_value());
++    BOOST_TEST_EQ(entries, 3U);
++    BOOST_TEST(codecs::decode(format, "ab").has_value());
++    BOOST_TEST_EQ(entries, 4U);
++    BOOST_TEST((codecs::decode<std::array<std::uint8_t, 1>>(format, "ab").has_value()));
++    BOOST_TEST_EQ(entries, 5U);
++    BOOST_TEST(codecs::decode(format, "ab", std::span<std::uint8_t>(output)).has_value());
++    BOOST_TEST_EQ(entries, 6U);
++    BOOST_TEST(codecs::decode(format, "ab", codecs::tokens::automatic{}).has_value());
++    BOOST_TEST_EQ(entries, 7U);
++    format.invalid = true;
++    BOOST_TEST(!codecs::encode(format, bytes));
++    BOOST_TEST_EQ(entries, 8U);
++    BOOST_TEST(!codecs::decode(format, "ab"));
++    BOOST_TEST_EQ(entries, 9U);
++}
++
++// Given exact sizing through nested compositions, intermediate writes cannot publish diagnostics.
++void quiet_composition() {
++    unsigned entries = 0, published = 0;
++    auto chain = codecs::over{codecs::formats::base64, observed_format(entries)};
++    auto nested = codecs::over{codecs::formats::base64, chain};
++    BOOST_TEST_EQ(codecs::encoded_size(chain, observed_value{&published, true}), 0U);
++    BOOST_TEST_EQ(codecs::encoded_size(nested, observed_value{&published, true}), 0U);
++    BOOST_TEST_EQ(entries, 0U);
++    BOOST_TEST_EQ(published, 0U);
++    BOOST_TEST(codecs::encode(nested, observed_value{&published, false}).has_value());
++    BOOST_TEST_EQ(entries, 1U);
++    BOOST_TEST_EQ(published, 1U);
++}
++
++int main() {
++    public_forms();
++    quiet_composition();
++    return boost::report_errors();
++}
+-- 
+2.55.0
+

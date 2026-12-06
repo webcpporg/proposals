@@ -6,7 +6,7 @@
 
 import webcpp ;
 
-project : requirements <library>/webcpp/cbor//cbor ;
+project : requirements <library>/webcpp/cbor//cbor <library>/webcpp/cbor//codecs ;
 webcpp.targets native emscripten wasip2 wasip3 ;
 webcpp.headers-alone cbor : ../include ;
 webcpp.run foundation : foundation_test.cpp ;
@@ -18,3 +18,4 @@ webcpp.run parser : parser_test.cpp ;
 webcpp.run encoder : encoder_test.cpp ;
 webcpp.run profiles : profiles_test.cpp ;
 webcpp.run semantics : semantics_test.cpp ;
+webcpp.run codecs : codecs_test.cpp ;

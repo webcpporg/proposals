@@ -48,9 +48,9 @@
 
 ## 9. Known tags, duplicate policies and embedded CBOR
 
-- [ ] 9.1 Add and observe failing behavioral tests (plan: Task 9, Steps 1-2).
-- [ ] 9.2 Implement and document the contract (plan: Task 9, Step 3).
-- [ ] 9.3 Verify and commit the deliverable (plan: Task 9, Steps 4-5).
+- [x] 9.1 Add and observe failing behavioral tests (plan: Task 9, Steps 1-2).
+- [x] 9.2 Implement and document the contract (plan: Task 9, Step 3).
+- [x] 9.3 Verify and commit the deliverable (plan: Task 9, Steps 4-5).
 
 ## 10. Codecs value bridge, contexts and diagnostic entry hook
 

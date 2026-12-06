@@ -482,6 +482,9 @@ class basic_encoder {
     }
 
 public:
+    /** The exact fixed-capacity policy exposed to value adapters. */
+    using traits_type = Traits;
+
     /** Owns an explicit sink, profile and optional deterministic-key arena.
      @param sink Synchronous sink receiving complete byte spans.
      @param options Runtime profile and bounded resource limits.

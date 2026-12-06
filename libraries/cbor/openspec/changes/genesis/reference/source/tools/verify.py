@@ -18,6 +18,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--webcpp", type=Path, required=True)
     parser.add_argument("--boost", type=Path)
+    parser.add_argument("--dependencies", type=Path)
     parser.add_argument("--compiler", default=os.environ.get("CXX", "clang++"))
     parser.add_argument("--no-exceptions", action="store_true")
     parser.add_argument("--sanitize", action="store_true")
@@ -48,6 +49,11 @@ def main() -> int:
         "-I" + str(args.webcpp / "libs/config/include"),
         "-isystem", str(boost),
     ]
+    if args.dependencies:
+        for library in ["codecs","secure","document","decimal"]:
+            include = args.dependencies / "libs" / library / "include"
+            if include.is_dir():
+                flags += ["-I" + str(include)]
     if args.no_exceptions:
         flags += ["-fno-exceptions", "-DWEBCPP_NO_EXCEPTIONS"]
     if args.sanitize:
