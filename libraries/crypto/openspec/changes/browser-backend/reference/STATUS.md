@@ -686,3 +686,9 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   DH(skS, pkR), computed on the native default backends, join the freed-state and stack scans,
   on the successful, cancelled and failed setups. P3: the spec and async.adoc cover moving or
   assigning into a context whose own message is in flight. P4: T103's sizes are added detail.
+  The stack scan reads the WebAssembly stack in linear memory: it proves nothing about a value an
+  optimized build keeps in WebAssembly locals, so it holds in the test's debug builds alone (not
+  in an Asyncify release build). Fix 4 (review-9-fix3.md F1, F2): the ChaCha test's uncancelled
+  baseline checks the first ciphertext against the file and its positive control (the AEAD's key
+  alone on the stack, in the context the handler holds); the low-order failure probes skEm
+  alone meaningfully.
