@@ -14,3 +14,6 @@ alias codecs : : : : <library>cbor <library>/webcpp/codecs//codecs ;
 
 # Optional direct Boost.JSON value mappings.
 alias boost_json : : : : <library>codecs <library>/webcpp//boost_json ;
+
+# Optional exact document mappings.
+alias document : : : : <library>codecs <library>/webcpp/document//document ;

@@ -66,6 +66,11 @@ def main() -> int:
             command = [compiler, *flags, str(test)]
             if test.stem in {"boost_json_test", "document_test"}:
                 command.append(str(args.webcpp / "tools/boost_json.cpp"))
+            if test.stem == "document_test":
+                charconv = sorted((args.webcpp / ".local/boost-source/libs/charconv/src").glob("*.cpp"))
+                if not charconv:
+                    parser.error("Document tests require Boost.Charconv sources in .local/boost-source")
+                command += ["-DBOOST_CHARCONV_SOURCE=1", "-DBOOST_CHARCONV_NO_LIB=1", *map(str, charconv)]
             if args.no_exceptions:
                 command.append(str(args.webcpp / "tools/throw_exception.cpp"))
             command += ["-o", str(executable)]

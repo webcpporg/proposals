@@ -60,9 +60,9 @@
 
 ## 11. Strict Boost.JSON adapter
 
-- [ ] 11.1 Add and observe failing behavioral tests (plan: Task 11, Steps 1-2).
-- [ ] 11.2 Implement and document the contract (plan: Task 11, Step 3).
-- [ ] 11.3 Verify and commit the deliverable (plan: Task 11, Steps 4-5).
+- [x] 11.1 Add and observe failing behavioral tests (plan: Task 11, Steps 1-2).
+- [x] 11.2 Implement and document the contract (plan: Task 11, Step 3).
+- [x] 11.3 Verify and commit the deliverable (plan: Task 11, Steps 4-5).
 
 ## 12. Exact document adapter and explicit dates
 

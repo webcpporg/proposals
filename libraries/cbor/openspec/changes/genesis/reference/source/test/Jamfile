@@ -6,7 +6,7 @@
 
 import webcpp ;
 
-project : requirements <library>/webcpp/cbor//cbor <library>/webcpp/cbor//codecs ;
+project : requirements <library>/webcpp/cbor//cbor <library>/webcpp/cbor//codecs <library>/webcpp/cbor//document ;
 webcpp.targets native emscripten wasip2 wasip3 ;
 webcpp.headers-alone cbor : ../include ;
 webcpp.run foundation : foundation_test.cpp ;
@@ -20,3 +20,4 @@ webcpp.run profiles : profiles_test.cpp ;
 webcpp.run semantics : semantics_test.cpp ;
 webcpp.run codecs : codecs_test.cpp ;
 webcpp.run boost_json : boost_json_test.cpp : <library>/webcpp/cbor//boost_json ;
+webcpp.run document : document_test.cpp : <library>/webcpp/cbor//document ;
