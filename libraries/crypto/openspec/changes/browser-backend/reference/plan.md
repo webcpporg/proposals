@@ -59,9 +59,9 @@ The lanes:
 - wasip2: `B2 toolset=clang-wasip2 testing.launcher=tools/boost/asio-wasip2/run.sh <targets>`
 - wasip3: `B2 toolset=clang-wasip3 testing.launcher=tools/boost/asio-wasip3/run.sh <targets>`
 - Emscripten (node 26, JSPI, the ordinary lane): `B2 toolset=emscripten <targets>`
-- Emscripten under Asyncify (crypto's own lane, Task 12): `B2 toolset=emscripten libs/crypto/test//asyncify`;
-  before Task 12 exists, a task runs its browser targets with `webcpp-suspend=asyncify` on the
-  command line.
+- Emscripten under Asyncify (crypto's own lane, declared in the review 7 fold, T89; Task 12 adds
+  the rest of it): `B2 toolset=emscripten libs/crypto/test//asyncify`, or a task's own
+  `<name>_asyncify` and `<name>_asyncify_no_exceptions` targets.
 - Chrome (crypto's own lane, Task 12): `B2 toolset=emscripten libs/crypto/test/browser//browser`.
 - the doc: `B2 libs/crypto/doc`; `python3 libs/crypto/doc/tables/generate.py --check`.
 - "the five local lanes" means native clang, gcc 15, wasip2, wasip3 and Emscripten over the
@@ -723,7 +723,8 @@ Model tier: standard. Covers tasks.md 4.3; D15, R13; the foundation's task 4.4.
 `test/browser/package.json` and `package-lock.json` (puppeteer, pinned as webrtc's),
 `test/browser/browser_oracle_test.cpp`, `test/browser_asyncify_stack_test.cpp`,
 `example/sizes` entries (`webcpp.size-table` of the two examples); modify `test/Jamfile`
-(`webcpp.lane asyncify : $(.asyncify) : emscripten ;`, `build-project browser ;`),
+(`build-project browser ;`; `webcpp.lane asyncify : $(.asyncify) : emscripten ;` is there
+since the review 7 fold, T89),
 `meta/` (the lanes' descriptions if crypto lists them), `doc/tables/crypto.json` (the lanes).
 
 **Interfaces:** `test/browser/Jamfile` is webrtc's model: a local rule `program` that declares,
@@ -764,6 +765,12 @@ verbatim); modify `doc/async.adoc` (the browser rows, the Cobalt paragraph, the 
 `doc/choosing_backend.adoc`, `doc/hpke.adoc` (the browser suites), `doc/index.adoc` or the nav
 (the chapter), `doc/tables/crypto.json` (use cases, the browser's notes), the changelog's source
 entry as crypto's `AGENTS.md` names it; rerun the generator.
+
+The guide also says (review 7's ⚠️, T83): the browser's synchronous forms need a build that can
+suspend (JSPI, or Asyncify through `/webcpp/crypto//browser`), and a call site that cannot
+gives `cannot_suspend` at run time; this beside the refusal of AES-GCM's default not linked on
+Emscripten, which offers `ciphers::gcm<ciphers::aes256<backends::browser>>` where BearSSL would
+have run anywhere.
 
 - [ ] **Step 1:** `python3 tools/doc/doc-check.py` over the new page fails (missing).
 - [ ] **Step 2 to 3:** write the pages.

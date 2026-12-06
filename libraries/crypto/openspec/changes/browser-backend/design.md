@@ -59,7 +59,7 @@ crypto's own WebCrypto oracles (`oracle_25519`, `p256_webcrypto_oracle`,
 `libs/webrtc/test/browser/`): each program built by `webcpp.variants` in both variants, with
 exceptions on and off, and a `webcpp.drive` whose `run.mjs` starts headless Chrome through
 puppeteer, loads each variant's artifact and waits for the program's success line; the CI's
-container has Chrome (`tools/ci/actions/chrome`). Crypto has no `browser` or `asyncify` lane yet.
+container has Chrome (`tools/ci/actions/chrome`). Crypto has its `asyncify` lane (T89) and no `browser` lane yet.
 
 **What webcpp::hash did** (`libs/hash`, `backends::webcrypto`, its D23 and rulings R73, R74):
 the asynchronous digest, HMAC, HKDF and PBKDF2 over WebCrypto, built with `emscripten::val`,
@@ -711,7 +711,8 @@ and refused where the stack cannot suspend."
 its Jamfile line; its fixes) and its cells, each with its capabilities (backend-concepts' one cell
 per capability): `gcm` (128 and 256 present; 192 present, `runtime`), `ed25519` (import, generate,
 public, signing, verifying; `runtime`), `x25519` (import, generate, public, agreement; `runtime`),
-`p256` (import, public, ECDSA signing and verifying of the message alone, ECDH; no generate,
+`p256` (import, public, its points (`p256_point`, which BearSSL checks and decompresses, T69,
+T82), ECDSA signing and verifying of the message alone, ECDH; no generate,
 owner decision 10; no digest forms, `p256_ecdsa_signing` and `p256_ecdsa_verifying`, T68); no export cell
 anywhere (owner decision 6);
 the asynchronous operations (`async_gcm`, `async_ed25519`, `async_x25519`, `async_p256`) gain the

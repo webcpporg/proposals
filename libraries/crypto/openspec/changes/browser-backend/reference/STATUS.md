@@ -493,3 +493,47 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   AES-128 and AES-256); a program that then uses the incremental members meets the one-shot
   refusal (`gcm_incremental_on_browser`), which names a native backend. Ed25519's and X25519's
   cells (`runtime: true`) and P-256's (`needs_default`) are never offered in a default's place.
+- **T82.** Review 7 m4: the browser's P-256 cell in D14 names its points too (`p256_point`, which
+  BearSSL checks and decompresses through p256-default, T69, T70), as the backends-* pages and
+  llms.txt now say (T86).
+- **T83.** Review 7 ⚠️: the browser's synchronous forms wait by suspending, so they need a build
+  that can suspend (JSPI, or Asyncify, under which a program's stack must be one Asyncify
+  instruments); the refusals that offer the browser in a native backend's place, such as
+  AES-GCM's default not linked on Emscripten (T81), do not say so. Task 13's guide says it; the
+  plan's Task 13 records it.
+- **T84.** Review 7 I1: the Ed25519ph refusal names both of its forms on an asynchronous backend
+  and no header ("WebCrypto has no Ed25519ph: crypto::signing_schemes::eddsa_prehashed's sign,
+  verify, async_sign and async_verify, and curves::ed25519::prehashed_signer, run on a native
+  backend."): `ed25519ph_engine`'s refusal goes through `ed25519ph_engine_refused`, which gives an
+  asynchronous backend this text and every other the family's "not in this program" refusal.
+  `browser_prehashed_signer` pins it for `prehashed_signer<sha2_512, browser>`, and the ed25519ph
+  row's browser entry cites it, not `browser_sign_ed25519_prehashed`, which tests the key pair's
+  sign. `browser_verify_ed25519_prehashed` pins the verify forms.
+- **T85.** Review 7 I2 and m3: a refusal of a default not linked says "no other backend there
+  replaces it" where every other cell on the target is decided at run time or needs the default
+  (the browser on Emscripten for Ed25519, X25519 and P-256), not "the one backend that has it
+  there"; and "the backends that have it" names what a cell needs linked beside it ("browser
+  (emscripten, with bearssl linked)"). The superproject's fixtures
+  `{ed25519,x25519,p256}_default_not_linked_on_emscripten` and `p256_on_sodium_on_emscripten` pin
+  both.
+- **T86.** Review 7 I3: crypto.json's browser entries say what an operation's browser cell
+  refuses at compile time (`refuses`, each part with the message test that pins it, which the
+  generator checks is declared) and what it needs linked (`needs`, an alias and optionally the
+  part that needs it); the backends-* pages, the matrix and llms.txt write both on the browser's
+  row: `secret()`, the secret encodes, a digest input, the incremental AES-GCM, the Ed25519ph
+  verify, and p256-default for every P-256 operation, ed25519-default and x25519-default for
+  `from_secret` and the secret decodes.
+- **T87.** Review 7 m1: a synchronous verify of a P-256 digest on the browser gives one error, the
+  prehash refusal: `p256_verify` checks the input's validity before the engine's verifying
+  capability, as `if constexpr` branches, not one `&&` that instantiated both. Pinned by
+  `browser_verify_p256_prehashed`. Ed25519's verify has the same `&&`, which no shipped backend
+  reaches, left as it is.
+- **T88.** Review 7 m2: the AES-GCM engine's assertion names both capabilities ("neither
+  crypto::capabilities::gcm nor crypto::capabilities::gcm_one_shot") and the destructor's reset
+  is guarded by the same check, so the assertion is the one error; pinned natively by
+  `gcm_engine_without_capability` and its MSVC twin.
+- **T89.** The `_asyncify` twins of the browser tests form crypto's own lane `asyncify`
+  (`libs/crypto/test//asyncify`, emscripten), declared now rather than in Task 12: as default
+  targets of libs/crypto/test they broke every build with no emscripten configured, the MSVC lane
+  over libs/crypto/test first ("unknown feature <exception-handling-method>", the composition of
+  `<webcpp-suspend>asyncify`), as asio's and webrtc's lanes asyncify avoid.
