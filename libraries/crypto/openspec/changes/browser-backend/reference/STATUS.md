@@ -613,3 +613,16 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   crypto's own changelog gets its line for the JSPI refusal with the browser backend's entry
   (its Unreleased is at ten lines too; the backend's line, added by the documentation task, names
   that a synchronous form is refused while another call of the program is suspended).
+- **T100.** Review 8 fold 2. N1: asio's inventory gains a `js_library` per profile (upstream/sync.py,
+  Emscripten's `src/browser/entry_stacks.js`; `ASIO_EMSCRIPTEN_JS_LIBRARY` in sources.jam for
+  build.jam), linked by both out-of-tree recipes; the consumer passes in JSPI and Asyncify, direct
+  and CMake (failed before on `webcpp_asio_entry_stack_alone`). N4: entry_stacks.js counts the
+  imports Emscripten makes suspending by Emscripten's own predicate. N6: the Asyncify nesting rule
+  reads `Asyncify.exportCallStack`, the `dynCall_*` exports above the outermost call aside (the
+  `invoke_*` imports of JavaScript exception handling call them; known by name, or through
+  `dynCalls` when a release build minifies the names). Wrapping the imports instead fails in a
+  release build, which never instruments them (the minified and closure twins trapped, asio's
+  release suspended_entry hung). Undetected under Asyncify: a function JavaScript called through
+  a function pointer while an export runs. N3: explicit hold and release of WebCrypto's
+  settlements. N5: cannot_suspend's message names an export called from JavaScript that main
+  called.

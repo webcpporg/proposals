@@ -422,12 +422,12 @@ bookkeeping of `src/browser/suspension.js`, a pre-js:
 
 The error's message: "webcpp::crypto: this call waits for the browser's WebCrypto, but the
 WebAssembly stack cannot suspend here (a static initializer before main, a plain export called
-from a JavaScript event, an export called while main or another export is suspended, a
-main_thread_context handler, a worker thread); call it on main's stack or an export listed for
-suspension, or call its async_ form". The refusal writes nothing to the
+from a JavaScript event, an export called while main or another export is suspended, an export
+called from JavaScript that main called, a main_thread_context handler, a worker thread); call it
+on main's stack or an export listed for suspension, or call its async_ form". The refusal writes nothing to the
 outputs (spans untouched, as a guard's refusal), consumes nothing and calls no WebCrypto function.
 
-What the detector cannot see (R6), documented beside asio's four undetectable calls: under JSPI a
+What the detector cannot see (R6), documented beside asio's undetectable calls: under JSPI a
 JavaScript function called synchronously from C++ that calls a plain export of the module (the
 JavaScript frames between make the stack unsuspendable while a promising activation runs), which
 gives JSPI's `SuspendError`; under Asyncify a plain export called directly, not through `ccall`
@@ -435,8 +435,16 @@ with `async: true`, after `main` returned, which waits but returns early to its 
 A third case is refused rather than unseen: under Asyncify a program that links dynamically
 (`-sMAIN_MODULE`) finds `main` through `resolveGlobalSymbol`, not `_main`, so no export is known
 as `main`'s and a synchronous form refuses (`cannot_suspend`) on `main`'s stack; its asynchronous
-forms and an export through `ccall` with `async: true` are unchanged. A program without `main`
-(`--no-entry`) has no `main` to know, and links with Closure Compiler.
+forms and an export through `ccall` with `async: true` are unchanged. Under Asyncify an export
+called from JavaScript that a running export called (an `EM_ASM`'s, an `EM_JS`'s, a library
+function's) is refused too, since Asyncify cannot unwind through that JavaScript: suspension.js
+reads Asyncify's stack of exports, which must hold one such call, the `dynCall_*` exports above the
+outermost call aside, which the `invoke_*` imports of JavaScript exception handling call. They are
+known by name, or in a release build, which minifies the names, through Emscripten's `dynCalls`;
+the imports cannot tell, since an optimized build without assertions never instruments them
+(review 8 fold 2 N6). A `dynCall_*` export that other JavaScript calls above the outermost call
+(embind's, a program's) is not seen. A program without `main` (`--no-entry`) has no `main` to
+know, and links with Closure Compiler.
 
 ### D6. The keys
 
