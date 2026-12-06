@@ -200,3 +200,38 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
 - **T29.** Notes for later tasks: Task 8's faults pre-js reads `webcppCrypto.calls` instead of a
   counter of its own; design D5, R5, the spike table row and plan Task 1's file table describe the
   pre-js and are brought to the JavaScript library in Task 13 (T12).
+
+## Task 3 rulings (AES-GCM on the browser)
+
+- **T30.** Plan Task 3 Step 1 said trystero's 16-byte nonce is refused (`invalid_nonce_size`) as
+  on every backend; it is not: every backend takes 1 to `max_nonce_size` (128) bytes (spec section
+  2.4), and WebCrypto takes any non-empty IV. The test seals with a 16-byte nonce as BearSSL
+  seals; the refused nonces are the empty one and those over 128 bytes (Wycheproof's 257-byte
+  ones), before any WebCrypto call.
+- **T31.** `detail::waits_synchronously_v<Backend>` (false for a backend that completes by itself
+  but the browser) replaces `!asynchronous_backend_v` in the synchronous members' assertions, so
+  that the browser's synchronous forms compile and `opaque_async`'s keep refusing.
+  `detail::synchronous_wait<Backend>::allowed()`, which browser.hpp specialises with
+  `require_suspension()`, is the first step of every synchronous member, so that `cannot_suspend`
+  comes before the guards' errors (the spec's "before any check of its inputs"); the engine asks
+  again (design D3's shape).
+- **T32.** `backend::gcm_one_shot<E>` is GCM in one shot alone (seal and open of the whole
+  message). `ciphers::gcm`'s one-shot members call its `seal` and `open`; every incremental member
+  (`end_open` too) asks `gcm_incremental_checked`, whose assertion is D2's text; clang gives one
+  diagnostic per engine, whichever incremental member is instantiated first (the message test
+  `gcm_incremental_on_browser` expects one).
+- **T33.** `async_settle`'s `start` returns `result<uint32_t>`: a refusal (a guard, the key's
+  thread) completes, posted, with its error, the outputs untouched and no WebCrypto call. A new
+  `fail` argument zeroes the outputs that are not the completion's value (an AEAD's data) on a
+  completion with an error after the promise started (a cancellation, a defect); the empty value
+  is `async_access::empty<Value>()`, so that a `gcm` (private default constructor) completes.
+  The asynchronous engine runs the AEAD's guards through `async_access::guard_message` and fills a
+  `gcm` imported through `async_access::engine_state` and `mark_keyed`.
+- **T34.** An envelope's bytes are read from an offset (`webcpp_crypto_envelope_copy(handle,
+  offset, output, capacity)`) and sized (`webcpp_crypto_envelope_size`), so that a seal's
+  `ciphertext || tag` lands in data and the tag; webcrypto.js reads every pointer with `>>> 0`.
+  Sizes over `INT_MAX` (the `int` the imports take, wasm32 spans of up to 4 GiB) give
+  `message_too_long` before WebCrypto.
+- **T35.** The tests' JavaScript helpers live in `webcpp::test::crypto_browser`: the former
+  `webcpp::test::crypto::browser` hid the `crypto` alias that `support/gcm_checks.hpp` declares in
+  `webcpp::test`.
