@@ -314,7 +314,8 @@ webcpp::asio as the reason.
 | HPKE suites over the above | every form (D11) | composed |
 
 Every other algorithm on `backends::browser` keeps the refusal it has (the constructions WebCrypto
-lacks name a native backend: `refuse_aead_on_asynchronous_backend`, the prehashed inputs, Ed25519ph;
+lacks name the backends that have them: `refuse_on_asynchronous_backend`, generated per family
+(T106), the prehashed inputs, Ed25519ph;
 the generated refusal of the primary engine for secp256k1, raw ChaCha20 and the raw AES block,
 which names the backends that have them), now worded for both forms (R11). GCM's incremental forms
 (the streaming open of crypto/api-gaps) stop the build on the browser: WebCrypto has no

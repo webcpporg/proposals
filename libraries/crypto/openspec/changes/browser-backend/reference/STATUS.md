@@ -717,3 +717,27 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   after the slotted sign completed with `operation_aborted` (with the cancellation disabled the
   build without exceptions failed at once instead of at the 120 s bound); the use case names
   `/webcpp/crypto//browser` for Emscripten alone. tasks.md 4.1 is ticked: the full lanes are green.
+- **T106.** Ruling (Task 11): the refusals of the constructions a backend that completes by itself
+  lacks name the backends that have the family. Reason: the spec ("Browser: native backends beside
+  it") is binding, and a generated list keeps one message (P12) without divergence; if wrong, the
+  cost is only message texts. `refuse_on_asynchronous_backend<Family, Backend>` replaces the three
+  hand-written refusals and instantiates `detail::asynchronous_refusal<Family, Backend>`, which
+  generate.py writes per family into `detail/capabilities.hpp` from `have_list`, the list of the
+  family's refusal of the browser; generate_test compares the two lists for every such family
+  (a list cut short fails it). WebCrypto's words on the browser's backend alone ("on which only
+  AES-GCM seals and opens" for ChaCha20-Poly1305 and its forms, the secret boxes, the boxes and the
+  sealed box); on another backend that completes by itself, part A's stand-in included, the words
+  of such a backend. Still the build's one message before any member: every message test is built
+  `alone`. Part A's 21 `*_asynchronous_backend` message tests expect the new texts (failing first
+  against D6's text) and the MSVC twins' prose follows; messages.adoc and aead.adoc's listing.
+- **T107.** Task 11 (tasks.md 4.2): `example/browser_and_native.cpp`, on Emscripten alone (D12): a
+  P-256 identity on WebCrypto and a server's key pair on BearSSL sign one message, their public keys
+  carried by `formats::raw`, each signature verified on the other backend (WebCrypto's under
+  `any_s`); secp256k1 on libsecp256k1; ChaCha20-Poly1305 on its native default; AES-256-GCM on
+  WebCrypto; printed outcomes alone. It ends through `webcpp::test::exit_status`, as asio's examples
+  do, since Asyncify loses the value of a `main` that suspended (the Asyncify run printed every line
+  and failed on the lost status before). Built and compared in JSPI and Asyncify, exceptions on and
+  off. Shown in async.adoc's browser section (`crypto-async-browser-and-native`) until Task 13's
+  chapter. Message tests `secp256k1_on_browser`, `chacha20_on_browser` and `chacha_on_browser`
+  (both forms each), with crypto.json's refused browser cells and their fixes. tasks.md 4.2 is
+  ticked once the full lanes are green.
