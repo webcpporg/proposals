@@ -574,3 +574,42 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   (`emscripten_proxy_callback_with_ctx`), and the worker suspends until it ends; a zero timeout
   keeps the SDK's route. asio's matrix and building guide say what works on a worker; D5 and D9
   are amended.
+
+## Task 8 fold rulings (review-8.md)
+
+- **T97.** (Coordinator ruling.) Under JSPI the stack cannot suspend while another activation of
+  the module is suspended, nor in an activation running above another (R16). Review 8 m4's event
+  wait in `browser_entries` let `main` resume every millisecond while the listed export waited
+  for WebCrypto, and the export's `result<gcm>` was destroyed with a corrupt index: the module's
+  activations share one C stack in linear memory, which JSPI does not switch. A 30-line program
+  without webcpp reproduced it (every byte of a listed export's frame overwritten once `main`
+  resumed and unwound); Asyncify, which runs one suspension at a time, aborts there in a debug
+  build and already refused it in crypto's detector. The old 300 ms timer had hidden it. Both
+  cases fail before the fix (`browser_suspension`, `browser_entries`); `suspension.js` counts the
+  suspended activations, and `webcpp_crypto_can_suspend` answers 1 only for one running
+  activation with none suspended. The `cannot_suspend` message, `errors.adoc`, D5, the spec's
+  scenario and `suspension.hpp` say so. The same hazard was in asio's run family, which crypto's
+  detector does not cover (a listed export running another `io_context` while `main` waits):
+  `suspended_entry` reproduces it (JSPI ran the export's run; Asyncify aborted), and asio's
+  `src/browser/entry_stacks.js` now keeps the module's suspended and running entry stacks
+  through Emscripten's own instrumentation, so that the run family refuses such a call, asserting
+  and returning 0. Cobalt suspends only through asio's run and inherits the refusal.
+- **T98.** Review 8 I1: a pthread whose `io_context` waited lost its raw return value under
+  Asyncify (`worker_return`, failing first). asio starts every thread through a
+  `pthread_create` wrapper (`-Wl,--wrap=pthread_create`, threading=multi) that ends it with
+  `pthread_exit`, which keeps the value in both variants; the SDK witness
+  (`probes/pthread_return.cpp`, built without asio) still fails, as documented.
+- **T99.** (Coordinator ruling on review 8 m9; AGENTS.md chapter 5: at most ten lines, most
+  important first, a version's documentation work one line.) asio's Unreleased, rebalanced, in
+  this order: the resolver results (breaking); the removed cobalt targets (breaking); the refused
+  run from a suspendable export while another entry stack is suspended or runs below it (T97,
+  silent memory corruption before); browser waits completing worker proxy messages and a
+  worker's own Promises (absorbs I1's return value and m1's rejected wait, the same symptoms);
+  the restored turn-budget entry; posted completions after reentry with hint one; the timer test
+  dependencies; the three diagnostic tests; `make_tls_client_context`'s `[[nodiscard]]`; one
+  line for the guides, example coverage and measurements (the two documentation lines merged).
+  "Improved exception analysis of system executor initialization without changing fatal
+  behavior" went: it changes no behaviour, the least user-visible. The changelog form lint passes.
+  crypto's own changelog gets its line for the JSPI refusal with the browser backend's entry
+  (its Unreleased is at ten lines too; the backend's line, added by the documentation task, names
+  that a synchronous form is refused while another call of the program is suspended).
