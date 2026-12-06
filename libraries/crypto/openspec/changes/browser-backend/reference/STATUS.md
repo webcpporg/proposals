@@ -404,3 +404,43 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   (Review 5 m2.) webcrypto.js's long comment is wrapped; a line-length rule for JavaScript is not
   added: over two hundred lines of other libraries' `.mjs` files pass 100 columns today, which a
   rule would fail in streams that are not this one.
+
+## Task 6 rulings (P-256 on the browser)
+
+- **T66.** A P-256 key pair's two CryptoKeys, ECDSA's (`sign`) and ECDH's (`deriveBits`), both
+  imported from the one PKCS#8, are kept under one handle of webcrypto.js's key table as
+  `{ecdsa, ecdh}`, where the plan said two handles: one handle is one delete, one thread check
+  and one moved-from state, and the two keys never live apart. `last_p256_locked` checks both
+  keys non-extractable, private, P-256, with their one usage each.
+- **T67.** No public-key engine and no `_import_public_raw` for P-256: the browser's public key is
+  the BearSSL-checked point, and webcrypto.js's public-key cache (keyed by algorithm and point,
+  64 entries) imports it at its first verify as ECDSA's and at its first agreement as ECDH's
+  (design R8). `browser_p256` counts the raw imports: none at spki's decode, one at the first
+  verify, none at the second, one more at the first agreement.
+- **T68.** The browser's P-256 engine has the message forms alone: WebCrypto's ECDSA hashes the
+  message itself, so `prehashed` is refused on the browser (Task 7 words the refusal).
+- **T69.** The browser computes a scalar's point and checks and decompresses a public point with
+  BearSSL, P-256's native default: `detail::browser::p256_public_from_scalar`,
+  `p256_valid_point` and `p256_decompress` in `detail/browser/public_keys.hpp` beside Ed25519's
+  and X25519's (T46, T62), each stopping the build where P-256's default is not BearSSL or is not
+  linked. Unlike Ed25519's and X25519's, P-256's `generate` needs `p256-default` too: it draws a
+  scalar through `random_device` and imports it, its PKCS#8 holding the point.
+  `timing_coverage_bearssl` checks the three `uncovered` and equal to BearSSL's key pair, and the
+  constant-time lane's `paths.hpp` checks the scalar's point (`browser_p256_public_helper`).
+- **T70.** P-256's PKCS#8 layout (`p256_pkcs8_prefix`, `p256_pkcs8_infix`, the sizes) moved from
+  `curves/p256/formats.hpp` to `detail/rfc5915.hpp` with `write_p256_pkcs8`, which both the key
+  pair's `formats::pkcs8` and the browser's import write with, as T50 and T59 moved Ed25519's and
+  X25519's.
+- **T71.** P-256's private formats follow T49 and T60: `p256_secret_passes_v` is split into
+  `p256_secret_enters_v` and `p256_secret_leaves_v`; on the browser raw, pkcs8 and pem(pkcs8)
+  decode and their encode is refused with D16's one text (`private_export_kept`). Message tests
+  `browser_secret_p256` and `browser_pkcs8_encode_p256`.
+- **T72.** The key pair's draw of a scalar (`drawn_scalar`, the `random_device` loop below n) and
+  its low-S normalisation are the family's own, reached by the asynchronous engine through
+  `detail::async_access::drawn_scalar` and `low_s_signature`, so the synchronous and asynchronous
+  forms draw and normalise alike. Every browser signature is low S (200 messages, Wycheproof);
+  the RFC 6979 signature, high S, verifies under `any_s` and is `invalid_signature` under
+  `low_s_only` before any WebCrypto call.
+- **T73.** `browser_static_initializer`'s static object now generates a P-256 key pair on the
+  browser (the plan's Task 6 step), linking `p256-default`; the pinned line is unchanged in the
+  four builds.
