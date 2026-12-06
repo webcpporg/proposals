@@ -18,9 +18,9 @@
 
 ## 4. Error-aware container and string iteration
 
-- [ ] 4.1 Add and observe failing behavioral tests (plan: Task 4, Steps 1-2).
-- [ ] 4.2 Implement and document the contract (plan: Task 4, Step 3).
-- [ ] 4.3 Verify and commit the deliverable (plan: Task 4, Steps 4-5).
+- [x] 4.1 Add and observe failing behavioral tests (plan: Task 4, Steps 1-2).
+- [x] 4.2 Implement and document the contract (plan: Task 4, Step 3).
+- [x] 4.3 Verify and commit the deliverable (plan: Task 4, Steps 4-5).
 
 ## 5. Checked indexes and standard algorithms
 

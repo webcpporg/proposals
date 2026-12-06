@@ -11,7 +11,31 @@
 
 #include <webcpp/cbor/views/item.hpp>
 
+namespace webcpp::cbor::detail {
+/** Access bridge for checked index records and parent descriptors. */
+struct index_access;
+}  // namespace webcpp::cbor::detail
+
 namespace webcpp::cbor::views {
+
+/** Caller-owned index storage. */
+class index_workspace;
+/** A checked forward range backed by caller-owned records.
+ @tparam Traits Fixed storage and diagnostic capacities.
+ @tparam Map Whether records describe map entries.
+*/
+template <class Traits, bool Map>
+class basic_indexed_view;
+/** A checked array range preserving the selected traits.
+ @tparam Traits Fixed storage and diagnostic capacities.
+*/
+template <class Traits>
+using basic_indexed_array_view = basic_indexed_view<Traits, false>;
+/** A checked map range preserving the selected traits.
+ @tparam Traits Fixed storage and diagnostic capacities.
+*/
+template <class Traits>
+using basic_indexed_map_view = basic_indexed_view<Traits, true>;
 
 /** End marker for lazy error-aware traversal. */
 struct item_sentinel {};
@@ -241,6 +265,8 @@ class basic_array_view {
     detail::view_descriptor<Traits> state_;
     /** Typed item access establishes the array kind. */
     friend class basic_item_view<Traits>;
+    /** Checked index construction can borrow this immutable descriptor. */
+    friend struct detail::index_access;
 
     /** Binds an already recognized array. */
     explicit basic_array_view(detail::view_descriptor<Traits> state) : state_(state) {}
@@ -291,6 +317,13 @@ public:
         return error;
     }
 
+    /** Builds a checked forward range over caller-owned records.
+     @param workspace Exclusive storage borrowed by the returned view.
+     @return A checked array or a validation/storage diagnostic.
+    */
+    [[nodiscard]] basic_result<basic_indexed_array_view<Traits>, Traits> indexed(
+        index_workspace& workspace) const;
+
     /** Scans every child and reports structural failures.
      @return The actual count without claiming constant-time sizing.
     */
@@ -315,6 +348,8 @@ class basic_map_view {
     detail::view_descriptor<Traits> state_;
     /** Typed item access establishes the map kind. */
     friend class basic_item_view<Traits>;
+    /** Checked index construction can borrow this immutable descriptor. */
+    friend struct detail::index_access;
 
     /** Binds an already recognized map. */
     explicit basic_map_view(detail::view_descriptor<Traits> state) : state_(state) {}
@@ -341,6 +376,13 @@ public:
     std::optional<std::uint64_t> declared_size() const noexcept {
         return state_.value.declared_size();
     }
+
+    /** Builds a checked forward range over caller-owned records.
+     @param workspace Exclusive storage borrowed by the returned view.
+     @return A checked map or a validation/storage diagnostic.
+    */
+    [[nodiscard]] basic_result<basic_indexed_map_view<Traits>, Traits> indexed(
+        index_workspace& workspace) const;
 
     /** Scans every key and value and reports structural failures.
      @return The actual pair count without constant-time sizing claims.
