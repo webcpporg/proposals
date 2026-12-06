@@ -10,6 +10,7 @@
 #include <webcpp/cbor/config.hpp>
 
 #include <webcpp/cbor/detail/header.hpp>
+#include <webcpp/cbor/detail/profile.hpp>
 #include <webcpp/cbor/detail/utf8.hpp>
 
 #include <array>
@@ -45,6 +46,8 @@ class structural_scanner {
         bool value_pending{};
         /** Concatenated payload bytes of an indefinite string. */
         std::size_t string_bytes{};
+        /** Current and previous complete map-key boundaries in the immutable input. */
+        std::size_t key_start{}, previous_start{}, previous_end{};
     };
 
     /** Immutable original bytes for physical diagnostics. */
@@ -110,6 +113,11 @@ class structural_scanner {
 
     /** Opens a container/string or finishes a scalar/definite string immediately. */
     basic_result<bool, Traits> visit(header const& value) {
+        if (validation_.profile && *validation_.profile != encoding_profile::general &&
+            !preferred_header(input_, value))
+            return located(failure<Traits>(errc::non_deterministic_encoding,
+                                           error_stage::validation, value.type_offset,
+                                           value.start));
         const auto depth = check_depth<Traits>(value, depth_, options_);
         if (!depth) {
             return located(depth.error());
@@ -136,14 +144,26 @@ class structural_scanner {
     }
 
     /** Records one complete child, preserving map pair boundaries. */
-    void complete_child() noexcept {
+    basic_result<void, Traits> complete_child() {
         auto& parent = stack_[stack_size_ - 1];
         if (parent.value.major == 5 && !parent.value_pending) {
+            if (validation_.profile && *validation_.profile != encoding_profile::general &&
+                parent.previous_end != 0 &&
+                compare_keys(input_.subspan(parent.previous_start,
+                                            parent.previous_end - parent.previous_start),
+                             input_.subspan(parent.key_start, position_ - parent.key_start),
+                             *validation_.profile) >= 0)
+                return located(failure<Traits>(errc::non_deterministic_encoding,
+                                               error_stage::validation, parent.key_start,
+                                               parent.key_start));
+            parent.previous_start = parent.key_start;
+            parent.previous_end = position_;
             parent.value_pending = true;
         } else {
             parent.value_pending = false;
             ++parent.index;
         }
+        return {};
     }
 
     /** Reports whether the next operation closes the current frame. */
@@ -199,8 +219,7 @@ public:
 
     /** Finishes a recognized root whose header has already been charged to the work count. */
     basic_result<std::size_t, Traits> run(header const& root) {
-        if (validation_.known_tags || validation_.unique_keys != key_equivalence::none ||
-            (validation_.profile && *validation_.profile != encoding_profile::general)) {
+        if (validation_.known_tags || validation_.unique_keys != key_equivalence::none) {
             return failure<Traits>(errc::unsupported_representation, error_stage::validation,
                                    root.type_offset, root.start);
         }
@@ -222,7 +241,9 @@ public:
                 }
                 --stack_size_;
                 if (stack_size_ != 0) {
-                    complete_child();
+                    const auto completed = complete_child();
+                    if (!completed)
+                        return completed.error();
                 }
                 continue;
             }
@@ -233,6 +254,9 @@ public:
                 }
                 continue;
             }
+            auto& parent = stack_[stack_size_ - 1];
+            if (parent.value.major == 5 && !parent.value_pending)
+                parent.key_start = position_;
             const auto next = read_header<Traits>(input_, position_, options_, work_);
             if (!next) {
                 return located(next.error());
@@ -242,7 +266,9 @@ public:
                 return complete.error();
             }
             if (*complete) {
-                complete_child();
+                const auto completed = complete_child();
+                if (!completed)
+                    return completed.error();
             }
         }
         return position_;

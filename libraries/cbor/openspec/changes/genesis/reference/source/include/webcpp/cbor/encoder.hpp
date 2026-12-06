@@ -9,13 +9,14 @@
 
 #include <webcpp/cbor/config.hpp>
 
-#include <webcpp/cbor/detail/numeric.hpp>
+#include <webcpp/cbor/detail/profile.hpp>
 #include <webcpp/cbor/detail/utf8.hpp>
 #include <webcpp/cbor/options.hpp>
 #include <webcpp/cbor/sink.hpp>
 
 #include <array>
 #include <concepts>
+#include <cstring>
 #include <string_view>
 #include <utility>
 
@@ -57,6 +58,12 @@ class basic_encoder {
         std::uint64_t chunk_index{};
         /** UTF-8 state scoped to one logical or encoded chunk. */
         detail::utf8_state utf8{};
+        /** Previous key's retained arena interval. */
+        std::size_t previous_offset{}, previous_size{};
+        /** Current key's independently retained arena interval. */
+        std::size_t current_offset{}, current_size{};
+        /** Whether this map captures bytes for its current key. */
+        bool key_open{};
     };
 
     /** Explicit output ownership. */
@@ -75,6 +82,8 @@ class basic_encoder {
     std::size_t tags_{};
     /** Accepted bytes emitted during this encoder operation. */
     std::size_t written_{};
+    /** Bytes occupied by all live map-key intervals. */
+    std::size_t arena_used_{};
     /** Whether the single root has completed. */
     bool root_complete_{};
     /** Whether finish has successfully committed this operation. */
@@ -117,9 +126,6 @@ class basic_encoder {
                 Traits::max_tags_per_item) {
             return poison(error(errc::invalid_options, error_stage::resource));
         }
-        if (options_.profile != encoding_profile::general) {
-            return poison(error(errc::unsupported_representation, error_stage::validation));
-        }
         return {};
     }
 
@@ -147,11 +153,73 @@ class basic_encoder {
             }
             return {};
         }
-        auto const& parent = stack_[stack_size_ - 1];
+        auto& parent = stack_[stack_size_ - 1];
         if (parent.major < 4 ||
             (!parent.indefinite && parent.observed == parent.declared && !parent.value_pending)) {
             return poison(error(errc::invalid_state));
         }
+        if (options_.profile != encoding_profile::general && parent.major == 5 &&
+            !parent.value_pending && !parent.key_open) {
+            parent.current_offset = arena_used_;
+            parent.current_size = 0;
+            parent.key_open = true;
+        }
+        return {};
+    }
+
+    /** Compacts one released key interval and relocates every other live interval. */
+    void release_key(std::size_t offset, std::size_t size) noexcept {
+        if (size == 0)
+            return;
+        std::memmove(workspace_.key_bytes.data() + offset,
+                     workspace_.key_bytes.data() + offset + size, arena_used_ - offset - size);
+        for (std::size_t i = 0; i < stack_size_; ++i) {
+            auto& current = stack_[i];
+            if (current.previous_size != 0 && current.previous_offset >= offset + size)
+                current.previous_offset -= size;
+            if (current.key_open && current.current_offset >= offset + size)
+                current.current_offset -= size;
+        }
+        arena_used_ -= size;
+    }
+
+    /** Inserts one copied emission into a contiguous current key, relocating other intervals. */
+    void capture(frame& owner, bytes_view bytes) noexcept {
+        if (bytes.empty())
+            return;
+        const auto insertion = owner.current_offset + owner.current_size;
+        std::memmove(workspace_.key_bytes.data() + insertion + bytes.size(),
+                     workspace_.key_bytes.data() + insertion, arena_used_ - insertion);
+        for (std::size_t i = 0; i < stack_size_; ++i) {
+            auto& current = stack_[i];
+            if (current.previous_size != 0 && current.previous_offset >= insertion)
+                current.previous_offset += bytes.size();
+            if (&current != &owner && current.key_open && current.current_offset >= insertion)
+                current.current_offset += bytes.size();
+        }
+        std::memcpy(workspace_.key_bytes.data() + insertion, bytes.data(), bytes.size());
+        owner.current_size += bytes.size();
+        arena_used_ += bytes.size();
+    }
+
+    /** Compares and retains the current key only after its complete encoded extent is known. */
+    basic_result<void, Traits> finish_key(frame& parent) {
+        if (!parent.key_open)
+            return {};
+        if (parent.previous_size != 0) {
+            const bytes_view arena = workspace_.key_bytes;
+            if (detail::compare_keys(arena.subspan(parent.previous_offset, parent.previous_size),
+                                     arena.subspan(parent.current_offset, parent.current_size),
+                                     options_.profile) >= 0)
+                return poison(error(errc::non_deterministic_encoding, error_stage::validation));
+            const auto offset = parent.previous_offset, size = parent.previous_size;
+            parent.previous_size = 0;
+            release_key(offset, size);
+        }
+        parent.previous_offset = parent.current_offset;
+        parent.previous_size = parent.current_size;
+        parent.current_size = 0;
+        parent.key_open = false;
         return {};
     }
 
@@ -160,6 +228,11 @@ class basic_encoder {
         if (bytes.size() > options_.max_output_bytes - written_) {
             return poison(error(errc::size_limit, error_stage::resource));
         }
+        std::size_t captures = 0;
+        for (std::size_t i = 0; i < stack_size_; ++i)
+            captures += stack_[i].key_open ? 1 : 0;
+        if (captures != 0 && bytes.size() > (workspace_.key_bytes.size() - arena_used_) / captures)
+            return poison(error(errc::workspace_too_small, error_stage::resource));
         const auto result = sink_.write(bytes);
         if (!result) {
             auto diagnostic = result.error();
@@ -171,6 +244,9 @@ class basic_encoder {
             }
             return poison(diagnostic);
         }
+        for (std::size_t i = 0; i < stack_size_; ++i)
+            if (stack_[i].key_open)
+                capture(stack_[i], bytes);
         written_ += bytes.size();
         return {};
     }
@@ -204,6 +280,9 @@ class basic_encoder {
         }
         auto& parent = stack_[stack_size_ - 1];
         if (parent.major == 5 && !parent.value_pending) {
+            const auto checked = finish_key(parent);
+            if (!checked)
+                return checked.error();
             parent.value_pending = true;
         } else {
             if (parent.observed == std::numeric_limits<std::uint64_t>::max()) {
@@ -244,6 +323,8 @@ class basic_encoder {
              declared > std::numeric_limits<std::size_t>::max())) {
             return poison(error(errc::size_limit, error_stage::resource));
         }
+        if (indefinite_length && options_.profile != encoding_profile::general)
+            return poison(error(errc::non_deterministic_encoding, error_stage::validation));
         basic_result<void, Traits> emitted{};
         if (indefinite_length) {
             const std::array<std::uint8_t, 1> opening{
@@ -290,6 +371,8 @@ class basic_encoder {
                 return emitted.error();
             }
         }
+        if (current.previous_size != 0)
+            release_key(current.previous_offset, current.previous_size);
         --stack_size_;
         --depth_;
         return complete_item();
@@ -436,6 +519,8 @@ public:
         if (!detail::valid_float_bits(value)) {
             return poison(error(errc::number_out_of_range, error_stage::conversion));
         }
+        if (options_.profile != encoding_profile::general)
+            value = detail::preferred_float(value);
         const std::size_t size = value.width == float_width::binary16   ? 2
                                  : value.width == float_width::binary32 ? 4
                                                                         : 8;
@@ -742,6 +827,7 @@ public:
         depth_ = 0;
         tags_ = 0;
         written_ = 0;
+        arena_used_ = 0;
         root_complete_ = false;
         finished_ = false;
         failure_.reset();

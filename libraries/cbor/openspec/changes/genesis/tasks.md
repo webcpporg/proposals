@@ -36,9 +36,9 @@
 
 ## 7. Span/counting sinks and streaming encoder
 
-- [ ] 7.1 Add and observe failing behavioral tests (plan: Task 7, Steps 1-2).
-- [ ] 7.2 Implement and document the contract (plan: Task 7, Step 3).
-- [ ] 7.3 Verify and commit the deliverable (plan: Task 7, Steps 4-5).
+- [x] 7.1 Add and observe failing behavioral tests (plan: Task 7, Steps 1-2).
+- [x] 7.2 Implement and document the contract (plan: Task 7, Step 3).
+- [x] 7.3 Verify and commit the deliverable (plan: Task 7, Steps 4-5).
 
 ## 8. Deterministic profiles and key workspace
 
