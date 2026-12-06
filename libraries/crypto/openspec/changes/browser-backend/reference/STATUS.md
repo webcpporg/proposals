@@ -271,3 +271,9 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
 - **T43.** (review 3 m5) Where WebCrypto has no 192-bit AES (Chrome), `from_key` of an AES-192
   `gcm` gives `errc::not_supported`; the browser tests accept it and count Wycheproof's 192-bit
   tests so, and `wycheproof(true)` runs the file with node made to refuse them.
+- **T44.** (the page's build, a lane gap of Tasks 1 to 3) crypto's reference is read natively, and
+  a native reference now leaves out a public header whose body opens with `#ifndef __EMSCRIPTEN__`
+  and an `#error` (tools/doc/reference.py, doc_test): `backends/browser.hpp` and its detail
+  headers. `backends::browser` stays in the reference through its documented declaration in
+  `config.hpp`. browser.hpp's `@see "The browser's backend"` is gone until Task 13 writes that
+  section of the guide, and returns with it.
