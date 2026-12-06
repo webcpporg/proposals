@@ -670,10 +670,19 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   encryptions, 96 exports); the freed-state scan looks for `secret` (the schedule's), not
   `shared_secret` (never in the state). N4: `browser_hpke_moved_asserts_off` checks the ruling with
   assertions off. Ruling (coordinator): `browser_hpke` stays four programs (debug builds keep
-  their names; the code section is 3 MB). Correction of T102 and crypto 70ea1f1's message, which
-  named Asyncify alone: the one program of every suite was 1,050,757,904 bytes of WebAssembly
-  under JSPI with Wasm exceptions, 1,048,687,484 without exceptions, 1,070,543,095 under Asyncify
-  without exceptions and 1,086,018,120 under Asyncify with JavaScript exceptions, every variant
-  past 1 GB; the last passed V8's 1 GiB (1,073,741,824 bytes) module limit and failed to
-  instantiate.
-
+  their names; the code section is 3 MB). Added detail to T102, which was right that only
+  Asyncify with JavaScript exceptions passed the limit: the one program of every suite was
+  1,050,757,904 bytes of WebAssembly under JSPI with Wasm exceptions, 1,048,687,484 without
+  exceptions, 1,070,543,095 under Asyncify without exceptions and 1,086,018,120 under Asyncify
+  with JavaScript exceptions; the last alone passed V8's 1 GiB (1,073,741,824 bytes) module limit
+  and failed to instantiate.
+- **T104.** Review 9 fix 3 (review-9-fix2.md P1-P4). P1: the composed operation consumes every
+  step's value on its failure and cancellation path (an AEAD holding the schedule's key, a key
+  pair, an agreement), destroyed before the handler; `consume` refuses an lvalue or const value
+  at compile time. `browser_hpke` cancels the seam's ChaCha20-Poly1305 setup (libsodium's
+  `async_from_key` ignores the slot) after each turn and fails it on a peer of low order; the
+  AEAD's key was on the stack below the handler on the cancellation that landed on
+  `async_from_key`, before the fix. P2: the DH halves, DH(skE, pkR) and in the auth modes
+  DH(skS, pkR), computed on the native default backends, join the freed-state and stack scans,
+  on the successful, cancelled and failed setups. P3: the spec and async.adoc cover moving or
+  assigning into a context whose own message is in flight. P4: T103's sizes are added detail.
