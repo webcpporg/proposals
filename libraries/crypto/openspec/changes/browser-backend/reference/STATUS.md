@@ -54,6 +54,20 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
     `supports_capability_v<capabilities::..., B>` asks one cell;
   - `crypto::error`'s last value is `counter_overflow = 22` (primitives); this change's
     `cannot_suspend` and `key_on_another_thread` are 23 and 24.
+- **P4. Checked against backend-concepts' notice to part B** (`notice-part-b.md`, 2026-12-06,
+  part A merged: crypto `b89e024`, superproject `f724089`, proposals `c92a2a5`). P3 matches the
+  names as built. Two points where this change goes beyond part A, each its own ruling:
+  - GCM: `gcm<E>` keeps part A's shape (no `KeySize`; incremental open is its own `start`, `run`,
+    `tag`, `check`, `abandon`; no `gcm_incremental_open`). This change adds beside it
+    `gcm_one_shot<E>` for an engine with whole-message seal and open alone (T32), which the
+    browser's engines satisfy; `gcm` itself is unchanged.
+  - A key pair's private formats: part A refuses them both ways (`private_kept_raw`,
+    `private_kept_pkcs8`) on a backend whose keys do not leave. This change splits them by
+    direction, as part A already does for `from_secret` (import trait) and `secret()` (export
+    trait): a backend that imports and keeps (the browser) decodes them through `from_secret` and
+    refuses only to encode them, with `refusal_reason::private_export_kept` (D16, T49); a backend
+    that neither imports nor exports still refuses both with `private_kept_*`, which still speak
+    before `private_on_asynchronous`.
 
 ## Task 1 rulings (the browser's suspension and its errors)
 
