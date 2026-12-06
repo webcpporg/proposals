@@ -540,3 +540,13 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
 - **T90.** The superproject's `AGENTS.md` row of crypto names only its own lane `c-suites`; Task
   12 makes it name all of them: `c-suites`, `constant-time`, `fuzz`, `sizes`, `asyncify` and
   `browser` (the plan's Task 12 lists the file).
+- **T91.** Review 7 fix m1': the browser refuses Ed25519's `to_x25519()` at compile time, the key
+  pair's by the secret-key trait (its X25519 secret would leave WebCrypto) and the public key's by
+  `ed25519_to_x25519`, which the browser lacks; crypto.json's `curves::ed25519::keypair` and
+  `curves::ed25519::public_key` browser entries say so, pinned by `browser_to_x25519` (each
+  conversion its one error).
+- **T92.** Review 7 fix n1: a note names the library before the functions that alone need it
+  ("needs `/webcpp/crypto//x25519-default` linked for the secret decodes"), so that no verb agrees
+  with them.
+- **T93.** A `needs` names one of build.jam's defaults' aliases (one per family with a default),
+  or generate.py stops, naming them.
