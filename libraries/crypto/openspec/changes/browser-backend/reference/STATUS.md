@@ -700,7 +700,15 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   browser a sign that loses `cobalt::race` to a timer, WebCrypto's settlements held back. Without
   exceptions the race takes the sign's operation itself: Cobalt's pinned race makes an
   `exception_ptr` of an interrupted promise even then (it aborted under JSPI and Asyncify), so the
-  sign's own `operation_aborted` is checked where the build has exceptions. The test's builds are
-  declared one by one (generate.py evaluates no loop); Cobalt's `native-main-supported` and its
-  native diagnostic rule are copied into crypto's test and example Jamfiles.
-
+  racing sign's own `operation_aborted` is checked where the build has exceptions; in every build
+  a sign whose handler's slot is emitted completes with `operation_aborted`, and the keys and
+  envelopes are gone at the end (review 10 I1, M4: with the envelope's cancellation state
+  disabled the slotted sign fails in all four browser builds, and Cobalt's race then waits for the
+  loser; with the cancelled envelope never released only the table check fails). The test's
+  builds are declared one by one (generate.py evaluates no loop); Cobalt's `native-main-supported`
+  and its native diagnostic rule are copied once, into `test/cobalt.jam`, the module
+  `crypto-cobalt` the test and example Jamfiles load. The use case links `crypto-async-cobalt`,
+  answers `async_p256` alone, and the subsection closes the cheap functions' section. The full
+  lanes found `browser_hpke`'s positive stack-scan control failing in every release build (an
+  optimized build keeps the key in WebAssembly locals): the scan's checks are made in unoptimized
+  builds alone, as T104 says. tasks.md 4.1 is ticked once the final lanes are green.

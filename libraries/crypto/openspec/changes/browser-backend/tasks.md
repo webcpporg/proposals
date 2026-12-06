@@ -25,7 +25,7 @@ builds at the end of every task. The plan is `reference/plan.md`; the owner answ
 
 ## 4. Cobalt, mixing, lanes
 
-- [x] 4.1 Cobalt: `example/async_cobalt.cpp` and `test/async_cobalt_test.cpp` on native, Emscripten (JSPI, Asyncify), wasip2 and wasip3, exceptions on and off (D13, R12)
+- [ ] 4.1 Cobalt: `example/async_cobalt.cpp` and `test/async_cobalt_test.cpp` on native, Emscripten (JSPI, Asyncify), wasip2 and wasip3, exceptions on and off (D13, R12)
 - [ ] 4.2 `example/browser_and_native.cpp` and the refusals of what WebCrypto lacks (D12)
 - [ ] 4.3 The own lanes `asyncify` and `browser` (headless Chrome, the oracle against the native backends, the foundation's task 4.4), the Asyncify stack test, the sizes of the two examples in release (D15, R13)
 
