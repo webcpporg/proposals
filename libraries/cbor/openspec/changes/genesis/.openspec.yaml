@@ -5,7 +5,7 @@ webcpp:
   title: "cbor: native CBOR encoding, events and borrowed views"
   kind: own
   port_of: null
-  status: accepted
+  status: implementing
   release: null
-  implementation: null
+  implementation: https://github.com/webcpporg/cbor/tree/3365be1cea14e5b666f76476bb11aecd937fca22
   decided: 2026-12-06

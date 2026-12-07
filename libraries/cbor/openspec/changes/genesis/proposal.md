@@ -24,8 +24,8 @@ Structured protocols need CBOR's native integers, tags, byte strings and arbitra
 
 **Kind:** own
 
-**Implementation:** reference/source, with dependency patches in reference/patches.
+**Implementation:** [webcpporg/cbor at 3365be1](https://github.com/webcpporg/cbor/tree/3365be1cea14e5b666f76476bb11aecd937fca22), imported from reference/source. The accepted dependency patches remain in reference/patches; [superproject pull request #73](https://github.com/webcpporg/webcpp/pull/73) registers the library.
 
-**Status:** accepted by the owner on 2026-12-06, following approval of the detailed design and complete reference implementation and the request for formal submission and acceptance. [Pull request #45](https://github.com/webcpporg/proposals/pull/45) publishes the decision, reference source and verification. Separate library and superproject integration is not claimed by this acceptance.
+**Status:** implementing. The owner accepted the design and reference implementation on 2026-12-06, recorded in [pull request #45](https://github.com/webcpporg/proposals/pull/45). The library is published and its codecs prerequisite is integrated. Final library and superproject main CI must pass before this proposal becomes implemented and is archived.
 
 Core depends only on webcpp::config, Boost facilities and the C++20 standard library. Optional integration headers add codecs, Boost.JSON or document. No existing CBOR API is migrated. The approved source design is preserved in reference/spec.md.

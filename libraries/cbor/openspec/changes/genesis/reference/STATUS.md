@@ -1,6 +1,6 @@
 # CBOR reference implementation status
 
-Updated 2026-12-06. All 14 implementation tasks are complete and committed, including the final review corrections in 8333a2d. The owner approved the design and reference implementation and requested formal submission and acceptance. The OpenSpec change is accepted by that decision, recorded in [pull request #45](https://github.com/webcpporg/proposals/pull/45).
+Reference completed 2026-12-06. All 14 implementation tasks are complete and committed, including the final review corrections in 8333a2d. The owner approved the design and reference implementation and requested formal submission and acceptance. That acceptance is recorded in [pull request #45](https://github.com/webcpporg/proposals/pull/45). Production integration is tracked below.
 
 ## Entry points
 
@@ -36,8 +36,17 @@ The isolated proposal checkout starts at 21fc1015121ea520ab57eedbfcf863c0fddc087
 
 ## How to resume
 
-Start at source/README.md to build or inspect the completed implementation. Production source belongs in source/; dependency changes are in patches/ with exact base commits. VALIDATION.md records the measured platform results and reproduction commands. REVIEW.md and DECISIONS.md preserve the final review findings, corrections, decisions and remaining limitations.
+Start at source/README.md to build or inspect the completed reference. Continue production work in [webcpporg/cbor](https://github.com/webcpporg/cbor); source/ and patches/ preserve the accepted reference and its exact dependency bases. VALIDATION.md records the reference's measured platform results and reproduction commands. REVIEW.md and DECISIONS.md preserve its final review findings, corrections, decisions and remaining limitations.
 
 The submission branch is cbor/reference. The current proposal baseline was integrated from c92a2a5 without changing the CBOR source tree. No reference implementation task remains open; unmeasured Windows runtime and visual documentation checks are identified in VALIDATION.md. Publishing and accepting this proposal does not create or release the separate library repository.
 
-The submission's Check and Agent skills workflows passed on d0f1657. Pull request #45 records the checks on the accepted revision and its integration state. The proposal remains open under changes/genesis because accepted is distinct from implemented in the library and superproject main branches; archival follows that later integration.
+The submission's Check and Agent skills workflows passed on d0f1657. Pull request #45 records the checks on the accepted revision and its integration state. The proposal remains open under changes/genesis until the library and superproject main branches satisfy the implementation criteria in CONTRIBUTING.md; archival follows that integration.
+
+## Production integration, 2026-12-07
+
+- The library is published at [3365be1](https://github.com/webcpporg/cbor/tree/3365be1cea14e5b666f76476bb11aecd937fca22). Its [main CI](https://github.com/webcpporg/cbor/actions/runs/47766874705) is running.
+- The codecs operation-boundary prerequisite is merged in [codecs #8](https://github.com/webcpporg/codecs/pull/8), with [main CI passing](https://github.com/webcpporg/codecs/actions/runs/47756443127). [Superproject #72](https://github.com/webcpporg/webcpp/pull/72) records it after the complete platform, lint, documentation and site CI passed.
+- [Superproject #73](https://github.com/webcpporg/webcpp/pull/73) registers CBOR, its design rules, documentation, and regressions for the public corpus and sanitizer commands. Its CI and the final superproject main CI remain required before implementation is complete.
+- The development site will publish through the existing main workflow at [webcpporg.github.io](https://webcpporg.github.io/). No release tag has been created.
+
+The integration preserves the reference's production C++ behavior. Integration corrections document configuration macros, register configuration checks, make the public corpus generator work on Python 3.9, and ensure sanitizer findings fail the verification commands. The 338 imported fixtures and their licenses remain unchanged. Local validation passed the ordinary tests and examples on native Clang/GCC, Emscripten and WASI Preview 2/3, all 18 runtime executables under ASan/UBSan, four fresh 50000-execution fuzz runs, corpus regeneration, lint, documentation and the complete development-site build. Final remote CI evidence will be recorded when both main branches are green.
