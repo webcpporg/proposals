@@ -929,3 +929,16 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   plan's code block is the pre-js as first planned. The doc sidebar's table of contents wraps
   its code inside its column (superproject, test first), crypto's page past its edge at 1024px
   and 1440px before, none after, asio's, document's and hash's unchanged.
+- **T121.** Task 13 fix round 2 (review 13, second pass). R1: `browser_main_module`
+  (`-sMAIN_MODULE=2`, AES-256-GCM on main's stack) pins D5's row: under JSPI the synchronous
+  `from_key` and `seal` suspend and complete; under Asyncify they refuse with `cannot_suspend`
+  while the `async_` forms complete. Its Asyncify twins need every object position-independent,
+  or wasm-ld refuses the main module (`R_WASM_TABLE_INDEX_SLEB` against `__cxa_end_catch` and
+  `webcpp_asio_report`): the superproject's new propagated feature `webcpp-position-independent`
+  (`-fPIC`, a directory of its own; emscripten_test first) builds the program and its libraries
+  so. The chapter's row says what the test covers. The abort-on-exceptions define of
+  `wait_in_catch` applies to the Asyncify twins alone; the JSPI twin waits inside the catch block
+  and says so. The browser's size note says its cells are JSPI builds, Asyncify growing a program
+  1.21 to 1.97 times. The doc sidebar keeps a short whole name together (an inline block at most
+  as wide as the column, no vertical padding, no background), tests first; asio's and document's
+  sidebars are pixel-identical, hash's identical but for the antialiasing of two code words.
