@@ -242,7 +242,8 @@ namespace webcpp::crypto::detail::browser {
 ```
 
 ```js
-// src/browser/suspension.js (a --js-library since T12, first a --pre-js): the bookkeeping of design D5.
+// src/browser/suspension.js, the pre-js as first planned (T12 replaced it with a JavaScript
+// library of its own, design D5): the bookkeeping of design D5.
 (() => {
   const state = { initialized: false, running: [], asyncCcall: 0 };
   globalThis.__webcppCryptoSuspension = state;   // read by webcpp_crypto_can_suspend

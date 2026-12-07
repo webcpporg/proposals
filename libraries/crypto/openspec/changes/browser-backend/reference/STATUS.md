@@ -911,3 +911,21 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   design's D1, D5, D6, R5 and R6, the spike table, the spec's three undetected cases and the plan's
   file table describe the detector as a JavaScript library (T12, T29). The page builds, doc-check,
   generate --check and html-validate (the site's docs configuration) pass.
+- **T120.** Task 13 fix round 1 (review 13). I1: the suspension table splits an export called
+  from JavaScript that a running export called: a listed one refused, a plain one not seen under
+  JSPI (`SuspendError`); Asyncify refuses both. I2: the chapter says browser keys need the
+  family's default line (every P-256 key; Ed25519's and X25519's `from_secret` and private
+  decodes), and the use case gives it. I3: `cannot_suspend`'s message quoted as `message()`
+  gives it. I4: WebCrypto's speed as measured, 1.2 to 8 times in Chromium. I5: the backends'
+  facts in prose. m1: a wait inside a catch block, its exception alive, is tested
+  (`wait_in_catch`) in every variant but `-sABORT_ON_WASM_EXCEPTIONS` under Asyncify, where a
+  throw aborts. m2: JSPI's `-sMAIN_MODULE` cell says untested. m8: the size matrix measures the
+  browser's six cells (`crypto_browser_cells`, Emscripten), P-256's as a message's signature and
+  verification (bench `p256_message`, `p256_verify_message`; a cell's own `measured` texts in
+  crypto.json, read by `size_rows`, test first), checked in node by `browser_bench_operations`;
+  `webcpp.program-sizes` knows a program built in a suspension variant (variants.py's
+  `name_of`, superproject, test first); the lane sizes ran on the four targets, release. m9: the
+  changelog keeps PEM's line, the removed verbs folded into the key formats' line. m10: the
+  plan's code block is the pre-js as first planned. The doc sidebar's table of contents wraps
+  its code inside its column (superproject, test first), crypto's page past its edge at 1024px
+  and 1440px before, none after, asio's, document's and hash's unchanged.
