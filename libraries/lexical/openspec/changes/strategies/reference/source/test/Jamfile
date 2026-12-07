@@ -46,6 +46,9 @@ webcpp.run regex : regex_test.cpp ;
 # facts through a scratch table, the clamp of the nesting; and the features.
 webcpp.run walk : walk_test.cpp ;
 webcpp.run features : features_test.cpp ;
+# ECMA-262's classes: contains and ranges on every class, the escapes on every
+# code point, u mode's case folding and the negations under i, and no locale.
+webcpp.run classes : classes_test.cpp ;
 # is_regex compared with V8 on every pattern of regex/cases, which
 # tools/generate_patterns.py writes, V8's verdicts being regex/expected,
 # which the oracle of test/oracle writes. The directory is named with forward
@@ -104,7 +107,8 @@ webcpp.run suite : suite_test.cpp
 # with the committed file: the Unicode tables of the regular expressions and
 # the patterns regex_v8 compares with V8. The ordinary lanes never run them.
 webcpp.generated tables : ../tools/generate_tables.py
-  : : ../include/webcpp/lexical/detail/regex_tables.hpp ;
+  : : ../include/webcpp/lexical/detail/regex_tables.hpp
+    ../include/webcpp/lexical/detail/regex_class_tables.hpp ;
 webcpp.generated patterns : ../tools/generate_patterns.py
   : : regex/cases/patterns.json ;
 webcpp.lane generated : generated-tables generated-patterns ;

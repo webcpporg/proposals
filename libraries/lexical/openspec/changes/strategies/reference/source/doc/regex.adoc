@@ -125,6 +125,25 @@ A member's error return costs nothing measurable against `void`: over 65,536
 literals, 1.17 ms with either, natively, and 2.95 ms with either on
 wasm32-wasip2.
 
+`<webcpp/lexical/regex/classes.hpp>` gives an engine ECMA-262's classes over
+the same tables, so that its traits read no locale: `char_class` (`\d`, `\w`,
+`\w` under u and i with U+017F and U+212A, `\s`, or any property), `contains`,
+`ranges` (sorted, merged, read as iterated), u mode's `canonicalize` (simple
+case folding, statuses C and S), `case_orbit`, and `contains_ignoring_case`,
+which takes a negated escape's complement first, as ECMA-262 does. A surrogate
+or a value past U+10FFFF is in no class. The membership is written by the same
+run of the generator as the names, so the two cannot disagree. Measured at
+`-O2`, per call:
+
+[%header,cols="3,1,1,1,1"]
+|===
+| Query | ASCII, native | Any code point, native | ASCII, wasip2 | Any code point, wasip2
+| `contains`, `\w` or `\s` | 3 ns | 3 ns | 3 to 5 ns | 3 to 5 ns
+| `contains`, a property | 2 to 3 ns | 14 to 17 ns | 3 to 4 ns | 15 to 19 ns
+| `canonicalize` | | 11 ns | | 13 ns
+| `contains_ignoring_case`, `\P{Lu}` | | 70 ns | | 64 ns
+|===
+
 [#lexical-regex-allocation]
 === What it allocates
 
