@@ -26,6 +26,22 @@ namespace webcpp::lexical::detail::regex_tables {
 /** The version of Unicode the tables were generated from. */
 inline constexpr std::string_view unicode_version = "17.0.0";
 
+/** A value of a property: the short name and the long name \\p{...} writes. */
+struct value_names {
+    /** The short name, as PropertyValueAliases.txt or PropertyAliases.txt gives it. */
+    std::string_view short_name;
+    /** The long name. */
+    std::string_view long_name;
+};
+
+/** A name \\p{...} accepts and the index of the value it names. */
+struct name_index {
+    /** The name, as written. */
+    std::string_view name;
+    /** The index of its value in the kind's value table. */
+    std::uint16_t value;
+};
+
 // The generator lays the data out, as many values a line as fit 100 columns, and states
 // each array's packing above it: clang-format would put one value on each line.
 // clang-format off
@@ -107,6 +123,218 @@ inline constexpr std::array<std::string_view, 344> script_names{
     "Vithkuqi", "Wancho", "Wara", "Warang_Citi", "Wcho", "Xpeo", "Xsux", "Yezi", "Yezidi", "Yi",
     "Yiii", "Zanabazar_Square", "Zanb", "Zinh", "Zyyy", "Zzzz",
 };
+
+/**
+ Every General_Category value, as its short name and its long name; a property is an index of it.
+*/
+inline constexpr std::array<value_names, 38> general_category_values{{
+    {"C", "Other"}, {"Cc", "Control"}, {"Cf", "Format"}, {"Cn", "Unassigned"},
+    {"Co", "Private_Use"}, {"Cs", "Surrogate"}, {"L", "Letter"}, {"LC", "Cased_Letter"},
+    {"Ll", "Lowercase_Letter"}, {"Lm", "Modifier_Letter"}, {"Lo", "Other_Letter"},
+    {"Lt", "Titlecase_Letter"}, {"Lu", "Uppercase_Letter"}, {"M", "Mark"}, {"Mc", "Spacing_Mark"},
+    {"Me", "Enclosing_Mark"}, {"Mn", "Nonspacing_Mark"}, {"N", "Number"}, {"Nd", "Decimal_Number"},
+    {"Nl", "Letter_Number"}, {"No", "Other_Number"}, {"P", "Punctuation"},
+    {"Pc", "Connector_Punctuation"}, {"Pd", "Dash_Punctuation"}, {"Pe", "Close_Punctuation"},
+    {"Pf", "Final_Punctuation"}, {"Pi", "Initial_Punctuation"}, {"Po", "Other_Punctuation"},
+    {"Ps", "Open_Punctuation"}, {"S", "Symbol"}, {"Sc", "Currency_Symbol"},
+    {"Sk", "Modifier_Symbol"}, {"Sm", "Math_Symbol"}, {"So", "Other_Symbol"}, {"Z", "Separator"},
+    {"Zl", "Line_Separator"}, {"Zp", "Paragraph_Separator"}, {"Zs", "Space_Separator"},
+}};
+
+/** Every name of a General_Category value, sorted, and the index of the value it names. */
+inline constexpr std::array<name_index, 80> general_category_index{{
+    {"C", 0}, {"Cased_Letter", 7}, {"Cc", 1}, {"Cf", 2}, {"Close_Punctuation", 24}, {"Cn", 3},
+    {"Co", 4}, {"Combining_Mark", 13}, {"Connector_Punctuation", 22}, {"Control", 1}, {"Cs", 5},
+    {"Currency_Symbol", 30}, {"Dash_Punctuation", 23}, {"Decimal_Number", 18},
+    {"Enclosing_Mark", 15}, {"Final_Punctuation", 25}, {"Format", 2}, {"Initial_Punctuation", 26},
+    {"L", 6}, {"LC", 7}, {"Letter", 6}, {"Letter_Number", 19}, {"Line_Separator", 35}, {"Ll", 8},
+    {"Lm", 9}, {"Lo", 10}, {"Lowercase_Letter", 8}, {"Lt", 11}, {"Lu", 12}, {"M", 13},
+    {"Mark", 13}, {"Math_Symbol", 32}, {"Mc", 14}, {"Me", 15}, {"Mn", 16}, {"Modifier_Letter", 9},
+    {"Modifier_Symbol", 31}, {"N", 17}, {"Nd", 18}, {"Nl", 19}, {"No", 20},
+    {"Nonspacing_Mark", 16}, {"Number", 17}, {"Open_Punctuation", 28}, {"Other", 0},
+    {"Other_Letter", 10}, {"Other_Number", 20}, {"Other_Punctuation", 27}, {"Other_Symbol", 33},
+    {"P", 21}, {"Paragraph_Separator", 36}, {"Pc", 22}, {"Pd", 23}, {"Pe", 24}, {"Pf", 25},
+    {"Pi", 26}, {"Po", 27}, {"Private_Use", 4}, {"Ps", 28}, {"Punctuation", 21}, {"S", 29},
+    {"Sc", 30}, {"Separator", 34}, {"Sk", 31}, {"Sm", 32}, {"So", 33}, {"Space_Separator", 37},
+    {"Spacing_Mark", 14}, {"Surrogate", 5}, {"Symbol", 29}, {"Titlecase_Letter", 11},
+    {"Unassigned", 3}, {"Uppercase_Letter", 12}, {"Z", 34}, {"Zl", 35}, {"Zp", 36}, {"Zs", 37},
+    {"cntrl", 1}, {"digit", 18}, {"punct", 21},
+}};
+
+/**
+ Every binary property ECMA-262 lists, as its short name and its long name; a property is an index
+ of it.
+*/
+inline constexpr std::array<value_names, 53> binary_values{{
+    {"ASCII", "ASCII"}, {"AHex", "ASCII_Hex_Digit"}, {"Alpha", "Alphabetic"}, {"Any", "Any"},
+    {"Assigned", "Assigned"}, {"Bidi_C", "Bidi_Control"}, {"Bidi_M", "Bidi_Mirrored"},
+    {"CI", "Case_Ignorable"}, {"Cased", "Cased"}, {"CWCF", "Changes_When_Casefolded"},
+    {"CWCM", "Changes_When_Casemapped"}, {"CWL", "Changes_When_Lowercased"},
+    {"CWKCF", "Changes_When_NFKC_Casefolded"}, {"CWT", "Changes_When_Titlecased"},
+    {"CWU", "Changes_When_Uppercased"}, {"Dash", "Dash"}, {"DI", "Default_Ignorable_Code_Point"},
+    {"Dep", "Deprecated"}, {"Dia", "Diacritic"}, {"Emoji", "Emoji"}, {"EComp", "Emoji_Component"},
+    {"EMod", "Emoji_Modifier"}, {"EBase", "Emoji_Modifier_Base"}, {"EPres", "Emoji_Presentation"},
+    {"ExtPict", "Extended_Pictographic"}, {"Ext", "Extender"}, {"Gr_Base", "Grapheme_Base"},
+    {"Gr_Ext", "Grapheme_Extend"}, {"Hex", "Hex_Digit"}, {"IDSB", "IDS_Binary_Operator"},
+    {"IDST", "IDS_Trinary_Operator"}, {"IDC", "ID_Continue"}, {"IDS", "ID_Start"},
+    {"Ideo", "Ideographic"}, {"Join_C", "Join_Control"}, {"LOE", "Logical_Order_Exception"},
+    {"Lower", "Lowercase"}, {"Math", "Math"}, {"NChar", "Noncharacter_Code_Point"},
+    {"Pat_Syn", "Pattern_Syntax"}, {"Pat_WS", "Pattern_White_Space"}, {"QMark", "Quotation_Mark"},
+    {"Radical", "Radical"}, {"RI", "Regional_Indicator"}, {"STerm", "Sentence_Terminal"},
+    {"SD", "Soft_Dotted"}, {"Term", "Terminal_Punctuation"}, {"UIdeo", "Unified_Ideograph"},
+    {"Upper", "Uppercase"}, {"VS", "Variation_Selector"}, {"WSpace", "White_Space"},
+    {"XIDC", "XID_Continue"}, {"XIDS", "XID_Start"},
+}};
+
+/** Every name of a binary property ECMA-262 lists, sorted, and the index of the value it names. */
+inline constexpr std::array<name_index, 99> binary_index{{
+    {"AHex", 1}, {"ASCII", 0}, {"ASCII_Hex_Digit", 1}, {"Alpha", 2}, {"Alphabetic", 2}, {"Any", 3},
+    {"Assigned", 4}, {"Bidi_C", 5}, {"Bidi_Control", 5}, {"Bidi_M", 6}, {"Bidi_Mirrored", 6},
+    {"CI", 7}, {"CWCF", 9}, {"CWCM", 10}, {"CWKCF", 12}, {"CWL", 11}, {"CWT", 13}, {"CWU", 14},
+    {"Case_Ignorable", 7}, {"Cased", 8}, {"Changes_When_Casefolded", 9},
+    {"Changes_When_Casemapped", 10}, {"Changes_When_Lowercased", 11},
+    {"Changes_When_NFKC_Casefolded", 12}, {"Changes_When_Titlecased", 13},
+    {"Changes_When_Uppercased", 14}, {"DI", 16}, {"Dash", 15},
+    {"Default_Ignorable_Code_Point", 16}, {"Dep", 17}, {"Deprecated", 17}, {"Dia", 18},
+    {"Diacritic", 18}, {"EBase", 22}, {"EComp", 20}, {"EMod", 21}, {"EPres", 23}, {"Emoji", 19},
+    {"Emoji_Component", 20}, {"Emoji_Modifier", 21}, {"Emoji_Modifier_Base", 22},
+    {"Emoji_Presentation", 23}, {"Ext", 25}, {"ExtPict", 24}, {"Extended_Pictographic", 24},
+    {"Extender", 25}, {"Gr_Base", 26}, {"Gr_Ext", 27}, {"Grapheme_Base", 26},
+    {"Grapheme_Extend", 27}, {"Hex", 28}, {"Hex_Digit", 28}, {"IDC", 31}, {"IDS", 32},
+    {"IDSB", 29}, {"IDST", 30}, {"IDS_Binary_Operator", 29}, {"IDS_Trinary_Operator", 30},
+    {"ID_Continue", 31}, {"ID_Start", 32}, {"Ideo", 33}, {"Ideographic", 33}, {"Join_C", 34},
+    {"Join_Control", 34}, {"LOE", 35}, {"Logical_Order_Exception", 35}, {"Lower", 36},
+    {"Lowercase", 36}, {"Math", 37}, {"NChar", 38}, {"Noncharacter_Code_Point", 38},
+    {"Pat_Syn", 39}, {"Pat_WS", 40}, {"Pattern_Syntax", 39}, {"Pattern_White_Space", 40},
+    {"QMark", 41}, {"Quotation_Mark", 41}, {"RI", 43}, {"Radical", 42}, {"Regional_Indicator", 43},
+    {"SD", 45}, {"STerm", 44}, {"Sentence_Terminal", 44}, {"Soft_Dotted", 45}, {"Term", 46},
+    {"Terminal_Punctuation", 46}, {"UIdeo", 47}, {"Unified_Ideograph", 47}, {"Upper", 48},
+    {"Uppercase", 48}, {"VS", 49}, {"Variation_Selector", 49}, {"WSpace", 50}, {"White_Space", 50},
+    {"XIDC", 51}, {"XIDS", 52}, {"XID_Continue", 51}, {"XID_Start", 52}, {"space", 50},
+}};
+
+/**
+ Every script that a code point has, as its short name and its long name; a property is an index of
+ it.
+*/
+inline constexpr std::array<value_names, 175> script_values{{
+    {"Adlm", "Adlam"}, {"Aghb", "Caucasian_Albanian"}, {"Ahom", "Ahom"}, {"Arab", "Arabic"},
+    {"Armi", "Imperial_Aramaic"}, {"Armn", "Armenian"}, {"Avst", "Avestan"}, {"Bali", "Balinese"},
+    {"Bamu", "Bamum"}, {"Bass", "Bassa_Vah"}, {"Batk", "Batak"}, {"Beng", "Bengali"},
+    {"Berf", "Beria_Erfe"}, {"Bhks", "Bhaiksuki"}, {"Bopo", "Bopomofo"}, {"Brah", "Brahmi"},
+    {"Brai", "Braille"}, {"Bugi", "Buginese"}, {"Buhd", "Buhid"}, {"Cakm", "Chakma"},
+    {"Cans", "Canadian_Aboriginal"}, {"Cari", "Carian"}, {"Cham", "Cham"}, {"Cher", "Cherokee"},
+    {"Chrs", "Chorasmian"}, {"Copt", "Coptic"}, {"Cpmn", "Cypro_Minoan"}, {"Cprt", "Cypriot"},
+    {"Cyrl", "Cyrillic"}, {"Deva", "Devanagari"}, {"Diak", "Dives_Akuru"}, {"Dogr", "Dogra"},
+    {"Dsrt", "Deseret"}, {"Dupl", "Duployan"}, {"Egyp", "Egyptian_Hieroglyphs"},
+    {"Elba", "Elbasan"}, {"Elym", "Elymaic"}, {"Ethi", "Ethiopic"}, {"Gara", "Garay"},
+    {"Geor", "Georgian"}, {"Glag", "Glagolitic"}, {"Gong", "Gunjala_Gondi"},
+    {"Gonm", "Masaram_Gondi"}, {"Goth", "Gothic"}, {"Gran", "Grantha"}, {"Grek", "Greek"},
+    {"Gujr", "Gujarati"}, {"Gukh", "Gurung_Khema"}, {"Guru", "Gurmukhi"}, {"Hang", "Hangul"},
+    {"Hani", "Han"}, {"Hano", "Hanunoo"}, {"Hatr", "Hatran"}, {"Hebr", "Hebrew"},
+    {"Hira", "Hiragana"}, {"Hluw", "Anatolian_Hieroglyphs"}, {"Hmng", "Pahawh_Hmong"},
+    {"Hmnp", "Nyiakeng_Puachue_Hmong"}, {"Hung", "Old_Hungarian"}, {"Ital", "Old_Italic"},
+    {"Java", "Javanese"}, {"Kali", "Kayah_Li"}, {"Kana", "Katakana"}, {"Kawi", "Kawi"},
+    {"Khar", "Kharoshthi"}, {"Khmr", "Khmer"}, {"Khoj", "Khojki"}, {"Kits", "Khitan_Small_Script"},
+    {"Knda", "Kannada"}, {"Krai", "Kirat_Rai"}, {"Kthi", "Kaithi"}, {"Lana", "Tai_Tham"},
+    {"Laoo", "Lao"}, {"Latn", "Latin"}, {"Lepc", "Lepcha"}, {"Limb", "Limbu"},
+    {"Lina", "Linear_A"}, {"Linb", "Linear_B"}, {"Lisu", "Lisu"}, {"Lyci", "Lycian"},
+    {"Lydi", "Lydian"}, {"Mahj", "Mahajani"}, {"Maka", "Makasar"}, {"Mand", "Mandaic"},
+    {"Mani", "Manichaean"}, {"Marc", "Marchen"}, {"Medf", "Medefaidrin"},
+    {"Mend", "Mende_Kikakui"}, {"Merc", "Meroitic_Cursive"}, {"Mero", "Meroitic_Hieroglyphs"},
+    {"Mlym", "Malayalam"}, {"Modi", "Modi"}, {"Mong", "Mongolian"}, {"Mroo", "Mro"},
+    {"Mtei", "Meetei_Mayek"}, {"Mult", "Multani"}, {"Mymr", "Myanmar"}, {"Nagm", "Nag_Mundari"},
+    {"Nand", "Nandinagari"}, {"Narb", "Old_North_Arabian"}, {"Nbat", "Nabataean"},
+    {"Newa", "Newa"}, {"Nkoo", "Nko"}, {"Nshu", "Nushu"}, {"Ogam", "Ogham"}, {"Olck", "Ol_Chiki"},
+    {"Onao", "Ol_Onal"}, {"Orkh", "Old_Turkic"}, {"Orya", "Oriya"}, {"Osge", "Osage"},
+    {"Osma", "Osmanya"}, {"Ougr", "Old_Uyghur"}, {"Palm", "Palmyrene"}, {"Pauc", "Pau_Cin_Hau"},
+    {"Perm", "Old_Permic"}, {"Phag", "Phags_Pa"}, {"Phli", "Inscriptional_Pahlavi"},
+    {"Phlp", "Psalter_Pahlavi"}, {"Phnx", "Phoenician"}, {"Plrd", "Miao"},
+    {"Prti", "Inscriptional_Parthian"}, {"Rjng", "Rejang"}, {"Rohg", "Hanifi_Rohingya"},
+    {"Runr", "Runic"}, {"Samr", "Samaritan"}, {"Sarb", "Old_South_Arabian"},
+    {"Saur", "Saurashtra"}, {"Sgnw", "SignWriting"}, {"Shaw", "Shavian"}, {"Shrd", "Sharada"},
+    {"Sidd", "Siddham"}, {"Sidt", "Sidetic"}, {"Sind", "Khudawadi"}, {"Sinh", "Sinhala"},
+    {"Sogd", "Sogdian"}, {"Sogo", "Old_Sogdian"}, {"Sora", "Sora_Sompeng"}, {"Soyo", "Soyombo"},
+    {"Sund", "Sundanese"}, {"Sunu", "Sunuwar"}, {"Sylo", "Syloti_Nagri"}, {"Syrc", "Syriac"},
+    {"Tagb", "Tagbanwa"}, {"Takr", "Takri"}, {"Tale", "Tai_Le"}, {"Talu", "New_Tai_Lue"},
+    {"Taml", "Tamil"}, {"Tang", "Tangut"}, {"Tavt", "Tai_Viet"}, {"Tayo", "Tai_Yo"},
+    {"Telu", "Telugu"}, {"Tfng", "Tifinagh"}, {"Tglg", "Tagalog"}, {"Thaa", "Thaana"},
+    {"Thai", "Thai"}, {"Tibt", "Tibetan"}, {"Tirh", "Tirhuta"}, {"Tnsa", "Tangsa"},
+    {"Todr", "Todhri"}, {"Tols", "Tolong_Siki"}, {"Toto", "Toto"}, {"Tutg", "Tulu_Tigalari"},
+    {"Ugar", "Ugaritic"}, {"Vaii", "Vai"}, {"Vith", "Vithkuqi"}, {"Wara", "Warang_Citi"},
+    {"Wcho", "Wancho"}, {"Xpeo", "Old_Persian"}, {"Xsux", "Cuneiform"}, {"Yezi", "Yezidi"},
+    {"Yiii", "Yi"}, {"Zanb", "Zanabazar_Square"}, {"Zinh", "Inherited"}, {"Zyyy", "Common"},
+    {"Zzzz", "Unknown"},
+}};
+
+/** Every name of a script that a code point has, sorted, and the index of the value it names. */
+inline constexpr std::array<name_index, 344> script_index{{
+    {"Adlam", 0}, {"Adlm", 0}, {"Aghb", 1}, {"Ahom", 2}, {"Anatolian_Hieroglyphs", 55},
+    {"Arab", 3}, {"Arabic", 3}, {"Armenian", 5}, {"Armi", 4}, {"Armn", 5}, {"Avestan", 6},
+    {"Avst", 6}, {"Bali", 7}, {"Balinese", 7}, {"Bamu", 8}, {"Bamum", 8}, {"Bass", 9},
+    {"Bassa_Vah", 9}, {"Batak", 10}, {"Batk", 10}, {"Beng", 11}, {"Bengali", 11}, {"Berf", 12},
+    {"Beria_Erfe", 12}, {"Bhaiksuki", 13}, {"Bhks", 13}, {"Bopo", 14}, {"Bopomofo", 14},
+    {"Brah", 15}, {"Brahmi", 15}, {"Brai", 16}, {"Braille", 16}, {"Bugi", 17}, {"Buginese", 17},
+    {"Buhd", 18}, {"Buhid", 18}, {"Cakm", 19}, {"Canadian_Aboriginal", 20}, {"Cans", 20},
+    {"Cari", 21}, {"Carian", 21}, {"Caucasian_Albanian", 1}, {"Chakma", 19}, {"Cham", 22},
+    {"Cher", 23}, {"Cherokee", 23}, {"Chorasmian", 24}, {"Chrs", 24}, {"Common", 173},
+    {"Copt", 25}, {"Coptic", 25}, {"Cpmn", 26}, {"Cprt", 27}, {"Cuneiform", 168}, {"Cypriot", 27},
+    {"Cypro_Minoan", 26}, {"Cyrillic", 28}, {"Cyrl", 28}, {"Deseret", 32}, {"Deva", 29},
+    {"Devanagari", 29}, {"Diak", 30}, {"Dives_Akuru", 30}, {"Dogr", 31}, {"Dogra", 31},
+    {"Dsrt", 32}, {"Dupl", 33}, {"Duployan", 33}, {"Egyp", 34}, {"Egyptian_Hieroglyphs", 34},
+    {"Elba", 35}, {"Elbasan", 35}, {"Elym", 36}, {"Elymaic", 36}, {"Ethi", 37}, {"Ethiopic", 37},
+    {"Gara", 38}, {"Garay", 38}, {"Geor", 39}, {"Georgian", 39}, {"Glag", 40}, {"Glagolitic", 40},
+    {"Gong", 41}, {"Gonm", 42}, {"Goth", 43}, {"Gothic", 43}, {"Gran", 44}, {"Grantha", 44},
+    {"Greek", 45}, {"Grek", 45}, {"Gujarati", 46}, {"Gujr", 46}, {"Gukh", 47},
+    {"Gunjala_Gondi", 41}, {"Gurmukhi", 48}, {"Guru", 48}, {"Gurung_Khema", 47}, {"Han", 50},
+    {"Hang", 49}, {"Hangul", 49}, {"Hani", 50}, {"Hanifi_Rohingya", 122}, {"Hano", 51},
+    {"Hanunoo", 51}, {"Hatr", 52}, {"Hatran", 52}, {"Hebr", 53}, {"Hebrew", 53}, {"Hira", 54},
+    {"Hiragana", 54}, {"Hluw", 55}, {"Hmng", 56}, {"Hmnp", 57}, {"Hung", 58},
+    {"Imperial_Aramaic", 4}, {"Inherited", 172}, {"Inscriptional_Pahlavi", 116},
+    {"Inscriptional_Parthian", 120}, {"Ital", 59}, {"Java", 60}, {"Javanese", 60}, {"Kaithi", 70},
+    {"Kali", 61}, {"Kana", 62}, {"Kannada", 68}, {"Katakana", 62}, {"Kawi", 63}, {"Kayah_Li", 61},
+    {"Khar", 64}, {"Kharoshthi", 64}, {"Khitan_Small_Script", 67}, {"Khmer", 65}, {"Khmr", 65},
+    {"Khoj", 66}, {"Khojki", 66}, {"Khudawadi", 132}, {"Kirat_Rai", 69}, {"Kits", 67},
+    {"Knda", 68}, {"Krai", 69}, {"Kthi", 70}, {"Lana", 71}, {"Lao", 72}, {"Laoo", 72},
+    {"Latin", 73}, {"Latn", 73}, {"Lepc", 74}, {"Lepcha", 74}, {"Limb", 75}, {"Limbu", 75},
+    {"Lina", 76}, {"Linb", 77}, {"Linear_A", 76}, {"Linear_B", 77}, {"Lisu", 78}, {"Lyci", 79},
+    {"Lycian", 79}, {"Lydi", 80}, {"Lydian", 80}, {"Mahajani", 81}, {"Mahj", 81}, {"Maka", 82},
+    {"Makasar", 82}, {"Malayalam", 90}, {"Mand", 83}, {"Mandaic", 83}, {"Mani", 84},
+    {"Manichaean", 84}, {"Marc", 85}, {"Marchen", 85}, {"Masaram_Gondi", 42}, {"Medefaidrin", 86},
+    {"Medf", 86}, {"Meetei_Mayek", 94}, {"Mend", 87}, {"Mende_Kikakui", 87}, {"Merc", 88},
+    {"Mero", 89}, {"Meroitic_Cursive", 88}, {"Meroitic_Hieroglyphs", 89}, {"Miao", 119},
+    {"Mlym", 90}, {"Modi", 91}, {"Mong", 92}, {"Mongolian", 92}, {"Mro", 93}, {"Mroo", 93},
+    {"Mtei", 94}, {"Mult", 95}, {"Multani", 95}, {"Myanmar", 96}, {"Mymr", 96}, {"Nabataean", 100},
+    {"Nag_Mundari", 97}, {"Nagm", 97}, {"Nand", 98}, {"Nandinagari", 98}, {"Narb", 99},
+    {"Nbat", 100}, {"New_Tai_Lue", 145}, {"Newa", 101}, {"Nko", 102}, {"Nkoo", 102}, {"Nshu", 103},
+    {"Nushu", 103}, {"Nyiakeng_Puachue_Hmong", 57}, {"Ogam", 104}, {"Ogham", 104},
+    {"Ol_Chiki", 105}, {"Ol_Onal", 106}, {"Olck", 105}, {"Old_Hungarian", 58}, {"Old_Italic", 59},
+    {"Old_North_Arabian", 99}, {"Old_Permic", 114}, {"Old_Persian", 167}, {"Old_Sogdian", 135},
+    {"Old_South_Arabian", 125}, {"Old_Turkic", 107}, {"Old_Uyghur", 111}, {"Onao", 106},
+    {"Oriya", 108}, {"Orkh", 107}, {"Orya", 108}, {"Osage", 109}, {"Osge", 109}, {"Osma", 110},
+    {"Osmanya", 110}, {"Ougr", 111}, {"Pahawh_Hmong", 56}, {"Palm", 112}, {"Palmyrene", 112},
+    {"Pau_Cin_Hau", 113}, {"Pauc", 113}, {"Perm", 114}, {"Phag", 115}, {"Phags_Pa", 115},
+    {"Phli", 116}, {"Phlp", 117}, {"Phnx", 118}, {"Phoenician", 118}, {"Plrd", 119}, {"Prti", 120},
+    {"Psalter_Pahlavi", 117}, {"Qaac", 25}, {"Qaai", 172}, {"Rejang", 121}, {"Rjng", 121},
+    {"Rohg", 122}, {"Runic", 123}, {"Runr", 123}, {"Samaritan", 124}, {"Samr", 124}, {"Sarb", 125},
+    {"Saur", 126}, {"Saurashtra", 126}, {"Sgnw", 127}, {"Sharada", 129}, {"Shavian", 128},
+    {"Shaw", 128}, {"Shrd", 129}, {"Sidd", 130}, {"Siddham", 130}, {"Sidetic", 131}, {"Sidt", 131},
+    {"SignWriting", 127}, {"Sind", 132}, {"Sinh", 133}, {"Sinhala", 133}, {"Sogd", 134},
+    {"Sogdian", 134}, {"Sogo", 135}, {"Sora", 136}, {"Sora_Sompeng", 136}, {"Soyo", 137},
+    {"Soyombo", 137}, {"Sund", 138}, {"Sundanese", 138}, {"Sunu", 139}, {"Sunuwar", 139},
+    {"Sylo", 140}, {"Syloti_Nagri", 140}, {"Syrc", 141}, {"Syriac", 141}, {"Tagalog", 152},
+    {"Tagb", 142}, {"Tagbanwa", 142}, {"Tai_Le", 144}, {"Tai_Tham", 71}, {"Tai_Viet", 148},
+    {"Tai_Yo", 149}, {"Takr", 143}, {"Takri", 143}, {"Tale", 144}, {"Talu", 145}, {"Tamil", 146},
+    {"Taml", 146}, {"Tang", 147}, {"Tangsa", 157}, {"Tangut", 147}, {"Tavt", 148}, {"Tayo", 149},
+    {"Telu", 150}, {"Telugu", 150}, {"Tfng", 151}, {"Tglg", 152}, {"Thaa", 153}, {"Thaana", 153},
+    {"Thai", 154}, {"Tibetan", 155}, {"Tibt", 155}, {"Tifinagh", 151}, {"Tirh", 156},
+    {"Tirhuta", 156}, {"Tnsa", 157}, {"Todhri", 158}, {"Todr", 158}, {"Tolong_Siki", 159},
+    {"Tols", 159}, {"Toto", 160}, {"Tulu_Tigalari", 161}, {"Tutg", 161}, {"Ugar", 162},
+    {"Ugaritic", 162}, {"Unknown", 174}, {"Vai", 163}, {"Vaii", 163}, {"Vith", 164},
+    {"Vithkuqi", 164}, {"Wancho", 166}, {"Wara", 165}, {"Warang_Citi", 165}, {"Wcho", 166},
+    {"Xpeo", 167}, {"Xsux", 168}, {"Yezi", 169}, {"Yezidi", 169}, {"Yi", 170}, {"Yiii", 170},
+    {"Zanabazar_Square", 171}, {"Zanb", 171}, {"Zinh", 172}, {"Zyyy", 173}, {"Zzzz", 174},
+}};
 
 /** ID_Start ranges: a first code point shifted left by 21, and a last. */
 inline constexpr std::array<std::uint64_t, 684> id_start{

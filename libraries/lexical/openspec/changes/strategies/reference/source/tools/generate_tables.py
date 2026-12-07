@@ -185,11 +185,13 @@ class Unicode:
     def read_binary(self, aliases: str) -> None:
         """The binary properties ECMA-262 lists, each with its aliases."""
         self.binary_aliases: dict[str, int] = {name: index for index, name in enumerate(BINARY)}
+        self.binary_short: dict[int, str] = {index: name for index, name in enumerate(BINARY)}
         found: set[str] = set()
         for fields in alias_lines(aliases):
             named = [name for name in fields if name in BINARY]
             if named:
                 found.add(named[0])
+                self.binary_short[BINARY.index(named[0])] = fields[0]
                 for name in fields:
                     self.binary_aliases[name] = BINARY.index(named[0])
         missing = [name for name in BINARY if name not in found and name not in ECMA_OWN]
@@ -232,6 +234,15 @@ class Unicode:
             if len(names) != len(set(names)):
                 duplicate = next(n for n in names if names.count(n) > 1)
                 raise Fault(f'the {kind} name {duplicate!r} names two values')
+
+    def used_scripts(self) -> list[list[str]]:
+        """The names of each script some code point has, the short name first, in order."""
+        return [names for index, names in enumerate(self.script_names)
+                if index not in self.unnamed_scripts]
+
+    def binary_values(self) -> list[tuple[str, str]]:
+        """Each binary property ECMA-262 lists, its short name and its long name, in order."""
+        return [(self.binary_short[index], name) for index, name in enumerate(BINARY)]
 
     def named_scripts(self) -> list[str]:
         """The names of the scripts some code point has."""
@@ -276,12 +287,13 @@ def comment(brief: str, width: int = 100) -> str:
     return f'/**\n{wrapped}\n*/\n'
 
 
-def array(brief: str, kind: str, name: str, items: Sequence[str]) -> str:
-    """A documented `inline constexpr std::array` of the items."""
+def array(brief: str, kind: str, name: str, items: Sequence[str], aggregate: bool = False) -> str:
+    """A documented `inline constexpr std::array` of the items; of aggregates, braced twice."""
+    open_, close = ('{{', '}}') if aggregate else ('{', '}')
     return (comment(brief) +
-            f'inline constexpr std::array<{kind}, {len(items)}> {name}{{\n'
+            f'inline constexpr std::array<{kind}, {len(items)}> {name}{open_}\n'
             f'{rows(items)}\n'
-            '};\n')
+            f'{close};\n')
 
 
 def names(brief: str, name: str, spelled: Sequence[str]) -> str:
@@ -297,6 +309,19 @@ def packed_ranges(brief: str, name: str, members: set[int]) -> str:
                  [f'0x{first << CODE_POINT_BITS | last:X}' for first, last in ranges(members)])
 
 
+def value_table(brief: str, name: str, values: Sequence[tuple[str, str]]) -> str:
+    """An array of values, each its short name and its long name, in the order given."""
+    return array(f'Every {brief}, as its short name and its long name; a property is an index of'
+                 ' it.', 'value_names', name, [f'{{"{s}", "{l}"}}' for s, l in values], True)
+
+
+def index_table(brief: str, name: str, aliases: dict[str, int]) -> str:
+    """An array of every name and the index of the value it names, sorted by name."""
+    return array(f'Every name of {brief}, sorted, and the index of the value it names.',
+                 'name_index', name,
+                 [f'{{"{n}", {aliases[n]}}}' for n in sorted(aliases)], True)
+
+
 def tables_header(version: str, unicode: Unicode) -> str:
     """The text of include/webcpp/lexical/detail/regex_tables.hpp."""
     parts = [
@@ -309,6 +334,20 @@ def tables_header(version: str, unicode: Unicode) -> str:
         '#include <string_view>\n\nnamespace webcpp::lexical::detail::regex_tables {\n',
         f'/** The version of Unicode the tables were generated from. */\n'
         f'inline constexpr std::string_view unicode_version = "{version}";\n',
+        '/** A value of a property: the short name and the long name \\\\p{...} writes. */\n'
+        'struct value_names {\n'
+        '    /** The short name, as PropertyValueAliases.txt or PropertyAliases.txt gives it. */\n'
+        '    std::string_view short_name;\n'
+        '    /** The long name. */\n'
+        '    std::string_view long_name;\n'
+        '};\n',
+        '/** A name \\\\p{...} accepts and the index of the value it names. */\n'
+        'struct name_index {\n'
+        '    /** The name, as written. */\n'
+        '    std::string_view name;\n'
+        '    /** The index of its value in the kind\'s value table. */\n'
+        '    std::uint16_t value;\n'
+        '};\n',
         '// The generator lays the data out, as many values a line as fit 100 columns, and states\n'
         '// each array\'s packing above it: clang-format would put one value on each line.\n'
         '// clang-format off\n',
@@ -316,6 +355,16 @@ def tables_header(version: str, unicode: Unicode) -> str:
               [name for values in unicode.categories for name in values]),
         names('a binary property ECMA-262 lists', 'binary_names', list(unicode.binary_aliases)),
         names('a script that a code point has', 'script_names', unicode.named_scripts()),
+        value_table('General_Category value', 'general_category_values',
+                    [(v[0], v[1]) for v in unicode.categories]),
+        index_table('a General_Category value', 'general_category_index',
+                    {n: i for i, v in enumerate(unicode.categories) for n in v}),
+        value_table('binary property ECMA-262 lists', 'binary_values', unicode.binary_values()),
+        index_table('a binary property ECMA-262 lists', 'binary_index', unicode.binary_aliases),
+        value_table('script that a code point has', 'script_values',
+                    [(v[0], v[1]) for v in unicode.used_scripts()]),
+        index_table('a script that a code point has', 'script_index',
+                    {n: i for i, v in enumerate(unicode.used_scripts()) for n in v}),
         packed_ranges('ID_Start', 'id_start', unicode.identifiers['ID_Start']),
         packed_ranges('ID_Continue', 'id_continue', unicode.identifiers['ID_Continue']),
         '// clang-format on\n',

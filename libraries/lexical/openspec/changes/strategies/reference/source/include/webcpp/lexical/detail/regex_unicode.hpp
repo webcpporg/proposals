@@ -5,7 +5,8 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 // What the syntax of an ECMA-262 pattern reads of Unicode, from the generated tables: whether a
-// name is one \p{...} accepts, and whether a code point may start or continue a group's name.
+// name is one \p{...} accepts and the value it names, and whether a code point may start or
+// continue a group's name.
 
 #ifndef WEBCPP_LEXICAL_DETAIL_REGEX_UNICODE_HPP
 #define WEBCPP_LEXICAL_DETAIL_REGEX_UNICODE_HPP
@@ -40,6 +41,50 @@ constexpr bool in_ranges(std::span<const std::uint64_t> ranges, char32_t cp) noe
                                  (static_cast<std::uint64_t>(cp) << code_point_bits) | mask) -
         ranges.begin());
     return after != 0 && cp <= (ranges[after - 1] & mask);
+}
+
+/** The index of the value `name` names in the sorted `index`, or `npos` when none. */
+constexpr std::size_t value_index(std::span<const regex_tables::name_index> index,
+                                  std::string_view name) noexcept {
+    const auto found = std::ranges::lower_bound(index, name, {}, &regex_tables::name_index::name);
+    if (found == index.end() || found->name != name) {
+        return std::string_view::npos;
+    }
+    return found->value;
+}
+
+/** The kinds of value `\\p{...}` names, in the order of `regex_values`. */
+enum class regex_value_kind : std::uint8_t {
+    /** A value of General_Category. */
+    general_category,
+    /** A script, as Script. */
+    script,
+    /** A script, as Script_Extensions. */
+    script_extensions,
+    /** A binary property ECMA-262 lists. */
+    binary,
+};
+
+/** The value table of a kind: each value's short and long name. */
+constexpr std::span<const regex_tables::value_names> regex_values(regex_value_kind kind) noexcept {
+    switch (kind) {
+        case regex_value_kind::general_category: return regex_tables::general_category_values;
+        case regex_value_kind::binary: return regex_tables::binary_values;
+        case regex_value_kind::script:
+        case regex_value_kind::script_extensions: break;
+    }
+    return regex_tables::script_values;
+}
+
+/** The index table of a kind: every name and the value it names, sorted. */
+constexpr std::span<const regex_tables::name_index> regex_names(regex_value_kind kind) noexcept {
+    switch (kind) {
+        case regex_value_kind::general_category: return regex_tables::general_category_index;
+        case regex_value_kind::binary: return regex_tables::binary_index;
+        case regex_value_kind::script:
+        case regex_value_kind::script_extensions: break;
+    }
+    return regex_tables::script_index;
 }
 
 /** Whether `cp` may start a group's name: `$`, `_` or ID_Start. */
