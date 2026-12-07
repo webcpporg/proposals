@@ -954,3 +954,13 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   entry_stacks.js gives it one (`__sig: 'i'`), unreleased code, so no changelog line. crypto's
   imports need none: they are called from noexcept C++ and never through `invoke_*`. The four
   twins pass in debug and release; asio's `suspended_entry` tests too.
+- **T123.** Task 13 fix round 4 (review 13, fourth pass). R2: asio's own lane asyncify pins its
+  signature fix: `main_module_asyncify_release` (-sMAIN_MODULE=2, webcpp-position-independent,
+  Asyncify, exceptions on, release) loads and runs; with the `__sig` removed it failed to load
+  ("reading 'slice'"). crypto's `browser_main_module_release_exceptions_on` joins crypto's lane
+  asyncify. asio's `webcpp_asio_entry_stack_alone` is now noexcept, and its JavaScript never
+  throws: without Emscripten's dynCalls it says so once and refuses the run
+  (`entry_stack_without_dyncalls`, exceptions on and off, failed first with the throw). With the
+  import noexcept, no build tested takes its address any more: the test passes with the `__sig`
+  removed (checked, no GOT.func entry), so it stays a load test of the configuration; the `__sig`
+  is kept. asio's `suspended_entry` tests pass in debug and release.
