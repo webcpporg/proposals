@@ -773,3 +773,15 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   printed its own text naming no backend, and that deferring to the family needs the key pair's
   class to refuse where it is named: `kx_keypair` instantiates its engine on a backend that
   completes by itself.
+- **T111.** Review 11 fix round 3. C1 (Critical, from T110): the generated
+  `family_refuses_backend_v` was true for every backend kx lacks, while `kx_keypair` refused where
+  named on a backend that completes by itself alone, so `async_generate` and `async_from_secret`
+  of `kx_keypair<backends::bearssl>` compiled and never called their handler. Ruling: the trait is
+  true only where naming the key pair is guaranteed to give the family's refusal. Both now read
+  one predicate, `detail::family_lacks_backend_v` (`supported` of the family's own tag false):
+  the trait is generated from it and `kx_keypair` instantiates its engine on every backend it
+  marks; secp256k1's key pair refuses on every backend but libsecp256k1. Native tests
+  `kx_async_generate_other_backend`, `kx_async_from_secret_other_backend` (failing first) and
+  `secp256k1_async_generate_other_backend`, each with its MSVC twin; generate_test checks the
+  predicate in the trait and in each family's class. m1: a template is listed once. async.adoc
+  says the "call the synchronous function" message holds on the family's own backend alone.
