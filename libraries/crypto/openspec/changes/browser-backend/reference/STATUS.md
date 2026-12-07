@@ -762,3 +762,14 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   `gcm_engine_without_capability`) were never built, absent from test/messages/Jamfile;
   `check_projects_built` now refuses that. The Task 11 lanes found `browser_hpke`'s `on_stack`
   unused in six optimized programs (`-Wunneeded-internal-declaration`), `[[maybe_unused]]` now.
+- **T110.** Review 11 fix round 2. N1: T108 covers an Ed25519 public key's `to_x25519()` on the
+  browser, an algorithm WebCrypto lacks: the text, generated from `ed25519_to_x25519`'s backends,
+  names libsodium, and the operation has a browser refused cell (`browser_public_key_to_x25519`);
+  the key pair's conversion keeps the secret-key policy's text (`browser_to_x25519`, now that case
+  alone). N2: the guide's sentences that said the browser's message names a native backend, or
+  that the backend will exist, say what the build does. N3: `family_refuses_backend_v` is
+  generated for every key-pair family without the browser in crypto.json (secp256k1's and
+  crypto_kx's); `kx_async_generate_on_browser` showed that kx's async_generate on the browser
+  printed its own text naming no backend, and that deferring to the family needs the key pair's
+  class to refuse where it is named: `kx_keypair` instantiates its engine on a backend that
+  completes by itself.
