@@ -23,6 +23,8 @@ class fragment_reader {
         std::size_t length{}, eof{};
         /** Last resolved nonempty chunk, cached for sequential reads. */
         std::size_t hint_begin{}, hint_size{}, hint_payload{};
+        /** Parent position immediately following the cached chunk. */
+        std::size_t hint_next{};
     };
 
     /** Continuation for resolving one logical position through a fragmented parent. */
@@ -45,6 +47,22 @@ class fragment_reader {
     mutable std::array<layer, Traits::max_depth> layers_{};
     /** Active projection count. */
     std::size_t count_{};
+    /** Shared operation counter, bound when the first projection is entered. */
+    traversal_state* work_{};
+    /** The operation's unchanged examined-header limit. */
+    std::uint64_t max_items_{};
+    /** First mapping failure, already located in the original physical input. */
+    mutable std::optional<basic_diagnostic<Traits>> error_{};
+
+    /** Charges an actual chunk-header examination before reading it. */
+    bool examine(std::size_t physical) const {
+        if (work_->examined >= max_items_) {
+            error_ = failure<Traits>(errc::size_limit, error_stage::resource, physical, physical);
+            return false;
+        }
+        ++work_->examined;
+        return true;
+    }
 
     /** Starts one logical projection or pushes the chunk header that must be resolved first. */
     void start_mapping(mapping& current, std::size_t& physical, std::size_t& used,
@@ -73,12 +91,40 @@ class fragment_reader {
         }
         current.original = current.position;
         current.cursor = source.value.payload;
+        if (source.hint_size != 0 && current.position >= source.hint_begin + source.hint_size) {
+            current.position -= source.hint_begin + source.hint_size;
+            current.cursor = source.hint_next;
+        }
         current.phase = 1;
         pending[used++] = {current.level - 1, current.cursor};
     }
 
+    /** Continues a projection after its current chunk length has been decoded. */
+    void finish_mapping(mapping& current, std::size_t& used,
+                        std::array<mapping, Traits::max_depth + 1>& pending) const noexcept {
+        const auto payload = current.cursor + 1 + current.width;
+        if (current.position < current.length) {
+            auto& source = layers_[current.level - 1];
+            source.hint_begin = current.original - current.position;
+            source.hint_size = current.length;
+            source.hint_payload = payload;
+            source.hint_next = payload + current.length;
+            current.position += payload;
+            --current.level;
+            current.phase = 0;
+        } else {
+            current.position -= current.length;
+            current.cursor = payload + current.length;
+            current.phase = 1;
+            pending[used++] = {current.level - 1, current.cursor};
+        }
+    }
+
     /** Resolves a physical byte with an explicit continuation stack, never C++ recursion. */
     std::size_t resolve(std::size_t level, std::size_t index) const noexcept {
+        if (error_) {
+            return 0;
+        }
         std::array<mapping, Traits::max_depth + 1> pending{};
         std::size_t used = 1;
         std::size_t physical = 0;
@@ -92,6 +138,9 @@ class fragment_reader {
             }
             bool complete = false;
             if (current.phase == 1) {
+                if (!examine(physical)) {
+                    return 0;
+                }
                 const auto additional = input_[physical] & 31U;
                 current.width = additional < 24 ? 0U : 1U << (additional - 24U);
                 current.length = additional < 24 ? additional : 0;
@@ -111,21 +160,7 @@ class fragment_reader {
                 }
             }
             if (complete) {
-                const auto payload = current.cursor + 1 + current.width;
-                if (current.position < current.length) {
-                    auto& source = layers_[current.level - 1];
-                    source.hint_begin = current.original - current.position;
-                    source.hint_size = current.length;
-                    source.hint_payload = payload;
-                    current.position += payload;
-                    --current.level;
-                    current.phase = 0;
-                } else {
-                    current.position -= current.length;
-                    current.cursor = payload + current.length;
-                    current.phase = 1;
-                    pending[used++] = {current.level - 1, current.cursor};
-                }
+                finish_mapping(current, used, pending);
             }
         }
         return physical;
@@ -146,6 +181,11 @@ public:
         /** Returns this slice's logical length. */
         [[nodiscard]] std::size_t size() const noexcept { return size_; }
 
+        /** Exposes the projection failure to bounded byte comparisons. */
+        [[nodiscard]] basic_diagnostic<Traits> const* error() const noexcept {
+            return reader_->error();
+        }
+
         /** Reads a byte at a previously checked logical index. */
         std::uint8_t operator[](std::size_t index) const noexcept {
             return (*reader_)[offset_ + index];
@@ -161,7 +201,18 @@ public:
     }
 
     /** Reads a byte from the current logical layer. */
-    std::uint8_t operator[](std::size_t index) const noexcept { return input_[physical(index)]; }
+    std::uint8_t operator[](std::size_t index) const noexcept {
+        const auto position = physical(index);
+        return error_ ? 0 : input_[position];
+    }
+
+    /** Exposes the first physical mapping error without further input work. */
+    [[nodiscard]] basic_diagnostic<Traits> const* error() const noexcept {
+        if (error_.has_value()) {
+            return &*error_;
+        }
+        return nullptr;
+    }
 
     /** Maps a logical byte or EOF to the original physical buffer. */
     std::size_t physical(std::size_t index) const noexcept { return resolve(count_, index); }
@@ -178,6 +229,11 @@ public:
             return failure<Traits>(errc::depth_limit, error_stage::resource, value.type_offset,
                                    value.start);
         }
+        if (error_) {
+            return *error_;
+        }
+        work_ = &work;
+        max_items_ = options.max_items;
         layer next{};
         next.value = value;
         next.eof = physical(value.payload - 1) + 1;
@@ -200,6 +256,9 @@ public:
                 }
                 position = chunk->payload + length;
             }
+        }
+        if (error_) {
+            return *error_;
         }
         layers_[count_++] = next;
         return {};
@@ -234,6 +293,9 @@ public:
 
     /** Returns the next payload byte or end, with shared chunk-header budget. */
     basic_result<std::optional<std::uint8_t>, Traits> next() {
+        if (auto const* error = input_error<Traits>(input_)) {
+            return *error;
+        }
         if (done_) {
             return std::optional<std::uint8_t>{};
         }
@@ -249,7 +311,11 @@ public:
             position_ = chunk->payload;
             end_ = position_ + static_cast<std::size_t>(chunk->argument);
         }
-        return std::optional<std::uint8_t>{input_[position_++]};
+        const auto byte = input_[position_++];
+        if (auto const* error = input_error<Traits>(input_)) {
+            return *error;
+        }
+        return std::optional<std::uint8_t>{byte};
     }
 };
 }  // namespace webcpp::cbor::detail

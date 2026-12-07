@@ -182,13 +182,18 @@ class semantic_validator {
 
     /** Converts current logical offsets and prefixes rootmost semantic path components. */
     basic_diagnostic<Traits> located(basic_diagnostic<Traits> value) const {
-        if (value.offset) {
-            value.offset = input_.physical(*value.offset);
-        }
-        if (value.item_offset) {
-            value.item_offset = input_.physical(*value.item_offset);
-        }
         const auto suffix = value;
+        if (!input_.error()) {
+            if (value.offset) {
+                value.offset = input_.physical(*value.offset);
+            }
+            if (value.item_offset) {
+                value.item_offset = input_.physical(*value.item_offset);
+            }
+        }
+        if (auto const* error = input_.error()) {
+            value = *error;
+        }
         value.path_size = 0;
         value.path_truncated = false;
         for (std::size_t i = 0; i < used_; ++i) {
@@ -545,6 +550,9 @@ public:
                 state == walk_state::visit ? visit_value(value, end) : advance(value, end);
             if (!next) {
                 return next.error();
+            }
+            if (auto const* error = input_.error()) {
+                return located(*error);
             }
             state = *next;
         }

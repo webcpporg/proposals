@@ -412,9 +412,50 @@ void date_boundaries() {
     }
 }
 
+// Extreme epoch dates must be rejected before narrowing to the standard day representation.
+void extreme_dates_do_not_wrap_into_supported_years() {
+    // Given valid document dates whose epoch milliseconds exceed the four-digit-year domain.
+    // When encoding through the public UTC date mapping.
+    // Then positive and negative wraparound values report number_out_of_range.
+    auto made = document::create();
+    if (!BOOST_TEST(made.has_value())) {
+        return;
+    }
+    cbor::adapters::document_context<> context;
+    context.dates = cbor::adapters::date_mapping::utc_rfc3339;
+    auto const fmt = cbor::adapters::with_context(cbor::format(), context);
+    constexpr auto values = std::to_array<std::int64_t>({
+        8'640'000'000'000'000LL,
+        -8'640'000'000'000'000LL,
+    });
+    for (auto const milliseconds : values) {
+        const auto assigned =
+            made->root().set(doc::date_ms{std::chrono::milliseconds{milliseconds}});
+        if (!BOOST_TEST(assigned.has_value())) {
+            return;
+        }
+        const auto encoded = codecs::encode(fmt, *made);
+        if (BOOST_TEST(encoded.has_error())) {
+            BOOST_TEST(encoded.error() == cbor::make_error_code(cbor::errc::number_out_of_range));
+        }
+    }
+    // The document itself rejects larger epochs, but the internal formatter must
+    // still check its int64 input before narrowing to a library-defined days::rep.
+    constexpr auto wrapped = std::int64_t{4294967296} * 86400000;
+    for (auto const milliseconds : std::to_array<std::int64_t>({
+             wrapped,
+             -wrapped,
+             INT64_MAX,
+             INT64_MIN,
+         })) {
+        BOOST_TEST(!cbor::detail::document_date_text(milliseconds));
+    }
+}
+
 }  // namespace
 
 int main() {
+    extreme_dates_do_not_wrap_into_supported_years();
     deterministic_document();
     full_negative_argument();
     date_boundaries();

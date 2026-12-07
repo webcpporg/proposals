@@ -21,12 +21,12 @@ namespace webcpp::cbor::detail {
 inline std::optional<std::array<char, 24>> document_date_text(std::int64_t milliseconds) {
     using namespace std::chrono;
     const sys_time<std::chrono::milliseconds> instant{std::chrono::milliseconds{milliseconds}};
-    const auto day_point = floor<days>(instant);
-    // Check before constructing year_month_day: chrono::year has a narrower range than epoch dates.
-    if (day_point < sys_days{year{0} / January / 1} ||
-        day_point >= sys_days{year{10000} / January / 1}) {
+    // Check milliseconds before narrowing to days::rep or chrono::year.
+    if (instant < sys_days{year{0} / January / 1} ||
+        instant >= sys_days{year{10000} / January / 1}) {
         return {};
     }
+    const auto day_point = floor<days>(instant);
     const year_month_day date{day_point};
     const hh_mm_ss time{instant - day_point};
     std::array<char, 24> text{};

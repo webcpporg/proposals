@@ -27,3 +27,37 @@ Task 14 Ruling: ignore assertion macro internals when measuring test cognitive c
 Task 14 Ruling: use OpenSpec 1.10.0 pinned in CI, rather than the globally installed 1.16.1; all strict roots pass with the declared toolchain. Proposal text checks will run on the delivery files because ignored local analysis logs contain machine paths and are not proposal content.
 
 Task 14 Ruling: the plan requests whole-branch review after all tasks; record implementation verification first, then perform that review before marking the final delivery complete. Test/fuzz breadth remains an explicit review item, not an assumed coverage claim.
+
+Final Ruling: full upstream-suite import is not required by the source-of-ideas list; implement the specified behavioral acceptance and publish exact corpus accounting. The cost if wrong is a missed interoperability edge beyond the imported fixture groups.
+
+Final Ruling: retain the visual-inspection limitation rather than bypass browser policy. Automated documentation checks cover source and generated HTML; the remaining risk is an unmeasured visual rendering defect.
+
+The final review's date finding was qualified during reproduction: document already
+rejects the widest millisecond inputs. The formatter itself now checks the original
+instant before narrowing, and both internal and public-boundary regressions pass.
+See [REVIEW.md](REVIEW.md) for all four findings and their correction evidence.
+
+## Consequences and remaining risks
+
+This table follows the rulings above in their original order.
+
+| Decision | Consequence or risk if the judgment is wrong |
+| --- | --- |
+| Execute the approved work inline | Authorization covers local implementation, not public acceptance, merging or publication |
+| Use a Git-managed isolated checkout | The checkout needs explicit discovery in the application; it has now been attached to the conversation |
+| Preserve the approved design's original text | Historical review-draft wording can be confused with current implementation status; STATUS.md records the latter |
+| Test runtime options at their first consuming API | Foundation-only tests do not prove runtime enforcement; the reader tests provide that evidence |
+| Separate item descriptors from the view convenience header | Header dependency mistakes could affect standalone inclusion; the header matrix checks this |
+| Share bounded fragment and wire traversal | Mapping work and physical offsets are subtle; the final review added accounting, propagation and nested regressions |
+| Extend codecs operation entry and size observation | Consumers must apply the pinned codecs patch; unpatched dependency versions are not supported by this reference |
+| Use explicit adapter workspaces and document normalization | Exact numeric value is preserved, but original decimal wire quantum is not; undersized caller storage fails explicitly |
+| Leave release history to release tooling | There is no handwritten changelog entry in this unreleased reference |
+| Separate DOM helpers and backport diagnostic build support | Integration needs the recorded superproject patch, not only the CBOR source directory |
+| Retain dependency fixtures in the lint build | The pinned Bitcoin Core fixture dependency must be available when reproducing the complete lint environment |
+| Ignore assertion-macro internals for complexity | Macro-expanded assertion complexity is not measured; actual test control flow and core code retain the threshold |
+| Validate with the CI-pinned OpenSpec version | A future toolchain upgrade may need metadata changes; compatibility with global 1.16.1 is not claimed |
+| Review the complete branch after implementation checks | Corrections are verified by failing regressions followed by passing tests, not by a second independent review |
+| Publish exact corpus scope | Unimported upstream and protocol suites may contain additional interoperability edge cases |
+| Record the visual-inspection limitation | Generated documentation may have visual defects that automated checks do not detect |
+
+No Minor review findings were deferred.

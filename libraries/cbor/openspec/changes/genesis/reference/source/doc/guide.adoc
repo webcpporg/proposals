@@ -264,14 +264,16 @@ python3 libs/cbor/tools/import_corpus.py --check
 b2 -a exception-handling=on,off libs/cbor/test libs/cbor/example
 ----
 
-Acceptance covers every proper prefix and transport split of accepted fixtures.
-Tests also cover every binary16 payload, deterministic arenas, exact numbers,
-diagnostics, allocations and deterministic mutations. The fuzz entry compares
-validation, parser and cursor outcomes with explicit limits.
+Acceptance covers every proper prefix of accepted fixtures and every two-part
+transport split of all fixtures, including rejected inputs. Byte-at-a-time and
+two multipart patterns also preserve semantic events and full diagnostics.
+Tests cover every binary16 payload, deterministic arenas, exact numbers,
+allocations and deterministic mutations. Four bounded fuzz entries cover readers,
+semantic/embedded validation, encoder state transitions and JSON/document bridges.
 
 Measured reference lanes include Clang 21 and GCC 15 natively, Emscripten 6.0.11
 under Node, and WASI 2/3 under Wasmtime, with exceptions on/off. Native ASan/UBSan
-and 50,000 LibFuzzer runs supplement these functional checks.
+and 50,000 LibFuzzer runs per surface supplement these functional checks.
 MSVC and browser UI execution are not claimed. The collection's published matrix
 is https://webcpporg.github.io/report/; this reference is not published there.
 
@@ -285,3 +287,13 @@ subtrees; repeated searches repeat work. Duplicate validation can be quadratic
 in key count and consumes the work budget. Index construction is linear in
 validated bytes and needs one record per direct child or map pair.
 Deterministic DOM sorting uses comparison sorting plus encoded-key work.
+
+
+The native fuzz runner preserves build logs, execution logs and failure artifacts
+in the explicitly selected output directory. Use a compiler with LibFuzzer and
+native AddressSanitizer/UndefinedBehaviorSanitizer runtimes.
+
+[source,bash]
+----
+python3 libs/cbor/tools/fuzz.py --webcpp . --dependencies . --boost <boost-include> --compiler <clang-with-libfuzzer> --output <fuzz-results>
+----

@@ -319,9 +319,135 @@ void dates_and_budget() {
     }
 }
 
+// Fragment projections account for actual header reads, including argument-byte mapping.
+void fragmented_mapping_has_linear_accounted_work() {
+    // Given tag 24 containing an array in one-byte byte-string chunks.
+    // When reading the projection sequentially and with a tight shared budget.
+    // Then each new chunk costs one header and budget exhaustion interrupts mapping.
+    constexpr std::size_t count = 64;
+    std::vector<std::uint8_t> payload{0x98, static_cast<std::uint8_t>(count)};
+    payload.resize(count + 2, 0);
+    std::vector<std::uint8_t> wire{0xd8, 0x18, 0x5f};
+    for (auto const byte : payload) {
+        wire.push_back(0x41);
+        wire.push_back(byte);
+    }
+    wire.push_back(0xff);
+    cbor::validation_options semantics;
+    semantics.known_tags = true;
+    BOOST_TEST(cbor::views::validate(wire, cbor::read_options(), semantics).has_value());
+
+    cbor::read_options const options;
+    cbor::detail::traversal_state work;
+    const auto header =
+        cbor::detail::read_header<cbor::default_traits>(cbor::bytes_view(wire), 0, options, work);
+    if (!BOOST_TEST(header.has_value())) {
+        return;
+    }
+    cbor::detail::fragment_reader<cbor::default_traits> reader(wire);
+    if (!BOOST_TEST(reader.push(*header, options, work).has_value())) {
+        return;
+    }
+    const auto before = work.examined;
+    for (std::size_t index = 0; index < payload.size(); ++index) {
+        BOOST_TEST_EQ(reader[index], payload[index]);
+    }
+    BOOST_TEST_EQ(work.examined - before, payload.size());
+
+    cbor::detail::traversal_state limited_work;
+    cbor::read_options limited;
+    limited.max_items = payload.size() + 4;
+    const auto outer = cbor::detail::read_header<cbor::default_traits>(cbor::bytes_view(wire), 0,
+                                                                       limited, limited_work);
+    if (!BOOST_TEST(outer.has_value())) {
+        return;
+    }
+    cbor::detail::fragment_reader<cbor::default_traits> limited_reader(wire);
+    if (!BOOST_TEST(limited_reader.push(*outer, limited, limited_work).has_value())) {
+        return;
+    }
+    const auto inner = cbor::detail::read_wire_header<cbor::default_traits>(limited_reader, 0,
+                                                                            limited, limited_work);
+    if (BOOST_TEST(inner.has_error())) {
+        BOOST_TEST(inner.error().code == cbor::make_error_code(cbor::errc::size_limit));
+        BOOST_TEST(inner.error().offset == 5U);
+        BOOST_TEST_EQ(limited_work.examined, limited.max_items);
+    }
+}
+
+// Shared limits stop nested projections at physical locations without hidden rescans.
+void nested_fragment_mapping_preserves_bounded_work() {
+    // Given two fragmented tag-24 layers around a bounded array.
+    // When traversing payloads and tightening the public examined-item budget.
+    // Then sequential mapping is linear and failures remain resource diagnostics.
+    const auto wrap = [](cbor::bytes_view payload) {
+        std::vector<std::uint8_t> wire{0xd8, 0x18, 0x5f};
+        for (auto const byte : payload) {
+            wire.push_back(0x41);
+            wire.push_back(byte);
+        }
+        wire.push_back(0xff);
+        return wire;
+    };
+    std::vector<std::uint8_t> payload{0x98, 64};
+    payload.resize(66, 0);
+    const auto inner_wire = wrap(payload);
+    const auto wire = wrap(inner_wire);
+    cbor::validation_options validation;
+    validation.known_tags = true;
+    BOOST_TEST(cbor::views::validate(wire, cbor::read_options(), validation).has_value());
+
+    cbor::read_options const options;
+    cbor::detail::traversal_state work;
+    const auto outer =
+        cbor::detail::read_header<cbor::default_traits>(cbor::bytes_view(wire), 0, options, work);
+    if (!BOOST_TEST(outer.has_value())) {
+        return;
+    }
+    cbor::detail::fragment_reader<cbor::default_traits> reader(wire);
+    if (!BOOST_TEST(reader.push(*outer, options, work).has_value())) {
+        return;
+    }
+    const auto inner = cbor::detail::read_header<cbor::default_traits>(reader, 0, options, work);
+    if (!BOOST_TEST(inner.has_value())) {
+        return;
+    }
+    if (!BOOST_TEST(reader.push(*inner, options, work).has_value())) {
+        return;
+    }
+    const auto before = work.examined;
+    for (std::size_t index = 0; index < payload.size(); ++index) {
+        BOOST_TEST_EQ(reader[index], payload[index]);
+    }
+    BOOST_TEST(work.examined - before >= payload.size());
+    BOOST_TEST(work.examined - before <= (4 * payload.size()) + 8);
+
+    std::size_t completed = 0;
+    for (std::size_t budget = 0; budget <= 4096; budget += 17) {
+        cbor::read_options limited;
+        limited.max_items = budget;
+        const auto result = cbor::views::validate(wire, limited, validation);
+        if (result) {
+            ++completed;
+            continue;
+        }
+        BOOST_TEST(result.error().code == cbor::make_error_code(cbor::errc::size_limit));
+        BOOST_TEST(result.error().stage == cbor::error_stage::resource);
+        if (BOOST_TEST(result.error().offset.has_value())) {
+            BOOST_TEST(*result.error().offset <= wire.size());
+        }
+        if (BOOST_TEST(result.error().item_offset.has_value())) {
+            BOOST_TEST(*result.error().item_offset <= wire.size());
+        }
+    }
+    BOOST_TEST(completed != 0);
+}
+
 }  // namespace
 
 int main() {
+    nested_fragment_mapping_preserves_bounded_work();
+    fragmented_mapping_has_linear_accounted_work();
     nested_fragments();
     dates_and_budget();
     known_tags();

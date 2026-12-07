@@ -42,3 +42,15 @@ See the enclosing `../STATUS.md` for measured verification and outstanding work.
 
 Distributed under the Boost Software License, Version 1.0. See LICENSE_1_0.txt.
 External test data keeps its original notices under `test/external/`.
+
+
+## Fuzz verification
+
+Four bounded LibFuzzer targets cover readers, semantic and embedded validation,
+encoder states, and both DOM bridges. The runner retains logs and crash inputs:
+
+```bash
+python3 libs/cbor/tools/fuzz.py --webcpp . --dependencies . --boost <boost-include> --compiler <clang-with-libfuzzer> --output <fuzz-results>
+```
+
+The default is 50000 executions per target with a fixed reproducible seed.

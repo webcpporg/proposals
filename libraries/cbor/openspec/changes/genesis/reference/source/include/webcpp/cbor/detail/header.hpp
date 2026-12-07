@@ -100,11 +100,34 @@ inline kind header_kind(header const& value) noexcept {
     return kind::simple;
 }
 
+/** Returns a layered input's sticky mapping failure, absent for contiguous spans. */
+template <class Traits, class Input>
+inline basic_diagnostic<Traits> const* input_error(Input const& input) noexcept {
+    if constexpr (requires { input.error(); }) {
+        return input.error();
+    } else {
+        return nullptr;
+    }
+}
+
+/** Stops unbounded byte comparisons when a layered projection exhausts its budget. */
+template <class Input>
+inline bool input_failed(Input const& input) noexcept {
+    if constexpr (requires { input.error(); }) {
+        return input.error() != nullptr;
+    } else {
+        return false;
+    }
+}
+
 /** Decodes one initial header, leaving leading-tag aggregation to its caller. */
 template <class Traits, class Input>
 inline basic_result<header, Traits> read_wire_header(Input const& input, std::size_t position,
                                                      read_options const& options,
                                                      traversal_state& state) {
+    if (auto const* error = input_error<Traits>(input)) {
+        return *error;
+    }
     if (position >= input.size()) {
         return failure<Traits>(errc::unexpected_eof, error_stage::syntax, input.size(), position);
     }
@@ -116,8 +139,12 @@ inline basic_result<header, Traits> read_wire_header(Input const& input, std::si
     value.start = position;
     value.type_offset = position;
     value.payload = position + 1;
-    value.major = input[position] >> 5U;
-    value.additional = input[position] & 0x1fU;
+    const auto initial = input[position];
+    if (auto const* error = input_error<Traits>(input)) {
+        return *error;
+    }
+    value.major = initial >> 5U;
+    value.additional = initial & 0x1fU;
     value.indefinite = value.additional == 31;
     if (value.additional >= 28 && value.additional <= 30) {
         return failure<Traits>(errc::reserved_additional_info, error_stage::syntax, position,
@@ -138,6 +165,9 @@ inline basic_result<header, Traits> read_wire_header(Input const& input, std::si
         }
         for (std::size_t i = 0; i < count; ++i) {
             value.argument = (value.argument << 8U) | input[value.payload++];
+            if (auto const* error = input_error<Traits>(input)) {
+                return *error;
+            }
         }
     }
     if (value.major == 7 && value.additional == 24 && value.argument < 32) {

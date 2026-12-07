@@ -99,7 +99,11 @@ class wire_scanner {
         if (value.major == 3 && validation_.utf8) {
             utf8_state utf8;
             for (std::size_t i = value.payload; i < end; ++i) {
-                if (!utf8.push(input_[i])) {
+                const auto byte = input_[i];
+                if (auto const* error = input_error<Traits>(input_)) {
+                    return located(*error);
+                }
+                if (!utf8.push(byte)) {
                     return located(
                         failure<Traits>(errc::invalid_utf8, error_stage::text, i, value.start));
                 }
@@ -271,6 +275,9 @@ public:
     /** Finishes a recognized root whose header has already been charged to the work count. */
     basic_result<std::size_t, Traits> run(header const& root) {
         const auto first = visit(root);
+        if (auto const* error = input_error<Traits>(input_)) {
+            return located(*error);
+        }
         if (!first) {
             return first.error();
         }
@@ -279,6 +286,9 @@ public:
         }
         while (stack_size_ != 0) {
             const auto advanced = step();
+            if (auto const* error = input_error<Traits>(input_)) {
+                return located(*error);
+            }
             if (!advanced) {
                 return advanced.error();
             }

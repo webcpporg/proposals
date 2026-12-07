@@ -79,8 +79,13 @@ inline int compare_keys(Left const& left, Right const& right, encoding_profile p
     // NOLINTNEXTLINE(readability-redundant-parentheses)
     const auto common = (std::min)(left.size(), right.size());
     for (std::size_t i = 0; i < common; ++i) {
-        if (left[i] != right[i]) {
-            return left[i] < right[i] ? -1 : 1;
+        const auto a = left[i];
+        const auto b = right[i];
+        if (input_failed(left) || input_failed(right)) {
+            return 0;
+        }
+        if (a != b) {
+            return a < b ? -1 : 1;
         }
     }
     if (left.size() == right.size()) {

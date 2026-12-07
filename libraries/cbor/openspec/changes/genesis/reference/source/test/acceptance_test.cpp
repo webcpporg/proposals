@@ -16,6 +16,7 @@
 #include <webcpp/cbor/parser.hpp>
 #include <webcpp/cbor/validate.hpp>
 #include "corpus_data.hpp"
+#include "parser_probe.hpp"
 #include "test_trace.hpp"
 
 namespace {
@@ -26,25 +27,6 @@ void prefixes(cbor::bytes_view bytes) {
     for (std::size_t prefix = 0; prefix < bytes.size(); ++prefix) {
         BOOST_TEST(!cbor::views::validate(bytes.first(prefix)));
     }
-}
-
-/** One input partition produces the same literal semantic trace. */
-void transport_split(cbor::bytes_view bytes, std::size_t split, std::string_view expected) {
-    corpus::trace pushed;
-    const auto handler = cbor::adapters::event_handler(std::ref(pushed));
-    cbor::basic_parser parser(handler);
-    const auto first = parser.write_some(bytes.first(split));
-    if (!BOOST_TEST(first.has_value())) {
-        return;
-    }
-    if (split != bytes.size()) {
-        const auto second = parser.write_some(bytes.subspan(split));
-        if (!BOOST_TEST(second.has_value())) {
-            return;
-        }
-    }
-    BOOST_TEST(parser.finish().has_value());
-    BOOST_TEST_EQ(pushed.value, expected);
 }
 
 /** Pull events and incremental events both match an independently authored fixture. */
@@ -64,9 +46,6 @@ void accepted_fixture(corpus::fixture const& fixture, cbor::bytes_view bytes) {
         std::cerr << "Trace mismatch: " << fixture.id << "\n";
     }
     prefixes(bytes);
-    for (std::size_t split = 0; split <= bytes.size(); ++split) {
-        transport_split(bytes, split, fixture.trace);
-    }
 }
 
 /** Rejections preserve the independently classified native error and physical offset. */
@@ -98,6 +77,7 @@ void imported_cases() {
     std::size_t rejected = 0;
     for (auto const& fixture : corpus::cases) {
         const auto bytes = corpus::unhex(fixture.hex);
+        corpus::check_partitions(bytes, fixture.id);
         cbor::validation_options options;
         options.known_tags = fixture.semantic;
         const auto validated = cbor::views::validate(bytes, cbor::read_options(), options);
