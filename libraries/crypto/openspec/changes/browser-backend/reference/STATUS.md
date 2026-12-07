@@ -732,8 +732,8 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   against D6's text) and the MSVC twins' prose follows; messages.adoc and aead.adoc's listing.
 - **T107.** Task 11 (tasks.md 4.2): `example/browser_and_native.cpp`, on Emscripten alone (D12): a
   P-256 identity on WebCrypto and a server's key pair on BearSSL sign one message, their public keys
-  carried by `formats::raw`, each signature verified on the other backend (WebCrypto's under
-  `any_s`); secp256k1 on libsecp256k1; ChaCha20-Poly1305 on its native default; AES-256-GCM on
+  carried by `formats::raw`, each signature verified on the other backend (both under
+  `low_s_only`: crypto's browser key pair signs low S, review 11 I2 amending the first wording); secp256k1 on libsecp256k1; ChaCha20-Poly1305 on its native default; AES-256-GCM on
   WebCrypto; printed outcomes alone. It ends through `webcpp::test::exit_status`, as asio's examples
   do, since Asyncify loses the value of a `main` that suspended (the Asyncify run printed every line
   and failed on the lost status before). Built and compared in JSPI and Asyncify, exceptions on and
@@ -741,3 +741,24 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   chapter. Message tests `secp256k1_on_browser`, `chacha20_on_browser` and `chacha_on_browser`
   (both forms each), with crypto.json's refused browser cells and their fixes. tasks.md 4.2 is
   ticked once the full lanes are green.
+- **T108.** Ruling (review 11): every refusal of something WebCrypto lacks names the backends that
+  have it, generated from crypto.json as T106's: Ed25519ph, the prehashed input of P-256's ECDSA,
+  AES-GCM's incremental open and ChaCha20-Poly1305 as an HPKE suite's cipher on the browser's
+  backend (`WEBCPP_CRYPTO_DETAIL_BROWSER_LACKS_*`, `..._ASYNCHRONOUS_LACKS_*` for another backend
+  that completes by itself). It supersedes T84's "a native backend" wording for the browser.
+  Reason: the spec is binding and T106 set the pattern; if wrong, the cost is only message texts.
+- **T109.** Review 11's fold. I1: secp256k1's `async_from_secret`, `async_generate`, `async_sign`
+  and `async_agree` on the browser leave the family's refusal, naming libsecp256k1, as the one
+  message (`family_refuses_backend_v`), four message tests. I2: the example verifies low S both
+  ways (with the browser's normalization skipped it failed in 8 of 12 runs). I4: the listing opens
+  before the includes; the guide shows the Jamfile line and why `webcpp::test::exit_status` ends
+  the program. M1: asynchronous-only twins of the "both forms" tests. M2: the sealed box leaves
+  the asynchronous refusals (no asynchronous form; its primary refusal speaks). M3: generate_test
+  reads the family's primary macro alone (the unbounded search matched another target's macro
+  under a mutation). M4: the stale prose. M5: a browser refused cell, test and fix in every family
+  WebCrypto lacks (16 operations). M6: `main` runs every part. M7: the primary refusal asserts with
+  a message. M8: capitalised generated comments, no design section in llms.txt. Found on the way:
+  six message tests (the browser's prehashed and Ed25519ph ones, `browser_to_x25519`,
+  `gcm_engine_without_capability`) were never built, absent from test/messages/Jamfile;
+  `check_projects_built` now refuses that. The Task 11 lanes found `browser_hpke`'s `on_stack`
+  unused in six optimized programs (`-Wunneeded-internal-declaration`), `[[maybe_unused]]` now.
