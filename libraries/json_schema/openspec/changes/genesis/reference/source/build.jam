@@ -6,7 +6,8 @@
 #
 # json_schema, a header-only JSON Schema validator for C++20. A program uses
 # it through /webcpp/json_schema//json_schema, which adds its headers,
-# Boost's, Boost.JSON's definitions and webcpp::regex.
+# Boost's, Boost.JSON's definitions, webcpp's configuration and Boost.Regex in
+# webcpp's one configuration.
 
 project /webcpp/json_schema ;
 
@@ -15,5 +16,6 @@ alias json_schema
     <include>include
     <library>/boost//headers
     <library>/webcpp//boost_json
-    <library>/webcpp/regex//regex
+    <library>/webcpp/config//config
+    <library>/webcpp//boost_regex
   ;
