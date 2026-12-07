@@ -117,3 +117,10 @@ reported 48 proposals with zero problems. The CBOR source tree is unchanged from
 the verified reference at 39129ed, so the compiler, sanitizer and fuzz evidence
 above applies to the submitted source. The original 17-root and 27-proposal counts
 describe the earlier isolated proposal baseline, not the current repository.
+
+The public submission at d0f1657 passed GitHub's
+[Check workflow](https://github.com/webcpporg/proposals/actions/runs/47724086524)
+and [Agent skills workflow](https://github.com/webcpporg/proposals/actions/runs/47724086573).
+[Pull request #45](https://github.com/webcpporg/proposals/pull/45) records the latest
+checks and acceptance integration state. The acceptance record changes proposal
+metadata and documentation only; the verified C++ source is unchanged.
