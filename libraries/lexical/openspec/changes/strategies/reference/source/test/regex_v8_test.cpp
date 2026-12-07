@@ -13,6 +13,7 @@
 // WEBCPP_TEST_LEXICAL_REGEX names their directory, from test/Jamfile.
 
 #include <webcpp/lexical/regex.hpp>
+#include <webcpp/lexical/regex/walk.hpp>
 
 #include <boost/core/lightweight_test.hpp>
 #include <boost/json.hpp>
@@ -33,6 +34,16 @@ namespace {
 
 /** The differences shown on the standard error before the rest are only counted. */
 constexpr std::size_t shown = 20;
+
+/** A visitor that counts the patterns it sees. */
+struct counting_visitor {
+    static constexpr webcpp::lexical::ecma262::event_set handles =
+        webcpp::lexical::ecma262::event_kind::pattern_begin;
+    std::size_t patterns = 0;
+    void on_pattern_begin(const webcpp::lexical::ecma262::event::pattern_begin& /*e*/) noexcept {
+        ++patterns;
+    }
+};
 
 /** The file at `path` parsed as a JSON array, or nothing, said on the standard error. */
 std::optional<json::array> read_array(const fs::path& path) {
@@ -73,7 +84,19 @@ void every_verdict_is_v8s() {
         const json::string& text = pattern.get_string();
         const bool v8 = verdict.get_int64() == 1;
         valid += v8 ? 1 : 0;
-        if (webcpp::lexical::is_regex(std::string_view(text.data(), text.size())) == v8) {
+        const std::string_view source(text.data(), text.size());
+        counting_visitor counter;
+        const auto walked = webcpp::lexical::ecma262::walk(source, counter, {});
+        const bool walk_valid = walked.verdict == webcpp::lexical::ecma262::verdict::valid;
+        if (walk_valid != v8 || counter.patterns != (v8 ? 1U : 0U)) {
+            if (++differ <= shown) {
+                std::cerr << "pattern " << i << ": V8 answers " << (v8 ? "valid" : "invalid")
+                          << ", the walk the other or its visitor saw it wrongly: "
+                          << json::serialize(pattern) << '\n';
+            }
+            continue;
+        }
+        if (webcpp::lexical::is_regex(source) == v8) {
             continue;
         }
         if (++differ <= shown) {

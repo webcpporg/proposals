@@ -42,6 +42,10 @@ webcpp.run ip : ip_test.cpp ;
 webcpp.run uri : uri_test.cpp ;
 # Regular expressions: lexical's validator of ECMA-262 and its Unicode tables.
 webcpp.run regex : regex_test.cpp ;
+# The walk: one reader for is_regex and the events, the visitor concept, the
+# facts through a scratch table, the clamp of the nesting; and the features.
+webcpp.run walk : walk_test.cpp ;
+webcpp.run features : features_test.cpp ;
 # is_regex compared with V8 on every pattern of regex/cases, which
 # tools/generate_patterns.py writes, V8's verdicts being regex/expected,
 # which the oracle of test/oracle writes. The directory is named with forward
