@@ -942,3 +942,15 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   1.21 to 1.97 times. The doc sidebar keeps a short whole name together (an inline block at most
   as wide as the column, no vertical padding, no background), tests first; asio's and document's
   sidebars are pixel-identical, hash's identical but for the antialiasing of two code words.
+- **T122.** Task 13 fix round 3 (review 13, third pass). T1: the sidebar's code without
+  background and the whole name's inline block apply where the table of contents is a column, the
+  768px query (`#toc.toc2`), test first: at 400px the four pages' tables are pixel-identical to
+  round 1's, their code keeping its grey box; at 800, 1024 and 1440px identical to round 2's.
+  Round 2's report called hash's difference antialiasing; it was this background, lost at every
+  width. `webcpp-position-independent` is said for every toolset. `browser_main_module` in
+  release found a defect: a release program linked with `-sMAIN_MODULE` under Asyncify failed to
+  load, the dynamic linker making a WebAssembly function of asio's `webcpp_asio_entry_stack_alone`
+  (taken by JavaScript exception handling's `invoke_*`) from a signature it lacked; asio's
+  entry_stacks.js gives it one (`__sig: 'i'`), unreleased code, so no changelog line. crypto's
+  imports need none: they are called from noexcept C++ and never through `invoke_*`. The four
+  twins pass in debug and release; asio's `suspended_entry` tests too.
