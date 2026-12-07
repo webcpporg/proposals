@@ -982,3 +982,9 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   (`no_backend_on_emscripten`) names `ciphers::gcm<ciphers::aes256<backends::browser>>`, which
   the refusal still offers; crypto_jamfiles_test, its format test and matrix_test pass. The
   gitlinks are crypto e702a60 and asio 0ff73cc, Task 13's.
+- **T126.** Task 14 fold (review 14's minors): the guidelines' suspension rule names when an
+  export called from JavaScript is refused and the three undetected cases; the lane runs
+  `async_cobalt_test`; Firefox alone runs Asyncify through Playwright's image on macOS; a browser
+  Ed25519 or X25519 key decoded from a private format needs its default line, as `from_secret`
+  does (formats.hpp: a private decode is the key pair's `from_secret`; browser.adoc already said
+  so). Task 14 is complete; tasks.md 5.2 ticked.

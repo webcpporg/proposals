@@ -32,5 +32,5 @@ builds at the end of every task. The plan is `reference/plan.md`; the owner answ
 ## 5. The guide, the superproject and the delivery
 
 - [x] 5.1 The guide: the browser chapter (the backend, the suspension and its entries, the keys, mixing, the Cobalt paragraph, the undetected cases), the asynchronous chapter, the formats, errors and backends pages; `crypto.json`'s generated files; the changelog's source entry, which names the refusal while another call of the program is suspended (T97, T99)
-- [ ] 5.2 The superproject: `CODING-GUIDELINES.md`'s crypto state, the crypto fixtures, the gitlink
+- [x] 5.2 The superproject: `CODING-GUIDELINES.md`'s crypto state, the crypto fixtures, the gitlink
 - [ ] 5.3 Every lane on the final head, pull requests (crypto, superproject, proposals), merges, one CI at the end; the foundation's tasks 4.1 to 4.5 ticked
