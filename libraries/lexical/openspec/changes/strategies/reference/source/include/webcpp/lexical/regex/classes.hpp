@@ -31,7 +31,7 @@
 namespace webcpp::lexical::ecma262 {
 
 /** The version of Unicode the classes and the names were generated from. */
-inline constexpr std::string_view unicode_version = detail::regex_tables::unicode_version;
+inline constexpr std::string_view unicode_version = lexical::detail::regex_tables::unicode_version;
 
 /** The code points from `first` to `last`, both included. */
 struct code_point_range {

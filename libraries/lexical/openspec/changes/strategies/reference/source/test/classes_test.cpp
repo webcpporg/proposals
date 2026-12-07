@@ -9,6 +9,9 @@
 // LineTerminator; u mode's case folding, its orbits, and the two negations under i; surrogates and
 // values past U+10FFFF in no class; and no answer changes with the global or the C locale.
 
+// walk.hpp first: its namespace ecma262::detail must not hide lexical::detail from classes.hpp.
+#include <webcpp/lexical/regex/walk.hpp>
+
 #include <webcpp/lexical/regex/classes.hpp>
 #include <webcpp/lexical/regex/property.hpp>
 
