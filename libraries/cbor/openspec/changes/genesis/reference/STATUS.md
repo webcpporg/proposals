@@ -1,6 +1,15 @@
 # CBOR reference implementation status
 
-Updated 2026-12-06. The owner approved spec.md and authorized complete implementation. The formal OpenSpec change remains draft while reference work is in progress.
+Updated 2026-12-06. All 14 implementation tasks are complete and committed, including the final review corrections in 8333a2d. The owner approved spec.md and authorized the reference implementation. The formal OpenSpec change remains draft because public acceptance, integration and publication are separate steps.
+
+## Entry points
+
+- [Library source and build instructions](source/README.md)
+- [Core convenience header](source/include/webcpp/cbor.hpp)
+- [User guide](source/doc/guide.adoc) and [examples](source/example/inspect.cpp)
+- [Approved specification](spec.md) and [implementation plan](plan.md)
+- [Measured verification](VALIDATION.md), [review corrections](REVIEW.md) and [decisions](DECISIONS.md)
+- [Pinned acceptance corpus](source/research/corpus-manifest.json)
 
 ## Progress
 
@@ -18,8 +27,8 @@ Updated 2026-12-06. The owner approved spec.md and authorized complete implement
 | 10. Codecs value bridge, contexts and diagnostic entry hook | Complete | a6a7ebb; bridge exceptions on/off and ASan/UBSan; B2 plus ten codecs regression targets in both exception modes; pinned dependency patch |
 | 11. Strict Boost.JSON adapter | Complete | 0431ec8; exceptions on/off, ASan/UBSan and native B2 |
 | 12. Exact document adapter and explicit dates | Complete | b839fed; native B2, exceptions on/off, ASan/UBSan and exact mapping regressions |
-| 13. Pinned corpus, robustness and cross-target acceptance | Complete | 338 pinned fixtures; 16 tests on Clang/GCC, Emscripten and WASI 2/3 with exceptions on/off; ASan/UBSan and 50000 fuzz runs |
-| 14. Examples, documentation, lint and final review | In progress | Documentation, examples and final quality gates |
+| 13. Pinned corpus, robustness and cross-target acceptance | Complete | a4458e4 and 8333a2d; 338 pinned fixtures, 2449 truncation prefixes and 7266 transport variants including rejected input |
+| 14. Examples, documentation, lint and final review | Complete | 0587bfb and 8333a2d; 180 executable runs across ten configurations, 390 standalone-header compiles, 30 example comparisons, all 18 tests under ASan/UBSan, 200000 fuzz executions, 218 clean lint translation units and all four review findings corrected |
 
 ## Baseline
 
@@ -27,4 +36,6 @@ The isolated proposal checkout starts at 21fc1015121ea520ab57eedbfcf863c0fddc087
 
 ## How to resume
 
-Read spec.md, plan.md, the task checklist and this plan's local execution ledger. Resume the first uncompleted task. Production source belongs in source/. Dependency changes belong in patches/ with exact base commits. The table above records measured implementation and platform evidence; unmeasured platforms are not claimed.
+Start at source/README.md to build or inspect the completed implementation. Production source belongs in source/; dependency changes are in patches/ with exact base commits. VALIDATION.md records the measured platform results and reproduction commands. REVIEW.md and DECISIONS.md preserve the final review findings, corrections, decisions and remaining limitations.
+
+The local branch is cbor/reference. No branch has been pushed or merged, and no release has been published. Further integration follows the repository's public proposal process. No reference implementation task remains open; unmeasured Windows runtime and visual documentation checks are identified in VALIDATION.md.
