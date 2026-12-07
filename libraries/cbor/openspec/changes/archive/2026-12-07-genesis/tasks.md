@@ -85,5 +85,5 @@
 ## 15. Production integration
 
 - [x] 15.1 Publish the accepted reference in webcpporg/cbor and integrate its codecs prerequisite.
-- [ ] 15.2 Register CBOR in superproject main and pass the complete library and superproject main CI.
-- [ ] 15.3 Verify the published development-site catalogue, CBOR guide and reference.
+- [x] 15.2 Register CBOR in superproject main and pass the complete library and superproject main CI.
+- [x] 15.3 Verify the published development-site catalogue, CBOR guide and reference.

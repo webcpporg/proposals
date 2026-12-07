@@ -4,7 +4,7 @@
 
 Define native CBOR encoding, decoding and borrowed inspection for structured protocols, with bounded resource use, explicit memory ownership and diagnostics that remain observable during deferred parsing.
 
-The detailed contract cited as `reference/spec.md` below is the [approved CBOR specification](../../changes/genesis/reference/spec.md). Its reference-preparation workflow is preserved as historical context; production integration follows the repository's CONTRIBUTING.md.
+The detailed contract cited as `reference/spec.md` below is the [approved CBOR specification](../../changes/archive/2026-12-07-genesis/reference/spec.md). Its reference-preparation workflow is preserved as historical context; production integration follows the repository's CONTRIBUTING.md.
 
 ## Requirements
 
