@@ -801,3 +801,30 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   and `secp256k1_async_two_forms_other_backend` (with MSVC twins) and `kx_async_two_forms_on_browser`,
   each failing first. Audit: no other refusal helper instantiates a failing type in its body; the
   others assert their own condition, which two calls reported once in probes of each path.
+- **T114.** Rulings for Task 12. Playwright 1.59.0, as webcpp::webrtc's interop lane pins it,
+  not puppeteer, which nothing in the tree pins; run.mjs follows webrtc's driver (one browser
+  driver in the tree). The foundation's task 4.4 whole in this task: the oracle, the audio
+  worklet's not_supported and Chrome's throughput page (Task 15 ticks the foundation's 4.1 to 4.5).
+- **T115.** Task 12 (tasks.md 4.3). `browser_oracle` (test/browser): AES-GCM against BearSSL,
+  Ed25519 and X25519 against libsodium, P-256 against BearSSL, on Wycheproof's files and 200
+  seeded random cases each, byte for byte or by cross-verification, X25519's file through
+  agree's four forms (T64); in node (`browser-run`, so in the lane asyncify too) and in headless
+  Chromium in crypto's own lane `browser`, both variants, exceptions on and off, the files
+  embedded at /wycheproof (the page has no file system). Chromium lacks AES-192, which the oracle
+  prints as its run-time cell (R14). `browser_worklet`: in an AudioWorkletGlobalScope, run by
+  `page_worklet.html` and a module run.mjs writes, every form of from_key, from_secret and
+  generate reports not_supported as a value; it found two defects, each failing first: an
+  asynchronous form started a promise whose wait needs setTimeout, which a worklet lacks (now
+  refused at the initiation, outputs failed, where `webcpp_crypto_has_subtle` is 0), and P-256's
+  generate drew its scalar first and gave entropy_unavailable (now
+  `synchronous_wait<Backend>::drawable()` refuses first on the browser); the program is linked with
+  `-sENVIRONMENT=web,worker,shell` and `wasmBinary`, which a worklet needs. `browser_throughput`:
+  operations per second on the browser and on libsodium and BearSSL in WebAssembly, the drive
+  wholly in release, a Markdown table written beside the manifest for Task 13, measured, never
+  judged. `browser_asyncify_stack_*`: the deepest unwind of P-256's sign, AES-256-GCM's seal and
+  HPKE's begin_sending is at most 1312 bytes (HPKE, debug, exceptions on), half of 8192 at most
+  4096. The lanes found refuse_through_family without its brief (Task 11 round 5 moved its Doc
+  Comment onto family_refusal_of; aee9338) and 11 clang-tidy findings in the lane's programs
+  (4ad6191). The size table `crypto_browser` of the two examples, JSPI against Asyncify, in the lane
+  sizes, release. The superproject: AGENTS.md names crypto's six own lanes (T90), CHROME_LANES
+  names crypto's browser. The lane runs under chrome-headless-shell, the CI's Chrome, too.
