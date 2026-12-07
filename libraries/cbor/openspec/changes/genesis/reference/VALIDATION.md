@@ -2,8 +2,8 @@
 
 Measured on 2026-12-06. The independent whole-branch review is complete and all
 four Important findings have been corrected and verified. No review finding
-remains open. The formal OpenSpec proposal remains draft; local reference
-completion does not imply public acceptance, publication or a merge.
+remains open. This report records local reference verification; the current
+submission and acceptance state is recorded in STATUS.md and the proposal metadata.
 
 ## Final implementation checks
 
@@ -107,3 +107,13 @@ No Windows runtime build is claimed. Windows min/max macro compatibility is
 covered by a native compile/run regression. Visual browser inspection of the
 generated HTML was blocked by the browser's local-file access policy; generated
 documentation passed automated checks, but visual rendering was not measured.
+
+## Submission verification
+
+Before submission on 2026-12-06, origin/main at c92a2a5 was integrated into the
+proposal branch. Strict OpenSpec validation passed in all 20 current roots, the
+18 proposal-tool tests passed, and the regenerated index and metadata check
+reported 48 proposals with zero problems. The CBOR source tree is unchanged from
+the verified reference at 39129ed, so the compiler, sanitizer and fuzz evidence
+above applies to the submitted source. The original 17-root and 27-proposal counts
+describe the earlier isolated proposal baseline, not the current repository.

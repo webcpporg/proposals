@@ -374,4 +374,3 @@ documented timing differences between lazy and eager operations.
 
 - **WHEN** the inputs and operations described above are exercised
 - **THEN** the observable values, failures, lifetimes and resource behavior SHALL match that contract
-

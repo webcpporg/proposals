@@ -1,6 +1,6 @@
 # CBOR reference implementation status
 
-Updated 2026-12-06. All 14 implementation tasks are complete and committed, including the final review corrections in 8333a2d. The owner approved spec.md and authorized the reference implementation. The formal OpenSpec change remains draft because public acceptance, integration and publication are separate steps.
+Updated 2026-12-06. All 14 implementation tasks are complete and committed, including the final review corrections in 8333a2d. The owner approved the design and reference implementation and requested formal submission and acceptance. The OpenSpec change is proposed for that decision.
 
 ## Entry points
 
@@ -38,4 +38,4 @@ The isolated proposal checkout starts at 21fc1015121ea520ab57eedbfcf863c0fddc087
 
 Start at source/README.md to build or inspect the completed implementation. Production source belongs in source/; dependency changes are in patches/ with exact base commits. VALIDATION.md records the measured platform results and reproduction commands. REVIEW.md and DECISIONS.md preserve the final review findings, corrections, decisions and remaining limitations.
 
-The local branch is cbor/reference. No branch has been pushed or merged, and no release has been published. Further integration follows the repository's public proposal process. No reference implementation task remains open; unmeasured Windows runtime and visual documentation checks are identified in VALIDATION.md.
+The submission branch is cbor/reference. The current proposal baseline was integrated from c92a2a5 without changing the CBOR source tree. No reference implementation task remains open; unmeasured Windows runtime and visual documentation checks are identified in VALIDATION.md. Publishing and accepting this proposal does not create or release the separate library repository.

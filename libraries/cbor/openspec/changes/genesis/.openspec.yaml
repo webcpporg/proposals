@@ -5,7 +5,7 @@ webcpp:
   title: "cbor: native CBOR encoding, events and borrowed views"
   kind: own
   port_of: null
-  status: draft
+  status: proposed
   release: null
   implementation: null
   decided: null
