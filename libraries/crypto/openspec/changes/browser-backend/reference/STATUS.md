@@ -851,11 +851,29 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   program has a `_firefox` drive beside its `_chrome` one; Firefox 148, Playwright 1.59.0's build
   (revision 1511), has no WebAssembly.Suspending, so it runs Asyncify and prints its JSPI as a
   run-time cell; the CI's `firefox` action installs that build (FIREFOX_LANES, tested first).
-  That Firefox does not launch on the development Mac (its content process cannot start under the
-  Mac's sandbox), so its drives ran in `mcr.microsoft.com/playwright:v1.59.0-noble`, where it
+  That Firefox does not launch on the development Mac (T117 records the diagnosis; its cause is
+  not established), so its drives ran in `mcr.microsoft.com/playwright:v1.59.0-noble`, where it
   found a defect: Firefox refuses Wycheproof's X25519 tcId 94 and 95 at `importKey`, raw u with
   the most significant bit set, while it agrees on them with that bit cleared; the browser's
   X25519 now imports the peer's u in canonical form (RFC 7748, section 5), browser_x25519 failing
   first under a WebCrypto that refuses every non-canonical key. m7: `doc/tables/crypto.json` has
   no list of own lanes and `meta/` names none (libraries.json, lint.json, include-boundaries.json,
   ed25519_cases.json), so neither changes for the lanes asyncify and browser.
+- **T117.** Task 12 fix round 2 (review 12, second pass). F1, the ruling: the lane is one green
+  b2 command wherever it runs. On macOS run.mjs runs the `_firefox` drives again inside the
+  Playwright 1.59.0 image pinned by digest (`container.mjs`), the superproject mounted at its own
+  path and the drive's directory kept, so the Mac runs the Linux Firefox build 1511 the CI
+  installs; docker missing or not running fails the drive and says so. `run_test.mjs` (the lane's
+  drive `run_container`) failed first, with no container.mjs. The diagnosis on the Mac (macOS
+  27.0), its cause not established: Playwright's installer hung extracting build 1511 twice, so
+  its archive was extracted by hand (the first install had left libmozglue.dylib missing); a bare
+  launch times out after `sandbox_extension_issue_file_to_process ... Operation not permitted`,
+  the same with the agent's command sandbox disabled for that one call; build 1543, another
+  Playwright's, tried once, stops at "Could not find profile folder". The whole lane browser ran
+  green by b2 on the Mac: Chromium, chrome-headless-shell and Firefox through the image. n1: the
+  CI's `firefox` action installs from apt, without recommends, the libraries Firefox 1511 loads,
+  each library ldd finds missing in a plain ubuntu:24.04 by its package (24 packages); the
+  lane's Firefox drives ran in that image with those alone, arm64 native and x64 emulated;
+  actions_test failed first. n2 and n3 go to Task 13: the Firefox throughput table was measured
+  in Docker on the Mac, to be labelled so or measured again where it is published, and the
+  tables are now `browser_throughput_chromium.md` and `browser_throughput_firefox.md`.
