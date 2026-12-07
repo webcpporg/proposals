@@ -964,3 +964,9 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   import noexcept, no build tested takes its address any more: the test passes with the `__sig`
   removed (checked, no GOT.func entry), so it stays a load test of the configuration; the `__sig`
   is kept. asio's `suspended_entry` tests pass in debug and release.
+- **T124.** Task 13 fix round 5 and close. asio's `webcpp_asio_entry_stack_alone` catches
+  whatever its Asyncify body throws (a changed `Asyncify.currData` or `exportCallStack` on
+  another Emscripten), says it once and refuses the run; `entry_stack_without_dyncalls` failed
+  first with an `exportCallStack` that throws where the library reads it. main_module_test's
+  header says it is a load-and-run test, failing on the signature only if the import also loses
+  its noexcept. Task 13 is complete; tasks.md 5.1 ticked.
