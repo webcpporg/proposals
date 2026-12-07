@@ -134,6 +134,66 @@ enum class feature : std::uint8_t {
 /** How many features there are. */
 inline constexpr std::size_t feature_count = 48;
 
+/**
+ The name of a feature: its enumerator, as reports, tables and messages write it.
+
+ @param f A feature; one past the last named is answered with an empty name.
+*/
+[[nodiscard]] constexpr std::string_view feature_name(feature f) noexcept {
+    constexpr std::array<std::string_view, feature_count> names{
+        "core",
+        "literal_astral",
+        "escape_unicode_brace",
+        "escape_surrogate_pair",
+        "escape_control",
+        "dot",
+        "class_digit",
+        "class_word",
+        "class_space",
+        "class_escape_negated",
+        "class_inverted",
+        "class_empty",
+        "class_inverted_empty",
+        "class_range_astral",
+        "class_holds_escape",
+        "property_general_category",
+        "property_script",
+        "property_script_extensions",
+        "property_binary",
+        "property_negated",
+        "anchor_start",
+        "anchor_end",
+        "word_boundary",
+        "modifier_group",
+        "multiline",
+        "dot_all",
+        "ignore_case",
+        "ignore_case_non_ascii",
+        "ignore_case_class",
+        "group_capturing",
+        "group_named",
+        "group_named_duplicate",
+        "lookahead",
+        "lookaround_negative",
+        "lookbehind_fixed",
+        "lookbehind_variable",
+        "lookbehind_unbounded",
+        "lookbehind_unequal_alternatives",
+        "lookbehind_capture",
+        "backreference",
+        "backreference_named",
+        "backreference_forward",
+        "backreference_into_quantified",
+        "backreference_ignore_case",
+        "quantifier_lazy",
+        "quantifier_counted",
+        "quantifier_large",
+        "quantified_nullable",
+    };
+    const auto n = static_cast<std::size_t>(f);
+    return n < names.size() ? names[n] : std::string_view();
+}
+
 /** A set of features: room for 128. */
 class features {
 public:

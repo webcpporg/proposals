@@ -128,6 +128,20 @@ void each_feature_from_its_construct() {
     }
 }
 
+void each_feature_has_its_name() {
+    BOOST_TEST_EQ(e::feature_name(f::core), "core");
+    BOOST_TEST_EQ(e::feature_name(f::lookbehind_variable), "lookbehind_variable");
+    BOOST_TEST_EQ(e::feature_name(f::quantified_nullable), "quantified_nullable");
+    BOOST_TEST(e::feature_name(static_cast<f>(e::feature_count)).empty());
+    for (std::size_t n = 0; n < e::feature_count; ++n) {
+        const std::string_view name = e::feature_name(static_cast<f>(n));
+        BOOST_TEST(!name.empty());
+        for (std::size_t m = 0; m < n; ++m) {
+            BOOST_TEST_NE(name, e::feature_name(static_cast<f>(m)));
+        }
+    }
+}
+
 void the_spec_s_lookbehind() {
     const e::report r = reported("(?<=\\$\\d*)x");
     BOOST_TEST(r.found.has(f::lookbehind_unbounded) && r.found.has(f::class_digit) &&
@@ -150,6 +164,7 @@ void the_set() {
 
 int main() {
     each_feature_from_its_construct();
+    each_feature_has_its_name();
     the_spec_s_lookbehind();
     the_set();
     return boost::report_errors();
