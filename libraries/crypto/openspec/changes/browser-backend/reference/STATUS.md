@@ -793,3 +793,11 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   `refuse_through_family`: one message, and a refusal that stands if the class stops asserting it
   (with both classes' refusal removed the three `*_other_backend` tests still pass; with the
   previous `refuse_through_family` they compiled silently).
+- **T113.** Review 11 fix round 5. I1 (from T112): a program naming two asynchronous forms with one
+  refused key pair printed clang's "no matching function for call to refuse_through_family" beside
+  the family's refusal, since the static_assert in the function's body made clang mark it invalid.
+  The assertion moves into a class, `family_refusal_of`, which the function instantiates, as
+  `refuse_on_asynchronous_backend` does; m3 still holds. Tests `kx_async_two_forms_other_backend`
+  and `secp256k1_async_two_forms_other_backend` (with MSVC twins) and `kx_async_two_forms_on_browser`,
+  each failing first. Audit: no other refusal helper instantiates a failing type in its body; the
+  others assert their own condition, which two calls reported once in probes of each path.
