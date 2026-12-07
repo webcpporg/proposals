@@ -106,8 +106,8 @@ file waiting for `crypto.subtle.digest` through a suspending import; not committ
 | `main`, before and after other suspensions | waits, the value right | waits, the value right |
 | a static initializer, before `main` | `SuspendError: trying to suspend without WebAssembly.promising`, thrown through `initRuntime`: the program never reaches `main` | the unwind returns early into `initRuntime`, `main` runs, then the rewind traps (`RuntimeError: memory access out of bounds`) |
 | a plain export called from `setTimeout` | `SuspendError` thrown to the JavaScript caller, the C++ frames skipped (no destructor runs) | the export returns 0 at once to its caller, then finishes later: a silent wrong value |
-| a detector that tracks the activations of the module's promising exports (a pre-js wrapping `WebAssembly.promising` and `WebAssembly.Suspending`) | refuses the static initializer and every plain export, while `main` suspended and after it returned; allows `main` and an export listed in `JSPI_EXPORTS` while no other activation is suspended (R16) | |
-| a detector reading `Asyncify.currData`, `Asyncify.state` and a "runtime initialized" flag | | refuses the static initializer and a plain export while `main` sleeps; does not see a plain export called after `main` returned (R6) |
+| a detector that tracks the activations of the module's promising exports (a JavaScript library, `src/browser/suspension.js`, wrapping `WebAssembly.promising` and `WebAssembly.Suspending`; a pre-js in the spike, T12) | refuses the static initializer and every plain export, while `main` suspended and after it returned; allows `main` and an export listed in `JSPI_EXPORTS` while no other activation is suspended (R16) | |
+| a detector reading `Asyncify.currData`, `Asyncify.state` and Asyncify's stack of exports | | refuses the static initializer, a plain export while `main` sleeps, and a plain export called after `main` returned (T4) |
 
 So waiting is possible where the owner's entries are, the failure elsewhere is a trap or a silent
 wrong value, never an error a program can read, and a detector that runs before the wait can turn
@@ -294,7 +294,7 @@ node, on Emscripten only; on this target use the family's default backend". The 
 `<library>/webcpp/crypto//browser`, an alias whose usage requirements are
 `<library>/webcpp/asio//asio` (for `async_await` and for the variant's `-sJSPI` or `-sASYNCIFY`,
 which asio's usage requirements already link by `webcpp-suspend`), crypto's JavaScript
-(`src/browser/webcrypto.js` as `--js-library`, `src/browser/suspension.js` as `--pre-js`) and
+(`src/browser/webcrypto.js` and `src/browser/suspension.js`, each a `--js-library`, T12) and
 `-lembind` where asio does not already give it; on another target the alias is refused by the
 generated "not on this target" message. `detail::asynchronous_backend_v<backends::browser>` is
 true. `<webcpp/crypto.hpp>` leaves the header out, as it leaves out `async.hpp`, naming
@@ -391,26 +391,32 @@ asynchronous forms; the guide says so beside the Cobalt paragraph (D13).
 `detail::browser::require_suspension()` returns `result<void>`: success where the current
 WebAssembly activation can suspend, `error::cannot_suspend` elsewhere (owner decision 7), before anything
 else happens. It asks `webcpp_crypto_can_suspend()`, a plain import of `webcrypto.js`, which reads the
-bookkeeping of `src/browser/suspension.js`, a pre-js:
+bookkeeping of `src/browser/suspension.js`, a JavaScript library of its own (a second
+`--js-library`, T12): a library object lives in the module's scope, one per instance of a
+MODULARIZE factory, and hooks the runtime through `addOnPostCtor`, which a program's assignment of
+`Module`'s hooks, or an `INCOMING_MODULE_JS_API` that leaves them out, cannot replace:
 
-- **Under JSPI**, the pre-js wraps `WebAssembly.promising` and `WebAssembly.Suspending` while the
-  module instantiates (restoring them once its exports are instrumented, R5), so that it keeps a
-  stack of the running activations of the module's promising exports (`main`, and every export
-  of `JSPI_EXPORTS`): a promising call pushes its activation and pops it when it returns without
-  suspending; a suspending import that returns a promise pops the activation that suspends and
-  pushes it back when the promise settles, before WebAssembly resumes; a promising call's promise
-  removes its activation when it settles; it also counts the activations suspended in the
-  module's imports. The stack can suspend exactly when one activation is running alone and none
-  is suspended (R16): never in a static initializer (`__wasm_call_ctors` is not promising), never in
-  a plain export called from a JavaScript event (every promising activation is suspended, or there
-  is none), never in an export listed in `JSPI_EXPORTS` called while `main` or another export is
-  suspended or from JavaScript that a running `main` called, never in a `main_thread_context`
-  handler (an ordinary browser callback).
-- **Under Asyncify**, it can suspend when the runtime is initialized (a flag set by the pre-js's
-  `onRuntimeInitialized` hook, after the static initializers), nothing sleeps
-  (`Asyncify.currData === null` and `Asyncify.state === Asyncify.State.Normal`), and the
-  outermost export on Asyncify's export stack is `main` or a call through `ccall(..., {async:
-  true})` (the pre-js wraps the module's `ccall` to mark it).
+- **Under JSPI**, the library wraps `WebAssembly.promising` and `WebAssembly.Suspending` from its
+  start, before the module instantiates, and restores them once the static initializers ran
+  (R5), tracking only this module's own exports and imports, so that another module of the page,
+  another webcpp::crypto program among them, keeps its own count; it keeps a stack of the running
+  activations of the module's promising exports (`main`, and every export of `JSPI_EXPORTS`): a
+  promising call pushes its activation and pops it when it returns without suspending; a
+  suspending import that returns a promise pops the activation that suspends and pushes it back
+  when the promise settles, before WebAssembly resumes; a promising call's promise removes its
+  activation when it settles; it also counts the activations suspended in the module's imports.
+  The stack can suspend exactly when one activation is running alone and none is suspended (R16):
+  never in a static initializer (`__wasm_call_ctors` is not promising), never in a plain export
+  called from a JavaScript event (every promising activation is suspended, or there is none),
+  never in an export listed in `JSPI_EXPORTS` called while `main` or another export is suspended
+  or from JavaScript that a running `main` called, never in a `main_thread_context` handler (an
+  ordinary browser callback).
+- **Under Asyncify**, it can suspend when nothing sleeps (`Asyncify.currData === null` and
+  `Asyncify.state === Asyncify.State.Normal`), the outermost export on Asyncify's export stack is
+  `main` or a call through `ccall(..., {async: true})` or a `cwrap` with `async: true` (the
+  library counts their calls in flight; during the static initializers the outermost export is
+  `__wasm_call_ctors`, refused), and that stack holds one call of an export from JavaScript, the
+  `dynCall_*` exports above the outermost call aside (T100).
 - **On a worker thread** (pthreads builds) neither holds: a pthread's entry is neither `main` nor
   an export of `JSPI_EXPORTS`, and is not called through `ccall`, so the detector sees no
   activation; the synchronous forms refuse there. The asynchronous ones work with an
@@ -429,11 +435,15 @@ main's stack or an export listed for suspension, or call its async_ form". The r
 nothing to the outputs (spans untouched, as a guard's refusal), consumes nothing and calls no
 WebCrypto function.
 
-What the detector cannot see (R6), documented beside asio's undetectable calls: under JSPI a
-JavaScript function called synchronously from C++ that calls a plain export of the module (the
-JavaScript frames between make the stack unsuspendable while a promising activation runs), which
-gives JSPI's `SuspendError`; under Asyncify a plain export called directly, not through `ccall`
-with `async: true`, after `main` returned, which waits but returns early to its caller.
+What the detector cannot see (R6; T4, T15, T100), documented in the guide beside asio's
+undetectable calls: under JSPI a plain export called synchronously from JavaScript that a running
+`main` or export called (the JavaScript frames between make the stack unsuspendable while the
+promising activation runs), which gives JSPI's `SuspendError`; under Asyncify a `dynCall_*`
+export that JavaScript calls through a function pointer (embind's, a program's) while `main` or
+another export runs; and in both variants the window after a call that may suspend returns (a
+promising export under JSPI, a `ccall` with `async: true` under Asyncify), until its promise
+settles a microtask or two later. A plain export called after `main` returned is refused under
+Asyncify (T4).
 A third case is refused rather than unseen: under Asyncify a program that links dynamically
 (`-sMAIN_MODULE`) finds `main` through `resolveGlobalSymbol`, not `_main`, so no export is known
 as `main`'s and a synchronous form refuses (`cannot_suspend`) on `main`'s stack; its asynchronous
@@ -451,7 +461,9 @@ know, and links with Closure Compiler.
 ### D6. The keys
 
 Every key is a `CryptoKey` held in the JavaScript table of `webcrypto.js` (a `Map` from a 32-bit
-handle, counted from 1 and never reused while the module lives, to an entry `{key, thread}`); the
+handle, counted from 1, wrapping past 2^32 - 1 and skipping every handle a table still holds,
+so that a handle is never given twice while it names something (T21), to an entry
+`{key, thread}`); the
 engine's state is `{std::uint32_t handle; std::uint32_t thread;}` plus, for a key pair, the public
 key's bytes (32 or 65), which every public format and `public_key()` read with no WebCrypto call.
 
@@ -801,16 +813,17 @@ Each says what was ruled, why, and the cost if the ruling is wrong.
   public API in this change; the detector has nothing crypto-specific - cost if wrong: one move
   into `webcpp::asio::browser` when hash (owner decision 9) or asio's run family wants it, crypto's call site
   changing one name.
-- **R5. The pre-js patches `WebAssembly.promising` and `WebAssembly.Suspending` only while its
-  module instantiates**, and restores them after - why: the bookkeeping must count this module's
+- **R5. The detector's library patches `WebAssembly.promising` and `WebAssembly.Suspending` only
+  until its module's static initializers ran**, tracking its own module's exports and imports
+  alone, and restores them after (nesting-safe with other modules' wrappers, T12, T13) - why: the bookkeeping must count this module's
   activations, not another module's on the same page - cost if wrong: if a future Emscripten
   instantiates lazily, the detector refuses everywhere and its tests fail first (the spike's
   table is rerun by `browser_errors` on every Emscripten lane).
-- **R6. The two cases the detector cannot see are documented, not guarded** (D5) - why: neither
-  has a JavaScript-visible marker short of patching Emscripten's runtime, and asio documents its
-  own four undetectable calls the same way - cost if wrong: a program in one of them gets JSPI's
-  `SuspendError` or Asyncify's early return; the guide names both, and the refusal on `main`'s
-  stack of a program that links dynamically under Asyncify (D5).
+- **R6. The cases the detector cannot see are documented, not guarded** (D5; three since T15 and
+  T100) - why: none has a JavaScript-visible marker short of patching Emscripten's runtime, and
+  asio documents its own undetectable calls the same way - cost if wrong: a program in one of them gets JSPI's
+  `SuspendError` or an Asyncify unwind through JavaScript; the guide names them, and the refusal
+  on `main`'s stack of a program that links dynamically under Asyncify (D5).
 - **R7. `require_suspension` runs first, before any check of the inputs** - why: a refusal that
   depends on where the call is made must not depend on what the call holds, and a test can then
   pin it with any input - cost if wrong: none.

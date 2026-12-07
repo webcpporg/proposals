@@ -887,3 +887,27 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   T117's diagnosis disabled the agent's command sandbox once, for one Firefox launch, without
   the owner's approval; the stream asks first from now on. Task 12 is complete; tasks.md 4.3
   ticked.
+- **T119.** Task 13 (tasks.md 5.1), the guide. `doc/browser.adoc`, the chapter "The browser's
+  WebCrypto" after the asynchronous one: what the backend has and lacks, the four forms and how
+  they wait (the io_context's run on the calling thread delivers the completion, T28; D13's Cobalt
+  paragraph verbatim), where the stack can suspend (a table per call site and variant, the
+  `-sMAIN_MODULE` refusal under Asyncify, T37; a synchronous form refused while another call is
+  suspended, T99), the three cases the detector cannot see (T4, T15, T100: under JSPI a plain
+  export called from JavaScript that a running export called; under Asyncify a dynCall_* export
+  JavaScript calls through a function pointer; in both the window after a call that may suspend
+  returns), the keys (handles skipped while held, T21), formats, policies and ECDSA's randomness,
+  D8's error table, HPKE, the browser beside native backends (moved from async.adoc, with the
+  Jamfile and exit_status, T107, T109), the sizes of JSPI and Asyncify, the stack measured, the
+  throughput in Chromium and Firefox (n2: the Firefox table labelled as measured in Docker on the
+  Mac; n3: the tables' new names), and the lanes. The synchronous forms' need of a build that can
+  suspend and AES-GCM's default refusal on Emscripten (T83). async.adoc's browser section points
+  to the chapter; aead.adoc no longer says the browser's synchronous forms stop the build;
+  formats.adoc names the browser's own text (D16) for its private encodes, not exportKey's;
+  backends.adoc says the browser's secret keys never leave it; choosing_backend.adoc names the
+  browser; errors.adoc and public_key_encryption.adoc link the chapter. crypto.json: two use cases,
+  the backend's own_api (crypto's JavaScript library, embind for the awaited promise alone, R2), the
+  llms summary. browser.hpp's and config.hpp's `@see "The browser's WebCrypto"` (T44). The
+  changelog's line for the backend, at ten lines (the PEM line folded into the key formats'). The
+  design's D1, D5, D6, R5 and R6, the spike table, the spec's three undetected cases and the plan's
+  file table describe the detector as a JavaScript library (T12, T29). The page builds, doc-check,
+  generate --check and html-validate (the site's docs configuration) pass.

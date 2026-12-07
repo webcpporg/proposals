@@ -10,7 +10,7 @@ native backends beside it, Cobalt's example and test, and crypto's own lanes `as
 `browser`.
 
 **Architecture:** group 1 builds the two foundations every algorithm needs: the suspension
-(a pre-js that tracks where the stack can suspend, one suspending import that waits for a settled
+(a JavaScript library that tracks where the stack can suspend, a pre-js until T12, one suspending import that waits for a settled
 promise, the two new errors and the static initializer's message test) and the backend's
 skeleton (the tag, the target, the JavaScript library of the key table and the envelopes, the two
 waits `wait` and `async_settle`). Group 2 adds the algorithms one engine at a time, each in the
@@ -183,7 +183,7 @@ background beside the re-review, every finding of one run fixed in one commit
 
 | File | Holds | Task |
 | --- | --- | --- |
-| `src/browser/suspension.js` | the pre-js: the JSPI activation stack, Asyncify's state, the runtime's initialization | 1 |
+| `src/browser/suspension.js` | a second JavaScript library (a pre-js until T12): the JSPI activation stack, Asyncify's state and stack of exports | 1 |
 | `include/webcpp/crypto/detail/browser/suspension.hpp` | `require_suspension`, `wait`, the two imports' declarations | 1 |
 | `include/webcpp/crypto/error.hpp` | `cannot_suspend`, `key_on_another_thread` | 1 |
 | `src/browser/webcrypto.js` | the JS library: `webcpp_crypto_can_suspend`, `webcpp_crypto_wait`, the key table, the envelopes, one function per operation | 1 to 6 |
@@ -203,15 +203,15 @@ Model tier: most capable (the mechanism every synchronous browser call stands on
 1.1; owner decision 2, D4, D5, D8, R4 to R7.
 
 **Files:**
-- Create (libs/crypto): `src/browser/suspension.js` (the pre-js), `src/browser/webcrypto.js`
+- Create (libs/crypto): `src/browser/suspension.js` (the detector's JavaScript library; a pre-js until T12), `src/browser/webcrypto.js`
   (the JS library, here with its first two imports, `webcpp_crypto_can_suspend` and
   `webcpp_crypto_wait`, and the pending-promise table; Task 2 adds the rest),
   `include/webcpp/crypto/detail/browser/suspension.hpp`, `test/support/browser.hpp`,
   `test/browser_suspension_test.cpp`, `test/browser_static_initializer_test.cpp` and its
   `.expected`, `test/browser_entries.mjs` (the driver of the entries' cases).
 - Modify: `include/webcpp/crypto/error.hpp` (two values, their messages), `test/error_test.cpp`,
-  `build.jam` (a private alias `browser-suspension` with `--pre-js` and `--js-library` of the
-  suspension's files and `<library>/webcpp/asio//asio`, folded into `/webcpp/crypto//browser` by
+  `build.jam` (a private alias `browser-suspension` with the suspension's files, each a
+  `--js-library` since T12 and `<library>/webcpp/asio//asio`, folded into `/webcpp/crypto//browser` by
   Task 2), `test/Jamfile`, `doc/tables/crypto.json` (the two errors' rows), `meta/include-boundaries.json`
   (only `detail/browser/*.hpp` and `backends/browser.hpp` include `<emscripten.h>`).
 
@@ -242,7 +242,7 @@ namespace webcpp::crypto::detail::browser {
 ```
 
 ```js
-// src/browser/suspension.js (a --pre-js): the bookkeeping of design D5.
+// src/browser/suspension.js (a --js-library since T12, first a --pre-js): the bookkeeping of design D5.
 (() => {
   const state = { initialized: false, running: [], asyncCcall: 0 };
   globalThis.__webcppCryptoSuspension = state;   // read by webcpp_crypto_can_suspend
