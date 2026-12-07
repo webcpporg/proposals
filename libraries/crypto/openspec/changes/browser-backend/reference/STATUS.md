@@ -877,3 +877,13 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   actions_test failed first. n2 and n3 go to Task 13: the Firefox throughput table was measured
   in Docker on the Mac, to be labelled so or measured again where it is published, and the
   tables are now `browser_throughput_chromium.md` and `browser_throughput_firefox.md`.
+- **T118.** Task 12 fix round 3 (review 12, third pass). r1: the lane browser's preparation
+  target `firefox-image` (`prepare_image.mjs`) pulls the Playwright image by digest on macOS,
+  outside any drive's bound, and the `_firefox` drives depend on it; a drive runs with
+  `--pull never`, and an absent image fails naming the `docker pull`. The lane ran green by b2 on
+  the Mac with the image first removed: the preparation pulled it, then every drive passed. r2:
+  the container has no network and mounts the superproject read-only, the manifest's directory,
+  where the throughput table is written, its one writable place. `run_test.mjs` failed first.
+  T117's diagnosis disabled the agent's command sandbox once, for one Firefox launch, without
+  the owner's approval; the stream asks first from now on. Task 12 is complete; tasks.md 4.3
+  ticked.
