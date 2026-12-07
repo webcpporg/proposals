@@ -286,7 +286,7 @@ struct backreference {
     place at;
     /** The group's number; for a name, the first group of that name. */
     std::size_t group = 0;
-    /** How many groups have its name (more than one under ES2025's duplicate names); 1 for `\\N`. */
+    /** How many groups have its name: several under ES2025's duplicate names, 1 for `\\N`. */
     std::size_t groups_of_name = 1;
     /** The name as written, `\\u` escapes included; empty for `\\N`. */
     std::string_view raw_name;
@@ -326,8 +326,15 @@ struct quantifier {
  scratch table the caller gives a walk whose visitor handles backreferences.
 */
 struct group_facts {
+    /** The byte of the group's `(`. */
+    std::size_t open = 0;
     /** The byte of the group's `)`. */
     std::size_t close = 0;
+    /** The number of the next group with the same name, 0 when none: the groups of a name are a
+        chain from the first, so a backreference finds them all without reading the text again. */
+    std::size_t next_of_name = 0;
+    /** Whether the group has a name. */
+    bool named = false;
     /** Whether the group lies inside a quantified atom, itself included. */
     bool quantified = false;
 };
@@ -377,7 +384,7 @@ public:
     constexpr event_set() noexcept = default;
 
     /** The set of one event. */
-    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions)
+    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions,misc-explicit-constructor)
     constexpr event_set(event_kind kind) noexcept : bits_(static_cast<std::uint32_t>(kind)) {}
 
     /** Every event. */

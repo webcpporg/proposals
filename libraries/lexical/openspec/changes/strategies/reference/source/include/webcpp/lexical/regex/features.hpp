@@ -19,6 +19,7 @@
 
 #include <webcpp/lexical/regex/walk.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -32,7 +33,7 @@ namespace webcpp::lexical::ecma262 {
  reused, and a new one takes the next number.
 */
 enum class feature : std::uint8_t {
-    /** BMP literals, concatenation, alternation, greedy `*`, `+` and `?`, `(?:)`: every valid pattern. */
+    /** BMP literals, concatenation, alternation, greedy `*` `+` `?`, `(?:)`: every pattern. */
     core = 0,
     /** A code point above U+FFFF, literal or escaped. */
     literal_astral = 1,
@@ -86,7 +87,7 @@ enum class feature : std::uint8_t {
     dot_all = 25,
     /** Any atom under `i`. */
     ignore_case = 26,
-    /** Under `i`, a literal or range whose case orbit leaves ASCII: K and U+212A, s and U+017F, any non-ASCII letter. */
+    /** Under `i`, a literal or range whose case orbit leaves ASCII (K and U+212A, s and U+017F). */
     ignore_case_non_ascii = 27,
     /** `\\w`, `\\W`, `\\b`, `\\B` or a property under `i`. */
     ignore_case_class = 28,
@@ -407,12 +408,9 @@ private:
         if (last >= 0x80) {
             return true;
         }
-        for (const char32_t c : {U'k', U'K', U's', U'S'}) {
-            if (first <= c && c <= last) {
-                return true;
-            }
-        }
-        return false;
+        constexpr std::array<char32_t, 4> folded_into{U'k', U'K', U's', U'S'};
+        return std::ranges::any_of(folded_into,
+                                   [&](char32_t c) { return first <= c && c <= last; });
     }
 };
 

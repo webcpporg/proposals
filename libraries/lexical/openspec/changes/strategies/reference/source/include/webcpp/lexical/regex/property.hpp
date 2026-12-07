@@ -95,9 +95,9 @@ private:
 */
 [[nodiscard]] constexpr std::optional<property> lookup_property(std::string_view body) noexcept {
     using kind = property::kind;
-    const auto in = [](kind k, std::string_view name) -> std::optional<property> {
-        const std::size_t index =
-            detail::value_index(detail::regex_names(static_cast<detail::regex_value_kind>(k)), name);
+    const auto in = [](kind k, std::string_view name) noexcept -> std::optional<property> {
+        const std::size_t index = detail::value_index(
+            detail::regex_names(static_cast<detail::regex_value_kind>(k)), name);
         if (index == std::string_view::npos) {
             return std::nullopt;
         }
@@ -110,8 +110,10 @@ private:
         }
         return in(kind::binary, body);
     }
-    const std::string_view name = body.substr(0, equals);
-    const std::string_view value = body.substr(equals + 1);
+    std::string_view name = body;
+    name.remove_suffix(body.size() - equals);
+    std::string_view value = body;
+    value.remove_prefix(equals + 1);
     if (name == "General_Category" || name == "gc") {
         return in(kind::general_category, value);
     }

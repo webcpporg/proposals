@@ -15,6 +15,8 @@
 #include <webcpp/lexical/ip.hpp>
 #include <webcpp/lexical/json_pointer.hpp>
 #include <webcpp/lexical/regex.hpp>
+#include <webcpp/lexical/regex/features.hpp>
+#include <webcpp/lexical/regex/walk.hpp>
 #include <webcpp/lexical/uri.hpp>
 #include <webcpp/lexical/uri_template.hpp>
 #include <webcpp/lexical/uuid.hpp>
@@ -407,6 +409,76 @@ void every_format_answers_a_megabyte() {
     BOOST_TEST_EQ(global_allocations() - before, resource.allocations);
 }
 
+/** A visitor that counts every event of every kind, allocating nothing. */
+struct every_event {
+    static constexpr webcpp::lexical::ecma262::event_set handles =
+        webcpp::lexical::ecma262::event_set::all();
+    std::size_t events = 0;
+
+    void on_pattern_begin(const webcpp::lexical::ecma262::event::pattern_begin& /*e*/) noexcept {
+        ++events;
+    }
+
+    void on_pattern_end(const webcpp::lexical::ecma262::event::pattern_end& /*e*/) noexcept {
+        ++events;
+    }
+
+    void on_alternative(const webcpp::lexical::ecma262::event::alternative& /*e*/) noexcept {
+        ++events;
+    }
+
+    void on_literal(const webcpp::lexical::ecma262::event::literal& /*e*/) noexcept { ++events; }
+
+    void on_dot(const webcpp::lexical::ecma262::event::dot& /*e*/) noexcept { ++events; }
+
+    void on_assertion(const webcpp::lexical::ecma262::event::assertion& /*e*/) noexcept {
+        ++events;
+    }
+
+    void on_class_escape(const webcpp::lexical::ecma262::event::class_escape& /*e*/) noexcept {
+        ++events;
+    }
+
+    void on_property(const webcpp::lexical::ecma262::event::property& /*e*/) noexcept { ++events; }
+
+    void on_class_begin(const webcpp::lexical::ecma262::event::class_begin& /*e*/) noexcept {
+        ++events;
+    }
+
+    void on_class_range(const webcpp::lexical::ecma262::event::class_range& /*e*/) noexcept {
+        ++events;
+    }
+
+    void on_class_end(const webcpp::lexical::ecma262::event::class_end& /*e*/) noexcept {
+        ++events;
+    }
+
+    void on_group_begin(const webcpp::lexical::ecma262::event::group_begin& /*e*/) noexcept {
+        ++events;
+    }
+
+    void on_group_end(const webcpp::lexical::ecma262::event::group_end& /*e*/) noexcept {
+        ++events;
+    }
+
+    void on_lookaround_begin(
+        const webcpp::lexical::ecma262::event::lookaround_begin& /*e*/) noexcept {
+        ++events;
+    }
+
+    void on_lookaround_end(const webcpp::lexical::ecma262::event::lookaround_end& /*e*/) noexcept {
+        ++events;
+    }
+
+    void on_backreference(const webcpp::lexical::ecma262::event::backreference& /*e*/) noexcept {
+        ++events;
+    }
+
+    void on_quantifier(const webcpp::lexical::ecma262::event::quantifier& /*e*/) noexcept {
+        ++events;
+    }
+};
+
 /** A pattern is_regex answers, and the verdict it is answered with. */
 struct regex_sample {
     std::string_view pattern;
@@ -419,9 +491,9 @@ std::string nested_groups(std::size_t levels) {
 }
 
 /**
- is_regex allocates nothing, on valid patterns, invalid ones and hostile ones: at the nesting and
- length bounds and past them, where it answers false without reading. The patterns are built
- before the count starts.
+ is_regex and the walk allocate nothing, on valid patterns, invalid ones and hostile ones: at the
+ nesting and length bounds and past them, where it answers false without reading. The patterns are
+ built before the count starts.
 */
 void a_regex_allocates_nothing() {
     const std::string at_bound = nested_groups(webcpp::lexical::max_regex_nesting);
@@ -446,12 +518,26 @@ void a_regex_allocates_nothing() {
         regex_sample{.pattern = too_long, .valid = false},
         regex_sample{.pattern = hostile, .valid = false},
     };
+    namespace e = webcpp::lexical::ecma262;
+    // The walk's scratch table is the caller's: here on the stack, one entry per group of the
+    // sample nested at the bound, the one with the most groups.
+    std::array<e::group_facts, webcpp::lexical::max_regex_nesting> scratch{};
     for (const regex_sample& sample : samples) {
         const std::size_t before = global_allocations();
         const std::size_t freed = global_deallocations();
         BOOST_TEST_EQ(webcpp::lexical::is_regex(sample.pattern), sample.valid);
+        // The walk allocates nothing either, with no visitor, with one that handles every event,
+        // and with lexical's feature_report.
+        const bool walked = e::walk(sample.pattern).verdict == e::verdict::valid;
+        every_event every;
+        const e::walk_result seen = e::walk(sample.pattern, every, scratch);
+        const e::report reported = e::report_features(sample.pattern, scratch);
         BOOST_TEST_EQ(global_allocations() - before, 0U);
         BOOST_TEST_EQ(global_deallocations() - freed, 0U);
+        BOOST_TEST_EQ(walked, sample.valid);
+        BOOST_TEST_EQ(seen.verdict == e::verdict::valid, sample.valid);
+        BOOST_TEST_EQ(every.events != 0, sample.valid);
+        BOOST_TEST_EQ(reported.found.has(e::feature::core), sample.valid);
     }
 }
 

@@ -67,6 +67,64 @@ answers `false` without judging the pattern, though ECMA-262 may allow it:
 | `max_regex_nesting` | 32 | groups, lookarounds and modifiers one inside the other: the validator descends into a group by calling itself, so the nesting bounds its stack
 |===
 
+The stack the reader takes is one frame per level of nesting. Measured on
+wasm32-wasip2 (wasi-sdk 34, under wasmtime, the stack painted and read back),
+for the deepest pattern `max_regex_nesting` allows:
+
+[%header,cols="2,1,1,1"]
+|===
+| Build | Per level | At 32 levels | With `feature_report`, at 32
+| `-O0` | 608 bytes | 20,316 bytes | 20,668 bytes
+| `-O2` | 224 bytes | 7,409 bytes | 7,553 bytes
+|===
+
+The time is linear in the pattern's length but for the names of groups,
+which are compared with each other: two groups may share a name only in
+different alternatives, and a `\k<name>` must name a group. At
+`max_regex_length`, measured natively (Apple M1 Pro, `-O2`) and on
+wasm32-wasip2 (`-O2`, wasmtime), best of five:
+
+[%header,cols="4,1,1"]
+|===
+| Pattern of up to 65,536 bytes | `is_regex`, native | wasip2
+| literals, classes, properties, quantified groups, lookbehinds | under 1 ms | about 2 ms
+| the names of 127 groups sharing a prefix of 500 letters | 24 ms | 37 ms
+| 2,000 groups, then `\k<z>` to the last, repeated | 174 ms | 316 ms
+| 6,056 groups, each of its own name | 481 ms | 796 ms
+| `(?<a>x)\|` repeated: 8,192 groups of one name, each in its own alternative | 1,937 ms | 3,171 ms
+|===
+
+A program that meets patterns from untrusted input and cannot spend seconds on
+one sets its own, shorter, length bound (`ecma262::limits::max_length`).
+
+[#lexical-regex-walk]
+=== Regular expressions for engines
+
+`<webcpp/lexical/regex/walk.hpp>` reads a pattern in two passes: the
+validator's, whose verdict is `is_regex`'s, and, for a valid pattern only, the
+same reading again, reporting each construct to a visitor: one named member
+per event it handles (`on_literal`, `on_quantifier`, `on_backreference`, ...),
+the events declared in `handles` and checked by the concept `visitor` both
+ways, so a misspelt member never compiles. A member answers `void`,
+`walk_control` (to stop) or `boost::system::result<void>` (to stop with an
+error, returned in `walk_result::visitor_error`). The visitor never sees an
+invalid pattern, and nothing is allocated: the facts of the backreferences
+(whether the group closed before, whether it lies in a quantified atom, the
+groups of a name) are written into a scratch table the caller gives, one
+`group_facts` per capturing group (`capturing_groups(pattern)`).
+`<webcpp/lexical/regex/features.hpp>` is one such visitor, `feature_report`:
+it labels a pattern with the constructs where regex engines were seen to
+differ, 48 features of fixed numbers, which a user of an engine compares with
+what that engine was verified to run.
+
+The walk's limits are its caller's (`ecma262::limits`): a nesting asked above
+lexical's ceiling of 64 levels is clamped to it, and `nesting_applied` says so.
+The walk costs about twice what `is_regex` does, in time, on each pattern of
+the table above; the stack is the validator's, plus the visitor's own frames.
+A member's error return costs nothing measurable against `void`: over 65,536
+literals, 1.17 ms with either, natively, and 2.95 ms with either on
+wasm32-wasip2.
+
 [#lexical-regex-allocation]
 === What it allocates
 

@@ -20,6 +20,8 @@
 #include <cstddef>
 #include <iostream>
 #include <optional>
+#include <ranges>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -41,56 +43,79 @@ struct recorder {
     std::string out;
 
     void word(const std::string& w) { out += out.empty() ? w : " " + w; }
+
     void on_pattern_begin(const e::event::pattern_begin& x) {
         word("begin" + std::to_string(x.capturing_groups));
     }
+
     void on_pattern_end(const e::event::pattern_end& x) { word("end(" + text_of(x.w) + ")"); }
+
     void on_alternative(const e::event::alternative& x) { word("|" + std::to_string(x.index)); }
+
     void on_literal(const e::event::literal& x) {
         word("lit" + std::to_string(static_cast<unsigned>(x.code_point)) +
              (x.at.in_class ? "c" : ""));
     }
+
     void on_dot(const e::event::dot& /*x*/) { word("dot"); }
+
     void on_assertion(const e::event::assertion& x) {
         constexpr std::array<const char*, 4> names{"^", "$", "\\b", "\\B"};
         word(names[static_cast<std::size_t>(x.kind)]);
     }
+
     void on_class_escape(const e::event::class_escape& x) {
         constexpr std::array<const char*, 3> names{"d", "w", "s"};
         word(std::string(x.negated ? "!" : "") + names[static_cast<std::size_t>(x.kind)]);
     }
+
     void on_property(const e::event::property& x) {
         word(std::string(x.negated ? "!p" : "p") + "(" + std::string(x.value.short_name()) + ")");
     }
+
     void on_class_begin(const e::event::class_begin& x) { word(x.inverted ? "[^" : "["); }
+
     void on_class_range(const e::event::class_range& x) {
         word("range" + std::to_string(static_cast<unsigned>(x.first)) + "-" +
              std::to_string(static_cast<unsigned>(x.last)));
     }
+
     void on_class_end(const e::event::class_end& x) { word("]" + std::to_string(x.items)); }
+
     void on_group_begin(const e::event::group_begin& x) {
         word("(" + std::to_string(x.number) + (x.raw_name.empty() ? "" : std::string(x.raw_name)));
     }
+
     void on_group_end(const e::event::group_end& x) {
         word(")" + std::to_string(x.number) + "(" + text_of(x.w) + ")");
     }
+
     void on_lookaround_begin(const e::event::lookaround_begin& x) {
         word(std::string(x.behind ? "(?<" : "(?") + (x.negative ? "!" : "="));
     }
+
     void on_lookaround_end(const e::event::lookaround_end& x) {
         word("?)(" + text_of(x.w) + ")" + std::to_string(x.alternatives) +
              (x.equal_widths ? "eq" : "ne"));
     }
+
     void on_backreference(const e::event::backreference& x) {
         word("ref" + std::to_string(x.group) + "/" + std::to_string(x.groups_of_name) +
              (x.forward ? "f" : "") + (x.into_quantified ? "q" : ""));
     }
+
     void on_quantifier(const e::event::quantifier& x) {
         word("q" + std::to_string(x.min) + "," +
              (x.max == e::width::unbounded ? std::string("inf") : std::to_string(x.max)) +
              (x.greedy ? "" : "?") + "@" + std::to_string(x.atom_first) + "g" +
              std::to_string(x.first_group) + "-" + std::to_string(x.end_group));
     }
+};
+
+/** A pattern and the words its walk records. */
+struct recorded_case {
+    std::string_view pattern;
+    std::string_view words;
 };
 
 /** The words a pattern's walk records, or `invalid`. */
@@ -105,17 +130,35 @@ std::string recorded(std::string_view pattern) {
 }
 
 void events_in_source_order() {
-    const std::array<std::pair<std::string_view, std::string_view>, 9> cases{{
-        {"(ab)+c", "begin1 (1 lit97 lit98 )1(2,2) q1,inf@0g1-2 lit99 end(3,inf)"},
-        {"a|bc", "begin0 lit97 |1 lit98 lit99 end(1,2)"},
-        {"^.$", "begin0 ^ dot $ end(1,1)"},
-        {"[^a-z\\d\\P{Lu}]", "begin0 [^ range97-122 d !p(Lu) ]3 end(1,1)"},
-        {"[]", "begin0 [ ]0 end(1,1)"},
-        {"(?<=a|bc)d", "begin0 (?<= lit97 |1 lit98 lit99 ?)(1,2)2ne lit100 end(1,1)"},
-        {"(?<n>x)\\k<n>*?", "begin1 (1n lit120 )1(1,1) ref1/1 q0,inf?@7g2-2 end(1,inf)"},
-        {"\\u{1F432}\\uD83D\\uDC32\\x41\\cJ\\0\\.", "begin0 lit128050 lit128050 lit65 lit10 lit0 lit46 end(6,6)"},
-        {"\\p{digit}\\p{sc=Grek}\\p{scx=Latn}\\p{Alpha}", "begin0 p(Nd) p(Grek) p(Latn) p(Alpha) end(4,4)"},
-    }};
+    const std::array<recorded_case, 9> cases{
+        recorded_case{
+            .pattern = "(ab)+c",
+            .words = "begin1 (1 lit97 lit98 )1(2,2) q1,inf@0g1-2 lit99 end(3,inf)",
+        },
+        recorded_case{.pattern = "a|bc", .words = "begin0 lit97 |1 lit98 lit99 end(1,2)"},
+        recorded_case{.pattern = "^.$", .words = "begin0 ^ dot $ end(1,1)"},
+        recorded_case{
+            .pattern = R"([^a-z\d\P{Lu}])",
+            .words = "begin0 [^ range97-122 d !p(Lu) ]3 end(1,1)",
+        },
+        recorded_case{.pattern = "[]", .words = "begin0 [ ]0 end(1,1)"},
+        recorded_case{
+            .pattern = "(?<=a|bc)d",
+            .words = "begin0 (?<= lit97 |1 lit98 lit99 ?)(1,2)2ne lit100 end(1,1)",
+        },
+        recorded_case{
+            .pattern = R"((?<n>x)\k<n>*?)",
+            .words = "begin1 (1n lit120 )1(1,1) ref1/1 q0,inf?@7g2-2 end(1,inf)",
+        },
+        recorded_case{
+            .pattern = R"(\u{1F432}\uD83D\uDC32\x41\cJ\0\.)",
+            .words = "begin0 lit128050 lit128050 lit65 lit10 lit0 lit46 end(6,6)",
+        },
+        recorded_case{
+            .pattern = R"(\p{digit}\p{sc=Grek}\p{scx=Latn}\p{Alpha})",
+            .words = "begin0 p(Nd) p(Grek) p(Latn) p(Alpha) end(4,4)",
+        },
+    };
     for (const auto& [pattern, words] : cases) {
         if (!BOOST_TEST_EQ(recorded(pattern), std::string(words))) {
             std::cerr << "walk: \"" << pattern << "\"\n";
@@ -127,6 +170,7 @@ void events_in_source_order() {
 struct reference_keeper {
     static constexpr e::event_set handles = e::event_kind::backreference;
     std::optional<e::event::backreference> seen;
+
     void on_backreference(const e::event::backreference& x) noexcept { seen = x; }
 };
 
@@ -161,26 +205,44 @@ void facts_of_backreferences() {
 struct counter {
     static constexpr e::event_set handles = e::event_set::all();
     std::size_t events = 0;
+
     template <class Event>
     void count(const Event& /*x*/) noexcept {
         ++events;
     }
+
     void on_pattern_begin(const e::event::pattern_begin& x) noexcept { count(x); }
+
     void on_pattern_end(const e::event::pattern_end& x) noexcept { count(x); }
+
     void on_alternative(const e::event::alternative& x) noexcept { count(x); }
+
     void on_literal(const e::event::literal& x) noexcept { count(x); }
+
     void on_dot(const e::event::dot& x) noexcept { count(x); }
+
     void on_assertion(const e::event::assertion& x) noexcept { count(x); }
+
     void on_class_escape(const e::event::class_escape& x) noexcept { count(x); }
+
     void on_property(const e::event::property& x) noexcept { count(x); }
+
     void on_class_begin(const e::event::class_begin& x) noexcept { count(x); }
+
     void on_class_range(const e::event::class_range& x) noexcept { count(x); }
+
     void on_class_end(const e::event::class_end& x) noexcept { count(x); }
+
     void on_group_begin(const e::event::group_begin& x) noexcept { count(x); }
+
     void on_group_end(const e::event::group_end& x) noexcept { count(x); }
+
     void on_lookaround_begin(const e::event::lookaround_begin& x) noexcept { count(x); }
+
     void on_lookaround_end(const e::event::lookaround_end& x) noexcept { count(x); }
+
     void on_backreference(const e::event::backreference& x) noexcept { count(x); }
+
     void on_quantifier(const e::event::quantifier& x) noexcept { count(x); }
 };
 
@@ -225,6 +287,7 @@ void the_nesting_and_its_clamp() {
 struct stopper {
     static constexpr e::event_set handles = e::event_kind::literal;
     std::size_t literals = 0;
+
     e::walk_control on_literal(const e::event::literal& /*x*/) noexcept {
         ++literals;
         return e::walk_control::stop;
@@ -234,6 +297,9 @@ struct stopper {
 /** A visitor that refuses a lookbehind with an error code. */
 struct refuser {
     static constexpr e::event_set handles = e::event_kind::lookaround_end;
+
+    // A visitor's members are called on the visitor, as the walk does.
+    // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
     boost::system::result<void> on_lookaround_end(const e::event::lookaround_end& x) noexcept {
         if (x.behind) {
             return boost::system::errc::make_error_code(boost::system::errc::not_supported);
@@ -263,22 +329,32 @@ void what_a_member_answers() {
 struct none {
     static constexpr e::event_set handles{};
 };
+
 struct misspelled {
     static constexpr e::event_set handles = e::event_kind::literal;
+
     void on_litteral(const e::event::literal& /*x*/) {}
 };
+
 struct undeclared {
     static constexpr e::event_set handles{};
+
     void on_quantifier(const e::event::quantifier& /*x*/) {}
 };
+
 struct wrong_type {
     static constexpr e::event_set handles = e::event_kind::quantifier;
+
     void on_quantifier(const e::event::literal& /*x*/) {}
 };
+
 struct wrong_answer {
     static constexpr e::event_set handles = e::event_kind::literal;
+
+    // NOLINTNEXTLINE(readability-convert-member-functions-to-static)
     int on_literal(const e::event::literal& /*x*/) { return 0; }
 };
+
 static_assert(e::visitor<none>);
 static_assert(e::visitor<recorder>);
 static_assert(e::visitor<stopper>);
@@ -295,6 +371,7 @@ constexpr bool walked_valid(std::string_view pattern) {
     none n;
     return e::walk(pattern, n, {}).verdict == e::verdict::valid;
 }
+
 static_assert(walked_valid("(?<n>a)\\k<n>"));
 static_assert(!walked_valid("a{3,1}"));
 
@@ -325,7 +402,7 @@ void properties_resolve_once() {
         std::string body = std::string(prefix) + std::string(name);
         agree(body);
         const std::size_t at = prefix.size();
-        body[at] = static_cast<char>(body[at] ^ 0x20);
+        body[at] = static_cast<char>(static_cast<unsigned char>(body[at]) ^ 0x20U);
         agree(body);
     };
     for (const std::string_view name : tables::general_category_names) {
@@ -342,6 +419,49 @@ void properties_resolve_once() {
     BOOST_TEST_EQ(tried, 1894U);  // 80 and 99 names, each twice or four times, and 344 scripts
 }
 
+/** The code points a name view reads, as a string of char32_t. */
+std::u32string decoded(std::string_view raw) {
+    std::u32string out;
+    for (const char32_t c : e::decode_name(raw)) {
+        out.push_back(c);
+    }
+    return out;
+}
+
+/** A visitor that keeps the raw names of the named groups, in order. */
+struct name_keeper {
+    static constexpr e::event_set handles = e::event_kind::group_begin;
+    std::array<std::string_view, 4> names{};
+    std::size_t count = 0;
+
+    void on_group_begin(const e::event::group_begin& g) noexcept {
+        if (g.kind == e::group_kind::named && count < names.size()) {
+            names[count++] = g.raw_name;
+        }
+    }
+};
+
+void names_decode_their_escapes() {
+    BOOST_TEST(decoded("ab") == U"ab");
+    BOOST_TEST(decoded("\\u0061b") == U"ab");
+    BOOST_TEST(decoded("\\u{61}\\u{1F432}") == U"a\U0001F432");
+    BOOST_TEST(decoded("\\uD83D\\uDC32x") == U"\U0001F432x");
+    BOOST_TEST(decoded("\xC3\xA9t\xC3\xA9") == U"\u00E9t\u00E9");
+    BOOST_TEST(decoded("").empty());
+    // A malformed escape ends the view: only a walk's names are promised.
+    BOOST_TEST(decoded("a\\x") == U"a");
+    // The view is a range, and what a walk gives it decodes to one name.
+    static_assert(std::ranges::input_range<e::name_view>);
+    static_assert(*e::decode_name("\\u{62}").begin() == U'b');
+    name_keeper k;
+    const e::walk_result r =
+        e::walk(R"((?<\u{61}b>x)|(?<ab>y)\k<a\u0062>)", k, std::span<e::group_facts>{});
+    BOOST_TEST(r.verdict == e::verdict::valid);
+    BOOST_TEST_EQ(k.count, 2U);
+    BOOST_TEST(decoded(k.names[0]) == decoded(k.names[1]));
+    BOOST_TEST(e::decode_name(k.names[0]).raw() == "\\u{61}b");
+}
+
 void capturing_groups_counts_without_judging() {
     BOOST_TEST_EQ(e::capturing_groups("(a)(?:b)(?<n>c)(?=d)"), 2U);
     BOOST_TEST_EQ(e::capturing_groups("[(]\\("), 0U);
@@ -356,6 +476,7 @@ int main() {
     the_nesting_and_its_clamp();
     what_a_member_answers();
     properties_resolve_once();
+    names_decode_their_escapes();
     capturing_groups_counts_without_judging();
     return boost::report_errors();
 }

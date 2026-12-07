@@ -287,13 +287,13 @@ def comment(brief: str, width: int = 100) -> str:
     return f'/**\n{wrapped}\n*/\n'
 
 
-def array(brief: str, kind: str, name: str, items: Sequence[str], aggregate: bool = False) -> str:
-    """A documented `inline constexpr std::array` of the items; of aggregates, braced twice."""
-    open_, close = ('{{', '}}') if aggregate else ('{', '}')
+def array(brief: str, kind: str, name: str, items: Sequence[str]) -> str:
+    """A documented `inline constexpr std::array` of the items, an aggregate's each named by its
+    type and initialized by designators, as the code of webcpp's own writes them."""
     return (comment(brief) +
-            f'inline constexpr std::array<{kind}, {len(items)}> {name}{open_}\n'
+            f'inline constexpr std::array<{kind}, {len(items)}> {name}{{\n'
             f'{rows(items)}\n'
-            f'{close};\n')
+            '};\n')
 
 
 def names(brief: str, name: str, spelled: Sequence[str]) -> str:
@@ -312,14 +312,15 @@ def packed_ranges(brief: str, name: str, members: set[int]) -> str:
 def value_table(brief: str, name: str, values: Sequence[tuple[str, str]]) -> str:
     """An array of values, each its short name and its long name, in the order given."""
     return array(f'Every {brief}, as its short name and its long name; a property is an index of'
-                 ' it.', 'value_names', name, [f'{{"{s}", "{l}"}}' for s, l in values], True)
+                 ' it.', 'value_names', name,
+                 [f'value_names{{.short_name = "{s}", .long_name = "{l}"}}' for s, l in values])
 
 
 def index_table(brief: str, name: str, aliases: dict[str, int]) -> str:
     """An array of every name and the index of the value it names, sorted by name."""
     return array(f'Every name of {brief}, sorted, and the index of the value it names.',
                  'name_index', name,
-                 [f'{{"{n}", {aliases[n]}}}' for n in sorted(aliases)], True)
+                 [f'name_index{{.name = "{n}", .value = {aliases[n]}}}' for n in sorted(aliases)])
 
 
 def tables_header(version: str, unicode: Unicode) -> str:

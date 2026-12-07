@@ -336,7 +336,9 @@ public:
     /** A reader of `pattern`, well-formed UTF-8, judging groups nested at most `max_nesting`. */
     constexpr basic_regex_reader(std::string_view pattern, std::size_t max_nesting) noexcept
         requires(!Sink::enabled)
-        : p_(pattern), requested_(max_nesting), max_nesting_(std::min(max_nesting, nesting_limit)) {}
+        : p_(pattern),
+          requested_(max_nesting),
+          max_nesting_(std::min(max_nesting, nesting_limit)) {}
 
     /** A reader that reports to `sink`, with the facts of `facts`, one per capturing group. */
     constexpr basic_regex_reader(std::string_view pattern, std::size_t max_nesting, Sink& sink,
@@ -352,8 +354,10 @@ public:
     constexpr regex_check run() noexcept(Sink::nothrow) {
         count_groups();
         if constexpr (Sink::enabled) {
-            if (!emit(ecma262::event::pattern_begin{.at = place(0, 0, {}),
-                                                    .capturing_groups = groups_})) {
+            if (!emit(ecma262::event::pattern_begin{
+                    .at = place(0, 0, {}),
+                    .capturing_groups = groups_,
+                })) {
                 return check_;
             }
         }
@@ -363,8 +367,10 @@ public:
         }
         if constexpr (Sink::enabled) {
             if (!failed()) {
-                emit(ecma262::event::pattern_end{.at = place(p_.size(), p_.size(), {}),
-                                                 .w = whole.w});
+                emit(ecma262::event::pattern_end{
+                    .at = place(p_.size(), p_.size(), {}),
+                    .w = whole.w,
+                });
             }
         }
         check_.groups = groups_;
@@ -373,6 +379,51 @@ public:
 
     /** Whether the sink stopped the reading. */
     [[nodiscard]] constexpr bool stopped() const noexcept { return stopped_; }
+
+    /**
+     The facts a capturing group's `(` at byte `open` gives: where it opens, whether it is named,
+     and, when an earlier group has its name, the link from the last of them to it. Linking reads
+     the earlier named groups through the table, never the text.
+    */
+    static constexpr void record_open(std::string_view pattern, std::size_t group, std::size_t open,
+                                      std::span<regex_group_facts> facts) noexcept {
+        if (group == 0 || group > facts.size()) {
+            return;
+        }
+        regex_group_facts& g = facts[group - 1];
+        g.open = open;
+        g.named = opens_named_group(pattern, open);
+        if (!g.named) {
+            return;
+        }
+        for (std::size_t earlier = group - 1; earlier != 0; --earlier) {
+            regex_group_facts& e = facts[earlier - 1];
+            if (e.named && same_name(pattern, e.open + 3, open + 3)) {
+                e.next_of_name = group;
+                return;
+            }
+        }
+    }
+
+    /**
+     The facts a group's `)` at byte `close` gives: where group `group` (0 when it does not
+     capture) closes, and, when a quantifier follows, that the groups `first_inside` to `last`
+     lie inside a quantified atom.
+    */
+    static constexpr void record_close(std::size_t group, std::size_t first_inside,
+                                       std::size_t last, std::size_t close, bool quantified,
+                                       std::span<regex_group_facts> facts) noexcept {
+        if (group != 0 && group <= facts.size()) {
+            facts[group - 1].close = close;
+        }
+        if (!quantified) {
+            return;
+        }
+        for (std::size_t g = std::max<std::size_t>(first_inside, 1); g <= last && g <= facts.size();
+             ++g) {
+            facts[g - 1].quantified = true;
+        }
+    }
 
     /**
      Fills `facts`, one per capturing group of the valid `pattern`: where each closes, and whether
@@ -385,6 +436,7 @@ public:
             std::size_t group = 0;  // its number from 1, or 0 when it does not capture
             std::size_t first_inside = 0;
         };
+
         std::array<open_group, nesting_limit + 1> stack{};
         std::size_t depth = 0;
         std::size_t groups = 0;
@@ -394,29 +446,26 @@ public:
                 case regex_token::open:
                     if (depth < stack.size()) {
                         const bool capture = opens_capture(pattern, token);
-                        stack[depth] = {.group = capture ? ++groups : 0,
-                                        .first_inside = capture ? groups : groups + 1};
+                        if (capture) {
+                            record_open(pattern, groups + 1, token, facts);
+                        }
+                        stack[depth] = {
+                            .group = capture ? ++groups : 0,
+                            .first_inside = capture ? groups : groups + 1,
+                        };
                     }
                     ++depth;
                     break;
-                case regex_token::close: {
-                    if (depth == 0 || --depth >= stack.size()) {
+                case regex_token::close:
+                    if (depth == 0) {
                         break;
                     }
-                    const open_group closed = stack[depth];
-                    if (closed.group != 0 && closed.group <= facts.size()) {
-                        facts[closed.group - 1].close = token;
-                    }
-                    if (quantifier_at(pattern, at)) {
-                        for (std::size_t g = closed.first_inside; g <= groups && g <= facts.size();
-                             ++g) {
-                            if (g != 0) {
-                                facts[g - 1].quantified = true;
-                            }
-                        }
+                    --depth;
+                    if (depth < stack.size()) {
+                        record_close(stack[depth].group, stack[depth].first_inside, groups, token,
+                                     quantifier_at(pattern, at), facts);
                     }
                     break;
-                }
                 case regex_token::bar:
                 case regex_token::other: break;
             }
@@ -468,12 +517,14 @@ private:
 
     [[nodiscard]] constexpr ecma262::place place(std::size_t first, std::size_t last,
                                                  flags f) const noexcept {
-        return {.first = first,
-                .last = last,
-                .in_force = f,
-                .depth = static_cast<std::uint8_t>(depth_),
-                .in_lookbehind = lookbehinds_ > 0,
-                .in_class = in_class_};
+        return {
+            .first = first,
+            .last = last,
+            .in_force = f,
+            .depth = static_cast<std::uint8_t>(depth_),
+            .in_lookbehind = lookbehinds_ > 0,
+            .in_class = in_class_,
+        };
     }
 
     // Sends an event; false, the reading ended, when the sink stops it.
@@ -544,23 +595,16 @@ private:
         return false;
     }
 
-    // The groups named as the name at byte `name` is: the first one's number, and how many.
-    [[nodiscard]] constexpr std::array<std::size_t, 2> groups_named(
-        std::size_t name) const noexcept {
-        std::array<std::size_t, 2> found{0, 0};
-        std::size_t number = 0;
-        for (std::size_t at = 0; at < p_.size();) {
-            const std::size_t token = at;
-            if (next_token(p_, at) != regex_token::open || !opens_capture(p_, token)) {
-                continue;
-            }
-            ++number;
-            if (opens_named_group(p_, token) && same_name(p_, token + 3, name)) {
-                found[0] = found[0] == 0 ? number : found[0];
-                ++found[1];
+    // The number of the first group named as the name at byte `name` is, through the table of
+    // facts; 0 when none is.
+    [[nodiscard]] constexpr std::size_t first_group_named(std::size_t name) const noexcept {
+        for (std::size_t number = 1; number <= facts_.size(); ++number) {
+            const regex_group_facts& g = facts_[number - 1];
+            if (g.named && same_name(p_, g.open + 3, name)) {
+                return number;
             }
         }
-        return found;
+        return 0;
     }
 
     // The disjunctions that hold the `(` at byte `target`, outermost first, into `places`; how
@@ -686,15 +730,19 @@ private:
     // NOLINTNEXTLINE(misc-no-recursion)
     constexpr disjunction_info disjunction(flags f) noexcept(Sink::nothrow) {
         const ecma262::width first = alternative(f);
-        disjunction_info info{.w = first,
-                              .alternatives = 1,
-                              .equal_widths = first.min == first.max};
+        disjunction_info info{
+            .w = first,
+            .alternatives = 1,
+            .equal_widths = first.min == first.max,
+        };
         while (!failed() && peek() == '|') {
             const std::size_t at = i_;
             take();
             ++info.alternatives;
-            if (!emit(ecma262::event::alternative{.at = place(at, i_, f),
-                                                  .index = info.alternatives - 1})) {
+            if (!emit(ecma262::event::alternative{
+                    .at = place(at, i_, f),
+                    .index = info.alternatives - 1,
+                })) {
                 return info;
             }
             const ecma262::width next = alternative(f);
@@ -750,9 +798,10 @@ private:
         const char32_t c = peek();
         if (c == '^' || c == '$') {
             take();
-            emit(ecma262::event::assertion{.at = place(first, i_, f),
-                                           .kind = c == '^' ? ecma262::assertion_kind::start
-                                                            : ecma262::assertion_kind::end});
+            emit(ecma262::event::assertion{
+                .at = place(first, i_, f),
+                .kind = c == '^' ? ecma262::assertion_kind::start : ecma262::assertion_kind::end,
+            });
             return true;
         }
         if (c == '\\' && (peek(1) == 'b' || peek(1) == 'B')) {
@@ -761,7 +810,8 @@ private:
             emit(ecma262::event::assertion{
                 .at = place(first, i_, f),
                 .kind = boundary ? ecma262::assertion_kind::word_boundary
-                                 : ecma262::assertion_kind::not_word_boundary});
+                                 : ecma262::assertion_kind::not_word_boundary,
+            });
             return true;
         }
         if (c != '(' || peek(1) != '?') {
@@ -775,19 +825,24 @@ private:
         const bool negative = peek(behind ? 3 : 2) == '!';
         i_ += behind ? 4 : 3;
         if (!emit(ecma262::event::lookaround_begin{
-                .at = place(first, i_, f), .behind = behind, .negative = negative})) {
+                .at = place(first, i_, f),
+                .behind = behind,
+                .negative = negative,
+            })) {
             return true;
         }
         lookbehinds_ += behind ? 1 : 0;
         const std::optional<disjunction_info> info = group_body(f);
         lookbehinds_ -= behind ? 1 : 0;
         if (info) {
-            emit(ecma262::event::lookaround_end{.at = place(i_ - 1, i_, f),
-                                                .behind = behind,
-                                                .negative = negative,
-                                                .w = info->w,
-                                                .alternatives = info->alternatives,
-                                                .equal_widths = info->equal_widths});
+            emit(ecma262::event::lookaround_end{
+                .at = place(i_ - 1, i_, f),
+                .behind = behind,
+                .negative = negative,
+                .w = info->w,
+                .alternatives = info->alternatives,
+                .equal_widths = info->equal_widths,
+            });
         }
         return true;
     }
@@ -808,8 +863,7 @@ private:
     }
 
     // The quantifier after an atom, if any, and the width it gives the term.
-    constexpr ecma262::width quantifier(flags f, std::size_t atom_first,
-                                        ecma262::width atom_width,
+    constexpr ecma262::width quantifier(flags f, std::size_t atom_first, ecma262::width atom_width,
                                         std::size_t groups_before) noexcept(Sink::nothrow) {
         const std::size_t first = i_;
         const char32_t c = peek();
@@ -839,15 +893,17 @@ private:
             return atom_width;
         }
         const std::size_t max = bounded ? most : ecma262::width::unbounded;
-        emit(ecma262::event::quantifier{.at = place(first, i_, f),
-                                        .min = least,
-                                        .max = max,
-                                        .greedy = !lazy,
-                                        .braces = c == '{',
-                                        .atom_first = atom_first,
-                                        .atom_width = atom_width,
-                                        .first_group = groups_before + 1,
-                                        .end_group = next_group_ + 1});
+        emit(ecma262::event::quantifier{
+            .at = place(first, i_, f),
+            .min = least,
+            .max = max,
+            .greedy = !lazy,
+            .braces = c == '{',
+            .atom_first = atom_first,
+            .atom_width = atom_width,
+            .first_group = groups_before + 1,
+            .end_group = next_group_ + 1,
+        });
         return {.min = width_mul(atom_width.min, least), .max = width_mul(atom_width.max, max)};
     }
 
@@ -863,7 +919,7 @@ private:
                 if (!character_class(f)) {
                     return std::nullopt;
                 }
-                return ecma262::width{1, 1};
+                return ecma262::width{.min = 1, .max = 1};
             case '\\': take(); return atom_escape(f, first);
             case '*':
             case '+':
@@ -874,11 +930,11 @@ private:
             case '.':
                 take();
                 emit(ecma262::event::dot{.at = place(first, i_, f)});
-                return ecma262::width{1, 1};
+                return ecma262::width{.min = 1, .max = 1};
             default:
                 take();
                 emit(ecma262::event::literal{.at = place(first, i_, f), .code_point = c});
-                return ecma262::width{1, 1};
+                return ecma262::width{.min = 1, .max = 1};
         }
     }
 
@@ -939,8 +995,20 @@ private:
             return std::nullopt;
         }
         emit(ecma262::event::group_end{
-            .at = place(i_ - 1, i_, f), .kind = begin.kind, .number = begin.number, .w = info->w});
+            .at = place(i_ - 1, i_, f),
+            .kind = begin.kind,
+            .number = begin.number,
+            .w = info->w,
+        });
         return info->w;
+    }
+
+    /** The modifier of `f` that letter `k` of "ims" names. */
+    static constexpr bool& modifier(flags& f, std::size_t k) noexcept {
+        if (k == 0) {
+            return f.i;
+        }
+        return k == 1 ? f.m : f.s;
     }
 
     /** The modifiers a group names: each of i, m and s at most once, on either side of `-`. */
@@ -969,9 +1037,8 @@ private:
             seen.flag[k] = true;
             any = true;
             flags& changed = minus ? begin.cleared : begin.set;
-            bool& in_force = k == 0 ? f.i : k == 1 ? f.m : f.s;
-            (k == 0 ? changed.i : k == 1 ? changed.m : changed.s) = true;
-            in_force = !minus;
+            modifier(f, k) = !minus;
+            modifier(changed, k) = true;
         }
         if (!any || !eat(':')) {
             fail("an unknown group, or modifiers without a :");
@@ -1000,8 +1067,8 @@ private:
     }
 
     // A CharacterEscape after its first letter `e`, as the code point it names.
-    constexpr std::optional<char32_t> character_escape(char32_t e, bool in_class,
-                                                       ecma262::escape_form& form) noexcept(Sink::nothrow) {
+    constexpr std::optional<char32_t> character_escape(
+        char32_t e, bool in_class, ecma262::escape_form& form) noexcept(Sink::nothrow) {
         if (simple_escape(e, in_class)) {
             const bool letter = e == 'f' || e == 'n' || e == 'r' || e == 't' || e == 'v';
             form = letter ? ecma262::escape_form::control_letter : ecma262::escape_form::identity;
@@ -1081,13 +1148,22 @@ private:
                                    flags f) noexcept(Sink::nothrow) {
         if (info.kind == class_atom_info::what::property) {
             emit(ecma262::event::property{
-                .at = place(first, i_, f), .value = info.value, .negated = info.negated});
+                .at = place(first, i_, f),
+                .value = info.value,
+                .negated = info.negated,
+            });
         } else if (info.kind == class_atom_info::what::escape) {
             emit(ecma262::event::class_escape{
-                .at = place(first, i_, f), .kind = info.escape, .negated = info.negated});
+                .at = place(first, i_, f),
+                .kind = info.escape,
+                .negated = info.negated,
+            });
         } else {
             emit(ecma262::event::literal{
-                .at = place(first, i_, f), .code_point = info.code_point, .form = info.form});
+                .at = place(first, i_, f),
+                .code_point = info.code_point,
+                .form = info.form,
+            });
         }
     }
 
@@ -1106,26 +1182,26 @@ private:
             fail("a \\k to a group that does not exist");
             return std::nullopt;
         }
-        if constexpr (Sink::enabled) {
-            const std::array<std::size_t, 2> named = groups_named(name);
-            ecma262::event::backreference e{.at = place(first, i_, f),
-                                            .group = named[0],
-                                            .groups_of_name = named[1],
-                                            .raw_name = slice(p_, name, i_ - 1 - name)};
+        // Only a visitor that handles backreferences is sent them, and it has the facts: the
+        // groups of the name are the chain from the first, found in the table, never by reading
+        // the text again, so each backreference costs at most one comparison per named group.
+        if constexpr (Sink::needs_facts) {
+            ecma262::event::backreference e{
+                .at = place(first, i_, f),
+                .group = 0,
+                .groups_of_name = 0,
+                .raw_name = slice(p_, name, i_ - 1 - name),
+            };
             e.forward = true;
-            for (std::size_t number = 0, at = 0; at < p_.size();) {
-                const std::size_t token = at;
-                if (next_token(p_, at) != regex_token::open || !opens_capture(p_, token)) {
-                    continue;
-                }
-                ++number;
-                if (opens_named_group(p_, token) && same_name(p_, token + 3, name)) {
-                    add_facts(e, number);
-                }
+            std::size_t number = first_group_named(name);
+            e.group = number;
+            for (; number != 0; number = facts_[number - 1].next_of_name) {
+                ++e.groups_of_name;
+                add_facts(e, number);
             }
             emit(e);
         }
-        return ecma262::width{0, ecma262::width::unbounded};
+        return ecma262::width{.min = 0, .max = ecma262::width::unbounded};
     }
 
     // Folds group `number`'s facts into a backreference's.
@@ -1150,15 +1226,18 @@ private:
             return std::nullopt;
         }
         if constexpr (Sink::enabled) {
-            ecma262::event::backreference ref{.at = place(first, i_, f), .group = n};
+            ecma262::event::backreference ref;
+            ref.at = place(first, i_, f);
+            ref.group = n;
             ref.forward = true;
             add_facts(ref, n);
             emit(ref);
         }
-        return ecma262::width{0, ecma262::width::unbounded};
+        return ecma262::width{.min = 0, .max = ecma262::width::unbounded};
     }
 
-    constexpr std::optional<ecma262::width> atom_escape(flags f, std::size_t first) noexcept(Sink::nothrow) {
+    constexpr std::optional<ecma262::width> atom_escape(flags f,
+                                                        std::size_t first) noexcept(Sink::nothrow) {
         if (!more()) {
             fail("a trailing backslash");
             return std::nullopt;
@@ -1167,7 +1246,7 @@ private:
         class_atom_info info;
         if (class_escape(e, info)) {
             emit_class_atom(info, first, f);
-            return ecma262::width{1, 1};
+            return ecma262::width{.min = 1, .max = 1};
         }
         if (failed()) {
             return std::nullopt;
@@ -1184,7 +1263,7 @@ private:
             return std::nullopt;
         }
         emit(ecma262::event::literal{.at = place(first, i_, f), .code_point = *c, .form = form});
-        return ecma262::width{1, 1};
+        return ecma262::width{.min = 1, .max = 1};
     }
 
     // Classes.
@@ -1247,7 +1326,10 @@ private:
             return false;
         }
         emit(ecma262::event::class_range{
-            .at = place(first, i_, f), .first = from.code_point, .last = to.code_point});
+            .at = place(first, i_, f),
+            .first = from.code_point,
+            .last = to.code_point,
+        });
         return !failed();
     }
 
@@ -1274,7 +1356,10 @@ private:
         }
         in_class_ = false;
         return emit(ecma262::event::class_end{
-            .at = place(i_ - 1, i_, f), .items = items, .inverted = inverted});
+            .at = place(i_ - 1, i_, f),
+            .items = items,
+            .inverted = inverted,
+        });
     }
 };
 

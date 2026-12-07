@@ -40,6 +40,7 @@ struct counting_visitor {
     static constexpr webcpp::lexical::ecma262::event_set handles =
         webcpp::lexical::ecma262::event_kind::pattern_begin;
     std::size_t patterns = 0;
+
     void on_pattern_begin(const webcpp::lexical::ecma262::event::pattern_begin& /*e*/) noexcept {
         ++patterns;
     }
@@ -63,6 +64,24 @@ std::optional<json::array> read_array(const fs::path& path) {
     return std::move(value.get_array());
 }
 
+/**
+ What disagrees with V8's verdict `v8` on `text`: the walk, the visitor it calls, or is_regex;
+ empty when nothing does.
+*/
+std::string_view disagrees_with_v8(const json::string& text, bool v8) {
+    const std::string_view source(text.data(), text.size());
+    counting_visitor counter;
+    const auto walked = webcpp::lexical::ecma262::walk(source, counter, {});
+    const bool walk_valid = walked.verdict == webcpp::lexical::ecma262::verdict::valid;
+    if (walk_valid != v8 || counter.patterns != (v8 ? 1U : 0U)) {
+        return "the walk the other or its visitor saw it wrongly";
+    }
+    if (webcpp::lexical::is_regex(source) != v8) {
+        return "is_regex the other";
+    }
+    return {};
+}
+
 void every_verdict_is_v8s() {
     const fs::path root(WEBCPP_TEST_LEXICAL_REGEX);
     const std::optional<json::array> patterns = read_array(root / "cases" / "patterns.json");
@@ -81,27 +100,12 @@ void every_verdict_is_v8s() {
         if (!BOOST_TEST(pattern.is_string() && verdict.is_int64())) {
             return;
         }
-        const json::string& text = pattern.get_string();
         const bool v8 = verdict.get_int64() == 1;
         valid += v8 ? 1 : 0;
-        const std::string_view source(text.data(), text.size());
-        counting_visitor counter;
-        const auto walked = webcpp::lexical::ecma262::walk(source, counter, {});
-        const bool walk_valid = walked.verdict == webcpp::lexical::ecma262::verdict::valid;
-        if (walk_valid != v8 || counter.patterns != (v8 ? 1U : 0U)) {
-            if (++differ <= shown) {
-                std::cerr << "pattern " << i << ": V8 answers " << (v8 ? "valid" : "invalid")
-                          << ", the walk the other or its visitor saw it wrongly: "
-                          << json::serialize(pattern) << '\n';
-            }
-            continue;
-        }
-        if (webcpp::lexical::is_regex(source) == v8) {
-            continue;
-        }
-        if (++differ <= shown) {
-            std::cerr << "pattern " << i << ": V8 answers " << (v8 ? "valid" : "invalid")
-                      << ", is_regex the other: " << json::serialize(pattern) << '\n';
+        const std::string_view disagreement = disagrees_with_v8(pattern.get_string(), v8);
+        if (!disagreement.empty() && ++differ <= shown) {
+            std::cerr << "pattern " << i << ": V8 answers " << (v8 ? "valid" : "invalid") << ", "
+                      << disagreement << ": " << json::serialize(pattern) << '\n';
         }
     }
     BOOST_TEST_EQ(differ, 0U);

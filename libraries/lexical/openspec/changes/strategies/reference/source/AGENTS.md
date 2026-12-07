@@ -125,11 +125,13 @@ holds only what is specific to lexical.
   verdicts, `test/regex/expected/verdicts.json`, are written by the oracle's
   `update-expected` alone, with the CI's Node, 26.7.0; a Node whose V8 or
   Unicode differs may write other verdicts, which is a change of its own.
-- **The bounds of `is_regex`.** `max_regex_length`, `max_regex_nesting` and
-  `max_regex_alternatives` keep a hostile pattern within a WebAssembly
-  program's stack and memory. The deepest pattern at the bounds must fit
-  wasm32-wasip2's 64 KiB stack at `-O0`: the figure measured for the previous
-  implementation (about 20 KiB, 2026-10-12, wasi-sdk 34) does not hold for the
-  validator and must be measured again. A change of a bound or of
-  the validator's recursion is measured the same way, and `regex_test`'s
-  hostile patterns run on every target.
+- **The bounds of `is_regex` and the walk.** `max_regex_length` and
+  `max_regex_nesting` keep a hostile pattern within a WebAssembly program's
+  stack and time. The deepest pattern at the bounds must fit wasm32-wasip2's
+  64 KiB stack at `-O0`: measured on 2026-12-07 (wasi-sdk 34, wasmtime, the
+  stack painted and read back), 608 bytes a nesting level, 20,316 bytes at
+  32 levels for `is_regex` and the walk with no visitor, 20,668 with
+  `feature_report`; at `-O2`, 224 bytes a level, 7,553 at 32. The walk's
+  ceiling of 64 levels would take about 40 KiB at `-O0`. A change of a bound
+  or of the validator's recursion is measured the same way, the page states
+  the figures, and `regex_test`'s hostile patterns run on every target.
