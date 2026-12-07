@@ -785,3 +785,11 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   `secp256k1_async_generate_other_backend`, each with its MSVC twin; generate_test checks the
   predicate in the trait and in each family's class. m1: a template is listed once. async.adoc
   says the "call the synchronous function" message holds on the family's own backend alone.
+- **T112.** Review 11 fix round 4. m2: secp256k1's key pair, and `secp256k1_refusal` for its
+  functions, accept a backend on `detail::family_lacks_backend_v` as kx's does, one source for
+  every key-pair family WebCrypto lacks; generate_test requires that spelling. m3:
+  `detail::keypair_refusal<Keypair>::type`, specialised in each family's header (kx's engine
+  primary, `secp256k1_refusal`), is instantiated by the class where named and by
+  `refuse_through_family`: one message, and a refusal that stands if the class stops asserting it
+  (with both classes' refusal removed the three `*_other_backend` tests still pass; with the
+  previous `refuse_through_family` they compiled silently).
