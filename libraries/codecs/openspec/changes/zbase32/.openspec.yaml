@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-04
+webcpp:
+  library: codecs
+  title: "codecs: z-base-32, the format of pkarr's and iroh's keys, constant time and streaming, on base32's one implementation"
+  kind: own
+  port_of: null
+  status: implementing
+  release: null
+  implementation: https://github.com/webcpporg/codecs
+  decided: 2026-12-01

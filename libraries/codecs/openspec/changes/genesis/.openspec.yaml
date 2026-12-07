@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-11-24
+webcpp:
+  library: codecs
+  title: "codecs: one contract for turning bytes and values into text and back, one header per format, tokens like Boost.URL"
+  kind: own
+  port_of: null
+  status: implementing
+  release: null
+  implementation: https://github.com/webcpporg/codecs
+  decided: 2026-11-24

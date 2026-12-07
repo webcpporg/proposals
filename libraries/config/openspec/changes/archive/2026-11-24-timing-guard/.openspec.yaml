@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-11-24
+webcpp:
+  library: config
+  title: "config: one DIT timing guard for every webcpp library, moved from crypto and hash, Windows on ARM64 covered"
+  kind: own
+  port_of: null
+  status: withdrawn
+  release: null
+  implementation: null
+  decided: 2026-11-24

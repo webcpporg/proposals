@@ -42,7 +42,9 @@ Constraints every decision below works within, from the superproject's rulebook 
 - Proof by official vectors (GCM specification, Wycheproof, NIST CAVP, RFC 8439, BIP340), the
   C libraries' own suites, cross-backend agreement, WebCrypto as an outside oracle, constant-time
   checks, counting allocation tests and a test for every message.
-- trystero moved onto it, with its own sealer, entropy and signer gone.
+- No longer a goal: trystero moved onto it, dropped by the owner on 2026-11-17 (D23); trystero
+  links this library's libsecp256k1 build since version 0.1 and keeps its own sealer, entropy
+  and signer.
 
 **Non-Goals:**
 
@@ -52,7 +54,8 @@ Constraints every decision below works within, from the superproject's rulebook 
 - An incremental `open` (a later increment may add it only with the plaintext withheld until the
   tag verifies), an incremental ChaCha20-Poly1305, tags shorter than 16 bytes.
 - A Botan build for WebAssembly, which is a later increment's if a user needs it.
-- OpenSSL on WebAssembly, or the memory option anywhere but native.
+- OpenSSL on Emscripten, or the memory option anywhere but native (never on a WebAssembly target,
+  WASI included).
 - The CI's three levels as a whole: this plan builds only the nightly level of the own lanes.
 - Routing Botan's allocations through the user's allocator: Botan 3.13.0 offers no hook.
 
@@ -218,6 +221,9 @@ adapter functions that store each block's size in a header. The resource is neve
 because OpenSSL frees through it after `main`, and on Windows with a shared libcrypto after every
 static destructor. Every `make` of the backend checks that the functions are webcpp's and
 otherwise returns `memory_functions_not_installed`; a missing definition is a link error.
+The option is native only and `config.hpp` refuses it on every WebAssembly target, WASI included
+(wasip2, wasip3 and Emscripten), by the owner's decision of 2026-11-17; OpenSSL itself still builds
+on WASI, and `/webcpp/crypto//openssl` is refused on Emscripten alone.
 
 - **Why a function the program defines:** OpenSSL's hook carries no user data, so any other form
   would keep the resource in a global variable of webcpp's, which the rulebook forbids; Boost
@@ -273,6 +279,94 @@ twice by `crypto-run`, the second with `<exception-handling>off`; sizes are meas
 workflow no tree holds) and C14 (MSVC's messages checked by building the cases with MSVC in the
 tools test).
 
+### D22. Version 0.1, and the tree of 2026-11-14 (the revision of the plan)
+
+On 2026-11-14 the owner set the first version's scope and the plan was revised against the
+superproject's `main` of that day (`reference/plan.md`, "The revision of 2026-11-14"):
+
+- **Version 0.1 is increment 1 without OpenSSL's memory option (D16, D17's OpenSSL half), the
+  constant-time lane, sizes and throughput, the browser lane, the nightly level and NIST CAVP,
+  plus increment 2.** Those, and increments 3 to 5, come after it. The error values 13 and 14
+  stay reserved for the memory option.
+- **OpenSSL is built from source, which supersedes D15 for OpenSSL** (the provider amendment of
+  2026-11-03, CODING-GUIDELINES.md chapter 5 rule 7): OpenSSL 3.5.9, static, on native, wasip2
+  and wasip3, never a system copy. A program names `/webcpp/crypto//openssl`, crypto's alias over
+  `/webcpp/third_party//openssl`, which defines `WEBCPP_CRYPTO_HAS_OPENSSL`; on Emscripten the
+  alias stops the compile with the fix. OpenSSL has no canary, since the provider injects
+  nothing into upstream; its layers are the compile-time messages and MSVC's
+  `detect_mismatch`. Botan keeps D15.
+- **D9 holds, MSVC included:** OpenSSL is the native default when linked. On wasip2 and wasip3
+  OpenSSL may be linked and chosen with `WEBCPP_CRYPTO_DEFAULT_BACKEND_OPENSSL`; the default there
+  stays BearSSL. The source-built OpenSSL is compiled without assembly on MSVC, wasip2 and wasip3
+  (table AES, no AES-NI, not constant time); the documentation says so and how to choose BearSSL.
+- **secp256k1 gains its encodings and its tweak (Task 27b, the owner's decision of
+  2026-11-14, reshaped on 2026-11-15):** strict DER encoding and decoding of ECDSA signatures,
+  low-S normalization, and the generic x-only tweak, of an x-only key (`tweak_xonly`, the
+  tweaked key and its parity) and of a key pair in place (`keypair::tweak_xonly`), thin
+  wrappers over libsecp256k1's own functions. The caller computes the tweak: BIP341's TapTweak
+  is a protocol's rule, not a primitive. Lax DER (`contrib/lax_der_parsing.c`) and the Taproot
+  functions are kept on the library's branch `save/bitcoin-taproot` for a future
+  webcpp::bitcoin; transactions, sighashes, BIP32 and addresses stay outside crypto.
+- **crypto holds primitives only, and its namespaces group them by kind (the owner's decision
+  of 2026-11-15):** protocols (BIPs, EIPs, NIPs) go to future domain libraries. The root
+  namespace `webcpp::crypto` holds `error`, `random_device`, `equal`, the memory option and the
+  configuration; `backends::*` the backends; `ciphers` the block cipher, GCM and its aliases
+  (`aes128`, `aes192`, `aes256`, `gcm`, `aes128_gcm`, `aes256_gcm`); `curves::secp256k1` the
+  curve. Later groups follow the same rule: `post_quantum`, `rsa`, `hybrid`,
+  `commitments::kzg`, `secret_sharing::shamir`. Headers mirror the namespaces as
+  `<webcpp/crypto/<group>/<name>.hpp>`. Nothing is released, so no alias or forwarding header
+  keeps the old names. Where the specification and the plan below name `aes256`, `gcm` or
+  `secp256k1::keypair`, they mean these names in their namespace.
+- **trystero's build moves onto `/third_party//secp256k1` in version 0.1**, its code unchanged,
+  which removes the CI's external libsecp256k1 (Migration Plan, step 3's build half).
+- **Two limits are recorded instead of built:** MSVC's message cases fail on the MSVC lanes and
+  their text is checked on clang and the GNU and wasm linkers; crypto has no size table until
+  the sizes lane.
+- **The superproject's newer rules apply:** `config.hpp` includes `<webcpp/config.hpp>` and reads
+  `WEBCPP_TARGET_*`; `webcpp-own`, `webcpp.external-root` and `webcpp.external-looked` (D21) are
+  not built, since every backend of version 0.1 is built by b2; every lane runs on every push;
+  commits use the contributor's own identity.
+- **Alternatives:** the whole of increment 1 first (rejected by the owner for a first version);
+  OpenSSL's HAS define in the shared provider's usage requirements (rejected: it ties the
+  provider to one library and leaves the Emscripten stop without an instruction); BearSSL as the
+  default on MSVC because of `no-asm` (rejected by the owner: the spec's rule holds and the page
+  explains the choice).
+
+### D23. Increments 3 to 5 without trystero's migration, in one order with the foundation
+
+The owner's decision of 2026-11-17, with version 0.1 merged (`webcpporg/crypto` `main` at
+`d242be8`) and the foundation change accepted: build increments 3 to 5 without trystero's
+migration, ChaCha20-Poly1305 and Botan included, and the foundation's twelve increments, in one
+order. The order and its parallel streams are the foundation's `reference/roadmap.md`; the
+foundation's design D32 to D35 hold the decisions shared with it.
+
+- **Increment 3** is reduced to OpenSSL's memory option: Tasks 15 and 16, Task 33 moved from
+  trystero's repository into crypto's own `test/openssl_memory/` (the option beside Boost.Asio's
+  SSL, libdatachannel and a TLS handshake, which webcpp::beast's and webcpp::webrtc's programs
+  are too), and Task 34 as its close: stream M of the roadmap, beside the foundation's
+  increments 1 and 2. Tasks 31 and 32 (trystero's sealer, `random` and signer: the migration) are dropped by the owner, 2026-11-17;
+  trystero keeps its code until a change of trystero's own adopts crypto.
+- **Increment 4** (Task 35) is built in the foundation's increment 1 as its Task 8b, over the
+  foundation's `ciphers::aead<Family, Backend>`, whose `aead_state` and `aead_engine` replace
+  this design's `chacha_state` and `chacha_engine` (D3); its tests are Task 35's, with
+  libsodium as a third backend in the agreement. Task 36 joins the foundation's Task 16.
+- **Increment 5** is the foundation's increment 7: Botan a pinned submodule built by b2 (the
+  foundation's D15 supersedes D15 here for Botan, and Task 37 is not built), natively and on
+  Emscripten, with D19's exceptions rule; Tasks 38 and 39's cells and tests come first in it.
+- **The deferred parts of increment 1:** Task 20 (constant time) and Task 22 (sizes and
+  throughput, from release builds only, deciding nothing) are built in the foundation's
+  increment 1, Task 23 (the browser lane) in its increment 4; Task 25b and NIST CAVP stay
+  behind gates O2 and O3, in a stream of their own.
+- **The default backend (D9)** is re-examined by the foundation's D32, after webcpp::hash's
+  decision of 2026-11-16: one default per family and target by a stated reason, no measured
+  default, no profile; AES-GCM keeps D9's choice per target, natively OpenSSL whatever is
+  linked, and version 0.1's two defines stop the build with an `#error` naming the type to
+  write (the owner's answers Q2 and Q3 of the roadmap).
+- **Alternatives:** Task 35 before the foundation's increment 1 (it would write the traits the
+  foundation's Task 8 deletes); Task 33 dropped with trystero (it proves the option in every
+  process that holds Beast's TLS or libdatachannel, not only trystero's); Botan found on the
+  machine as written (refused by the foundation's D15 and chapter 5).
+
 ## Risks / Trade-offs
 
 - [The Windows branch of the memory option is unmeasured] -> recognising OpenSSL's defaults
@@ -295,8 +389,11 @@ tools test).
   when the program calls the install; nothing else in the process may call
   `CRYPTO_set_mem_functions`, and a replacement after the install is detected only when it
   finishes before the next `make`.
-- [Two copies of libcrypto in one process] -> `/third_party//openssl` gives libssl and libcrypto
-  as one choice, shared or static, and asio's OpenSSL moves onto it (Task 25a).
+- [Two copies of libcrypto in one process] -> asio and crypto both link the one source-built
+  provider, whose archives come from one build directory per configuration (D22).
+- [OpenSSL without assembly on MSVC and WebAssembly] -> table AES, not constant time, is the
+  native default on MSVC when OpenSSL is linked; the documentation says so and how to choose
+  BearSSL (D22).
 - [Two files of one program choose different default backends] -> `aes256_gcm.hpp` carries
   `detect_mismatch("webcpp_crypto_default_backend", ...)` on MSVC.
 - [Large heavy lanes] -> BearSSL's own 88 tests take 28 to 46 s per target; the heavy lanes run
@@ -305,38 +402,30 @@ tools test).
   -> every error case has a directory of its own.
 - [The upstream pins move] -> a later Bitcoin Core release moves the ctaes pin as a change of its
   own; the CI compares each canary commit with its submodule's HEAD.
-- [The base of the plan is not yet there] -> the track waits for the owner's rewrite of `main`'s
-  history, `infra/shared`'s integration and asio's Task 2.
+- [The superproject moves under the work] -> the work branch rebases onto `origin/main` when a
+  pull request touching the same files merges, and at the end of each increment.
 
 ## Migration Plan
 
-There is nothing to migrate in webcpp until increment 3: no program depends on this library.
-Increment 3 changes webcpp::trystero in its own repository, on a branch `crypto`, after its
-shared-connection change has integrated:
+Nothing to migrate: version 0.1 moved trystero's build onto `/third_party//secp256k1` (Task
+30a, its code unchanged), and trystero's migration onto the library (Tasks 31 and 32) was
+dropped by the owner, 2026-11-17 (D23); no step of it remains. A later change of trystero's own may adopt `aes256_gcm`, `random_device` and
+`curves::secp256k1::keypair`; the plan's Tasks 31 and 32 stay as its reference.
 
-1. `native/sealer.hpp` and its browser twin are replaced by `aes256_gcm` with trystero's 16-byte
-   IVs, the asynchronous `sealer` interface by a direct call.
-2. Its `random` becomes `random_device::fill`; where it aborts today when the system has no
-   entropy, it reports `entropy_unavailable` as a failure of the operation that needed the bytes.
-3. Its `signer` and `verify` move to `secp256k1::keypair` and `verify_schnorr`, and its Jamfiles name `/third_party//secp256k1` in place of its external
-   libsecp256k1, in the same change (one copy per program).
-4. Its direct use of OpenSSL goes; natively OpenSSL stays a transitive dependency through
-   libdatachannel's DTLS and Beast's TLS.
-
-To start the implementation (details in `reference/STATUS.md`): wait for the base (the owner's
-rewrite of `main`, Task 0a, asio's Task 2), then follow the plan from Task 0. Rollback: the
+To resume (details in `reference/STATUS.md`): the order is the foundation's
+`reference/roadmap.md`; this change's remaining stream is the memory option (stream M). Rollback: the
 change is a proposal; withdrawing it deletes `openspec/changes/genesis/`.
 
 ## Open Questions
 
-- The base: the owner's rewrite of `main`'s history (a committer identity that must not be
-  published), after which Task 0a integrates `infra/shared`; nothing of the plan starts before.
-- Gate G1 and G2: the owner creates `webcpporg/crypto` and adds it as the submodule `libs/crypto`.
-- Owner gate O2: the heavy own lanes at the CI's nightly level (recommended), built by Task 25b.
-- Owner gate O3: NIST CAVP's archives pinned by URL and SHA-256 and fetched into
-  `.local/nist-cavp` (recommended), or a mirror repository.
-- Owner item O5: the departures C14, C16 and C17, and `brew install botan` on the development
-  machine.
+- Gates G1 and G2 are passed: `webcpporg/crypto` exists and is the submodule `libs/crypto`.
+- After version 0.1: owner gate O2 (the heavy own lanes at the CI's nightly level, Task 25b),
+  O3 (NIST CAVP's archives pinned by URL and SHA-256, or a mirror), O5 (the departure C17; C16
+  falls away with the foundation's D32, and `brew install botan` with its D15).
+- The roadmap's owner questions of 2026-11-17 are answered (the foundation's
+  `reference/roadmap.md`): Q2 and Q3 as above, Q6 Task 33 kept in crypto's tests, Q7 this
+  change `implementing`, then `implemented` once version 0.1 and stream M are merged with the
+  CI green on both `main`s.
 - Whether `webcpp::webrtc` and `webcpp::beast` use this library, and how.
 - A later increment: an incremental `open` with the plaintext withheld until the tag verifies,
   an incremental ChaCha20-Poly1305, and a Botan WebAssembly build.

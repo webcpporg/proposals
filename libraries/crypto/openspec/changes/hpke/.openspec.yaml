@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-11-23
+webcpp:
+  library: crypto
+  title: "crypto: HPKE (RFC 9180) composed from crypto's own primitives, readable names, the mode from the arguments"
+  kind: wrapper
+  port_of: null
+  status: implementing
+  release: null
+  implementation: https://github.com/webcpporg/crypto
+  decided: 2026-11-23
