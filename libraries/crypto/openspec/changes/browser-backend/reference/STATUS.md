@@ -828,3 +828,34 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   (4ad6191). The size table `crypto_browser` of the two examples, JSPI against Asyncify, in the lane
   sizes, release. The superproject: AGENTS.md names crypto's six own lanes (T90), CHROME_LANES
   names crypto's browser. The lane runs under chrome-headless-shell, the CI's Chrome, too.
+- **T116.** Task 12 fix round 1 (review 12). I1: `webcpp_crypto_has_subtle` reads
+  `globalThis.crypto` inside a try, as `webcppCrypto.subtle()` does: a getter that throws gives
+  not_supported, never an exception into C++ (browser_errors, each form, failed first). The audit
+  of every import of webcrypto.js and suspension.js found one more: under Asyncify,
+  `webcpp_crypto_can_suspend` let `exportCalls`' throw (an Emscripten without its internal
+  dynCalls table) reach C++; it now says so once on the console and refuses (cannot_suspend),
+  browser_suspension's Asyncify variants failing first. I2: the oracle runs every vector of
+  Wycheproof's AES-GCM file, every IV size, the nonce a dynamic span; where the library accepts
+  the nonce BearSSL must seal and the browser seal alike, an IV size WebCrypto refuses being a
+  printed run-time cell (never 12 or 16 bytes; no browser of the lane refuses one), and the sizes
+  the library refuses (0 and 257 bytes) are refused alike by both; random nonces are 12, 16 and
+  other sizes; each key size prints its count out of the file's (108, 103, 105). I3:
+  browser_worklet calls `random_device::fill` in the real AudioWorkletGlobalScope:
+  not_supported, its output zeroed; m8: AES-128 and AES-192 join AES-256 there. m1: the
+  run-time cell is AES-192's alone, outside node. m2: each P-256 vector gives the file's verdict
+  (241 of 262 compared, the 21 others signatures of sizes from_bytes refuses, invalid in the
+  file). m3: the asynchronous P-256 generate asks `drawable()` before the draw (browser_errors,
+  an insecure context's getRandomValues drew once, failed first). m4: run.mjs refuses manifests
+  of one program that name different artifacts. m5: the Jamfile gives the drive's timeout to
+  run.mjs, whose pages together have at most nine tenths of it. Firefox (the ruling; m6): each
+  program has a `_firefox` drive beside its `_chrome` one; Firefox 148, Playwright 1.59.0's build
+  (revision 1511), has no WebAssembly.Suspending, so it runs Asyncify and prints its JSPI as a
+  run-time cell; the CI's `firefox` action installs that build (FIREFOX_LANES, tested first).
+  That Firefox does not launch on the development Mac (its content process cannot start under the
+  Mac's sandbox), so its drives ran in `mcr.microsoft.com/playwright:v1.59.0-noble`, where it
+  found a defect: Firefox refuses Wycheproof's X25519 tcId 94 and 95 at `importKey`, raw u with
+  the most significant bit set, while it agrees on them with that bit cleared; the browser's
+  X25519 now imports the peer's u in canonical form (RFC 7748, section 5), browser_x25519 failing
+  first under a WebCrypto that refuses every non-canonical key. m7: `doc/tables/crypto.json` has
+  no list of own lanes and `meta/` names none (libraries.json, lint.json, include-boundaries.json,
+  ed25519_cases.json), so neither changes for the lanes asyncify and browser.
