@@ -7,8 +7,8 @@ specification approved on 2026-10-09 (`reference/spec.md`), and into a plan of 5
 five sub-tracks E1 to E5 (`reference/plan.md`). Tasks E1.1 to E1.9 were implemented, E1.10 was
 written and left uncommitted, and on 2026-10-12 the owner shelved the library together with
 SRELL and webcpp::regex. This document is the approved design in OpenSpec's form, with the one
-decision that changed since: regular expressions now run on Boost.Regex through
-webcpp::lexical's ECMA-262 translator.
+decision that changed since: regular expressions run on a pluggable backend, Boost.Regex by
+default, over webcpp::lexical's ECMA-262 parse walk (D5).
 
 Constraints every decision below works within, from the superproject's rulebook (its
 `AGENTS.md`):
@@ -113,54 +113,105 @@ same table and checked by the build, never written by hand.
 - **Alternatives:** formatted strings only (not comparable); a global message registry (global
   state); gettext directly (not portable to WASI).
 
-### D5. Regular expressions: Boost.Regex 1.92 through webcpp::lexical's ECMA-262 translator
+### D5. Regular expressions: a pluggable backend, Boost.Regex 1.92 by default
 
 This decision supersedes design decisions 5 and 11 and section 3's regex engine (SRELL, later
-webcpp::regex). `pattern` and `patternProperties` are compiled once, at schema compile, by the
-traits' regex policy; the default policy, `boost_regex` in `regex/boost_regex.hpp`, consumes
-webcpp::lexical's public matching interface: formats' translator reads ECMA-262's
-`Pattern[+UnicodeMode]`, refuses what ECMA-262 refuses, and writes a Boost.Regex pattern over
-code points with ECMA-262's meaning (a `char32_t` traits class over generated Unicode 17
-tables), which Boost.Regex 1.92, header-only and unmodified, compiles; a search runs over the
-UTF-8 text through a decoding iterator that spends a step budget.
+webcpp::regex), and its first rewrite over webcpp::lexical's Boost.Regex translator. It records
+the owner's decisions of 2026-11-29 to 2026-12-06. `pattern` and `patternProperties` are
+compiled once, at schema compile, by the traits' regex policy, a backend any regex library can
+implement; the default, `boost_regex` in `regex/boost_regex.hpp`, runs Boost.Regex 1.92,
+header-only and unmodified.
 
-- **The policy concept is unchanged** (`compile(text, schema_allocator, step_budget)`,
-  `search(re, text, validation_allocator)` answering `found`, `not_found` or `limit`), so the
-  compiler and the VM do not change; only the default policy and `build.jam` do.
-- **Refusals:** a pattern ECMA-262 refuses is `errc::invalid_regex`; a valid pattern the engine
-  cannot run as ECMA-262 runs it (an unbounded lookbehind that is not leading, lookbehind
-  alternatives of different widths inside a group, a backreference into a quantified group or
-  inside a lookbehind) or past the translator's bounds (nesting over 32) is the new, appended
-  `errc::unsupported_regex = 21`. Both name the keyword's location and the pattern.
-- **Runaway searches:** the step budget (`compile_options::regex_step_budget`, iterator steps
-  per search; 0 means 10,000,000 plus 64 per byte of the text) turns catastrophic backtracking
-  into `match_result::limit`, an error of kind `pattern_limit`, never an abort. formats owns
-  Boost.Regex's configuration (`BOOST_REGEX_MAX_BLOCKS` raised; Boost's own `error_complexity`
-  and `error_stack` caught with exceptions and answered `limit`).
-- **Allocation, stated as an exception:** Boost.Regex allocates its compiled program (7 to 9
-  global allocations per pattern) and its backtracking stack (4 KiB blocks, a process-wide
-  cache of up to 16) through the global `operator new`. The translator's memory and
-  `match_results` go through the given allocators. The two-allocator guarantee and the
-  allocation-free `is_valid` hold for schemas without patterns; the page states the exception
-  beside the resolver's and the hook's, and the allocation test measures it.
-- **json_schema never copies the translator and never includes formats' `detail`.** The
-  include boundaries allow `webcpp/lexical/regex.hpp` only in `regex/boost_regex.hpp`.
-- **Why:** the owner abandoned SRELL and webcpp::regex on 2026-10-12. The translator over
-  Boost.Regex passes 881 of 881 regex-dependent tests of the suite in every draft on all five
-  lanes (native clang and gcc, wasip2 without exceptions, wasip3, Emscripten), gave zero wrong
-  answers against V8 on 87,028 fuzz queries (every difference an `unsupported` refusal or a V8
-  deviation), matches V8 on all 20,130 fuzzed patterns for `format: regex`, and already ships
-  in formats for that format, so json_schema shares one engine with it.
+- **What lexical gives every backend** (its change `strategies`, D3 and D4; option B): one
+  ECMA-262 parser, `lexical::ecma262::walk`, which reports each construct of a valid pattern to
+  a visitor; a feature report (48 numbered features, where engines were seen to differ); and
+  ECMA-262's character classes over its Unicode tables, without locale. lexical depends on no
+  regex library; json_schema never copies its reader and never includes its `detail`.
+- **Verdicts, in order:** lexical's walk runs first for every pattern, whatever the backend, so
+  an invalid pattern is `errc::invalid_regex` (14) on every backend, before any backend sees it.
+  A valid pattern the backend cannot run as ECMA-262 does, or past the regex limits, is
+  `errc::unsupported_regex` (21). A runnable pattern the backend is not proven safe for is
+  "dangerous" and `errc::dangerous_regex` (22), unless the user accepted its reason.
+- **Dangerous, with three reasons**, each accepted separately in `compile_options`
+  (`accept_dangerous_regex`) and each listed by `explain` and the report:
+  - `unverified`, per pattern: the pattern uses a feature the backend's committed table marks
+    wrong or not measured;
+  - `unbounded`, per backend: it does not prove all three limits below;
+  - `unsynchronised`, per backend: its thread strategy is not proven.
+- **What a backend states and proves:**
+  - three limits, each in its engine's own unit, each enforced inside the engine and ending as
+    `match_result::limit` without exceptions: time (steps), heap (a ceiling) and native stack
+    (a depth);
+  - its thread strategy, one of shared, per-call scratch, per-thread copy, pool or serialised
+    (json_schema provides the copy, pool and mutex wrappers; a copy is made by compiling the
+    text again), proven by the threads test under ThreadSanitizer and AddressSanitizer;
+  - its engine's global state;
+  - its feature table: each of lexical's features verified, wrong, not measured or refused,
+    produced by the conformance test and committed; a backend that takes its properties from
+    its own Unicode tables keys its property features to that Unicode version.
+- **The limits of a pattern:** `compile_options::regex_limits` (`max_length`, `max_nesting`)
+  are passed to lexical's walk; a nesting above lexical's ceiling of 64 is clamped, and the user
+  is told: the message of a pattern that reaches the ceiling says it was clamped, and `explain`
+  notes once that the requested nesting was clamped to 64.
+- **The step budget:** always passed; `compile_options::regex_step_budget` in steps per search,
+  0 meaning 10,000,000 plus 64 per byte of the text; there is no unlimited budget. A spent
+  budget is `match_result::limit`, an error of kind `pattern_limit`, never an abort or a hang.
+- **The Boost backend** (json_schema's for good, not lexical's):
+  - its emitter is a visitor of lexical's walk, writing Boost's Perl syntax over code points
+    with ECMA-262's semantics (the feasibility prototype's `translate()` split: the reading is
+    lexical's, the writing json_schema's); it refuses, as `unsupported_regex`, what Boost runs
+    differently: an unbounded lookbehind that is not leading, lookbehind alternatives of
+    different widths inside a group, a backreference into a quantified group or inside a
+    lookbehind, and, as the prototype did, duplicate group names;
+  - one walk per pattern feeds both the emitter and lexical's `feature_report`, through
+    json_schema's own adaptor of two visitors;
+  - `ecma262_traits`, Boost's `char32_t` traits class, built on lexical's class queries, never
+    reads the locale (`imbue` and `getloc` do nothing);
+  - compile with `perl`, `no_mod_m`, `no_mod_s` (and `icase` as the modifiers ask); search over
+    the UTF-8 text through a decoding iterator that spends the step budget;
+  - its limits: steps; a heap ceiling of `BOOST_REGEX_MAX_BLOCKS` times 4 KiB per search, the
+    budget always ending a search before the block cap (measured together on every target,
+    wasm32 included), and per compile a ceiling bounded by lexical's length and nesting; the
+    stack of Boost's non-recursive matcher; with exceptions, `bad_alloc` and `error_stack`
+    caught and answered `limit`;
+  - its thread strategy is shared, on three conditions: the traits never read the locale (a
+    test changes the global locale while searching), the block cache is synchronised or off,
+    and the threads test passes under both sanitizers;
+  - Boost.Regex's configuration (`BOOST_REGEX_MAX_BLOCKS`, the cache) is the superproject's,
+    one target every user names, `/webcpp//boost_regex` (the organization's change
+    `boost-regex-target`), never json_schema's own macros.
+- **Allocation, stated as an exception, with a ceiling:** Boost.Regex allocates its compiled
+  program (7 to 9 global allocations per pattern) and its backtracking stack (4 KiB blocks)
+  through the global `operator new`, up to the ceilings above; no `operator new` replacement
+  (only a program may replace it). The emitter's output and `match_results` go through the given
+  allocators. The two-allocator guarantee and the allocation-free `is_valid` hold for schemas
+  without patterns; the page and the allocation test state both ceilings.
+- **The conformance test**, reusable by any backend's author: it runs every regex-dependent
+  test of the JSON-Schema-Test-Suite (all of them, never sampled), the corpus tagged by lexical's
+  features (the suite, a V8 fuzz with V8's answers committed, the spike's section 2.6 cases),
+  and reports, per draft, required and required plus optional, per target, the fail % as
+  (failed + errors) / (total - skipped), wrong answers and refusals apart. A backend fails it
+  over 10% of refusals; any wrong answer marks the feature wrong, so dangerous. The default
+  backend is gated in json_schema's CI at 100% but a committed list of `unsupported_regex`
+  refusals, and its report and feature table are committed and on the page. Nothing of it runs
+  in the user's program, which only reads the committed table.
+- **Why:** Boost.Regex through the prototype passed 881 of 881 regex-dependent tests of the
+  suite on all five lanes, gave zero wrong answers against V8 on 87,028 fuzz queries (every
+  difference an `unsupported` refusal or a V8 deviation), and matches V8 on all 20,130 fuzzed
+  patterns for `format: regex`. A pluggable backend lets a program choose another engine with
+  its correctness and safety measured, not assumed.
 - **Alternatives:** SRELL (abandoned by the owner; its 2026.06 counted-repeat regression gives
   wrong answers on a common path such as `(?:ab){1,2}` on `"ab"`); webcpp::regex (abandoned);
   raw Boost.Regex (18.7% of the regex tests fail, and a runaway search aborts without
-  exceptions); `std::regex` (bytes, not code points, no `u` mode); a fork of Boost.Regex (11,413
-  header lines carried, for allocation and lookbehind); an engine of webcpp's own (the research
-  rule: vendor an existing library before writing one).
+  exceptions); `std::regex` (bytes, not code points, no `u` mode, libstdc++'s overflows the stack:
+  GCC bug 86164); a fork of Boost.Regex (11,413 header lines carried, for allocation and
+  lookbehind); an engine of webcpp's own (the research rule: vendor an existing library before
+  writing one); the translator in lexical (rejected 2026-12-06: lexical stays free of every regex
+  library); a temporary copy of the prototype's translator in json_schema until lexical's walk
+  exists (rejected 2026-12-06: a second parser; the Boost backend waits for lexical).
 - **Trade-offs:** searches are 2x to 400x slower than SRELL's on large instances (compiles are
-  faster); the allocation exception above; Boost's fixed state cap for a non-random-access
-  iterator can still abort a long legitimate search on wasm32 (a documented limit, measured in
-  the feasibility research, section 5.3).
+  faster); the allocation exception above; a pattern is walked twice by lexical (its validation,
+  then its events), once per pattern at compile.
 
 ### D6. URLs: Boost.URL, extended, never reimplemented
 
@@ -231,7 +282,8 @@ under an exhausted allocator still names its place.
 `js::validator`, `js::validator_for<D...>`, `js::basic_validator<Traits, D...>`, stateless and
 `final`; `compile(doc, compile_options, allocator)` with designated-initializer options
 (`registry`, `resolver`, `base_uri`, `default_dialect`, `format_assertion`, `formats`,
-`content_assertion`, `regex_step_budget`, `unknown`, `compatibility_keywords`,
+`content_assertion`, `regex_step_budget`, `regex_limits`, `accept_dangerous_regex`, `unknown`,
+`compatibility_keywords`,
 `validate_schema`, `vocabularies`, `max_schema_depth`); `compile` also takes a
 `basic_parsed_json` (exact numbers) and a built IR (zod's path, `check()` first). The compiled
 `basic_schema` is a shared handle on an immutable, self-contained schema, safe to share between
@@ -325,7 +377,7 @@ Format validators live outside json_schema: webcpp::idna (IDNA2008 and UTS 46) a
 webcpp::lexical (`is_date_time`, `is_email`, `is_hostname`, `is_idn_hostname`, `is_ipv4`,
 `is_ipv6`, `is_uri`, `is_iri`, `is_uri_template`, `is_json_pointer`, `is_regex`, and the rest,
 `string_view` in, `bool` out). json_schema's format set is local and extensible
-(`compile_options::formats`, a span of `format_entry`); `default_formats()` names formats'
+(`compile_options::formats`, a span of `format_entry`); `default_formats()` names lexical's
 functions, calling the allocating ones through their resource overload (amendment A2,
 `format_entry::check_in`). An unknown format is an annotation. Content (`contentEncoding`,
 `contentMediaType`, `contentSchema`) annotates from 2019-09 on; `content_assertion` decodes
@@ -349,8 +401,8 @@ load, emit, reload, equivalent IR (`ir::equivalent`) and identical verdicts.
   renderers, emitter, `equivalent`, `check`. Values are copied only by an iterative
   `detail::deep_copy` into a trivially deallocating arena; `js::parse` bounds Boost.JSON's
   recursive parser with `max_depth`, clamped to a depth measured safe on every target.
-- **Two allocators:** the schema's (IR, plan, constants, the translator's memory for patterns,
-  the shared control block) and the validation's (frames, marks, dynamic scope, collected
+- **Two allocators:** the schema's (IR, plan, constants, the emitter's output and the walk's
+  scratch for patterns, the shared control block) and the validation's (frames, marks, dynamic scope, collected
   events, strings, messages, a search's `match_results`). pmr by default; Boost.JSON allocates
   through a header-only adapter, never through `boost::container::pmr`'s compiled globals.
   Exceptions, stated on the page: the user's resolver, hook, format and vocabulary functions,
@@ -407,18 +459,18 @@ with a slice of the suite passing on every target.
 
 ## Risks / Trade-offs
 
-- [webcpp::lexical's matching interface does not exist yet] -> E1.4's redo waits for formats to
-  publish `compile_regex` and `search` (or equivalents); json_schema adapts to formats' names and
-  never reaches formats' `detail`. Until then the snapshot builds only where webcpp::regex still
-  exists (STATUS.md).
+- [lexical's walk and class queries do not exist yet] -> task 1.4b (the Boost backend) waits for
+  lexical's change `strategies`, groups 2 and 3, and for the organization's change
+  `boost-regex-target`; tasks 1.4a (the policy, the errors, the options) and the rest of E1 do
+  not. Until 1.4b the snapshot builds only where webcpp::regex still exists (STATUS.md).
 - [Boost.Regex allocates outside the given allocators] -> stated as an exception on the page and
   measured by the allocation test; schemas without patterns keep the full guarantee.
-- [Boost's fixed state cap on wasm32] -> a long legitimate search can abort there; documented as
-  a known limit, with the step budget set below the cap.
+- [Boost's block cap] -> the superproject's `/webcpp//boost_regex` sets it above the step budget,
+  measured together on every target, so a search ends at the budget first.
 - [Search speed] -> 2x to 400x slower than SRELL on megabyte instances; the benchmark measures
   it; a faster policy can be added later without changing the concept.
 - [Compiled Boost libraries in CI] -> Boost.URL and Boost.Locale are built from Boost's sources
-  by the superproject (`/webcpp//boost_url`, `/webcpp//boost_locale`); formats meets it first.
+  by the superproject (`/webcpp//boost_url`, `/webcpp//boost_locale`); lexical meets it first.
 - [The sink as a second frozen contract] -> a gap found late costs E2 and E3 both; the E1 review
   checks it before the freeze.
 - [E2 is the largest track] -> dynamic scope, `unevaluated*`, meta-schema compile cost; the
@@ -440,18 +492,16 @@ There is nothing to migrate: no program depends on json_schema. To resume the im
 1. Recreate the library's repository from `reference/source/` (one import commit), add it to a
    superproject worktree at `libs/json_schema`, and apply `reference/source-wip/`.
 2. Do group 0 of `tasks.md`: the snapshot follows the superproject's current rules.
-3. Redo task 1.4 on formats' translator; commit E1.10 after its lanes and lint are green.
+3. Do task 1.4a; commit E1.10 after its lanes and lint are green; task 1.4b when lexical's
+   groups 2 and 3 and `/webcpp//boost_regex` exist, then 1.4c.
 4. Continue with task 1.11 and the plan, in its order.
 
-Rollback: the change is a proposal; withdrawing it deletes `openspec/changes/json-schema/`.
+Rollback: the change is a proposal; withdrawing it archives
+`libraries/json_schema/openspec/changes/genesis/` with that status.
 
 ## Open Questions
 
 - The owner's go to revive the library, and where its canonical local repository lives now.
-- lexical's public matching interface (lexical's change `strategies`, group 3): its names, and whether its compiled pattern keeps the
-  resource it was given (E1.4).
-- `errc::unsupported_regex = 21`, appended by this change, and the allocation exception for
-  Boost.Regex (D5): the owner confirms both.
 - Amendment A1 (numbers, the exact decimal of the shortest text), which E1.2 implements; and A2
   (`format_entry::check_in`), which E5.5 needs.
 - The licence of the bundled meta-schemas and the OpenAPI schema inside a BSL-1.0 repository
