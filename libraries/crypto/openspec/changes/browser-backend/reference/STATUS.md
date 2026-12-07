@@ -970,3 +970,15 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   first with an `exportCallStack` that throws where the library reads it. main_module_test's
   header says it is a load-and-run test, failing on the signature only if the import also loses
   its noexcept. Task 13 is complete; tasks.md 5.1 ticked.
+- **T125.** Task 14 (tasks.md 5.2), the superproject. CODING-GUIDELINES.md: chapter 17's crypto
+  block for the browser-backend change (built, not merged): WebCrypto as `backends::browser`,
+  never a default, its keys and what needs a default line; one JavaScript function per
+  operation and no exception across C++; a synchronous form's suspension rule beside asio's run
+  family; the lanes `asyncify` and `browser`, Chromium, chrome-headless-shell and Firefox. The
+  browser lane's block names the change, the 0.1 rule "WebCrypto is not a backend" says what
+  changed after 0.1, and the roadmap's crypto line counts the change. Chapter 15's asio run
+  family gains its entry-stack rule (`webcpp_asio_entry_stack_alone`, noexcept). No fixture of
+  `tools/test/fixtures/crypto_jamfiles` names a reworded refusal: the browser's fixture
+  (`no_backend_on_emscripten`) names `ciphers::gcm<ciphers::aes256<backends::browser>>`, which
+  the refusal still offers; crypto_jamfiles_test, its format test and matrix_test pass. The
+  gitlinks are crypto e702a60 and asio 0ff73cc, Task 13's.
