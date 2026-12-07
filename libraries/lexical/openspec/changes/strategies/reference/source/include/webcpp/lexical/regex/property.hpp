@@ -5,9 +5,9 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 /**
- The properties `\p{...}` names in an ECMA-262 pattern: a value of General_Category, a script as
+ The properties `\\p{...}` names in an ECMA-262 pattern: a value of General_Category, a script as
  Script or as Script_Extensions, or one of the binary properties ECMA-262 lists, resolved once by
- name. The walk resolves every `\p{...}` through `lookup_property`, so a pattern names a property
+ name. The walk resolves every `\\p{...}` through `lookup_property`, so a pattern names a property
  exactly when this lookup finds it.
 
  @see "Regular expressions for engines", in the guide.
@@ -27,10 +27,10 @@
 namespace webcpp::lexical::ecma262 {
 
 /**
- A property `\p{...}` names, resolved: its kind and the index of its value.
+ A property `\\p{...}` names, resolved: its kind and the index of its value.
 
- Two spellings of one value (`\p{Lu}` and `\p{Uppercase_Letter}`, `\p{sc=Grek}` and
- `\p{Script=Greek}`) resolve to equal properties. A property is trivially copyable and compares by
+ Two spellings of one value (`\\p{Lu}` and `\\p{Uppercase_Letter}`, `\\p{sc=Grek}` and
+ `\\p{Script=Greek}`) resolve to equal properties. A property is trivially copyable and compares by
  value.
 
  @see lookup_property
@@ -39,13 +39,13 @@ class property {
 public:
     /** What a property is a value of. */
     enum class kind : std::uint8_t {
-        /** A value of General_Category: `\p{Lu}`, `\p{gc=L}`. */
+        /** A value of General_Category: `\\p{Lu}`, `\\p{gc=L}`. */
         general_category,
-        /** A script, as Script: `\p{sc=Greek}`. */
+        /** A script, as Script: `\\p{sc=Greek}`. */
         script,
-        /** A script, as Script_Extensions: `\p{scx=Greek}`. */
+        /** A script, as Script_Extensions: `\\p{scx=Greek}`. */
         script_extensions,
-        /** A binary property ECMA-262 lists: `\p{Alphabetic}`, `\p{ASCII}`. */
+        /** A binary property ECMA-262 lists: `\\p{Alphabetic}`, `\\p{ASCII}`. */
         binary,
     };
 
@@ -82,15 +82,15 @@ private:
 };
 
 /**
- The property the body of `\p{...}` names, or nothing: `Lu`, `Letter` or `Alphabetic` alone, or
+ The property the body of `\\p{...}` names, or nothing: `Lu`, `Letter` or `Alphabetic` alone, or
  `name=value` with the name `General_Category` or `gc`, `Script` or `sc`, `Script_Extensions` or
  `scx`.
 
  The match is exact and case-sensitive, with the aliases ECMA-262's tables allow, as
- `new RegExp("\\p{" + body + "}", "u")` reads them: `\p{digit}` is General_Category's `Nd`,
- `\p{letter}` is nothing.
+ `new RegExp("\\p{" + body + "}", "u")` reads them: `\\p{digit}` is General_Category's `Nd`,
+ `\\p{letter}` is nothing.
 
- @param body What stands between `\p{` and `}`.
+ @param body What stands between `\\p{` and `}`.
  @return The property, or nothing for a body that names none.
 */
 [[nodiscard]] constexpr std::optional<property> lookup_property(std::string_view body) noexcept {

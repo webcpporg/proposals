@@ -586,7 +586,8 @@ private:
     // ECMA-262 2025 (22.2.1.1): two groups may share a name only when no match can hold both,
     // that is when some disjunction holds them in different alternatives. Checking each named
     // group, at `open`, against the last one before it of the same name checks every pair.
-    constexpr void check_duplicate_name(std::size_t open) noexcept {
+    // Whether an earlier group has the name: then the group's name is a duplicate.
+    constexpr bool check_duplicate_name(std::size_t open) noexcept {
         std::size_t last = std::string_view::npos;
         for (std::size_t at = 0; at < open;) {
             const std::size_t token = at;
@@ -596,7 +597,7 @@ private:
             }
         }
         if (last == std::string_view::npos) {
-            return;
+            return false;
         }
         std::array<regex_place, nesting_limit + 1> earlier{};
         std::array<regex_place, nesting_limit + 1> later{};
@@ -606,10 +607,11 @@ private:
                 break;
             }
             if (earlier[level].alternative != later[level].alternative) {
-                return;
+                return true;
             }
         }
         fail("a duplicate group name");
+        return true;
     }
 
     // Names and escapes.
@@ -841,6 +843,7 @@ private:
                                         .min = least,
                                         .max = max,
                                         .greedy = !lazy,
+                                        .braces = c == '{',
                                         .atom_first = atom_first,
                                         .atom_width = atom_width,
                                         .first_group = groups_before + 1,
@@ -919,7 +922,7 @@ private:
             if (!group_name()) {
                 return std::nullopt;
             }
-            check_duplicate_name(open);
+            begin.duplicate_name = check_duplicate_name(open);
             if (failed()) {
                 return std::nullopt;
             }
@@ -1270,7 +1273,8 @@ private:
             ++items;
         }
         in_class_ = false;
-        return emit(ecma262::event::class_end{.at = place(i_ - 1, i_, f), .items = items});
+        return emit(ecma262::event::class_end{
+            .at = place(i_ - 1, i_, f), .items = items, .inverted = inverted});
     }
 };
 

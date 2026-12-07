@@ -73,21 +73,21 @@ struct place {
 enum class escape_form : std::uint8_t {
     /** Written as itself. */
     none,
-    /** An identity escape of a syntax character, `/`, or `-` in a class: `\.`. */
+    /** An identity escape of a syntax character, `/`, or `-` in a class: `\\.`. */
     identity,
-    /** A control letter: `\f`, `\n`, `\r`, `\t`, `\v`, and `\b` in a class. */
+    /** A control letter: `\\f`, `\\n`, `\\r`, `\\t`, `\\v`, and `\\b` in a class. */
     control_letter,
-    /** `\cX`. */
+    /** `\\cX`. */
     control,
-    /** `\0`. */
+    /** `\\0`. */
     null,
-    /** `\xHH`. */
+    /** `\\xHH`. */
     hex,
-    /** `\uHHHH`. */
+    /** `\\uHHHH`. */
     unicode,
-    /** `\uHHHH\uHHHH`, an escaped surrogate pair joined into one code point. */
+    /** `\\uHHHH\\uHHHH`, an escaped surrogate pair joined into one code point. */
     surrogate_pair,
-    /** `\u{H...}`. */
+    /** `\\u{H...}`. */
     unicode_brace,
 };
 
@@ -97,19 +97,19 @@ enum class assertion_kind : std::uint8_t {
     start,
     /** `$`. */
     end,
-    /** `\b`. */
+    /** `\\b`. */
     word_boundary,
-    /** `\B`. */
+    /** `\\B`. */
     not_word_boundary,
 };
 
 /** A class escape's kind, before its negation. */
 enum class class_kind : std::uint8_t {
-    /** `\d`. */
+    /** `\\d`. */
     digit,
-    /** `\w`. */
+    /** `\\w`. */
     word,
-    /** `\s`. */
+    /** `\\s`. */
     space,
 };
 
@@ -168,7 +168,7 @@ struct dot {
     place at;
 };
 
-/** `^`, `$`, `\b` or `\B`. */
+/** `^`, `$`, `\\b` or `\\B`. */
 struct assertion {
     /** Where. */
     place at;
@@ -176,7 +176,7 @@ struct assertion {
     assertion_kind kind = assertion_kind::start;
 };
 
-/** `\d`, `\D`, `\w`, `\W`, `\s` or `\S`, in a class or not. */
+/** `\\d`, `\\D`, `\\w`, `\\W`, `\\s` or `\\S`, in a class or not. */
 struct class_escape {
     /** Where. */
     place at;
@@ -186,13 +186,13 @@ struct class_escape {
     bool negated = false;
 };
 
-/** `\p{...}` or `\P{...}`, in a class or not. */
+/** `\\p{...}` or `\\P{...}`, in a class or not. */
 struct property {
     /** Where. */
     place at;
     /** The property, resolved by `lookup_property`. */
     ecma262::property value{ecma262::property::kind::binary, 0};
-    /** Whether it is `\P`. */
+    /** Whether it is `\\P`. */
     bool negated = false;
 };
 
@@ -220,6 +220,8 @@ struct class_end {
     place at;
     /** Its items: literals, ranges, escapes and properties; 0 for `[]` and `[^]`. */
     std::size_t items = 0;
+    /** Whether the class is inverted, `[^...]`. */
+    bool inverted = false;
 };
 
 /** A group's opening. */
@@ -230,8 +232,10 @@ struct group_begin {
     group_kind kind = group_kind::non_capturing;
     /** Its number, from 1, for a capturing or named group; else 0. */
     std::size_t number = 0;
-    /** Its name as written, `\u` escapes included; empty but for a named group. */
+    /** Its name as written, `\\u` escapes included; empty but for a named group. */
     std::string_view raw_name;
+    /** Whether an earlier group of the pattern has its name (ES2025's duplicate names). */
+    bool duplicate_name = false;
     /** The modifiers a modifier group turns on. */
     modifiers set;
     /** The modifiers it turns off. */
@@ -276,15 +280,15 @@ struct lookaround_end {
     bool equal_widths = true;
 };
 
-/** `\N` or `\k<name>`. */
+/** `\\N` or `\\k<name>`. */
 struct backreference {
     /** Where. */
     place at;
     /** The group's number; for a name, the first group of that name. */
     std::size_t group = 0;
-    /** How many groups have its name (more than one under ES2025's duplicate names); 1 for `\N`. */
+    /** How many groups have its name (more than one under ES2025's duplicate names); 1 for `\\N`. */
     std::size_t groups_of_name = 1;
-    /** The name as written, `\u` escapes included; empty for `\N`. */
+    /** The name as written, `\\u` escapes included; empty for `\\N`. */
     std::string_view raw_name;
     /** Whether no group it names has closed before it: ECMA-262 then matches the empty string. */
     bool forward = false;
@@ -303,6 +307,8 @@ struct quantifier {
     std::size_t max = 0;
     /** Whether it is greedy (no `?` after it). */
     bool greedy = true;
+    /** Whether it is written with braces, `{n}`, `{n,}` or `{n,m}`. */
+    bool braces = false;
     /** The first byte of the atom it repeats. */
     std::size_t atom_first = 0;
     /** The width of that atom. */
