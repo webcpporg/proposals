@@ -1,120 +1,79 @@
 # webcpp::json_schema: where the implementation stopped, and how to resume
 
-Written 2026-10-12, when this proposal revived the library. `plan.md` is the plan, every task
-with its code; `../tasks.md` is the checklist; `source/` is the library's tree at the last
-commit of its branch `e1`; `source-wip/` is the uncommitted work of task E1.10.
+Written 2026-10-12, when this proposal revived the library; rewritten 2026-12-09. `plan.md` is
+the plan, every task with its code; `../tasks.md` is the checklist; `source/` is the library's
+tree as of 2026-12-09. The earlier snapshot (branch `e1` at `80c3b69`) and `source-wip/` (task
+E1.10 in progress) are in this repository's history.
 
-## Where it stopped, task by task
+## Where it stopped
 
-The library was developed in the superproject worktree `~/dev/webcpp-json-schema-e1` (branch
-`lib/json_schema-e1` of the superproject), its `libs/json_schema` a local repository on branch
-`e1`, 18 commits from 2026-10-09 to 2026-10-11, all as `R`. The canonical local
-repository the plan names (`~/dev/webcpp-repos/json_schema`) was created empty and never
-received a commit: E1.17's fast-forward was never reached. Nothing was pushed or published.
+The library is a local repository, `libs/json_schema` of a superproject worktree on the branch
+`lib/json_schema-e14`. Its branch `e1` has two commits: the import of the earlier snapshot, and
+group 0 (`config.hpp`, `build.jam`, the changelog). Everything after them was not committed
+there; `source/` holds it as files. Nothing was pushed or published.
 
-| Task | State | Commits on `e1` (subject after "json_schema: ") |
-| --- | --- | --- |
-| Plan's Task 0 | done 2026-10-09 | none in the library: the repository, the worktree, the licences re-checked |
-| E1.1 skeleton, configuration, errors, memory adapters | done | `bba2c1b` the library's skeleton...; `02cb5ed` the allocator adapter serves every alignment...; `64144f4` a diagnostic's cut moves back three bytes at most... |
-| E1.2 exact numbers | done | `1fe02ad` exact numbers, an instance double never rounded, multipleOf without floating point; `052b74d` a decimal literal of any length is read whole... |
-| E1.3 JSON equality, copies, pointers, UTF-8 | done | `9055771` JSON equality, iterative copies into a trivially freed arena...; `8c48061` equal passes an allocation failure to its caller... |
-| E1.4 the regex policy | done over webcpp::regex; **to redo** as 1.4a to 1.4c: a pluggable backend, Boost.Regex by default, over lexical's walk (`../design.md` D5) | `61da457` the regex policy over webcpp::regex, in both allocators, with its step budget |
-| E1.5 errors, annotations, events, record, sinks | done | `e0aa6f0` errors, annotations, the evaluation events, the record and the two sinks |
-| E1.6 traits, dialects, exact JSON text | done | `56f39d6` traits, the dialect tags, and JSON text read exactly...; `786e123` exact_table orders its nodes instead of hashing them... |
-| E1.7 the IR | done | `f100116` the IR, one copy of each value...; `3dce8b8` the IR refuses a bound that is not finite... |
-| E1.8 options, message hook, later data types | done | `7df8a93` the compile and validate options...; `a483969` a registry moves, taking the source's allocator... |
-| E1.9 the 2020-12 loader | done | `4b40434` the 2020-12 loader, iterative over one copy of the schema; `33b44ca` pointers held as steps, linear memory and lookups, and a dialect policy independent of include order; `80c3b69` check spells a pointer only for the fault it returns... |
-| E1.10 the compiler | **in progress**, uncommitted | the files in `source-wip/`; its README says what is done and missing |
-| E1.11 to E1.17, E2, E3, E4, E5, P | not started | |
+| Task | State |
+| --- | --- |
+| E1.1 to E1.3, E1.5 to E1.9 | done (2026-10) |
+| Group 0 | done but 0.5's maintainer check, 0.6 (the plan's shell functions) and 0.7 (the stale text below) |
+| E1.4a to E1.4c | done: the policy, the Boost backend, the conformance and threads tests |
+| E1.10 to E1.15 | done: compiler, machine, `validate`, output, suite runner, measured limits |
+| E1.16 | done but the strict MrDocs build, left to CI (MrDocs 2026.9.29 runs on Linux x86-64 only) |
+| E1.17 | the freeze review done as a self-review; the commits, the tag `contract-1`, the canonical repository and the E2 to E4 worktrees remain |
+| E2, E3, E4, E5, P | not started |
 
-`33b44ca` and `80c3b69` came from the review of E1.7 to E1.9: the IR holds JSON Pointers as
-steps (invariant 15 of `spec.md` 5.3, written into the spec then), `check()` costs linear time,
-and `dialect_policy` reads `has_machinery`, so include order cannot change its answer. The spec
-in `spec.md` already holds these.
+## What was measured
 
-### The snapshot's tests
+On 2026-12-09, from scratch, each run with the 5 examples:
 
-`source/test/Jamfile` declares, on native, wasip2, wasip3 and Emscripten: headers-alone builds
-of every header directory; `config` and `config_developer_defined`; `errors`, `errors_throw`,
-`memory`, `memory_throw`, `fancy_pointer_refused` (a compile diagnostic); `numbers`,
-`numbers_oracle` (against `test/numbers/oracle.txt`, which `test/numbers/oracle.py` writes;
-the own lane `oracle` checks it); `equality`, `deep_copy`, `pointer`, `utf8`, `json_memory`,
-`json_throw` and two run-fail twins without exceptions; `sink`; `regex`; `dialect`, `parse`;
-`ir`; `options`; `loader_draft2020_12`, `compile_errors`, `dialect_order`.
+| Lane | Tests passed |
+| --- | --- |
+| native (Apple clang 21) | 108 |
+| wasip2 | 106 |
+| wasip3 | 106 |
+| Emscripten (emsdk 7.0.3; CI pins 6.0.11) | 105 |
+| gcc-15 (a container with about 1.2 GiB) | all, but those the compiler's memory ran out on pass only with `debug-symbols=off` |
 
-Measured on 2026-10-12, from scratch, in a scratch copy of the original superproject worktree
-with `libs/json_schema` replaced by `source/` (which still had webcpp::regex beside it):
+The 2020-12 suite runner: 1137 passed, 1200 known failures, 0 unexpected, 0 stale. The oracle,
+`regex-oracle`, `threads-tsan` and `threads-asan` lanes passed earlier the same day, and the
+lint was clean.
 
-- native (Apple clang 21): `b2 -a libs/json_schema/test`: exit 0, 71 tests `**passed**`
-  (two run-fail twins `failed-as-expected`), 536 targets;
-- wasip2: `b2 -a toolset=clang-wasip2 testing.launcher=wasmtime libs/json_schema/test`: exit 0,
-  71 `**passed**`, 680 targets;
-- with `source-wip/` applied, native: 76 `**passed**`, and wasip2's `test//compiler` passes.
+## What is not in `source/`
 
-wasip3, Emscripten and gcc-15 were green at each task's merge (the plan's `lanes`), and not
-re-run here.
+These are not in `source/`:
 
-### One edit to the snapshot
-
-`source/meta/libraries.json`'s `maintainers` carried an address this repository does not
-publish; it now holds the address the superproject's `AGENTS.md` (then chapter 11) gave for
-commits. Group 0 checks it against `CODING-GUIDELINES.md`, chapter 2. Every other file is byte for byte the branch `e1` at `80c3b69`
-(`git archive`).
+- **The fuzz data**, `test/regex_conformance/fuzz/cases/fuzz.json` (2.6 MB) and
+  `test/regex_conformance/fuzz/expected/fuzz.jsonl` (4.4 MB), left out of this repository for
+  their size; both are generated. From `libs/json_schema`, `python3
+  test/regex_conformance/fuzz.py ../lexical/tools/generate_patterns.py
+  test/regex_conformance/fuzz/cases/fuzz.json test/regex_conformance/fuzz/cases/spike.json`
+  writes the cases (two runs write the same bytes), and `node
+  test/regex_conformance/oracle/v8.mjs test/regex_conformance/fuzz/cases
+  test/regex_conformance/fuzz/expected` with Node 26.7.0 writes V8's answers. The spike's cases
+  and the list of V8's deviations are in `source/`.
+- **webcpp::lexical** with its change `strategies`, groups 2 and 3, a local and unpublished
+  branch when this was written (last commit `c4ab698`).
+- **The superproject's parts**, in the organization's change `boost-regex-target`, its
+  `reference/superproject.diff`: the Jamroot alias `/webcpp//boost_regex`; the submodule `third_party/libs/ecma262-regex-test-data` at `e3041c1`
+  with its target in `third_party/Jamfile`, its row in `CODING-GUIDELINES.md`, chapter 10, and
+  its entry in `AGENTS.md`; the threads lanes in `tools/ci/matrix.py`.
 
 ## How to resume
 
 Prerequisites are the superproject's (its `AGENTS.md`, chapter 1, "Prerequisites" and
-"Machine-local setup"): Boost 1.92 with its sources in `.local/boost-source` (Boost.URL is built
-from them), b2 5.5.3, a C++20 compiler, Python 3.9 or newer, wasi-sdk 34, wasmtime 47,
-Emscripten 6.0.11 from emsdk, MrDocs 2026.9.29 and Node for the documentation, and a
+"Machine-local setup"): Boost 1.92 with its sources in `.local/boost-source`, b2 5.5.3, a C++20
+compiler, Python 3.9 or newer, wasi-sdk 34, wasmtime 47, Emscripten 6.0.11 from emsdk, MrDocs
+2026.9.29, Node 26.7.0 first on `PATH` for the `regex-oracle` lane, and a
 `.local/user-config.jam` registering the toolsets.
 
-1. **A superproject worktree** from `main` (the superproject's `main` already holds what the
-   plan's "shared items" waited for: the suite's submodule at `5b0ee16`, its target
-   `/webcpp/third_party//json-schema-test-suite`, `webcpp.data`, `webcpp.generated`,
-   `/webcpp//boost_url`, `/webcpp//boost_locale`, and `libs/config`):
-
-   ```bash
-   git -C <superproject> worktree add ../webcpp-json-schema -b lib/json_schema main
-   cd ../webcpp-json-schema
-   git submodule update --init third_party/libs/JSON-Schema-Test-Suite libs/config
-   ln -s <superproject>/.local .local
-   ```
-
-   Never put a library that is not a registered submodule into the superproject's own
-   checkout: its Jamroot globs `libs/*/build.jam` and its lint reads it.
-2. **The library's repository**, one import commit (the superproject's rule: a repository
-   starts from one import commit, the history it came from is not carried):
-
-   ```bash
-   mkdir libs/json_schema
-   cp -R <proposals>/libraries/json_schema/openspec/changes/genesis/reference/source/. libs/json_schema/
-   git -C libs/json_schema init -b main
-   cd libs/json_schema
-   git add -- $(find . -type f -not -path './.git/*' | sort)   # every file by path
-   git commit -m "json_schema: import, as the library stood after its 2020-12 loader"
-   git checkout -b e1
-   ```
-
-   The commit is made under the implementer's own identity, as `CODING-GUIDELINES.md`,
-   chapter 2, says.
-3. **The work in progress:**
-
-   ```bash
-   cp -R <proposals>/libraries/json_schema/openspec/changes/genesis/reference/source-wip/include \
-         <proposals>/libraries/json_schema/openspec/changes/genesis/reference/source-wip/test \
-         <proposals>/libraries/json_schema/openspec/changes/genesis/reference/source-wip/meta .
-   ```
-
-   (`source-wip/README.md` itself is not copied.)
-4. **webcpp::lexical beside it**, for task 1.4b: at `libs/lexical` (with `libs/idna`, which it
-   needs), at the commit of `webcpporg/lexical` that carries its change `strategies`, groups 2
-   (the walk and the feature report) and 3 (the class queries); and the superproject's
-   `/webcpp//boost_regex` (the organization's change `boost-regex-target`).
-5. **Group 0 of `../tasks.md`**, then **task 1.4a**, then E1.10's remaining points
-   (`source-wip/README.md`), its commit, and task 1.11 on, in the plan's order. Each task
-   follows its section of `plan.md`: the failing test first, seen failing, the implementation,
-   the five lanes and the lint, the commit.
+1. A superproject worktree from `main`, with what "What is not in `source/`" lists, the submodules
+   `third_party/libs/JSON-Schema-Test-Suite`, `libs/config`, `libs/idna` and `libs/lexical`,
+   and `.local` linked.
+2. The library's repository, one import commit under the implementer's own identity
+   (`CODING-GUIDELINES.md`, chapter 2): copy `source/.` to `libs/json_schema`, `git init -b
+   main` there, add every file by path and commit.
+3. Task 1.17, then E2, each task as its section of `plan.md` says. Never put a library that is
+   not a registered submodule into the superproject's own checkout.
 
 ### The commands
 
@@ -140,48 +99,44 @@ Only a build from scratch (`-a`) counts as evidence. A test reading the suite ge
 
 ## What to verify first
 
-1. `source/` is the branch `e1` at `80c3b69` but the one edit above: 84 files.
-2. After step 3, every file of `source-wip/` but its README is in place, and `test/Jamfile`
-   ends with the two `compiler` lines.
-3. Group 0's changes compile: `$B2 libs/json_schema/test//config` and its two twins.
-4. After task 1.4b, the whole test directory on the five lanes from scratch, and the lint. The
-   expected count is the snapshot's 71 plus E1.10's 5 and group 0's `config_all_off`; `regex`'s
-   cases change with the redo, and 1.4a to 1.4c add their own tests.
-5. `test/compiler_test.cpp`'s three goldens, unchanged by the regex redo (the compiler reaches
-   the policy only through its concept).
+1. `libs/json_schema` holds every file of `source/`, 162 of them, and the two fuzz files
+   generated as "What is not in `source/`" says.
+2. `b2 -a libs/json_schema/test libs/json_schema/example` ends with no failure, then the other
+   lanes and the lint.
 
-Before task 1.4b the snapshot does not build on a fresh superproject: `traits.hpp` includes
-`regex/webcpp_regex.hpp`, which includes `<webcpp/regex.hpp>`, and webcpp::regex was never
-published (it lived as local repositories in the original machine's worktrees). Group 0 and
-task 1.4b therefore reach green together; task 1.4a's tests run with a test policy of their own.
+## For the reviewer
+
+- **The step budget and the block cap.** The specification (`../specs/json_schema/spec.md`,
+  "Stated allocation exceptions"; `../design.md` D5) and the organization's change
+  `boost-regex-target` say the step budget ends a search before Boost.Regex's block cap. For a
+  repeat of backtracking alternatives such as `^(?:a|ab)*$`, Boost.Regex reaches the cap first
+  (about 100 bytes a code point, from about 64 KiB of text natively), whatever finite cap is
+  chosen. The code: the emitter writes groups as non-capturing when a pattern has no
+  backreference, which avoids it for capturing repeats; the backend states a heap ceiling only
+  with exceptions, and without them its patterns are dangerous as `unbounded`. The text is left
+  as it was for the reviewer to decide (`../design.md`, Open Questions).
+
+## Where the code and the specification differ
+- **Compile memory.** Boost.Regex takes about 330 global bytes per byte of pattern (about
+  21 MiB at `max_length`), and up to 10 allocations per pattern on the suite.
+- **The feature table's gate** (95 %, at least 30 cases) is provisional.
+- **The bignum suite.** One case of `optional/bignum` fails by design under `decimal64_t`; the
+  plan's "passes whole" is corrected.
+- **`what` of `unsupported_regex` and `dangerous_regex`** is the pattern followed by the reason
+  in parentheses, since a diagnostic has no message field.
 
 ## Known issues
 
-- **The regex change reaches beyond E1.4.** Besides the files E1.4 lists, the plan names SRELL
-  or webcpp::regex in: E1.1's `build.jam`, `README.md` and `AGENTS.md` (the SRELL caution) and
-  the include boundaries of E1.2, E1.4, E4.2 (done or to come: every `srell` and `webcpp/regex`
-  entry becomes `boost/regex`); E1.6's `default_traits` (done: `webcpp_regex` becomes
-  `boost_regex`); E1.15 (the regex limits: `regex_inline_bytes` is measured again for
-  Boost.Regex's `match_results`, and the nesting bound is `compile_options::regex_limits`, 32 by
-  default); E3.4 (a note on SRELL's required-character scan answering `(a*)*b` quickly); E5.8
-  (the Bowtie Dockerfile copies SRELL: it copies lexical's and idna's headers instead); E5.10 (allocation over patterns:
-  Boost.Regex's stated exception instead of SRELL's allocator patch); E5.20 (the AGENTS.md
-  cautions); the plan's Task 0 and `superproject_worktree` (no srell submodule).
-- **lexical's walk and class queries do not exist yet.** lexical's change `strategies`
-  (groups 2 and 3) specifies them; task 1.4b waits for them, and json_schema never reaches
-  lexical's `detail` nor copies a translator in the meantime (the owner's decision of
-  2026-12-06).
-- **The allocation guarantee narrows** for schemas with patterns (Boost.Regex's own
-  allocations, `design.md` D5); E1.15 measures compile and search allocations separately. E5.10's
-  older test brief still describes SRELL's allocator patch.
-- **The plan's shell functions are dated:** `SUPERPROJECT_BASE=infra/shared` (now `main`), the
-  srell submodule in `superproject_worktree`, and the canonical repository on the original
-  machine; group 0 updates them.
-- **E1.10's open points:** the lanes but native and wasip2, the lint, the `length_error` path
-  (`source-wip/README.md`).
-- **Not carried:** the ledger (`~/.buzz/WORK_LOGS/WEBCPP_JSON_SCHEMA_LOG.md`) and the plan
-  reviews (`WEBCPP_JSON_SCHEMA_PLAN-E1-review.md`, `-E2E5-review.md`), private notes of the
-  original machine; the plan's "Review disposition" section records every finding's outcome.
+- **Stale text in the library:** `source/AGENTS.md` and `source/README.md` still describe SRELL;
+  `AGENTS.md` also says nothing allocates outside the two allocators, which Boost.Regex's stated
+  exception changed.
+- **The plan is dated** where it names SRELL or webcpp::regex (E3.4, E5.8, E5.10, E5.20), in its
+  shell functions (`SUPERPROJECT_BASE=infra/shared`, now `main`; the srell submodule), and in
+  E1.4, whose code is superseded by `source/`.
+- **lexical, not json_schema:** its `is_regex` checks duplicate group names in quadratic time
+  (`(?<a>x)|` 8192 times takes 1.9 s natively).
+- **Not carried:** the work ledgers and measurement programs of the sessions that built E1.
+- **GCC 15 and MrDocs** need a Linux machine with more memory, or CI.
 
 ## Decisions pending
 

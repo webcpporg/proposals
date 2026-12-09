@@ -6,14 +6,14 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 
 ## 0. Bring the snapshot up to the superproject's current rules
 
-- [ ] 0.1 Recreate the library's repository from `reference/source/` as one import commit, in a superproject worktree at `libs/json_schema` (STATUS.md, "How to resume", steps 1 to 3)
-- [ ] 0.2 `config.hpp` includes `<webcpp/config.hpp>` and defines `WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS` when `WEBCPP_HAS_EXCEPTIONS` is not defined; its Doc Comment says what `WEBCPP_NO_EXCEPTIONS` does, as `libs/idna`'s does
-- [ ] 0.3 `build.jam` adds `<library>/webcpp/config//config` to the alias, as `libs/document` and `libs/idna` do
-- [ ] 0.4 `test/Jamfile` builds `config_test.cpp` three times: `config`, `config_all_off` (with `WEBCPP_NO_EXCEPTIONS`) and `config_developer_defined`; the test checks each case
+- [x] 0.1 Recreate the library's repository from `reference/source/` as one import commit, in a superproject worktree at `libs/json_schema` (STATUS.md, "How to resume", steps 1 to 3)
+- [x] 0.2 `config.hpp` includes `<webcpp/config.hpp>` and defines `WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS` when `WEBCPP_HAS_EXCEPTIONS` is not defined; its Doc Comment says what `WEBCPP_NO_EXCEPTIONS` does, as `libs/idna`'s does
+- [x] 0.3 `build.jam` adds `<library>/webcpp/config//config` to the alias, as `libs/document` and `libs/idna` do
+- [x] 0.4 `test/Jamfile` builds `config_test.cpp` three times: `config`, `config_all_off` (with `WEBCPP_NO_EXCEPTIONS`) and `config_developer_defined`; the test checks each case
 - [ ] 0.5 Add `doc/changelog.adoc` with the "New Libraries" line; check `meta/libraries.json`'s maintainer against the superproject's `CODING-GUIDELINES.md`, chapter 2
 - [ ] 0.6 Update the plan's shell functions to the superproject of today: `SUPERPROJECT_BASE=main`, no srell submodule in `superproject_worktree`, the implementer's own commit identity (`CODING-GUIDELINES.md`, chapter 2)
 - [ ] 0.7 Re-read the superproject's `CODING-GUIDELINES.md` and `AGENTS.md` against the snapshot (lint rules, `webcpp.jam` rules, headers-alone, Doc Comments) and fix what differs; run the lint
-- [ ] 0.8 Verify: every snapshot test green on the five lanes from scratch once task 1.4b is done (STATUS.md, "What to verify first")
+- [x] 0.8 Verify: every snapshot test green on the five lanes from scratch once task 1.4b is done (STATUS.md, "What to verify first")
 - [x] 0.9 The plan's Task 0: the canonical repository, the E1 worktree, the licences re-checked (plan: Task 0), done 2026-10-09
 
 ## 1. E1: runner, IR, loader, core keywords (2020-12)
@@ -23,20 +23,20 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [x] 1.3 JSON equality, iterative copies into an arena, JSON Pointers and UTF-8 (plan: Task E1.3)
 - [x] 1.4a The pluggable regex policy (plan: Task E1.4, part a): the concept with its limits, thread strategy and feature table; the copy, pool and mutex wrappers; `errc::unsupported_regex = 21` and `dangerous_regex = 22`; `regex_limits` with the clamp's messages; `accept_dangerous_regex` per reason; the judgment of a pattern's features against a table, and `explain`'s lines. REDO of the task done once over webcpp::regex (kept in `reference/source/` as history); needs nothing of lexical's new interfaces but their declarations' shape (`design.md` D5)
 - [x] 1.4b The Boost backend (plan: Task E1.4, part b): the emitter as a visitor of lexical's walk, json_schema's adaptor of two visitors, `ecma262_traits` on lexical's class queries, compile and search with the step budget, the three limits and both ceilings measured together with `/webcpp//boost_regex` on every target. Waits for lexical's change `strategies`, groups 2 and 3, and the organization's change `boost-regex-target`; no temporary copy of a translator
-- [ ] 1.4c The conformance test and the threads test (plan: Task E1.4, part c): the tagged corpus, the report, the default backend's committed table and list of refusals, the gate; the threads test in the own lanes `threads-tsan` and `threads-asan`
+- [x] 1.4c The conformance test and the threads test (plan: Task E1.4, part c): the tagged corpus, the report, the default backend's committed table and list of refusals, the gate; the threads test in the own lanes `threads-tsan` and `threads-asan`
 - [x] 1.5 Errors, annotations, the evaluation events, the record and the two sinks (plan: Task E1.5)
 - [x] 1.6 Traits, the dialect tags, and JSON text read exactly with its depth bounded (plan: Task E1.6)
 - [x] 1.7 The IR: one copy of each value, pointers as steps, and the check of its invariants (plan: Task E1.7)
 - [x] 1.8 The compile and validate options, the message hook, and the data types of later features (plan: Task E1.8)
 - [x] 1.9 The 2020-12 loader, iterative over one copy of the schema (plan: Task E1.9)
-- [ ] 1.10 The compiler: the plan, its lowering and its text (plan: Task E1.10). IN PROGRESS: written and passing natively and on wasip2, uncommitted; the files are in `reference/source-wip/`, whose README says what remains
-- [ ] 1.11 The machine and `is_valid`: every E1 instruction's verdict (plan: Task E1.11)
-- [ ] 1.12 `validate`, the outcome, at most two runs, lifetimes and threads (plan: Task E1.12)
-- [ ] 1.13 The English messages and the four output formats (plan: Task E1.13)
-- [ ] 1.14 The suite runner and its known failures (plan: Task E1.14)
-- [ ] 1.15 The measured limits, allocation, hostile input (plan: Task E1.15)
-- [ ] 1.16 Doc Comments, the reference, the page and its first examples (plan: Task E1.16)
-- [ ] 1.17 E1 complete: review, the freeze of the contract, tag `contract-1` (plan: Task E1.17)
+- [x] 1.10 The compiler: the plan, its lowering and its text (plan: Task E1.10)
+- [x] 1.11 The machine and `is_valid`: every E1 instruction's verdict (plan: Task E1.11)
+- [x] 1.12 `validate`, the outcome, at most two runs, lifetimes and threads (plan: Task E1.12)
+- [x] 1.13 The English messages and the four output formats (plan: Task E1.13)
+- [x] 1.14 The suite runner and its known failures (plan: Task E1.14)
+- [x] 1.15 The measured limits, allocation, hostile input (plan: Task E1.15)
+- [x] 1.16 Doc Comments, the reference, the page and its first examples (plan: Task E1.16). The strict MrDocs build is left to CI
+- [ ] 1.17 E1 complete: review, the freeze of the contract, tag `contract-1` (plan: Task E1.17). The review is done as a self-review; the commits, the tag and the canonical repository remain
 
 ## 2. E2: the compiler and the VM completed; references; annotations
 

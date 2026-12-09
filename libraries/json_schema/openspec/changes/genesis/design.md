@@ -502,6 +502,13 @@ Rollback: the change is a proposal; withdrawing it archives
 ## Open Questions
 
 - The owner's go to revive the library, and where its canonical local repository lives now.
+- **For the reviewer: the step budget does not always end a search before Boost.Regex's block
+  cap.** D5 says it does; for `^(?:a|ab)*$` and the like the cap comes first, at any finite
+  cap (`reference/STATUS.md`, "For the reviewer"). The implementation states the heap ceiling
+  only with exceptions and treats the backend as `unbounded` without them. Should the
+  requirement say "the budget, an answer, or the cap answered as `limit` with exceptions", or
+  should webcpp look for a cap that is never reached first? The organization's change
+  `boost-regex-target` asks the same.
 - Amendment A1 (numbers, the exact decimal of the shortest text), which E1.2 implements; and A2
   (`format_entry::check_in`), which E5.5 needs.
 - The licence of the bundled meta-schemas and the OpenAPI schema inside a BSL-1.0 repository
