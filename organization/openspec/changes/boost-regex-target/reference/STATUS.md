@@ -1,6 +1,7 @@
 # Boost.Regex in one configuration: status
 
-Written 2026-12-06. Draft: the owner's decisions are recorded, nothing is built.
+Written 2026-12-06, updated 2026-12-09. Draft: written in a local superproject worktree and used
+by json_schema's tests, not committed.
 
 ## Decisions it records
 
@@ -22,6 +23,24 @@ Read on 2026-12-06 at `webcpporg/webcpp` `f724089`:
   boundary that forbids it);
 - `tools/ci/matrix.py`'s `OWN_LANE_PACKAGES` holds crypto's, secure's and codecs' sanitizer
   lanes, the model of D3.
+
+## What is written (2026-12-09)
+
+`superproject.diff` is the superproject worktree's change against `webcpporg/webcpp` `f724089`,
+the submodule `libs/lexical`'s move left out (it belongs to lexical's change `strategies`):
+
+- the Jamroot's `alias boost_regex` with Boost's defaults written out
+  (`BOOST_REGEX_MAX_BLOCKS=1024`, `BOOST_REGEX_MAX_CACHE_BLOCKS=16`), in the `explicit` list;
+- the submodule `third_party/libs/ecma262-regex-test-data` at `e3041c1` (shallow, about 408 MB
+  checked out) and its target in `third_party/Jamfile`, with its row in `CODING-GUIDELINES.md`,
+  chapter 10, and its name in `AGENTS.md`;
+- `OWN_LANE_PACKAGES` with json_schema's `threads-tsan` and `threads-asan`, and its test.
+
+Apply it with `git apply --index superproject.diff` on a worktree of `f724089`, then
+`git submodule update --init third_party/libs/ecma262-regex-test-data`. The threads lanes passed
+with the cache of 16 blocks (task 1.4). Not written: the target's own test (task 1.1), the lint
+job's packages check (task 3.2) and the guidelines' rule (task 4.1). The cap (task 1.3) waits
+for the reviewer's choice (`../design.md`, Open Questions).
 
 ## How to resume
 

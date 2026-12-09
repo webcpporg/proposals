@@ -93,4 +93,17 @@ merged.
 
 ## Open Questions
 
-None. The two values (the cap and the cache) are decided by measurement, as D1 and D2 say.
+- **For the reviewer: the cap does not always come after the step budget.** D1 and the
+  requirement's scenario "The cap is above the step budget" assume a value of
+  `BOOST_REGEX_MAX_BLOCKS` exists at which json_schema's step budget ends every search first.
+  json_schema's measurement found none: for a repeat of backtracking alternatives
+  (`^(?:a|ab)*$`, `^(?:a+?)*$`) Boost.Regex uses about 100 bytes of its stack per code point
+  while spending few steps, so the cap is reached from about 64 KiB of text natively and 128 KiB
+  on the 32-bit wasm targets, before the budget, whatever finite cap is chosen. json_schema now
+  states a heap ceiling only with exceptions (`error_stack` caught and answered `limit`), and
+  without exceptions treats the backend as dangerous, reason `unbounded`. The reviewer is asked
+  to choose: keep Boost's default cap (1024 blocks) and rewrite the scenario as "the search ends
+  at the budget, an answer, or the cap answered as `limit` with exceptions", or raise the cap and
+  accept more memory per search for the same failure further out.
+- The block cache: json_schema's threads test passes under ThreadSanitizer and AddressSanitizer
+  with Boost's synchronised cache of 16 blocks, so D2's question is answered by keeping it.
