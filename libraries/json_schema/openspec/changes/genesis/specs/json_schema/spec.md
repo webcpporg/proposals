@@ -623,7 +623,7 @@ The compiler's optimizations (fused type checks, a large `enum` as a hash table 
 - **THEN** every verdict, every error and its order are the same as without them
 
 ### Requirement: explain
-`basic_schema::explain(allocator)` SHALL return the plan as text, each block's header from its node's resource URI and pointer, each instruction on one line with its index, opcode name, operands in words and ` ; ` followed by its keyword's absolute location. `assert_const` SHALL print no operand and `assert_enum` SHALL print the count. Property names in `assert_required` and `loop_dependent_schemas` MUST be printed as JSON strings.
+`basic_schema::explain(allocator)` SHALL return the plan as text, each block's header from its node's resource URI and pointer, each instruction on one line with its index, opcode name, operands in words and ` ; ` followed by its keyword's absolute location. `assert_const` SHALL print no operand and `assert_enum` SHALL print the count. Property names in `assert_required` and `loop_dependent_schemas`, the pattern of `assert_pattern`, and the pattern of each note of a dangerous pattern accepted (`dangerous regex <n> <pattern> ; <reasons>`) MUST be printed as JSON strings, so that each line holds one instruction or note and ` ; ` inside a name or a pattern never reads as the separator.
 
 For a fused instruction, `explain` SHALL select the first keyword present in the corresponding row, independent of source member order.
 
@@ -637,6 +637,10 @@ For a fused instruction, `explain` SHALL select the first keyword present in the
 #### Scenario: Unambiguous names and a stable instruction location
 - **WHEN** `{"additionalProperties":false,"properties":{},"required":["a,b",""]}` is explained with either ordering of its first two members
 - **THEN** the location of `loop_properties` ends in `#/properties` and the required names read `"a,b",""`
+
+#### Scenario: A pattern with a line break stays on one line
+- **WHEN** `{"pattern": "a\nb"}`, whose pattern holds a line feed, is explained
+- **THEN** the instruction reads `assert_pattern "a\nb"` followed by ` ; ` and the keyword's location, on one line
 
 #### Scenario: Blocks in breadth-first order
 - **WHEN** a schema with `properties` and `allOf` children is explained

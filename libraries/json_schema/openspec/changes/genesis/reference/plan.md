@@ -4523,7 +4523,7 @@ std::pmr::string explain(const ir::basic_document<Traits>& document, const plan<
 | `const_`, `enum_` | `assert_const`, `assert_enum` | `a` the value id, or `a`, `b` first and count in `operands`. Words: none for `assert_const`, the count for `assert_enum` |
 | `multiple_of` and the four bounds | `assert_multiple_of`, `assert_maximum`, ... | `a` the number id. Words: the number |
 | `max_length`, `min_length` | `assert_length` | `flags` 1 for max; `a`, `b` the count's low and high words. Words: `max <n>` or `min <n>` |
-| `pattern` | `assert_pattern` | `a` the regex index; compiled here through `R::compile(text, allocator, options.regex_step_budget)`, a refusal is `invalid_regex` with `where` the keyword's location and `what` the pattern. Words: the pattern |
+| `pattern` | `assert_pattern` | `a` the regex index; compiled here through `R::compile(text, allocator, options.regex_step_budget)`, a refusal is `invalid_regex` with `where` the keyword's location and `what` the pattern. Words: the pattern as a JSON string |
 | `max_items`, `min_items` | `assert_item_count` | as `assert_length` |
 | `unique_items` | `assert_unique`, only when `true` | none |
 | `max_properties`, `min_properties` | `assert_property_count` | as `assert_length` |
