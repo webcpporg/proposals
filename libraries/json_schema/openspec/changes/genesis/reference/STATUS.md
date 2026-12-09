@@ -172,8 +172,8 @@ task 1.4b therefore reach green together; task 1.4a's tests run with a test poli
   lexical's `detail` nor copies a translator in the meantime (the owner's decision of
   2026-12-06).
 - **The allocation guarantee narrows** for schemas with patterns (Boost.Regex's own
-  allocations, `design.md` D5); E1.15's and E5.10's allocation tests are written for SRELL's
-  allocator patch and change accordingly.
+  allocations, `design.md` D5); E1.15 measures compile and search allocations separately. E5.10's
+  older test brief still describes SRELL's allocator patch.
 - **The plan's shell functions are dated:** `SUPERPROJECT_BASE=infra/shared` (now `main`), the
   srell submodule in `superproject_worktree`, and the canonical repository on the original
   machine; group 0 updates them.

@@ -181,7 +181,7 @@ header-only and unmodified.
     one target every user names, `/webcpp//boost_regex` (the organization's change
     `boost-regex-target`), never json_schema's own macros.
 - **Allocation, stated as an exception, with a ceiling:** Boost.Regex allocates its compiled
-  program (7 to 9 global allocations per pattern) and its backtracking stack (4 KiB blocks)
+  program (up to 10 global allocations per pattern measured on the suite, more for longer patterns) and its backtracking stack (4 KiB blocks)
   through the global `operator new`, up to the ceilings above; no `operator new` replacement
   (only a program may replace it). The emitter's output and `match_results` go through the given
   allocators. The two-allocator guarantee and the allocation-free `is_valid` hold for schemas

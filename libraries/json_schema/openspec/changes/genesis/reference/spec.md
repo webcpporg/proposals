@@ -1391,7 +1391,8 @@ Reaching one node twice without a cycle is fine
 
 `validate_options::max_depth` bounds instance nesting: descending past it is
 an error of kind `depth_limit` at that instance location, and that branch
-fails. `default_max_depth` is measured, not chosen: the largest power of two
+fails. If this failure reaches `not`, the negation fails and retains the original
+`depth_limit` location. `default_max_depth` is measured, not chosen: the largest power of two
 at which validating the 2020-12 meta-schema against an instance nested to that
 depth uses at most 1 MiB of validation memory on wasip2 at `-O0`. The
 expectation is about 1024. `default_max_schema_depth` is measured the same way
@@ -1594,7 +1595,10 @@ output is checked against zod's own `toJSONSchema` (S9).
   modelling `number` (4.2); `decimal128_t` for bignums (S3).
 - **Schema numbers** are exact (invariant 7): integers stay `int64_t` or
   `uint64_t`; other numbers come from the lexeme through `parse`, else from
-  the double's shortest round-trip text.
+  the double's shortest round-trip text. A bound that needs more precision than
+  the selected type provides fails with `errc::invalid_number`. The 2020-12
+  suite's optional bignum minimum needs 17 digits from its double. The default
+  `decimal64_t` refuses it and `decimal128_t` can represent it exactly.
 - **Instance numbers** come from the `boost::json::value`: `int64_t` and
   `uint64_t` exactly. An instance `double` is read once as the decimal its
   shortest round-trip representation denotes (at most 17 digits, in a
@@ -1645,13 +1649,14 @@ output is checked against zod's own `toJSONSchema` (S9).
 ## 14. Allocation
 
 - **Two allocators** (S2): the schema's, given to `load` and `compile`,
-  holds the IR, the plan, the constants, the compiled regexes (through
-  `webcpp::regex::basic_regex`'s `Allocator`) and the `shared` control block
-  (`std::allocate_shared`); the validation's, given to `validate` and
+  holds the IR, the plan, the constants, the regex emitter's output, the walk's scratch
+  and the `shared` control block (`std::allocate_shared`); the validation's, given to `validate` and
   `is_valid`, holds the frames, the marks, the dynamic scope, the collected
   events, the error strings, the messages and a search's state (through
-  `match_results`); nothing allocates outside the two on the default backend
-  (regex's guarantee 4). `to_json` writes into the `storage_ptr` it is given.
+  `match_results`). Boost.Regex allocates its compiled program and backtracking
+  stack through global `operator new`. Suite compiles measured up to 10 such
+  allocations per pattern. Longer patterns can allocate more. D5 gives the bounds.
+  `to_json` writes into the `storage_ptr` it is given.
 - **pmr by default** (W alloc): `std::pmr::polymorphic_allocator<std::byte>`.
   Boost.JSON allocates through `detail::json_resource`, a header-only adapter
   from `std::pmr::memory_resource` to `boost::container::pmr::memory_resource`
@@ -1660,19 +1665,20 @@ output is checked against zod's own `toJSONSchema` (S9).
   with `operator new`, and `boost::container::pmr`'s compiled globals are
   never used. A non-pmr allocator type gets the same adapter over it.
 - **`is_valid` allocates nothing on the common path** (S2): its frames, marks
-  and dynamic scope start in inline buffers; only a nesting past them
-  allocates, in the validation's allocator.
+  and dynamic scope start in inline buffers. For a schema without patterns, only a
+  nesting past them allocates, in the validation's allocator.
 - **No recursion on input depth** anywhere: loader, compiler, VM, renderers,
   emitter, `equivalent`, `check`.
 - **Policies included** (S2): a policy allocates only through the allocator
-  it is given (the concepts take it). The URL policy works in a stack buffer.
+  it is given (the concepts take it), with the Boost.Regex exception above.
+  The URL policy works in a stack buffer.
 - **Proof:** `test/allocation_test.cpp` replaces `operator new` for itself and
   counts zero global allocations across `parse`, `compile` and `validate` of
-  the suite's schemas, with counting resources upstream of both allocators,
-  and zero allocations of any kind in `is_valid` within the inline depth. Its
-  exceptions, stated on the page: what the user's resolver, hook, format or
-  vocabulary functions allocate, and Boost.Locale's own allocations in the
-  optional header.
+  the suite's pattern-free schemas, with counting resources upstream of both allocators,
+  and zero allocations of any kind in their `is_valid` within the inline depth.
+  For schemas with patterns it measures the global compile and search allocations separately.
+  The page also lists allocations in user callbacks and in the optional
+  Boost.Locale header.
 
 ## 15. Targets
 

@@ -91,7 +91,7 @@ enum class opcode : std::uint8_t {
     loop_properties = 23,
     /** `propertyNames`: `a` the block. */
     loop_property_names = 24,
-    /** `dependentSchemas`: the (name, block) pairs, `a` the first in `operands`, `b` their count. */
+    /** `dependentSchemas`: (name, block) pairs, `a` the first in `operands`, `b` their count. */
     loop_dependent_schemas = 25,
     /**
      `prefixItems` and `items`, one loop over the items: `a` the index in `operands` of the

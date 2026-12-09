@@ -99,3 +99,9 @@ webcpp.run dialect_order : dialect_order_test.cpp ;
 
 webcpp.headers-alone json_schema : ../include : json_schema/detail/compiler/*.hpp ;
 webcpp.run compiler : compiler_test.cpp ;
+# A plan's table past its last index or its vector's max_size() raises
+# std::length_error, which this test catches; built without exceptions, it
+# ends the program.
+webcpp.run compiler_throw : compiler_throw_test.cpp : <exception-handling>on ;
+webcpp.run-fail compiler_without_exceptions : compiler_throw_test.cpp
+  : <exception-handling>off <define>WEBCPP_TEST_JSON_SCHEMA_CALL=1 ;

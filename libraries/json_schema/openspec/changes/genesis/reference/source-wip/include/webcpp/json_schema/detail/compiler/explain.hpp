@@ -61,7 +61,10 @@ public:
     */
     explainer(const ir::basic_document<Traits>& document, const plan<Traits>& compiled,
               std::pmr::memory_resource& resource)
-        : document_(document), plan_(compiled), out_(&resource), pointer_(&resource),
+        : document_(document),
+          plan_(compiled),
+          out_(&resource),
+          pointer_(&resource),
           location_(&resource) {}
 
     /**
@@ -201,7 +204,13 @@ private:
     /** Writes a type's names, joined by `|`, in the order of their bits. */
     void append_types(std::uint16_t bits) {
         constexpr std::array<std::string_view, 7> names{
-            "null", "boolean", "object", "array", "number", "string", "integer",
+            "null",     // bit 0
+            "boolean",  // bit 1
+            "object",   // bit 2
+            "array",    // bit 3
+            "number",   // bit 4
+            "string",   // bit 5
+            "integer",  // bit 6
         };
         char separator = ' ';
         for (std::size_t i = 0; i < names.size(); ++i) {
@@ -285,6 +294,8 @@ private:
                 return;
             case opcode::loop_dependent_schemas:
                 for (std::uint32_t i = 0; i < in.b; ++i) {
+                    out_.push_back(' ');
+                    out_.append(document_.string(ir::string_id{plan_.operands[in.a + (2 * i)]}));
                     append_block(plan_.operands[in.a + (2 * i) + 1]);
                 }
                 return;

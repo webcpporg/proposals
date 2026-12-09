@@ -73,6 +73,10 @@ Every API that throws SHALL sit behind `#ifndef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
 ### Requirement: Error codes after 15, and the category
 `errc` SHALL continue with `invalid_number` 16, `invalid_ir` 17, `unrepresentable` 18, `output_not_collected` 19, `vocabulary_conflict` 20, `unsupported_regex` 21 and `dangerous_regex` 22; a new error MUST take the next value. The category's name SHALL be `webcpp.json_schema` and its fixed identity `0x6a736368656d6100`, with `make_error_code` and the `is_error_code_enum` specialization.
 
+#### Scenario: The two regex error messages
+- **WHEN** a caller requests the category message for `unsupported_regex` or `dangerous_regex`
+- **THEN** the messages are respectively "the pattern exceeds a regex limit or uses an unsupported feature" and "the regex backend is not proven safe for the pattern"
+
 #### Scenario: An errc converts to an error code of the category
 - **WHEN** `make_error_code(errc::invalid_regex)` is compared with `error_category()`
 - **THEN** the code's category is the one named `webcpp.json_schema`, with id `0x6a736368656d6100`
@@ -158,7 +162,7 @@ A runnable pattern SHALL be dangerous for one of three reasons: `unverified` (it
 - **THEN** the compile fails with `dangerous_regex`, reason `unverified`
 
 ### Requirement: The regex limits and the clamp
-`compile_options::regex_limits` SHALL hold `max_length` (65,536) and `max_nesting` (32) and be given to lexical's walk for every pattern. A `max_nesting` above lexical's ceiling of 64 is clamped by lexical; json_schema MUST tell the user: a pattern that reaches the ceiling fails with `unsupported_regex` and a message naming the ceiling, the nesting asked and that it was clamped, and `explain` MUST note once that the requested nesting was clamped to 64.
+`compile_options::regex_limits` SHALL hold `max_length` (65,536) and `max_nesting` (32) and be given to lexical's walk for every pattern. The caller MAY raise `max_length` for a schema with longer patterns. A `max_nesting` above lexical's ceiling of 64 is clamped by lexical; json_schema MUST tell the user: a pattern that reaches the ceiling fails with `unsupported_regex` and a message naming the ceiling, the nesting asked and that it was clamped, and `explain` MUST note once that the requested nesting was clamped to 64.
 
 #### Scenario: A clamped nesting
 - **WHEN** `regex_limits.max_nesting` is 100 and a pattern nests groups 70 deep
@@ -222,7 +226,7 @@ A resource's dialect SHALL be its `$schema`, else the enclosing resource's, else
 `js::parse(text, allocator, options)` SHALL return a `basic_parsed_json` holding the `boost::json::value` and, for every number whose double does not denote its lexeme's value, the exact `Number` keyed by its JSON Pointer; duplicate keys keep the last. Boost.JSON's recursive parser MUST be bounded by `max_depth` clamped to a depth measured safe on every target; deeper text is an error value.
 
 #### Scenario: A bound beyond the double's precision
-- **WHEN** `{"minimum": 0.10000000000000000001}` is parsed and compiled
+- **WHEN** the traits use `decimal128_t` and `{"minimum": 0.10000000000000000001}` is parsed and compiled
 - **THEN** the bound compares as that exact decimal, not as the double `0.1`
 
 ### Requirement: A stateless validator with load and compile
@@ -597,11 +601,19 @@ The compiler SHALL find each `unevaluatedProperties` or `unevaluatedItems` node'
 - **THEN** the first is valid and the second invalid, naming `b`
 
 ### Requirement: The instance depth limit
-`validate_options::max_depth` SHALL bound instance nesting: descending past it MUST be an error of kind `depth_limit` at that instance location, failing that branch. `default_max_depth` is measured: the largest power of two at which validating the 2020-12 meta-schema against an instance nested that deep uses at most 1 MiB of validation memory on wasip2 at `-O0`.
+`validate_options::max_depth` SHALL bound instance nesting: descending past it MUST be an error of kind `depth_limit` at that instance location, failing that branch. A `not` whose operand failed through `depth_limit` MUST propagate the failure with its original instance location. `default_max_depth` is measured: the largest power of two at which validating the 2020-12 meta-schema against an instance nested that deep uses at most 1 MiB of validation memory on wasip2 at `-O0`.
 
 #### Scenario: A limit given by the caller
 - **WHEN** `max_depth` is 8 and an instance nests arrays 9 deep against `{"items": {"$ref": "#"}}`
 - **THEN** the outcome holds a `depth_limit` error at the ninth level
+
+#### Scenario: A depth limit inside negation
+- **WHEN** `{"not":{"items":{"type":"integer"}}}` validates `[1]` with `max_depth = 0`
+- **THEN** `is_valid` returns false and `validate` with error collection reports `depth_limit` at `/0`
+
+#### Scenario: An ordinary mismatch inside negation
+- **WHEN** the same schema validates `["a"]` with `max_depth = 1`
+- **THEN** the item fails the integer check and the instance satisfies `not`
 
 ### Requirement: Optimizations change no verdict
 The compiler's optimizations (fused type checks, a large `enum` as a hash table consistent with JSON equality, `required` fused with `properties`, cheap checks first, folded boolean subschemas, inlined small non-recursive `$ref` targets, a static `unevaluated*` filter) SHALL apply to the flag plan `is_valid` runs; `validate` MUST run a record plan they leave unchanged in what it records. The suite is the oracle.
@@ -611,14 +623,31 @@ The compiler's optimizations (fused type checks, a large `enum` as a hash table 
 - **THEN** every verdict, every error and its order are the same as without them
 
 ### Requirement: explain
-`basic_schema::explain(allocator)` SHALL return the plan as text, each block's header from its node's resource URI and pointer, each instruction on one line with its index, opcode name, operands in words and ` ; ` followed by its keyword's absolute location.
+`basic_schema::explain(allocator)` SHALL return the plan as text, each block's header from its node's resource URI and pointer, each instruction on one line with its index, opcode name, operands in words and ` ; ` followed by its keyword's absolute location. `assert_const` SHALL print no operand and `assert_enum` SHALL print the count. Property names in `assert_required` and `loop_dependent_schemas` MUST be printed as JSON strings.
+
+For a fused instruction, `explain` SHALL select the first keyword present in the corresponding row, independent of source member order.
+
+| Instruction | Keywords in order of preference |
+| --- | --- |
+| `loop_properties` | `properties`, `patternProperties`, `additionalProperties` |
+| `loop_items` | `prefixItems`, `items` |
+| `loop_contains` | `contains` |
+| `if_then_else` | `if` |
+
+#### Scenario: Unambiguous names and a stable instruction location
+- **WHEN** `{"additionalProperties":false,"properties":{},"required":["a,b",""]}` is explained with either ordering of its first two members
+- **THEN** the location of `loop_properties` ends in `#/properties` and the required names read `"a,b",""`
 
 #### Scenario: Blocks in breadth-first order
 - **WHEN** a schema with `properties` and `allOf` children is explained
 - **THEN** the root is block 0, then the children in the order the walk reaches them
 
 ### Requirement: Schema numbers are exact
-Every `bound` SHALL be exact: an integer that fits stays `int64_t` or `uint64_t`, any other value is a `Number` from the lexeme when the schema came from `parse`, else from the double's shortest round-trip text. `multipleOf` MUST be greater than zero. A schema number the `Number` cannot hold (`1e400` in `decimal64_t`) MUST be `errc::invalid_number`.
+Every `bound` SHALL be exact: an integer that fits stays `int64_t` or `uint64_t`, any other value is a `Number` from the lexeme when the schema came from `parse`, else from the double's shortest round-trip text. `multipleOf` MUST be greater than zero. A schema bound outside the range or exact precision of the selected type MUST fail with `errc::invalid_number`.
+
+#### Scenario: The optional bignum minimum
+- **WHEN** the default traits compile the bound from the 2020-12 suite's `optional/bignum.json` case "minimum integer comparison" from its JSON value
+- **THEN** compilation returns `invalid_number` because the double's shortest round-trip text needs 17 digits. Traits using `decimal128_t` can represent that bound exactly
 
 #### Scenario: A bound beyond decimal64_t
 - **WHEN** `{"maximum": 1e400}` is compiled with the default traits
@@ -716,7 +745,7 @@ The schema's allocator, given to `load` and `compile`, SHALL hold the IR, the pl
 - **THEN** the global count is zero
 
 ### Requirement: Stated allocation exceptions
-The allocations outside the two allocators SHALL be stated on the page: the user's resolver, hook, format and vocabulary functions; Boost.Locale in the optional header; and Boost.Regex's compiled program (7 to 9 global allocations per pattern, bounded by lexical's length and nesting) and backtracking stack (at most `BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB per search, the step budget ending a search first). The allocation test MUST measure them and the page MUST state both ceilings, never hide them.
+The allocations outside the two allocators SHALL be stated on the page: the user's resolver, hook, format and vocabulary functions; Boost.Locale in the optional header; and Boost.Regex's compiled program (up to 10 global allocations per pattern measured on the suite; longer patterns may allocate more within the configured length and nesting limits) and backtracking stack (at most `BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB per search, the step budget ending a search first). The allocation test MUST measure them and the page MUST state both ceilings, never hide them.
 
 #### Scenario: A pattern's compile
 - **WHEN** the allocation test compiles `{"pattern": "^[a-z]+$"}`

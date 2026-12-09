@@ -42,6 +42,29 @@
 namespace webcpp::json_schema::detail {
 
 /**
+ The index of the first of `added` entries appended to a table of the plan that holds `size`.
+
+ A table holds at most 2^32 - 1 entries, since 2^32 - 1 is never an index (it is @ref no_block and
+ @ref no_location), and never more than `max_size`, its vector's `max_size()`, which is the
+ smaller of the two on a 32-bit target such as wasm32.
+
+ @param size The entries the table holds.
+ @param added The entries to append.
+ @param max_size The most entries the table's vector can hold.
+ @return `size`, as an index.
+ @throws std::length_error When the table would pass either limit; without exceptions, the
+ program ends.
+*/
+[[nodiscard]] inline std::uint32_t plan_index(std::size_t size, std::size_t added,
+                                              std::size_t max_size) {
+    const std::size_t limit = std::min<std::size_t>(0xFFFF'FFFFU, max_size);
+    if (added > limit || size > limit - added) {
+        boost::throw_exception(std::length_error("webcpp::json_schema: a plan is full"));
+    }
+    return static_cast<std::uint32_t>(size);
+}
+
+/**
  Lowers the nodes of a document into a plan, a block per node, as the walk reaches them.
 
  A node's block is reserved the first time an instruction names it, and the blocks are lowered in
@@ -76,25 +99,24 @@ public:
      @param allocator The allocator of the plan and of the scratch tables.
      @param regex_step_budget The step budget each pattern is compiled with.
     */
-    lowering(const document_type& document, allocator_type allocator,
-             std::size_t regex_step_budget)
+    lowering(const document_type& document, allocator_type allocator, std::size_t regex_step_budget)
         : document_(document),
           allocator_(allocator),
           regex_step_budget_(regex_step_budget),
           plan_{
-              .code = table<instruction>(allocator),
-              .blocks = table<block>(allocator),
-              .locations = table<keyword_location>(allocator),
-              .operands = table<std::uint32_t>(allocator),
-              .regexes = table<regex_type>(allocator),
+              .code = table<instruction>(rebind<instruction>(allocator)),
+              .blocks = table<block>(rebind<block>(allocator)),
+              .locations = table<keyword_location>(rebind<keyword_location>(allocator)),
+              .operands = table<std::uint32_t>(rebind<std::uint32_t>(allocator)),
+              .regexes = table<regex_type>(rebind<regex_type>(allocator)),
               .root_block = 0,
           },
-          block_of_node_(document.size(), no_block, allocator),
-          regex_of_text_(std::less<>(), rebind<std::pair<const ir::string_id, std::uint32_t>>(
-                                            allocator)),
-          names_(allocator),
-          patterns_(allocator),
-          where_(allocator) {}
+          block_of_node_(document.size(), no_block, rebind<std::uint32_t>(allocator)),
+          regex_of_text_(std::less<>(),
+                         rebind<std::pair<const ir::string_id, std::uint32_t>>(allocator)),
+          names_(rebind<std::pair<std::uint32_t, std::uint32_t>>(allocator)),
+          patterns_(rebind<std::pair<std::uint32_t, std::uint32_t>>(allocator)),
+          where_(rebind<char>(allocator)) {}
 
     /**
      The block of `node`, reserved and queued the first time the node is reached.
@@ -107,7 +129,7 @@ public:
         if (known != no_block) {
             return known;
         }
-        known = next_index(plan_.blocks.size(), 1);
+        known = next_index(plan_.blocks, 1);
         plan_.blocks.push_back({.first = 0, .count = 0, .node = node, .flags = 0});
         return known;
     }
@@ -134,7 +156,7 @@ public:
     */
     result<void> lower_block(std::uint32_t index) {
         const ir::node_id node = plan_.blocks[index].node;
-        const std::uint32_t first = next_index(plan_.code.size(), 0);
+        const std::uint32_t first = next_index(plan_.code, 0);
         lowered_groups_ = {};
         if (document_.at(node).kind == ir::node_kind::never_valid) {
             emit({.op = opcode::fail});
@@ -181,34 +203,28 @@ private:
         bool contains = false;
     };
 
-    /**
-     The index of the first of `added` entries appended to a table of `size`.
-
-     Tip: 2^32 - 1 is never an index: it is @ref no_block and @ref no_location.
-    */
-    static std::uint32_t next_index(std::size_t size, std::size_t added) {
-        constexpr std::size_t limit = 0xFFFF'FFFFU;
-        if (added > limit || size > limit - added) {
-            boost::throw_exception(std::length_error("webcpp::json_schema: a plan is full"));
-        }
-        return static_cast<std::uint32_t>(size);
+    /** The index of the first of `added` entries appended to `t`, as @ref plan_index checks it. */
+    template <class T>
+    static std::uint32_t next_index(const table<T>& t, std::size_t added) {
+        return plan_index(t.size(), added, t.max_size());
     }
 
     /** The id of the keyword `k`, which belongs to `node`. */
     [[nodiscard]] ir::keyword_id id_of(ir::node_id node, const ir::keyword& k) const noexcept {
         const std::span<const ir::keyword> keywords = document_.keywords(node);
-        return ir::keyword_id{document_.at(node).keywords.first +
-                              static_cast<std::uint32_t>(&k - keywords.data())};
+        const std::uint32_t index =
+            document_.at(node).keywords.first + static_cast<std::uint32_t>(&k - keywords.data());
+        return ir::keyword_id{index};
     }
 
     void emit(const instruction& in) {
-        (void)next_index(plan_.code.size(), 1);
+        (void)next_index(plan_.code, 1);
         plan_.code.push_back(in);
     }
 
     /** Adds the location of `k`, in `node`, and returns its index. */
     std::uint32_t locate(ir::node_id node, const ir::keyword& k) {
-        const std::uint32_t at = next_index(plan_.locations.size(), 1);
+        const std::uint32_t at = next_index(plan_.locations, 1);
         plan_.locations.push_back({.keyword = id_of(node, k), .node = node});
         return at;
     }
@@ -221,7 +237,7 @@ private:
 
     /** Appends `words` to the operands, and returns the index of the first. */
     std::uint32_t append(std::span<const std::uint32_t> words) {
-        const std::uint32_t first = next_index(plan_.operands.size(), words.size());
+        const std::uint32_t first = next_index(plan_.operands, words.size());
         plan_.operands.insert(plan_.operands.end(), words.begin(), words.end());
         return first;
     }
@@ -235,7 +251,9 @@ private:
     }
 
     /** The high word of a count. */
-    static std::uint32_t high(std::uint64_t n) noexcept { return static_cast<std::uint32_t>(n >> 32U); }
+    static std::uint32_t high(std::uint64_t n) noexcept {
+        return static_cast<std::uint32_t>(n >> 32U);
+    }
 
     /** Lowers one keyword by its kind; a kind with no instruction yet lowers to nothing. */
     result<void> lower_keyword(ir::node_id node, const ir::keyword& k) {
@@ -300,7 +318,7 @@ private:
         }
         const std::span<const ir::value_id> values =
             document_.values(std::get<ir::constants>(k.data).values);
-        const std::uint32_t first = next_index(plan_.operands.size(), values.size());
+        const std::uint32_t first = next_index(plan_.operands, values.size());
         for (const ir::value_id v : values) {
             plan_.operands.push_back(static_cast<std::uint32_t>(v));
         }
@@ -312,14 +330,20 @@ private:
         });
     }
 
+    /** The opcode of `multipleOf` or of one of the four bounds. */
+    static opcode bound_opcode(ir::keyword_kind kind) noexcept {
+        switch (kind) {
+            case ir::keyword_kind::multiple_of: return opcode::assert_multiple_of;
+            case ir::keyword_kind::maximum: return opcode::assert_maximum;
+            case ir::keyword_kind::exclusive_maximum: return opcode::assert_exclusive_maximum;
+            case ir::keyword_kind::minimum: return opcode::assert_minimum;
+            default: return opcode::assert_exclusive_minimum;
+        }
+    }
+
     /** `multipleOf` and the four bounds: the number, guarded by `number`. */
     void lower_bound(ir::node_id node, const ir::keyword& k) {
-        using kind = ir::keyword_kind;
-        const opcode op = k.kind == kind::multiple_of         ? opcode::assert_multiple_of
-                          : k.kind == kind::maximum           ? opcode::assert_maximum
-                          : k.kind == kind::exclusive_maximum ? opcode::assert_exclusive_maximum
-                          : k.kind == kind::minimum           ? opcode::assert_minimum
-                                                              : opcode::assert_exclusive_minimum;
+        const opcode op = bound_opcode(k.kind);
         const auto value = static_cast<std::uint32_t>(std::get<ir::bound>(k.data).value);
         emit_guarded(ir::type_set::number, {.op = op, .a = value, .location = locate(node, k)});
     }
@@ -329,14 +353,15 @@ private:
         using kind = ir::keyword_kind;
         const bool maximum = k.kind == kind::max_length || k.kind == kind::max_items ||
                              k.kind == kind::max_properties;
-        const bool length = k.kind == kind::max_length || k.kind == kind::min_length;
-        const bool items = k.kind == kind::max_items || k.kind == kind::min_items;
-        const ir::type_set::bit type = length  ? ir::type_set::string
-                                       : items ? ir::type_set::array
-                                               : ir::type_set::object;
-        const opcode op = length  ? opcode::assert_length
-                          : items ? opcode::assert_item_count
-                                  : opcode::assert_property_count;
+        ir::type_set::bit type = ir::type_set::object;
+        opcode op = opcode::assert_property_count;
+        if (k.kind == kind::max_length || k.kind == kind::min_length) {
+            type = ir::type_set::string;
+            op = opcode::assert_length;
+        } else if (k.kind == kind::max_items || k.kind == kind::min_items) {
+            type = ir::type_set::array;
+            op = opcode::assert_item_count;
+        }
         const std::uint64_t n = std::get<ir::count>(k.data).value;
         emit_guarded(type, {
                                .op = op,
@@ -353,7 +378,8 @@ private:
         if (!v.is_bool() || !v.get_bool()) {
             return;
         }
-        emit_guarded(ir::type_set::array, {.op = opcode::assert_unique, .location = locate(node, k)});
+        emit_guarded(ir::type_set::array,
+                     {.op = opcode::assert_unique, .location = locate(node, k)});
     }
 
     /** `pattern`: the regex, compiled, guarded by `string`. */
@@ -382,7 +408,7 @@ private:
         }
         const std::span<const ir::string_id> names =
             document_.strings(std::get<ir::names>(k.data).strings);
-        const std::uint32_t first = next_index(plan_.operands.size(), names.size());
+        const std::uint32_t first = next_index(plan_.operands, names.size());
         for (const ir::string_id name : names) {
             plan_.operands.push_back(static_cast<std::uint32_t>(name));
         }
@@ -397,19 +423,27 @@ private:
     /** `allOf`, `anyOf` and `oneOf`: the children's blocks in the operands. */
     void lower_list(ir::node_id node, const ir::keyword& k) {
         using kind = ir::keyword_kind;
-        const opcode op = k.kind == kind::all_of   ? opcode::all_of
-                          : k.kind == kind::any_of ? opcode::any_of
-                                                   : opcode::one_of;
+        opcode op = opcode::one_of;
+        if (k.kind == kind::all_of) {
+            op = opcode::all_of;
+        } else if (k.kind == kind::any_of) {
+            op = opcode::any_of;
+        }
         const std::span<const ir::node_id> children =
             document_.nodes(std::get<ir::subschema_list>(k.data).nodes);
         const std::uint32_t at = locate(node, k);
         const std::uint32_t first = reserve_blocks(children);
-        emit({.op = op, .a = first, .b = static_cast<std::uint32_t>(children.size()), .location = at});
+        emit({
+            .op = op,
+            .a = first,
+            .b = static_cast<std::uint32_t>(children.size()),
+            .location = at,
+        });
     }
 
-    /** Reserves the blocks of `children`, in order, into the operands; returns the first's index. */
+    /** Reserves the blocks of `children`, in order, in the operands; returns the first's index. */
     std::uint32_t reserve_blocks(std::span<const ir::node_id> children) {
-        const std::uint32_t first = next_index(plan_.operands.size(), children.size());
+        const std::uint32_t first = next_index(plan_.operands, children.size());
         for (const ir::node_id child : children) {
             const std::uint32_t b = block_of(child);
             plan_.operands.push_back(b);
@@ -436,7 +470,7 @@ private:
         }
         const std::span<const ir::named_subschema> entries =
             document_.entries(std::get<ir::named_subschemas>(k.data).entries);
-        const std::uint32_t first = next_index(plan_.operands.size(), 2 * entries.size());
+        const std::uint32_t first = next_index(plan_.operands, 2 * entries.size());
         for (const ir::named_subschema& e : entries) {
             const std::uint32_t b = block_of(e.schema);
             plan_.operands.push_back(static_cast<std::uint32_t>(e.name));
@@ -465,7 +499,7 @@ private:
     }
 
     /** The subschema of a keyword whose payload is one. */
-    static ir::node_id child_of(const ir::keyword& k) noexcept {
+    static ir::node_id child_of(const ir::keyword& k) {
         return std::get<ir::subschema>(k.data).schema;
     }
 
@@ -481,7 +515,8 @@ private:
         }
         std::array<std::uint32_t, 2> branches{no_block, no_block};
         std::uint32_t condition_block = no_block;
-        for (const ir::keyword* k : in_order(node, std::array{kind::if_, kind::then_, kind::else_})) {
+        for (const ir::keyword* k :
+             in_order(node, std::array{kind::if_, kind::then_, kind::else_})) {
             if (k == nullptr) {
                 break;
             }
@@ -493,7 +528,12 @@ private:
             }
         }
         const std::uint32_t at = locate(node, *condition);
-        emit({.op = opcode::if_then_else, .a = condition_block, .b = append(branches), .location = at});
+        emit({
+            .op = opcode::if_then_else,
+            .a = condition_block,
+            .b = append(branches),
+            .location = at,
+        });
     }
 
     /**
@@ -505,8 +545,11 @@ private:
         if (std::exchange(lowered_groups_.properties, true)) {
             return {};
         }
-        const auto members = in_order(
-            node, std::array{kind::properties, kind::pattern_properties, kind::additional_properties});
+        const auto members = in_order(node, std::array{
+                                                kind::properties,
+                                                kind::pattern_properties,
+                                                kind::additional_properties,
+                                            });
         names_.clear();
         patterns_.clear();
         std::uint32_t additional = no_block;
@@ -564,7 +607,7 @@ private:
 
     /** Appends the pairs to the operands, flat. */
     void append_pairs(std::span<const std::pair<std::uint32_t, std::uint32_t>> pairs) {
-        (void)next_index(plan_.operands.size(), 2 * pairs.size());
+        (void)next_index(plan_.operands, 2 * pairs.size());
         for (const auto& [first, second] : pairs) {
             plan_.operands.push_back(first);
             plan_.operands.push_back(second);
@@ -624,13 +667,14 @@ private:
         const std::uint32_t at = locate(node, *contains);
         const std::uint32_t b = block_of(std::get<ir::contains_payload>(contains->data).schema);
         const std::array<std::uint32_t, 4> bounds{low(min), high(min), low(max), high(max)};
-        emit_guarded(ir::type_set::array, {
-                                              .op = opcode::loop_contains,
-                                              .flags = maximum == nullptr ? std::uint8_t{0} : flag_bit,
-                                              .a = b,
-                                              .b = append(bounds),
-                                              .location = at,
-                                          });
+        emit_guarded(ir::type_set::array,
+                     {
+                         .op = opcode::loop_contains,
+                         .flags = maximum == nullptr ? std::uint8_t{0} : flag_bit,
+                         .a = b,
+                         .b = append(bounds),
+                         .location = at,
+                     });
     }
 
     /**
@@ -659,7 +703,7 @@ private:
             }
             return make_diagnostic(errc::invalid_regex, where_, pattern);
         }
-        const std::uint32_t index = next_index(plan_.regexes.size(), 1);
+        const std::uint32_t index = next_index(plan_.regexes, 1);
         plan_.regexes.push_back(std::move(*compiled));
         regex_of_text_.emplace(text, index);
         return index;
@@ -714,6 +758,9 @@ private:
  @return The plan, or @ref errc::invalid_regex for the first pattern, in the walk's order, that
  the regex policy refuses, `where` its pointer and `what` the pattern.
  @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
+ @throws std::length_error When a table of the plan would pass 2^32 - 1 entries, or the most its
+ vector holds, which is fewer on a 32-bit target (@ref plan_index); without exceptions, the
+ program ends.
 */
 template <traits Traits>
 result<plan<Traits>> compile_plan(
@@ -722,7 +769,7 @@ result<plan<Traits>> compile_plan(
     lowering<Traits> lower(document, allocator, options.regex_step_budget);
     (void)lower.block_of(document.root());
     while (const auto next = lower.next_queued()) {
-        if (auto r = lower.lower_block(*next); !r) {
+        if (const auto r = lower.lower_block(*next); !r) {
             return r.error();
         }
     }

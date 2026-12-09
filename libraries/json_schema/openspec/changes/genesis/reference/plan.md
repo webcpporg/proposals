@@ -2522,8 +2522,8 @@ struct boost_regex {
   on the stack; with exceptions, `bad_alloc` and `error_stack` caught and answered `limit`.
 - No Boost.Regex macro is defined here: `/webcpp//boost_regex` carries them. The block cap and
   the budget are measured together on every target (the value the organization's change
-  records), and the per-compile ceiling (7 to 9 allocations, bounded by lexical's length and
-  nesting) by the allocation test.
+  records), and the allocation test measures global allocations per pattern (up to 10 on the
+  suite; longer patterns can allocate more).
 
 **The conformance and threads tests** (part c):
 
@@ -4520,26 +4520,27 @@ std::pmr::string explain(const ir::basic_document<Traits>& document, const plan<
 | node `never_valid` | `fail` | none |
 | node `always_valid` | none | the block is `ret` alone |
 | `type` | `assert_type` | `small` the bits; `flags` bit 0 `integer_by_value`. Words: the type names joined by `\|`, in bit order |
-| `const_`, `enum_` | `assert_const`, `assert_enum` | `a` the value id, or `a`, `b` first and count in `operands`. Words: the count |
+| `const_`, `enum_` | `assert_const`, `assert_enum` | `a` the value id, or `a`, `b` first and count in `operands`. Words: none for `assert_const`, the count for `assert_enum` |
 | `multiple_of` and the four bounds | `assert_multiple_of`, `assert_maximum`, ... | `a` the number id. Words: the number |
 | `max_length`, `min_length` | `assert_length` | `flags` 1 for max; `a`, `b` the count's low and high words. Words: `max <n>` or `min <n>` |
 | `pattern` | `assert_pattern` | `a` the regex index; compiled here through `R::compile(text, allocator, options.regex_step_budget)`, a refusal is `invalid_regex` with `where` the keyword's location and `what` the pattern. Words: the pattern |
 | `max_items`, `min_items` | `assert_item_count` | as `assert_length` |
 | `unique_items` | `assert_unique`, only when `true` | none |
 | `max_properties`, `min_properties` | `assert_property_count` | as `assert_length` |
-| `required` | `assert_required` | `a`, `b` the string ids in `operands`. Words: the names joined by `,` |
+| `required` | `assert_required` | `a`, `b` the string ids in `operands`. Words: the names as JSON strings joined by `,` |
 | `dependent_required` | `assert_dependent_required` | `a`, `b` the dependencies' range. Words: the count |
 | `all_of`, `any_of`, `one_of` | the same name | `a`, `b` the child blocks in `operands`. Words: the blocks |
 | `not_` | `not_` | `a` the block |
 | `if_` (with `then_`, `else_`) | `if_then_else` | `a` the if block, `b` the first of then and else in `operands` (`no_block` when absent). Words: the three, `none` for an absent one |
 | `properties`, `pattern_properties`, `additional_properties` | one `loop_properties` | `a` the (name id, block) pairs, `b` the (regex, block) pairs, both in `operands`; `small` and `flags` locate the additional block. Words: `names <n> patterns <n> additional <block\|none>` |
 | `property_names` | `loop_property_names` | `a` the block |
-| `dependent_schemas` | `loop_dependent_schemas` | the (name id, block) pairs |
+| `dependent_schemas` | `loop_dependent_schemas` | the (name id, block) pairs. Words: each name as a JSON string followed by its block |
 | `prefix_items`, `items` | one `loop_items` | `a` the prefix blocks, `b` the rest's block or `no_block`. Words: `prefix <n> rest <block\|none>` |
 | `contains`, `min_contains`, `max_contains` | one `loop_contains` | `a` the block, its bounds in `operands`. Words: `<block> min <n> max <n\|none>` |
 | annotations, `unknown`, `ignored`, `comment`, `defs`, `format`, `content_*` | nothing yet | |
 
-  A block ends with `ret`.
+  Fused instructions take their displayed location from the first keyword present
+  in their table row, in the order printed above. A block ends with `ret`.
 
 - [ ] **Step 1: Write the failing test** `test/compiler_test.cpp`:
 
@@ -4584,7 +4585,7 @@ void blocks_follow_a_breadth_first_walk() {
                   "  0 type_guard object 1 ; urn:webcpp:root#/properties\n"
                   "  1 loop_properties names 1 patterns 0 additional none ; urn:webcpp:root#/properties\n"
                   "  2 type_guard object 1 ; urn:webcpp:root#/required\n"
-                  "  3 assert_required a ; urn:webcpp:root#/required\n"
+                  "  3 assert_required \"a\" ; urn:webcpp:root#/required\n"
                   "  4 all_of 2 3 ; urn:webcpp:root#/allOf\n"
                   "  5 ret\n"
                   "block 1 urn:webcpp:root#/properties/a\n"
@@ -4791,7 +4792,9 @@ using schema = basic_schema<default_traits>;
   - the machine fails the keyword with kind `depth_limit` at that child's
     instance location, `expected` the keyword's value and the limit as
     details;
-  - it delivers `false` as the child's result.
+  - it carries the depth failure to an enclosing `not` with its instance location,
+    so that negation cannot turn the incomplete check into success. An ordinary
+    mismatch still satisfies `not`.
 
   The machine gets the validation's `allocator_type` as well as its
   resource, for `R::search(re, text, allocator)`. Its frames, paths and
@@ -6323,7 +6326,8 @@ grep 'suite draft2020-12' bin/lane-*.log
     `not`, `oneOf`, `pattern`, `patternProperties`, `prefixItems`,
     `properties`, `propertyNames`, `required`, `type`, `uniqueItems`.
   - The optional `bignum`, `float-overflow`, `ecmascript-regex` and
-    `non-bmp-regex` pass whole.
+    `non-bmp-regex` pass apart from the default traits' permanent bignum
+    deviation in spec 12. Pin that case by its file, case and test names.
 - [ ] **Step 4:** Add to `AGENTS.md` the paragraph "Recording the known
   failures":
   - `record_known`'s commands, written out;
@@ -6354,15 +6358,12 @@ After E1.14.
   - `include/webcpp/json_schema/json/parse.hpp` (`max_parse_depth`);
   - `include/webcpp/json_schema/validator/options.hpp`
     (`default_max_schema_depth`);
-  - `include/webcpp/json_schema/regex/regex_policy.hpp`
-    (`max_regex_alternatives`);
-  - `include/webcpp/json_schema/regex/webcpp_regex.hpp` (`regex_inline_bytes`);
+  - `include/webcpp/json_schema/regex/regex_policy.hpp` (`regex_inline_bytes`);
   - `test/Jamfile`.
 
 **Interfaces:**
-- Produces the four measured constants, each with its table in the comment
-  above it. `max_regex_nesting` is gone: webcpp::regex bounds nesting
-  itself (`max_nesting`).
+- Produces the three measured constants below. Lexical's walk enforces
+  `compile_options::regex_limits` for length and nesting.
 - `default_max_depth` stays 1024 until E2.10 measures it with the 2020-12
   meta-schema (spec 7.6).
 
@@ -6417,8 +6418,8 @@ int main(int argc, char** argv) {
   `schema_depth_probe.cpp` builds the same nesting in code, and loads,
   compiles, validates `[]`, and destroys it into a counting resource. It
   prints the depth and the peak bytes. `regex_probe.cpp` compiles a pattern
-  of `<n>` alternatives and prints the result; nesting is webcpp::regex's
-  own bound (`max_nesting`), measured in WEBCPP_REGEX_PLAN.md, not here.
+  of `<n>` alternatives and reports the schema allocator's peak and Boost.Regex's
+  global allocation count and cumulative bytes for that compile.
 
   The measurement, for each target `T` in `clang-wasip2`, `clang-wasip3`,
   `emscripten` and the native debug build:
@@ -6440,11 +6441,6 @@ done
     smallest depth that trapped on any target.
   - `default_max_schema_depth` is the largest power of two whose peak stays
     under 1 MiB on wasip2 at `-O0`.
-  - `max_regex_alternatives` is half the smallest count that trapped, as a
-    power of two: a wide pattern costs SRELL's compile the square of its
-    alternatives, and until regex's `max_alternatives` is measured on every
-    target (amendment A1) json_schema keeps its own bound; the task that
-    adopts the measured value removes it.
   - `regex_inline_bytes` is the smallest power of two at which every
     pattern of the 2020-12 suite's `pattern.json`, `patternProperties.json`
     and `optional/ecmascript-regex.json` searches its strings of up to 64
@@ -6518,64 +6514,18 @@ class malloc_resource final : public std::pmr::memory_resource {
     bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override { return this == &other; }
 };
 
-struct sample {
-    std::string schema;
-    std::vector<std::string> instances;
-};
-
-std::vector<sample> read_samples() {   // before counting starts
-    std::vector<sample> samples;
-    webcpp::test::suite::for_each_case(WEBCPP_TEST_JSON_SCHEMA_TEST_SUITE, "draft2020-12",
-        [&](const std::string&, const boost::json::object& c) {
-            sample s{.schema = boost::json::serialize(c.at("schema")), .instances = {}};
-            for (const auto& t : c.at("tests").as_array()) {
-                s.instances.push_back(boost::json::serialize(t.as_object().at("data")));
-            }
-            samples.push_back(std::move(s));
-        });
-    return samples;
-}
-
 }  // namespace
-
-int main() {
-    const std::vector<sample> samples = read_samples();
-    const js::validator_for<js::draft2020_12> validator;
-    malloc_resource upstream;
-    webcpp::test::counting_resource schema_memory(&upstream);
-    webcpp::test::counting_resource validation_memory(&upstream);
-    const std::pmr::polymorphic_allocator<std::byte> schema_alloc(&schema_memory);
-    const std::pmr::polymorphic_allocator<std::byte> validation_alloc(&validation_memory);
-    std::size_t compiled = 0;
-    counting = true;
-    for (const sample& s : samples) {
-        const auto text = js::parse(s.schema, schema_alloc);
-        const auto schema = validator.compile(*text, {}, schema_alloc);
-        if (!schema) {
-            continue;   // a known failure until its track
-        }
-        ++compiled;
-        for (const std::string& i : s.instances) {
-            const auto instance = js::parse(i, validation_alloc);
-            (void)schema->validate(instance->value, {}, validation_alloc);
-            const std::size_t before = validation_memory.allocations;
-            (void)schema->is_valid(instance->value, {}, validation_alloc);
-            if (i.size() <= 64) {
-                BOOST_TEST_EQ(validation_memory.allocations, before);   // the common path
-            }
-        }
-    }
-    counting = false;
-    BOOST_TEST(compiled > 300);
-    BOOST_TEST_EQ(global_allocations, 0U);
-    BOOST_TEST(schema_memory.allocations > 0);
-    return boost::report_errors();
-}
 ```
 
-  The `// ...` line in the block above stands for the remaining lines of
-  pratt's replacements, copied as they are. It is the only elision in this
-  test, and nothing of the replacements is written anew.
+The suite loop uses these counters.
+
+- Count allocations for compilation and validation separately for each suite
+  schema. A schema without patterns has zero global allocations. For schemas
+  with patterns, record global compile allocations divided by the number of
+  distinct compiled patterns, rounded up. The largest suite result is 10.
+- Check global search allocations against Boost.Regex's backtracking block cap
+  and measure when `match_results` spills from its inline buffer. Keep the
+  allocation-free common-path check for pattern-free schemas.
 
 `test/hostile_test.cpp` (spec 16.5, the deep-input ruling; the reviewer's
 reproductions). Every deep value is built in code, never parsed from text
@@ -6652,7 +6602,7 @@ void hostile_patterns_are_values() {
     const std::string groups = std::string(10000, '(') + "a" + std::string(10000, ')');
     boost::json::object schema;
     schema["pattern"] = groups;
-    BOOST_TEST(validator.compile(schema).error().code == js::errc::invalid_regex);
+    BOOST_TEST(validator.compile(schema).error().code == js::errc::unsupported_regex);
 }
 
 }  // namespace
@@ -6680,7 +6630,7 @@ webcpp.run hostile : hostile_test.cpp ;
 
 - [ ] **Step 3: Run them and watch them fail or pass.**
   `$B2 libs/json_schema/test//allocation libs/json_schema/test//hostile`.
-  Expected: the allocation test fails while any path allocates globally.
+  Expected: the allocation test detects a global allocation in a pattern-free schema or a suite compile above the measured count.
   Find each path with a breakpoint on the replaced `operator new` while
   `counting` is set, fix it, and run again until both pass.
 - [ ] **Step 4: Run the lanes.**
@@ -6696,11 +6646,11 @@ lint_clean
 ```bash
 cd libs/json_schema
 F="include/webcpp/json_schema/json/parse.hpp include/webcpp/json_schema/validator/options.hpp \
-include/webcpp/json_schema/regex/regex_policy.hpp include/webcpp/json_schema/regex/srell.hpp \
+include/webcpp/json_schema/regex/regex_policy.hpp \
 test/Jamfile test/measure/Jamfile test/measure/parse_depth_probe.cpp test/measure/schema_depth_probe.cpp \
 test/measure/regex_probe.cpp test/allocation_test.cpp test/hostile_test.cpp"
 git add $F
-$G commit -m "json_schema: measured limits, nothing allocated outside the given allocators, hostile input" -- $F
+$G commit -m "json_schema: measured limits, Boost.Regex allocations and hostile input" -- $F
 ```
 
 ### Task E1.16: Doc Comments, the reference, the page and its first examples
