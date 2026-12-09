@@ -1056,10 +1056,11 @@ reused. `basic_document::check()` verifies 1 to 11, 13 and 15.
    (S3). `multiple_of` is greater than zero. `count` values are integers
    (draft 6 on accepts `2.0`).
 8. **Text.** Strings are valid UTF-8.
-9. **Resources.** Resource 0 is the root's. Each has an absolute, normalized
-   base URI without fragment (`urn:webcpp:root` when none is given), unique
-   in the document. Each node belongs to exactly one resource; a resource's
-   root node has pointer `empty_pointer`.
+9. **Resources.** Resource 0 is the root's. Each has a normalized base URI
+   that is an RFC 3986 absolute URI (section 4.3), so without fragment
+   (`urn:webcpp:root` when none is given), unique in the document. Each node
+   belongs to exactly one resource; a resource's root node has pointer
+   `empty_pointer`.
 10. **Anchors.** A plain name is unique within its resource, and so is a
     dynamic one; the target belongs to the anchor's resource.
 11. **Values.** Every value lives in the document's storage and is immutable
@@ -1212,6 +1213,7 @@ OpenAPI 3.0.
 | `id` (4), `$id` (6 on) without fragment | 4, 6, 7, 19, 20 | a new resource, URI resolved against the enclosing base |
 | `"$id": "#name"`, `"id": "#name"` | 4, 6, 7 | a plain anchor |
 | `$id` with an empty fragment | 19, 20 | accepted, fragment dropped; a non-empty fragment is `errc::invalid_uri` |
+| `$id` that is not an RFC 3986 URI-reference | 4, 6, 7, 19, 20 | `errc::invalid_uri` at the `$id` |
 | `$anchor` | 19, 20 | a plain anchor |
 | `$dynamicAnchor` | 20 | a dynamic anchor and a plain anchor of the same name |
 | `"$recursiveAnchor": true` | 19 | `resource::recursive_anchor`, and a dynamic anchor named `""` |

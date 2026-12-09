@@ -377,11 +377,15 @@ A reference's absolute URI, fragment removed, SHALL be looked up among the docum
 - **THEN** the compile fails with `unresolvable_reference`, `where` holding that URI
 
 ### Requirement: Base URIs and resources
-The root's base URI SHALL be `compile_options::base_uri`, else `urn:webcpp:root`. Each `$id` (draft 4's `id`) without a fragment MUST open a resource whose URI is resolved against the enclosing base and normalized; in 2019-09 and 2020-12 an empty fragment is dropped and a non-empty one is `errc::invalid_uri`. Two resources with one URI are `errc::duplicate_resource`.
+The root's base URI SHALL be `compile_options::base_uri`, else `urn:webcpp:root`. A `$id` (draft 4's `id`) that is not an RFC 3986 URI-reference MUST be `errc::invalid_uri` at its `$id`, and a root whose resolved URI is not an RFC 3986 absolute URI (section 4.3) MUST be `errc::unresolvable_reference`. Each `$id` without a fragment MUST open a resource whose URI is resolved against the enclosing base and normalized; in 2019-09 and 2020-12 an empty fragment is dropped and a non-empty one is `errc::invalid_uri`. Two resources with one URI are `errc::duplicate_resource`.
 
 #### Scenario: A fragment in a 2020-12 $id
 - **WHEN** a 2020-12 schema holds `"$id": "http://example.com/a.json#foo"`
 - **THEN** the load fails with `invalid_uri`
+
+#### Scenario: A space in a $id
+- **WHEN** a 2020-12 schema holds `"$id": "https://example.test/a b"`
+- **THEN** the load fails with `invalid_uri` at `/$id`
 
 ### Requirement: Anchors
 A node SHALL be reachable by `$anchor` (2019-09, 2020-12), by drafts 4 to 7's `"$id": "#name"`, by `$dynamicAnchor` (2020-12, also a plain anchor of the same name) and by `$recursiveAnchor: true` (2019-09, a dynamic anchor named ""). Two anchors of one name and kind in one resource MUST be `errc::duplicate_anchor`.
