@@ -61,25 +61,64 @@ public:
     /** Its short name, as Unicode's alias files give it (`Nd`, `Grek`, `Alpha`): a name every
         engine that knows the property accepts. */
     [[nodiscard]] constexpr std::string_view short_name() const noexcept {
-        return detail::regex_values(detail_kind())[index_].short_name;
+        return lexical::detail::regex_values(detail_kind())[index_].short_name;
     }
 
     /** Its long name (`Decimal_Number`, `Greek`, `Alphabetic`). */
     [[nodiscard]] constexpr std::string_view long_name() const noexcept {
-        return detail::regex_values(detail_kind())[index_].long_name;
+        return lexical::detail::regex_values(detail_kind())[index_].long_name;
     }
 
     /** Whether two properties are one. */
     friend constexpr bool operator==(property, property) noexcept = default;
 
 private:
-    [[nodiscard]] constexpr detail::regex_value_kind detail_kind() const noexcept {
-        return static_cast<detail::regex_value_kind>(kind_);
+    [[nodiscard]] constexpr lexical::detail::regex_value_kind detail_kind() const noexcept {
+        return static_cast<lexical::detail::regex_value_kind>(kind_);
     }
 
     kind kind_;
     std::uint16_t index_;
 };
+
+namespace detail {
+
+/** Resolves a value in one property's alias table. */
+constexpr std::optional<property> lookup_property_value(property::kind kind,
+                                                        std::string_view value) noexcept {
+    const auto table =
+        lexical::detail::regex_names(static_cast<lexical::detail::regex_value_kind>(kind));
+    const std::size_t index = lexical::detail::value_index(table, value);
+    if (index == std::string_view::npos) {
+        return std::nullopt;
+    }
+    return property(kind, static_cast<std::uint16_t>(index));
+}
+
+}  // namespace detail
+
+/**
+ The property named by the two parts of `name=value` in an ECMA-262 property escape.
+ The name and value use exact, case-sensitive aliases.
+
+ @param name `General_Category` or `gc`, `Script` or `sc`, `Script_Extensions` or `scx`.
+ @param value A value of the named property, such as `Nd` or `Greek`.
+ @return The property, or nothing when the name or value is unknown.
+*/
+[[nodiscard]] constexpr std::optional<property> lookup_property(std::string_view name,
+                                                                std::string_view value) noexcept {
+    using kind = property::kind;
+    if (name == "General_Category" || name == "gc") {
+        return detail::lookup_property_value(kind::general_category, value);
+    }
+    if (name == "Script" || name == "sc") {
+        return detail::lookup_property_value(kind::script, value);
+    }
+    if (name == "Script_Extensions" || name == "scx") {
+        return detail::lookup_property_value(kind::script_extensions, value);
+    }
+    return std::nullopt;
+}
 
 /**
  The property the body of `\\p{...}` names, or nothing: `Lu`, `Letter` or `Alphabetic` alone, or
@@ -95,35 +134,17 @@ private:
 */
 [[nodiscard]] constexpr std::optional<property> lookup_property(std::string_view body) noexcept {
     using kind = property::kind;
-    const auto in = [](kind k, std::string_view name) noexcept -> std::optional<property> {
-        const std::size_t index = detail::value_index(
-            detail::regex_names(static_cast<detail::regex_value_kind>(k)), name);
-        if (index == std::string_view::npos) {
-            return std::nullopt;
-        }
-        return property(k, static_cast<std::uint16_t>(index));
-    };
     const std::size_t equals = body.find('=');
-    if (equals == std::string_view::npos) {
-        if (const std::optional<property> found = in(kind::general_category, body)) {
-            return found;
-        }
-        return in(kind::binary, body);
+    if (equals != std::string_view::npos) {
+        std::string_view name = body;
+        name.remove_suffix(body.size() - equals);
+        body.remove_prefix(equals + 1);
+        return lookup_property(name, body);
     }
-    std::string_view name = body;
-    name.remove_suffix(body.size() - equals);
-    std::string_view value = body;
-    value.remove_prefix(equals + 1);
-    if (name == "General_Category" || name == "gc") {
-        return in(kind::general_category, value);
+    if (const auto found = detail::lookup_property_value(kind::general_category, body)) {
+        return found;
     }
-    if (name == "Script" || name == "sc") {
-        return in(kind::script, value);
-    }
-    if (name == "Script_Extensions" || name == "scx") {
-        return in(kind::script_extensions, value);
-    }
-    return std::nullopt;
+    return detail::lookup_property_value(kind::binary, body);
 }
 
 }  // namespace webcpp::lexical::ecma262

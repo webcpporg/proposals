@@ -20,6 +20,7 @@ of every version are on webcpp's index page.
 * Fixed counted quantifiers losing their exact bounds in walk events.
 * Fixed feature reports omitting escapes at character class range endpoints.
 * Updated the walk documentation for forward backreferences in lookbehind.
+* Added property lookup with separate arguments for name and value.
 // end::unreleased[]
 
 [#lexical-changelog-0-1-0]

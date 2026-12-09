@@ -393,14 +393,28 @@ void properties_resolve_once() {
     const std::optional<e::property> digit = e::lookup_property("digit");
     BOOST_TEST(digit.has_value() && digit->which() == e::property::kind::general_category &&
                digit->short_name() == "Nd" && digit->long_name() == "Decimal_Number");
-    const std::optional<e::property> greek = e::lookup_property("sc=Grek");
+    constexpr std::optional<e::property> greek = e::lookup_property("sc", "Grek");
+    static_assert(greek.has_value());
     BOOST_TEST(greek.has_value() && greek->which() == e::property::kind::script &&
                greek->short_name() == "Grek" && greek->long_name() == "Greek");
+    BOOST_TEST(e::lookup_property("sc=Grek") == greek);
     BOOST_TEST(e::lookup_property("Script=Greek") == greek);
+    BOOST_TEST(e::lookup_property("Script", "Greek") == greek);
+    BOOST_TEST(e::lookup_property("gc", "digit") == digit);
+    BOOST_TEST(e::lookup_property("General_Category", "Decimal_Number") == digit);
+    const auto extensions = e::lookup_property("scx", "Grek");
+    BOOST_TEST(extensions.has_value() &&
+               extensions->which() == e::property::kind::script_extensions);
+    BOOST_TEST(e::lookup_property("Script_Extensions", "Greek") == extensions);
     BOOST_TEST(e::lookup_property("Lu") == e::lookup_property("Uppercase_Letter"));
     BOOST_TEST(!e::lookup_property("letter").has_value());
     BOOST_TEST(!e::lookup_property("sc=Lu").has_value());
     BOOST_TEST(!e::lookup_property("Script=").has_value());
+    BOOST_TEST(!e::lookup_property("script", "Greek").has_value());
+    BOOST_TEST(!e::lookup_property("sc", "").has_value());
+    BOOST_TEST(!e::lookup_property("sc", "Lu").has_value());
+    BOOST_TEST(!e::lookup_property("ASCII", "Yes").has_value());
+    BOOST_TEST(!e::lookup_property("sc=Grek=").has_value());
 
     // The lookup and is_regex agree on every generated name, and on each with a letter's case
     // changed.
@@ -408,8 +422,14 @@ void properties_resolve_once() {
     const auto agree = [&tried](std::string_view body) {
         ++tried;
         const std::string pattern = "\\p{" + std::string(body) + "}";
-        if (!BOOST_TEST_EQ(lexical::is_regex(pattern), e::lookup_property(body).has_value())) {
+        const auto found = e::lookup_property(body);
+        if (!BOOST_TEST_EQ(lexical::is_regex(pattern), found.has_value())) {
             std::cerr << "property: \"" << body << "\"\n";
+        }
+        const std::size_t equals = body.find('=');
+        if (equals != std::string_view::npos) {
+            BOOST_TEST(e::lookup_property(body.substr(0, equals), body.substr(equals + 1)) ==
+                       found);
         }
     };
     const auto both = [&agree](std::string_view prefix, std::string_view name) {
