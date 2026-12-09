@@ -1134,7 +1134,7 @@ private:
         char32_t code_point = 0;
         ecma262::escape_form form = ecma262::escape_form::none;
         ecma262::class_kind escape = ecma262::class_kind::digit;
-        ecma262::property value{ecma262::property::kind::binary, 0};
+        ecma262::property value = ecma262::detail::ascii_property;
         bool negated = false;
     };
 

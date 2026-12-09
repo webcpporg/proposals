@@ -191,7 +191,7 @@ struct property {
     /** Where. */
     place at;
     /** The property, resolved by `lookup_property`. */
-    ecma262::property value{ecma262::property::kind::binary, 0};
+    ecma262::property value = detail::ascii_property;
     /** Whether it is `\\P`. */
     bool negated = false;
 };

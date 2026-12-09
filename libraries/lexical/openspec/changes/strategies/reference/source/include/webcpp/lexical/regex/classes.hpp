@@ -97,7 +97,7 @@ private:
     constexpr explicit char_class(property p) noexcept : kind_(kind::property), property_(p) {}
 
     kind kind_;
-    property property_{property::kind::binary, 0};
+    property property_ = detail::ascii_property;
 };
 
 namespace detail {

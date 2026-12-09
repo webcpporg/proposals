@@ -21,6 +21,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <string_view>
 
@@ -49,8 +50,16 @@ public:
         binary,
     };
 
-    /** The property of the value `index` of `which`, as the tables number them. */
-    constexpr property(kind which, std::uint16_t index) noexcept : kind_(which), index_(index) {}
+    /**
+     Restores a property from its kind and table index, as returned by `which()` and `index()`.
+     Use indices from the same Unicode tables.
+
+     @param which The kind of property.
+     @param index An index in that kind's table.
+     @return The property, or nothing when the kind or index is invalid.
+    */
+    [[nodiscard]] static constexpr std::optional<property> from_index(kind which,
+                                                                      std::size_t index) noexcept;
 
     /** What the property is a value of. */
     [[nodiscard]] constexpr kind which() const noexcept { return kind_; }
@@ -73,6 +82,16 @@ public:
     friend constexpr bool operator==(property, property) noexcept = default;
 
 private:
+    friend constexpr std::optional<property> lookup_property(std::string_view body) noexcept;
+    friend constexpr std::optional<property> lookup_property(std::string_view name,
+                                                             std::string_view value) noexcept;
+
+    constexpr property(kind which, std::uint16_t index) noexcept : kind_(which), index_(index) {}
+
+    /** Resolves a value in one property's alias table. */
+    static constexpr std::optional<property> find_value(kind which,
+                                                        std::string_view value) noexcept;
+
     [[nodiscard]] constexpr lexical::detail::regex_value_kind detail_kind() const noexcept {
         return static_cast<lexical::detail::regex_value_kind>(kind_);
     }
@@ -81,21 +100,25 @@ private:
     std::uint16_t index_;
 };
 
-namespace detail {
-
-/** Resolves a value in one property's alias table. */
-constexpr std::optional<property> lookup_property_value(property::kind kind,
-                                                        std::string_view value) noexcept {
+constexpr std::optional<property> property::from_index(kind which, std::size_t index) noexcept {
     const auto table =
-        lexical::detail::regex_names(static_cast<lexical::detail::regex_value_kind>(kind));
+        lexical::detail::regex_values(static_cast<lexical::detail::regex_value_kind>(which));
+    if (index >= table.size() || index > std::numeric_limits<std::uint16_t>::max()) {
+        return std::nullopt;
+    }
+    return property(which, static_cast<std::uint16_t>(index));
+}
+
+constexpr std::optional<property> property::find_value(kind which,
+                                                       std::string_view value) noexcept {
+    const auto table =
+        lexical::detail::regex_names(static_cast<lexical::detail::regex_value_kind>(which));
     const std::size_t index = lexical::detail::value_index(table, value);
     if (index == std::string_view::npos) {
         return std::nullopt;
     }
-    return property(kind, static_cast<std::uint16_t>(index));
+    return property(which, static_cast<std::uint16_t>(index));
 }
-
-}  // namespace detail
 
 /**
  The property named by the two parts of `name=value` in an ECMA-262 property escape.
@@ -109,13 +132,13 @@ constexpr std::optional<property> lookup_property_value(property::kind kind,
                                                                 std::string_view value) noexcept {
     using kind = property::kind;
     if (name == "General_Category" || name == "gc") {
-        return detail::lookup_property_value(kind::general_category, value);
+        return property::find_value(kind::general_category, value);
     }
     if (name == "Script" || name == "sc") {
-        return detail::lookup_property_value(kind::script, value);
+        return property::find_value(kind::script, value);
     }
     if (name == "Script_Extensions" || name == "scx") {
-        return detail::lookup_property_value(kind::script_extensions, value);
+        return property::find_value(kind::script_extensions, value);
     }
     return std::nullopt;
 }
@@ -141,11 +164,18 @@ constexpr std::optional<property> lookup_property_value(property::kind kind,
         body.remove_prefix(equals + 1);
         return lookup_property(name, body);
     }
-    if (const auto found = detail::lookup_property_value(kind::general_category, body)) {
+    if (const auto found = property::find_value(kind::general_category, body)) {
         return found;
     }
-    return detail::lookup_property_value(kind::binary, body);
+    return property::find_value(kind::binary, body);
 }
+
+namespace detail {
+
+/** The ASCII property used to initialize property fields. */
+inline constexpr property ascii_property = *lookup_property("ASCII");
+
+}  // namespace detail
 
 }  // namespace webcpp::lexical::ecma262
 

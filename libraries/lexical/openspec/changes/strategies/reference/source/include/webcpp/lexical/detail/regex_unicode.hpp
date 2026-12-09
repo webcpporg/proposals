@@ -71,9 +71,9 @@ constexpr std::span<const regex_tables::value_names> regex_values(regex_value_ki
         case regex_value_kind::general_category: return regex_tables::general_category_values;
         case regex_value_kind::binary: return regex_tables::binary_values;
         case regex_value_kind::script:
-        case regex_value_kind::script_extensions: break;
+        case regex_value_kind::script_extensions: return regex_tables::script_values;
     }
-    return regex_tables::script_values;
+    return {};
 }
 
 /** The index table of a kind: every name and the value it names, sorted. */

@@ -29,6 +29,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <vector>
 
 namespace e = webcpp::lexical::ecma262;
@@ -38,6 +39,12 @@ namespace {
 
 constexpr char32_t last_code_point = 0x10FFFF;
 
+static_assert(!std::is_constructible_v<e::property, e::property::kind, std::uint16_t>);
+static_assert(std::is_trivially_copyable_v<e::property>);
+static_assert(!e::property::from_index(e::property::kind::binary, tables::binary_values.size()));
+static_assert(!e::property::from_index(e::property::kind::general_category, 65536));
+static_assert(!e::property::from_index(static_cast<e::property::kind>(255), 0));
+
 bool surrogate(char32_t cp) {
     return cp >= 0xD800 && cp <= 0xDFFF;
 }
@@ -45,8 +52,11 @@ bool surrogate(char32_t cp) {
 /** The class a name of `\\p{...}` names. */
 e::char_class named(std::string_view body) {
     const std::optional<e::property> p = e::lookup_property(body);
-    BOOST_TEST(p.has_value());
-    return e::char_class::of(p.value_or(e::property(e::property::kind::binary, 0)));
+    if (!BOOST_TEST(p.has_value())) {
+        return e::char_class::digit();
+    }
+    BOOST_TEST(e::property::from_index(p->which(), p->index()) == p);
+    return e::char_class::of(*p);
 }
 
 /**
