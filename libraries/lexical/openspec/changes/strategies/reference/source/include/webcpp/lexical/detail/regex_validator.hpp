@@ -1352,6 +1352,8 @@ private:
             .at = place(first, i_, f),
             .first = from.code_point,
             .last = to.code_point,
+            .first_form = from.form,
+            .last_form = to.form,
         });
         return !failed();
     }

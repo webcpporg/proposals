@@ -204,7 +204,7 @@ struct class_begin {
     bool inverted = false;
 };
 
-/** `a-z` in a class: one event, not two literals. */
+/** A range in a character class, such as `a-z`. */
 struct class_range {
     /** Where. */
     place at;
@@ -212,6 +212,10 @@ struct class_range {
     char32_t first = 0;
     /** The last. */
     char32_t last = 0;
+    /** How the first code point was written. */
+    escape_form first_form = escape_form::none;
+    /** How the last code point was written. */
+    escape_form last_form = escape_form::none;
 };
 
 /** A class's `]`. */

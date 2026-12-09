@@ -142,6 +142,21 @@ void each_feature_has_its_name() {
     }
 }
 
+void ranges_report_both_endpoint_escapes() {
+    const e::features core = e::features{}.set(f::core);
+    const e::features unicode_brace = core.joined(e::features{}.set(f::escape_unicode_brace));
+    const e::features control = core.joined(e::features{}.set(f::escape_control));
+    const e::features astral = unicode_brace.joined(
+        e::features{}.set(f::class_range_astral).set(f::escape_surrogate_pair));
+    BOOST_TEST(reported("[a-z]").found == core);
+    BOOST_TEST(reported(R"([\u{61}-z])").found == unicode_brace);
+    BOOST_TEST(reported(R"([a-\u{7a}])").found == unicode_brace);
+    BOOST_TEST(reported(R"([\0-\x1A])").found == control);
+    BOOST_TEST(reported(R"([\x00-\cZ])").found == control);
+    BOOST_TEST(reported(R"([\uD83D\uDC32-\u{1F433}])").found == astral);
+    BOOST_TEST(reported(R"([\u{1F432}-\uD83D\uDC33])").found == astral);
+}
+
 void the_spec_s_lookbehind() {
     const e::report r = reported("(?<=\\$\\d*)x");
     BOOST_TEST(r.found.has(f::lookbehind_unbounded) && r.found.has(f::class_digit) &&
@@ -165,6 +180,7 @@ void the_set() {
 int main() {
     each_feature_from_its_construct();
     each_feature_has_its_name();
+    ranges_report_both_endpoint_escapes();
     the_spec_s_lookbehind();
     the_set();
     return boost::report_errors();

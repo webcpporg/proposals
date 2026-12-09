@@ -470,6 +470,32 @@ void capturing_groups_counts_without_judging() {
     BOOST_TEST_EQ(e::capturing_groups("(a)\xE2\x82"), 1U);
 }
 
+/** Records the range and counts the literals separately. */
+struct range_keeper {
+    static constexpr e::event_set handles = e::event_kind::class_range | e::event_kind::literal;
+    e::event::class_range found{};
+    std::size_t ranges = 0;
+    std::size_t literals = 0;
+
+    void on_class_range(const e::event::class_range& range) noexcept {
+        found = range;
+        ++ranges;
+    }
+
+    void on_literal(const e::event::literal& /*literal*/) noexcept { ++literals; }
+};
+
+void ranges_keep_their_endpoint_forms() {
+    range_keeper k;
+    const auto walked = e::walk(R"([\u{61}-\x7a])", k, {});
+    BOOST_TEST(walked.verdict == e::verdict::valid);
+    BOOST_TEST_EQ(k.ranges, 1U);
+    BOOST_TEST_EQ(k.literals, 0U);
+    BOOST_TEST(k.found.first == U'a' && k.found.last == U'z');
+    BOOST_TEST(k.found.first_form == e::escape_form::unicode_brace);
+    BOOST_TEST(k.found.last_form == e::escape_form::hex);
+}
+
 /** A visitor that keeps the quantifier of a pattern with one repetition. */
 struct quantifier_keeper {
     static constexpr e::event_set handles = e::event_kind::quantifier;
@@ -523,6 +549,7 @@ int main() {
     properties_resolve_once();
     names_decode_their_escapes();
     capturing_groups_counts_without_judging();
+    ranges_keep_their_endpoint_forms();
     counted_quantifiers_keep_their_decimal_bounds();
     return boost::report_errors();
 }

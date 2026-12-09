@@ -207,6 +207,7 @@ public:
     }
 
     /** Adds `f`. */
+    // lint-std: std::bitset::set
     constexpr features& set(feature f) noexcept {
         const auto n = static_cast<std::size_t>(f);
         words_[n / 64] |= std::uint64_t{1} << (n % 64);
@@ -265,13 +266,7 @@ struct feature_report {
         if (e.code_point > 0xFFFF) {
             found.set(feature::literal_astral);
         }
-        switch (e.form) {
-            case escape_form::unicode_brace: found.set(feature::escape_unicode_brace); break;
-            case escape_form::surrogate_pair: found.set(feature::escape_surrogate_pair); break;
-            case escape_form::control:
-            case escape_form::null: found.set(feature::escape_control); break;
-            default: break;
-        }
+        record_escape(e.form);
         if (e.at.in_force.i) {
             found.set(feature::ignore_case);
             if (orbit_leaves_ascii(e.code_point, e.code_point)) {
@@ -363,11 +358,13 @@ struct feature_report {
         }
     }
 
-    /** Astral ranges, and case folding under `i`. */
+    /** Astral ranges, endpoint escapes, and case folding under `i`. */
     constexpr void on_class_range(const event::class_range& e) noexcept {
         if (e.last > 0xFFFF) {
             found.set(feature::class_range_astral);
         }
+        record_escape(e.first_form);
+        record_escape(e.last_form);
         if (e.at.in_force.i && orbit_leaves_ascii(e.first, e.last)) {
             found.set(feature::ignore_case_non_ascii);
         }
@@ -462,6 +459,17 @@ struct feature_report {
     }
 
 private:
+    /** Records the escape form of a literal or range endpoint. */
+    constexpr void record_escape(escape_form form) noexcept {
+        switch (form) {
+            case escape_form::unicode_brace: found.set(feature::escape_unicode_brace); break;
+            case escape_form::surrogate_pair: found.set(feature::escape_surrogate_pair); break;
+            case escape_form::control:
+            case escape_form::null: found.set(feature::escape_control); break;
+            default: break;
+        }
+    }
+
     // Whether a code point in [first, last] has a case orbit that leaves ASCII under ECMA-262's
     // simple case folding: a non-ASCII one, or k, K, s or S (U+212A and U+017F fold to them).
     [[nodiscard]] static constexpr bool orbit_leaves_ascii(char32_t first, char32_t last) noexcept {
