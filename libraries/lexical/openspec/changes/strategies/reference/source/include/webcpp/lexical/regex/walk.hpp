@@ -482,6 +482,8 @@ constexpr walk_result result_of(const lexical::detail::regex_check& check,
 /**
  The capturing groups of a pattern, by one scan that judges nothing: the size of the scratch table
  a walk whose visitor handles backreferences needs.
+
+ The scan skips malformed UTF-8 bytes. Use `walk` to validate the pattern.
 */
 [[nodiscard]] constexpr std::size_t capturing_groups(std::string_view pattern) noexcept {
     std::size_t groups = 0;

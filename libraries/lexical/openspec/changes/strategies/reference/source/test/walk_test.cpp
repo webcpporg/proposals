@@ -465,6 +465,51 @@ void names_decode_their_escapes() {
 void capturing_groups_counts_without_judging() {
     BOOST_TEST_EQ(e::capturing_groups("(a)(?:b)(?<n>c)(?=d)"), 2U);
     BOOST_TEST_EQ(e::capturing_groups("[(]\\("), 0U);
+    BOOST_TEST_EQ(e::capturing_groups("\xFF(a)"), 1U);
+    BOOST_TEST_EQ(e::capturing_groups("\\\xFF(a)"), 1U);
+    BOOST_TEST_EQ(e::capturing_groups("(a)\xE2\x82"), 1U);
+}
+
+/** A visitor that keeps the quantifier of a pattern with one repetition. */
+struct quantifier_keeper {
+    static constexpr e::event_set handles = e::event_kind::quantifier;
+    e::event::quantifier found{};
+
+    constexpr void on_quantifier(const e::event::quantifier& q) noexcept { found = q; }
+};
+
+void counted_quantifiers_keep_their_decimal_bounds() {
+    quantifier_keeper k;
+    const auto exact = e::walk("a{4294967296}", k, {});
+    BOOST_TEST(exact.verdict == e::verdict::valid);
+    BOOST_TEST_EQ(k.found.raw_min, "4294967296");
+    BOOST_TEST_EQ(k.found.raw_max, "4294967296");
+    BOOST_TEST_NE(k.found.max, e::width::unbounded);
+    BOOST_TEST_EQ(k.found.min, k.found.max);
+
+    const auto huge = e::walk("a{18446744073709551616,18446744073709551617}?", k, {});
+    BOOST_TEST(huge.verdict == e::verdict::valid);
+    BOOST_TEST_EQ(k.found.raw_min, "18446744073709551616");
+    BOOST_TEST_EQ(k.found.raw_max, "18446744073709551617");
+    BOOST_TEST_EQ(k.found.min, e::width::unbounded - 1);
+    BOOST_TEST_EQ(k.found.max, e::width::unbounded - 1);
+    BOOST_TEST(!k.found.greedy);
+
+    const auto open = e::walk("a{0002,}", k, {});
+    BOOST_TEST(open.verdict == e::verdict::valid);
+    BOOST_TEST_EQ(k.found.raw_min, "0002");
+    BOOST_TEST(k.found.raw_max.empty());
+    BOOST_TEST_EQ(k.found.min, 2U);
+    BOOST_TEST_EQ(k.found.max, e::width::unbounded);
+
+    const auto shorthand = e::walk("a?", k, {});
+    BOOST_TEST(shorthand.verdict == e::verdict::valid);
+    BOOST_TEST(k.found.raw_min.empty() && k.found.raw_max.empty());
+    BOOST_TEST_EQ(k.found.max, 1U);
+
+    BOOST_TEST(lexical::is_regex("a{0002,2}"));
+    BOOST_TEST(lexical::is_regex("a{4294967295,4294967296}"));
+    BOOST_TEST(!lexical::is_regex("a{18446744073709551617,18446744073709551616}"));
 }
 
 }  // namespace
@@ -478,5 +523,6 @@ int main() {
     properties_resolve_once();
     names_decode_their_escapes();
     capturing_groups_counts_without_judging();
+    counted_quantifiers_keep_their_decimal_bounds();
     return boost::report_errors();
 }

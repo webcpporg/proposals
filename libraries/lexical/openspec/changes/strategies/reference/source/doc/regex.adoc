@@ -112,6 +112,12 @@ invalid pattern, and nothing is allocated: the facts of the backreferences
 (whether the group closed before, whether it lies in a quantified atom, the
 groups of a name) are written into a scratch table the caller gives, one
 `group_facts` per capturing group (`capturing_groups(pattern)`).
+
+A counted quantifier's event gives its original decimal digits in `raw_min`
+and `raw_max`, which borrow from the pattern. Its numeric fields saturate
+finite counts at `width::unbounded - 1`. An absent upper bound has
+`max == width::unbounded`.
+
 `<webcpp/lexical/regex/features.hpp>` is one such visitor, `feature_report`:
 it labels a pattern with the constructs where regex engines were seen to
 differ, 48 features of fixed numbers, which a user of an engine compares with

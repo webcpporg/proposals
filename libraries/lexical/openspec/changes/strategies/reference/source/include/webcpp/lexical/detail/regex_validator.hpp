@@ -199,16 +199,9 @@ enum class regex_token : std::uint8_t {
     other,
 };
 
-/** The token at byte `at` of `s`, moving `at` past it. */
+/** The token at byte `at` of `s`, moving `at` past it. An ill-formed byte reads as other. */
 constexpr regex_token next_token(std::string_view s, std::size_t& at) noexcept {
     const char c = s[at];
-    if (c == '\\') {
-        at += 1;
-        if (at < s.size()) {
-            code_point_at(s, at, &at);
-        }
-        return regex_token::other;
-    }
     if (c == '[') {
         for (++at; at < s.size() && s[at] != ']'; ++at) {
             at += s[at] == '\\' ? 1 : 0;
@@ -216,7 +209,15 @@ constexpr regex_token next_token(std::string_view s, std::size_t& at) noexcept {
         at = std::min(at + 1, s.size());
         return regex_token::other;
     }
-    code_point_at(s, at, &at);
+    if (c == '\\') {
+        ++at;
+        if (at == s.size()) {
+            return regex_token::other;
+        }
+    }
+    if (!code_point_at(s, at, &at)) {
+        ++at;
+    }
     switch (c) {
         case '(': return regex_token::open;
         case ')': return regex_token::close;
@@ -235,45 +236,61 @@ constexpr bool opens_capture(std::string_view s, std::size_t at) noexcept {
     return slice(s, at, 2) != "(?" || opens_named_group(s, at);
 }
 
-/** Decimal digits at byte `at` of `s`, as a number, moving `at` past them; false when there is
-    none. A number past 2^32 - 1 reads as it: ECMA-262 compares numbers of any size. */
-constexpr bool decimal_number(std::string_view s, std::size_t& at, std::size_t& value) noexcept {
-    if (at >= s.size() || s[at] < '0' || s[at] > '9') {
-        return false;
-    }
-    constexpr std::size_t largest = 0xFFFFFFFF;
-    value = 0;
+/** The decimal digits at byte `at` of `s`, moving `at` past them. */
+constexpr std::string_view decimal_digits(std::string_view s, std::size_t& at) noexcept {
+    const std::size_t first = at;
     for (; at < s.size() && s[at] >= '0' && s[at] <= '9'; ++at) {
-        value = std::min(largest, (value * 10) + static_cast<std::size_t>(s[at] - '0'));
     }
-    return true;
+    return slice(s, first, at - first);
 }
 
-/** `{n}`, `{n,}` or `{n,m}` at byte `at` of `s`, moving `at` past it; false when it is none. */
-constexpr bool braces(std::string_view s, std::size_t& at, std::size_t& least, std::size_t& most,
-                      bool& bounded) noexcept {
-    std::size_t i = at;
-    if (i >= s.size() || s[i] != '{') {
-        return false;
+/** Whether one decimal count exceeds another, even beyond the width type's range. */
+constexpr bool decimal_greater(std::string_view a, std::string_view b) noexcept {
+    a.remove_prefix(std::min(a.find_first_not_of('0'), a.size()));
+    b.remove_prefix(std::min(b.find_first_not_of('0'), b.size()));
+    return a.size() == b.size() ? a > b : a.size() > b.size();
+}
+
+/** A decimal count for width arithmetic, saturating before the arithmetic would wrap. */
+constexpr std::size_t decimal_width(std::string_view digits) noexcept {
+    constexpr std::size_t limit = ecma262::width::unbounded;
+    std::size_t value = 0;
+    for (const char c : digits) {
+        const auto digit = static_cast<std::size_t>(c - '0');
+        if (value > (limit - digit) / 10) {
+            return limit;
+        }
+        value = (value * 10) + digit;
     }
-    ++i;
-    if (!decimal_number(s, i, least)) {
-        return false;
+    return value;
+}
+
+/** A counted quantifier's decimal bounds. An empty `max` means the upper bound is absent. */
+struct brace_counts {
+    std::string_view min;
+    std::string_view max;
+};
+
+/** `{n}`, `{n,}` or `{n,m}` at byte `at`, moving `at` past it on success. */
+constexpr std::optional<brace_counts> braces(std::string_view s, std::size_t& at) noexcept {
+    if (at >= s.size() || s[at] != '{') {
+        return std::nullopt;
     }
-    most = least;
-    bounded = true;
+    std::size_t i = at + 1;
+    const std::string_view min = decimal_digits(s, i);
+    if (min.empty()) {
+        return std::nullopt;
+    }
+    std::string_view max = min;
     if (i < s.size() && s[i] == ',') {
         ++i;
-        bounded = i < s.size() && s[i] != '}';
-        if (bounded && !decimal_number(s, i, most)) {
-            return false;
-        }
+        max = decimal_digits(s, i);
     }
     if (i >= s.size() || s[i] != '}') {
-        return false;
+        return std::nullopt;
     }
     at = i + 1;
-    return true;
+    return brace_counts{.min = min, .max = max};
 }
 
 /** Whether a quantifier starts at byte `at` of `s`: `*`, `+`, `?` or braces. */
@@ -285,10 +302,7 @@ constexpr bool quantifier_at(std::string_view s, std::size_t at) noexcept {
     if (c == '*' || c == '+' || c == '?') {
         return true;
     }
-    std::size_t least = 0;
-    std::size_t most = 0;
-    bool bounded = true;
-    return c == '{' && braces(s, at, least, most, bounded);
+    return c == '{' && braces(s, at).has_value();
 }
 
 /** A pass that reports nothing: the validator, `is_regex`'s reader. */
@@ -870,15 +884,21 @@ private:
         std::size_t least = 0;
         std::size_t most = 0;
         bool bounded = true;
+        brace_counts counts{};
         if (c == '{') {
-            if (!braces(p_, i_, least, most, bounded)) {
+            const std::optional<brace_counts> parsed = braces(p_, i_);
+            if (!parsed) {
                 fail("a lone {");
                 return atom_width;
             }
-            if (bounded && most < least) {
+            counts = *parsed;
+            bounded = !counts.max.empty();
+            if (bounded && decimal_greater(counts.min, counts.max)) {
                 fail("a {} quantifier's numbers out of order");
                 return atom_width;
             }
+            least = decimal_width(counts.min);
+            most = decimal_width(counts.max);
         } else if (c == '*' || c == '+' || c == '?') {
             take();
             least = c == '+' ? 1 : 0;
@@ -893,16 +913,19 @@ private:
             return atom_width;
         }
         const std::size_t max = bounded ? most : ecma262::width::unbounded;
+        constexpr std::size_t largest_finite = ecma262::width::unbounded - 1;
         emit(ecma262::event::quantifier{
             .at = place(first, i_, f),
-            .min = least,
-            .max = max,
+            .min = std::min(least, largest_finite),
+            .max = bounded ? std::min(most, largest_finite) : ecma262::width::unbounded,
             .greedy = !lazy,
             .braces = c == '{',
             .atom_first = atom_first,
             .atom_width = atom_width,
             .first_group = groups_before + 1,
             .end_group = next_group_ + 1,
+            .raw_min = counts.min,
+            .raw_max = counts.max,
         });
         return {.min = width_mul(atom_width.min, least), .max = width_mul(atom_width.max, max)};
     }

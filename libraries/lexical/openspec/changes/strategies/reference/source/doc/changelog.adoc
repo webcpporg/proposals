@@ -16,6 +16,8 @@ of every version are on webcpp's index page.
 === Unreleased
 
 // tag::unreleased[]
+* Fixed scratch sizing hanging on patterns with malformed UTF-8.
+* Fixed counted quantifiers losing their exact bounds in walk events.
 // end::unreleased[]
 
 [#lexical-changelog-0-1-0]

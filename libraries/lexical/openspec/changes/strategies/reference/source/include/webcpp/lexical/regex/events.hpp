@@ -301,9 +301,9 @@ struct backreference {
 struct quantifier {
     /** Where. */
     place at;
-    /** The least count. */
+    /** The least count, saturated at `width::unbounded - 1`. */
     std::size_t min = 0;
-    /** The most, or `width::unbounded`. */
+    /** The most, saturated at `width::unbounded - 1`, or `width::unbounded` when absent. */
     std::size_t max = 0;
     /** Whether it is greedy (no `?` after it). */
     bool greedy = true;
@@ -317,6 +317,11 @@ struct quantifier {
     std::size_t first_group = 0;
     /** The number after the last; equal to `first_group` when the atom holds none. */
     std::size_t end_group = 0;
+    /** The lower bound's digits in the pattern, empty for `*`, `+`, or `?`. */
+    std::string_view raw_min;
+    /** The upper bound's digits in the pattern, the same as `raw_min` for `{n}` and empty for
+        `{n,}`, `*`, `+`, and `?`. */
+    std::string_view raw_max;
 };
 
 }  // namespace event
