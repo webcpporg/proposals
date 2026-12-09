@@ -201,6 +201,20 @@ void facts_of_backreferences() {
     BOOST_TEST(!small.seen.has_value());
 }
 
+void lookbehind_backreferences_report_source_order() {
+    std::array<e::group_facts, 1> facts{};
+
+    reference_keeper before_close;
+    BOOST_TEST(e::walk(R"((?<=\1(a))b)", before_close, facts).verdict == e::verdict::valid);
+    BOOST_TEST(before_close.seen.has_value() && before_close.seen->at.in_lookbehind &&
+               before_close.seen->forward && before_close.seen->group == 1);
+
+    reference_keeper after_close;
+    BOOST_TEST(e::walk(R"((?<=(a)\1)b)", after_close, facts).verdict == e::verdict::valid);
+    BOOST_TEST(after_close.seen.has_value() && after_close.seen->at.in_lookbehind &&
+               !after_close.seen->forward && after_close.seen->group == 1);
+}
+
 /** A visitor that sees every event and counts them. */
 struct counter {
     static constexpr e::event_set handles = e::event_set::all();
@@ -543,6 +557,7 @@ void counted_quantifiers_keep_their_decimal_bounds() {
 int main() {
     events_in_source_order();
     facts_of_backreferences();
+    lookbehind_backreferences_report_source_order();
     invalid_patterns_reach_no_visitor();
     the_nesting_and_its_clamp();
     what_a_member_answers();

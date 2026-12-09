@@ -19,6 +19,7 @@ of every version are on webcpp's index page.
 * Fixed scratch sizing hanging on patterns with malformed UTF-8.
 * Fixed counted quantifiers losing their exact bounds in walk events.
 * Fixed feature reports omitting escapes at character class range endpoints.
+* Updated the walk documentation for forward backreferences in lookbehind.
 // end::unreleased[]
 
 [#lexical-changelog-0-1-0]

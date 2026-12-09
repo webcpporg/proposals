@@ -115,7 +115,7 @@ enum class feature : std::uint8_t {
     backreference = 39,
     /** `\\k<name>`. */
     backreference_named = 40,
-    /** A backreference to a group not closed before it: the empty string. */
+    /** A backreference whose target groups all close later in the pattern. */
     backreference_forward = 41,
     /** A backreference to a group inside a quantified atom: its capture reset. */
     backreference_into_quantified = 42,

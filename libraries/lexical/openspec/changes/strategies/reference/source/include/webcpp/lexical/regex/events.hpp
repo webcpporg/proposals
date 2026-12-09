@@ -294,7 +294,12 @@ struct backreference {
     std::size_t groups_of_name = 1;
     /** The name as written, `\\u` escapes included; empty for `\\N`. */
     std::string_view raw_name;
-    /** Whether no group it names has closed before it: ECMA-262 then matches the empty string. */
+    /**
+     Whether no referenced group's closing parenthesis precedes the reference in the pattern.
+
+     Matching order can differ from source order. In `(?<=\\1(a))b`, this is true, and ECMA-262
+     evaluates `(a)` before `\\1` inside the lookbehind.
+    */
     bool forward = false;
     /** Whether a group it names lies inside a quantified atom, whose captures ECMA-262 resets at
         each iteration. */

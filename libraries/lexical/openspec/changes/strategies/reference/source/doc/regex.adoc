@@ -109,9 +109,12 @@ ways, so a misspelt member never compiles. A member answers `void`,
 `walk_control` (to stop) or `boost::system::result<void>` (to stop with an
 error, returned in `walk_result::visitor_error`). The visitor never sees an
 invalid pattern, and nothing is allocated: the facts of the backreferences
-(whether the group closed before, whether it lies in a quantified atom, the
-groups of a name) are written into a scratch table the caller gives, one
-`group_facts` per capturing group (`capturing_groups(pattern)`).
+(whether any target group closes earlier in the pattern, whether a group
+lies in a quantified atom, the groups of a name) are written into a scratch
+table the caller gives, one `group_facts` per capturing group
+(`capturing_groups(pattern)`).
+The backreference event's `forward` flag describes source order. A lookbehind
+can evaluate a group before a reference that appears earlier in the pattern.
 
 A counted quantifier's event gives its original decimal digits in `raw_min`
 and `raw_max`, which borrow from the pattern. Its numeric fields saturate
