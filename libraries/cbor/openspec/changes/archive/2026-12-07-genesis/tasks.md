@@ -81,3 +81,9 @@
 - [x] 14.1 Add and observe failing behavioral tests (plan: Task 14, Steps 1-2).
 - [x] 14.2 Implement and document the contract (plan: Task 14, Step 3).
 - [x] 14.3 Verify and commit the deliverable (plan: Task 14, Steps 4-5).
+
+## 15. Production integration
+
+- [x] 15.1 Publish the accepted reference in webcpporg/cbor and integrate its codecs prerequisite.
+- [x] 15.2 Register CBOR in superproject main and pass the complete library and superproject main CI.
+- [x] 15.3 Verify the published development-site catalogue, CBOR guide and reference.
