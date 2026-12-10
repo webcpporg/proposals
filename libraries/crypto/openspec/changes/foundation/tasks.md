@@ -132,13 +132,14 @@ Part A:
   of its landing on `main` (plan: Task 4.A5)
 - [x] 4.A6 The page, the examples, the table; part A whole (plan: Task 4.A6)
 
-Part B:
+Part B, delivered by the change browser-backend, whose design replaces what differs here (its
+STATUS.md):
 
-- [ ] 4.1 `backends::browser`: the key table, `EM_JS` calls, the handle's lifetime (plan: Increment 4, step 1)
-- [ ] 4.2 `async_engine<backends::browser>` under `async.hpp`'s functions; `async_encrypt`, `async_decrypt`, `async_wrap`, `async_unwrap`, `async_export` and `async_make` from SPKI or PKCS#8 on every backend (plan: Increment 4, step 2; the posting over synchronous backends is part A's)
-- [ ] 4.3 The errors of a rejected promise, cancellation, run-time availability (plan: Increment 4, step 3)
-- [ ] 4.4 The lane `browser`: the oracle in node and Chrome for every algorithm on `main`, the audio worklet's `not_supported`, Chrome's throughput page from release builds (plan: Increment 4, step 4; genesis plan: Task 23)
-- [ ] 4.5 Increment 4 whole (plan: Increment 4, step 5)
+- [x] 4.1 `backends::browser`: the key table, `EM_JS` calls, the handle's lifetime (plan: Increment 4, step 1)
+- [x] 4.2 `async_engine<backends::browser>` under `async.hpp`'s functions; `async_encrypt`, `async_decrypt`, `async_wrap`, `async_unwrap`, `async_export` and `async_make` from SPKI or PKCS#8 on every backend (plan: Increment 4, step 2; the posting over synchronous backends is part A's)
+- [x] 4.3 The errors of a rejected promise, cancellation, run-time availability (plan: Increment 4, step 3)
+- [x] 4.4 The lane `browser`: the oracle in node and Chrome for every algorithm on `main`, the audio worklet's `not_supported`, Chrome's throughput page from release builds (plan: Increment 4, step 4; genesis plan: Task 23)
+- [x] 4.5 Increment 4 whole (plan: Increment 4, step 5)
 
 ## 5. Increment 5: libsodium completed (wave 2, stream 5)
 

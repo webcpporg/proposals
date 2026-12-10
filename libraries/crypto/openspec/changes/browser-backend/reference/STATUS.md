@@ -988,3 +988,36 @@ codecs `b5008ac`, secure `92de982`, config `9fb4210`.
   Ed25519 or X25519 key decoded from a private format needs its default line, as `from_secret`
   does (formats.hpp: a private decode is the key pair's `from_secret`; browser.adoc already said
   so). Task 14 is complete; tasks.md 5.2 ticked.
+
+## Delivery (2026-12-09 and 2026-12-10)
+
+| Repository | Pull requests, in the order merged |
+| --- | --- |
+| webcpporg/webcpp | webcpporg/webcpp#74 (the tools), webcpporg/webcpp#75 (asio's gitlink), webcpporg/webcpp#76 (every gitlink, the guidelines, the lint rule) |
+| webcpporg/asio | webcpporg/asio#8 (the change), webcpporg/asio#9 (the worker-wait tests) |
+| webcpporg/beast, cobalt, hash, trystero, webrtc | webcpporg/beast#4, webcpporg/cobalt#5, webcpporg/hash#21, webcpporg/trystero#12, webcpporg/webrtc#4 (clang-format's markers around Emscripten's JavaScript) |
+| webcpporg/crypto | webcpporg/crypto#33 |
+
+What CI found that the local lanes had not:
+
+- **T127. The last superproject pull request merged before crypto's.** crypto's guide is generated
+  from six of the superproject's `crypto_jamfiles` outcomes, which match only crypto's new
+  messages, so crypto's documentation job could not pass first; the gitlink named crypto's branch
+  commit, an ancestor of its main once merged.
+- **T128. Firefox in CI.** `tools/ci/environment.py` did not know the tool, so the lane `browser`
+  failed at its first cache miss; the fix is in webcpporg/webcpp#76.
+- **T129. Node 26.7.0 refuses an AES-GCM nonce of fewer than 12 bytes**, with an `OperationError`
+  (its OpenSSL is 3.5.7; Chromium, Firefox and Node 26.13.0 with OpenSSL 4.1.0 take 1 to 128). The
+  library is unchanged: `seal` gives `backend_failure` and `open` `authentication_failed`. The
+  tests ask the runtime's own WebCrypto which sizes it refuses, and the guide says so.
+- **T130. GCC 14's false `-Wmismatched-new-delete`** on a Cobalt promise's frame, silenced in the
+  test and the example as hash and document do.
+- **T131. asio's worker-wait tests** assumed that a worker reaches its wait within 20 ms; they now
+  wait until the main thread has seen the wait.
+
+Open after this change:
+
+- `doc/aead.adoc` says that a nonce's size succeeds or fails the same way everywhere, which Node
+  26.7.0 contradicts (T129).
+- asio's lane `browser-threads` had taken 26 of its tests out of the one-threaded lane
+  (webcpporg/asio#10 puts them back).
