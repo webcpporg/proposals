@@ -98,5 +98,5 @@ None.
   `doc/tables/crypto.json` and its generated files, tests, the `browser` and `asyncify` lanes,
   examples, the guide), the superproject (the gitlink, `CODING-GUIDELINES.md`'s crypto state, the
   crypto fixtures); no other library changes.
-- **Status:** proposed; the owner answered every open question on 2026-11-30 (design, owner decisions 6 to 10); the plan is
+- **Status:** delivered on 2026-12-10 (`reference/STATUS.md`); the owner answered every open question on 2026-11-30 (design, owner decisions 6 to 10); the plan is
   in `reference/plan.md`.
