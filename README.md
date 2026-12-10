@@ -39,6 +39,7 @@ tag is placed.
 | Library | Proposal | Title | Kind | Status | Release | Decided | Implementation |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | organization | [genesis](organization/openspec/changes/archive/2026-10-07-genesis) | organization: the superproject, its build, its rules, its CI and its site | organization | implemented | 0.1.0 | 2026-10-07 | [code](https://github.com/webcpporg/webcpp/tree/c53f3f9) |
+| organization | [boost-regex-target](organization/openspec/changes/boost-regex-target) | organization: Boost.Regex in one configuration, /webcpp//boost_regex | organization | draft |  |  |  |
 | organization | [site-increments-4-5](organization/openspec/changes/site-increments-4-5) | organization: the site, increments 4 and 5 (trystero's JavaScript API and the cursors; the state machine, on the server, C++ calls the browser) | organization | accepted |  | 2026-10-10 |  |
 | organization | [wasm-tools](organization/openspec/changes/wasm-tools) | organization: build and install the wasm bindings generator as a host tool | organization | accepted |  | 2026-11-03 | [code](https://github.com/webcpporg/webcpp) |
 | organization | [agent-skills](organization/openspec/changes/archive/2026-10-13-agent-skills) | organization: agent skills in .agents/skills, in the proposals and the superproject | organization | implemented | 0.1.0 | 2026-10-13 | [code](https://github.com/webcpporg/webcpp/tree/5a441c1e90c5b242cf55c351edf6c79c37ef1f8d) |

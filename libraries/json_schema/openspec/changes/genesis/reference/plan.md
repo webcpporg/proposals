@@ -7,17 +7,20 @@ created: 2026-10-09
 
 # webcpp::json_schema Implementation Plan
 
-> **This copy, in the OpenSpec change `json-schema`.** The plan as written
+> **This copy, in the OpenSpec change `genesis` of json_schema.** The plan as written
 > (2026-10-09, with its revisions up to 2026-10-11), every task with its
 > code. What differs from the original:
 >
 > - the "superseded" banner is removed: this proposal revives the library;
-> - **Task E1.4 is rewritten** for Boost.Regex through webcpp::lexical'
->   ECMA-262 translator, since the owner abandoned webcpp::regex and SRELL
->   on 2026-10-12; its first version, done over webcpp::regex, is described
->   at the head of that section and kept in `source/`;
-> - the commit identity is the superproject's current one (its AGENTS.md,
->   chapter 11), and paths of the original machine are written under `~/`.
+> - **Task E1.4 is rewritten** as a pluggable regex policy with a
+>   Boost.Regex backend over webcpp::lexical's parse walk (the owner's
+>   decisions of 2026-10-12 and 2026-11-29 to 2026-12-06, `design.md` D5),
+>   in three parts that `tasks.md` numbers 1.4a to 1.4c; its first version,
+>   done over webcpp::regex, is described at the head of that section and
+>   kept in `source/`;
+> - commits are made under the implementer's own identity
+>   (`CODING-GUIDELINES.md`, chapter 2), and paths of the original machine
+>   are written under `~/`.
 >
 > Paths under `~/` describe the layout of the machine the plan was written
 > on: `~/dev/webcpp` the superproject, `~/dev/webcpp-repos/json_schema` the
@@ -38,7 +41,7 @@ created: 2026-10-09
 > | `tasks.md` | Section here |
 > | --- | --- |
 > | 0.9 | Task 0: The repository, the E1 worktree, the licences |
-> | 1.1 to 1.17 | Task E1.1 to Task E1.17 |
+> | 1.1 to 1.17 (1.4a to 1.4c: Task E1.4, parts a to c) | Task E1.1 to Task E1.17 |
 > | 2.1 to 2.11 | Task E2.1 to Task E2.11 |
 > | 3.1 to 3.4 | Task E3.1 to Task E3.4 |
 > | 4.1 to 4.4 | Task E4.1 to Task E4.4 |
@@ -2369,103 +2372,126 @@ git add $F
 $G commit -m "json_schema: JSON equality, iterative copies into a trivially freed arena, pointers, UTF-8" -- $F
 ```
 
-### Task E1.4: The regex policy over Boost.Regex, through webcpp::lexical's ECMA-262 translator (to redo)
+### Task E1.4: The pluggable regex policy, and its Boost.Regex backend over webcpp::lexical's walk (to redo)
 
-> **Status: to redo.** This task was done once, on 2026-10-10, over
-> webcpp::regex, whose default backend was SRELL: the commit "json_schema:
-> the regex policy over webcpp::regex, in both allocators, with its step
-> budget" of the snapshot, whose files are
+> **Status: to redo, in three parts.** This task was done once, on 2026-10-10, over
+> webcpp::regex, whose default backend was SRELL: the commit "json_schema: the regex policy over
+> webcpp::regex, in both allocators, with its step budget" of the snapshot, whose files are
 > `reference/source/include/webcpp/json_schema/regex/regex_policy.hpp`,
 > `reference/source/include/webcpp/json_schema/regex/webcpp_regex.hpp` and
-> `reference/source/test/regex_test.cpp`, with `build.jam` naming
-> `/webcpp/regex//regex`. On 2026-10-12 the owner abandoned webcpp::regex and
-> SRELL. `pattern` and `patternProperties` now run on Boost.Regex 1.92,
-> header-only, through the ECMA-262 translator that webcpp::lexical carries
-> for its `regex` format (research: `BOOST_REGEX_ECMASCRIPT_FEASIBILITY.md`,
-> its prototype `ecma_regex.hpp`). This section is the redo; the done code
-> stays in the snapshot as history and is replaced by this task.
+> `reference/source/test/regex_test.cpp`, with `build.jam` naming `/webcpp/regex//regex`. On
+> 2026-10-12 the owner abandoned webcpp::regex and SRELL; a first rewrite of this section
+> (2026-10-13) consumed a Boost.Regex translator and a matching interface in lexical. From
+> 2026-11-29 to 2026-12-06 the owner decided the design this section now follows
+> (`../design.md` D5): a pluggable backend, Boost.Regex by default, the backend json_schema's own,
+> built on lexical's engine-neutral parse walk, feature report and class queries (lexical's change
+> `strategies`, D3 and D4). The done code stays in the snapshot as history and is replaced by
+> this task. `tasks.md` splits it: 1.4a (part a), 1.4b (part b), 1.4c (part c).
 
-After Task 0 of `tasks.md` (the snapshot brought up to the superproject's
-current rules). Needs webcpp::lexical with a public matching interface
-(below); formats is turning the prototype into production code, so this task
-starts when formats publishes it, and stops and reports if formats exposes
-only `is_regex` by then. json_schema never includes a header under
-`webcpp/lexical/detail/`, and never copies the translator.
+**Order.** Part a after Task 0 of `tasks.md`; it needs no code of lexical's new interfaces, only
+their declared shape, and its tests use a test policy of their own. Part b after lexical's
+change `strategies`, groups 2 and 3, and the organization's change `boost-regex-target`
+(`/webcpp//boost_regex`, the sanitizer runtimes); no temporary copy of a translator is made
+meanwhile. Part c after part b. json_schema never includes a header under
+`webcpp/lexical/detail/` and never copies lexical's reader.
 
-**What formats must provide** (coordinated with the formats track; the names
-below are this plan's proposal, and the policy adapts to the names formats
-publishes, never to its `detail`):
+**What lexical provides** (lexical's `reference/design.md`, section 6; names as specified there):
 
 ```cpp
-namespace webcpp::lexical {
-/** Why a pattern does not compile for matching. */
-enum class regex_refusal : std::uint8_t {
-    invalid,         // not ECMA-262 Pattern[+UnicodeMode]: a SyntaxError in JavaScript
-    beyond_bounds,   // nested past max_regex_nesting, or past another bound of the translator
-    unsupported,     // valid ECMA-262 that Boost.Regex cannot run as ECMA-262 runs it: an
-                     // unbounded lookbehind that is not leading, lookbehind alternatives of
-                     // different widths inside a group, a backreference into a quantified group
-                     // or inside a lookbehind
-};
-/** A pattern compiled once: the translation, compiled by Boost.Regex over code points. */
-class ecma_regex;
-/** The translator's memory from `resource`; Boost.Regex's own from the global operator new. */
-boost::system::result<ecma_regex> compile_regex(std::string_view pattern,
-                                                std::pmr::memory_resource& resource);
-enum class search_result : std::uint8_t { found, not_found, limit };
-/** Unanchored search over well-formed UTF-8; the step budget counts iterator steps
-    (each *, ++, --, == of the UTF-8 iterator); 0 is the default budget, 10,000,000 steps
-    plus 64 per byte of the text; match_results' memory from `resource`. */
-search_result search(const ecma_regex& re, std::string_view text, std::size_t step_budget,
-                     std::pmr::memory_resource& resource);
+namespace webcpp::lexical::ecma262 {
+struct limits { static constexpr std::size_t nesting_ceiling = 64;
+                std::size_t max_length = max_regex_length; std::size_t max_nesting = max_regex_nesting; };
+enum class verdict : std::uint8_t { valid, invalid, too_long, beyond_bounds };
+struct walk_result { verdict verdict; std::string_view why; std::size_t offset; bool stopped;
+                     boost::system::error_code visitor_error; std::size_t groups; std::size_t nesting_applied; };
+constexpr walk_result walk(std::string_view pattern, limits = {}) noexcept;
+template <visitor V>
+constexpr walk_result walk(std::string_view pattern, V& visitor, std::span<group_facts> scratch, limits = {});
+constexpr std::size_t capturing_groups(std::string_view pattern) noexcept;
+// a visitor: static constexpr event_set handles; on_<event>(event::<event> const&) for each,
+// returning void, walk_control or boost::system::result<void>; 17 events (lexical section 6.3)
+enum class feature : std::uint8_t { core = 0, /* ... */ quantified_nullable = 47 };
+class features;          // 128 bits
+struct feature_report;   // a visitor: features found
+// classes: property, lookup_property, char_class, contains, contains_ignoring_case, ranges,
+// canonicalize, case_orbit (lexical section 6.6)
 }
 ```
 
-  formats also owns Boost.Regex's configuration, as usage requirements of
-  `/webcpp/lexical//lexical` so that every translation unit sees the same
-  values: `BOOST_REGEX_MAX_BLOCKS` raised so the backtracking stack ends
-  only at the step budget, and, with exceptions, Boost's own
-  `error_complexity` and `error_stack` caught inside `search` and answered
-  `limit`.
-
 **Files:**
-- Create: `include/webcpp/json_schema/regex/boost_regex.hpp`.
-- Rewrite: `test/regex_test.cpp`.
-- Delete: `include/webcpp/json_schema/regex/webcpp_regex.hpp`.
-- Modify:
-  - `include/webcpp/json_schema/regex/regex_policy.hpp` (the Doc Comments
-    name Boost.Regex; the concept is unchanged);
-  - `include/webcpp/json_schema/traits.hpp` (`default_traits::regex_policy`
-    is `boost_regex`);
-  - `include/webcpp/json_schema/errors.hpp` (`errc::unsupported_regex = 21`,
-    appended, and its message);
-  - `include/webcpp/json_schema/validator/options.hpp` (the Doc Comment of
-    `regex_step_budget`: iterator steps per search, 0 for the default);
-  - `include/webcpp/json_schema.hpp` (its regex block);
-  - `build.jam` (`<library>/webcpp/regex//regex` becomes
-    `<library>/webcpp/lexical//lexical`, and its comment);
-  - `meta/include-boundaries.json` (every `webcpp/regex` and `srell` entry
-    becomes `boost/regex`; `regex/boost_regex.hpp` is the one header allowed
-    `webcpp/lexical/regex.hpp`, alongside `formats/default_formats.hpp`, which
-    later reaches the rest of formats);
-  - `test/Jamfile` (its regex block), `test/errors_test.cpp` (the new value),
-    `README.md` and `AGENTS.md` (the SRELL caution becomes the Boost.Regex
-    one: what it allocates outside the allocators, and its known gaps).
 
-**Interfaces:**
-- Consumes: E1.1's `resource_of` and `test/counting_resource.hpp`, E1.1's
-  `errc`, formats' interface above.
-- Produces:
+- Create: `include/webcpp/json_schema/regex/boost_regex.hpp` (part b),
+  `include/webcpp/json_schema/regex/ecma262_traits.hpp` (part b, included by `boost_regex.hpp`
+  alone), `include/webcpp/json_schema/regex/wrappers.hpp` (part a: the copy, pool and mutex
+  wrappers), `include/webcpp/json_schema/detail/regex/both.hpp` (part b: the adaptor of two
+  visitors), `include/webcpp/json_schema/detail/regex/judge.hpp` (part a: a pattern's features
+  against a table), `test/regex_policy_test.cpp` (part a), `test/regex_test.cpp` rewritten (part
+  b), `test/regex_conformance/` (part c: the runner, the corpus, the tables), `test/regex_threads_test.cpp`
+  (part c).
+- Delete: `include/webcpp/json_schema/regex/webcpp_regex.hpp`.
+- Modify: `regex/regex_policy.hpp` (the concept's new members), `traits.hpp`
+  (`default_traits::regex_policy` is `boost_regex`), `errors.hpp` (`unsupported_regex = 21`,
+  `dangerous_regex = 22`, appended, with their messages), `validator/options.hpp`
+  (`regex_limits`, `accept_dangerous_regex`, the Doc Comment of `regex_step_budget`), the
+  compiler's pattern step (the walk with the feature report for every pattern, the judgment, the
+  errors with `where` and `what`), `explain` (the dangerous patterns accepted and their reasons,
+  the clamp's note), `include/webcpp/json_schema.hpp`, `build.jam` (`/webcpp//boost_regex` and
+  `/webcpp/lexical//lexical`), `meta/include-boundaries.json` (as `specs/json_schema/spec.md`,
+  "Include boundaries", says), `test/Jamfile` (the regex tests; the own lanes `threads-tsan`,
+  `threads-asan` and `regex-oracle`), `test/errors_test.cpp`, `README.md` and `AGENTS.md` (the
+  SRELL caution becomes the Boost.Regex one: its allocations and their ceilings, its refusals).
+
+**Interfaces** (part a):
 
 ```cpp
 namespace webcpp::json_schema {
 enum class match_result : std::uint8_t { found, not_found, limit };   // unchanged
+enum class regex_threading : std::uint8_t { shared, per_call, per_thread_copy, pool, serialised };
+enum class feature_status : std::uint8_t { verified, wrong, not_measured, refused };
+struct regex_proofs {
+    bool time = false, heap = false, stack = false;   // each limit enforced inside the engine
+    regex_threading threading = regex_threading::serialised;
+    bool threading_proven = false;                    // by the threads test under both sanitizers
+};
+struct feature_table {                                // committed, produced by the conformance test
+    std::array<feature_status, 128> status{};         // by lexical::ecma262::feature's number
+    std::string_view unicode_version;                 // of the backend's property features
+};
+enum class regex_danger : std::uint8_t { none = 0, unverified = 1, unbounded = 2, unsynchronised = 4 };
+struct regex_limits { std::size_t max_length = 65536; std::size_t max_nesting = 32; };
+
 template <class R, class SchemaAlloc, class ValidationAlloc>
-concept regex_policy = /* unchanged: compile(text, schema_allocator, step_budget),
-                          search(re, text, validation_allocator) */;
+concept regex_policy = /* compile(text, schema_allocator, step_budget) -> result<compiled>,
+                          search(re, text, validation_allocator) -> match_result,
+                          static constexpr regex_proofs proofs, static constexpr feature_table features */;
+
+template <class R> struct per_thread_copy;   // wrappers.hpp: a copy by compiling the text again
+template <class R> struct pool;
+template <class R> struct serialised;        // a mutex; reported "serialised"
+}
+```
+
+- The compiler, for every distinct pattern text: `lexical::ecma262::walk` with
+  `compile_options::regex_limits` and lexical's `feature_report` (one walk; with `boost_regex`,
+  the same walk also feeds its emitter through `detail::regex::both`); `invalid` is
+  `invalid_regex`; `too_long` and `beyond_bounds` are `unsupported_regex`, the message naming the
+  limit, and the clamp when `nesting_applied` is below the nesting asked; then the judgment:
+  a feature `refused` is `unsupported_regex`; a feature `wrong` or `not_measured` is `unverified`;
+  `proofs` without the three limits is `unbounded`, without a proven strategy `unsynchronised`;
+  a reason not in `accept_dangerous_regex` is `dangerous_regex`, naming it (and the features for
+  `unverified`); then `R::compile`.
+- `explain` lists each accepted dangerous pattern with its reasons, and once the clamp of a
+  `max_nesting` above 64.
+
+**The Boost backend** (part b):
+
+```cpp
+namespace webcpp::json_schema {
 struct boost_regex {
-    template <class Allocator>
-    class compiled;   // holds lexical::ecma_regex and the step budget; movable, not copyable
+    static constexpr regex_proofs proofs{.time = true, .heap = true, .stack = true,
+                                         .threading = regex_threading::shared, .threading_proven = true};
+    static constexpr feature_table features = /* generated from test/regex_conformance/boost_regex.json */;
+    template <class Allocator> class compiled;   // basic_regex<char32_t, ecma262_traits>; movable
     template <class Allocator>
     static boost::system::result<compiled<Allocator>> compile(std::string_view text,
                                                               const Allocator& allocator,
@@ -2477,238 +2503,85 @@ struct boost_regex {
 }
 ```
 
-  - `compile` gives the translator the schema's allocator through
-    `detail::resource_of<Allocator>`; formats' `invalid` is
-    `errc::invalid_regex`; `beyond_bounds` and `unsupported` are
-    `errc::unsupported_regex` (the compiler reports either at the keyword's
-    location with the pattern as `what`).
-  - `search` keeps match_results' state on the stack up to
-    `detail::regex_inline_bytes`, then in the validation's allocator, and
-    maps formats' `limit` to `match_result::limit`, which the VM reports as
-    `error_kind::pattern_limit`.
-  - **Allocation, stated:** Boost.Regex allocates outside any allocator: 7
-    to 9 global allocations per compiled pattern (its `basic_regex`), and
-    its backtracking stack in 4 KiB blocks from the global `operator new`,
-    up to 16 kept in a process-wide cache (boostorg/regex#258). So the
-    two-allocator guarantee and "`is_valid` allocates nothing on the common
-    path" hold for schemas without `pattern` and `patternProperties`, and the
-    page states the exception, as it states the user's resolver's and
-    hook's. The allocation test counts zero global allocations on the
-    suite's schemas without patterns, and measures, not hides, the others.
+- The emitter is a visitor of lexical's walk (`handles` every event) writing the prototype's
+  output (`strategies/reference/prototype/ecma_regex.hpp`, the writing half of `translate()`),
+  into the schema's allocator: `\x{...}` per code point, classes through `ecma262_traits`'s
+  class names, `^` as `\A`, `$` as `\z` (and the line-terminator forms under `m`), `.` without
+  line terminators (all code points under `s`), a backreference as `(?(N)\N)`, `\b` under `i`
+  spelled out, a lookbehind's top-level alternatives as lookbehinds of their own and its leftmost
+  quantified atom reduced to its minimum. Its refusals, returned as `boost::system::result<void>`
+  errors of json_schema's own (`unsupported_regex` with the reason): an unbounded lookbehind that
+  is not leading, lookbehind alternatives of different widths inside a group, a backreference
+  into a quantified group or inside a lookbehind, duplicate group names.
+- `ecma262_traits`: the prototype's `traits`, its classes and folding from lexical's class
+  queries (`contains`, `contains_ignoring_case`, `canonicalize`, `case_orbit`), `imbue` and
+  `getloc` doing nothing.
+- `search` runs over the UTF-8 text through the prototype's `u8_iterator`, which spends the step
+  budget (0: 10,000,000 plus 64 per byte) and, spent, compares equal to every iterator so the
+  matcher stops; `match_results` in the validation's allocator after `detail::regex_inline_bytes`
+  on the stack; with exceptions, `bad_alloc` and `error_stack` caught and answered `limit`.
+- No Boost.Regex macro is defined here: `/webcpp//boost_regex` carries them. The block cap and
+  the budget are measured together on every target (the value the organization's change
+  records), and the per-compile ceiling (7 to 9 allocations, bounded by lexical's length and
+  nesting) by the allocation test.
 
-- [ ] **Step 1: Write the failing test** `test/regex_test.cpp` (replacing the
-  one over webcpp::regex):
+**The conformance and threads tests** (part c):
+
+- `test/regex_conformance/`: a runner any backend's author builds with their policy; the corpus:
+  every regex-dependent test of the suite (all drafts, never sampled), a fuzz of patterns and
+  texts with V8's answers committed (the own lane `regex-oracle` regenerates them with the
+  superproject's pinned Node, as lexical's `oracle` lane does), and the spike's section 2.6
+  cases; each query tagged by lexical's `feature_report`. It prints the fail % per draft,
+  required and required plus optional, per target, wrong answers and refusals apart, and writes
+  the measured feature table; the test fails when it differs from the committed
+  `boost_regex.json`, when refusals pass 10%, and, for the default backend, on any refusal not in
+  the committed list. The page's report is generated from its output, never typed.
+- `test/regex_threads_test.cpp`: eight threads search shared compiled patterns (with `\w`, `\s`,
+  `\p{L}`, under `i`) while one changes `std::locale::global`; every answer equals a
+  single-threaded run's; declared as the own lanes `threads-tsan` and `threads-asan` (native,
+  Clang 18, `-fsanitize=thread` and `-fsanitize=address`).
+
+- [ ] **Step 1 (part a): the failing tests** `test/regex_policy_test.cpp`: a test policy whose
+  `proofs` and `features` the test sets; `invalid_regex` before any backend for `(?<=xa+)b\2`
+  (the policy's `compile` never called); `unsupported_regex` for a refused feature and for a
+  nesting of 70 with `max_nesting = 100`, the message naming the clamp; `dangerous_regex` for each
+  reason, and the compile once each reason is accepted, the others still refused; `explain`'s
+  lines; the error values pinned in `errors_test`.
+- [ ] **Step 2 (part a): the policy, the options, the judgment, the wrappers**; the lanes and the
+  lint; commit.
+- [ ] **Step 3 (part b): the failing test** `test/regex_test.cpp`, the first rewrite's cases kept:
 
 ```cpp
-// The regex policy over Boost.Regex, through formats' ECMA-262 translator: ECMAScript's
-// semantics in u mode, unanchored, on UTF-8; refusals as values, invalid and unsupported apart;
-// the step budget reaching the search; a runaway search a limit, never an abort; the translator's
-// memory in the schema's allocator and the search's state in the validation's.
-
-#include <webcpp/json_schema/regex/boost_regex.hpp>
-
-#include "counting_resource.hpp"
-#include "recording_resource.hpp"
-
-#include <boost/core/lightweight_test.hpp>
-
-#include <cstddef>
-#include <memory_resource>
-#include <string>
-
-namespace js = webcpp::json_schema;
-using alloc = std::pmr::polymorphic_allocator<std::byte>;
-
-static_assert(js::regex_policy<js::boost_regex, alloc, alloc>);
-static_assert(
-    js::regex_policy<js::boost_regex, alloc, webcpp::test::recording_allocator<std::byte>>);
-
-namespace {
-
-js::match_result search(std::string_view pattern, std::string_view text,
-                        std::size_t budget = 0) {
-    std::pmr::monotonic_buffer_resource schema;
-    auto re = js::boost_regex::compile(pattern, alloc(&schema), budget);
-    if (!BOOST_TEST(re.has_value())) {
-        return js::match_result::limit;
-    }
-    std::pmr::monotonic_buffer_resource validation;
-    return js::boost_regex::search(*re, text, alloc(&validation));
-}
-
-boost::system::error_code refusal(std::string_view pattern) {
-    std::pmr::monotonic_buffer_resource schema;
-    const auto re = js::boost_regex::compile(pattern, alloc(&schema), 0);
-    return re.has_error() ? re.error() : boost::system::error_code();
-}
-
 void ecmascript_semantics() {
     BOOST_TEST(search("^[a-z]+$", "abc") == js::match_result::found);
-    BOOST_TEST(search("^[a-z]+$", "ab1") == js::match_result::not_found);
     BOOST_TEST(search("b", "abc") == js::match_result::found);  // unanchored
     BOOST_TEST(search("^abc$", "abc\n") == js::match_result::not_found);
     BOOST_TEST(search("^.$", "\xF0\x9F\x90\xB2") == js::match_result::found);
     BOOST_TEST(search("^\\p{Letter}+$", "\xC3\x89\x63ole") == js::match_result::found);
     BOOST_TEST(search("(?<=a+)b", "aab") == js::match_result::found);  // leftmost quantifier
     BOOST_TEST(search("(?:ab){1,2}", "ab") == js::match_result::found);  // SRELL 2026.06's miss
-    BOOST_TEST(search("^(?:[0-9]{3}-){1,2}[0-9]{4}$", "123-4567") == js::match_result::found);
 }
-
 void refusals_are_values() {
     BOOST_TEST(refusal("(") == js::errc::invalid_regex);
-    BOOST_TEST(refusal("a{,5}") == js::errc::invalid_regex);
     BOOST_TEST(refusal("(?i)a") == js::errc::invalid_regex);
-    BOOST_TEST(refusal("\\Z") == js::errc::invalid_regex);
     BOOST_TEST(refusal("(?<=\\$\\d*)x") == js::errc::unsupported_regex);  // unbounded, not leading
     BOOST_TEST(refusal("^(?:(a)|b)+\\1$") == js::errc::unsupported_regex);  // into a repeat
-    const std::string nested = std::string(10000, '(') + "a" + std::string(10000, ')');
-    BOOST_TEST(refusal(nested) == js::errc::unsupported_regex);  // past formats' nesting
 }
-
-void the_step_budget_reaches_the_search() {
-    BOOST_TEST(search("(a*)*b", std::string(40, 'a'), 1'000) == js::match_result::limit);
-    BOOST_TEST(search("^[a-z]+$", std::string(1'000'000, 'a')) == js::match_result::found);
-}
-
 void a_runaway_search_is_a_limit() {
     BOOST_TEST(search("(a*)*b", std::string(40, 'a')) == js::match_result::limit);
     BOOST_TEST(search("(x+x+)+y", std::string(30, 'x')) == js::match_result::limit);
-    BOOST_TEST(
-        search("^(\\w+\\s?)*$", "A long sentence of words that ends with something refused!") ==
-        js::match_result::limit);
-    // Boost's backtracking stack, raised by formats' BOOST_REGEX_MAX_BLOCKS: found or a limit,
-    // never an abort.
     BOOST_TEST(search("^(a|bc)*$", std::string(100'000, 'a')) != js::match_result::not_found);
 }
-
-void storage_goes_where_it_is_told() {
-    webcpp::test::counting_resource schema;
-    webcpp::test::counting_resource validation;
-    webcpp::test::counting_resource elsewhere;
-    std::pmr::memory_resource* const previous = std::pmr::set_default_resource(&elsewhere);
-    auto re = js::boost_regex::compile("^[a-z]+$", alloc(&schema), 0);
-    if (!BOOST_TEST(re.has_value())) {
-        std::pmr::set_default_resource(previous);
-        return;
-    }
-    BOOST_TEST(schema.allocations > 0);  // the translator's
-    BOOST_TEST(js::boost_regex::search(*re, "abc", alloc(&validation)) ==
-               js::match_result::found);
-    BOOST_TEST_EQ(validation.live, 0U);
-    std::pmr::set_default_resource(previous);
-    BOOST_TEST_EQ(elsewhere.allocations, 0U);
-}
-
-}  // namespace
-
-int main() {
-    ecmascript_semantics();
-    refusals_are_values();
-    the_step_budget_reaches_the_search();
-    a_runaway_search_is_a_limit();
-    storage_goes_where_it_is_told();
-    return boost::report_errors();
-}
 ```
 
-  The test's regex block in `test/Jamfile` stays:
-
-```
-webcpp.headers-alone json_schema : ../include : json_schema/regex/*.hpp ;
-webcpp.run regex : regex_test.cpp ;
-```
-
-  and `meta/include-boundaries.json` keeps one object per regex header:
-  - `regex/regex_policy.hpp` must not include `boost/regex`,
-    `webcpp/lexical`, `boost/locale`, `boost/url`;
-  - `regex/boost_regex.hpp` must not include `boost/locale`, `boost/url`,
-    and includes formats only as `webcpp/lexical/regex.hpp`, with the `why`
-    "Boost.Regex is reached only through formats' translator, through this
-    policy".
-- [ ] **Step 2: Run it and watch it fail.** `$B2 libs/json_schema/test//regex`.
-  Expected: FAIL, `'webcpp/json_schema/regex/boost_regex.hpp' file not found`.
-- [ ] **Step 3: Implement.**
-
-```cpp
-struct boost_regex {
-    template <class Allocator>
-    class compiled {
-    public:
-        compiled(lexical::ecma_regex re, std::size_t step_budget) noexcept
-            : re_(std::move(re)), step_budget_(step_budget) {}
-        const lexical::ecma_regex& regex() const noexcept { return re_; }
-        std::size_t step_budget() const noexcept { return step_budget_; }
-
-    private:
-        lexical::ecma_regex re_;
-        std::size_t step_budget_;
-    };
-
-    template <class Allocator>
-    static boost::system::result<compiled<Allocator>> compile(std::string_view text,
-                                                              const Allocator& allocator,
-                                                              std::size_t step_budget) {
-        detail::resource_of<Allocator> resource(allocator);
-        auto re = lexical::compile_regex(text, resource.get());
-        if (!re) {
-            return make_error_code(re.error() == lexical::regex_refusal::invalid
-                                       ? errc::invalid_regex
-                                       : errc::unsupported_regex);
-        }
-        return compiled<Allocator>(std::move(*re), step_budget);
-    }
-
-    template <class Allocator, class ValidationAlloc>
-    static match_result search(const compiled<Allocator>& re, std::string_view text,
-                               const ValidationAlloc& allocator) {
-        detail::resource_of<ValidationAlloc> upstream(allocator);
-        // Uninitialized on purpose: the monotonic resource writes before it reads.
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
-        std::array<std::byte, detail::regex_inline_bytes> buffer;
-        std::pmr::monotonic_buffer_resource local(buffer.data(), buffer.size(), &upstream.get());
-        switch (lexical::search(re.regex(), text, re.step_budget(), local)) {
-            case lexical::search_result::found: return match_result::found;
-            case lexical::search_result::not_found: return match_result::not_found;
-            case lexical::search_result::limit: return match_result::limit;
-        }
-        return match_result::limit;
-    }
-};
-```
-
-  - The translator's memory lives in the schema's resource for as long as
-    the compiled pattern does: if formats' `ecma_regex` keeps the resource
-    it was given, the `compiled` here holds that resource the way the done
-    `webcpp_regex` did (an `allocate_shared` resource that never moves),
-    which the snapshot's `regex_test` pinned.
-  - No Boost.Regex macro is defined here: formats' target carries them.
-  - The page's "Regular expressions" section states the engine, the unit of
-    `regex_step_budget`, the allocation exception, the refusals as
-    `unsupported_regex` and the residual match-time abort on wasm32 (Boost's
-    fixed state cap for a non-random-access iterator, reachable by a long
-    legitimate search; feasibility section 5.3).
-- [ ] **Step 4: Run it and watch it pass** on the five lanes:
-
-```bash
-lanes libs/json_schema/test
-lint_clean
-```
-
-  Expected: `lanes: green`, `lint: clean`. Every other test still passes:
-  the compiler (E1.10) reaches the policy only through `regex_policy`.
-- [ ] **Step 5: Commit.**
-
-```bash
-cd libs/json_schema
-F="build.jam README.md AGENTS.md include/webcpp/json_schema.hpp \
-include/webcpp/json_schema/errors.hpp include/webcpp/json_schema/traits.hpp \
-include/webcpp/json_schema/validator/options.hpp \
-include/webcpp/json_schema/regex/regex_policy.hpp include/webcpp/json_schema/regex/boost_regex.hpp \
-include/webcpp/json_schema/regex/webcpp_regex.hpp \
-meta/include-boundaries.json test/Jamfile test/errors_test.cpp test/regex_test.cpp"
-git add $F
-$G commit -m "json_schema: patterns on Boost.Regex through formats' ECMA-262 translator" -- $F
-```
+  plus: the emitter's output for the prototype's cases, the traits against lexical's classes, the
+  storage test (the emitter's output and the scratch in the schema's allocator, the search's
+  state in the validation's), and the budget measured against the block cap on every target.
+- [ ] **Step 4 (part b): the backend**; the five lanes and the lint; commit.
+- [ ] **Step 5 (part c): the conformance runner, the corpus, the committed table and refusals,
+  the threads test and its own lanes**; the page's regex section (the engine, the unit of
+  `regex_step_budget`, `regex_limits` and the clamp, the three reasons and their acceptance, both
+  ceilings, the report); commit.
 
 ### Task E1.5: Errors, annotations, events, the record and the two sinks
 
