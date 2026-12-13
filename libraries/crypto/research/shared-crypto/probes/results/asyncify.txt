@@ -1,0 +1,10 @@
+0 0 ZERO
+0 1 ZERO
+0 2 ZERO
+1 0 A
+1 1 A
+1 2 A
+2 0 A
+2 1 A
+2 2 A
+DONE
