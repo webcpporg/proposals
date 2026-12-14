@@ -1,0 +1,175 @@
+{
+  "scope": "C++20 syntax-only type-contract prototype; no linking or runtime validation",
+  "compiler": "g++ (Debian 14.2.0-19) 14.2.0",
+  "diagnostic_locale": "C",
+  "flags": [
+    "-std=c++20",
+    "-fsyntax-only",
+    "-Wall",
+    "-Wextra",
+    "-pedantic-errors",
+    "-fconcepts-diagnostics-depth=3",
+    "-fdiagnostics-color=never",
+    "-I",
+    "."
+  ],
+  "positive_cases": 1,
+  "negative_cases": 12,
+  "all_passed": true,
+  "results": [
+    {
+      "file": "compile_positive.cpp",
+      "expected": "accept",
+      "exit_code": 0,
+      "required_diagnostic_tokens": [],
+      "missing_diagnostic_tokens": [],
+      "diagnostic_file": "diagnostics/compile_positive.txt",
+      "passed": true
+    },
+    {
+      "file": "negative/01_txid_as_block_hash.cpp",
+      "expected": "reject",
+      "exit_code": 1,
+      "required_diagnostic_tokens": [
+        "constraints not satisfied",
+        "block_hash_type"
+      ],
+      "missing_diagnostic_tokens": [],
+      "diagnostic_file": "diagnostics/01_txid_as_block_hash.txt",
+      "passed": true
+    },
+    {
+      "file": "negative/02_backend_mismatch.cpp",
+      "expected": "reject",
+      "exit_code": 1,
+      "required_diagnostic_tokens": [
+        "constraints not satisfied",
+        "same_backend_family"
+      ],
+      "missing_diagnostic_tokens": [],
+      "diagnostic_file": "diagnostics/02_backend_mismatch.txt",
+      "passed": true
+    },
+    {
+      "file": "negative/03_parsed_as_checked.cpp",
+      "expected": "reject",
+      "exit_code": 1,
+      "required_diagnostic_tokens": [
+        "constraints not satisfied",
+        "structure_checked_transaction_type"
+      ],
+      "missing_diagnostic_tokens": [],
+      "diagnostic_file": "diagnostics/03_parsed_as_checked.txt",
+      "passed": true
+    },
+    {
+      "file": "negative/04_private_evidence_constructor.cpp",
+      "expected": "reject",
+      "exit_code": 1,
+      "required_diagnostic_tokens": [
+        "is private within this context",
+        "structure_checked_transaction"
+      ],
+      "missing_diagnostic_tokens": [],
+      "diagnostic_file": "diagnostics/04_private_evidence_constructor.txt",
+      "passed": true
+    },
+    {
+      "file": "negative/05_network_mismatch.cpp",
+      "expected": "reject",
+      "exit_code": 1,
+      "required_diagnostic_tokens": [
+        "constraints not satisfied",
+        "same_network"
+      ],
+      "missing_diagnostic_tokens": [],
+      "diagnostic_file": "diagnostics/05_network_mismatch.txt",
+      "passed": true
+    },
+    {
+      "file": "negative/06_money_out_of_range.cpp",
+      "expected": "reject",
+      "exit_code": 1,
+      "required_diagnostic_tokens": [
+        "static assertion failed",
+        "[bitcoin.money.lower_bound]",
+        "[bitcoin.money.upper_bound]"
+      ],
+      "missing_diagnostic_tokens": [],
+      "diagnostic_file": "diagnostics/06_money_out_of_range.txt",
+      "passed": true
+    },
+    {
+      "file": "negative/07_wrong_header_extent.cpp",
+      "expected": "reject",
+      "exit_code": 1,
+      "required_diagnostic_tokens": [
+        "constraints not satisfied",
+        "header_extent_80"
+      ],
+      "missing_diagnostic_tokens": [],
+      "diagnostic_file": "diagnostics/07_wrong_header_extent.txt",
+      "passed": true
+    },
+    {
+      "file": "negative/08_denied_script_capability.cpp",
+      "expected": "reject",
+      "exit_code": 1,
+      "required_diagnostic_tokens": [
+        "constraints not satisfied",
+        "script_verification_backend"
+      ],
+      "missing_diagnostic_tokens": [],
+      "diagnostic_file": "diagnostics/08_denied_script_capability.txt",
+      "passed": true
+    },
+    {
+      "file": "negative/09_script_sig_as_script_pubkey.cpp",
+      "expected": "reject",
+      "exit_code": 1,
+      "required_diagnostic_tokens": [
+        "constraints not satisfied",
+        "script_pubkey_type"
+      ],
+      "missing_diagnostic_tokens": [],
+      "diagnostic_file": "diagnostics/09_script_sig_as_script_pubkey.txt",
+      "passed": true
+    },
+    {
+      "file": "negative/10_integer_as_money.cpp",
+      "expected": "reject",
+      "exit_code": 1,
+      "required_diagnostic_tokens": [
+        "constraints not satisfied",
+        "money_type"
+      ],
+      "missing_diagnostic_tokens": [],
+      "diagnostic_file": "diagnostics/10_integer_as_money.txt",
+      "passed": true
+    },
+    {
+      "file": "negative/11_unknown_backend.cpp",
+      "expected": "reject",
+      "exit_code": 1,
+      "required_diagnostic_tokens": [
+        "static assertion failed",
+        "[bitcoin.backend.recognized]"
+      ],
+      "missing_diagnostic_tokens": [],
+      "diagnostic_file": "diagnostics/11_unknown_backend.txt",
+      "passed": true
+    },
+    {
+      "file": "negative/12_forged_structural_evidence.cpp",
+      "expected": "reject",
+      "exit_code": 1,
+      "required_diagnostic_tokens": [
+        "constraints not satisfied",
+        "structure_checked_transaction_type"
+      ],
+      "missing_diagnostic_tokens": [],
+      "diagnostic_file": "diagnostics/12_forged_structural_evidence.txt",
+      "passed": true
+    }
+  ]
+}

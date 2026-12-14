@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-13
+webcpp:
+  library: bitcoin
+  title: "bitcoin: typed Bitcoin primitives and validation over libbitcoinkernel"
+  kind: wrapper
+  port_of: null
+  status: draft
+  release: null
+  implementation: null
+  decided: null

@@ -1,0 +1,23 @@
+./negative/08_denied_script_capability.cpp: In function 'void rejected(const webcpp::bitcoin::reference::script_pubkey<webcpp::bitcoin::reference::backends::decoder>&, const webcpp::bitcoin::reference::structure_checked_transaction<webcpp::bitcoin::reference::backends::decoder>&)':
+./negative/08_denied_script_capability.cpp:9:49: error: no matching function for call to 'accept_script_verification_contract(const webcpp::bitcoin::reference::script_pubkey<webcpp::bitcoin::reference::backends::decoder>&, const webcpp::bitcoin::reference::structure_checked_transaction<webcpp::bitcoin::reference::backends::decoder>&)'
+    9 |     bitcoin::accept_script_verification_contract(script, checked);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+In file included from ./negative/08_denied_script_capability.cpp:2:
+./type_contracts.hpp:316:6: note: candidate: 'template<class script, class checked_transaction>  requires (script_pubkey_type<script>) && (structure_checked_transaction_type<checked_transaction>) && ((same_backend_family<script, checked_transaction>) && (script_verification_backend<typename std::remove_cvref<_Tp>::type::backend_type>)) void webcpp::bitcoin::reference::accept_script_verification_contract(const script&, const checked_transaction&)'
+  316 | void accept_script_verification_contract(
+      |      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+./type_contracts.hpp:316:6: note:   template argument deduction/substitution failed:
+./type_contracts.hpp:316:6: note: constraints not satisfied
+In file included from /usr/include/c++/14/compare:40,
+                 from /usr/include/c++/14/array:38,
+                 from ./type_contracts.hpp:8:
+/usr/include/c++/14/concepts: In substitution of 'template<class script, class checked_transaction>  requires (script_pubkey_type<script>) && (structure_checked_transaction_type<checked_transaction>) && ((same_backend_family<script, checked_transaction>) && (script_verification_backend<typename std::remove_cvref<_Tp>::type::backend_type>)) void webcpp::bitcoin::reference::accept_script_verification_contract(const script&, const checked_transaction&) [with script = webcpp::bitcoin::reference::script_pubkey<webcpp::bitcoin::reference::backends::decoder>; checked_transaction = webcpp::bitcoin::reference::structure_checked_transaction<webcpp::bitcoin::reference::backends::decoder>]':
+./negative/08_denied_script_capability.cpp:9:49:   required from here
+    9 |     bitcoin::accept_script_verification_contract(script, checked);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+/usr/include/c++/14/concepts:57:15:   required for the satisfaction of '__same_as<_Tp, _Up>' [with _Tp = webcpp::bitcoin::reference::backends::decoder; _Up = webcpp::bitcoin::reference::backends::verifier]
+/usr/include/c++/14/concepts:62:13:   required for the satisfaction of 'same_as<backend, webcpp::bitcoin::reference::backends::verifier>' [with backend = webcpp::bitcoin::reference::backends::decoder]
+./type_contracts.hpp:118:9:   required for the satisfaction of 'script_verification_backend<typename std::remove_cvref<_Tp>::type::backend_type>' [with script = webcpp::bitcoin::reference::script_pubkey<webcpp::bitcoin::reference::backends::decoder>]
+/usr/include/c++/14/concepts:57:32: note: the expression 'is_same_v<_Tp, _Up> [with _Tp = webcpp::bitcoin::reference::backends::decoder; _Up = webcpp::bitcoin::reference::backends::verifier]' evaluated to 'false'
+   57 |       concept __same_as = std::is_same_v<_Tp, _Up>;
+      |                           ~~~~~^~~~~~~~~~~~~~~~~~~

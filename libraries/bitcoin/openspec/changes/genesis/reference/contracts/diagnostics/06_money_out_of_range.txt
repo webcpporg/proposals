@@ -1,0 +1,17 @@
+In file included from ./negative/06_money_out_of_range.cpp:2:
+./type_contracts.hpp: In instantiation of 'consteval webcpp::bitcoin::reference::money webcpp::bitcoin::reference::money_constant() [with long int value = -1]':
+./negative/06_money_out_of_range.cpp:5:60:   required from here
+    5 | constexpr auto negative_money = bitcoin::money_constant<-1>();
+      |                                 ~~~~~~~~~~~~~~~~~~~~~~~~~~~^~
+./type_contracts.hpp:90:25: error: static assertion failed: [bitcoin.money.lower_bound] a money constant cannot be negative
+   90 |     static_assert(value >= 0,
+      |                   ~~~~~~^~~~
+./type_contracts.hpp:90:25: note: the comparison reduces to '(-1 >= 0)'
+./type_contracts.hpp: In instantiation of 'consteval webcpp::bitcoin::reference::money webcpp::bitcoin::reference::money_constant() [with long int value = 2100000000000001]':
+./negative/06_money_out_of_range.cpp:6:81:   required from here
+    6 | constexpr auto excessive_money = bitcoin::money_constant<bitcoin::max_money + 1>();
+      |                                  ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~
+./type_contracts.hpp:92:25: error: static assertion failed: [bitcoin.money.upper_bound] a money constant exceeds max_money
+   92 |     static_assert(value <= max_money,
+      |                   ~~~~~~^~~~~~~~~~~~
+./type_contracts.hpp:92:25: note: the comparison reduces to '(2100000000000001 <= 2100000000000000)'

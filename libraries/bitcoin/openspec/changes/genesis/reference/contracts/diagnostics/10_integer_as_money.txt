@@ -1,0 +1,23 @@
+./negative/10_integer_as_money.cpp: In function 'void rejected()':
+./negative/10_integer_as_money.cpp:7:35: error: no matching function for call to 'accept_money_contract(int)'
+    7 |     bitcoin::accept_money_contract(42);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~
+In file included from ./negative/10_integer_as_money.cpp:2:
+./type_contracts.hpp:297:6: note: candidate: 'template<class value>  requires  money_type<value> void webcpp::bitcoin::reference::accept_money_contract(const value&)'
+  297 | void accept_money_contract(const value&);
+      |      ^~~~~~~~~~~~~~~~~~~~~
+./type_contracts.hpp:297:6: note:   template argument deduction/substitution failed:
+./type_contracts.hpp:297:6: note: constraints not satisfied
+In file included from /usr/include/c++/14/compare:40,
+                 from /usr/include/c++/14/array:38,
+                 from ./type_contracts.hpp:8:
+/usr/include/c++/14/concepts: In substitution of 'template<class value>  requires  money_type<value> void webcpp::bitcoin::reference::accept_money_contract(const value&) [with value = int]':
+./negative/10_integer_as_money.cpp:7:35:   required from here
+    7 |     bitcoin::accept_money_contract(42);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~
+/usr/include/c++/14/concepts:57:15:   required for the satisfaction of '__same_as<_Tp, _Up>' [with _Tp = int; _Up = webcpp::bitcoin::reference::money]
+/usr/include/c++/14/concepts:62:13:   required for the satisfaction of 'same_as<typename std::remove_cvref<_Tp>::type, webcpp::bitcoin::reference::money>' [with value = int]
+./type_contracts.hpp:98:9:   required for the satisfaction of 'money_type<value>' [with value = int]
+/usr/include/c++/14/concepts:57:32: note: the expression 'is_same_v<_Tp, _Up> [with _Tp = int; _Up = webcpp::bitcoin::reference::money]' evaluated to 'false'
+   57 |       concept __same_as = std::is_same_v<_Tp, _Up>;
+      |                           ~~~~~^~~~~~~~~~~~~~~~~~~

@@ -1,0 +1,18 @@
+./negative/09_script_sig_as_script_pubkey.cpp: In function 'void rejected(const webcpp::bitcoin::reference::script_sig<webcpp::bitcoin::reference::backends::verifier>&, const webcpp::bitcoin::reference::structure_checked_transaction<webcpp::bitcoin::reference::backends::verifier>&)':
+./negative/09_script_sig_as_script_pubkey.cpp:9:49: error: no matching function for call to 'accept_script_verification_contract(const webcpp::bitcoin::reference::script_sig<webcpp::bitcoin::reference::backends::verifier>&, const webcpp::bitcoin::reference::structure_checked_transaction<webcpp::bitcoin::reference::backends::verifier>&)'
+    9 |     bitcoin::accept_script_verification_contract(script, checked);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+In file included from ./negative/09_script_sig_as_script_pubkey.cpp:2:
+./type_contracts.hpp:316:6: note: candidate: 'template<class script, class checked_transaction>  requires (script_pubkey_type<script>) && (structure_checked_transaction_type<checked_transaction>) && ((same_backend_family<script, checked_transaction>) && (script_verification_backend<typename std::remove_cvref<_Tp>::type::backend_type>)) void webcpp::bitcoin::reference::accept_script_verification_contract(const script&, const checked_transaction&)'
+  316 | void accept_script_verification_contract(
+      |      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+./type_contracts.hpp:316:6: note:   template argument deduction/substitution failed:
+./type_contracts.hpp:316:6: note: constraints not satisfied
+./type_contracts.hpp: In substitution of 'template<class script, class checked_transaction>  requires (script_pubkey_type<script>) && (structure_checked_transaction_type<checked_transaction>) && ((same_backend_family<script, checked_transaction>) && (script_verification_backend<typename std::remove_cvref<_Tp>::type::backend_type>)) void webcpp::bitcoin::reference::accept_script_verification_contract(const script&, const checked_transaction&) [with script = webcpp::bitcoin::reference::script_sig<webcpp::bitcoin::reference::backends::verifier>; checked_transaction = webcpp::bitcoin::reference::structure_checked_transaction<webcpp::bitcoin::reference::backends::verifier>]':
+./negative/09_script_sig_as_script_pubkey.cpp:9:49:   required from here
+    9 |     bitcoin::accept_script_verification_contract(script, checked);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~
+./type_contracts.hpp:249:9:   required for the satisfaction of 'script_pubkey_type<script>' [with script = webcpp::bitcoin::reference::script_sig<webcpp::bitcoin::reference::backends::verifier>]
+./type_contracts.hpp:250:59: note: the expression 'webcpp::bitcoin::reference::detail::is_script_pubkey<typename std::remove_cvref<_Tp>::type>::value [with value = webcpp::bitcoin::reference::script_sig<webcpp::bitcoin::reference::backends::verifier>]' evaluated to 'false'
+  250 |     detail::is_script_pubkey<detail::unqualified<value>>::value;
+      |                                                           ^~~~~

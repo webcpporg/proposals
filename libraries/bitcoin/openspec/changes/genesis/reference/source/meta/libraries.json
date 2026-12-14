@@ -1,0 +1,16 @@
+{
+    "key": "bitcoin",
+    "name": "bitcoin",
+    "authors": [
+        "R"
+    ],
+    "description": "Typed Bitcoin primitives, script checks and chainstate over libbitcoinkernel.",
+    "category": [
+        "Cryptography"
+    ],
+    "maintainers": [
+        "R <github.overboard312@passmail.net>"
+    ],
+    "cxxstd": "20",
+    "port-of": null
+}
