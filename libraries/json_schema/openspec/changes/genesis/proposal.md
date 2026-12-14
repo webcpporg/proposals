@@ -73,7 +73,7 @@ None.
   Its contract is frozen at the tag `contract-1`. Some points of group 0 remain open. E2 on is
   not started.
 - **The implementation repository is not published.** `reference/source/` is the library's tree
-  at the tag `contract-1` (2026-12-14), as files, without the generated fuzz data;
+  one commit after the tag `contract-1` (2026-12-14), as files, without the generated fuzz data;
   `reference/STATUS.md` says how to recreate the repository from it, build it and resume, and
   where the code and the specification differ. `reference/plan.md` is the implementation plan
   with each task's code, `reference/spec.md` and `reference/design-source.md` the full

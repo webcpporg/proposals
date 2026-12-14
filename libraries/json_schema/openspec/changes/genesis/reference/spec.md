@@ -1392,9 +1392,10 @@ Reaching one node twice without a cycle is fine
 ### 7.6 The depth limit
 
 `validate_options::max_depth` bounds instance nesting: descending past it is
-an error of kind `depth_limit` at that instance location, and that branch
-fails. If this failure reaches `not`, the negation fails and retains the original
-`depth_limit` location. `default_max_depth` is measured, not chosen: the largest power of two
+an error of kind `depth_limit` at that instance location, and the instance is
+invalid, wherever in the schema it is; so is one whose pattern's search
+reaches its step budget (`../specs/json_schema/spec.md`, "A limit reached
+rejects the instance"). `default_max_depth` is measured, not chosen: the largest power of two
 at which validating the 2020-12 meta-schema against an instance nested to that
 depth uses at most 1 MiB of validation memory on wasip2 at `-O0`. The
 expectation is about 1024. `default_max_schema_depth` is measured the same way

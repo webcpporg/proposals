@@ -605,7 +605,7 @@ The compiler SHALL find each `unevaluatedProperties` or `unevaluatedItems` node'
 - **THEN** the first is valid and the second invalid, naming `b`
 
 ### Requirement: The instance depth limit
-`validate_options::max_depth` SHALL bound instance nesting: descending past it MUST be an error of kind `depth_limit` at that instance location, failing that branch. A `not` whose operand failed through `depth_limit` MUST propagate the failure with its original instance location. `default_max_depth` is measured: the largest power of two at which validating the 2020-12 meta-schema against an instance nested that deep uses at most 1 MiB of validation memory on wasip2 at `-O0`.
+`validate_options::max_depth` SHALL bound instance nesting: descending past it MUST be an error of kind `depth_limit` at that instance location, and "A limit reached rejects the instance" applies. `default_max_depth` is measured: the largest power of two at which validating the 2020-12 meta-schema against an instance nested that deep uses at most 1 MiB of validation memory on wasip2 at `-O0`.
 
 #### Scenario: A limit given by the caller
 - **WHEN** `max_depth` is 8 and an instance nests arrays 9 deep against `{"items": {"$ref": "#"}}`
@@ -619,8 +619,31 @@ The compiler SHALL find each `unevaluatedProperties` or `unevaluatedItems` node'
 - **WHEN** the same schema validates `["a"]` with `max_depth = 1`
 - **THEN** the item fails the integer check and the instance satisfies `not`
 
+### Requirement: A limit reached rejects the instance
+A validation that reaches a limit, the instance depth (`depth_limit`) or the step budget of a pattern's search (`pattern_limit`), SHALL find the instance invalid, wherever in the schema it reaches it: under `not`, in an alternative of `anyOf` or `oneOf`, in an `if`, or in an item `contains` counts. The limits reached are those `is_valid` meets in its evaluation order, which short-circuits; it MUST end at the first, and `validate` MUST give the same verdict, so an alternative after the one that decides `anyOf` rejects nothing. An instance accepted MUST be one that is valid without limits; a valid one MAY be rejected. An outcome so rejected MUST hold an error of the limit's kind, with the locations where it was reached, also when its branch's other records are discarded. The caller MAY raise `validate_options::max_depth` or `compile_options::regex_step_budget` and validate again; the page MUST say so, with the risk: a higher limit lets a hostile instance take as much more memory or time.
+
+#### Scenario: A limit in an alternative of oneOf
+- **WHEN** `{"oneOf":[{"type":"array"},{"items":{"type":"integer"}}]}` validates `[1]` with `max_depth = 0`
+- **THEN** it is invalid with a `depth_limit` error at `/0`, not valid through its first alternative
+
+#### Scenario: A limit in a condition
+- **WHEN** `{"if":{"items":{"type":"integer"}},"then":{"maxItems":0}}` validates `[1]` with `max_depth = 0`
+- **THEN** it is invalid with a `depth_limit` error at `/0`
+
+#### Scenario: A step budget inside negation
+- **WHEN** `{"not":{"pattern":"a$"}}` validates a text of 40 `a` with `regex_step_budget = 20`
+- **THEN** it is invalid with a `pattern_limit` error
+
+#### Scenario: A valid instance is rejected
+- **WHEN** `{"anyOf":[{"items":{"type":"integer"}},{"type":"array"}]}` validates `[1]` with `max_depth = 0`
+- **THEN** it is invalid with a `depth_limit` error, and valid with `max_depth = 1`
+
+#### Scenario: Decided before the limit
+- **WHEN** `{"anyOf":[{"type":"array"},{"items":{"type":"integer"}}]}` validates `[1]` with `max_depth = 0`
+- **THEN** `is_valid` and `validate` both accept it
+
 ### Requirement: Optimizations change no verdict
-The compiler's optimizations (fused type checks, a large `enum` as a hash table consistent with JSON equality, `required` fused with `properties`, cheap checks first, folded boolean subschemas, inlined small non-recursive `$ref` targets, a static `unevaluated*` filter) SHALL apply to the flag plan `is_valid` runs; `validate` MUST run a record plan they leave unchanged in what it records. The suite is the oracle.
+The compiler's optimizations (fused type checks, a large `enum` as a hash table consistent with JSON equality, `required` fused with `properties`, cheap checks first, folded boolean subschemas, inlined small non-recursive `$ref` targets, a static `unevaluated*` filter) SHALL apply to the flag plan `is_valid` runs; `validate` MUST run a record plan they leave unchanged in what it records. They MAY change which limits `is_valid` reaches, hence whether a valid instance is rejected at one, never accept an invalid one. The suite is the oracle.
 
 #### Scenario: The suite before and after
 - **WHEN** the suite runs with optimizations on

@@ -256,6 +256,19 @@ suite is the oracle from the first slice. Two modes share the engine through a t
   keep in agreement); ajv's code generation (needs a runtime compiler, which C++ and WebAssembly
   do not have); build-time compilation (out of scope; the plan is what it would consume).
 
+**A limit reached rejects the instance** (owner, 2026-12-14). Past the instance depth or a
+pattern's step budget the machine does not know the answer. Counting the branch as failed let an
+invalid instance pass where a failure helps: `not`, `oneOf`, `if`, `maxContains`.
+
+- **The rule:** `is_valid` ends at the first limit it reaches, the instance invalid. `validate`,
+  which evaluates every branch, takes `is_valid`'s verdict when it met a limit, and its outcome
+  holds the limit's error.
+- **What it costs:** a valid instance may be rejected, and which ones may depend on the order of
+  evaluation. An accepted one is always valid. The caller who needs the others and knows the risk
+  raises the limit.
+- **Alternative:** a third verdict, undecided, through every applicator. It rejects less, and
+  needs a rule for each keyword, present and future; not worth it for instances at a limit.
+
 ### D10. `format` follows each dialect, with an option to assert
 
 `format` is an annotation in drafts 4 to 2020-12 by default (and an assertion in v1); an option
