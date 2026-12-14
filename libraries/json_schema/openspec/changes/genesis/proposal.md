@@ -65,15 +65,15 @@ None.
   (System, Decimal, StaticString, Container, Compat, Core); Boost.Locale only for the optional
   locale header. Test data: the JSON-Schema-Test-Suite submodule at `5b0ee16` (MIT).
 - **Implementation:** a local repository, unpublished (below); `reference/source/` is its tree.
-- **Status:** draft: the specification is being completed, and 24 of its 70 tasks are built.
+- **Status:** draft: the specification is being completed, and 25 of its 70 tasks are built.
 - **Where the implementation stands:** E1, the 2020-12 core, is written: the skeleton, exact
   numbers, JSON equality and copies, the pluggable regex policy with its Boost.Regex backend and
   conformance tests, the IR, the loader, the compiler, the machine, `validate` and its outcome,
   the four output formats, the suite runner, the measured limits, the examples and the page.
-  Task 1.17 remains open (the commits, the tag `contract-1`, the canonical repository), as do
-  some points of group 0. E2 on is not started.
+  Its contract is frozen at the tag `contract-1`. Some points of group 0 remain open. E2 on is
+  not started.
 - **The implementation repository is not published.** `reference/source/` is the library's tree
-  as of 2026-12-09, as files, most of it not committed in that repository;
+  at the tag `contract-1` (2026-12-14), as files, without the generated fuzz data;
   `reference/STATUS.md` says how to recreate the repository from it, build it and resume, and
   where the code and the specification differ. `reference/plan.md` is the implementation plan
   with each task's code, `reference/spec.md` and `reference/design-source.md` the full

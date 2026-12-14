@@ -36,7 +36,7 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [x] 1.14 The suite runner and its known failures (plan: Task E1.14)
 - [x] 1.15 The measured limits, allocation, hostile input (plan: Task E1.15)
 - [x] 1.16 Doc Comments, the reference, the page and its first examples (plan: Task E1.16). The strict MrDocs build is left to CI
-- [ ] 1.17 E1 complete: review, the freeze of the contract, tag `contract-1` (plan: Task E1.17). The review is done as a self-review; the commits, the tag and the canonical repository remain
+- [x] 1.17 E1 complete: review, the freeze of the contract, tag `contract-1` (plan: Task E1.17). Lanes, findings and what was left to CI: `reference/STATUS.md`
 
 ## 2. E2: the compiler and the VM completed; references; annotations
 

@@ -1,16 +1,19 @@
 # webcpp::json_schema: where the implementation stopped, and how to resume
 
-Written 2026-10-12, when this proposal revived the library; rewritten 2026-12-09. `plan.md` is
-the plan, every task with its code; `../tasks.md` is the checklist; `source/` is the library's
-tree as of 2026-12-09. The earlier snapshot (branch `e1` at `80c3b69`) and `source-wip/` (task
-E1.10 in progress) are in this repository's history.
+Written 2026-10-12, when this proposal revived the library; rewritten 2026-12-09, updated
+2026-12-14. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
+`source/` is the library's tree at the tag `contract-1`, 2026-12-14. The earlier snapshot
+(branch `e1` at `80c3b69`) and `source-wip/` (task E1.10 in progress) are in this repository's
+history.
 
 ## Where it stopped
 
 The library is a local repository, `libs/json_schema` of a superproject worktree on the branch
-`lib/json_schema-e14`. Its branch `e1` has two commits: the import of the earlier snapshot, and
-group 0 (`config.hpp`, `build.jam`, the changelog). Everything after them was not committed
-there; `source/` holds it as files. Nothing was pushed or published.
+`lib/json_schema-e14`. Its branch `e1` has three commits: the import of the earlier snapshot,
+group 0 (`config.hpp`, `build.jam`, the changelog), and E1 (`751bea5`), which the signed tag
+`contract-1` names. A second local repository, the canonical one, has the same commit and the
+tag on its `main`, and the worktrees of E2, E3 and E4 clone it on `e2`, `e3` and `e4`. Nothing
+was pushed or published.
 
 | Task | State |
 | --- | --- |
@@ -19,24 +22,46 @@ there; `source/` holds it as files. Nothing was pushed or published.
 | E1.4a to E1.4c | done: the policy, the Boost backend, the conformance and threads tests |
 | E1.10 to E1.15 | done: compiler, machine, `validate`, output, suite runner, measured limits |
 | E1.16 | done but the strict MrDocs build, left to CI (MrDocs 2026.9.29 runs on Linux x86-64 only) |
-| E1.17 | the freeze review done as a self-review; the commits, the tag `contract-1`, the canonical repository and the E2 to E4 worktrees remain |
+| E1.17 | done: the freeze review (below), the tag `contract-1`, the canonical repository, the E2 to E4 worktrees |
 | E2, E3, E4, E5, P | not started |
 
 ## What was measured
 
-On 2026-12-09, from scratch, each run with the 5 examples:
+On 2026-12-14, from scratch, each run with the 5 examples:
 
 | Lane | Tests passed |
 | --- | --- |
-| native (Apple clang 21) | 108 |
-| wasip2 | 106 |
-| wasip3 | 106 |
-| Emscripten (emsdk 7.0.3; CI pins 6.0.11) | 105 |
-| gcc-15 (a container with about 1.2 GiB) | all, but those the compiler's memory ran out on pass only with `debug-symbols=off` |
+| native (Apple clang 21) | 110 |
+| wasip2 | 108 |
+| wasip3 | 108 |
+| Emscripten (emsdk 7.0.3; CI pins 6.0.11) | 107 |
+| gcc-15 (a container with 2 GiB, `-j1`) | all; `allocation` and `hostile`, on which the compiler ran out of memory, only with `debug-symbols=off` |
 
 The 2020-12 suite runner: 1137 passed, 1200 known failures, 0 unexpected, 0 stale. The oracle,
-`regex-oracle`, `threads-tsan` and `threads-asan` lanes passed earlier the same day, and the
-lint was clean.
+`regex-oracle`, `threads-tsan` and `threads-asan` lanes passed. The lint was clean but for its
+clang-tidy step, which could not run whole there (a library's example needs a submodule that
+was not checked out); clang-tidy over json_schema's own translation units found nothing. The
+strict MrDocs build and the superproject's whole `tools/` tests are left to CI.
+
+## The freeze review
+
+Done on 2026-12-14 over the plan's 13 items, by a session that had not written the code. Every
+item of the contract holds in the code and no frozen file changed. It found four faults in the
+machine, each fixed with a test that failed first, and one test that checked too little:
+
+- `not` accepted an instance its operand refused at the depth limit. The machine now tells
+  refused from failed, and a `not` over a refused operand fails with the `depth_limit` error at
+  its own location.
+- `contains` with `minContains: 0` passed in `is_valid` and failed in `validate` at the depth
+  limit. Both fail now.
+- `received()` of a `propertyNames` error pointed into the machine, which was gone. The record
+  keeps a copy of the name.
+- `expected()` of a `false` schema's error dangled the same way. The compiled schema holds the
+  value.
+- `ir_test` pinned 9 of the 59 values of `keyword_kind`. It pins all of them.
+
+A comparison of `is_valid`, `validate` and reordered schemas at four depths, under ASan and
+UBSan, found no disagreement over 48,000 generated schemas.
 
 ## What is not in `source/`
 
@@ -72,7 +97,7 @@ compiler, Python 3.9 or newer, wasi-sdk 34, wasmtime 47, Emscripten 6.0.11 from 
 2. The library's repository, one import commit under the implementer's own identity
    (`CODING-GUIDELINES.md`, chapter 2): copy `source/.` to `libs/json_schema`, `git init -b
    main` there, add every file by path and commit.
-3. Task 1.17, then E2, each task as its section of `plan.md` says. Never put a library that is
+3. E2, each task as its section of `plan.md` says. Never put a library that is
    not a registered submodule into the superproject's own checkout.
 
 ### The commands
@@ -99,7 +124,7 @@ Only a build from scratch (`-a`) counts as evidence. A test reading the suite ge
 
 ## What to verify first
 
-1. `libs/json_schema` holds every file of `source/`, 162 of them, and the two fuzz files
+1. `libs/json_schema` holds every file of `source/`, 164 of them, and the two fuzz files
    generated as "What is not in `source/`" says.
 2. `b2 -a libs/json_schema/test libs/json_schema/example` ends with no failure, then the other
    lanes and the lint.
@@ -115,6 +140,10 @@ Only a build from scratch (`-a`) counts as evidence. A test reading the suite ge
   backreference, which avoids it for capturing repeats; the backend states a heap ceiling only
   with exceptions, and without them its patterns are dangerous as `unbounded`. The text is left
   as it was for the reviewer to decide (`../design.md`, Open Questions).
+
+- **What else can hide a limit.** Only `not` carries the depth limit, as the specification says.
+  `oneOf`, `if`, and a pattern's step limit under `not` can still turn a check that was not
+  decided into a success.
 
 ## Where the code and the specification differ
 - **Compile memory.** Boost.Regex takes about 330 global bytes per byte of pattern (about
@@ -144,7 +173,8 @@ Decided since the revival and written into `../design.md` D5: the pluggable rege
 rules, `errc::unsupported_regex = 21` and `dangerous_regex = 22`, the allocation exception with
 its ceilings (2026-11-29 to 2026-12-06). Still pending:
 
-- The owner's go to revive json_schema, and where its canonical repository lives.
+- The owner's go to revive json_schema, and where its canonical repository lives for good (it is
+  a local directory beside the superproject's checkout, easy to move).
 - Amendment A1 (numbers; E1.2 implements it) and A2 (`format_entry::check_in`, E5.5).
 - The plan's "What the owner must decide": the licence of the bundled meta-schemas and the
   OpenAPI schema (recommended: commit them with `LICENSE-JSON-SCHEMA.txt` and
