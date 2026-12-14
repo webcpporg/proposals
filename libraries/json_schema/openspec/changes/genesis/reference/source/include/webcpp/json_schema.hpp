@@ -38,14 +38,19 @@
 
 #include <webcpp/json_schema/output/error.hpp>
 #include <webcpp/json_schema/output/message_hook.hpp>
+#include <webcpp/json_schema/output/messages.hpp>
+#include <webcpp/json_schema/output/outcome.hpp>
 
+#include <webcpp/json_schema/regex/boost_regex.hpp>
+#include <webcpp/json_schema/regex/ecma262_traits.hpp>
 #include <webcpp/json_schema/regex/regex_policy.hpp>
-#include <webcpp/json_schema/regex/webcpp_regex.hpp>
+#include <webcpp/json_schema/regex/wrappers.hpp>
 
 #include <webcpp/json_schema/registry/registry.hpp>
 #include <webcpp/json_schema/registry/resolver.hpp>
 
 #include <webcpp/json_schema/validator/options.hpp>
+#include <webcpp/json_schema/validator/schema.hpp>
 #include <webcpp/json_schema/validator/validator.hpp>
 
 #include <webcpp/json_schema/vocabulary/vocabulary.hpp>

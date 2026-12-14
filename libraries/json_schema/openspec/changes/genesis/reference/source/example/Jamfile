@@ -1,0 +1,19 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+project : requirements <library>/webcpp/json_schema//json_schema ;
+
+import webcpp ;
+
+webcpp.targets native wasip2 wasip3 emscripten ;
+
+# The page's examples, each a test of what the page shows: its output must be
+# its .expected.
+webcpp.example json_schema_first.cpp ;
+webcpp.example json_schema_errors.cpp ;
+webcpp.example json_schema_numbers.cpp ;
+webcpp.example json_schema_allocators.cpp ;
+webcpp.example json_schema_output.cpp ;

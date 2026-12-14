@@ -115,7 +115,9 @@ public:
     /** Adapts a copy of `a`. */
     explicit resource_of(const Allocator& a) noexcept : adapter_(a) {}
 
+    /** Not copyable: the resource it gives may be its own member. */
     resource_of(const resource_of&) = delete;
+    /** Not copyable: the resource it gives may be its own member. */
     resource_of& operator=(const resource_of&) = delete;
 
     /** The resource, which lives as long as this object. */
@@ -133,7 +135,9 @@ public:
     explicit resource_of(const std::pmr::polymorphic_allocator<T>& a) noexcept
         : resource_(a.resource()) {}
 
+    /** Not copyable: the resource it gives may be its own member. */
     resource_of(const resource_of&) = delete;
+    /** Not copyable: the resource it gives may be its own member. */
     resource_of& operator=(const resource_of&) = delete;
 
     /** The allocator's resource. */

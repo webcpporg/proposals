@@ -13,10 +13,10 @@ Its names are in the namespace `webcpp::json_schema`. Every operation that
 can fail returns its error as a value, a `result` whose error names where the
 failure happened; the library works without exceptions. It allocates only
 through the allocators a program gives it. json_schema needs Boost's headers,
-Boost.JSON's definitions, which the superproject compiles, and SRELL, which
-the superproject brings as a submodule; there is nothing of its own to build
-or link. It runs natively, on wasm32-wasip2, on wasm32-wasip3 and on
-Emscripten.
+Boost.JSON's definitions, which the superproject compiles, and webcpp::lexical,
+which reads every pattern; its default regex backend runs on Boost.Regex,
+header-only. There is nothing of its own to build or link. It runs natively,
+on wasm32-wasip2, on wasm32-wasip3 and on Emscripten.
 
 ## Building and testing
 

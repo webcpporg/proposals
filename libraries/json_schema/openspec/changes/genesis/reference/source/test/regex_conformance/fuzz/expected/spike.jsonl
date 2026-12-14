@@ -1,0 +1,16 @@
+{"pattern":"^abc$","flags":"","valid":{"unicode":true},"tests":[{"text":"abc\n","unicode":false},{"text":"x\nabc","unicode":false}]}
+{"pattern":"^a.c$","flags":"","valid":{"unicode":true},"tests":[{"text":"a\nc","unicode":false},{"text":"a c","unicode":false}]}
+{"pattern":"^.$","flags":"","valid":{"unicode":true},"tests":[{"text":"🐲","unicode":true}]}
+{"pattern":"^[^a]$","flags":"","valid":{"unicode":true},"tests":[{"text":"é","unicode":true}]}
+{"pattern":"A","flags":"","valid":{"unicode":true},"tests":[{"text":"A","unicode":true}]}
+{"pattern":"\\u{1F432}","flags":"","valid":{"unicode":true},"tests":[{"text":"🐲","unicode":true}]}
+{"pattern":"^\\p{Lu}+$","flags":"","valid":{"unicode":true},"tests":[{"text":"ÉCOLE","unicode":true}]}
+{"pattern":"^\\p{Script=Greek}+$","flags":"","valid":{"unicode":true},"tests":[{"text":"πλ","unicode":true}]}
+{"pattern":"(?<=\\$\\d*)x","flags":"","valid":{"unicode":true},"tests":[{"text":"$12x","unicode":true}]}
+{"pattern":"a{,5}","flags":"","valid":{"unicode":false}}
+{"pattern":"\\Z","flags":"","valid":{"unicode":false}}
+{"pattern":"a++","flags":"","valid":{"unicode":false}}
+{"pattern":"(?>a)","flags":"","valid":{"unicode":false}}
+{"pattern":"\\Qa.b\\E","flags":"","valid":{"unicode":false}}
+{"pattern":"[[:alpha:]]","flags":"","valid":{"unicode":false}}
+{"pattern":"(?i:a)b","flags":"","valid":{"unicode":true}}

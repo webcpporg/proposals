@@ -21,7 +21,7 @@ namespace js = webcpp::json_schema;
 namespace {
 
 void values_are_fixed() {
-    constexpr std::array<js::errc, 20> all{
+    constexpr std::array<js::errc, 22> all{
         js::errc::not_a_schema,
         js::errc::invalid_keyword_value,
         js::errc::meta_schema_violation,
@@ -42,6 +42,8 @@ void values_are_fixed() {
         js::errc::unrepresentable,
         js::errc::output_not_collected,
         js::errc::vocabulary_conflict,
+        js::errc::unsupported_regex,
+        js::errc::dangerous_regex,
     };
     for (std::size_t i = 0; i < all.size(); ++i) {
         BOOST_TEST_EQ(static_cast<int>(all[i]), static_cast<int>(i) + 1);
@@ -58,7 +60,11 @@ void the_category_is_webcpp_json_schema() {
     BOOST_TEST_EQ(js::make_error_code(js::errc::vocabulary_conflict).message(),
                   "a user keyword's name is taken");
     BOOST_TEST_EQ(js::error_category().message(0), "unknown webcpp.json_schema error");
-    BOOST_TEST_EQ(js::error_category().message(21), "unknown webcpp.json_schema error");
+    BOOST_TEST_EQ(js::make_error_code(js::errc::unsupported_regex).message(),
+                  "the regex backend cannot run the pattern");
+    BOOST_TEST_EQ(js::make_error_code(js::errc::dangerous_regex).message(),
+                  "the regex backend is not proven safe for the pattern");
+    BOOST_TEST_EQ(js::error_category().message(23), "unknown webcpp.json_schema error");
     std::array<char, 8> small{};
     BOOST_TEST_EQ(std::string(js::error_category().message(1, small.data(), small.size())),
                   "the value is not a schema");

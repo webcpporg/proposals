@@ -10,6 +10,7 @@
 
 #include "counting_resource.hpp"
 #include "recording_resource.hpp"
+#include "require.hpp"
 
 #include <boost/core/lightweight_test.hpp>
 #include <boost/decimal/decimal128_t.hpp>
@@ -343,7 +344,56 @@ void counts() {
     const auto exact = wide.load(*js::parse<wide_traits>(fraction));
     BOOST_TEST(exact.error().code == js::errc::invalid_keyword_value);
     BOOST_TEST(load(fraction).has_value());
-    BOOST_TEST(validator.load(*js::parse(fraction)).has_value());  // decimal64 rounds it to 2
+    // decimal64 would round its text to 2: refused, never rounded.
+    BOOST_TEST(validator.load(*js::parse(fraction)).error().code == js::errc::invalid_number);
+}
+
+// A bound's text the number type would round is refused, through `parse` and through a value
+// alike, even when the double rounds to the same number; the value has only the double's text.
+void inexact_bounds_are_refused() {
+    const auto minimum_of = [](const auto& d) {
+        return js::detail::decompose(
+            d->number(std::get<ir::bound>(d->find(d->root(), k::minimum)->data).value));
+    };
+    const auto three = js::detail::decompose_double(0.3);
+    if (!three.has_value()) {
+        BOOST_ERROR("0.3 has no decomposition");
+        return;
+    }
+    const auto point_three = *three;
+    const js::basic_validator<wide_traits, js::draft2020_12> wide;
+
+    // 17 significant digits: decimal64_t holds 16, decimal128_t 34.
+    constexpr std::string_view seventeen = R"({"minimum": 0.30000000000000004})";
+    const auto parsed = validator.load(*js::parse(seventeen));
+    BOOST_TEST(parsed.error().code == js::errc::invalid_number);
+    BOOST_TEST_EQ(std::string(parsed.error().where), "/minimum");
+    BOOST_TEST(load(seventeen).error().code == js::errc::invalid_number);
+    const auto wide_parsed = wide.load(*js::parse<wide_traits>(seventeen));
+    const auto wide_value = wide.load(boost::json::parse(seventeen));
+    const auto exact =
+        js::number_traits<boost::decimal::decimal128_t>::from_chars("0.30000000000000004");
+    webcpp::test::require(
+        BOOST_TEST(wide_parsed.has_value() && wide_value.has_value() && exact.has_value()));
+    const auto seventeen_digits =
+        js::number_traits<boost::decimal::decimal128_t>::decompose(*exact);
+    BOOST_TEST(js::detail::compare(minimum_of(wide_parsed), seventeen_digits) == 0);
+    BOOST_TEST(js::detail::compare(minimum_of(wide_value), seventeen_digits) == 0);
+
+    // Trailing zeros change nothing.
+    constexpr std::string_view zeros = R"({"minimum": 0.30000000000000000})";
+    const auto from_text = validator.load(*js::parse(zeros));
+    const auto from_value = load(zeros);
+    webcpp::test::require(BOOST_TEST(from_text.has_value() && from_value.has_value()));
+    BOOST_TEST(js::detail::compare(minimum_of(from_text), point_three) == 0);
+    BOOST_TEST(js::detail::compare(minimum_of(from_value), point_three) == 0);
+
+    // The double is 0.3, so its text is 0.3; only `parse` still has the lexeme.
+    constexpr std::string_view hidden = R"({"minimum": 0.30000000000000001})";
+    BOOST_TEST(validator.load(*js::parse(hidden)).error().code == js::errc::invalid_number);
+    const auto through_double = load(hidden);
+    webcpp::test::require(BOOST_TEST(through_double.has_value()));
+    BOOST_TEST(js::detail::compare(minimum_of(through_double), point_three) == 0);
 }
 
 // A bound keeps an integer that fits as one, and any other number as a Number; the exact number
@@ -406,6 +456,39 @@ void ids() {
     refused(R"({"$id": 1})", js::errc::invalid_keyword_value, "/$id", "$id");
     refused(R"({"items": {"$id": "urn:inner"}})", js::errc::unresolvable_reference, "/items/$id",
             "urn:inner");
+}
+
+// A $id that is not an RFC 3986 URI-reference is refused where it stands, whatever its scheme
+// says; one that is loads, however unusual its characters.
+void malformed_ids_are_invalid_uris() {
+    for (const std::string_view id : {
+             std::string_view("https://example.test/a b"),
+             std::string_view("http://x/%zz"),
+             std::string_view("http://[::1"),
+             std::string_view("http://x:8a/"),
+             std::string_view("https://example.test/\u00e9"),
+             std::string_view("a b"),
+         }) {
+        const std::string schema = R"({"$id": ")" + std::string(id) + R"("})";
+        const auto loaded = validator.load(boost::json::parse(schema));
+        if (!BOOST_TEST(loaded.has_error())) {
+            continue;
+        }
+        BOOST_TEST(loaded.error().code == js::errc::invalid_uri);
+        BOOST_TEST_EQ(std::string(loaded.error().where), "/$id");
+    }
+    refused(R"({"properties": {"x": {"$id": "http://x/%zz"}}})", js::errc::invalid_uri,
+            "/properties/x/$id", "http://x/%zz");
+    for (const std::string_view id : {
+             std::string_view(
+                 "urn:example:weather?=op=map&lat=39.56&lon=-104.85&datetime=1969-07-21T02:56:15Z"),
+             std::string_view("urn:example:foo-bar-baz-qux?+CCResolve:cc=uk"),
+             std::string_view("http://[::1]:8080/a?b#"),
+             std::string_view("http://user@host:80/p%20q"),
+         }) {
+        const auto loaded = load(R"({"$id": ")" + std::string(id) + R"("})");
+        BOOST_TEST(loaded.has_value());
+    }
 }
 
 // Options, and the name of the one a load refuses among them.
@@ -710,9 +793,11 @@ int main() {
     every_keyword_of_the_table();
     every_reader_refuses_its_wrong_shapes();
     counts();
+    inexact_bounds_are_refused();
     bounds_keep_their_kind();
     anchors();
     ids();
+    malformed_ids_are_invalid_uris();
     options();
     text_that_is_not_utf8();
     refusals_come_in_document_order();

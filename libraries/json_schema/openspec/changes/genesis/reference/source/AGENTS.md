@@ -40,19 +40,26 @@ its headers, is what a change is checked against.
   never reused; a new error takes the next value. The category's name,
   `webcpp.json_schema`, and its identity, `0x6a736368656d6100`, never change
   either. `test/errors_test.cpp` pins them.
-- **SRELL and its mirror.** The regex engine is SRELL, from the mirror
-  `webcpporg/srell`: upstream's release imported as it is, and the patch that
-  lets it build without exceptions as a commit of its own. It is the
-  superproject's submodule `third_party/libs/srell`, linked through
-  `/webcpp/third_party//srell`, which defines `SRELL_NO_UBMOD`, and
-  `SRELL_NO_THROW` in a build without exceptions. Only the regex policy's
-  header includes `<srell.hpp>`; `meta/include-boundaries.json` keeps every
-  other header from it, and the lint enforces it. Boost.Locale, Boost.URL and
-  webcpp::lexical are kept behind their own headers the same way.
+- **The regex backend is pluggable.** A pattern is read once by
+  webcpp::lexical's ECMA-262 walk, which judges it valid and reports its
+  features; a backend, a policy that models `regex_policy`, runs it. The
+  default backend, `boost_regex`, runs on Boost.Regex: it is header-only, as
+  webcpp ports Boost to the web, so it builds on every target with nothing to
+  link. It names `/webcpp//boost_regex`, the superproject's one configuration
+  of Boost.Regex, and never defines Boost.Regex's macros nor names
+  `/boost//regex`. Its feature table, `detail/regex/boost_regex_table.hpp`, is
+  measured by the conformance test (`test/regex_conformance/`), never edited by
+  hand. Only the Boost backend's headers include `<boost/regex.hpp>`, and only
+  the regex headers reach lexical's walk, never its `detail`;
+  `meta/include-boundaries.json` keeps every other header from them, and the
+  lint enforces it. Boost.Locale, Boost.URL and the formats are kept behind
+  their own headers the same way.
 - **Two allocators.** The schema's allocator holds everything a compiled
   schema owns; the validation's holds everything a validation makes. Nothing
   allocates outside them, a policy included: it allocates only through the
-  allocator it is given. Both are `std::pmr::polymorphic_allocator<std::byte>`
+  allocator it is given. The one stated exception is Boost.Regex, whose
+  compiled program and backtracking stack use the global `operator new`,
+  within the ceilings the page states. Both are `std::pmr::polymorphic_allocator<std::byte>`
   by default; any other allocator gets an adapter
   (`detail/memory/resource.hpp`). `is_valid` allocates nothing on the common
   path: its stacks start inline (`detail/memory/inline_stack.hpp`).
@@ -78,3 +85,39 @@ its headers, is what a change is checked against.
   machine, never in CI, whose machines are not stable enough to time. The
   owner commits its results; the page's table and chart are generated from
   them, never typed by hand.
+
+## Recording the known failures
+
+A runner's list, `test/known_failures/<runner>.json` (`<runner>` is
+`draft2020-12`), is written by the runner itself, from a native run at the
+superproject's root, then laid out:
+
+```sh
+b2 -a --build-dir=bin/record libs/json_schema/test//suite-draft2020-12
+runner=$(find bin/record -path '*libs/json_schema/test*' -name suite-draft2020-12 \
+    -type f -perm -u+x | sort | head -1)
+"$runner" --record > /tmp/known-draft2020-12.json
+python3 -m json.tool --indent 4 /tmp/known-draft2020-12.json \
+    > libs/json_schema/test/known_failures/draft2020-12.json
+```
+
+The list never lies and is never edited by hand: the runner fails on a
+failing test that is not listed, on a listed test that passes and on a listed
+test it cannot find, and `--record` exits 1, after a `not recordable:` line
+for each, when a failing test has no reason. That is a failure the current
+task fixes in the loader, the compiler or the machine, before it records
+again.
+
+A failure's reason is decided in this order (`test/suite/runner.hpp`):
+
+1. **The permanent table**, a known deviation that stays, keyed by dialect,
+   file, case and test: today the suite's `optional/bignum.json` bound that
+   `decimal64_t` cannot hold, which a schema refuses rather than rounds.
+2. **The file**: `optional/format/` and `optional/format-assertion.json` are
+   `E5: formats`, `optional/cross-draft.json` is `E5: other dialects`, and
+   `optional/content.json` is `E5: content`.
+3. **The case's schema**, walked without recursion: `unevaluatedProperties`
+   or `unevaluatedItems` is `E2: unevaluated`; `$ref`, `$dynamicRef`,
+   `$anchor`, `$dynamicAnchor` or a nested `$id` is `E2: references`; a
+   `$schema` of no known dialect, or `$vocabulary`, is `E2: vocabularies`;
+   `definitions` or `dependencies` is `E2: compatibility keywords`.

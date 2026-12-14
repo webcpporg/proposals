@@ -1,0 +1,18 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+# The regex conformance test's oracle: V8, through Node, answers the fuzz and
+# the spike's cases of ../fuzz/cases, which ../fuzz.py writes, and its
+# answers must be the committed ../fuzz/expected, which the test regex_corpus
+# reads beside the corvus-dotnet corpus. It needs no package: V8 is the Node
+# that runs it, the CI's Node 26.7.0. In the own lane regex-oracle.
+
+import webcpp ;
+
+webcpp.original node ;
+
+webcpp.cases v8 : v8.mjs : ../fuzz/cases : ../fuzz/expected ;
+webcpp.lane regex-oracle : cases-v8 ;

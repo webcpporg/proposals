@@ -1,0 +1,29 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+# The threads test of the regex backends, in the own lanes threads-tsan and
+# threads-asan: eight threads search shared compiled patterns while the
+# global locale changes, under ThreadSanitizer and under AddressSanitizer,
+# outside the ordinary lanes. Native only: the sanitizers are native's, and
+# a WebAssembly target here has one thread. A lane passes when the test does
+# and its sanitizer reports nothing (a report fails the program).
+
+# Built with exceptions whatever the build asks: a named locale the machine
+# lacks is a std::runtime_error, caught on purpose.
+project : requirements <library>/webcpp/json_schema//json_schema
+    <threading>multi <debug-symbols>on <exception-handling>on ;
+
+import webcpp ;
+
+webcpp.targets native ;
+
+webcpp.run threads_tsan : threads_test.cpp
+  : <thread-sanitizer>norecover <variant>release : native ;
+webcpp.run threads_asan : threads_test.cpp
+  : <address-sanitizer>norecover <variant>release : native ;
+
+webcpp.lane threads-tsan : threads_tsan : native ;
+webcpp.lane threads-asan : threads_asan : native ;

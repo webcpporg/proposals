@@ -8,7 +8,7 @@
  The registry: the user's documents, by their retrieval URIs, which references reach, and the
  meta-schemas compiled for them.
 
- @see "References", in the guide.
+ @see "Options", in the guide.
 */
 #ifndef WEBCPP_JSON_SCHEMA_REGISTRY_REGISTRY_HPP
 #define WEBCPP_JSON_SCHEMA_REGISTRY_REGISTRY_HPP
@@ -31,7 +31,7 @@ namespace webcpp::json_schema {
  is the user's object, so this is no global state; two threads never write one registry at once.
 
  @tparam Traits The traits, whose allocator holds the registry's documents.
- @see "References", in the guide.
+ @see "Options", in the guide.
 */
 template <traits Traits>
 class basic_registry final {

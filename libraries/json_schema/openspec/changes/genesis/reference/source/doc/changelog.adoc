@@ -16,5 +16,6 @@ of every version are on webcpp's index page.
 === Unreleased
 
 // tag::unreleased[]
-* Added the library: a header-only JSON Schema validator for C++20, every dialect from draft 4 to 2020-12 and OpenAPI 3.0.
+* Added the library: a header-only JSON Schema validator for {cpp}20, every dialect from draft 4 to 2020-12 and OpenAPI 3.0.
+* Fixed the Boost regex backend accepting quantifiers beyond its supported range.
 // end::unreleased[]

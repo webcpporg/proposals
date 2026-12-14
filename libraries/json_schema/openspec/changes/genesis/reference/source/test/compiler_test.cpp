@@ -1,0 +1,432 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+#include <webcpp/json_schema/detail/compiler/compile.hpp>
+#include <webcpp/json_schema/detail/compiler/explain.hpp>
+#include <webcpp/json_schema/validator/validator.hpp>
+
+#include <boost/core/lightweight_test.hpp>
+#include <boost/json/parse.hpp>
+
+#include <string>
+
+namespace js = webcpp::json_schema;
+
+namespace {
+
+const js::validator_for<js::draft2020_12> validator;
+
+std::string plan(std::string_view schema) {
+    const auto document = validator.load(boost::json::parse(schema));
+    const auto compiled = js::detail::compile_plan(*document, {});
+    if (!compiled) {
+        return std::string(compiled.error().code.message()) + " " +
+               std::string(compiled.error().where);
+    }
+    std::pmr::monotonic_buffer_resource scratch;
+    return std::string(js::detail::explain(*document, *compiled, scratch));
+}
+
+void assertions_are_guarded_by_type() {
+    BOOST_TEST_EQ(plan(R"({"type": "string", "maxLength": 3})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 assert_type string ; urn:webcpp:root#/type\n"
+                  "  1 type_guard string 1 ; urn:webcpp:root#/maxLength\n"
+                  "  2 assert_length max 3 ; urn:webcpp:root#/maxLength\n"
+                  "  3 ret\n");
+}
+
+void blocks_follow_a_breadth_first_walk() {
+    BOOST_TEST_EQ(
+        plan(
+            R"({"properties": {"a": {"minLength": 1}}, "required": ["a"], "allOf": [true, {"maximum": 2}]})"),
+        "block 0 urn:webcpp:root#\n"
+        "  0 type_guard object 1 ; urn:webcpp:root#/properties\n"
+        "  1 loop_properties names 1 patterns 0 additional none ; urn:webcpp:root#/properties\n"
+        "  2 type_guard object 1 ; urn:webcpp:root#/required\n"
+        "  3 assert_required \"a\" ; urn:webcpp:root#/required\n"
+        "  4 all_of 2 3 ; urn:webcpp:root#/allOf\n"
+        "  5 ret\n"
+        "block 1 urn:webcpp:root#/properties/a\n"
+        "  0 type_guard string 1 ; urn:webcpp:root#/properties/a/minLength\n"
+        "  1 assert_length min 1 ; urn:webcpp:root#/properties/a/minLength\n"
+        "  2 ret\n"
+        "block 2 urn:webcpp:root#/allOf/0\n"
+        "  0 ret\n"
+        "block 3 urn:webcpp:root#/allOf/1\n"
+        "  0 type_guard number 1 ; urn:webcpp:root#/allOf/1/maximum\n"
+        "  1 assert_maximum 2 ; urn:webcpp:root#/allOf/1/maximum\n"
+        "  2 ret\n");
+}
+
+void a_bad_pattern_is_refused_by_place() {
+    BOOST_TEST_EQ(plan(R"({"properties": {"a": {"pattern": "("}}})"),
+                  "the pattern is not a valid regular expression /properties/a/pattern");
+    const auto document = validator.load(boost::json::parse(R"({"pattern": "("})"));
+    BOOST_TEST_EQ(std::string(js::detail::compile_plan(*document, {}).error().what), "(");
+}
+
+void constants_are_unguarded() {
+    BOOST_TEST_EQ(plan(R"({"const": {"a": 1}})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 assert_const ; urn:webcpp:root#/const\n"
+                  "  1 ret\n");
+    BOOST_TEST_EQ(plan(R"({"enum": [1, "a", null]})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 assert_enum 3 ; urn:webcpp:root#/enum\n"
+                  "  1 ret\n");
+}
+
+void numbers_are_guarded_by_number() {
+    BOOST_TEST_EQ(
+        plan(
+            R"({"multipleOf": 0.5, "exclusiveMaximum": 10, "minimum": 0, "exclusiveMinimum": -3})"),
+        "block 0 urn:webcpp:root#\n"
+        "  0 type_guard number 1 ; urn:webcpp:root#/multipleOf\n"
+        "  1 assert_multiple_of 0.5 ; urn:webcpp:root#/multipleOf\n"
+        "  2 type_guard number 1 ; urn:webcpp:root#/exclusiveMaximum\n"
+        "  3 assert_exclusive_maximum 10 ; urn:webcpp:root#/exclusiveMaximum\n"
+        "  4 type_guard number 1 ; urn:webcpp:root#/minimum\n"
+        "  5 assert_minimum 0 ; urn:webcpp:root#/minimum\n"
+        "  6 type_guard number 1 ; urn:webcpp:root#/exclusiveMinimum\n"
+        "  7 assert_exclusive_minimum -3 ; urn:webcpp:root#/exclusiveMinimum\n"
+        "  8 ret\n");
+}
+
+void a_pattern_is_written_as_its_text() {
+    BOOST_TEST_EQ(plan(R"({"pattern": "a+b"})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard string 1 ; urn:webcpp:root#/pattern\n"
+                  "  1 assert_pattern \"a+b\" ; urn:webcpp:root#/pattern\n"
+                  "  2 ret\n");
+}
+
+// A pattern is written as a JSON string: a line break cannot split its line, nor can " ; " in it
+// read as the separator before the location.
+void patterns_are_json_strings() {
+    BOOST_TEST_EQ(plan(R"({"pattern": "a\nb"})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard string 1 ; urn:webcpp:root#/pattern\n"
+                  "  1 assert_pattern \"a\\nb\" ; urn:webcpp:root#/pattern\n"
+                  "  2 ret\n");
+    BOOST_TEST_EQ(plan(R"({"pattern": "a ; b"})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard string 1 ; urn:webcpp:root#/pattern\n"
+                  "  1 assert_pattern \"a ; b\" ; urn:webcpp:root#/pattern\n"
+                  "  2 ret\n");
+    BOOST_TEST_EQ(plan(R"({"pattern": "^\\d\"$"})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard string 1 ; urn:webcpp:root#/pattern\n"
+                  "  1 assert_pattern \"^\\\\d\\\"$\" ; urn:webcpp:root#/pattern\n"
+                  "  2 ret\n");
+}
+
+void counts_of_items_and_properties() {
+    BOOST_TEST_EQ(plan(R"({"maxItems": 4, "minItems": 1, "maxProperties": 5, "minProperties": 2})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard array 1 ; urn:webcpp:root#/maxItems\n"
+                  "  1 assert_item_count max 4 ; urn:webcpp:root#/maxItems\n"
+                  "  2 type_guard array 1 ; urn:webcpp:root#/minItems\n"
+                  "  3 assert_item_count min 1 ; urn:webcpp:root#/minItems\n"
+                  "  4 type_guard object 1 ; urn:webcpp:root#/maxProperties\n"
+                  "  5 assert_property_count max 5 ; urn:webcpp:root#/maxProperties\n"
+                  "  6 type_guard object 1 ; urn:webcpp:root#/minProperties\n"
+                  "  7 assert_property_count min 2 ; urn:webcpp:root#/minProperties\n"
+                  "  8 ret\n");
+}
+
+void unique_items_only_when_true() {
+    BOOST_TEST_EQ(plan(R"({"uniqueItems": true})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard array 1 ; urn:webcpp:root#/uniqueItems\n"
+                  "  1 assert_unique ; urn:webcpp:root#/uniqueItems\n"
+                  "  2 ret\n");
+    BOOST_TEST_EQ(plan(R"({"uniqueItems": false})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 ret\n");
+}
+
+void dependent_required_counts_its_dependencies() {
+    BOOST_TEST_EQ(plan(R"({"dependentRequired": {"a": ["b"], "c": ["d", "e"]}})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard object 1 ; urn:webcpp:root#/dependentRequired\n"
+                  "  1 assert_dependent_required 2 ; urn:webcpp:root#/dependentRequired\n"
+                  "  2 ret\n");
+}
+
+void any_of_one_of_and_not_name_their_blocks() {
+    BOOST_TEST_EQ(
+        plan(R"({"anyOf": [true, {"type": "null"}], "oneOf": [false, true], "not": true})"),
+        "block 0 urn:webcpp:root#\n"
+        "  0 any_of 1 2 ; urn:webcpp:root#/anyOf\n"
+        "  1 one_of 3 4 ; urn:webcpp:root#/oneOf\n"
+        "  2 not 5 ; urn:webcpp:root#/not\n"
+        "  3 ret\n"
+        "block 1 urn:webcpp:root#/anyOf/0\n"
+        "  0 ret\n"
+        "block 2 urn:webcpp:root#/anyOf/1\n"
+        "  0 assert_type null ; urn:webcpp:root#/anyOf/1/type\n"
+        "  1 ret\n"
+        "block 3 urn:webcpp:root#/oneOf/0\n"
+        "  0 fail\n"
+        "  1 ret\n"
+        "block 4 urn:webcpp:root#/oneOf/1\n"
+        "  0 ret\n"
+        "block 5 urn:webcpp:root#/not\n"
+        "  0 ret\n");
+}
+
+void if_then_else_is_one_instruction() {
+    BOOST_TEST_EQ(plan(R"({"if": true, "then": false, "else": true})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 if_then_else 1 2 3 ; urn:webcpp:root#/if\n"
+                  "  1 ret\n"
+                  "block 1 urn:webcpp:root#/if\n"
+                  "  0 ret\n"
+                  "block 2 urn:webcpp:root#/then\n"
+                  "  0 fail\n"
+                  "  1 ret\n"
+                  "block 3 urn:webcpp:root#/else\n"
+                  "  0 ret\n");
+    // An absent branch is none; the blocks follow the keywords' order in the source.
+    BOOST_TEST_EQ(plan(R"({"else": false, "if": true})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 if_then_else 2 none 1 ; urn:webcpp:root#/if\n"
+                  "  1 ret\n"
+                  "block 1 urn:webcpp:root#/else\n"
+                  "  0 fail\n"
+                  "  1 ret\n"
+                  "block 2 urn:webcpp:root#/if\n"
+                  "  0 ret\n");
+    // then and else without if lower to nothing.
+    BOOST_TEST_EQ(plan(R"({"then": false, "else": false})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 ret\n");
+}
+
+void properties_patterns_and_additional_are_one_loop() {
+    BOOST_TEST_EQ(
+        plan(
+            R"({"properties": {"b": true, "a": true}, "patternProperties": {"x": false}, "additionalProperties": {"type": "null"}})"),
+        "block 0 urn:webcpp:root#\n"
+        "  0 type_guard object 1 ; urn:webcpp:root#/properties\n"
+        "  1 loop_properties names 2 patterns 1 additional 4 ; urn:webcpp:root#/properties\n"
+        "  2 ret\n"
+        "block 1 urn:webcpp:root#/properties/b\n"
+        "  0 ret\n"
+        "block 2 urn:webcpp:root#/properties/a\n"
+        "  0 ret\n"
+        "block 3 urn:webcpp:root#/patternProperties/x\n"
+        "  0 fail\n"
+        "  1 ret\n"
+        "block 4 urn:webcpp:root#/additionalProperties\n"
+        "  0 assert_type null ; urn:webcpp:root#/additionalProperties/type\n"
+        "  1 ret\n");
+    BOOST_TEST_EQ(plan(R"({"additionalProperties": false})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard object 1 ; urn:webcpp:root#/additionalProperties\n"
+                  "  1 loop_properties names 0 patterns 0 additional 1 ; "
+                  "urn:webcpp:root#/additionalProperties\n"
+                  "  2 ret\n"
+                  "block 1 urn:webcpp:root#/additionalProperties\n"
+                  "  0 fail\n"
+                  "  1 ret\n");
+}
+
+void property_names_and_dependent_schemas_loop_over_objects() {
+    BOOST_TEST_EQ(plan(R"({"propertyNames": {"maxLength": 3}})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard object 1 ; urn:webcpp:root#/propertyNames\n"
+                  "  1 loop_property_names 1 ; urn:webcpp:root#/propertyNames\n"
+                  "  2 ret\n"
+                  "block 1 urn:webcpp:root#/propertyNames\n"
+                  "  0 type_guard string 1 ; urn:webcpp:root#/propertyNames/maxLength\n"
+                  "  1 assert_length max 3 ; urn:webcpp:root#/propertyNames/maxLength\n"
+                  "  2 ret\n");
+    // The operands are (name, block) pairs: each name, then its block.
+    BOOST_TEST_EQ(plan(R"({"dependentSchemas": {"b": true, "a": false}})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard object 1 ; urn:webcpp:root#/dependentSchemas\n"
+                  "  1 loop_dependent_schemas \"b\" 1 \"a\" 2 ; urn:webcpp:root#/dependentSchemas\n"
+                  "  2 ret\n"
+                  "block 1 urn:webcpp:root#/dependentSchemas/b\n"
+                  "  0 ret\n"
+                  "block 2 urn:webcpp:root#/dependentSchemas/a\n"
+                  "  0 fail\n"
+                  "  1 ret\n");
+}
+
+void prefix_items_and_items_are_one_loop() {
+    BOOST_TEST_EQ(plan(R"({"prefixItems": [true, false], "items": {"type": "null"}})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard array 1 ; urn:webcpp:root#/prefixItems\n"
+                  "  1 loop_items prefix 2 rest 3 ; urn:webcpp:root#/prefixItems\n"
+                  "  2 ret\n"
+                  "block 1 urn:webcpp:root#/prefixItems/0\n"
+                  "  0 ret\n"
+                  "block 2 urn:webcpp:root#/prefixItems/1\n"
+                  "  0 fail\n"
+                  "  1 ret\n"
+                  "block 3 urn:webcpp:root#/items\n"
+                  "  0 assert_type null ; urn:webcpp:root#/items/type\n"
+                  "  1 ret\n");
+    BOOST_TEST_EQ(plan(R"({"items": false})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard array 1 ; urn:webcpp:root#/items\n"
+                  "  1 loop_items prefix 0 rest 1 ; urn:webcpp:root#/items\n"
+                  "  2 ret\n"
+                  "block 1 urn:webcpp:root#/items\n"
+                  "  0 fail\n"
+                  "  1 ret\n");
+    BOOST_TEST_EQ(plan(R"({"prefixItems": [true]})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard array 1 ; urn:webcpp:root#/prefixItems\n"
+                  "  1 loop_items prefix 1 rest none ; urn:webcpp:root#/prefixItems\n"
+                  "  2 ret\n"
+                  "block 1 urn:webcpp:root#/prefixItems/0\n"
+                  "  0 ret\n");
+}
+
+void contains_carries_its_bounds() {
+    BOOST_TEST_EQ(plan(R"({"contains": {"type": "null"}})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard array 1 ; urn:webcpp:root#/contains\n"
+                  "  1 loop_contains 1 min 1 max none ; urn:webcpp:root#/contains\n"
+                  "  2 ret\n"
+                  "block 1 urn:webcpp:root#/contains\n"
+                  "  0 assert_type null ; urn:webcpp:root#/contains/type\n"
+                  "  1 ret\n");
+    BOOST_TEST_EQ(plan(R"({"contains": true, "minContains": 0, "maxContains": 2})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard array 1 ; urn:webcpp:root#/contains\n"
+                  "  1 loop_contains 1 min 0 max 2 ; urn:webcpp:root#/contains\n"
+                  "  2 ret\n"
+                  "block 1 urn:webcpp:root#/contains\n"
+                  "  0 ret\n");
+    // minContains and maxContains without contains lower to nothing.
+    BOOST_TEST_EQ(plan(R"({"minContains": 2, "maxContains": 3})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 ret\n");
+}
+
+void the_table_joins_types_and_names() {
+    BOOST_TEST_EQ(plan(R"({"type": ["string", "null"], "required": ["b", "a"]})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 assert_type null|string ; urn:webcpp:root#/type\n"
+                  "  1 type_guard object 1 ; urn:webcpp:root#/required\n"
+                  "  2 assert_required \"b\",\"a\" ; urn:webcpp:root#/required\n"
+                  "  3 ret\n");
+}
+
+void if_then_without_else() {
+    BOOST_TEST_EQ(plan(R"({"if": true, "then": false})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 if_then_else 1 2 none ; urn:webcpp:root#/if\n"
+                  "  1 ret\n"
+                  "block 1 urn:webcpp:root#/if\n"
+                  "  0 ret\n"
+                  "block 2 urn:webcpp:root#/then\n"
+                  "  0 fail\n"
+                  "  1 ret\n");
+}
+
+void pattern_properties_alone() {
+    BOOST_TEST_EQ(plan(R"({"patternProperties": {"x": false}})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard object 1 ; urn:webcpp:root#/patternProperties\n"
+                  "  1 loop_properties names 0 patterns 1 additional none ; "
+                  "urn:webcpp:root#/patternProperties\n"
+                  "  2 ret\n"
+                  "block 1 urn:webcpp:root#/patternProperties/x\n"
+                  "  0 fail\n"
+                  "  1 ret\n");
+}
+
+// The fused loops locate at the first keyword of their row present (properties, then
+// patternProperties, then additionalProperties; prefixItems, then items), whatever the
+// members' order; the child blocks keep the order the members stand in.
+void fused_locations_ignore_member_order() {
+    BOOST_TEST_EQ(plan(R"({"additionalProperties": {"type": "null"}, "properties": {"a": true}})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard object 1 ; urn:webcpp:root#/properties\n"
+                  "  1 loop_properties names 1 patterns 0 additional 1 ; "
+                  "urn:webcpp:root#/properties\n"
+                  "  2 ret\n"
+                  "block 1 urn:webcpp:root#/additionalProperties\n"
+                  "  0 assert_type null ; urn:webcpp:root#/additionalProperties/type\n"
+                  "  1 ret\n"
+                  "block 2 urn:webcpp:root#/properties/a\n"
+                  "  0 ret\n");
+    BOOST_TEST_EQ(plan(R"({"additionalProperties": false, "patternProperties": {"x": true}})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard object 1 ; urn:webcpp:root#/patternProperties\n"
+                  "  1 loop_properties names 0 patterns 1 additional 1 ; "
+                  "urn:webcpp:root#/patternProperties\n"
+                  "  2 ret\n"
+                  "block 1 urn:webcpp:root#/additionalProperties\n"
+                  "  0 fail\n"
+                  "  1 ret\n"
+                  "block 2 urn:webcpp:root#/patternProperties/x\n"
+                  "  0 ret\n");
+    BOOST_TEST_EQ(plan(R"({"items": {"type": "null"}, "prefixItems": [true]})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard array 1 ; urn:webcpp:root#/prefixItems\n"
+                  "  1 loop_items prefix 1 rest 1 ; urn:webcpp:root#/prefixItems\n"
+                  "  2 ret\n"
+                  "block 1 urn:webcpp:root#/items\n"
+                  "  0 assert_type null ; urn:webcpp:root#/items/type\n"
+                  "  1 ret\n"
+                  "block 2 urn:webcpp:root#/prefixItems/0\n"
+                  "  0 ret\n");
+}
+
+// The spec's scenario: either order of the first two members gives one location, and the
+// names are JSON strings, so a comma or an empty name reads unambiguously.
+void names_are_json_strings_and_the_location_is_stable() {
+    const std::string first =
+        plan(R"({"additionalProperties": false, "properties": {}, "required": ["a,b", ""]})");
+    const std::string second =
+        plan(R"({"properties": {}, "additionalProperties": false, "required": ["a,b", ""]})");
+    BOOST_TEST_EQ(first, second);
+    BOOST_TEST(first.find("loop_properties names 0 patterns 0 additional 1 ; "
+                          "urn:webcpp:root#/properties\n") != std::string::npos);
+    BOOST_TEST(first.find("assert_required \"a,b\",\"\" ; ") != std::string::npos);
+    BOOST_TEST_EQ(plan(R"({"dependentSchemas": {"q\"\\\n": true}})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard object 1 ; urn:webcpp:root#/dependentSchemas\n"
+                  "  1 loop_dependent_schemas \"q\\\"\\\\\\n\" 1 ; "
+                  "urn:webcpp:root#/dependentSchemas\n"
+                  "  2 ret\n"
+                  "block 1 urn:webcpp:root#/dependentSchemas/q%22%5C%0A\n"
+                  "  0 ret\n");
+}
+
+}  // namespace
+
+int main() {
+    assertions_are_guarded_by_type();
+    blocks_follow_a_breadth_first_walk();
+    a_bad_pattern_is_refused_by_place();
+    constants_are_unguarded();
+    numbers_are_guarded_by_number();
+    a_pattern_is_written_as_its_text();
+    patterns_are_json_strings();
+    counts_of_items_and_properties();
+    unique_items_only_when_true();
+    dependent_required_counts_its_dependencies();
+    any_of_one_of_and_not_name_their_blocks();
+    if_then_else_is_one_instruction();
+    properties_patterns_and_additional_are_one_loop();
+    property_names_and_dependent_schemas_loop_over_objects();
+    prefix_items_and_items_are_one_loop();
+    contains_carries_its_bounds();
+    the_table_joins_types_and_names();
+    if_then_without_else();
+    pattern_properties_alone();
+    fused_locations_ignore_member_order();
+    names_are_json_strings_and_the_location_is_stable();
+    return boost::report_errors();
+}

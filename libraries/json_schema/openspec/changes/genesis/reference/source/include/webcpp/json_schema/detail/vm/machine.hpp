@@ -1,0 +1,1556 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+/**
+ The machine: runs a compiled plan over an instance, iteratively, on an explicit stack of frames,
+ and tells its sink what it evaluates.
+*/
+#ifndef WEBCPP_JSON_SCHEMA_DETAIL_VM_MACHINE_HPP
+#define WEBCPP_JSON_SCHEMA_DETAIL_VM_MACHINE_HPP
+
+#include <webcpp/json_schema/config.hpp>
+
+#include <webcpp/json_schema/detail/compiler/opcode.hpp>
+#include <webcpp/json_schema/detail/compiler/plan.hpp>
+#include <webcpp/json_schema/detail/json/equal.hpp>
+#include <webcpp/json_schema/detail/json/json_resource.hpp>
+#include <webcpp/json_schema/detail/json/pointer.hpp>
+#include <webcpp/json_schema/detail/json/utf8.hpp>
+#include <webcpp/json_schema/detail/memory/inline_stack.hpp>
+#include <webcpp/json_schema/detail/numbers/compare.hpp>
+#include <webcpp/json_schema/detail/numbers/decompose.hpp>
+#include <webcpp/json_schema/detail/numbers/multiple_of.hpp>
+#include <webcpp/json_schema/detail/vm/event.hpp>
+#include <webcpp/json_schema/detail/vm/sink.hpp>
+#include <webcpp/json_schema/ir/document.hpp>
+#include <webcpp/json_schema/ir/ids.hpp>
+#include <webcpp/json_schema/ir/keyword.hpp>
+#include <webcpp/json_schema/ir/node.hpp>
+#include <webcpp/json_schema/output/error.hpp>
+#include <webcpp/json_schema/regex/regex_policy.hpp>
+#include <webcpp/json_schema/traits.hpp>
+
+#include <boost/assert.hpp>
+#include <boost/json/object.hpp>
+#include <boost/json/storage_ptr.hpp>
+#include <boost/json/string.hpp>
+#include <boost/json/value.hpp>
+
+#include <algorithm>
+#include <array>
+#include <compare>
+#include <cstddef>
+#include <cstdint>
+#include <memory_resource>
+#include <new>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <variant>
+#include <vector>
+
+namespace webcpp::json_schema::detail {
+
+/**
+ What a compiled schema shares between its handles: the document it was compiled from and its
+ plan, both in the schema's allocator.
+
+ @tparam Traits The traits of the document.
+*/
+template <traits Traits>
+struct compiled_schema {
+    /** The document, whose values the errors' `expected` point into. */
+    ir::basic_document<Traits> document;
+
+    /** The plan compiled from it. */
+    plan<Traits> code;
+
+    /** The `expected` of an error of the schema `false`, which no keyword holds. */
+    boost::json::value false_schema{false};
+
+    /** The `expected` of an error of a keyword built in code, which has no source value. */
+    boost::json::value unwritten{};
+};
+
+/**
+ One bit per evaluation of `anyOf` and `oneOf`, in the order a run meets them: whether its failed
+ alternatives count (sink.hpp, P4). 256 bits live inline.
+*/
+using alternative_bits = inline_stack<std::uint64_t, 4>;
+
+/**
+ The bytes a `propertyNames` name takes before it reaches the validation's resource: a name up to
+ about 240 bytes allocates nothing.
+*/
+inline constexpr std::size_t name_inline_bytes = 256;
+
+/** Whether any bit of `bits` is set: an applicator whose failed alternatives count. */
+inline bool any_bit(const alternative_bits& bits) noexcept {
+    return std::ranges::any_of(bits, [](std::uint64_t word) { return word != 0; });
+}
+
+/** How a run of the machine goes. */
+struct machine_options {
+    /** The deepest nesting of the instance a run descends into. */
+    std::size_t max_depth = 0;
+
+    /** On a first run of `validate`, the applicators whose failed alternatives count; else null. */
+    alternative_bits* noted = nullptr;
+
+    /** On a second run, the bits the first run noted; else null. */
+    const alternative_bits* replayed = nullptr;
+
+    /**
+     With a recording sink, a storage that frees nothing and outlives what the sink records: the
+     copy of a name `propertyNames` failed on lives in it, since a name is no value of the instance.
+    */
+    boost::json::storage_ptr names{};
+};
+
+/**
+ The machine: runs a plan over an instance and tells `Sink` what it evaluates.
+
+ It runs on an explicit stack of frames, one per block being run, and no depth of the schema or of
+ the instance reaches the C++ stack: an applicator pushes its child's frame and waits, and gets the
+ child's verdict when the child's block returns. Its frames, its two paths and its bits start in
+ inline buffers (32 frames, 64 tokens, 256 bits), as does the one name `propertyNames` reads at a
+ time (@ref name_inline_bytes), and grow in the validation's resource past them, so a run over an
+ instance nesting at most 32 levels allocates nothing but what a pattern's search asks.
+
+ With a sink that does not record (`Sink::records` false), it calls none of the sink's members and
+ short-circuits (P6), and pushes no path token, which only a recording sink renders. With one
+ that records, it evaluates every branch and records each failed keyword's error after its
+ subschemas'.
+
+ A child that descends past the depth limit is refused, and a block that fails for refusals alone
+ is told apart from one that fails: a `not` over it fails too, with the first refusal's error at its
+ own place, since what the limit hid could have passed. A block that fails for another reason as
+ well is a failed one whatever the order of its keywords, so inside a `not` a run without records
+ goes on past a refusal.
+
+ @tparam Traits The traits of the compiled schema.
+ @tparam Sink The sink, an @ref evaluation_sink.
+*/
+template <traits Traits, class Sink>
+    requires evaluation_sink<Sink>
+class machine {
+public:
+    /** The validation's allocator, which a pattern's search gets. */
+    using allocator_type = Traits::allocator_type;
+
+    /**
+     A machine for one run of `schema` over an instance.
+
+     @param schema The compiled schema; it must outlive the machine.
+     @param sink The sink; it must outlive the machine.
+     @param allocator The validation's allocator, for the patterns' searches.
+     @param resource The validation's resource, for the machine's stacks past their inline buffers,
+     its scratch strings and the names `propertyNames` reads; it must outlive the machine.
+     @param options The run's depth limit and its applicator bits.
+    */
+    machine(const compiled_schema<Traits>& schema, Sink& sink, allocator_type allocator,
+            std::pmr::memory_resource& resource, machine_options options) noexcept
+        : schema_(schema),
+          document_(schema.document),
+          plan_(schema.code),
+          sink_(sink),
+          allocator_(allocator),
+          resource_(&resource),
+          name_arena_(name_buffer_.data(), name_buffer_.size(), &resource),
+          name_json_(name_arena_),
+          name_(boost::json::storage_ptr(&name_json_)),
+          options_(std::move(options)),
+          frames_(std::pmr::polymorphic_allocator<frame>(&resource)),
+          instance_path_(std::pmr::polymorphic_allocator<path_token>(&resource)),
+          evaluation_path_(std::pmr::polymorphic_allocator<path_token>(&resource)),
+          names_(std::pmr::polymorphic_allocator<std::string_view>(&resource)),
+          name_kinds_(std::pmr::polymorphic_allocator<std::uint8_t>(&resource)),
+          indices_(std::pmr::polymorphic_allocator<std::size_t>(&resource)),
+          refusals_(&resource),
+          instance_location_(&resource),
+          keyword_location_(&resource),
+          absolute_location_(&resource),
+          pointer_(&resource) {}
+
+    /** Not copyable: its stacks and its sink belong to one run. */
+    machine(const machine&) = delete;
+    /** Not copyable: its stacks and its sink belong to one run. */
+    machine& operator=(const machine&) = delete;
+    /** Not movable: the name it gives a child is its own member. */
+    machine(machine&&) = delete;
+    /** Not movable: the name it gives a child is its own member. */
+    machine& operator=(machine&&) = delete;
+
+    /** Gives back what its stacks took past their inline buffers. */
+    ~machine() = default;
+
+    /**
+     Runs the plan over `instance`, from the root's block.
+
+     @param instance The instance; it must outlive the run, and the records the sink keeps.
+     @return Whether the instance is valid.
+     @throws std::bad_alloc When the resource throws it; without exceptions, the program ends.
+    */
+    bool run(const boost::json::value& instance) {
+        push_frame(plan_.root_block, instance, 0, 0, 0);
+        std::optional<bool> returned;
+        while (!frames_.empty()) {
+            ++steps_;
+            const std::size_t top = frames_.size() - 1;
+            const block& b = plan_.blocks[frames_[top].block];
+            if (frames_[top].pc == b.first + b.count) {
+                returned = pop_frame();
+                continue;
+            }
+            if (pending_) {  // a child the depth limit refused, delivered as failed
+                returned = std::exchange(pending_, std::nullopt);
+                child_refused_ = true;
+            }
+            const instruction& in = plan_.code[frames_[top].pc];
+            switch (step(top, in, std::exchange(returned, std::nullopt))) {
+                case next::advance: ++frames_[top].pc; break;
+                case next::wait: break;  // a child was pushed, or one refused is pending
+                case next::stop: frames_[top].pc = b.first + b.count; break;  // P6
+            }
+        }
+        return returned.value_or(false);
+    }
+
+    /**
+     How many steps the run took: an instruction run, or a frame popped.
+
+     @return The steps.
+    */
+    [[nodiscard]] std::uint64_t steps() const noexcept { return steps_; }
+
+private:
+    using document_type = ir::basic_document<Traits>;
+    using regex_policy = Traits::regex_policy;
+
+    /** What the run does after a step. */
+    enum class next : std::uint8_t {
+        /** The instruction is done: run the next. */
+        advance,
+        /** It pushed a child, or the depth limit refused one: run the top frame again. */
+        wait,
+        /** The block is decided: return from it. */
+        stop,
+    };
+
+    /** Which keyword of a fused loop a child or a name belongs to. */
+    enum target_kind : std::uint8_t {
+        named = 0,
+        patterned = 1,
+        additional = 2,
+    };
+
+    /** A block being run, and the state of the instruction it waits in. */
+    struct frame {
+        /** The block. */
+        std::uint32_t block = 0;
+        /** The instruction it runs. */
+        std::uint32_t pc = 0;
+        /** The instance it runs on. */
+        const boost::json::value* instance = nullptr;
+        /** The instance's nesting: 0 for the root. */
+        std::uint32_t depth = 0;
+        /** The instance path's size before this frame's token. */
+        std::uint32_t instance_path_size = 0;
+        /** The evaluation path's size before this frame's tokens. */
+        std::uint32_t evaluation_path_size = 0;
+        /** Whether the block holds so far. */
+        bool valid = true;
+        /** Whether it fails whatever the depth limit refused; with `valid` false and this false,
+         * the block is refused. */
+        bool failed = false;
+        /** Whether it runs inside a `not`, where a refused block is not a failed one. */
+        bool negated = false;
+        /** The waiting instruction has a refused child, which its verdict may owe. */
+        bool refused_child = false;
+        /** The waiting instruction's next child: a member, an item, an alternative. */
+        std::uint64_t cursor = 0;
+        /** Its count: passing alternatives, matches, failures, or a target's position. */
+        std::uint64_t count = 0;
+        /** A second count: the failed items past `prefixItems`, or the last target's kind. */
+        std::uint64_t second = 0;
+        /** Its index among the `anyOf` and `oneOf` evaluations of the run. */
+        std::uint64_t applicator = 0;
+        /** Whether its failed alternatives count (P4). */
+        bool keep_failed = false;
+        /** Whether a target matched the current member. */
+        bool matched = false;
+        /** The sink's mark before the child that may be discarded. */
+        Sink::mark mark{};
+        /** Where its names begin on `names_`. */
+        std::uint32_t names = 0;
+        /** Where its names' keywords begin on `name_kinds_`. */
+        std::uint32_t kinds = 0;
+        /** Where its indices begin on `indices_`. */
+        std::uint32_t indices = 0;
+        /** Inside a `not` with a recording sink, where the innermost one's refusal goes. */
+        std::uint32_t refusal_slot = 0;
+        /** The size of `refusals_` when the block began. */
+        std::uint32_t block_refusals = 0;
+        /** The size of `refusals_` when the waiting instruction began. */
+        std::uint32_t refusals = 0;
+    };
+
+    /** A child the depth limit refused inside a `not`: its error, recorded again by the `not`. */
+    struct refusal {
+        /** The keyword that applied the child, or null. */
+        const ir::keyword* keyword = nullptr;
+        /** The child's instance. */
+        const boost::json::value* received = nullptr;
+        /** The child's instance location. */
+        std::pmr::string instance_location;
+        /** The keyword's evaluation path. */
+        std::pmr::string keyword_location;
+        /** The keyword's absolute location. */
+        std::pmr::string absolute_location;
+    };
+
+    /** A child to push: its block, its instance, and the tokens it adds to the two paths. */
+    struct child_step {
+        /** The block. */
+        std::uint32_t block = 0;
+        /** The instance it runs on. */
+        const boost::json::value* instance = nullptr;
+        /** The keyword that applies it, for its evaluation path and a depth error. */
+        const ir::keyword* source = nullptr;
+        /** A second evaluation token: an index, a name or a pattern. */
+        std::optional<path_token> member{};
+        /** The instance's token, when the child descends into an item, a member or a name. */
+        std::optional<path_token> at{};
+        /** Whether it is the operand of a `not`. */
+        bool negates = false;
+    };
+
+    // ---- the run's dispatch
+
+    next step(std::size_t top, const instruction& in, std::optional<bool> child) {
+        switch (in.op) {
+            case opcode::ret: return next::advance;
+            case opcode::type_guard: return step_guard(top, in);
+            case opcode::all_of: return step_all_of(top, in, child);
+            case opcode::any_of:
+            case opcode::one_of: return step_alternatives(top, in, child);
+            case opcode::not_: return step_not(top, in, child);
+            case opcode::if_then_else: return step_if(top, in, child);
+            case opcode::loop_properties:
+            case opcode::loop_property_names:
+            case opcode::loop_dependent_schemas:
+            case opcode::loop_items:
+            case opcode::loop_contains: return step_loop(top, in, child);
+            default: return step_assertion(top, in);
+        }
+    }
+
+    /** `type_guard`: skips the guarded instructions when the instance is not of the type. */
+    next step_guard(std::size_t top, const instruction& in) {
+        if (!has_type(*frames_[top].instance, in.small)) {
+            frames_[top].pc += in.a;
+        }
+        return next::advance;
+    }
+
+    static bool has_type(const boost::json::value& v, std::uint16_t type) noexcept {
+        switch (type) {
+            case ir::type_set::object: return v.is_object();
+            case ir::type_set::array: return v.is_array();
+            case ir::type_set::string: return v.is_string();
+            case ir::type_set::number: return v.is_number();
+            default: return false;
+        }
+    }
+
+    // ---- the assertions
+
+    next step_assertion(std::size_t top, const instruction& in) {
+        const boost::json::value& v = *frames_[top].instance;
+        const std::optional<error_kind> failed = assertion_fails(in, v);
+        if (!failed) {
+            return next::advance;
+        }
+        frames_[top].failed = true;
+        if constexpr (Sink::records) {
+            const std::size_t names = names_.size();
+            const std::size_t indices = indices_.size();
+            const error_details details = details_of(in, v);
+            fail_at(top, keyword_of(in.location), *failed, v, details);
+            names_.resize(names);
+            indices_.resize(indices);
+            return next::advance;
+        } else {
+            frames_[top].valid = false;
+            return next::stop;
+        }
+    }
+
+    /** Nothing when `v` passes the assertion `in`, else the kind of its error. */
+    std::optional<error_kind> assertion_fails(const instruction& in, const boost::json::value& v) {
+        switch (in.op) {
+            case opcode::fail: return error_kind::false_schema;
+            case opcode::assert_type:
+                return holds_type(in, v) ? std::nullopt : std::optional(error_kind::type);
+            case opcode::assert_const:
+                return equal(v, document_.value(ir::value_id{in.a}), *resource_)
+                           ? std::nullopt
+                           : std::optional(error_kind::const_value);
+            case opcode::assert_enum:
+                return in_enum(in, v) ? std::nullopt : std::optional(error_kind::enum_value);
+            case opcode::assert_multiple_of:
+            case opcode::assert_maximum:
+            case opcode::assert_exclusive_maximum:
+            case opcode::assert_minimum:
+            case opcode::assert_exclusive_minimum: return number_fails(in, v);
+            case opcode::assert_length: {
+                const std::uint64_t n = code_points(v.get_string());
+                return count_fails(in, n, error_kind::max_length, error_kind::min_length);
+            }
+            case opcode::assert_pattern: return pattern_fails(in, v);
+            case opcode::assert_item_count:
+                return count_fails(in, v.get_array().size(), error_kind::max_items,
+                                   error_kind::min_items);
+            case opcode::assert_unique:
+                return unique_pair(v.get_array()) ? std::optional(error_kind::unique_items)
+                                                  : std::nullopt;
+            case opcode::assert_property_count:
+                return count_fails(in, v.get_object().size(), error_kind::max_properties,
+                                   error_kind::min_properties);
+            case opcode::assert_required:
+                return missing_required(in, v.get_object(), false)
+                           ? std::optional(error_kind::required)
+                           : std::nullopt;
+            case opcode::assert_dependent_required:
+                return missing_dependencies(in, v.get_object(), false)
+                           ? std::optional(error_kind::dependent_required)
+                           : std::nullopt;
+            default: return std::nullopt;
+        }
+    }
+
+    static bool holds_type(const instruction& in, const boost::json::value& v) noexcept {
+        const ir::type_set set{.bits = static_cast<std::uint8_t>(in.small)};
+        switch (v.kind()) {
+            case boost::json::kind::null: return set.contains(ir::type_set::null);
+            case boost::json::kind::bool_: return set.contains(ir::type_set::boolean);
+            case boost::json::kind::object: return set.contains(ir::type_set::object);
+            case boost::json::kind::array: return set.contains(ir::type_set::array);
+            case boost::json::kind::string: return set.contains(ir::type_set::string);
+            default:
+                return set.contains(ir::type_set::number) ||
+                       (set.contains(ir::type_set::integer) &&
+                        is_integer_value(v, (in.flags & flag_bit) != 0));
+        }
+    }
+
+    bool in_enum(const instruction& in, const boost::json::value& v) {
+        return std::ranges::any_of(operands(in.a, in.b), [&](std::uint32_t id) {
+            return equal(v, document_.value(ir::value_id{id}), *resource_);
+        });
+    }
+
+    /**
+     `multipleOf` and the four bounds, exactly. A value with no decomposition, a non-finite double
+     built in code, fails every one.
+    */
+    std::optional<error_kind> number_fails(const instruction& in, const boost::json::value& v) {
+        const error_kind kind = number_kind(in.op);
+        const std::optional<decomposed> x = decompose_value(v);
+        if (!x) {
+            return kind;
+        }
+        const decomposed bound = decompose(document_.number(ir::number_id{in.a}));
+        if (in.op == opcode::assert_multiple_of) {
+            return is_multiple_of(*x, bound) ? std::nullopt : std::optional(kind);
+        }
+        const std::strong_ordering order = compare(*x, bound);
+        bool holds = false;
+        switch (in.op) {
+            case opcode::assert_maximum: holds = order <= 0; break;
+            case opcode::assert_exclusive_maximum: holds = order < 0; break;
+            case opcode::assert_minimum: holds = order >= 0; break;
+            default: holds = order > 0; break;
+        }
+        return holds ? std::nullopt : std::optional(kind);
+    }
+
+    static error_kind number_kind(opcode op) noexcept {
+        switch (op) {
+            case opcode::assert_multiple_of: return error_kind::multiple_of;
+            case opcode::assert_maximum: return error_kind::maximum;
+            case opcode::assert_exclusive_maximum: return error_kind::exclusive_maximum;
+            case opcode::assert_minimum: return error_kind::minimum;
+            default: return error_kind::exclusive_minimum;
+        }
+    }
+
+    /** The count of a size limit, its two words. */
+    static std::uint64_t count_of(const instruction& in) noexcept {
+        return std::uint64_t{in.a} | (std::uint64_t{in.b} << 32U);
+    }
+
+    static std::optional<error_kind> count_fails(const instruction& in, std::uint64_t n,
+                                                 error_kind maximum, error_kind minimum) noexcept {
+        if ((in.flags & flag_bit) != 0) {
+            return n <= count_of(in) ? std::nullopt : std::optional(maximum);
+        }
+        return n >= count_of(in) ? std::nullopt : std::optional(minimum);
+    }
+
+    /** `pattern`: a search in the validation's allocator; its limit is an error of its own. */
+    std::optional<error_kind> pattern_fails(const instruction& in, const boost::json::value& v) {
+        switch (regex_policy::search(plan_.regexes[in.a], v.get_string(), allocator_)) {
+            case match_result::found: return std::nullopt;
+            case match_result::not_found: return error_kind::pattern;
+            case match_result::limit: return error_kind::pattern_limit;
+        }
+        return error_kind::pattern;
+    }
+
+    /** The first two equal items, by JSON equality, or nothing. */
+    std::optional<std::pair<std::size_t, std::size_t>> unique_pair(const boost::json::array& a) {
+        for (std::size_t i = 0; i < a.size(); ++i) {
+            for (std::size_t j = i + 1; j < a.size(); ++j) {
+                if (equal(a[i], a[j], *resource_)) {
+                    return std::pair(i, j);
+                }
+            }
+        }
+        return std::nullopt;
+    }
+
+    /** Whether a name `required` lists is missing; with `keep`, each is pushed on `names_`. */
+    bool missing_required(const instruction& in, const boost::json::object& o, bool keep) {
+        bool missing = false;
+        for (const std::uint32_t id : operands(in.a, in.b)) {
+            const std::string_view name = document_.string(ir::string_id{id});
+            if (!o.contains(name)) {
+                missing = true;
+                if (!keep) {
+                    return true;
+                }
+                names_.push_back(name);
+            }
+        }
+        return missing;
+    }
+
+    /** Whether a name `dependentRequired` requires is missing; with `keep`, as above. */
+    bool missing_dependencies(const instruction& in, const boost::json::object& o, bool keep) {
+        bool missing = false;
+        for (const ir::dependency& d : document_.dependencies({.first = in.a, .count = in.b})) {
+            if (!o.contains(document_.string(d.name))) {
+                continue;
+            }
+            for (const ir::string_id id : document_.strings(d.strings)) {
+                const std::string_view name = document_.string(id);
+                if (!o.contains(name)) {
+                    missing = true;
+                    if (!keep) {
+                        return true;
+                    }
+                    names_.push_back(name);
+                }
+            }
+        }
+        return missing;
+    }
+
+    /** What a failed assertion has to say, its names and indices pushed on the stacks. */
+    error_details details_of(const instruction& in, const boost::json::value& v) {
+        switch (in.op) {
+            case opcode::assert_length:
+                return {.value = std::uint64_t{code_points(v.get_string())}};
+            case opcode::assert_item_count: return {.value = std::uint64_t{v.get_array().size()}};
+            case opcode::assert_property_count:
+                return {.value = std::uint64_t{v.get_object().size()}};
+            case opcode::assert_unique: {
+                const auto pair = unique_pair(v.get_array());
+                if (!pair) {
+                    return {};
+                }
+                const std::size_t first = indices_.size();
+                indices_.push_back(pair->first);
+                indices_.push_back(pair->second);
+                return {.value = std::span<const std::size_t>(indices_.data() + first, 2)};
+            }
+            case opcode::assert_required:
+            case opcode::assert_dependent_required: {
+                const std::size_t first = names_.size();
+                if (in.op == opcode::assert_required) {
+                    (void)missing_required(in, v.get_object(), true);
+                } else {
+                    (void)missing_dependencies(in, v.get_object(), true);
+                }
+                return names_since(first);
+            }
+            default: return {};
+        }
+    }
+
+    // ---- the logical applicators
+
+    /** `allOf`: each subschema in turn; without records, it stops at the first that fails. */
+    next step_all_of(std::size_t top, const instruction& in, std::optional<bool> child) {
+        const std::span<const std::uint32_t> children = operands(in.a, in.b);
+        if (!child) {
+            start(top);
+        } else if (!*child) {
+            ++frames_[top].count;
+            child_failed(top);
+            if (stops(top)) {
+                return finish(top, next::stop);
+            }
+        }
+        if (frames_[top].cursor == children.size()) {
+            if (frames_[top].count != 0) {
+                fail_at(top, keyword_of(in.location), error_kind::all_of, {});
+            }
+            return finish(top, next::advance);
+        }
+        const auto i = static_cast<std::uint32_t>(frames_[top].cursor++);
+        return push_child(top, {
+                                   .block = children[i],
+                                   .instance = frames_[top].instance,
+                                   .source = keyword_of(in.location),
+                                   .member = path_token{.name = {}, .index = i, .is_index = true},
+                                   .at = std::nullopt,
+                               });
+    }
+
+    /**
+     `anyOf` and `oneOf`: each alternative in turn, a failed one's records discarded unless the
+     applicator's failed alternatives count (P4); without records, `anyOf` stops at its first
+     passing alternative, unless the compiler marked it exhaustive, and `oneOf` at its second.
+    */
+    next step_alternatives(std::size_t top, const instruction& in, std::optional<bool> child) {
+        frame& f = frames_[top];
+        const std::span<const std::uint32_t> children = operands(in.a, in.b);
+        if (!child) {
+            start(top);
+            f.applicator = next_applicator_++;
+            f.keep_failed =
+                options_.replayed != nullptr && test_bit(*options_.replayed, f.applicator);
+        } else if (*child) {
+            ++f.count;
+            if constexpr (Sink::records) {
+                indices_.push_back(static_cast<std::size_t>(f.cursor - 1));
+            }
+        } else {
+            f.refused_child = f.refused_child || child_refused_;
+            if constexpr (Sink::records) {
+                if (!f.keep_failed) {
+                    sink_.discard(f.mark);
+                }
+            }
+        }
+        if constexpr (!Sink::records) {
+            if (in.op == opcode::any_of && f.count > 0 && (in.flags & flag_bit) == 0) {
+                return finish_alternatives(top, in, true);
+            }
+            if (in.op == opcode::one_of && f.count > 1) {
+                return finish_alternatives(top, in, false);
+            }
+        }
+        if (f.cursor == children.size()) {
+            return finish_alternatives(top, in,
+                                       in.op == opcode::any_of ? f.count > 0 : f.count == 1);
+        }
+        if constexpr (Sink::records) {
+            f.mark = sink_.checkpoint();
+        }
+        const auto i = static_cast<std::uint32_t>(f.cursor++);
+        return push_child(top, {
+                                   .block = children[i],
+                                   .instance = f.instance,
+                                   .source = keyword_of(in.location),
+                                   .member = path_token{.name = {}, .index = i, .is_index = true},
+                                   .at = std::nullopt,
+                               });
+    }
+
+    next finish_alternatives(std::size_t top, const instruction& in, bool passed) {
+        const frame& f = frames_[top];
+        if (passed) {
+            forget_refusals(f.refusals);
+        } else if (f.count > 1 || !f.refused_child) {
+            frames_[top].failed = true;
+        }
+        if (!passed && f.count == 0 && options_.noted != nullptr) {
+            set_bit(*options_.noted, f.applicator);  // its failed alternatives count
+        }
+        if (!passed) {
+            error_details details{};
+            if (in.op == opcode::one_of) {
+                details.value = std::span<const std::size_t>(indices_.data() + f.indices,
+                                                             indices_.size() - f.indices);
+            }
+            fail_at(top, keyword_of(in.location),
+                    in.op == opcode::any_of ? error_kind::any_of : error_kind::one_of, details);
+        }
+        return finish(top, stops(top) ? next::stop : next::advance);
+    }
+
+    /**
+     `not`: its subschema's records are discarded whatever its verdict (P4). A refused subschema
+     fails it, and the first refusal's error is recorded again, in the node of the `not`.
+    */
+    next step_not(std::size_t top, const instruction& in, std::optional<bool> child) {
+        if (!child) {
+            start(top);
+            if constexpr (Sink::records) {
+                frames_[top].mark = sink_.checkpoint();
+            }
+            return push_child(top, {
+                                       .block = in.a,
+                                       .instance = frames_[top].instance,
+                                       .source = keyword_of(in.location),
+                                       .member = std::nullopt,
+                                       .at = std::nullopt,
+                                       .negates = true,
+                                   });
+        }
+        if constexpr (Sink::records) {
+            sink_.discard(frames_[top].mark);
+        }
+        if (*child) {
+            frames_[top].failed = true;
+            fail_at(top, keyword_of(in.location), error_kind::not_schema, {});
+        } else if (child_refused_) {
+            frames_[top].valid = false;
+            record_refusal(top);
+        }
+        return finish(top, stops(top) ? next::stop : next::advance);
+    }
+
+    /**
+     `if`, `then` and `else`: the condition, its records discarded when it fails (P4), then the
+     branch it chooses, when there is one.
+    */
+    next step_if(std::size_t top, const instruction& in, std::optional<bool> child) {
+        frame& f = frames_[top];
+        if (!child) {
+            start(top);
+            f.cursor = 1;
+            if constexpr (Sink::records) {
+                f.mark = sink_.checkpoint();
+            }
+            return push_child(top, {
+                                       .block = in.a,
+                                       .instance = f.instance,
+                                       .source = keyword_of(in.location),
+                                       .member = std::nullopt,
+                                       .at = std::nullopt,
+                                   });
+        }
+        if (f.cursor == 1) {
+            if (!*child) {
+                f.refused_child = child_refused_;
+                if constexpr (Sink::records) {
+                    sink_.discard(f.mark);
+                }
+            }
+            const std::uint32_t branch = plan_.operands[in.b + (*child ? 0 : 1)];
+            if (branch == no_block) {
+                forget_refusals(f.refusals);
+                return finish(top, next::advance);
+            }
+            f.cursor = 2;
+            const ir::node_id node = node_of(top);
+            return push_child(
+                top, {
+                         .block = branch,
+                         .instance = f.instance,
+                         .source = document_.find(
+                             node, *child ? ir::keyword_kind::then_ : ir::keyword_kind::else_),
+                         .member = std::nullopt,
+                         .at = std::nullopt,
+                     });
+        }
+        if (*child) {
+            forget_refusals(f.refusals);
+            return finish(top, next::advance);
+        }
+        if (!f.refused_child) {  // else the branch of a refused condition decides nothing
+            child_failed(top);
+        }
+        fail_at(top, keyword_of(in.location), error_kind::if_then_else, {});
+        return finish(top, stops(top) ? next::stop : next::advance);
+    }
+
+    // ---- the loops
+
+    next step_loop(std::size_t top, const instruction& in, std::optional<bool> child) {
+        if (!child) {
+            start(top);
+        }
+        switch (in.op) {
+            case opcode::loop_properties: return step_properties(top, in, child);
+            case opcode::loop_property_names: return step_property_names(top, in, child);
+            case opcode::loop_dependent_schemas: return step_dependent_schemas(top, in, child);
+            case opcode::loop_items: return step_items(top, in, child);
+            default: return step_contains(top, in, child);
+        }
+    }
+
+    /**
+     `properties`, `patternProperties` and `additionalProperties`, one loop over the members: for
+     each, the named block, each pattern block whose regex finds the name, then the additional
+     block when neither matched.
+    */
+    next step_properties(std::size_t top, const instruction& in, std::optional<bool> child) {
+        frame& f = frames_[top];
+        const boost::json::object& members = f.instance->get_object();
+        if (child && !*child) {
+            child_failed(top);
+            if (stops(top)) {
+                return finish(top, next::stop);
+            }
+            if constexpr (Sink::records) {
+                names_.push_back(member_at(members, f.cursor).key());
+                name_kinds_.push_back(static_cast<std::uint8_t>(f.second));
+            }
+        }
+        while (f.cursor < members.size()) {
+            const auto& member = member_at(members, f.cursor);
+            if (const auto target = next_target(top, in, member)) {
+                return push_child(top, *target);
+            }
+            if (stops(top)) {  // a pattern's search reached its limit
+                return finish(top, next::stop);
+            }
+            ++f.cursor;  // every target of this member ran
+            f.count = 0;
+            f.matched = false;
+        }
+        if constexpr (Sink::records) {
+            fail_per_kind(top);
+        }
+        return finish(top, stops(top) ? next::stop : next::advance);
+    }
+
+    static const boost::json::key_value_pair& member_at(const boost::json::object& o,
+                                                        std::uint64_t i) noexcept {
+        return *(o.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+
+    /**
+     The current member's next target, `f.count` its position among them: 0 the named block, 1 to
+     the pattern count each pattern's, then the additional block.
+    */
+    std::optional<child_step> next_target(std::size_t top, const instruction& in,
+                                          const boost::json::key_value_pair& member) {
+        frame& f = frames_[top];
+        const std::string_view key = member.key();
+        const ir::node_id node = node_of(top);
+        const std::uint32_t names = plan_.operands[in.a];
+        const std::uint32_t additional_block = plan_.operands[in.b];
+        const std::uint32_t patterns = plan_.operands[in.b + 1];
+        const auto descend = path_token{.name = key, .index = 0, .is_index = false};
+        if (f.count == 0) {
+            f.count = 1;
+            if (const auto block = named_block(in.a + 1, names, key)) {
+                f.matched = true;
+                f.second = named;
+                return child_step{
+                    .block = *block,
+                    .instance = &member.value(),
+                    .source = document_.find(node, ir::keyword_kind::properties),
+                    .member = path_token{.name = key, .index = 0, .is_index = false},
+                    .at = descend,
+                };
+            }
+        }
+        while (f.count <= patterns) {
+            const std::uint32_t i = static_cast<std::uint32_t>(f.count) - 1;
+            ++f.count;
+            const std::uint32_t pair = in.b + 2 + (2 * i);
+            const ir::keyword* source = document_.find(node, ir::keyword_kind::pattern_properties);
+            switch (regex_policy::search(plan_.regexes[plan_.operands[pair]], key, allocator_)) {
+                case match_result::not_found: continue;
+                case match_result::limit:
+                    f.failed = true;
+                    fail_at(top, source, error_kind::pattern_limit, {});
+                    if constexpr (!Sink::records) {
+                        return std::nullopt;
+                    }
+                    continue;
+                case match_result::found: break;
+            }
+            f.matched = true;
+            f.second = patterned;
+            return child_step{
+                .block = plan_.operands[pair + 1],
+                .instance = &member.value(),
+                .source = source,
+                .member =
+                    path_token{.name = pattern_text(source, i), .index = 0, .is_index = false},
+                .at = descend,
+            };
+        }
+        if (f.count == patterns + 1) {
+            f.count = patterns + 2;
+            if (!f.matched && additional_block != no_block) {
+                f.second = additional;
+                return child_step{
+                    .block = additional_block,
+                    .instance = &member.value(),
+                    .source = document_.find(node, ir::keyword_kind::additional_properties),
+                    .member = std::nullopt,
+                    .at = descend,
+                };
+            }
+        }
+        return std::nullopt;
+    }
+
+    /** The block of `key` in the name table of `count` pairs from `first`, sorted by bytes. */
+    [[nodiscard]] std::optional<std::uint32_t> named_block(std::uint32_t first, std::uint32_t count,
+                                                           std::string_view key) const noexcept {
+        std::uint32_t low = 0;
+        std::uint32_t high = count;
+        while (low < high) {
+            const std::uint32_t middle = low + ((high - low) / 2);
+            const std::string_view name =
+                document_.string(ir::string_id{plan_.operands[first + (2 * middle)]});
+            if (name < key) {
+                low = middle + 1;
+            } else if (key < name) {
+                high = middle;
+            } else {
+                return plan_.operands[first + (2 * middle) + 1];
+            }
+        }
+        return std::nullopt;
+    }
+
+    /** The text of the `i`-th entry of `patternProperties`, for the evaluation path. */
+    std::string_view pattern_text(const ir::keyword* source, std::uint32_t i) const noexcept {
+        if (source == nullptr) {
+            return {};
+        }
+        const auto* const named = std::get_if<ir::named_subschemas>(&source->data);
+        if (named == nullptr) {
+            return {};
+        }
+        const auto entries = document_.entries(named->entries);
+        return i < entries.size() ? document_.string(entries[i].name) : std::string_view{};
+    }
+
+    /** One error per keyword of `loop_properties` whose members failed, naming them. */
+    void fail_per_kind(std::size_t top) {
+        static constexpr std::array<std::pair<ir::keyword_kind, error_kind>, 3> kinds{
+            {
+                {ir::keyword_kind::properties, error_kind::properties},
+                {ir::keyword_kind::pattern_properties, error_kind::pattern_properties},
+                {ir::keyword_kind::additional_properties, error_kind::additional_properties},
+            },
+        };
+        const std::size_t first = frames_[top].names;
+        const std::size_t kinds_first = frames_[top].kinds;
+        const std::size_t end = names_.size();
+        for (std::size_t k = 0; k < kinds.size(); ++k) {
+            const std::size_t gathered = names_.size();
+            for (std::size_t i = first; i < end; ++i) {
+                if (name_kinds_[kinds_first + (i - first)] == k) {
+                    names_.push_back(names_[i]);
+                }
+            }
+            if (names_.size() != gathered) {
+                fail_at(top, document_.find(node_of(top), kinds[k].first), kinds[k].second,
+                        names_since(gathered));
+                names_.resize(gathered);
+            }
+        }
+    }
+
+    /** `propertyNames`: its block on each name, a string value in the validation's resource. */
+    next step_property_names(std::size_t top, const instruction& in, std::optional<bool> child) {
+        frame& f = frames_[top];
+        const boost::json::object& members = f.instance->get_object();
+        if (child && !*child) {
+            child_failed(top);
+            if (stops(top)) {
+                return finish(top, next::stop);
+            }
+            if constexpr (Sink::records) {
+                names_.push_back(member_at(members, f.cursor - 1).key());
+            }
+        }
+        if (f.cursor == members.size()) {
+            if (names_.size() != f.names) {
+                fail_at(top, keyword_of(in.location), error_kind::property_names,
+                        names_since(f.names));
+            }
+            return finish(top, stops(top) ? next::stop : next::advance);
+        }
+        const std::string_view key = member_at(members, f.cursor).key();
+        ++f.cursor;
+        // One name at a time: its block runs on a string, where no loop runs, so no other name
+        // is alive; the arena starts over for each, so a short name allocates nothing.
+        kept_name_ = nullptr;
+        name_.emplace_null();
+        name_arena_.release();
+        name_.emplace_string().assign(key);
+        return push_child(top, {
+                                   .block = in.a,
+                                   .instance = &name_,
+                                   .source = keyword_of(in.location),
+                                   .member = std::nullopt,
+                                   .at = path_token{.name = key, .index = 0, .is_index = false},
+                               });
+    }
+
+    /** `dependentSchemas`: each entry whose name the instance has, on the instance itself. */
+    next step_dependent_schemas(std::size_t top, const instruction& in, std::optional<bool> child) {
+        frame& f = frames_[top];
+        const auto name_at = [&](std::uint64_t i) {
+            return document_.string(ir::string_id{plan_.operands[in.a + (2 * i)]});
+        };
+        if (child && !*child) {
+            child_failed(top);
+            if (stops(top)) {
+                return finish(top, next::stop);
+            }
+            if constexpr (Sink::records) {
+                names_.push_back(name_at(f.cursor - 1));
+            }
+        }
+        const boost::json::object& o = f.instance->get_object();
+        while (f.cursor < in.b) {
+            const std::uint64_t i = f.cursor++;
+            if (o.contains(name_at(i))) {
+                return push_child(
+                    top,
+                    {
+                        .block = plan_.operands[in.a + (2 * i) + 1],
+                        .instance = f.instance,
+                        .source = keyword_of(in.location),
+                        .member = path_token{.name = name_at(i), .index = 0, .is_index = false},
+                        .at = std::nullopt,
+                    });
+            }
+        }
+        if (names_.size() != f.names) {
+            fail_at(top, keyword_of(in.location), error_kind::dependent_schemas,
+                    names_since(f.names));
+        }
+        return finish(top, stops(top) ? next::stop : next::advance);
+    }
+
+    /** `prefixItems` and `items`: the prefix's blocks on the first items, the rest's on others. */
+    next step_items(std::size_t top, const instruction& in, std::optional<bool> child) {
+        frame& f = frames_[top];
+        const boost::json::array& items = f.instance->get_array();
+        const std::uint32_t prefix = plan_.operands[in.a];
+        if (child && !*child) {
+            child_failed(top);
+            if (stops(top)) {
+                return finish(top, next::stop);
+            }
+            ++(f.cursor - 1 < prefix ? f.count : f.second);
+        }
+        if (f.cursor < items.size()) {
+            const std::uint64_t i = f.cursor;
+            const bool in_prefix = i < prefix;
+            const std::uint32_t block =
+                in_prefix ? plan_.operands[in.a + 1 + static_cast<std::uint32_t>(i)] : in.b;
+            if (block != no_block) {
+                ++f.cursor;
+                const ir::node_id node = node_of(top);
+                std::optional<path_token> member;
+                if (in_prefix) {
+                    member = path_token{.name = {}, .index = i, .is_index = true};
+                }
+                return push_child(
+                    top,
+                    {
+                        .block = block,
+                        .instance = &items[static_cast<std::size_t>(i)],
+                        .source = document_.find(node, in_prefix ? ir::keyword_kind::prefix_items
+                                                                 : ir::keyword_kind::items),
+                        .member = member,
+                        .at = path_token{.name = {}, .index = i, .is_index = true},
+                    });
+            }
+        }
+        if constexpr (Sink::records) {
+            const ir::node_id node = node_of(top);
+            if (f.count != 0) {
+                fail_at(top, document_.find(node, ir::keyword_kind::prefix_items),
+                        error_kind::prefix_items, {.value = f.count});
+            }
+            if (f.second != 0) {
+                fail_at(top, document_.find(node, ir::keyword_kind::items), error_kind::items,
+                        {.value = f.second});
+            }
+        }
+        return finish(top, stops(top) ? next::stop : next::advance);
+    }
+
+    /** The bounds of `loop_contains`: `minContains`, 1 by default, and `maxContains`. */
+    struct contains_bounds {
+        std::uint64_t minimum = 1;
+        std::uint64_t maximum = 0;
+        bool bounded = false;
+    };
+
+    [[nodiscard]] contains_bounds bounds_of(const instruction& in) const noexcept {
+        const auto word = [&](std::uint32_t i) { return std::uint64_t{plan_.operands[in.b + i]}; };
+        return {
+            .minimum = word(0) | (word(1) << 32U),
+            .maximum = word(2) | (word(3) << 32U),
+            .bounded = (in.flags & flag_bit) != 0,
+        };
+    }
+
+    /**
+     `contains`, with `minContains` and `maxContains`: counts the matching items, a non-matching
+     item's records discarded (P4), then checks the bounds.
+    */
+    next step_contains(std::size_t top, const instruction& in, std::optional<bool> child) {
+        frame& f = frames_[top];
+        const boost::json::array& items = f.instance->get_array();
+        const contains_bounds bounds = bounds_of(in);
+        if (child && *child) {
+            ++f.count;
+        } else if (child) {
+            f.refused_child = f.refused_child || child_refused_;
+            if constexpr (Sink::records) {
+                sink_.discard(f.mark);
+            }
+        }
+        if constexpr (!Sink::records) {
+            if (const auto decided = contains_decided(top, bounds)) {
+                return finish(top, *decided);
+            }
+        }
+        if (f.cursor == items.size()) {
+            return finish_contains(top, in, bounds);
+        }
+        const std::uint64_t i = f.cursor++;
+        if constexpr (Sink::records) {
+            f.mark = sink_.checkpoint();
+        }
+        const next pushed =
+            push_child(top, {
+                                .block = in.a,
+                                .instance = &items[static_cast<std::size_t>(i)],
+                                .source = keyword_of(in.location),
+                                .member = std::nullopt,
+                                .at = path_token{.name = {}, .index = i, .is_index = true},
+                            });
+        if constexpr (Sink::records) {
+            if (pending_) {  // the depth limit's error is kept, not discarded with the item
+                frames_[top].mark = sink_.checkpoint();
+            }
+        }
+        return pushed;
+    }
+
+    /**
+     Without records, whether `contains` is decided before its last item: failed past an item
+     the depth limit refused or past `maxContains`, passed at `minContains` without a maximum.
+
+     Tip: `minContains: 0` passes before the first item, unless the limit refuses the items, which
+     a recording run meets.
+    */
+    std::optional<next> contains_decided(std::size_t top, const contains_bounds& bounds) noexcept {
+        frame& f = frames_[top];
+        if (bounds.bounded && f.count > bounds.maximum) {
+            f.valid = false;
+            f.failed = true;
+        }
+        if (stops(top)) {
+            return next::stop;
+        }
+        const bool refuses = f.valid && !f.instance->get_array().empty() && at_limit(top);
+        if (!bounds.bounded && f.count >= bounds.minimum && !refuses) {
+            return next::advance;
+        }
+        return std::nullopt;
+    }
+
+    /** `contains` after its last item: the matches checked against the bounds. */
+    next finish_contains(std::size_t top, const instruction& in, const contains_bounds& bounds) {
+        const frame& f = frames_[top];
+        const ir::node_id node = node_of(top);
+        if (f.count < bounds.minimum) {
+            frames_[top].failed = f.failed || !f.refused_child;
+            const ir::keyword* minimum = document_.find(node, ir::keyword_kind::min_contains);
+            fail_at(top, minimum == nullptr ? keyword_of(in.location) : minimum,
+                    minimum == nullptr ? error_kind::contains : error_kind::min_contains,
+                    {.value = f.count});
+        }
+        if (bounds.bounded && f.count > bounds.maximum) {
+            frames_[top].failed = true;
+            fail_at(top, document_.find(node, ir::keyword_kind::max_contains),
+                    error_kind::max_contains, {.value = f.count});
+        }
+        if (f.valid) {  // it holds without the items refused
+            forget_refusals(f.refusals);
+        }
+        return finish(top, stops(top) ? next::stop : next::advance);
+    }
+
+    // ---- frames and paths
+
+    /** Notes where the waiting instruction's names and indices begin. */
+    void start(std::size_t top) noexcept {
+        frames_[top].names = static_cast<std::uint32_t>(names_.size());
+        frames_[top].kinds = static_cast<std::uint32_t>(name_kinds_.size());
+        frames_[top].indices = static_cast<std::uint32_t>(indices_.size());
+        frames_[top].refusals = static_cast<std::uint32_t>(refusals_.size());
+    }
+
+    /** Whether the depth limit refuses every child of the top frame's instance. */
+    [[nodiscard]] bool at_limit(std::size_t top) const noexcept {
+        return frames_[top].depth >= options_.max_depth;
+    }
+
+    /** The top frame's child failed: so does the frame, or it is refused if the child was. */
+    void child_failed(std::size_t top) noexcept {
+        frames_[top].valid = false;
+        if (!child_refused_) {
+            frames_[top].failed = true;
+        }
+    }
+
+    /**
+     Whether a run without records leaves the block now (P6): it failed, or it is refused outside
+     every `not`, where that is the same.
+    */
+    [[nodiscard]] bool stops(std::size_t top) const noexcept {
+        if constexpr (Sink::records) {
+            return false;
+        } else {
+            const frame& f = frames_[top];
+            return !f.valid && (f.failed || !f.negated);
+        }
+    }
+
+    /** Ends the waiting instruction: its state reset, its names and indices dropped. */
+    next finish(std::size_t top, next n) {
+        frame& f = frames_[top];
+        names_.resize(f.names);
+        name_kinds_.resize(f.kinds);
+        indices_.resize(f.indices);
+        f.cursor = 0;
+        f.count = 0;
+        f.second = 0;
+        f.applicator = 0;
+        f.keep_failed = false;
+        f.matched = false;
+        f.refused_child = false;
+        return n;
+    }
+
+    /**
+     Pushes `c`'s frame, after its tokens. Past the depth limit, it pushes nothing: the keyword
+     fails with `depth_limit` at the child's instance location, and the child is delivered as
+     failed at the next step.
+    */
+    next push_child(std::size_t top, const child_step& c) {
+        const std::uint32_t depth = frames_[top].depth + (c.at ? 1U : 0U);
+        const auto instance_size = static_cast<std::uint32_t>(instance_path_.size());
+        const auto evaluation_size = static_cast<std::uint32_t>(evaluation_path_.size());
+        if constexpr (Sink::records) {
+            if (c.at) {
+                instance_path_.push_back(*c.at);
+            }
+        }
+        if (c.at && depth > options_.max_depth) {
+            refusing_ = true;
+            fail_at(top, c.source, error_kind::depth_limit, *c.instance,
+                    {.value = std::uint64_t{options_.max_depth}});
+            refusing_ = false;
+            instance_path_.resize(instance_size);
+            pending_ = false;
+            return next::wait;
+        }
+        if constexpr (Sink::records) {
+            const std::string_view keyword =
+                c.source == nullptr ? std::string_view{} : document_.string(c.source->name);
+            evaluation_path_.push_back(path_token{
+                .name = keyword,
+                .index = 0,
+                .is_index = false,
+            });
+            if (c.member) {
+                evaluation_path_.push_back(*c.member);
+            }
+        }
+        const bool negated = frames_[top].negated || c.negates;
+        const std::uint32_t slot =
+            c.negates ? static_cast<std::uint32_t>(refusals_.size()) : frames_[top].refusal_slot;
+        push_frame(c.block, *c.instance, depth, instance_size, evaluation_size);
+        frames_.back().negated = negated;
+        frames_.back().refusal_slot = slot;
+        return next::wait;
+    }
+
+    void push_frame(std::uint32_t block, const boost::json::value& instance, std::uint32_t depth,
+                    std::uint32_t instance_size, std::uint32_t evaluation_size) {
+        frames_.push_back({
+            .block = block,
+            .pc = plan_.blocks[block].first,
+            .instance = &instance,
+            .depth = depth,
+            .instance_path_size = instance_size,
+            .evaluation_path_size = evaluation_size,
+            .block_refusals = static_cast<std::uint32_t>(refusals_.size()),
+        });
+        if constexpr (Sink::records) {
+            sink_.enter(context_of(frames_.back()));
+        }
+    }
+
+    /** Pops the top frame, and returns its verdict. */
+    bool pop_frame() {
+        const frame& f = frames_.back();
+        const bool valid = f.valid;
+        child_refused_ = !valid && !f.failed;
+        if (!child_refused_) {
+            forget_refusals(f.block_refusals);
+        }
+        if constexpr (Sink::records) {
+            sink_.leave(context_of(f), valid);
+        }
+        instance_path_.resize(f.instance_path_size);
+        evaluation_path_.resize(f.evaluation_path_size);
+        frames_.pop_back();
+        return valid;
+    }
+
+    [[nodiscard]] ir::node_id node_of(std::size_t top) const noexcept {
+        return plan_.blocks[frames_[top].block].node;
+    }
+
+    /** Where `f` stands, for the sink: the paths, its node's resource and pointer. */
+    event_context context_of(const frame& f) {
+        const ir::node_id node = plan_.blocks[f.block].node;
+        pointer_.clear();
+        document_.write_pointer(document_.at(node).pointer, pointer_);
+        return {
+            .evaluation_path = {evaluation_path_.data(), evaluation_path_.size()},
+            .instance_path = {instance_path_.data(), instance_path_.size()},
+            .resource_uri = resource_uri(node),
+            .schema_pointer = pointer_,
+        };
+    }
+
+    [[nodiscard]] std::string_view resource_uri(ir::node_id node) const noexcept {
+        const auto r = static_cast<std::size_t>(document_.at(node).resource);
+        return document_.string(document_.resources()[r].uri);
+    }
+
+    /** The keyword of the location `location`, or null for one that belongs to no keyword. */
+    [[nodiscard]] const ir::keyword* keyword_of(std::uint32_t location) const noexcept {
+        if (location == no_location) {
+            return nullptr;
+        }
+        const keyword_location& l = plan_.locations[location];
+        const auto index = static_cast<std::uint32_t>(l.keyword);
+        return &document_.keywords(l.node)[index - document_.at(l.node).keywords.first];
+    }
+
+    // ---- errors
+
+    /** The keyword `k` of the top frame fails, on its instance. */
+    void fail_at(std::size_t top, const ir::keyword* k, error_kind kind,
+                 const error_details& details) {
+        fail_at(top, k, kind, *frames_[top].instance, details);
+    }
+
+    /**
+     The keyword `k` of the top frame fails on `received`: the frame no longer holds, and a
+     recording sink gets the error, its three locations rendered into the scratch strings.
+    */
+    void fail_at(std::size_t top, const ir::keyword* k, error_kind kind,
+                 const boost::json::value& received, const error_details& details) {
+        frames_[top].valid = false;
+        if constexpr (Sink::records) {
+            const boost::json::value* const kept = &received == &name_ ? keep_name() : &received;
+            const ir::node_id node = node_of(top);
+            const std::string_view name =
+                k == nullptr ? std::string_view{} : document_.string(k->name);
+            render(instance_location_, instance_path_);
+            render(keyword_location_, evaluation_path_);
+            pointer_.clear();
+            document_.write_pointer(document_.at(node).pointer, pointer_);
+            if (k != nullptr) {
+                append_token(keyword_location_, name);
+                append_token(pointer_, name);
+            }
+            absolute_location_.assign(resource_uri(node));
+            absolute_location_.push_back('#');
+            append_fragment(absolute_location_, pointer_);
+            const frame& f = frames_[top];
+            if (refusing_ && f.negated && refusals_.size() == f.refusal_slot) {
+                refusals_.push_back({
+                    .keyword = k,
+                    .received = kept,
+                    .instance_location = std::pmr::string(instance_location_, resource_),
+                    .keyword_location = std::pmr::string(keyword_location_, resource_),
+                    .absolute_location = std::pmr::string(absolute_location_, resource_),
+                });
+            }
+            sink_.fail(error_access::make_error({
+                .kind = kind,
+                .keyword = name,
+                .instance_location = instance_location_,
+                .keyword_location = keyword_location_,
+                .absolute_keyword_location = absolute_location_,
+                .expected = expected_of(k),
+                .received = kept,
+                .details = details,
+            }));
+        }
+    }
+
+    /** The `expected` of an error of the keyword `k`, or of the schema `false` when null. */
+    [[nodiscard]] const boost::json::value* expected_of(const ir::keyword* k) const noexcept {
+        if (k == nullptr) {
+            return &schema_.false_schema;
+        }
+        return k->source == ir::no_value ? &schema_.unwritten : &document_.value(k->source);
+    }
+
+    /**
+     The name `propertyNames` runs its block on, copied once where the sink's records live: the
+     machine's own value goes with the next name.
+    */
+    const boost::json::value* keep_name() {
+        if (kept_name_ == nullptr) {
+            BOOST_ASSERT(options_.names.is_deallocate_trivial());
+            void* const place =
+                options_.names->allocate(sizeof(boost::json::value), alignof(boost::json::value));
+            kept_name_ = ::new (place) boost::json::value(name_.get_string(), options_.names);
+        }
+        return kept_name_;
+    }
+
+    // ---- what the depth limit refused
+
+    /**
+     The `not` of the top frame fails with its operand's first refusal: the error recorded again in
+     the node of the `not`, and the refusal kept for the `not` outside when that has none.
+    */
+    void record_refusal(std::size_t top) {
+        if constexpr (Sink::records) {
+            const frame& f = frames_[top];
+            BOOST_ASSERT(refusals_.size() > f.refusals);
+            const refusal& r = refusals_[f.refusals];
+            sink_.fail(error_access::make_error({
+                .kind = error_kind::depth_limit,
+                .keyword =
+                    r.keyword == nullptr ? std::string_view{} : document_.string(r.keyword->name),
+                .instance_location = r.instance_location,
+                .keyword_location = r.keyword_location,
+                .absolute_keyword_location = r.absolute_location,
+                .expected = expected_of(r.keyword),
+                .received = r.received,
+                .details = {.value = std::uint64_t{options_.max_depth}},
+            }));
+            if (!f.negated || f.refusals != f.refusal_slot) {
+                forget_refusals(f.refusals);
+            }
+        }
+    }
+
+    /** Drops the refusals past the first `size`: what they hid decided nothing. */
+    void forget_refusals(std::size_t size) noexcept {
+        while (refusals_.size() > size) {
+            refusals_.pop_back();
+        }
+    }
+
+    template <std::size_t N>
+    static void render(std::pmr::string& out, const inline_stack<path_token, N>& path) {
+        out.clear();
+        for (const path_token& token : path) {
+            if (token.is_index) {
+                append_index(out, token.index);
+            } else {
+                append_token(out, token.name);
+            }
+        }
+    }
+
+    // ---- small helpers
+
+    /** The details that list the names on `names_` from `first`. */
+    [[nodiscard]] error_details names_since(std::size_t first) const noexcept {
+        const std::span<const std::string_view> names(names_.data() + first, names_.size() - first);
+        return {.value = names};
+    }
+
+    [[nodiscard]] std::span<const std::uint32_t> operands(std::uint32_t first,
+                                                          std::uint32_t count) const noexcept {
+        return {plan_.operands.data() + first, count};
+    }
+
+    static bool test_bit(const alternative_bits& bits, std::uint64_t i) noexcept {
+        const std::uint64_t word = i / 64;
+        return word < bits.size() && ((bits[word] >> (i % 64)) & 1U) != 0;
+    }
+
+    static void set_bit(alternative_bits& bits, std::uint64_t i) {
+        const std::uint64_t word = i / 64;
+        if (word >= bits.size()) {
+            bits.resize(word + 1, 0);
+        }
+        bits[word] |= std::uint64_t{1} << (i % 64);
+    }
+
+    const compiled_schema<Traits>& schema_;
+    const document_type& document_;
+    const plan<Traits>& plan_;
+    Sink& sink_;
+    allocator_type allocator_;
+    std::pmr::memory_resource* resource_;
+    /**
+     The name `propertyNames` runs its block on, one at a time: in an inline buffer of
+     @ref name_inline_bytes, then in the validation's resource.
+    */
+    std::array<std::byte, name_inline_bytes> name_buffer_{};
+    std::pmr::monotonic_buffer_resource name_arena_;
+    json_resource name_json_;
+    boost::json::value name_;
+    machine_options options_;
+    inline_stack<frame, 32> frames_;
+    inline_stack<path_token, 64> instance_path_;
+    inline_stack<path_token, 64> evaluation_path_;
+    /** The names an applicator's error lists, each one's on top of its children's. */
+    inline_stack<std::string_view, 8> names_;
+    /** For `loop_properties`, which keyword each of its names belongs to. */
+    inline_stack<std::uint8_t, 8> name_kinds_;
+    /** The indices an error lists: two equal items, or the passing alternatives of `oneOf`. */
+    inline_stack<std::size_t, 8> indices_;
+    /** A child the depth limit refused, delivered as failed at the next step. */
+    std::optional<bool> pending_;
+    /** Whether the child last delivered as failed was refused: it fails for the limit alone. */
+    bool child_refused_ = false;
+    /** Whether the error being recorded is a refusal. */
+    bool refusing_ = false;
+    /** The first refusal of each open `not`, from the outermost; a recording sink's alone. */
+    std::pmr::vector<refusal> refusals_;
+    /** The copy of `name_` the sink's records point to, or null until one needs it. */
+    const boost::json::value* kept_name_ = nullptr;
+    std::uint64_t steps_ = 0;
+    std::uint64_t next_applicator_ = 0;
+    std::pmr::string instance_location_;
+    std::pmr::string keyword_location_;
+    std::pmr::string absolute_location_;
+    std::pmr::string pointer_;
+};
+
+}  // namespace webcpp::json_schema::detail
+
+#endif  // WEBCPP_JSON_SCHEMA_DETAIL_VM_MACHINE_HPP

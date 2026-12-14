@@ -1,0 +1,52 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-validating]
+== Validating
+
+A compiled schema validates a `boost::json::value` two ways, which never
+disagree:
+
+* `is_valid(instance)` answers the verdict and records nothing: a node stops
+  at its first failing keyword, `allOf` at its first failing subschema,
+  `anyOf` at its first passing one and `oneOf` at its second;
+* `validate(instance)` evaluates every branch in full and answers an
+  outcome, which holds every error that counts, in evaluation order, a
+  keyword's own error after its subschemas'.
+
+An error says which keyword failed (`kind()` and `keyword()`), and where:
+`instance_location()`, the JSON Pointer of the value it checked;
+`keyword_location()`, the evaluation path to the keyword; and
+`absolute_keyword_location()`, the keyword's own URI, its resource's and its
+pointer as a fragment. `expected()` is the keyword's value in the compiled
+schema, `received()` the instance's value, and `details()` what more the
+kind has to say: the missing names of `required`, the measured length of
+`maxLength`, the two equal items of `uniqueItems`.
+
+[source]
+----
+include::{examples}/json_schema_errors.cpp[tag=errors,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_errors.expected[]
+----
+
+An alternative of `anyOf` or `oneOf` that fails while another passes does
+not count, nor the operand of `not`, a failed `if`, or an item that does not
+match `contains`. When the instance is invalid and an `anyOf` or a `oneOf`
+failed with no passing alternative, its failed alternatives are what explain
+it: `validate` then runs the plan once more from the top, keeping them, and
+never more than twice, however deep such applicators nest.
+
+The outcome keeps the compiled schema alive, so it outlives every handle on
+the schema, and its errors point into the instance, which must outlive it. A
+value nested deeper than `validate_options::max_depth` is an error of kind
+`depth_limit` at that place, and its branch fails (<<json_schema-limits>>). A
+`not` whose subschema failed only for that fails too, with the same error: what
+the limit hid could have matched.
+One compiled schema validates on any number of threads at once.

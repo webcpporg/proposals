@@ -1,0 +1,49 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-output]
+== Output
+
+`outcome.to_json(format)` writes the outcome as one of the reports of JSON
+Schema 2020-12 (core, section 12.4), in the storage given:
+
+* `flag`, the verdict alone, `{"valid": false}`;
+* `basic`, the errors as a flat list in evaluation order, or the annotations
+  of a valid instance when some were collected;
+* `detailed`, the failing nodes as the schema nests them: a node with no item
+  is removed, a node with one is replaced by it, and the root is kept;
+* `verbose`, every node evaluated, those that no longer count included, each
+  with its verdict, its errors and its annotations. It needs
+  `validate_options::what` set to `collect::everything`; anything less is
+  `errc::output_not_collected`.
+
+Each unit holds `valid`, `keywordLocation`, `absoluteKeywordLocation` and
+`instanceLocation`, and `error`, the message, or `annotation`. A report needs
+neither the instance nor the outcome once written.
+
+[source]
+----
+include::{examples}/json_schema_output.cpp[tag=output,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_output.expected[]
+----
+
+[#json_schema-messages]
+=== Messages
+
+`outcome.message(error)` writes the message of an error, built only when
+asked: `is_valid` builds none. Each error kind has one English template, with
+named parameters: `\{expected}` and `\{received}`, the two values as compact
+JSON, cut to 64 bytes on a code point; `\{count}`, the number measured;
+`\{names}`, the names quoted; `\{indices}`, the items. `type` reads "Expected
+string but found integer.", `required` "Required properties "name" are
+missing.". A hook in the validate options, `validate_options::messages`,
+replaces the templates entirely: it is called with each error and a string in
+the validation's allocator, and its callable must outlive every outcome that
+writes a message with it.

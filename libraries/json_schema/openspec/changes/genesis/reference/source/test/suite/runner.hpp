@@ -1,0 +1,318 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+// The runner of the official JSON Schema Test Suite: every test of a dialect, through compile,
+// is_valid and validate, against the dialect's known failures, which its record mode writes and
+// no one edits by hand. Split so that no function passes clang-tidy's complexity of 25.
+
+#ifndef WEBCPP_TEST_JSON_SCHEMA_SUITE_RUNNER_HPP
+#define WEBCPP_TEST_JSON_SCHEMA_SUITE_RUNNER_HPP
+
+#include <webcpp/json_schema/dialects/dialect.hpp>
+#include <webcpp/json_schema/errors.hpp>
+
+#include <boost/json.hpp>
+
+#include <algorithm>
+#include <array>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <map>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+namespace webcpp::test::suite {
+
+/** A test of the suite: its file under tests/<dialect>, its case's and its own descriptions. */
+struct test_id {
+    std::string file;
+    std::string case_description;
+    std::string test_description;
+
+    friend bool operator<(const test_id& a, const test_id& b) {
+        return std::tie(a.file, a.case_description, a.test_description) <
+               std::tie(b.file, b.case_description, b.test_description);
+    }
+};
+
+/** How a runner runs; later tasks append members at the end, so every runner's braces hold. */
+struct run_options {
+    /** The suite's root: WEBCPP_TEST_JSON_SCHEMA_TEST_SUITE. */
+    std::string_view root;
+    /** The dialect's directory under tests/: "draft2020-12". */
+    std::string_view dialect;
+    /** The path of the dialect's known failures. */
+    std::string_view known_failures;
+    /** Print the failing tests as a list, with their reasons, instead of checking the list. */
+    bool record = false;
+};
+
+inline std::string read_file(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary);
+    return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+}
+
+/** The dialect's test files, relative to tests/<dialect>, sorted. */
+inline std::vector<std::string> files_of(std::string_view root, std::string_view dialect) {
+    const std::filesystem::path base = std::filesystem::path(root) / "tests" / dialect;
+    std::vector<std::string> files;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(base)) {
+        if (entry.is_regular_file() && entry.path().extension() == ".json") {
+            // Lexically: relative() canonicalizes through the file system, which WASI refuses.
+            const std::filesystem::path& found = entry.path();
+            files.push_back(found.lexically_relative(base).generic_string());
+        }
+    }
+    std::ranges::sort(files);
+    return files;
+}
+
+/** Calls `visit(file, case)` for every case of the dialect, file by file. */
+template <class Visit>
+void for_each_case(std::string_view root, std::string_view dialect, Visit visit) {
+    const std::filesystem::path base = std::filesystem::path(root) / "tests" / dialect;
+    for (const std::string& file : files_of(root, dialect)) {
+        const boost::json::value cases = boost::json::parse(read_file(base / file));
+        for (const auto& c : cases.as_array()) {
+            visit(file, c.as_object());
+        }
+    }
+}
+
+/** Known deviations that stay: (dialect, file, case, test) and why. */
+inline const std::map<std::array<std::string_view, 4>, std::string_view>& permanent_reasons() {
+    static const std::map<std::array<std::string_view, 4>, std::string_view> table{
+        // The bound's double needs 17 digits, which decimal64_t cannot hold: the schema is
+        // invalid_number, never rounded (the owner's decision of 2026-12-09); decimal128_t
+        // traits hold it.
+        {
+            {
+                "draft2020-12",
+                "optional/bignum.json",
+                "minimum integer comparison",
+                "comparison works for very negative numbers",
+            },
+            "permanent: decimal64_t cannot hold the bound; decimal128_t traits can",
+        },
+    };
+    return table;
+}
+
+/** The keywords a case's schema holds anywhere, walked without recursion. */
+struct schema_traits {
+    bool references = false;
+    bool unevaluated = false;
+    bool vocabularies = false;
+    bool compatibility = false;
+};
+
+inline void note_member(schema_traits& t, std::string_view key, const boost::json::value& value,
+                        bool nested) {
+    t.references = t.references || key == "$ref" || key == "$dynamicRef" || key == "$anchor" ||
+                   key == "$dynamicAnchor" || (key == "$id" && nested);
+    t.unevaluated = t.unevaluated || key == "unevaluatedProperties" || key == "unevaluatedItems";
+    t.vocabularies = t.vocabularies || key == "$vocabulary" ||
+                     (key == "$schema" && value.is_string() &&
+                      !webcpp::json_schema::dialect_of_uri(value.get_string()));
+    t.compatibility = t.compatibility || key == "definitions" || key == "dependencies";
+}
+
+inline schema_traits traits_of(const boost::json::value& schema) {
+    schema_traits t;
+    std::vector<std::pair<const boost::json::value*, bool>> work{{&schema, false}};
+    while (!work.empty()) {
+        const auto [v, nested] = work.back();
+        work.pop_back();
+        if (const auto* object = v->if_object()) {
+            for (const auto& member : *object) {
+                note_member(t, member.key(), member.value(), nested);
+                work.emplace_back(&member.value(), true);
+            }
+        } else if (const auto* array = v->if_array()) {
+            for (const auto& item : *array) {
+                work.emplace_back(&item, true);
+            }
+        }
+    }
+    return t;
+}
+
+/**
+ Why a test fails, when a later track owns it: the permanent table, then the file, then the
+ case's schema; empty for a failure to fix.
+*/
+inline std::string reason_for(std::string_view dialect, const test_id& id,
+                              const boost::json::value& schema) {
+    const auto& permanent = permanent_reasons();
+    if (const auto it =
+            permanent.find({dialect, id.file, id.case_description, id.test_description});
+        it != permanent.end()) {
+        return std::string(it->second);
+    }
+    if (id.file.starts_with("optional/format/") || id.file == "optional/format-assertion.json") {
+        return "E5: formats";
+    }
+    if (id.file == "optional/cross-draft.json") {
+        return "E5: other dialects";
+    }
+    if (id.file == "optional/content.json") {
+        return "E5: content";
+    }
+    const schema_traits t = traits_of(schema);
+    if (t.unevaluated) {
+        return "E2: unevaluated";
+    }
+    if (t.references) {
+        return "E2: references";
+    }
+    if (t.vocabularies) {
+        return "E2: vocabularies";
+    }
+    return t.compatibility ? "E2: compatibility keywords" : "";
+}
+
+/** The bookkeeping of one run: what passed, what failed, against what was listed. */
+struct ledger {
+    std::map<test_id, std::string> known;
+    std::map<test_id, bool> seen;
+    boost::json::array recorded;
+    int passed = 0;
+    int unexpected = 0;
+    int unrecordable = 0;
+};
+
+inline std::map<test_id, std::string> read_known(std::string_view path) {
+    std::map<test_id, std::string> known;
+    // Held: a range-for over parse(...).as_array() would read the parsed value after it died.
+    const boost::json::value list = boost::json::parse(read_file(path));
+    for (const auto& entry : list.as_array()) {
+        const auto& o = entry.as_object();
+        known[{
+            .file = boost::json::value_to<std::string>(o.at("file")),
+            .case_description = boost::json::value_to<std::string>(o.at("case")),
+            .test_description = boost::json::value_to<std::string>(o.at("test")),
+        }] = boost::json::value_to<std::string>(o.at("reason"));
+    }
+    return known;
+}
+
+inline void print_id(const char* what, const test_id& id) {
+    std::cout << what << id.file << " / " << id.case_description << " / " << id.test_description;
+}
+
+inline void note_failure(ledger& l, const run_options& options, const test_id& id,
+                         const boost::json::value& schema, const std::string& why) {
+    if (!options.record) {
+        if (!l.known.contains(id)) {
+            ++l.unexpected;
+            print_id("unexpected failure: ", id);
+            std::cout << ": " << why << '\n';
+        }
+        return;
+    }
+    const std::string reason = reason_for(options.dialect, id, schema);
+    if (reason.empty()) {
+        ++l.unrecordable;
+        print_id("not recordable: ", id);
+        std::cout << ": " << why << '\n';
+        return;
+    }
+    l.recorded.push_back({
+        {"file", id.file},
+        {"case", id.case_description},
+        {"test", id.test_description},
+        {"reason", reason},
+    });
+}
+
+/** Why one test fails, or empty when it passes: is_valid and validate must agree with it. */
+template <class Schema>
+std::string_view verdict_of(const Schema& schema, const boost::json::object& test) {
+    const bool flag = schema.is_valid(test.at("data"));
+    const auto outcome = schema.validate(test.at("data"));
+    if (!outcome || outcome->valid() != flag) {
+        return "is_valid and validate disagree";
+    }
+    if (flag != test.at("valid").as_bool()) {
+        return test.at("valid").as_bool() ? "expected valid" : "expected invalid";
+    }
+    return {};
+}
+
+template <class Validator>
+void run_case(const Validator& validator, const run_options& options, const std::string& file,
+              const boost::json::object& c, ledger& l) {
+    typename Validator::compile_options compile;
+    compile.format_assertion =
+        file.starts_with("optional/format/") || file == "optional/format-assertion.json";
+    const auto schema = validator.compile(c.at("schema"), compile);
+    for (const auto& t : c.at("tests").as_array()) {
+        const auto& test = t.as_object();
+        const test_id id{
+            .file = file,
+            .case_description = boost::json::value_to<std::string>(c.at("description")),
+            .test_description = boost::json::value_to<std::string>(test.at("description")),
+        };
+        std::string why;
+        if (!schema) {
+            why = "schema refused: " + std::string(schema.error().where) + " " +
+                  std::string(schema.error().what) + " (" + schema.error().code.message() + ")";
+        } else {
+            why = std::string(verdict_of(*schema, test));
+        }
+        l.seen[id] = why.empty();
+        if (why.empty()) {
+            ++l.passed;
+        } else {
+            note_failure(l, options, id, c.at("schema"), why);
+        }
+    }
+}
+
+inline int report(const ledger& l, const run_options& options) {
+    if (options.record) {
+        std::cout << boost::json::serialize(l.recorded) << '\n';
+        return l.unrecordable == 0 ? 0 : 1;
+    }
+    int stale = 0;
+    for (const auto& [id, reason] : l.known) {
+        const auto it = l.seen.find(id);
+        if (it == l.seen.end() || it->second) {
+            ++stale;
+            print_id(it == l.seen.end() ? "listed, not found: " : "listed, passes: ", id);
+            std::cout << '\n';
+        }
+    }
+    std::cout << "suite " << options.dialect << ": " << l.passed << " passed, " << l.known.size()
+              << " known failures, " << l.unexpected << " unexpected, " << stale << " stale\n";
+    return l.unexpected == 0 && stale == 0 ? 0 : 1;
+}
+
+/**
+ Runs every test of the dialect. Without `record`: 0 when every failure is listed and every
+ listed test fails. With it: prints the failures as a list and returns 0 when each has a reason.
+*/
+template <class Validator>
+int run(const Validator& validator, const run_options& options) {
+    ledger l;
+    if (!options.record) {
+        l.known = read_known(options.known_failures);
+    }
+    for_each_case(options.root, options.dialect,
+                  [&](const std::string& file, const boost::json::object& c) {
+                      run_case(validator, options, file, c, l);
+                  });
+    return report(l, options);
+}
+
+}  // namespace webcpp::test::suite
+
+#endif  // WEBCPP_TEST_JSON_SCHEMA_SUITE_RUNNER_HPP

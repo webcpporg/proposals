@@ -24,7 +24,8 @@ int64_t; u, a uint64_t; s, a decimal64_t literal; S, a decimal128_t literal.
     c KIND X KIND Y ORDER  X compared with Y is ORDER, one of < = >
     m KIND X KIND Y BOOL   X is a multiple of Y (1) or not (0); Y is greater than zero
     n s|S BITS RESULT      what the loader makes of the double BITS for that Number: i VALUE, an
-                           int64_t, u VALUE, a uint64_t, N VALUE, the Number, or -, nothing
+                           int64_t, u VALUE, a uint64_t, N VALUE, the Number, or -, nothing,
+                           also when the Number cannot hold the double's decimal exactly
 
 A VALUE is [-]COEFFICIENT e EXPONENT without spaces, the coefficient without trailing zeros; zero
 is 0e0, or -0e0 for a negative zero.
@@ -393,9 +394,11 @@ class Generator:
                     result = f'i {text_of(Decimal(int(shortest)))}'
                 elif shortest == shortest.to_integral_value() and 0 <= shortest <= UINT64_MAX:
                     result = f'u {text_of(Decimal(int(shortest)))}'
+                elif is_exact(kind, repr(d)):
+                    result = f'N {text_of(shortest)}'
                 else:
-                    value = literal(kind, repr(d))
-                    result = '-' if value is None else f'N {text_of(value)}'
+                    # refused, as its text is: the loader never rounds a schema's number
+                    result = '-'
                 self.emit(f'n {kind} {hex_of(d)} {result}')
 
     def run(self) -> list[str]:

@@ -1,0 +1,56 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+= json_schema: JSON Schema validation for {cpp}
+:toc: left
+:toclevels: 1
+:idprefix:
+:sectanchors:
+:example-caption!:
+:attribute-missing: warn
+
+json_schema is a header-only validator of JSON Schema for {cpp}20, one of the
+libraries of https://github.com/webcpporg/webcpp[webcpp]. A schema is
+compiled once into an immutable plan, which validates any number of
+Boost.JSON values, from any number of threads at once, either for a verdict
+alone or for every error with its place and its message. Numbers are compared
+exactly, patterns are searched as ECMA-262 defines them within proven limits,
+nothing recurses on the depth of a value, and nothing allocates outside the
+two allocators a program gives it but what the page states.
+
+This page teaches json_schema step by step: loading and compiling a schema,
+validating an instance, reading the output, and the limits that keep a hostile
+schema or instance a value, never a crash. Every program it shows was compiled
+and run, natively and for wasm32-wasip2, wasm32-wasip3 and emscripten, and
+printed the output shown under it. The <<reference,reference>> that closes it
+lists every name the headers declare.
+
+include::introduction.adoc[]
+
+include::compiling.adoc[]
+
+include::validating.adoc[]
+
+include::output.adoc[]
+
+include::numbers.adoc[]
+
+include::regex.adoc[]
+
+include::limits.adoc[]
+
+include::errors.adoc[]
+
+include::testing.adoc[]
+
+include::guarantees.adoc[]
+
+[#reference]
+== Reference
+
+include::{reference}[leveloffset=+1]
+
+include::changelog.adoc[]

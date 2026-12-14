@@ -6,7 +6,8 @@
 
 /**
  What a regex policy provides: a pattern compiled once, in the schema's allocator, with a step
- budget, and searched in the validation's.
+ budget, and searched in the validation's; and what json_schema judges it by: the limits it
+ proves, its thread strategy, and its table of lexical's features.
 
  @see "Regular expressions", in the guide.
 */
@@ -15,17 +16,22 @@
 
 #include <webcpp/json_schema/config.hpp>
 
+#include <webcpp/lexical/regex/features.hpp>
+#include <webcpp/lexical/regex/walk.hpp>
+
 #include <boost/system/result.hpp>
 
+#include <array>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
+#include <type_traits>
 
 namespace webcpp::json_schema {
 
 /**
- What a search answers: found, not found, or stopped by the step budget or the backtracking stack.
+ What a search answers: found, not found, or stopped by one of the backend's limits.
 
  @see "Regular expressions", in the guide.
 */
@@ -39,9 +45,173 @@ enum class match_result : std::uint8_t {
 };
 
 /**
+ The limits a backend proves, each enforced inside its engine, in the engine's own unit, and each
+ ending a search as `match_result::limit` without an exception.
+
+ A backend that lacks one is "dangerous: unbounded".
+
+ @see "Regular expressions", in the guide.
+*/
+struct regex_engine_limits {
+    /** A bound on the time of a search: the step budget. */
+    bool time = false;
+    /** A ceiling on what a search allocates. */
+    bool heap = false;
+    /** A bound on the native stack a search takes. */
+    bool stack = false;
+
+    /** Whether all three are proven. */
+    [[nodiscard]] constexpr bool all() const noexcept { return time && heap && stack; }
+};
+
+/**
+ How a backend lets several threads search one compiled pattern, which a compiled schema shared
+ between threads needs.
+
+ @see "Regular expressions", in the guide.
+*/
+enum class regex_threading : std::uint8_t {
+    /** A compiled pattern is searched from any thread at once, as it is. */
+    shared,
+    /** Each search takes its own scratch, and the compiled pattern is read only. */
+    per_call,
+    /** Each thread searches its own copy, compiled again from the text. */
+    per_thread_copy,
+    /** Each search borrows a copy from a pool, compiled again from the text. */
+    pool,
+    /** One search at a time, behind a mutex. */
+    serialised,
+};
+
+/**
+ A backend's thread strategy and whether json_schema's threads test, under ThreadSanitizer and
+ AddressSanitizer, proves it.
+
+ An unproven strategy is "dangerous: unsynchronised".
+
+ @see "Regular expressions", in the guide.
+*/
+struct regex_thread_safety {
+    /** The strategy. */
+    regex_threading strategy = regex_threading::serialised;
+    /** Whether the threads test proves it. */
+    bool proven = false;
+};
+
+/**
+ What a backend's conformance test found of one of lexical's features: the share of the compiled
+ patterns that have it whose every answer is ECMA-262's, against a threshold, 95% for now, a
+ provisional value; a wrong answer counts against every feature of its pattern.
+
+ @note `not_measured` is 0, so that a table nobody filled verifies nothing.
+ @see "Regular expressions", in the guide.
+*/
+enum class feature_status : std::uint8_t {
+    /** Too few of the feature's patterns ran on the backend: "dangerous: unverified". */
+    not_measured = 0,
+    /** At least the threshold of the feature's patterns gave ECMA-262's answers. */
+    verified = 1,
+    /** Fewer than the threshold did: "dangerous: unverified". */
+    wrong = 2,
+    /** The backend refuses every pattern that has the feature: `errc::unsupported_regex`. */
+    refused = 3,
+};
+
+/**
+ A backend's table of lexical's features (`lexical::ecma262::feature`), which its conformance test
+ produces and its author commits.
+
+ @see "Regular expressions", in the guide.
+*/
+struct feature_table {
+    /** Each feature's status, by its number; a number no feature has stays `not_measured`. */
+    std::array<feature_status, 128> status{};
+    /** The Unicode version of the backend's property features, when its tables are its own. */
+    std::string_view unicode_version;
+
+    /** The status of `f`. */
+    [[nodiscard]] constexpr feature_status of(lexical::ecma262::feature f) const noexcept {
+        return status[static_cast<std::size_t>(f)];
+    }
+};
+
+/**
+ Why a runnable pattern is dangerous, as flags a program combines to accept them.
+
+ @see "Regular expressions", in the guide.
+*/
+enum class regex_danger : std::uint8_t {
+    /** Not dangerous, or nothing accepted. */
+    none = 0,
+    /** It uses a feature the backend's table marks `wrong` or `not_measured`. */
+    unverified = 1,
+    /** The backend does not prove all three of its limits. */
+    unbounded = 2,
+    /** The backend's thread strategy is not proven. */
+    unsynchronised = 4,
+};
+
+/** Both sets of reasons. */
+[[nodiscard]] constexpr regex_danger operator|(regex_danger a, regex_danger b) noexcept {
+    return static_cast<regex_danger>(static_cast<std::uint8_t>(a) | static_cast<std::uint8_t>(b));
+}
+
+/** The reasons in both sets. */
+[[nodiscard]] constexpr regex_danger operator&(regex_danger a, regex_danger b) noexcept {
+    return static_cast<regex_danger>(static_cast<std::uint8_t>(a) & static_cast<std::uint8_t>(b));
+}
+
+/** The reasons of `a` that are not in `b`. */
+[[nodiscard]] constexpr regex_danger without(regex_danger a, regex_danger b) noexcept {
+    return static_cast<regex_danger>(
+        static_cast<std::uint8_t>(static_cast<unsigned>(a) & ~static_cast<unsigned>(b)));
+}
+
+/**
+ A set of lexical's features of a pattern: the ones a backend's table does not verify, in a
+ compiled plan.
+
+ The rest of json_schema names lexical's features through this header alone.
+*/
+using regex_features = lexical::ecma262::features;
+
+/**
+ The bounds of a pattern, given to lexical's walk for every pattern: a pattern past one is
+ `errc::unsupported_regex`.
+
+ @see "Regular expressions", in the guide.
+*/
+struct regex_limits {
+    /** lexical's ceiling of the nesting, 64, which `max_nesting` is clamped to. */
+    static constexpr std::size_t nesting_ceiling = lexical::ecma262::limits::nesting_ceiling;
+
+    /** The longest pattern, in bytes. */
+    std::size_t max_length = 65536;
+    /**
+     The deepest groups and lookarounds may nest.
+
+     Above lexical's ceiling of 64 it is clamped, and the compile says so: in the refusal of a
+     pattern that passes the ceiling, and once in `explain`.
+    */
+    std::size_t max_nesting = 32;
+};
+
+namespace detail {
+
+/** Whether `T` is `Expected` once its `const` is taken off. */
+template <class T, class Expected>
+concept stated_as = std::same_as<std::remove_cvref_t<T>, Expected>;
+
+}  // namespace detail
+
+/**
  A regex policy: `R::compile(text, schema_allocator, step_budget)` compiles an ECMA-262 pattern in
- `u` mode, unanchored, over UTF-8, into the schema's allocator, and `R::search(re, text,
- validation_allocator)` searches well-formed UTF-8, its state in the validation's allocator.
+ `u` mode, unanchored, over UTF-8, already judged valid by lexical's walk, into the schema's
+ allocator, and `R::search(re, text, validation_allocator)` searches well-formed UTF-8, its state
+ in the validation's allocator.
+
+ `R::limits`, `R::threading` and `R::features` state, as constant
+ expressions, what json_schema judges the backend by.
 
  @tparam R The policy.
  @tparam SchemaAlloc The schema's allocator.
@@ -57,13 +227,32 @@ concept regex_policy =
             R::compile(text, schema_allocator, step_budget)
         } -> std::same_as<boost::system::result<typename R::template compiled<SchemaAlloc>>>;
         { R::search(re, text, validation_allocator) } -> std::same_as<match_result>;
+        { R::limits } -> detail::stated_as<regex_engine_limits>;
+        { R::threading } -> detail::stated_as<regex_thread_safety>;
+        { R::features } -> detail::stated_as<feature_table>;
+        // Constant expressions: a program's compile judges them, never its run.
+        typename std::integral_constant<bool, R::limits.all()>;
+        typename std::integral_constant<bool, R::threading.proven>;
+        typename std::integral_constant<feature_status, R::features.status[0]>;
     };
 
 namespace detail {
 
-/** The bytes of a search's state kept on the stack before it reaches the validation's allocator;
-    measured at its definition (Limits). */
-inline constexpr std::size_t regex_inline_bytes = 4096;
+/**
+ The bytes of a search's results kept on the stack before they reach the validation's allocator.
+
+ Measured: the smallest power of two at which every pattern of the 2020-12 suite's `pattern.json`,
+ `patternProperties.json` and `optional/ecmascript-regex.json` searches each of its strings of up
+ to 64 bytes without spilling, natively (64-bit, the widest `sub_match`):
+
+ | Inline bytes | Searches that spill, of 114 |
+ | --- | --- |
+ | 64 | 114 |
+ | 128 | 0 |
+
+ A pattern with more groups spills into the validation's allocator, never globally (Limits).
+*/
+inline constexpr std::size_t regex_inline_bytes = 128;
 
 }  // namespace detail
 

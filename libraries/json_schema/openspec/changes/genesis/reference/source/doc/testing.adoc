@@ -1,0 +1,39 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-testing]
+== Testing
+
+A program tests what it builds with json_schema as it tests any function: a
+schema compiled once, and instances against it, `is_valid` for the verdict
+and `validate` for the errors it expects, each error's `kind()` and
+`instance_location()` being stable.
+
+json_schema itself is tested by {n-tests} tests and {n-examples} examples,
+each built and run natively and for wasm32-wasip2, wasm32-wasip3 and
+emscripten, from the superproject's root:
+
+[source,bash]
+----
+b2 libs/json_schema/test libs/json_schema/example
+b2 toolset=clang-wasip2 testing.launcher=wasmtime libs/json_schema/test
+----
+
+Its evidence is the official JSON-Schema-Test-Suite, the superproject's
+submodule `third_party/libs/JSON-Schema-Test-Suite`, pinned at a commit. The
+runner of each dialect, `suite-draft2020-12`, runs every test through
+`compile`, `is_valid` and `validate`, and fails on a failing test its list of
+known failures does not name, on a listed test that passes and on a listed
+test it cannot find. A list, `test/known_failures/<runner>.json`, names each
+failure with its reason, the later work that removes it or a deviation that
+stays; it is recorded by the runner itself from a native run, never edited by
+hand.
+
+The other tests prove the rest of the page: the numbers against an exact
+oracle, the regex backend against V8 (<<json_schema-regex>>), what each call
+allocates, hostile input, and one compiled schema shared by threads, run
+under ThreadSanitizer and AddressSanitizer in lanes of their own. The matrix
+of every lane is at https://webcpporg.github.io/report/.

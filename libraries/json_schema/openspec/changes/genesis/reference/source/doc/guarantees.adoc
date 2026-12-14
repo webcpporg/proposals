@@ -1,0 +1,23 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-guarantees]
+== Guarantees
+
+. [[json_schema-invariant-1]]A compiled schema is immutable, and may be
+shared between threads: any number of validations run on it at once.
+. [[json_schema-invariant-2]]`is_valid` and `validate` agree on every
+instance.
+. [[json_schema-invariant-3]]`is_valid` allocates nothing on its common path:
+an instance nesting at most 32 levels against a schema without a pattern.
+. [[json_schema-invariant-4]]No function recurses on the depth of a JSON
+value, a schema, the IR or an output, and parsing is bounded by
+`max_parse_depth`.
+. [[json_schema-invariant-5]]The library touches no network, no disk and no
+clock.
+. [[json_schema-invariant-6]]A runaway or oversized pattern is an error,
+never a hang or an abort.
+. [[json_schema-invariant-7]]`validate` runs the plan at most twice.

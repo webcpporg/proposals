@@ -87,7 +87,7 @@ enum class errc : int {
     /** A cycle of references consumes no part of the instance. */
     reference_cycle = 13,
 
-    /** A pattern is one the regex policy refuses. */
+    /** A pattern is no ECMA-262 pattern in `u` mode, as lexical's walk judges it on any backend. */
     invalid_regex = 14,
 
     /** The schema nests past the compile's depth limit. */
@@ -107,6 +107,18 @@ enum class errc : int {
 
     /** A user keyword's name is taken in a resource. */
     vocabulary_conflict = 20,
+
+    /**
+     A valid pattern the regex backend cannot run as ECMA-262 does, or past
+     `compile_options::regex_limits`; `what` says which, after the pattern.
+    */
+    unsupported_regex = 21,
+
+    /**
+     A pattern the regex backend runs but is not proven safe for, whose reason the compile options
+     do not accept: unverified, unbounded or unsynchronised, as `what` says after the pattern.
+    */
+    dangerous_regex = 22,
 };
 
 namespace detail {
@@ -130,6 +142,8 @@ inline const char* message_of(int value) noexcept {
         case errc::duplicate_anchor: return "two anchors have one name";
         case errc::reference_cycle: return "a cycle of references consumes no instance";
         case errc::invalid_regex: return "the pattern is not a valid regular expression";
+        case errc::unsupported_regex: return "the regex backend cannot run the pattern";
+        case errc::dangerous_regex: return "the regex backend is not proven safe for the pattern";
         case errc::schema_too_deep: return "the schema nests too deeply";
         case errc::invalid_number: return "the number cannot be represented";
         case errc::invalid_ir: return "the IR breaks an invariant";

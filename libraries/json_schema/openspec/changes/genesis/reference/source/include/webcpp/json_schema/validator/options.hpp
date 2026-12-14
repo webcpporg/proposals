@@ -35,11 +35,20 @@ namespace webcpp::json_schema {
  The deepest nesting of schemas a compile reads by default; a schema nested deeper is
  `errc::schema_too_deep`.
 
- @note A starting value, not measured yet. The measured value is the largest power of two at which
- loading and compiling a schema nested that deep uses at most 1 MiB of memory on wasip2 at -O0.
+ Measured (test/measure/schema_depth_probe.cpp): the largest power of two at which loading,
+ compiling and validating `[]` against `{"items": ...}` nested that deep, then destroying it all,
+ peaks at most 1 MiB of the given allocators' memory on wasip2 at -O0. Nothing recurses, so the
+ bound is memory, never stack:
+
+ | Depth | wasip2, wasip3, emscripten (32-bit) | native, macOS (64-bit) |
+ | --- | --- | --- |
+ | 1,024 | 335,356 bytes | 410,844 bytes |
+ | 2,048 | 671,500 bytes | 689,628 bytes |
+ | 4,096 | 1,343,772 bytes | 1,378,300 bytes |
+
  @see "Limits", in the guide.
 */
-inline constexpr std::size_t default_max_schema_depth = 1024;
+inline constexpr std::size_t default_max_schema_depth = 2048;
 
 /**
  The deepest nesting of an instance a validation descends into by default; a value nested deeper
@@ -123,14 +132,33 @@ struct basic_compile_options {
     bool content_assertion = false;
 
     /**
-     The step budget of each search of a `pattern` or a `patternProperties` key, 0 for the regex
-     policy's default; past it the search stops, an error of kind `error_kind::pattern_limit`.
+     The step budget of each search of a `pattern` or a `patternProperties` key, in the regex
+     backend's steps; 0, the default, means 10,000,000 plus 64 per byte of the text, and there is
+     no unlimited budget.
 
-     @note The step is the configured backend's unit, as webcpp::regex counts it, and no bound on
-     time or memory: on SRELL, backtracking failures of groups and alternatives from one start
-     position; on Boost.Regex, iterator steps per search; `std::regex` reads no budget.
+     Past it the search stops, an error of kind `error_kind::pattern_limit`.
+
+     @note The step is the backend's own unit: with the default backend, Boost.Regex, a step of
+     its matcher's iterator over the text's code points.
     */
     std::size_t regex_step_budget = 0;
+
+    /**
+     The bounds of every pattern, given to lexical's walk: a longer or deeper pattern is
+     `errc::unsupported_regex`.
+
+     A `max_nesting` above lexical's ceiling of 64 is clamped to it,
+     and the compile says so.
+    */
+    json_schema::regex_limits regex_limits = {};
+
+    /**
+     The reasons a pattern may be dangerous for and still compile, combined with `|`: none by
+     default, so that a pattern the backend is not proven safe for is `errc::dangerous_regex`.
+
+     `explain` lists each accepted pattern with its reasons.
+    */
+    regex_danger accept_dangerous_regex = regex_danger::none;
 
     /** What a keyword no dialect or vocabulary read knows becomes. */
     unknown_keywords unknown = unknown_keywords::dialect_default;

@@ -17,6 +17,7 @@
 #include <webcpp/json_schema/detail/json/exact_handler.hpp>
 #include <webcpp/json_schema/detail/json/utf8.hpp>
 #include <webcpp/json_schema/detail/loader/readers.hpp>
+#include <webcpp/json_schema/detail/uri/rfc3986.hpp>
 #include <webcpp/json_schema/dialects/dialect.hpp>
 #include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
@@ -90,19 +91,6 @@ std::optional<std::string_view> unread_option(const basic_compile_options<Traits
     return std::nullopt;
 }
 
-/** Whether `uri` is absolute: a scheme (RFC 3986 section 3.1), then a colon. */
-constexpr bool has_scheme(std::string_view uri) noexcept {
-    const auto alpha = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); };
-    const std::size_t colon = uri.find(':');
-    if (colon == 0 || colon == std::string_view::npos || !alpha(uri.front())) {
-        return false;
-    }
-    return std::all_of(
-        uri.begin() + 1, uri.begin() + static_cast<std::ptrdiff_t>(colon), [&](char c) {
-            return alpha(c) || (c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.';
-        });
-}
-
 /** Whether `name` is an anchor's name in 2020-12: `^[A-Za-z_][-A-Za-z0-9._]*$`. */
 constexpr bool is_anchor_name(std::string_view name) noexcept {
     const auto letter = [](char c) {
@@ -151,7 +139,9 @@ public:
           resource_keywords_(rebind<std::span<const keyword_rule>>(allocator)),
           anchors_(anchor_less(), rebind<std::pair<const anchor_key, ir::node_id>>(allocator)) {}
 
+    /** Not copyable: one walker builds one document. */
     walker(const walker&) = delete;
+    /** Not copyable: one walker builds one document. */
     walker& operator=(const walker&) = delete;
 
     /**
@@ -251,7 +241,8 @@ private:
      The `$id` of the node of `p`, read.
 
      @return Nothing when it has none, else the `$id`; or the refusal of a value that is not a
-     string or not UTF-8, or of one whose fragment is not empty (`errc::invalid_uri`).
+     string or not UTF-8, or of one that is not an RFC 3986 URI-reference or whose fragment is not
+     empty (`errc::invalid_uri`).
     */
     result<std::optional<id_text>> read_id(const pending& p, const boost::json::object& object) {
         const boost::json::value* id = object.if_contains("$id");
@@ -263,6 +254,9 @@ private:
             return build_.refusal_at_member(errc::invalid_keyword_value, p.pointer, "$id", "$id");
         }
         std::string_view uri = *text;
+        if (!is_uri_reference(uri)) {
+            return build_.refusal_at_member(errc::invalid_uri, p.pointer, "$id", *text);
+        }
         if (const std::size_t hash = uri.find('#'); hash != std::string_view::npos) {
             if (hash + 1 != uri.size()) {
                 return build_.refusal_at_member(errc::invalid_uri, p.pointer, "$id", *text);
@@ -305,7 +299,7 @@ private:
                 return id.error();
             }
             if (*id && !(*id)->uri.empty()) {
-                if (!has_scheme((*id)->uri)) {
+                if (!is_absolute_uri((*id)->uri)) {
                     return build_.refusal_at_member(errc::unresolvable_reference,
                                                     root_pending.pointer, "$id", (*id)->written);
                 }

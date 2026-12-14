@@ -6,16 +6,30 @@
                 "include/webcpp/json_schema/*.hpp",
                 "include/webcpp/json_schema/detail/memory/*.hpp"
             ],
-            "must-not-include": ["boost/locale", "webcpp/regex", "srell", "boost/url", "webcpp/lexical"],
-            "why": "the engines are reached only through their policies: Boost.Locale through output/locale.hpp, webcpp::regex through regex/webcpp_regex.hpp, Boost.URL through url/boost_url.hpp, formats through formats/default_formats.hpp"
+            "must-not-include": [
+                "boost/locale",
+                "boost/regex",
+                "webcpp/regex",
+                "srell",
+                "boost/url",
+                "webcpp/lexical"
+            ],
+            "why": "the engines are reached only through their policies: Boost.Locale through output/locale.hpp, Boost.Regex and lexical's walk through regex/boost_regex.hpp, Boost.URL through url/boost_url.hpp, formats through formats/default_formats.hpp"
         },
         {
             "headers": [
                 "include/webcpp/json_schema/numbers/*.hpp",
                 "include/webcpp/json_schema/detail/numbers/*.hpp"
             ],
-            "must-not-include": ["boost/locale", "webcpp/regex", "srell", "boost/url", "webcpp/lexical"],
-            "why": "the engines are reached only through their policies: Boost.Locale through output/locale.hpp, webcpp::regex through regex/webcpp_regex.hpp, Boost.URL through url/boost_url.hpp, formats through formats/default_formats.hpp"
+            "must-not-include": [
+                "boost/locale",
+                "boost/regex",
+                "webcpp/regex",
+                "srell",
+                "boost/url",
+                "webcpp/lexical"
+            ],
+            "why": "the engines are reached only through their policies: Boost.Locale through output/locale.hpp, Boost.Regex and lexical's walk through regex/boost_regex.hpp, Boost.URL through url/boost_url.hpp, formats through formats/default_formats.hpp"
         },
         {
             "headers": ["include/webcpp/json_schema/ir/*.hpp"],
@@ -25,6 +39,7 @@
                 "webcpp/json_schema/output",
                 "webcpp/json_schema/emitter",
                 "boost/locale",
+                "boost/regex",
                 "webcpp/regex",
                 "srell",
                 "boost/url",
@@ -33,26 +48,52 @@
             "why": "the IR is the contract; it knows no engine"
         },
         {
-            "headers": ["include/webcpp/json_schema/detail/json/*.hpp"],
-            "must-not-include": ["boost/locale", "webcpp/regex", "srell", "boost/url", "webcpp/lexical"],
-            "why": "the engines are reached only through their policies: Boost.Locale through output/locale.hpp, webcpp::regex through regex/webcpp_regex.hpp, Boost.URL through url/boost_url.hpp, formats through formats/default_formats.hpp"
+            "headers": [
+                "include/webcpp/json_schema/detail/json/*.hpp",
+                "include/webcpp/json_schema/detail/uri/*.hpp"
+            ],
+            "must-not-include": [
+                "boost/locale",
+                "boost/regex",
+                "webcpp/regex",
+                "srell",
+                "boost/url",
+                "webcpp/lexical"
+            ],
+            "why": "the engines are reached only through their policies: Boost.Locale through output/locale.hpp, Boost.Regex and lexical's walk through regex/boost_regex.hpp, Boost.URL through url/boost_url.hpp, formats through formats/default_formats.hpp"
         },
         {
             "headers": [
                 "include/webcpp/json_schema/output/error.hpp",
+                "include/webcpp/json_schema/output/outcome.hpp",
+                "include/webcpp/json_schema/output/messages.hpp",
                 "include/webcpp/json_schema/detail/vm/*.hpp",
                 "include/webcpp/json_schema/detail/output/*.hpp"
             ],
-            "must-not-include": ["boost/locale", "webcpp/regex", "srell", "boost/url", "webcpp/lexical"],
-            "why": "the engines are reached only through their policies: Boost.Locale through output/locale.hpp, webcpp::regex through regex/webcpp_regex.hpp, Boost.URL through url/boost_url.hpp, formats through formats/default_formats.hpp"
+            "must-not-include": [
+                "boost/locale",
+                "boost/regex",
+                "webcpp/regex",
+                "srell",
+                "boost/url",
+                "webcpp/lexical"
+            ],
+            "why": "the engines are reached only through their policies: Boost.Locale through output/locale.hpp, Boost.Regex and lexical's walk through regex/boost_regex.hpp, Boost.URL through url/boost_url.hpp, formats through formats/default_formats.hpp"
         },
         {
             "headers": [
                 "include/webcpp/json_schema/dialects/*.hpp",
                 "include/webcpp/json_schema/json/*.hpp"
             ],
-            "must-not-include": ["boost/locale", "webcpp/regex", "srell", "boost/url", "webcpp/lexical"],
-            "why": "the engines are reached only through their policies: Boost.Locale through output/locale.hpp, webcpp::regex through regex/webcpp_regex.hpp, Boost.URL through url/boost_url.hpp, formats through formats/default_formats.hpp"
+            "must-not-include": [
+                "boost/locale",
+                "boost/regex",
+                "webcpp/regex",
+                "srell",
+                "boost/url",
+                "webcpp/lexical"
+            ],
+            "why": "the engines are reached only through their policies: Boost.Locale through output/locale.hpp, Boost.Regex and lexical's walk through regex/boost_regex.hpp, Boost.URL through url/boost_url.hpp, formats through formats/default_formats.hpp"
         },
         {
             "headers": [
@@ -62,27 +103,127 @@
                 "include/webcpp/json_schema/formats/format_set.hpp",
                 "include/webcpp/json_schema/vocabulary/*.hpp"
             ],
-            "must-not-include": ["boost/locale", "webcpp/regex", "srell", "boost/url", "webcpp/lexical"],
-            "why": "the engines are reached only through their policies: Boost.Locale through output/locale.hpp, webcpp::regex through regex/webcpp_regex.hpp, Boost.URL through url/boost_url.hpp, formats through formats/default_formats.hpp"
+            "must-not-include": [
+                "boost/locale",
+                "boost/regex",
+                "webcpp/regex",
+                "srell",
+                "boost/url",
+                "webcpp/lexical"
+            ],
+            "why": "the engines are reached only through their policies: Boost.Locale through output/locale.hpp, Boost.Regex and lexical's walk through regex/boost_regex.hpp, Boost.URL through url/boost_url.hpp, formats through formats/default_formats.hpp"
         },
         {
             "headers": [
                 "include/webcpp/json_schema/validator/validator.hpp",
+                "include/webcpp/json_schema/validator/schema.hpp",
                 "include/webcpp/json_schema/detail/dialects/*.hpp",
                 "include/webcpp/json_schema/detail/loader/*.hpp"
             ],
-            "must-not-include": ["boost/locale", "webcpp/regex", "srell", "boost/url", "webcpp/lexical"],
-            "why": "the engines are reached only through their policies: Boost.Locale through output/locale.hpp, webcpp::regex through regex/webcpp_regex.hpp, Boost.URL through url/boost_url.hpp, formats through formats/default_formats.hpp"
+            "must-not-include": [
+                "boost/locale",
+                "boost/regex",
+                "webcpp/regex",
+                "srell",
+                "boost/url",
+                "webcpp/lexical"
+            ],
+            "why": "the engines are reached only through their policies: Boost.Locale through output/locale.hpp, Boost.Regex and lexical's walk through regex/boost_regex.hpp, Boost.URL through url/boost_url.hpp, formats through formats/default_formats.hpp"
         },
         {
-            "headers": ["include/webcpp/json_schema/regex/regex_policy.hpp"],
-            "must-not-include": ["boost/locale", "srell", "boost/url", "webcpp/lexical", "webcpp/regex"],
-            "why": "the policy's concept knows no engine"
+            "headers": ["include/webcpp/json_schema/detail/compiler/*.hpp"],
+            "except": ["include/webcpp/json_schema/detail/compiler/compile.hpp"],
+            "must-not-include": [
+                "boost/locale",
+                "boost/regex",
+                "webcpp/regex",
+                "srell",
+                "boost/url",
+                "webcpp/lexical"
+            ],
+            "why": "the compiler reaches the engines only through their policies: lexical's walk and Boost.Regex through the regex policy, Boost.Locale through output/locale.hpp, Boost.URL through url/boost_url.hpp"
         },
         {
-            "headers": ["include/webcpp/json_schema/regex/webcpp_regex.hpp"],
-            "must-not-include": ["boost/locale", "srell", "boost/url", "webcpp/lexical"],
-            "why": "webcpp::regex is reached only through this policy, and SRELL only through webcpp::regex"
+            "headers": ["include/webcpp/json_schema/detail/compiler/compile.hpp"],
+            "must-not-include": [
+                "boost/locale",
+                "boost/regex",
+                "webcpp/regex",
+                "srell",
+                "boost/url",
+                "webcpp/lexical/config.hpp",
+                "webcpp/lexical/date_time.hpp",
+                "webcpp/lexical/detail",
+                "webcpp/lexical/email.hpp",
+                "webcpp/lexical/grammar.hpp",
+                "webcpp/lexical/hostname.hpp",
+                "webcpp/lexical/ip.hpp",
+                "webcpp/lexical/json_pointer.hpp",
+                "webcpp/lexical/regex.hpp",
+                "webcpp/lexical/regex/classes.hpp",
+                "webcpp/lexical/regex/events.hpp",
+                "webcpp/lexical/regex/property.hpp",
+                "webcpp/lexical/uri",
+                "webcpp/lexical/uuid.hpp"
+            ],
+            "why": "the compiler's one header that judges patterns walks them with lexical's walk and feature report alone, and reaches Boost.Regex only through the regex policy"
+        },
+        {
+            "headers": [
+                "include/webcpp/json_schema/regex/regex_policy.hpp",
+                "include/webcpp/json_schema/regex/wrappers.hpp",
+                "include/webcpp/json_schema/detail/regex/judge.hpp"
+            ],
+            "must-not-include": [
+                "boost/locale",
+                "boost/regex",
+                "webcpp/regex",
+                "srell",
+                "boost/url",
+                "webcpp/lexical/config.hpp",
+                "webcpp/lexical/date_time.hpp",
+                "webcpp/lexical/detail",
+                "webcpp/lexical/email.hpp",
+                "webcpp/lexical/grammar.hpp",
+                "webcpp/lexical/hostname.hpp",
+                "webcpp/lexical/ip.hpp",
+                "webcpp/lexical/json_pointer.hpp",
+                "webcpp/lexical/regex.hpp",
+                "webcpp/lexical/regex/classes.hpp",
+                "webcpp/lexical/regex/events.hpp",
+                "webcpp/lexical/regex/property.hpp",
+                "webcpp/lexical/uri",
+                "webcpp/lexical/uuid.hpp"
+            ],
+            "why": "the policy, its wrappers and its judgment know no engine, and of lexical only the walk and the features they judge"
+        },
+        {
+            "headers": ["include/webcpp/json_schema/detail/regex/both.hpp"],
+            "must-not-include": [
+                "boost/locale",
+                "boost/regex",
+                "webcpp/regex",
+                "srell",
+                "boost/url",
+                "webcpp/lexical/detail"
+            ],
+            "why": "the adaptor of two visitors knows lexical's events and no engine"
+        },
+        {
+            "headers": [
+                "include/webcpp/json_schema/regex/boost_regex.hpp",
+                "include/webcpp/json_schema/regex/ecma262_traits.hpp",
+                "include/webcpp/json_schema/detail/regex/boost_emitter.hpp",
+                "include/webcpp/json_schema/detail/regex/boost_regex_table.hpp"
+            ],
+            "must-not-include": [
+                "boost/locale",
+                "webcpp/regex",
+                "srell",
+                "boost/url",
+                "webcpp/lexical/detail"
+            ],
+            "why": "the Boost backend reads a pattern through lexical's public regex headers, never its detail"
         }
     ]
 }

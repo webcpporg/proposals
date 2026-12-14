@@ -17,8 +17,8 @@
 
 #include <webcpp/json_schema/numbers/decimal.hpp>
 #include <webcpp/json_schema/numbers/number.hpp>
+#include <webcpp/json_schema/regex/boost_regex.hpp>
 #include <webcpp/json_schema/regex/regex_policy.hpp>
-#include <webcpp/json_schema/regex/webcpp_regex.hpp>
 
 #include <boost/decimal/decimal64_t.hpp>
 
@@ -32,7 +32,7 @@ namespace webcpp::json_schema {
 
 /**
  The default traits: `decimal64_t` numbers, the polymorphic allocator of `std::byte`, and
- webcpp::regex.
+ Boost.Regex over lexical's walk.
 
  A program changes one of them by deriving from it and naming the member again, as in
  `struct wide : js::default_traits { using number_type = boost::decimal::decimal128_t; };`.
@@ -45,7 +45,7 @@ struct default_traits {
     /** The allocator of everything a schema and a validation allocate. */
     using allocator_type = std::pmr::polymorphic_allocator<std::byte>;
     /** The regex policy of `pattern` and `patternProperties`. */
-    using regex_policy = webcpp_regex;
+    using regex_policy = boost_regex;
 };
 
 /**

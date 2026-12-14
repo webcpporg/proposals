@@ -5,7 +5,7 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 /**
- The validator: a set of dialects, as a type, which loads a schema into the IR.
+ The validator: a set of dialects, as a type, which loads a schema into the IR and compiles it.
 
  @see "Loading a schema", in the guide.
 */
@@ -14,25 +14,32 @@
 
 #include <webcpp/json_schema/config.hpp>
 
+#include <webcpp/json_schema/detail/compiler/compile.hpp>
+#include <webcpp/json_schema/detail/compiler/plan.hpp>
 #include <webcpp/json_schema/detail/dialects/draft2020_12.hpp>
 #include <webcpp/json_schema/detail/json/exact_handler.hpp>
 #include <webcpp/json_schema/detail/loader/walk.hpp>
+#include <webcpp/json_schema/detail/vm/machine.hpp>
 #include <webcpp/json_schema/dialects/dialect.hpp>
 #include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
 #include <webcpp/json_schema/json/parse.hpp>
 #include <webcpp/json_schema/traits.hpp>
 #include <webcpp/json_schema/validator/options.hpp>
+#include <webcpp/json_schema/validator/schema.hpp>
 
 #include <boost/json/value.hpp>
 
 #include <array>
 #include <cstddef>
+#include <memory>
+#include <utility>
 
 namespace webcpp::json_schema {
 
 /**
- A validator of a set of dialects: it loads a schema written in any of them into the IR.
+ A validator of a set of dialects: it loads a schema written in any of them into the IR, and
+ compiles it into a schema that validates instances.
 
  It holds no state: it is the set of dialects, as a type, and every member is `const`, so one
  validator serves any number of loads, on any number of threads. The first dialect of the set is
@@ -61,7 +68,10 @@ public:
     /** The document a load builds. */
     using document_type = ir::basic_document<Traits>;
 
-    /** The options of a load. */
+    /** The schema a compile builds. */
+    using schema_type = basic_schema<Traits>;
+
+    /** The options of a load and of a compile. */
     using compile_options = basic_compile_options<Traits>;
 
     /** Its dialects, in the order of its parameters; the first is the default. */
@@ -73,7 +83,8 @@ public:
      The root's dialect is its `$schema`, else the options' `default_dialect`, else the first of
      @ref dialects. Every keyword's value is checked for the shape its dialect gives it; a load
      never checks the schema against its meta-schema. A number is read from its double: the
-     shortest text that reads back as it.
+     shortest text that reads back as it, which up to 17 digits hold; one the number type cannot
+     hold exactly is @ref errc::invalid_number, as its text would be, never rounded.
 
      Options a load cannot honour yet are refused rather than ignored: a `registry`, a `resolver`,
      a `base_uri`, `format_assertion`, `formats`, `content_assertion`, `vocabularies`, and an
@@ -120,7 +131,121 @@ public:
         return walk(schema.value, &schema.exact_numbers, options, allocator);
     }
 
+    /**
+     Compiles a schema: @ref load, then the compiler.
+
+     @param schema The schema.
+     @param options The options.
+     @param allocator The allocator of the compiled schema, and of the compile's scratch.
+     @return The schema, or the diagnostic of the first fault: the load's, then the compiler's,
+     @ref errc::invalid_regex, @ref errc::unsupported_regex or @ref errc::dangerous_regex for the
+     first pattern refused, `where` its pointer and `what` the pattern.
+     @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
+     @throws std::length_error When a table of the plan would be full; without exceptions, the
+     program ends.
+     @see "Validating", in the guide.
+    */
+    [[nodiscard]] result<schema_type> compile(const boost::json::value& schema,
+                                              const compile_options& options = compile_options(),
+                                              allocator_type allocator = {}) const {
+        auto loaded = load(schema, options, allocator);
+        if (!loaded) {
+            return loaded.error();
+        }
+        return compile_owned(std::move(*loaded), options, allocator);
+    }
+
+    /**
+     Compiles a schema read by @ref parse, whose numbers are read from their text: @ref load, then
+     the compiler.
+
+     @param schema The schema, as @ref parse read it.
+     @param options The options.
+     @param allocator The allocator of the compiled schema, and of the compile's scratch.
+     @return The schema, or the diagnostic of the first fault, as the other overload's.
+     @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
+     @throws std::length_error When a table of the plan would be full; without exceptions, the
+     program ends.
+     @see "Validating", in the guide.
+    */
+    [[nodiscard]] result<schema_type> compile(const basic_parsed_json<Traits>& schema,
+                                              const compile_options& options = compile_options(),
+                                              allocator_type allocator = {}) const {
+        auto loaded = load(schema, options, allocator);
+        if (!loaded) {
+            return loaded.error();
+        }
+        return compile_owned(std::move(*loaded), options, allocator);
+    }
+
+    /**
+     Compiles a document of the IR, built in code or loaded: its @ref ir::basic_document::check
+     first, then the compiler, over a copy in `allocator`.
+
+     @param document The document.
+     @param options The options; the compiler reads `regex_step_budget`, `regex_limits` and
+     `accept_dangerous_regex`.
+     @param allocator The allocator of the compiled schema, and of the compile's scratch.
+     @return The schema; @ref errc::invalid_ir for a document `check` refuses; or the first
+     pattern refused, as the other overloads'.
+     @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
+     @throws std::length_error When a table of the plan would be full; without exceptions, the
+     program ends.
+     @see "Validating", in the guide.
+    */
+    [[nodiscard]] result<schema_type> compile(const document_type& document,
+                                              const compile_options& options = compile_options(),
+                                              allocator_type allocator = {}) const {
+        if (const auto checked = document.check(); !checked) {
+            return checked.error();
+        }
+        return compile_checked(document_type(document, allocator), options, allocator);
+    }
+
+#ifndef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
+    /**
+     Compiles a schema as @ref compile does, and raises its fault.
+
+     @param schema The schema.
+     @param options The options.
+     @param allocator The allocator of the compiled schema, and of the compile's scratch.
+     @return The schema.
+     @throws boost::system::system_error The compile's diagnostic, its code and its text.
+     @throws std::bad_alloc When the allocator throws it.
+     @see "Validating", in the guide.
+    */
+    [[nodiscard]] schema_type compile_or_throw(const boost::json::value& schema,
+                                               const compile_options& options = compile_options(),
+                                               allocator_type allocator = {}) const {
+        return compile(schema, options, allocator).value();
+    }
+#endif
+
 private:
+    /** Compiles the document a load built, which it takes, after its check. */
+    [[nodiscard]] static result<schema_type> compile_owned(document_type&& document,
+                                                           const compile_options& options,
+                                                           allocator_type allocator) {
+        if (const auto checked = document.check(); !checked) {
+            return checked.error();
+        }
+        return compile_checked(std::move(document), options, allocator);
+    }
+
+    /** The compiler over a checked document, which the schema then holds with its plan. */
+    [[nodiscard]] static result<schema_type> compile_checked(document_type&& document,
+                                                             const compile_options& options,
+                                                             allocator_type allocator) {
+        auto code = detail::compile_plan(document, allocator, options);
+        if (!code) {
+            return code.error();
+        }
+        using compiled = detail::compiled_schema<Traits>;
+        using rebound = std::allocator_traits<allocator_type>::template rebind_alloc<compiled>;
+        return detail::schema_access::make<Traits>(std::allocate_shared<compiled>(
+            rebound(allocator), std::move(document), std::move(*code)));
+    }
+
     /** Walks `schema`, with the exact numbers of `exact` when there are some. */
     [[nodiscard]] static result<document_type> walk(const boost::json::value& schema,
                                                     const detail::exact_table<Traits>* exact,

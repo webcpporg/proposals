@@ -1,0 +1,18 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+project : requirements <library>/webcpp/json_schema//json_schema ;
+
+import webcpp ;
+
+webcpp.targets native wasip2 wasip3 emscripten ;
+
+# Programs that measure json_schema's limits on each target. Linked in every
+# lane; run by hand with a depth or a count as their argument (Limits, in the
+# page).
+webcpp.link parse-depth-probe : parse_depth_probe.cpp ;
+webcpp.link schema-depth-probe : schema_depth_probe.cpp ;
+webcpp.link regex-probe : regex_probe.cpp ;
