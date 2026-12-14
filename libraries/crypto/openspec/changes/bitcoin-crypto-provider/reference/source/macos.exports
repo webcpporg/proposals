@@ -1,0 +1,17 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+_btck_*
+_webcpp_hash_btc_v1_*
+_webcpp_crypto_ctaes_*
+_AES128_*
+_AES192_*
+_AES256_*
+__ZN6webcpp6crypto6detail7bitcoin*
+__ZN6webcpp6crypto26unauthenticated_encryption*
+__ZN6webcpp7bitcoin*
+__ZN6webcpp4hash12accumulators*
+__ZNK6webcpp4hash12accumulators*

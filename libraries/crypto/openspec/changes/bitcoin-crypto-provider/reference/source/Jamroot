@@ -1,0 +1,70 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+# Model a single owner for ctaes and Core's other primitives.
+import os ;
+local webcpp = [ os.environ WEBCPP_ROOT ] ;
+local core = [ os.environ CORE_SOURCE ] ;
+local boost = [ os.environ BOOST_INCLUDE ] ;
+local pin = [ os.environ CORE_PIN ] ;
+local out = [ os.environ LINK_ROOT ] ;
+
+# Core's serialization headers require assertions, including in optimized builds.
+variant checked : <optimization>off <debug-symbols>off <inlining>full <runtime-debugging>off ;
+
+project /webcpp/crypto : requirements <cxxstd>20
+    <include>include <include>hash/include <include>$(core)/src/crypto/ctaes
+    <include>$(webcpp)/libs/crypto/include <include>$(webcpp)/libs/secure/include
+    <include>$(webcpp)/libs/config/include <include>$(webcpp)/libs/hash/include <include>$(boost)
+    <define>WEBCPP_CRYPTO_HAS_BITCOIN_CRYPTO=1 <define>WEBCPP_CRYPTO_HAS_CTAES=1
+    <define>WEBCPP_CRYPTO_CTAES_CANARY_COMMIT=$(pin)
+    <define>WEBCPP_HASH_HAS_BITCOIN_CRYPTO=1 ;
+
+use-project /webcpp/third_party : third_party ;
+
+# The upstream aes.cpp owns all three ctaes schedules. Only compile the WebCpp
+# canary from the ctaes target. Keep Core C++ headers out of the public client.
+local adapters = bridge.cpp cbc/aes256_cbc_no_padding.cpp canary_ctaes.c ;
+local consumers = hash/muhash3072.cpp bitcoin/transport/bip324.cpp bitcoin/commitments/merkle.cpp ;
+local tests = cbc/cbc_test.cpp bitcoin/transport/transport_test.cpp
+    bitcoin/commitments/commitments_test.cpp ;
+local support = <include>$(webcpp)/libs/crypto/test ;
+
+obj crypto_test : test.cpp : $(support) <link>static ;
+obj all_tests : test.cpp : $(support) <define>WITH_BITCOIN <link>static ;
+obj crypto_adapter : bridge.cpp : <include>$(core)/src <link>static ;
+obj mode_adapter : cbc/aes256_cbc_no_padding.cpp : <include>$(core)/src <link>static ;
+obj aes_canary : canary_ctaes.c : <link>static ;
+obj transport : bitcoin/transport/bip324.cpp : <include>$(core)/src <link>static ;
+obj commitments : bitcoin/commitments/merkle.cpp : <include>$(core)/src <link>static ;
+obj accumulator : hash/muhash3072.cpp : <include>$(core)/src <link>static ;
+obj accumulator_test : hash/muhash3072_test.cpp : <define>WITH_BITCOIN <link>static ;
+obj hash_adapter : hash/adapter.cpp : <include>$(core)/src <link>static ;
+obj kernel_hash_adapter : hash/adapter.cpp : <include>$(core)/src <link>static <define>USE_KERNEL_DISPATCH ;
+obj kernel_call : integration.cpp : <include>$(core)/src <link>static
+    <define>WITH_KERNEL <define>BITCOINKERNEL_STATIC ;
+
+alias provider : crypto_adapter mode_adapter aes_canary ;
+alias bitcoin_crypto : provider /webcpp/third_party//bitcoin_crypto ;
+explicit provider bitcoin_crypto ;
+
+exe crypto_only : crypto_test cbc/cbc_test.cpp bitcoin_crypto :
+    <link>static <linkflags>"-Wl,-map,$(out)/crypto_only.map" ;
+exe with_hash : all_tests accumulator_test accumulator $(tests) integration.cpp transport commitments hash_adapter bitcoin_crypto :
+    <link>static <linkflags>"-Wl,-map,$(out)/with_hash.map" ;
+exe with_kernel : all_tests accumulator_test accumulator $(tests) kernel_call transport commitments kernel_hash_adapter
+    provider /webcpp/third_party//bitcoinkernel :
+    <link>static <linkflags>"-Wl,-map,$(out)/with_kernel.map" ;
+
+# The optional native shared profile puts both bridges and all consumers
+# inside one image. This experiment assumes one compiler and C++ ABI.
+lib webcpp_provider : $(adapters) $(consumers) hash/adapter.cpp /webcpp/third_party//bitcoinkernel :
+    <link>shared <include>$(core)/src <define>USE_KERNEL_DISPATCH
+    <linkflags>"-Wl,-u,_btck_context_create"
+    <linkflags>"-Wl,-exported_symbols_list,$(out)/macos.exports"
+    <linkflags>"-Wl,-map,$(out)/with_shared.map" ;
+exe with_shared : test.cpp hash/muhash3072_test.cpp $(tests) integration.cpp webcpp_provider :
+    <link>shared $(support) <include>$(core)/src <define>WITH_BITCOIN <define>WITH_KERNEL ;
