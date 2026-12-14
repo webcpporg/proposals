@@ -52,7 +52,6 @@
 #include <string_view>
 #include <utility>
 #include <variant>
-#include <vector>
 
 namespace webcpp::json_schema::detail {
 
@@ -110,6 +109,12 @@ struct machine_options {
      copy of a name `propertyNames` failed on lives in it, since a name is no value of the instance.
     */
     boost::json::storage_ptr names{};
+
+    /**
+     With a recording sink, whether a limit's error that no applicator kept is recorded again, at
+     the root: the run before met it and the instance is invalid for it.
+    */
+    bool report_limit = false;
 };
 
 /**
@@ -127,11 +132,10 @@ struct machine_options {
  that records, it evaluates every branch and records each failed keyword's error after its
  subschemas'.
 
- A child that descends past the depth limit is refused, and a block that fails for refusals alone
- is told apart from one that fails: a `not` over it fails too, with the first refusal's error at its
- own place, since what the limit hid could have passed. A block that fails for another reason as
- well is a failed one whatever the order of its keywords, so inside a `not` a run without records
- goes on past a refusal.
+ A run that reaches a limit, the depth of the instance or the steps of a pattern's search, cannot
+ tell what is past it. Without records it ends there, the instance invalid. With records it goes on,
+ the child past the limit failed, and @ref limited says that its verdict is not the one to keep:
+ `validate` takes the other run's.
 
  @tparam Traits The traits of the compiled schema.
  @tparam Sink The sink, an @ref evaluation_sink.
@@ -171,7 +175,6 @@ public:
           names_(std::pmr::polymorphic_allocator<std::string_view>(&resource)),
           name_kinds_(std::pmr::polymorphic_allocator<std::uint8_t>(&resource)),
           indices_(std::pmr::polymorphic_allocator<std::size_t>(&resource)),
-          refusals_(&resource),
           instance_location_(&resource),
           keyword_location_(&resource),
           absolute_location_(&resource),
@@ -204,18 +207,25 @@ public:
             const std::size_t top = frames_.size() - 1;
             const block& b = plan_.blocks[frames_[top].block];
             if (frames_[top].pc == b.first + b.count) {
+                if (top == 0) {
+                    report_limit();
+                }
                 returned = pop_frame();
                 continue;
             }
-            if (pending_) {  // a child the depth limit refused, delivered as failed
+            if (pending_) {  // a child past the depth limit, delivered as failed
                 returned = std::exchange(pending_, std::nullopt);
-                child_refused_ = true;
             }
             const instruction& in = plan_.code[frames_[top].pc];
             switch (step(top, in, std::exchange(returned, std::nullopt))) {
                 case next::advance: ++frames_[top].pc; break;
-                case next::wait: break;  // a child was pushed, or one refused is pending
+                case next::wait: break;  // a child was pushed, or one past the limit is pending
                 case next::stop: frames_[top].pc = b.first + b.count; break;  // P6
+            }
+            if constexpr (!Sink::records) {
+                if (limited_) {
+                    return false;
+                }
             }
         }
         return returned.value_or(false);
@@ -228,6 +238,20 @@ public:
     */
     [[nodiscard]] std::uint64_t steps() const noexcept { return steps_; }
 
+    /**
+     Whether the run reached a limit: the instance's depth, or the steps of a pattern's search.
+
+     @return Whether it did, in any branch.
+    */
+    [[nodiscard]] bool limited() const noexcept { return limited_; }
+
+    /**
+     Whether the sink still holds a limit's error.
+
+     @return Whether one was recorded and not discarded with its branch.
+    */
+    [[nodiscard]] bool limit_kept() const noexcept { return kept_limits_ != 0; }
+
 private:
     using document_type = ir::basic_document<Traits>;
     using regex_policy = Traits::regex_policy;
@@ -236,7 +260,7 @@ private:
     enum class next : std::uint8_t {
         /** The instruction is done: run the next. */
         advance,
-        /** It pushed a child, or the depth limit refused one: run the top frame again. */
+        /** It pushed a child, or one is past the depth limit: run the top frame again. */
         wait,
         /** The block is decided: return from it. */
         stop,
@@ -265,13 +289,6 @@ private:
         std::uint32_t evaluation_path_size = 0;
         /** Whether the block holds so far. */
         bool valid = true;
-        /** Whether it fails whatever the depth limit refused; with `valid` false and this false,
-         * the block is refused. */
-        bool failed = false;
-        /** Whether it runs inside a `not`, where a refused block is not a failed one. */
-        bool negated = false;
-        /** The waiting instruction has a refused child, which its verdict may owe. */
-        bool refused_child = false;
         /** The waiting instruction's next child: a member, an item, an alternative. */
         std::uint64_t cursor = 0;
         /** Its count: passing alternatives, matches, failures, or a target's position. */
@@ -286,32 +303,32 @@ private:
         bool matched = false;
         /** The sink's mark before the child that may be discarded. */
         Sink::mark mark{};
+        /** The limits' errors the sink held at that mark. */
+        std::uint64_t mark_limits = 0;
         /** Where its names begin on `names_`. */
         std::uint32_t names = 0;
         /** Where its names' keywords begin on `name_kinds_`. */
         std::uint32_t kinds = 0;
         /** Where its indices begin on `indices_`. */
         std::uint32_t indices = 0;
-        /** Inside a `not` with a recording sink, where the innermost one's refusal goes. */
-        std::uint32_t refusal_slot = 0;
-        /** The size of `refusals_` when the block began. */
-        std::uint32_t block_refusals = 0;
-        /** The size of `refusals_` when the waiting instruction began. */
-        std::uint32_t refusals = 0;
     };
 
-    /** A child the depth limit refused inside a `not`: its error, recorded again by the `not`. */
-    struct refusal {
-        /** The keyword that applied the child, or null. */
+    /** The first limit the run reached: its error, recorded again at the root. */
+    struct limit_error {
+        /** `depth_limit` or `pattern_limit`. */
+        error_kind kind = error_kind::depth_limit;
+        /** The keyword that reached it, or null. */
         const ir::keyword* keyword = nullptr;
-        /** The child's instance. */
+        /** The instance it failed on. */
         const boost::json::value* received = nullptr;
-        /** The child's instance location. */
+        /** That instance's location. */
         std::pmr::string instance_location;
         /** The keyword's evaluation path. */
         std::pmr::string keyword_location;
         /** The keyword's absolute location. */
         std::pmr::string absolute_location;
+        /** What the error has to say: the depth limit. */
+        error_details details{};
     };
 
     /** A child to push: its block, its instance, and the tokens it adds to the two paths. */
@@ -326,8 +343,6 @@ private:
         std::optional<path_token> member{};
         /** The instance's token, when the child descends into an item, a member or a name. */
         std::optional<path_token> at{};
-        /** Whether it is the operand of a `not`. */
-        bool negates = false;
     };
 
     // ---- the run's dispatch
@@ -376,7 +391,11 @@ private:
         if (!failed) {
             return next::advance;
         }
-        frames_[top].failed = true;
+        if (*failed == error_kind::pattern_limit) {
+            frames_[top].valid = false;
+            limit_at(top, keyword_of(in.location), *failed, v, {});
+            return stops(top) ? next::stop : next::advance;
+        }
         if constexpr (Sink::records) {
             const std::size_t names = names_.size();
             const std::size_t indices = indices_.size();
@@ -603,7 +622,7 @@ private:
             start(top);
         } else if (!*child) {
             ++frames_[top].count;
-            child_failed(top);
+            frames_[top].valid = false;
             if (stops(top)) {
                 return finish(top, next::stop);
             }
@@ -643,10 +662,9 @@ private:
                 indices_.push_back(static_cast<std::size_t>(f.cursor - 1));
             }
         } else {
-            f.refused_child = f.refused_child || child_refused_;
             if constexpr (Sink::records) {
                 if (!f.keep_failed) {
-                    sink_.discard(f.mark);
+                    discard(top);
                 }
             }
         }
@@ -662,9 +680,7 @@ private:
             return finish_alternatives(top, in,
                                        in.op == opcode::any_of ? f.count > 0 : f.count == 1);
         }
-        if constexpr (Sink::records) {
-            f.mark = sink_.checkpoint();
-        }
+        checkpoint(top);
         const auto i = static_cast<std::uint32_t>(f.cursor++);
         return push_child(top, {
                                    .block = children[i],
@@ -677,11 +693,6 @@ private:
 
     next finish_alternatives(std::size_t top, const instruction& in, bool passed) {
         const frame& f = frames_[top];
-        if (passed) {
-            forget_refusals(f.refusals);
-        } else if (f.count > 1 || !f.refused_child) {
-            frames_[top].failed = true;
-        }
         if (!passed && f.count == 0 && options_.noted != nullptr) {
             set_bit(*options_.noted, f.applicator);  // its failed alternatives count
         }
@@ -698,33 +709,23 @@ private:
     }
 
     /**
-     `not`: its subschema's records are discarded whatever its verdict (P4). A refused subschema
-     fails it, and the first refusal's error is recorded again, in the node of the `not`.
+     `not`: its subschema's records are discarded whatever its verdict (P4).
     */
     next step_not(std::size_t top, const instruction& in, std::optional<bool> child) {
         if (!child) {
             start(top);
-            if constexpr (Sink::records) {
-                frames_[top].mark = sink_.checkpoint();
-            }
+            checkpoint(top);
             return push_child(top, {
                                        .block = in.a,
                                        .instance = frames_[top].instance,
                                        .source = keyword_of(in.location),
                                        .member = std::nullopt,
                                        .at = std::nullopt,
-                                       .negates = true,
                                    });
         }
-        if constexpr (Sink::records) {
-            sink_.discard(frames_[top].mark);
-        }
+        discard(top);
         if (*child) {
-            frames_[top].failed = true;
             fail_at(top, keyword_of(in.location), error_kind::not_schema, {});
-        } else if (child_refused_) {
-            frames_[top].valid = false;
-            record_refusal(top);
         }
         return finish(top, stops(top) ? next::stop : next::advance);
     }
@@ -738,9 +739,7 @@ private:
         if (!child) {
             start(top);
             f.cursor = 1;
-            if constexpr (Sink::records) {
-                f.mark = sink_.checkpoint();
-            }
+            checkpoint(top);
             return push_child(top, {
                                        .block = in.a,
                                        .instance = f.instance,
@@ -751,14 +750,10 @@ private:
         }
         if (f.cursor == 1) {
             if (!*child) {
-                f.refused_child = child_refused_;
-                if constexpr (Sink::records) {
-                    sink_.discard(f.mark);
-                }
+                discard(top);
             }
             const std::uint32_t branch = plan_.operands[in.b + (*child ? 0 : 1)];
             if (branch == no_block) {
-                forget_refusals(f.refusals);
                 return finish(top, next::advance);
             }
             f.cursor = 2;
@@ -774,11 +769,7 @@ private:
                      });
         }
         if (*child) {
-            forget_refusals(f.refusals);
             return finish(top, next::advance);
-        }
-        if (!f.refused_child) {  // else the branch of a refused condition decides nothing
-            child_failed(top);
         }
         fail_at(top, keyword_of(in.location), error_kind::if_then_else, {});
         return finish(top, stops(top) ? next::stop : next::advance);
@@ -808,7 +799,7 @@ private:
         frame& f = frames_[top];
         const boost::json::object& members = f.instance->get_object();
         if (child && !*child) {
-            child_failed(top);
+            frames_[top].valid = false;
             if (stops(top)) {
                 return finish(top, next::stop);
             }
@@ -875,8 +866,8 @@ private:
             switch (regex_policy::search(plan_.regexes[plan_.operands[pair]], key, allocator_)) {
                 case match_result::not_found: continue;
                 case match_result::limit:
-                    f.failed = true;
-                    fail_at(top, source, error_kind::pattern_limit, {});
+                    f.valid = false;
+                    limit_at(top, source, error_kind::pattern_limit, *f.instance, {});
                     if constexpr (!Sink::records) {
                         return std::nullopt;
                     }
@@ -975,7 +966,7 @@ private:
         frame& f = frames_[top];
         const boost::json::object& members = f.instance->get_object();
         if (child && !*child) {
-            child_failed(top);
+            frames_[top].valid = false;
             if (stops(top)) {
                 return finish(top, next::stop);
             }
@@ -1014,7 +1005,7 @@ private:
             return document_.string(ir::string_id{plan_.operands[in.a + (2 * i)]});
         };
         if (child && !*child) {
-            child_failed(top);
+            frames_[top].valid = false;
             if (stops(top)) {
                 return finish(top, next::stop);
             }
@@ -1050,7 +1041,7 @@ private:
         const boost::json::array& items = f.instance->get_array();
         const std::uint32_t prefix = plan_.operands[in.a];
         if (child && !*child) {
-            child_failed(top);
+            frames_[top].valid = false;
             if (stops(top)) {
                 return finish(top, next::stop);
             }
@@ -1121,10 +1112,7 @@ private:
         if (child && *child) {
             ++f.count;
         } else if (child) {
-            f.refused_child = f.refused_child || child_refused_;
-            if constexpr (Sink::records) {
-                sink_.discard(f.mark);
-            }
+            discard(top);
         }
         if constexpr (!Sink::records) {
             if (const auto decided = contains_decided(top, bounds)) {
@@ -1135,43 +1123,27 @@ private:
             return finish_contains(top, in, bounds);
         }
         const std::uint64_t i = f.cursor++;
-        if constexpr (Sink::records) {
-            f.mark = sink_.checkpoint();
-        }
-        const next pushed =
-            push_child(top, {
-                                .block = in.a,
-                                .instance = &items[static_cast<std::size_t>(i)],
-                                .source = keyword_of(in.location),
-                                .member = std::nullopt,
-                                .at = path_token{.name = {}, .index = i, .is_index = true},
-                            });
-        if constexpr (Sink::records) {
-            if (pending_) {  // the depth limit's error is kept, not discarded with the item
-                frames_[top].mark = sink_.checkpoint();
-            }
-        }
-        return pushed;
+        checkpoint(top);
+        return push_child(top, {
+                                   .block = in.a,
+                                   .instance = &items[static_cast<std::size_t>(i)],
+                                   .source = keyword_of(in.location),
+                                   .member = std::nullopt,
+                                   .at = path_token{.name = {}, .index = i, .is_index = true},
+                               });
     }
 
     /**
-     Without records, whether `contains` is decided before its last item: failed past an item
-     the depth limit refused or past `maxContains`, passed at `minContains` without a maximum.
-
-     Tip: `minContains: 0` passes before the first item, unless the limit refuses the items, which
-     a recording run meets.
+     Without records, whether `contains` is decided before its last item: failed past `maxContains`,
+     passed at `minContains` without a maximum.
     */
     std::optional<next> contains_decided(std::size_t top, const contains_bounds& bounds) noexcept {
         frame& f = frames_[top];
         if (bounds.bounded && f.count > bounds.maximum) {
             f.valid = false;
-            f.failed = true;
-        }
-        if (stops(top)) {
             return next::stop;
         }
-        const bool refuses = f.valid && !f.instance->get_array().empty() && at_limit(top);
-        if (!bounds.bounded && f.count >= bounds.minimum && !refuses) {
+        if (!bounds.bounded && f.count >= bounds.minimum) {
             return next::advance;
         }
         return std::nullopt;
@@ -1182,19 +1154,14 @@ private:
         const frame& f = frames_[top];
         const ir::node_id node = node_of(top);
         if (f.count < bounds.minimum) {
-            frames_[top].failed = f.failed || !f.refused_child;
             const ir::keyword* minimum = document_.find(node, ir::keyword_kind::min_contains);
             fail_at(top, minimum == nullptr ? keyword_of(in.location) : minimum,
                     minimum == nullptr ? error_kind::contains : error_kind::min_contains,
                     {.value = f.count});
         }
         if (bounds.bounded && f.count > bounds.maximum) {
-            frames_[top].failed = true;
             fail_at(top, document_.find(node, ir::keyword_kind::max_contains),
                     error_kind::max_contains, {.value = f.count});
-        }
-        if (f.valid) {  // it holds without the items refused
-            forget_refusals(f.refusals);
         }
         return finish(top, stops(top) ? next::stop : next::advance);
     }
@@ -1206,33 +1173,27 @@ private:
         frames_[top].names = static_cast<std::uint32_t>(names_.size());
         frames_[top].kinds = static_cast<std::uint32_t>(name_kinds_.size());
         frames_[top].indices = static_cast<std::uint32_t>(indices_.size());
-        frames_[top].refusals = static_cast<std::uint32_t>(refusals_.size());
     }
 
-    /** Whether the depth limit refuses every child of the top frame's instance. */
-    [[nodiscard]] bool at_limit(std::size_t top) const noexcept {
-        return frames_[top].depth >= options_.max_depth;
-    }
-
-    /** The top frame's child failed: so does the frame, or it is refused if the child was. */
-    void child_failed(std::size_t top) noexcept {
-        frames_[top].valid = false;
-        if (!child_refused_) {
-            frames_[top].failed = true;
-        }
-    }
-
-    /**
-     Whether a run without records leaves the block now (P6): it failed, or it is refused outside
-     every `not`, where that is the same.
-    */
-    [[nodiscard]] bool stops(std::size_t top) const noexcept {
+    /** Notes what the sink holds before a child that may be discarded. */
+    void checkpoint(std::size_t top) {
         if constexpr (Sink::records) {
-            return false;
-        } else {
-            const frame& f = frames_[top];
-            return !f.valid && (f.failed || !f.negated);
+            frames_[top].mark = sink_.checkpoint();
+            frames_[top].mark_limits = kept_limits_;
         }
+    }
+
+    /** Discards what the sink got since the top frame's mark (P4). */
+    void discard(std::size_t top) {
+        if constexpr (Sink::records) {
+            sink_.discard(frames_[top].mark);
+            kept_limits_ = frames_[top].mark_limits;
+        }
+    }
+
+    /** Whether a run without records leaves the block now (P6): it failed. */
+    [[nodiscard]] bool stops(std::size_t top) const noexcept {
+        return !Sink::records && !frames_[top].valid;
     }
 
     /** Ends the waiting instruction: its state reset, its names and indices dropped. */
@@ -1247,14 +1208,13 @@ private:
         f.applicator = 0;
         f.keep_failed = false;
         f.matched = false;
-        f.refused_child = false;
         return n;
     }
 
     /**
-     Pushes `c`'s frame, after its tokens. Past the depth limit, it pushes nothing: the keyword
-     fails with `depth_limit` at the child's instance location, and the child is delivered as
-     failed at the next step.
+     Pushes `c`'s frame, after its tokens. Past the depth limit, it pushes nothing: the run is
+     limited, with a `depth_limit` error at the child's instance location, and the child is
+     delivered as failed at the next step.
     */
     next push_child(std::size_t top, const child_step& c) {
         const std::uint32_t depth = frames_[top].depth + (c.at ? 1U : 0U);
@@ -1266,10 +1226,8 @@ private:
             }
         }
         if (c.at && depth > options_.max_depth) {
-            refusing_ = true;
-            fail_at(top, c.source, error_kind::depth_limit, *c.instance,
-                    {.value = std::uint64_t{options_.max_depth}});
-            refusing_ = false;
+            limit_at(top, c.source, error_kind::depth_limit, *c.instance,
+                     {.value = std::uint64_t{options_.max_depth}});
             instance_path_.resize(instance_size);
             pending_ = false;
             return next::wait;
@@ -1286,12 +1244,7 @@ private:
                 evaluation_path_.push_back(*c.member);
             }
         }
-        const bool negated = frames_[top].negated || c.negates;
-        const std::uint32_t slot =
-            c.negates ? static_cast<std::uint32_t>(refusals_.size()) : frames_[top].refusal_slot;
         push_frame(c.block, *c.instance, depth, instance_size, evaluation_size);
-        frames_.back().negated = negated;
-        frames_.back().refusal_slot = slot;
         return next::wait;
     }
 
@@ -1304,7 +1257,6 @@ private:
             .depth = depth,
             .instance_path_size = instance_size,
             .evaluation_path_size = evaluation_size,
-            .block_refusals = static_cast<std::uint32_t>(refusals_.size()),
         });
         if constexpr (Sink::records) {
             sink_.enter(context_of(frames_.back()));
@@ -1315,10 +1267,6 @@ private:
     bool pop_frame() {
         const frame& f = frames_.back();
         const bool valid = f.valid;
-        child_refused_ = !valid && !f.failed;
-        if (!child_refused_) {
-            forget_refusals(f.block_refusals);
-        }
         if constexpr (Sink::records) {
             sink_.leave(context_of(f), valid);
         }
@@ -1375,6 +1323,63 @@ private:
     void fail_at(std::size_t top, const ir::keyword* k, error_kind kind,
                  const boost::json::value& received, const error_details& details) {
         frames_[top].valid = false;
+        record(top, k, kind, received, details);
+    }
+
+    /**
+     The keyword `k` of the top frame reached a limit on `received`: the run is limited, and a
+     recording sink gets the error. What it does to the frame is the caller's.
+    */
+    void limit_at(std::size_t top, const ir::keyword* k, error_kind kind,
+                  const boost::json::value& received, const error_details& details) {
+        limited_ = true;
+        if constexpr (Sink::records) {
+            const boost::json::value* const kept = record(top, k, kind, received, details);
+            ++kept_limits_;
+            if (options_.report_limit && !first_limit_) {
+                first_limit_.emplace(limit_error{
+                    .kind = kind,
+                    .keyword = k,
+                    .received = kept,
+                    .instance_location = std::pmr::string(instance_location_, resource_),
+                    .keyword_location = std::pmr::string(keyword_location_, resource_),
+                    .absolute_location = std::pmr::string(absolute_location_, resource_),
+                    .details = details,
+                });
+            }
+        }
+    }
+
+    /** At the root's end, records the first limit's error again when every one was discarded. */
+    void report_limit() {
+        if constexpr (Sink::records) {
+            if (!first_limit_ || limit_kept()) {
+                return;
+            }
+            const limit_error& l = *first_limit_;
+            frames_[0].valid = false;
+            ++kept_limits_;
+            sink_.fail(error_access::make_error({
+                .kind = l.kind,
+                .keyword =
+                    l.keyword == nullptr ? std::string_view{} : document_.string(l.keyword->name),
+                .instance_location = l.instance_location,
+                .keyword_location = l.keyword_location,
+                .absolute_keyword_location = l.absolute_location,
+                .expected = expected_of(l.keyword),
+                .received = l.received,
+                .details = l.details,
+            }));
+        }
+    }
+
+    /**
+     Gives a recording sink the error of the keyword `k` on `received`, and returns the value it
+     keeps of it.
+    */
+    const boost::json::value* record(std::size_t top, const ir::keyword* k, error_kind kind,
+                                     const boost::json::value& received,
+                                     const error_details& details) {
         if constexpr (Sink::records) {
             const boost::json::value* const kept = &received == &name_ ? keep_name() : &received;
             const ir::node_id node = node_of(top);
@@ -1391,16 +1396,6 @@ private:
             absolute_location_.assign(resource_uri(node));
             absolute_location_.push_back('#');
             append_fragment(absolute_location_, pointer_);
-            const frame& f = frames_[top];
-            if (refusing_ && f.negated && refusals_.size() == f.refusal_slot) {
-                refusals_.push_back({
-                    .keyword = k,
-                    .received = kept,
-                    .instance_location = std::pmr::string(instance_location_, resource_),
-                    .keyword_location = std::pmr::string(keyword_location_, resource_),
-                    .absolute_location = std::pmr::string(absolute_location_, resource_),
-                });
-            }
             sink_.fail(error_access::make_error({
                 .kind = kind,
                 .keyword = name,
@@ -1411,6 +1406,9 @@ private:
                 .received = kept,
                 .details = details,
             }));
+            return kept;
+        } else {
+            return &received;
         }
     }
 
@@ -1434,41 +1432,6 @@ private:
             kept_name_ = ::new (place) boost::json::value(name_.get_string(), options_.names);
         }
         return kept_name_;
-    }
-
-    // ---- what the depth limit refused
-
-    /**
-     The `not` of the top frame fails with its operand's first refusal: the error recorded again in
-     the node of the `not`, and the refusal kept for the `not` outside when that has none.
-    */
-    void record_refusal(std::size_t top) {
-        if constexpr (Sink::records) {
-            const frame& f = frames_[top];
-            BOOST_ASSERT(refusals_.size() > f.refusals);
-            const refusal& r = refusals_[f.refusals];
-            sink_.fail(error_access::make_error({
-                .kind = error_kind::depth_limit,
-                .keyword =
-                    r.keyword == nullptr ? std::string_view{} : document_.string(r.keyword->name),
-                .instance_location = r.instance_location,
-                .keyword_location = r.keyword_location,
-                .absolute_keyword_location = r.absolute_location,
-                .expected = expected_of(r.keyword),
-                .received = r.received,
-                .details = {.value = std::uint64_t{options_.max_depth}},
-            }));
-            if (!f.negated || f.refusals != f.refusal_slot) {
-                forget_refusals(f.refusals);
-            }
-        }
-    }
-
-    /** Drops the refusals past the first `size`: what they hid decided nothing. */
-    void forget_refusals(std::size_t size) noexcept {
-        while (refusals_.size() > size) {
-            refusals_.pop_back();
-        }
     }
 
     template <std::size_t N>
@@ -1533,14 +1496,14 @@ private:
     inline_stack<std::uint8_t, 8> name_kinds_;
     /** The indices an error lists: two equal items, or the passing alternatives of `oneOf`. */
     inline_stack<std::size_t, 8> indices_;
-    /** A child the depth limit refused, delivered as failed at the next step. */
+    /** A child past the depth limit, delivered as failed at the next step. */
     std::optional<bool> pending_;
-    /** Whether the child last delivered as failed was refused: it fails for the limit alone. */
-    bool child_refused_ = false;
-    /** Whether the error being recorded is a refusal. */
-    bool refusing_ = false;
-    /** The first refusal of each open `not`, from the outermost; a recording sink's alone. */
-    std::pmr::vector<refusal> refusals_;
+    /** Whether the run reached a limit. */
+    bool limited_ = false;
+    /** The limits' errors recorded and not discarded. */
+    std::uint64_t kept_limits_ = 0;
+    /** With `report_limit`, the first one. */
+    std::optional<limit_error> first_limit_;
     /** The copy of `name_` the sink's records point to, or null until one needs it. */
     const boost::json::value* kept_name_ = nullptr;
     std::uint64_t steps_ = 0;

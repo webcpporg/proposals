@@ -41,12 +41,13 @@ not count, nor the operand of `not`, a failed `if`, or an item that does not
 match `contains`. When the instance is invalid and an `anyOf` or a `oneOf`
 failed with no passing alternative, its failed alternatives are what explain
 it: `validate` then runs the plan once more from the top, keeping them, and
-never more than twice, however deep such applicators nest.
+never more than twice, however deep such applicators nest. (When it reached a
+limit, it also asks `is_valid`, whose verdict it gives.)
 
 The outcome keeps the compiled schema alive, so it outlives every handle on
 the schema, and its errors point into the instance, which must outlive it. A
 value nested deeper than `validate_options::max_depth` is an error of kind
-`depth_limit` at that place, and its branch fails (<<json_schema-limits>>). A
-`not` whose subschema failed only for that fails too, with the same error: what
-the limit hid could have matched.
+`depth_limit` at that place, and makes the instance invalid wherever in the
+schema it is (<<json_schema-limit-reached>>).
+
 One compiled schema validates on any number of threads at once.

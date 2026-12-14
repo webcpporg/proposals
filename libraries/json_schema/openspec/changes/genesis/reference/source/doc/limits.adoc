@@ -52,12 +52,59 @@ nesting at most 32 levels but what a pattern's search asks.
 A hostile schema or instance is a value, never a crash, a hang or an abort:
 text nested past `max_parse_depth` is `boost::json::error::too_deep`; a
 schema nested past `max_schema_depth` is `errc::schema_too_deep`; an
-instance nested past `max_depth` is an error of kind `depth_limit`, its
-branch failed; two instances nested 100,000 levels compare without
+instance nested past `max_depth` is an error of kind `depth_limit`; two instances nested 100,000 levels compare without
 recursion; a pattern too long or too deep is `errc::unsupported_regex`, and a
 search past its step budget an error of kind `pattern_limit`
 (<<json_schema-regex>>). The test `hostile_test.cpp` builds each case in
 code, on every target.
+
+[#json_schema-limit-reached]
+=== When a validation reaches a limit
+
+A validation may reach two limits: the depth of the instance,
+`validate_options::max_depth`, and the steps of a pattern's search,
+`compile_options::regex_step_budget`. Past either it does not know whether
+the instance matches, so it *rejects the instance*. It does so wherever in the
+schema the limit is, also under `not`, in an alternative of `oneOf` or in an
+`if`, where a subschema that only counted as failed could make an invalid
+instance pass.
+
+The outcome then holds an error of kind `depth_limit` or `pattern_limit`. It
+does not say that the instance is wrong: it says that the validation could not
+finish. An instance that is valid may be rejected so: with `anyOf`, a limit in
+the first alternative rejects it although the second would pass. What was
+decided before the limit stands: `is_valid` stops at the first alternative
+that passes, so a limit in a later one is never reached, and `validate` gives
+the same verdict. An accepted instance is therefore always a valid one; which
+valid ones a limit rejects may depend on the order of the schema.
+
+A program that needs such instances raises the limit and validates again:
+
+[cols="1,2,2"]
+|===
+| Error | Raise | What it costs
+
+| `depth_limit`
+| `validate_options::max_depth`, for one validation
+| memory, for each level of the instance that the schema descends into
+
+| `pattern_limit`
+| `compile_options::regex_step_budget`, and compile the schema again
+| time, for each search of each pattern
+|===
+
+WARNING: The limits are what bounds the work a hostile instance can ask for.
+With a higher one, whoever sends the instance can make each validation take as
+much more memory or time. Raise them for instances and schemas you trust, to
+the value you need and not to the largest possible, and keep the defaults for
+the rest.
+
+Two limits do not move with those options. `js::parse` reads at most
+`max_parse_depth` levels, so a `max_depth` above it serves only instances
+built in code or read by another parser. And a search may reach Boost.Regex's
+own block cap before its step budget, also a `pattern_limit`: a higher budget
+does not help there, only another pattern or a program built with a larger
+`BOOST_REGEX_MAX_BLOCKS` (<<json_schema-regex>>).
 
 [#json_schema-deep-instances]
 === Building a deep instance

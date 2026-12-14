@@ -78,14 +78,18 @@ public:
      It records nothing and short-circuits: a node stops at its first failing keyword, `allOf` at
      its first failing subschema, `anyOf` at its first passing one and `oneOf` at its second. It
      runs on an explicit stack, so no nesting of the schema or of the instance reaches the C++
-     stack; a value nested deeper than `options.max_depth` fails its branch. It allocates nothing
+     stack. It allocates nothing
      for an instance nesting at most 32 levels, whose names are shorter than about 240 bytes, but
      what a pattern's search asks, and past that through `allocator`.
+
+     It fails closed: when it reaches a limit, a value nested deeper than `options.max_depth` or the
+     step budget of a pattern's search, the instance is invalid, wherever in the schema that is,
+     also where a failed subschema would make it valid.
 
      @param instance The instance.
      @param options The options; `is_valid` reads `max_depth`.
      @param allocator The allocator of the validation's scratch and of the patterns' searches.
-     @return Whether the instance is valid; a pattern whose search reaches the step budget fails.
+     @return Whether the instance is valid, and was found so within the limits.
      @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
      @see "Validating", in the guide.
     */
@@ -101,6 +105,7 @@ public:
                                                                   .noted = nullptr,
                                                                   .replayed = nullptr,
                                                                   .names = {},
+                                                                  .report_limit = false,
                                                               });
         return evaluation.run(instance);
     }
@@ -113,10 +118,15 @@ public:
      applicator passes, nor the operand of `not`, nor a failed `if`, nor an item that does not
      match `contains`. When the instance is invalid and an `anyOf` or `oneOf` failed with no
      passing alternative, the plan runs once more from the top, keeping that applicator's failed
-     alternatives: at most two runs, whatever the nesting.
+     alternatives: at most two runs, whatever the nesting, and @ref is_valid's when a limit was
+     reached.
 
-     A value nested deeper than `options.max_depth` is an error of kind `depth_limit`, and its
-     branch fails; a `not` whose subschema failed only for that fails too, with that error.
+     A value nested deeper than `options.max_depth` is an error of kind `depth_limit`, and a pattern
+     whose search reaches its step budget one of kind `pattern_limit`. Either makes the instance
+     invalid, wherever in the schema it is, and the outcome holds the error: it says that the
+     validation could not finish, not that the instance is wrong, and a higher limit may accept it.
+     Only a branch @ref is_valid does not reach, such as an alternative after one that passed, may
+     meet a limit and leave the instance valid, without that branch's annotations.
 
      @param instance The instance; it must outlive the outcome, whose errors point into it.
      @param options The options: what to collect, the message hook and `max_depth`.
@@ -135,6 +145,8 @@ public:
             rebound(allocator), allocator, compiled_, options.messages, options.what);
         std::pmr::memory_resource& resource = state->resource.get();
         detail::alternative_bits noted{std::pmr::polymorphic_allocator<std::uint64_t>(&resource)};
+        bool limited = false;     // a limit was reached
+        bool limit_kept = false;  // and its error is in the record
         {
             detail::collecting_sink sink(state->events);
             detail::machine<Traits, detail::collecting_sink> first(
@@ -144,12 +156,19 @@ public:
                     .noted = &noted,
                     .replayed = nullptr,
                     .names = state->events.storage(),
+                    .report_limit = false,
                 });
             state->valid = first.run(instance);
             state->steps = first.steps();
             state->runs = 1;
+            limited = first.limited();
+            limit_kept = first.limit_kept();
         }
-        if (!state->valid && detail::any_bit(noted)) {  // P4: once more, from the top, never nested
+        if (limited) {  // the verdict is is_valid's, which ends at the limits it reaches
+            state->valid = is_valid(instance, options, allocator);
+        }
+        // P4: once more, from the top, never nested
+        if (!state->valid && (detail::any_bit(noted) || (limited && !limit_kept))) {
             state->events.reset();
             detail::collecting_sink sink(state->events);
             detail::machine<Traits, detail::collecting_sink> second(
@@ -159,8 +178,9 @@ public:
                     .noted = nullptr,
                     .replayed = &noted,
                     .names = state->events.storage(),
+                    .report_limit = limited,
                 });
-            state->valid = second.run(instance);
+            (void)second.run(instance);
             state->steps += second.steps();
             state->runs = 2;
         }

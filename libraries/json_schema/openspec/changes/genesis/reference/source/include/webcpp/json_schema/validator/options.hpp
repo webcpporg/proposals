@@ -136,7 +136,9 @@ struct basic_compile_options {
      backend's steps; 0, the default, means 10,000,000 plus 64 per byte of the text, and there is
      no unlimited budget.
 
-     Past it the search stops, an error of kind `error_kind::pattern_limit`.
+     Past it the search stops, an error of kind `error_kind::pattern_limit`, and the instance is
+     invalid. A higher budget lets a slow pattern finish, and lets a hostile text take as much
+     longer: raise it for schemas and instances you trust.
 
      @note The step is the backend's own unit: with the default backend, Boost.Regex, a step of
      its matcher's iterator over the text's code points.
@@ -205,7 +207,10 @@ struct basic_validate_options {
 
     /**
      The deepest nesting of the instance the validation descends into; a value deeper is an error
-     of kind `error_kind::depth_limit`, and its branch fails.
+     of kind `error_kind::depth_limit`, and the instance is invalid.
+
+     A higher limit accepts deeper instances, and lets a hostile one take as much more memory:
+     raise it for instances you trust.
     */
     std::size_t max_depth = default_max_depth;
 };

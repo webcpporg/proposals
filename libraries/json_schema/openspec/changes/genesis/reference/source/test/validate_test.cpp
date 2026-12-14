@@ -152,23 +152,26 @@ void reordered_members_keep_their_error_places() {
     }
 }
 
-// A `not` whose operand failed only because the depth limit refused a child fails too, with the
-// limit's error at its own place; an operand that fails for another reason, whatever the order of
-// its keywords, satisfies it, and the two modes agree on each.
-void the_depth_limit_reaches_through_not() {
+// A validation that reaches the depth limit or a pattern's step budget is invalid, wherever it
+// does, and says so with the limit's error; one decided before it, in the order `is_valid` takes,
+// is not touched. The two modes agree on each, and the document that a limit refused may be valid
+// with a higher one.
+void a_limit_rejects_the_document() {
     struct entry {
         std::string_view schema;
         std::string_view instance;
         std::size_t max_depth = 0;
+        std::size_t budget = 0;
         bool valid = false;
-        std::string_view place{};  // the keyword location of the depth error, or none
+        std::string_view place{};  // the keyword location of the limit's error
         std::string_view where{};  // its instance location
     };
 
     const std::array cases{
+        // a limit under `not`
         entry{
             .schema = R"({"not": {"items": {"type": "integer"}}})",
-            .instance = "[1]",
+            .instance = R"([1])",
             .place = "/not/items",
             .where = "/0",
         },
@@ -179,87 +182,26 @@ void the_depth_limit_reaches_through_not() {
             .valid = true,
         },
         entry{
-            .schema = R"({"not": {"type": "string", "items": true}})",
-            .instance = "[1]",
-            .valid = true,
-        },
-        entry{
-            .schema = R"({"not": {"items": true, "type": "string"}})",
-            .instance = "[1]",
-            .valid = true,
-        },
-        entry{
-            .schema = R"({"not": {"allOf": [{"items": true}, {"type": "string"}]}})",
-            .instance = "[1]",
-            .valid = true,
-        },
-        entry{
-            .schema = R"({"not": {"allOf": [{"items": true}, {"type": "array"}]}})",
-            .instance = "[1]",
-            .place = "/not/allOf/0/items",
-            .where = "/0",
-        },
-        entry{
-            .schema = R"({"not": {"anyOf": [{"items": true}, {"type": "string"}]}})",
-            .instance = "[1]",
-            .place = "/not/anyOf/0/items",
-            .where = "/0",
-        },
-        entry{
-            .schema = R"({"not": {"anyOf": [{"items": true}, true]}})",
-            .instance = "[1]",
-        },
-        entry{
-            .schema = R"({"not": {"oneOf": [{"items": true}, true, true]}})",
-            .instance = "[1]",
-            .valid = true,
-        },
-        entry{
-            .schema = R"({"not": {"if": {"items": true}, "else": false}})",
-            .instance = "[1]",
-            .place = "/not/if/items",
-            .where = "/0",
-        },
-        entry{
-            .schema = R"({"not": {"contains": true}})",
-            .instance = "[1]",
-            .place = "/not/contains",
-            .where = "/0",
-        },
-        entry{
-            .schema = R"({"not": {"contains": {"items": true}}})",
-            .instance = "[[], [1], 2]",
-            .max_depth = 1,
-        },
-        entry{
-            .schema = R"({"not": {"contains": {"type": "array", "items": true}}})",
-            .instance = "[2, [1]]",
-            .max_depth = 1,
-            .place = "/not/contains/items",
-            .where = "/1/0",
-        },
-        entry{
             .schema = R"({"not": {"not": {"items": true}}})",
-            .instance = "[1]",
+            .instance = R"([1])",
             .place = "/not/not/items",
             .where = "/0",
         },
         entry{
-            .schema = R"({"not": {"not": {"items": true, "type": "string"}}})",
-            .instance = "[1]",
+            .schema = R"({"not": {"pattern": "a$"}})",
+            .instance = R"("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")",
+            .max_depth = 64,
+            .budget = 20,
+            .place = "/not/pattern",
+            .where = "",
         },
         entry{
-            .schema = R"({"anyOf": [{"type": "string"}, {"not": {"items": true}}]})",
-            .instance = "[1]",
-            .place = "/anyOf/1/not/items",
-            .where = "/0",
-        },
-        entry{
-            .schema = R"({"not": {"properties": {"a": {"items": true}}}})",
-            .instance = R"({"a": [1]})",
-            .max_depth = 1,
-            .place = "/not/properties/a/items",
-            .where = "/a/0",
+            .schema = R"({"not": {"patternProperties": {"a$": true}}})",
+            .instance = R"({"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": 1})",
+            .max_depth = 64,
+            .budget = 20,
+            .place = "/not/patternProperties",
+            .where = "",
         },
         entry{
             .schema = R"({"not": {"propertyNames": {"maxLength": 9}}})",
@@ -267,68 +209,149 @@ void the_depth_limit_reaches_through_not() {
             .place = "/not/propertyNames",
             .where = "/ab",
         },
+        // a limit in an alternative, also when another one passes after it
         entry{
-            .schema = R"({"not": {"dependentSchemas": {"a": {"properties": {"a": true}}}}})",
-            .instance = R"({"a": 1})",
-            .place = "/not/dependentSchemas/a/properties",
-            .where = "/a",
+            .schema = R"({"oneOf": [{"type": "array"}, {"items": {"type": "integer"}}]})",
+            .instance = R"([1])",
+            .place = "/oneOf/1/items",
+            .where = "/0",
         },
         entry{
-            .schema =
-                R"({"not": {"allOf": [{"contains": {"items": true}}, {"items": {"items": true}}]}})",
-            .instance = "[[1], []]",
+            .schema = R"({"anyOf": [{"items": {"type": "integer"}}, {"type": "array"}]})",
+            .instance = R"([1])",
+            .place = "/anyOf/0/items",
+            .where = "/0",
+        },
+        entry{
+            .schema = R"({"anyOf": [{"items": {"type": "integer"}}, {"type": "string"}]})",
+            .instance = R"([1])",
+            .place = "/anyOf/0/items",
+            .where = "/0",
+        },
+        entry{
+            .schema = R"({"oneOf": [{"type": "string"}, {"pattern": "a$"}]})",
+            .instance = R"("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")",
+            .max_depth = 64,
+            .budget = 20,
+            .place = "/oneOf/1/pattern",
+            .where = "",
+        },
+        // a limit in a condition
+        entry{
+            .schema = R"({"if": {"items": {"type": "integer"}}, "then": {"maxItems": 0}})",
+            .instance = R"([1])",
+            .place = "/if/items",
+            .where = "/0",
+        },
+        entry{
+            .schema = R"({"if": {"items": {"type": "integer"}}})",
+            .instance = R"([1])",
+            .place = "/if/items",
+            .where = "/0",
+        },
+        entry{
+            .schema = R"({"if": {"pattern": "a$"}, "then": false})",
+            .instance = R"("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa")",
+            .max_depth = 64,
+            .budget = 20,
+            .place = "/if/pattern",
+            .where = "",
+        },
+        // a limit in an item `contains` counts
+        entry{
+            .schema = R"({"contains": {"items": true}, "maxContains": 1})",
+            .instance = R"([[], [1]])",
             .max_depth = 1,
-            .place = "/not/allOf/1/items/items",
-            .where = "/0/0",
+            .place = "/contains/items",
+            .where = "/1/0",
         },
-        // `minContains: 0` asks nothing of the items, but the limit refuses them all the same
         entry{
-            .schema = R"({"contains": true, "minContains": 0})",
-            .instance = "[1]",
+            .schema = R"({"contains": true})",
+            .instance = R"([1])",
             .place = "/contains",
             .where = "/0",
         },
         entry{
-            .schema = R"({"contains": true, "minContains": 0})",
-            .instance = "[]",
+            .schema = R"({"contains": {"pattern": "a$"}, "minContains": 0, "maxContains": 0})",
+            .instance = R"(["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"])",
+            .max_depth = 64,
+            .budget = 20,
+            .place = "/contains/pattern",
+            .where = "/0",
+        },
+        // decided before the limit: the document holds whatever the limit hides
+        entry{
+            .schema = R"({"anyOf": [{"type": "array"}, {"items": {"type": "integer"}}]})",
+            .instance = R"([1])",
             .valid = true,
         },
         entry{
-            .schema = R"({"not": {"contains": true, "minContains": 0}})",
-            .instance = "[1]",
-            .place = "/not/contains",
-            .where = "/0",
+            .schema = R"({"not": {"type": "string", "items": true}})",
+            .instance = R"([1])",
+            .valid = true,
         },
-        // a refusal in an alternative that another one makes good is not why the operand failed
         entry{
-            .schema =
-                R"({"not": {"allOf": [{"anyOf": [{"prefixItems": [true]}, true]}, {"items": true}]}})",
-            .instance = "[1]",
-            .place = "/not/allOf/1/items",
-            .where = "/0",
+            .schema = R"({"not": {"oneOf": [true, true, {"items": true}]}})",
+            .instance = R"([1])",
+            .valid = true,
+        },
+        entry{
+            .schema = R"({"contains": true, "minContains": 0})",
+            .instance = R"([1])",
+            .valid = true,
+        },
+        entry{
+            .schema = R"({"contains": {"items": true}})",
+            .instance = R"([[], [1]])",
+            .max_depth = 1,
+            .valid = true,
         },
     };
     for (const entry& c : cases) {
-        const auto schema = validator.compile(boost::json::parse(c.schema));
+        const auto schema = validator.compile(boost::json::parse(c.schema),
+                                              js::compile_options{.regex_step_budget = c.budget});
         const auto instance = boost::json::parse(c.instance);
         const js::validate_options options{.max_depth = c.max_depth};
-        BOOST_TEST_EQ(schema->is_valid(instance, options), c.valid);
+        bool as_expected = BOOST_TEST_EQ(schema->is_valid(instance, options), c.valid);
         const auto outcome = schema->validate(instance, options);
-        BOOST_TEST_EQ(outcome->valid(), c.valid);
-        BOOST_TEST_EQ(outcome->errors().empty(), c.valid);
+        as_expected = BOOST_TEST_EQ(outcome->valid(), c.valid) && as_expected;
+        as_expected = BOOST_TEST_EQ(outcome->errors().empty(), c.valid) && as_expected;
         std::size_t limits = 0;
         for (const js::error& e : outcome->errors()) {
-            if (e.kind() == js::error_kind::depth_limit) {
+            const bool depth = e.kind() == js::error_kind::depth_limit;
+            if (depth || e.kind() == js::error_kind::pattern_limit) {
                 ++limits;
+                BOOST_TEST_EQ(depth, c.budget == 0);
                 BOOST_TEST_EQ(e.keyword_location(), c.place);
                 BOOST_TEST_EQ(e.instance_location(), c.where);
-                BOOST_TEST_EQ(std::get<std::uint64_t>(e.details().value), c.max_depth);
+                if (depth) {
+                    BOOST_TEST_EQ(std::get<std::uint64_t>(e.details().value), c.max_depth);
+                }
             }
         }
-        if (!BOOST_TEST_EQ(limits, c.place.empty() ? 0U : 1U)) {
+        as_expected = BOOST_TEST_EQ(limits, c.valid ? 0U : 1U) && as_expected;
+        if (!as_expected) {
             BOOST_TEST_EQ(c.schema, "");  // names the case
         }
     }
+}
+
+// The caller raises the limit that refused a document, and it is judged on its content.
+void a_raised_limit_judges_the_document() {
+    const auto one = validator.compile(
+        boost::json::parse(R"({"oneOf": [{"type": "array"}, {"items": {"type": "integer"}}]})"));
+    const auto passing = boost::json::parse(R"(["a"])");
+    const auto failing = boost::json::parse("[1]");
+    BOOST_TEST(!one->validate(passing, {.max_depth = 0})->valid());
+    BOOST_TEST(one->validate(passing, {.max_depth = 1})->valid());
+    const auto judged = one->validate(failing, {.max_depth = 1});
+    BOOST_TEST(!judged->valid());
+    BOOST_TEST(judged->errors()[0].kind() == js::error_kind::one_of);
+
+    const auto text = boost::json::value(std::string(40, 'a'));
+    const auto pattern = boost::json::parse(R"({"pattern": "a$"})");
+    BOOST_TEST(!validator.compile(pattern, {.regex_step_budget = 20})->validate(text)->valid());
+    BOOST_TEST(validator.compile(pattern)->validate(text)->valid());
 }
 
 }  // namespace
@@ -339,7 +362,8 @@ int main() {
     a_failing_any_of_reports_every_alternative();
     nested_failing_alternatives_run_the_plan_at_most_twice();
     a_depth_error_names_its_place();
-    the_depth_limit_reaches_through_not();
+    a_limit_rejects_the_document();
+    a_raised_limit_judges_the_document();
     reordered_members_keep_their_error_places();
     return boost::report_errors();
 }
