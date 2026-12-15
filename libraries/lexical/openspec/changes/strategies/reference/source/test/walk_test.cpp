@@ -415,9 +415,10 @@ void properties_resolve_once() {
     BOOST_TEST(!e::lookup_property("sc", "Lu").has_value());
     BOOST_TEST(!e::lookup_property("ASCII", "Yes").has_value());
     BOOST_TEST(!e::lookup_property("sc=Grek=").has_value());
+}
 
-    // The lookup and is_regex agree on every generated name, and on each with a letter's case
-    // changed.
+// The lookup and is_regex agree on every generated name, and on each with a letter's case changed.
+void property_names_agree_with_is_regex() {
     std::size_t tried = 0;
     const auto agree = [&tried](std::string_view body) {
         ++tried;
@@ -582,6 +583,7 @@ int main() {
     the_nesting_and_its_clamp();
     what_a_member_answers();
     properties_resolve_once();
+    property_names_agree_with_is_regex();
     names_decode_their_escapes();
     capturing_groups_counts_without_judging();
     ranges_keep_their_endpoint_forms();
