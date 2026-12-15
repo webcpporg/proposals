@@ -1,8 +1,20 @@
 # Reference status
 
-2026-12-14. Draft on the proposal branch. The [reference implementation](source/) and
+## Implementation review
+
+The [implementation](https://github.com/webcpporg/hash/pull/23) at
+[`719948c9bf46577109b818af68e6156d67597b99`](https://github.com/webcpporg/hash/commit/719948c9bf46577109b818af68e6156d67597b99) passed
+[the library checks](https://github.com/webcpporg/hash/actions/runs/49349176529) and
+[the integrated checks](https://github.com/webcpporg/webcpp/actions/runs/49349183856)
+in [webcpp#81](https://github.com/webcpporg/webcpp/pull/81). These are pull request results.
+The build uses the existing Core 31.1 pin and supports a static provider on native macOS
+and Linux. Core 32.1 and the shared provider remain reference experiments.
+
+## Original reference
+
+2026-12-14. At the time of the reference tests, the proposal was a draft. The [reference implementation](source/) and
 [tests](source/test.cpp) run against the real WebCpp headers and locally built Bitcoin Core
-archives. No code has been installed in WebCpp Hash or the superproject. No public API has
+archives. No code had been installed in WebCpp Hash or the superproject. No public API had
 shipped. The [task list](../tasks.md) tracks production work after acceptance.
 
 ## Local evidence
