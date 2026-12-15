@@ -37,10 +37,10 @@ index 75ea85e..633420c 100644
  | `hpke` | `cfrg/draft-irtf-cfrg-hpke` at `5f503c5` (2021-05-24), shallow, test data: crypto's tests read RFC 9180's test vectors, its `test-vectors.json` (Appendix A's source, 128 entries), at run time under the directory its define `WEBCPP_TEST_HPKE` gives, on every target (wasmtime is given it, `webcpp.data`), and run again when it changes | IETF Trust Legal Provisions (BCP 78; code components under the Simplified BSD License) |
  | `json-schema-test-suite` | the JSON Schema Test Suite at `5b0ee16` (2026-09-21), test data: a test that names it reads the suite at run time from the directory its define `WEBCPP_TEST_JSON_SCHEMA_TEST_SUITE` gives, on every target (wasmtime is given it, `webcpp.data`), and runs again when a file of the suite changes | MIT |
 diff --git a/Jamroot b/Jamroot
-index d41cf21..aa39a0b 100644
+index d41cf21..8e7c293 100644
 --- a/Jamroot
 +++ b/Jamroot
-@@ -411,6 +411,20 @@ obj throw_exception : tools/throw_exception.cpp ;
+@@ -411,6 +411,22 @@ obj throw_exception : tools/throw_exception.cpp ;
  # <exception-handling>off, reach it, as they reach the handler.
  lib boost_json : tools/boost_json.cpp : <link>static ;
  
@@ -48,12 +48,14 @@ index d41cf21..aa39a0b 100644
 +# <boost/regex.hpp> puts <library>/webcpp//boost_regex in its usage
 +# requirements, never /boost//regex nor macros of its own, so that every
 +# translation unit of a program compiles Boost.Regex's inline code with the
-+# same values. BOOST_REGEX_MAX_BLOCKS caps one search's backtracking stack, in
-+# blocks of 4 KiB: json_schema's step budget must end every search before it,
-+# on every target. The block cache is process-wide state, shared by the
-+# threads that search: synchronised, or off at 0. Until json_schema's
-+# measurement and its threads test under ThreadSanitizer give the values
-+# (its genesis, task 1.4b), they are Boost's own defaults, written out.
++# same values, Boost's own defaults written out. BOOST_REGEX_MAX_BLOCKS caps
++# one search's backtracking stack, in blocks of 4 KiB: 4 MiB. A search may
++# reach it before json_schema's step budget, whatever the value, as measured
++# on every target (json_schema's page, "Regular expressions"): Boost then
++# raises error_stack, which ends the program without exceptions. The block
++# cache is process-wide state, shared by the threads that search: Boost's
++# synchronised one, which json_schema's threads test (test/threads) passes
++# under ThreadSanitizer and AddressSanitizer.
 +alias boost_regex : : : : <library>/boost//headers
 +  <define>BOOST_REGEX_MAX_BLOCKS=1024
 +  <define>BOOST_REGEX_MAX_CACHE_BLOCKS=16 ;
@@ -61,7 +63,7 @@ index d41cf21..aa39a0b 100644
  # The projects in the directories that pattern matches, each named
  # ./<directory>: b2 takes a directory for the project in it, and a bare doc
  # would name the alias doc itself.
-@@ -889,8 +903,8 @@ notfile dist : @dist : : <dependency>doc <webcpp-boost-check>off ;
+@@ -889,8 +905,8 @@ notfile dist : @dist : : <dependency>doc <webcpp-boost-check>off ;
  # This target is declared only for the lint's explicit preparation request.
  webcpp-lint-headers.declare-lint-headers ;
  

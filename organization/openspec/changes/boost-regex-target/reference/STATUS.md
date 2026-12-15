@@ -43,8 +43,7 @@ Apply it with `git apply --index superproject.diff` on a worktree of `f724089`, 
 `git submodule update --init third_party/libs/ecma262-regex-test-data`. The threads lanes passed
 with the cache of 16 blocks (task 1.4). Not written: the target's own test (task 1.1), the lint
 job's packages check (task 3.2) and the guidelines' rule (task 4.1). The cap (task 1.3)
-is decided, 1024; the Jamroot's comment in `superproject.diff` still says the budget must end
-every search before it and that the values wait for measurement, to be rewritten with task 1.2.
+is decided, 1024, and the Jamroot's comment says why.
 
 ## How to resume
 
