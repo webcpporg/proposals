@@ -1,0 +1,51 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+# This standalone Jamroot models the superproject targets inside a test fixture.
+import os ;
+local webcpp = [ os.environ WEBCPP_ROOT ] ;
+local core = [ os.environ CORE_SOURCE ] ;
+local boost = [ os.environ BOOST_INCLUDE ] ;
+local workspace = [ os.environ LINK_ROOT ] ;
+
+# Core 32.1 requires assertions even in optimized code that includes serialize.h.
+variant checked : <optimization>off <debug-symbols>off <inlining>full <runtime-debugging>off ;
+
+project /webcpp/hash : requirements <cxxstd>20 <include>include
+    <include>$(webcpp)/libs/hash/include <include>$(webcpp)/libs/secure/include
+    <include>$(webcpp)/libs/config/include <include>$(boost)
+    <define>WEBCPP_HASH_HAS_BITCOIN_CRYPTO=1 ;
+
+use-project /webcpp/third_party : third_party ;
+
+# Give the two static configurations different object names. A free define
+# alone can otherwise let B2 reuse the wrong object in the same directory.
+obj hash_test : test.cpp : <link>static ;
+obj hash_adapter : bridge.cpp : <link>static <include>$(core)/src ;
+obj static_keyed : keyed_test.cpp : <link>static ;
+obj kernel_test : test.cpp : <link>static <include>$(core)/src
+    <define>WITH_KERNEL <define>BITCOINKERNEL_STATIC ;
+obj kernel_adapter : bridge.cpp : <link>static <include>$(core)/src <define>USE_KERNEL_DISPATCH ;
+
+lib multiset : muhash3072.cpp : <link>static <include>$(core)/src ;
+alias bitcoin_crypto : hash_adapter multiset /webcpp/third_party//bitcoin_crypto ;
+explicit bitcoin_crypto ;
+
+exe accumulator : muhash3072_test.cpp bitcoin_crypto :
+    <link>static <linkflags>"-Wl,-map,$(workspace)/accumulator.map" ;
+exe hash_only : hash_test static_keyed bitcoin_crypto :
+    <link>static <linkflags>"-Wl,-map,$(workspace)/hash_only.map" ;
+exe combined_static : kernel_test static_keyed kernel_adapter /webcpp/third_party//bitcoinkernel :
+    <link>static <linkflags>"-Wl,-map,$(workspace)/combined_static.map" ;
+
+# Request the kernel API entry object without force-loading AES or unrelated objects.
+lib webcpp_bitcoin : bridge.cpp /webcpp/third_party//bitcoinkernel :
+    <link>shared <include>$(core)/src <define>USE_KERNEL_DISPATCH
+    <linkflags>"-Wl,-u,_btck_context_create"
+    <linkflags>"-Wl,-exported_symbols_list,$(workspace)/macos.exports"
+    <linkflags>"-Wl,-map,$(workspace)/combined_shared.map" ;
+exe combined_shared : test.cpp keyed_test.cpp webcpp_bitcoin :
+    <link>shared <include>$(core)/src <define>WITH_KERNEL ;

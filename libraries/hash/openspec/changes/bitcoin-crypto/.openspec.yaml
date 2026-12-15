@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-14
+webcpp:
+  library: hash
+  title: "hash: Bitcoin Core digests, MACs, HKDF and MuHash3072 through the bitcoin_crypto backend"
+  kind: wrapper
+  port_of: null
+  status: accepted
+  release: null
+  implementation: https://github.com/webcpporg/hash
+  decided: 2026-12-14
