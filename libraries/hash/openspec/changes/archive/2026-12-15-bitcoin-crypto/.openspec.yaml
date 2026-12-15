@@ -5,7 +5,7 @@ webcpp:
   title: "hash: Bitcoin Core digests, MACs, HKDF and MuHash3072 through the bitcoin_crypto backend"
   kind: wrapper
   port_of: null
-  status: accepted
-  release: null
-  implementation: https://github.com/webcpporg/hash
+  status: implemented
+  release: "0.1.0"
+  implementation: https://github.com/webcpporg/hash/tree/719948c9bf46577109b818af68e6156d67597b99
   decided: 2026-12-14

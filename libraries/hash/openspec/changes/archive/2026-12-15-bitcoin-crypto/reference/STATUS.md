@@ -1,6 +1,16 @@
 # Reference status
 
-## Implementation review
+## Implementation in WebCpp 0.1.0
+
+On 2026-12-15, [WebCpp](https://github.com/webcpporg/webcpp/tree/fe6c56028143a4901e2781f652287047a20e6b9e)
+recorded [hash at `719948c9`](https://github.com/webcpporg/hash/tree/719948c9bf46577109b818af68e6156d67597b99).
+CI passed on [the library's main branch](https://github.com/webcpporg/hash/actions/runs/49465558455)
+and [the superproject's main branch](https://github.com/webcpporg/webcpp/actions/runs/49465602917).
+The native provider builds ran on Linux x86-64 and macOS arm64. On macOS arm64, the
+19 upstream crypto and hash tests passed with Core 31.1. The link checks covered both
+standalone and kernel-owned static builds.
+
+## Pull request checks
 
 The [implementation](https://github.com/webcpporg/hash/pull/23) at
 [`719948c9bf46577109b818af68e6156d67597b99`](https://github.com/webcpporg/hash/commit/719948c9bf46577109b818af68e6156d67597b99) passed
@@ -101,9 +111,9 @@ fixture's [third-party Jamfile](source/third_party/Jamfile) consumes those archi
 [Jamroot](source/Jamroot) models ownership selection. The shared profile uses a temporary
 loader path and Mach-O-specific symbol inspection.
 
-## How to resume
+## Release considerations
 
-Start with Task 1 of the [plan](plan.md). Production work includes the pin and erasure review,
-canaries, negative tests, production Crypto integration, platform builds, CI and documentation.
-Check the [algorithm inventory](inventory.md) before adding cells. No other operating system,
-WebAssembly target, shared-library packaging or asynchronous execution was validated here.
+The provider is opt-in. WebCpp wipes its own state, but Core 31.1 leaves temporary HMAC
+arrays outside the adapter's control. Review [D5](../design.md#d5-hkdf-and-sensitive-data)
+before promoting keyed support or changing the pin. The [inventory](inventory.md)
+records the algorithms evaluated for this implementation.

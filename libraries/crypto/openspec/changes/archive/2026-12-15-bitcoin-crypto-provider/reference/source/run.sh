@@ -14,7 +14,7 @@ set -euo pipefail
 export CORE_PIN
 export BOOST_INCLUDE="${BOOST_INCLUDE:-/opt/homebrew/opt/boost/include}"
 cd "$(dirname "$0")"
-hash="${HASH_REFERENCE:-../../../../../../hash/openspec/changes/bitcoin-crypto/reference/source}"
+hash="${HASH_REFERENCE:-../../../../../../../hash/openspec/changes/archive/2026-12-15-bitcoin-crypto/reference/source}"
 export LINK_ROOT
 LINK_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/webcpp-provider.XXXXXXXX")"
 echo "Build and link maps in $LINK_ROOT"
