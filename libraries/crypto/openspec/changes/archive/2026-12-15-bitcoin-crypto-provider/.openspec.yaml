@@ -5,7 +5,7 @@ webcpp:
   title: "crypto: AES, ChaCha20, Poly1305 and combined ChaCha20-Poly1305 on bitcoin_crypto"
   kind: wrapper
   port_of: null
-  status: accepted
-  release: null
-  implementation: https://github.com/webcpporg/crypto
+  status: implemented
+  release: "0.1.0"
+  implementation: https://github.com/webcpporg/crypto/tree/bcc6fb8749f0a009ab001e7b4cfb48df62a054b3
   decided: 2026-12-14

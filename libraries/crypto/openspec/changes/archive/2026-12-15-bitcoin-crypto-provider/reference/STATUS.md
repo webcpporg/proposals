@@ -1,6 +1,16 @@
 # Reference status
 
-## Implementation review
+## Implementation in WebCpp 0.1.0
+
+On 2026-12-15, [WebCpp](https://github.com/webcpporg/webcpp/tree/fe6c56028143a4901e2781f652287047a20e6b9e)
+recorded [crypto at `bcc6fb87`](https://github.com/webcpporg/crypto/tree/bcc6fb8749f0a009ab001e7b4cfb48df62a054b3).
+CI passed on [the library's main branch](https://github.com/webcpporg/crypto/actions/runs/49465568505)
+and [the superproject's main branch](https://github.com/webcpporg/webcpp/actions/runs/49465602917).
+The native provider builds ran on Linux x86-64 and macOS arm64. On macOS arm64, the
+19 upstream crypto and hash tests passed with Core 31.1. The link checks covered both
+standalone and kernel-owned static builds.
+
+## Pull request checks
 
 The [implementation](https://github.com/webcpporg/crypto/pull/36) at
 [`bcc6fb8749f0a009ab001e7b4cfb48df62a054b3`](https://github.com/webcpporg/crypto/commit/bcc6fb8749f0a009ab001e7b4cfb48df62a054b3) passed
@@ -20,7 +30,7 @@ platform matrix and Bitcoin Genesis PR had not changed.
 
 macOS arm64, Apple Clang 21, C++20, B2 5.5.3 and Boost 1.92. Crypto revision
 `88f53b90001753338d8e2f11c6ee3b877ef505ec` with the Hash, Config, Secure and Core revisions
-in [Hash's reproduction notes](../../../../../hash/openspec/changes/bitcoin-crypto/reference/STATUS.md).
+in [Hash's reproduction notes](../../../../../../hash/openspec/changes/archive/2026-12-15-bitcoin-crypto/reference/STATUS.md).
 Core 31.1 is the existing pin. The separate 32.1 source archive is a compatibility check.
 The local oracle was libsodium 1.0.22. It is a test dependency only.
 
@@ -55,7 +65,7 @@ assertions enabled on both versions. No upstream source was patched.
   packets, all three length octets, local retry and terminal failures. No sockets or handshake.
 - [Merkle](source/bitcoin/commitments/commitments_test.cpp) compares 1 through 257 leaves
   against independent scalar Boost.Hash2 double SHA-256. It also exercises empty, malformed,
-  repeated and unaligned inputs. The program runs the [MuHash tests](../../../../../hash/openspec/changes/bitcoin-crypto/reference/source/muhash3072_test.cpp)
+  repeated and unaligned inputs. The program runs the [MuHash tests](../../../../../../hash/openspec/changes/archive/2026-12-15-bitcoin-crypto/reference/source/muhash3072_test.cpp)
   and checks SHA-256 of the empty string through the Hash facade.
 
 The shared library is a local same-ABI experiment. The no-exceptions test still compiles
@@ -65,9 +75,9 @@ No WebAssembly, Windows or Linux builds were run.
 
 ## Reproduce
 
-Follow the [Hash build procedure](../../../../../hash/openspec/changes/bitcoin-crypto/reference/STATUS.md)
+Follow the [Hash build procedure](../../../../../../hash/openspec/changes/archive/2026-12-15-bitcoin-crypto/reference/STATUS.md)
 through the two archive exports, using the matching source and library versions. Keep the
-relative locations of the two draft directories, or set `HASH_REFERENCE` to the absolute path
+relative locations of the two archived directories, or set `HASH_REFERENCE` to the absolute path
 of Hash's `reference/source`. Run the following from this proposal's `reference/source`.
 
 ```bash
@@ -82,9 +92,9 @@ submodule revision. Unset `SODIUM_ROOT` to omit only the optional cross-check.
 The [runner](source/run.sh) prints the temporary directory with build logs and link maps.
 The scripts expect Darwin tools, the Apple compiler and a matching Boost include directory.
 
-## How to resume
+## Scope
 
-Start with task 1 of the [plan](plan.md). The production work includes negative ownership
-tests, generator integration, profile-specific canaries, timing and memory review, platform
-testing and separate adoption of the Bitcoin consumers. Reassess the CBC secure allocator
-and the Hash proposal's HMAC erasure review before changing the pin.
+The BIP 324 and Merkle fixtures exercise the provider alongside MuHash3072 and the Bitcoin
+kernel. Adoption by [Bitcoin Genesis](https://github.com/webcpporg/proposals/pull/49)
+is separate. Review the CBC secure allocator and Hash's HMAC erasure limits before
+changing the Core pin.

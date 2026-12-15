@@ -36,11 +36,11 @@ None.
 ## Impact
 
 - **Kind:** wrapper, with the existing WebCpp HKDF construction over Core HMAC.
-- **Implementation:** [webcpporg/hash](https://github.com/webcpporg/hash) for the public header,
+- **Implementation:** [webcpporg/hash](https://github.com/webcpporg/hash/tree/719948c9bf46577109b818af68e6156d67597b99) for the public header,
   engines, capability matrix, tests and guide. [webcpporg/webcpp](https://github.com/webcpporg/webcpp)
   supplies the B2 dependency, private bridge build, configuration checks and link tests.
-- **Status:** draft. [The reference](reference/STATUS.md) is a runnable experiment. It precedes
-  Bitcoin Genesis and has no dependency on its acceptance.
+- **Status:** implemented in WebCpp 0.1.0. The [implementation record](reference/STATUS.md)
+  links the merged code, the CI results and the original experiments.
 - **Compatibility:** additive. The base Hash target remains usable without Bitcoin sources.
   No change to the Bitcoin gitlink, Base58Check, Crypto, default algorithms or wire encodings.
   The first measured profile is macOS arm64. Further targets require their own evidence.
