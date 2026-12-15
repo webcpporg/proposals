@@ -1,8 +1,20 @@
 # Reference status
 
-2026-12-14. Draft. All nine entries from the provider inventory have executable coverage.
+## Implementation review
+
+The [implementation](https://github.com/webcpporg/crypto/pull/36) at
+[`bcc6fb8749f0a009ab001e7b4cfb48df62a054b3`](https://github.com/webcpporg/crypto/commit/bcc6fb8749f0a009ab001e7b4cfb48df62a054b3) passed
+[the library checks](https://github.com/webcpporg/crypto/actions/runs/49349180924) and
+[the integrated checks](https://github.com/webcpporg/webcpp/actions/runs/49349183856)
+in [webcpp#81](https://github.com/webcpporg/webcpp/pull/81). These are pull request results.
+The build uses the existing Core 31.1 pin and supports a static provider on native macOS
+and Linux. Core 32.1 and the shared provider remain reference experiments.
+
+## Original reference
+
+2026-12-14. At the time of the reference tests, the proposal was a draft. All nine entries from the provider inventory have executable coverage.
 The checked-in material belongs to the proposals. The production targets, generated tables,
-platform matrix and Bitcoin Genesis PR have not changed.
+platform matrix and Bitcoin Genesis PR had not changed.
 
 ## Environment
 
