@@ -7,7 +7,7 @@ Written in a local superproject worktree, not committed; `reference/superproject
 
 - [ ] 1.1 A test first (`tools/test/`): a program naming `/webcpp//boost_regex` sees the configured `BOOST_REGEX_MAX_BLOCKS` and cache macros, and a program naming `/boost//regex` is not webcpp's route (the test documents the target to name)
 - [ ] 1.2 The Jamroot: `alias boost_regex` with `<library>/boost//headers` and the two macros, in the `explicit` list beside `boost_json`, with a comment naming json_schema's measurement
-- [ ] 1.3 `BOOST_REGEX_MAX_BLOCKS`: the value json_schema's measurement gives (its default step budget ends every search first, on native, wasip2, wasip3 and Emscripten), recorded with the measurement's reference
+- [ ] 1.3 `BOOST_REGEX_MAX_BLOCKS`: 1024, Boost's default, recorded with the reference of json_schema's measurement; the comment says a search may reach it before the step budget
 - [ ] 1.4 The block cache: synchronised or `BOOST_REGEX_MAX_CACHE_BLOCKS=0`, as json_schema's threads test under ThreadSanitizer proves, recorded with the test's reference
 
 ## 2. The test data

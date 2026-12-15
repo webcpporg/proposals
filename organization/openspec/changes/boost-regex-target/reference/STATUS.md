@@ -1,16 +1,19 @@
 # Boost.Regex in one configuration: status
 
-Written 2026-12-06, updated 2026-12-09. Draft: written in a local superproject worktree and used
+Written 2026-12-06, updated 2026-12-15. Draft: written in a local superproject worktree and used
 by json_schema's tests, not committed.
 
 ## Decisions it records
 
 - 2026-11-29 and 2026-12-03: Boost.Regex's configuration is shared by every user through one
-  superproject target; `BOOST_REGEX_MAX_BLOCKS` is set so that json_schema's step budget ends a
-  search before the cap (json_schema's genesis, D5).
+  superproject target; `BOOST_REGEX_MAX_BLOCKS` was to be set so that json_schema's step budget
+  ends a search before the cap (json_schema's genesis, D5); superseded on 2026-12-15.
 - 2026-12-06: the block cache is synchronised or off, the threads test under ThreadSanitizer and
   AddressSanitizer decides; the target is the organization's change, in a pull request of its
   own.
+
+- 2026-12-15: no finite cap comes after the budget for every pattern, so the cap stays at
+  Boost's default of 1024 blocks and a search ends at whichever comes first (`../design.md`, D1).
 
 ## Where things stand on the superproject
 
@@ -39,8 +42,9 @@ the submodule `libs/lexical`'s move left out (it belongs to lexical's change `st
 Apply it with `git apply --index superproject.diff` on a worktree of `f724089`, then
 `git submodule update --init third_party/libs/ecma262-regex-test-data`. The threads lanes passed
 with the cache of 16 blocks (task 1.4). Not written: the target's own test (task 1.1), the lint
-job's packages check (task 3.2) and the guidelines' rule (task 4.1). The cap (task 1.3) waits
-for the reviewer's choice (`../design.md`, Open Questions).
+job's packages check (task 3.2) and the guidelines' rule (task 4.1). The cap (task 1.3)
+is decided, 1024; the Jamroot's comment in `superproject.diff` still says the budget must end
+every search before it and that the values wait for measurement, to be rewritten with task 1.2.
 
 ## How to resume
 

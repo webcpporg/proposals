@@ -103,11 +103,11 @@ Every operation that can fail SHALL return `result<T>`, `boost::system::result<T
 - **THEN** it does not model `traits`, since `number_traits<double>` is not specialized
 
 ### Requirement: The regex policy concept
-A regex policy `R` SHALL provide `R::compile(text, schema_allocator, step_budget)` returning `result<R::compiled<SchemaAlloc>>` and `R::search(re, text, validation_allocator)` returning `match_result` (`found`, `not_found`, `limit`), and SHALL state, as `constexpr` members, what json_schema judges it by: `limits` (whether it proves a time limit, a heap ceiling and a native stack depth, each enforced inside the engine and ending as `limit` without exceptions), `threading` (`shared`, `per_call`, `per_thread_copy`, `pool` or `serialised`, and whether the threads test proves it), and `features`, its committed table giving each of lexical's features (`lexical::ecma262::feature`) the status `verified`, `wrong`, `not_measured` or `refused`, with the Unicode version of its property features. The pattern is ECMA-262 in `u` mode, unanchored, over UTF-8, already judged valid by lexical's walk; the searched text MUST be well-formed UTF-8. json_schema SHALL provide wrappers that give a policy the `per_thread_copy`, `pool` and `serialised` strategies, a copy being made by compiling the text again.
+A regex policy `R` SHALL provide `R::compile(text, schema_allocator, step_budget)` returning `result<R::compiled<SchemaAlloc>>` and `R::search(re, text, validation_allocator)` returning `match_result` (`found`, `not_found`, `limit`), and SHALL state, as `constexpr` members, what json_schema judges it by: `limits` (whether it proves a time limit, a heap ceiling and a native stack depth, each enforced inside the engine and ending as `limit` in the build at hand, with or without exceptions), `threading` (`shared`, `per_call`, `per_thread_copy`, `pool` or `serialised`, and whether the threads test proves it), and `features`, its committed table giving each of lexical's features (`lexical::ecma262::feature`) the status `verified`, `wrong`, `not_measured` or `refused`, with the Unicode version of its property features. The pattern is ECMA-262 in `u` mode, unanchored, over UTF-8, already judged valid by lexical's walk; the searched text MUST be well-formed UTF-8. json_schema SHALL provide wrappers that give a policy the `per_thread_copy`, `pool` and `serialised` strategies, a copy being made by compiling the text again.
 
 #### Scenario: The default policy models the concept
 - **WHEN** `regex_policy<boost_regex, alloc, alloc>` is asked with the default allocator, and with a non-polymorphic validation allocator
-- **THEN** both hold, and `boost_regex` states all three limits, the `shared` strategy and a table of all 48 features
+- **THEN** both hold, and `boost_regex` states all three limits with exceptions, the time and the stack but no heap ceiling without them, the `shared` strategy and a table of all 48 features
 
 #### Scenario: A policy that states no stack limit
 - **WHEN** a policy whose `limits` lacks the native stack depth is used to compile a schema with a pattern
@@ -143,12 +143,20 @@ Every `pattern` and every `patternProperties` key SHALL be compiled once, at sch
 - **WHEN** a schema holds `"pattern": "(?<=\\$\\d*)x"`
 - **THEN** the compile fails with `unsupported_regex`, naming the keyword and the pattern
 
-### Requirement: Runaway searches are errors, never aborts
-A search SHALL spend a step budget, `compile_options::regex_step_budget` in steps per search, 0 meaning 10,000,000 plus 64 per byte of the text; there is no unlimited budget. A spent budget MUST answer `match_result::limit`, which the keyword reports as an error of kind `pattern_limit`; a search MUST NOT hang, and MUST NOT abort through Boost's block cap, which `/webcpp//boost_regex` sets above the budget, measured together on every target; with exceptions, Boost's `bad_alloc` and `error_stack` MUST be caught and answered `limit`.
+### Requirement: Runaway searches are errors
+A search SHALL spend a step budget, `compile_options::regex_step_budget` in steps per search, 0 meaning 10,000,000 plus 64 per byte of the text; there is no unlimited budget. A spent budget MUST answer `match_result::limit`, which the keyword reports as an error of kind `pattern_limit`; a search MUST NOT hang. A search of `boost_regex` ends with an answer, at the budget, or at Boost's block cap (`BOOST_REGEX_MAX_BLOCKS`, set by `/webcpp//boost_regex`), whichever comes first: a repeat of alternatives that may backtrack keeps about 100 bytes a code point and spends few steps, so on a long text the cap comes first, whatever its value. With exceptions, Boost's `bad_alloc` and `error_stack` MUST be caught and answered `limit`. Without them the cap ends the program, so `boost_regex` MUST NOT state a heap ceiling there and its patterns are dangerous, reason `unbounded`: a schema with a pattern compiles only where the caller accepts that reason. The page MUST state both limits, measured together on every target, and that a higher budget does not move the cap.
 
 #### Scenario: Catastrophic backtracking
 - **WHEN** `(a*)*b` is searched in 40 `a`, or `(x+x+)+y` in 30 `x`
 - **THEN** the answer is `limit` within a bounded time, on every target, with and without exceptions
+
+#### Scenario: The block cap before the budget
+- **WHEN** `^(?:a|ab)*$` is searched in 100,000 `a` with the default budget, natively and with exceptions
+- **THEN** the answer is `limit`, through Boost's block cap
+
+#### Scenario: A pattern without exceptions
+- **WHEN** a schema with a `pattern` is compiled with `boost_regex` in a build without exceptions
+- **THEN** the compile fails with `dangerous_regex`, reason `unbounded`, unless `accept_dangerous_regex` holds `regex_danger::unbounded`
 
 ### Requirement: Dangerous patterns and their reasons
 A runnable pattern SHALL be dangerous for one of three reasons: `unverified` (it uses a feature the backend's table marks `wrong` or `not_measured`), `unbounded` (the backend does not prove all three limits) or `unsynchronised` (the backend's thread strategy is not proven). `compile_options::accept_dangerous_regex` SHALL accept each reason separately (`regex_danger::unverified`, `unbounded`, `unsynchronised`, combinable, none by default); a dangerous pattern whose reason is not accepted MUST fail the compile with `errc::dangerous_regex`, its message naming the reason and, for `unverified`, the features; an accepted one MUST compile, and `explain` and the conformance report MUST list it with its reason. A feature the table marks `refused` MUST be `unsupported_regex`.
@@ -620,7 +628,7 @@ The compiler SHALL find each `unevaluatedProperties` or `unevaluatedItems` node'
 - **THEN** the item fails the integer check and the instance satisfies `not`
 
 ### Requirement: A limit reached rejects the instance
-A validation that reaches a limit, the instance depth (`depth_limit`) or the step budget of a pattern's search (`pattern_limit`), SHALL find the instance invalid, wherever in the schema it reaches it: under `not`, in an alternative of `anyOf` or `oneOf`, in an `if`, or in an item `contains` counts. The limits reached are those `is_valid` meets in its evaluation order, which short-circuits; it MUST end at the first, and `validate` MUST give the same verdict, so an alternative after the one that decides `anyOf` rejects nothing. An instance accepted MUST be one that is valid without limits; a valid one MAY be rejected. An outcome so rejected MUST hold an error of the limit's kind, with the locations where it was reached, also when its branch's other records are discarded. The caller MAY raise `validate_options::max_depth` or `compile_options::regex_step_budget` and validate again; the page MUST say so, with the risk: a higher limit lets a hostile instance take as much more memory or time.
+A validation that reaches a limit, the instance depth (`depth_limit`) or a limit of a pattern's search, its step budget or the backend's own cap (`pattern_limit`), SHALL find the instance invalid, wherever in the schema it reaches it: under `not`, in an alternative of `anyOf` or `oneOf`, in an `if`, or in an item `contains` counts. The limits reached are those `is_valid` meets in its evaluation order, which short-circuits; it MUST end at the first, and `validate` MUST give the same verdict, so an alternative after the one that decides `anyOf` rejects nothing. An instance accepted MUST be one that is valid without limits; a valid one MAY be rejected. An outcome so rejected MUST hold an error of the limit's kind, with the locations where it was reached, also when its branch's other records are discarded. The caller MAY raise `validate_options::max_depth` or `compile_options::regex_step_budget` and validate again; the page MUST say so, with the risk: a higher limit lets a hostile instance take as much more memory or time; and that neither option moves Boost's block cap.
 
 #### Scenario: A limit in an alternative of oneOf
 - **WHEN** `{"oneOf":[{"type":"array"},{"items":{"type":"integer"}}]}` validates `[1]` with `max_depth = 0`
@@ -776,7 +784,7 @@ The schema's allocator, given to `load` and `compile`, SHALL hold the IR, the pl
 - **THEN** the global count is zero
 
 ### Requirement: Stated allocation exceptions
-The allocations outside the two allocators SHALL be stated on the page: the user's resolver, hook, format and vocabulary functions; Boost.Locale in the optional header; and Boost.Regex's compiled program (up to 10 global allocations per pattern measured on the suite; longer patterns may allocate more within the configured length and nesting limits) and backtracking stack (at most `BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB per search, the step budget ending a search first). The allocation test MUST measure them and the page MUST state both ceilings, never hide them.
+The allocations outside the two allocators SHALL be stated on the page: the user's resolver, hook, format and vocabulary functions; Boost.Locale in the optional header; and Boost.Regex's compiled program (up to 10 global allocations per pattern measured on the suite; longer patterns may allocate more within the configured length and nesting limits) and backtracking stack (at most `BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB per search, which ends at the step budget or at that cap, whichever comes first). The allocation test MUST measure them and the page MUST state both ceilings, never hide them.
 
 #### Scenario: A pattern's compile
 - **WHEN** the allocation test compiles `{"pattern": "^[a-z]+$"}`

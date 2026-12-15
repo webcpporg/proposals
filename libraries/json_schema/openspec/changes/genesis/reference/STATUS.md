@@ -134,15 +134,13 @@ Only a build from scratch (`-a`) counts as evidence. A test reading the suite ge
 
 ## For the reviewer
 
-- **The step budget and the block cap.** The specification (`../specs/json_schema/spec.md`,
-  "Stated allocation exceptions"; `../design.md` D5) and the organization's change
-  `boost-regex-target` say the step budget ends a search before Boost.Regex's block cap. For a
-  repeat of backtracking alternatives such as `^(?:a|ab)*$`, Boost.Regex reaches the cap first
+- **The step budget and the block cap: decided** (owner, 2026-12-15): the specification, the
+  design (D5) and the organization's change `boost-regex-target` now say what the code does, a
+  search ending at the budget or at Boost.Regex's block cap, whichever comes first. For a repeat of backtracking alternatives such as `^(?:a|ab)*$`, Boost.Regex reaches the cap first
   (about 100 bytes a code point, from about 64 KiB of text natively), whatever finite cap is
   chosen. The code: the emitter writes groups as non-capturing when a pattern has no
   backreference, which avoids it for capturing repeats; the backend states a heap ceiling only
-  with exceptions, and without them its patterns are dangerous as `unbounded`. The text is left
-  as it was for the reviewer to decide (`../design.md`, Open Questions).
+  with exceptions, and without them its patterns are dangerous as `unbounded`.
 
 ## Where the code and the specification differ
 - **Compile memory.** Boost.Regex takes about 330 global bytes per byte of pattern (about

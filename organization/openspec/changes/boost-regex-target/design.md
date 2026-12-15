@@ -13,9 +13,9 @@ in its headers:
 webcpp::json_schema's genesis (D5, decided by the owner on 2026-12-03 and 2026-12-06) runs
 patterns on Boost.Regex through a counting iterator that ends a search at a step budget, and
 states a ceiling on what a search allocates: per search, `BOOST_REGEX_MAX_BLOCKS` times 4 KiB;
-the budget must end every search before the cap, measured together on every target. Its
-compiled schema is shared between threads (`specs/json_schema/spec.md`, "The compiled schema"),
-and the Boost backend's thread strategy is "shared", on three conditions: the traits never read
+a search ends at the budget or at the cap, whichever comes first, measured together on every
+target. Its compiled schema is shared between threads (`specs/json_schema/spec.md`, "The
+compiled schema"), and the Boost backend's thread strategy is "shared", on three conditions: the traits never read
 the locale, the block cache is synchronised or off, and a threads test passes under
 ThreadSanitizer and AddressSanitizer.
 
@@ -24,8 +24,8 @@ ThreadSanitizer and AddressSanitizer.
 **Goals:**
 
 - One configuration of Boost.Regex in every program of webcpp, set in one place.
-- The values json_schema's guarantees rest on: the cap above the step budget, a cache safe to
-  share.
+- The values json_schema's guarantees rest on: a cap that bounds a search's memory, a cache
+  safe to share.
 - The sanitizer runtimes json_schema's threads lanes need, installed by the CI.
 
 **Non-Goals:**
@@ -43,11 +43,18 @@ ThreadSanitizer and AddressSanitizer.
 `alias boost_regex : : : : <library>/boost//headers <define>BOOST_REGEX_MAX_BLOCKS=<value>
 <define>...` in the Jamroot, named in the `explicit` list beside `boost_json`. Usage
 requirements reach every program that names the target, so every translation unit sees the same
-values. The value of `BOOST_REGEX_MAX_BLOCKS` is the one json_schema's measurement gives (its
-default step budget, 10,000,000 steps plus 64 per byte, must end every search first, on native,
-wasip2, wasip3 and Emscripten), written in the Jamroot with the measurement's reference.
+values. `BOOST_REGEX_MAX_BLOCKS` is 1024, Boost's default, written in the Jamroot with the
+reference of json_schema's measurement (its page "Regular expressions").
 
-Rejected: the configuration in json_schema's `build.jam` (a second library including Boost.Regex
+The cap does not always come after json_schema's step budget (10,000,000 steps plus 64 per
+byte), and no finite value makes it so (owner, 2026-12-15): for a repeat of backtracking
+alternatives (`^(?:a|ab)*$`, `^(?:a+?)*$`) Boost.Regex keeps about 100 bytes of its stack per
+code point while spending few steps, so the cap is reached from about 64 KiB of text natively
+and 128 KiB on the 32-bit wasm targets. With exceptions json_schema answers `limit`; without
+them it states no heap ceiling and treats the backend as dangerous, reason `unbounded`.
+
+Rejected: a larger cap (more memory per search for the same failure on a longer text); the
+configuration in json_schema's `build.jam` (a second library including Boost.Regex
 would bring its own values, an ODR violation with no diagnostic); the configuration in a header
 of json_schema defining the macros before `<boost/regex.hpp>` (any other include of Boost.Regex
 first breaks it silently); `/boost//regex` (the system's compiled Boost.Regex, which webcpp does
@@ -77,9 +84,9 @@ unseen).
 
 ## Risks / Trade-offs
 
-- [The measured cap differs per target] -> the value is the largest any target needs; a search
-  that would exceed it ends at the step budget first by construction, which json_schema's test
-  checks on every target.
+- [A search reaches the cap before the step budget] -> a `limit` with exceptions, which
+  json_schema's test checks; without them its patterns are refused as `unbounded` unless the
+  caller accepts that (D1).
 - [A cache off costs speed] -> one allocation per 4 KiB block of a search; measured by
   json_schema's benchmark if D2 chooses it.
 - [A program includes Boost.Regex without the target] -> it compiles Boost's defaults; webcpp's
@@ -93,17 +100,5 @@ merged.
 
 ## Open Questions
 
-- **For the reviewer: the cap does not always come after the step budget.** D1 and the
-  requirement's scenario "The cap is above the step budget" assume a value of
-  `BOOST_REGEX_MAX_BLOCKS` exists at which json_schema's step budget ends every search first.
-  json_schema's measurement found none: for a repeat of backtracking alternatives
-  (`^(?:a|ab)*$`, `^(?:a+?)*$`) Boost.Regex uses about 100 bytes of its stack per code point
-  while spending few steps, so the cap is reached from about 64 KiB of text natively and 128 KiB
-  on the 32-bit wasm targets, before the budget, whatever finite cap is chosen. json_schema now
-  states a heap ceiling only with exceptions (`error_stack` caught and answered `limit`), and
-  without exceptions treats the backend as dangerous, reason `unbounded`. The reviewer is asked
-  to choose: keep Boost's default cap (1024 blocks) and rewrite the scenario as "the search ends
-  at the budget, an answer, or the cap answered as `limit` with exceptions", or raise the cap and
-  accept more memory per search for the same failure further out.
 - The block cache: json_schema's threads test passes under ThreadSanitizer and AddressSanitizer
   with Boost's synchronised cache of 16 blocks, so D2's question is answered by keeping it.

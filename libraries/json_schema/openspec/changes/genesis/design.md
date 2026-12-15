@@ -169,11 +169,18 @@ header-only and unmodified.
     reads the locale (`imbue` and `getloc` do nothing);
   - compile with `perl`, `no_mod_m`, `no_mod_s` (and `icase` as the modifiers ask); search over
     the UTF-8 text through a decoding iterator that spends the step budget;
-  - its limits: steps; a heap ceiling of `BOOST_REGEX_MAX_BLOCKS` times 4 KiB per search, the
-    budget always ending a search before the block cap (measured together on every target,
-    wasm32 included), and per compile a ceiling bounded by lexical's length and nesting; the
-    stack of Boost's non-recursive matcher; with exceptions, `bad_alloc` and `error_stack`
-    caught and answered `limit`;
+  - its limits: steps; a heap ceiling of `BOOST_REGEX_MAX_BLOCKS` times 4 KiB per search, a
+    search ending at the budget or at the cap, whichever comes first (measured together on every
+    target, wasm32 included; see below), and per compile a ceiling bounded by lexical's length and
+    nesting; the stack of Boost's non-recursive matcher; with exceptions, `bad_alloc` and
+    `error_stack` caught and answered `limit`;
+  - the cap may come before the budget (owner, 2026-12-15): a repeat of alternatives that may
+    backtrack, `^(?:a|ab)*$`, keeps about 100 bytes a code point and spends few steps, fewer
+    than the budget grows by, so a long text reaches any finite cap first. With exceptions that
+    is a `limit`; without them it ends the program, so the backend states no heap ceiling there
+    and its patterns are dangerous, reason `unbounded`. Rejected: a larger cap, which only moves
+    the length of the text and takes more memory for it; a budget that counts Boost's saved
+    states, which needs a modified Boost.Regex;
   - its thread strategy is shared, on three conditions: the traits never read the locale (a
     test changes the global locale while searching), the block cache is synchronised or off,
     and the threads test passes under both sanitizers;
@@ -478,8 +485,9 @@ with a slice of the suite passing on every target.
   not. Until 1.4b the snapshot builds only where webcpp::regex still exists (STATUS.md).
 - [Boost.Regex allocates outside the given allocators] -> stated as an exception on the page and
   measured by the allocation test; schemas without patterns keep the full guarantee.
-- [Boost's block cap] -> the superproject's `/webcpp//boost_regex` sets it above the step budget,
-  measured together on every target, so a search ends at the budget first.
+- [Boost's block cap] -> the superproject's `/webcpp//boost_regex` fixes it at 1,024 blocks;
+  a search may reach it before the step budget, a `limit` with exceptions, and the backend is
+  `unbounded` without them (D5).
 - [Search speed] -> 2x to 400x slower than SRELL on megabyte instances; the benchmark measures
   it; a faster policy can be added later without changing the concept.
 - [Compiled Boost libraries in CI] -> Boost.URL and Boost.Locale are built from Boost's sources
@@ -515,13 +523,6 @@ Rollback: the change is a proposal; withdrawing it archives
 ## Open Questions
 
 - The owner's go to revive the library, and where its canonical local repository lives now.
-- **For the reviewer: the step budget does not always end a search before Boost.Regex's block
-  cap.** D5 says it does; for `^(?:a|ab)*$` and the like the cap comes first, at any finite
-  cap (`reference/STATUS.md`, "For the reviewer"). The implementation states the heap ceiling
-  only with exceptions and treats the backend as `unbounded` without them. Should the
-  requirement say "the budget, an answer, or the cap answered as `limit` with exceptions", or
-  should webcpp look for a cap that is never reached first? The organization's change
-  `boost-regex-target` asks the same.
 - Amendment A1 (numbers, the exact decimal of the shortest text), which E1.2 implements; and A2
   (`format_entry::check_in`), which E5.5 needs.
 - The licence of the bundled meta-schemas and the OpenAPI schema inside a BSL-1.0 repository
