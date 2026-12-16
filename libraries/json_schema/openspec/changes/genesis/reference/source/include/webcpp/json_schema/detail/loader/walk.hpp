@@ -31,6 +31,7 @@
 #include <webcpp/json_schema/traits.hpp>
 #include <webcpp/json_schema/validator/options.hpp>
 
+#include <boost/compat/function_ref.hpp>
 #include <boost/container/map.hpp>
 #include <boost/json/object.hpp>
 #include <boost/json/value.hpp>
@@ -55,9 +56,9 @@ namespace webcpp::json_schema::detail {
  The name of the first option a load cannot honour yet, or nothing: one that asks for formats,
  content, user vocabularies, or an unknown keyword ignored or refused.
 
- Tip: `compatibility_keywords` and `validate_schema` off are honoured, as their defaults are not
- yet: `definitions` and `dependencies` load as unknown keywords, and a load never checks a schema
- against its meta-schema. `regex_step_budget` is the compiler's.
+ Tip: `compatibility_keywords` off is honoured, as its default is not yet: `definitions` and
+ `dependencies` load as unknown keywords. `validate_schema` is a compile's, and
+ `regex_step_budget` the compiler's.
 */
 template <class Traits>
 std::optional<std::string_view> unread_option(const basic_compile_options<Traits>& o) noexcept {
@@ -93,6 +94,15 @@ constexpr bool is_anchor_name(std::string_view name) noexcept {
 }
 
 /**
+ Checks a document before it is walked: its value, its exact numbers or null, its dialect, and the
+ URI it was retrieved by, empty for the schema loaded. What it refuses, the load refuses.
+*/
+template <class Traits>
+using document_check = boost::compat::function_ref<result<void>(const boost::json::value& document,
+                                                                const exact_table<Traits>* exact,
+                                                                dialect d, std::string_view uri)>;
+
+/**
  The loader: a schema walked into a document of the IR, iteratively.
 
  The schema is copied once into the document, and every keyword's source is a view of that copy; so
@@ -123,17 +133,20 @@ public:
 
     /**
      A walker for the validator's `dialects`, its first the default, with `options`; each must
-     outlive it.
+     outlive it, as what `check` refers to must. It checks every document but the bundled ones
+     with `check`, when there is one.
     */
     walker(std::span<const dialect_keywords> dialects, const basic_compile_options<Traits>& options,
-           allocator_type allocator)
+           allocator_type allocator, std::optional<document_check<Traits>> check = std::nullopt)
         : dialects_(dialects),
           options_(options),
+          check_(check),
           build_(allocator),
           keywords_(rebind<ir::keyword>(allocator)),
           held_keywords_(rebind<ir::keyword>(allocator)),
           held_nodes_(rebind<held_node>(allocator)),
           references_(rebind<open_reference>(allocator)),
+          resolved_(1, rebind<uri_buffer>(allocator)),
           fragment_(rebind<char>(allocator)),
           anchors_(anchor_less(), rebind<std::pair<const anchor_key, ir::node_id>>(allocator)) {}
 
@@ -196,6 +209,14 @@ private:
     /** A URI the URL policy writes. */
     using uri_buffer = boost::static_strings::static_string<Traits::url_policy::capacity>;
 
+    /**
+     Where the load resolves a URI, one at a time: the next one resolved writes over it.
+
+     Tip: in the allocator, not on the stack. A load may run inside another, the meta-schema's
+     inside the schema's, and a target may have 64 KiB of stack.
+    */
+    uri_buffer& resolved() noexcept { return resolved_.front(); }
+
     /** The base URI of a document without one. */
     static constexpr std::string_view default_base = "urn:webcpp:root";
 
@@ -241,11 +262,10 @@ private:
         if (is_uri_reference(given) && !Traits::url_policy::is_absolute(given)) {
             return make_diagnostic(errc::unresolvable_reference, "options", given);
         }
-        uri_buffer normal;
-        if (!Traits::url_policy::resolve(given, "", normal)) {
+        if (!Traits::url_policy::resolve(given, "", resolved())) {
             return make_diagnostic(errc::invalid_uri, "options", given);
         }
-        return build_.doc.intern(normal);
+        return build_.doc.intern(resolved());
     }
 
     /**
@@ -317,7 +337,7 @@ private:
      @param fetched The document's copy of it, and its exact numbers.
      @param retrieval The URI it was retrieved by, its base, which finds it whatever its `$id`.
      @param inherited The dialect it has without a `$schema`.
-     @return Its resource, or the refusal of its `$schema` or its `$id`.
+     @return Its resource, or the refusal of its `$schema`, of the check or of its `$id`.
     */
     result<ir::resource_id> open_document(const fetched_document<Traits>& fetched,
                                           ir::string_id retrieval,
@@ -335,6 +355,18 @@ private:
             .view = fetched.value,
         });
         build_.enter(id);
+        const std::optional<document_check<Traits>> check = check_;
+        if (check && !fetched.bundled) {
+            const auto entry = dialect_of(root.if_object(), inherited, ir::empty_pointer);
+            if (!entry) {
+                return entry.error();
+            }
+            const std::string_view uri =
+                id == ir::resource_id{0} ? std::string_view() : build_.doc.string(retrieval);
+            if (const auto r = (*check)(root, fetched.exact, (*entry)->id, uri); !r) {
+                return r.error();
+            }
+        }
         if (const auto r = open_resource(id, root.if_object(), retrieval, inherited); !r) {
             return r.error();
         }
@@ -367,13 +399,12 @@ private:
                 return written.error();
             }
             if (*written && !(*written)->uri.empty()) {
-                uri_buffer absolute;
                 if (!Traits::url_policy::resolve(build_.doc.string(base), (*written)->uri,
-                                                 absolute)) {
+                                                 resolved())) {
                     return build_.refusal_at_member(errc::invalid_uri, where, "$id",
                                                     (*written)->written);
                 }
-                uri = build_.doc.intern(absolute);
+                uri = build_.doc.intern(resolved());
             }
         }
         if (!build_.resources.name(uri, id)) {
@@ -448,28 +479,27 @@ private:
     result<ir::node_id> target_of(const open_reference& ref) {
         build_.enter(ref.resource);
         const std::string_view written = build_.doc.string(ref.uri);
-        std::string_view fragment = written;
-        ir::resource_id resource = ref.resource;
-        uri_buffer absolute;
         // A fragment alone names the resource it is in, whose URI needs no resolving.
-        if (!written.starts_with('#')) {
-            const std::string_view base = build_.doc.string(build_.resources[ref.resource].uri);
-            if (!Traits::url_policy::resolve(base, written, absolute)) {
-                return build_.refusal(errc::invalid_uri, ref.where, written);
-            }
-            fragment = absolute;
-            const auto found = find_or_load(ref, rfc3986::before(fragment, fragment.find('#')));
-            if (!found) {
-                return found.error();
-            }
-            resource = *found;
-            build_.enter(ref.resource);
+        if (written.starts_with('#')) {
+            decode_fragment(written.substr(1), fragment_);
+            return node_named(ref, ref.resource, written);
         }
-        const std::size_t hash = fragment.find('#');
+        const std::string_view base = build_.doc.string(build_.resources[ref.resource].uri);
+        if (!Traits::url_policy::resolve(base, written, resolved())) {
+            return build_.refusal(errc::invalid_uri, ref.where, written);
+        }
+        const std::string_view absolute = resolved();
+        const std::size_t hash = absolute.find('#');
+        // Both read before a document is loaded, which resolves URIs of its own.
         decode_fragment(
-            hash == std::string_view::npos ? std::string_view() : fragment.substr(hash + 1),
+            hash == std::string_view::npos ? std::string_view() : absolute.substr(hash + 1),
             fragment_);
-        return node_named(ref, resource, written);
+        const auto found = find_or_load(ref, rfc3986::before(absolute, hash));
+        if (!found) {
+            return found.error();
+        }
+        build_.enter(ref.resource);
+        return node_named(ref, *found, written);
     }
 
     /** The resource found by `uri`, or the document it names, loaded and walked. */
@@ -721,11 +751,15 @@ private:
 
     std::span<const dialect_keywords> dialects_;
     const basic_compile_options<Traits>& options_;
+    /** What checks each document, when something does. */
+    std::optional<document_check<Traits>> check_;
     builder<Traits> build_;
     std::vector<ir::keyword, rebind<ir::keyword>> keywords_;
     std::vector<ir::keyword, rebind<ir::keyword>> held_keywords_;
     std::vector<held_node, rebind<held_node>> held_nodes_;
     std::vector<open_reference, rebind<open_reference>> references_;
+    /** The buffer of @ref resolved. */
+    std::vector<uri_buffer, rebind<uri_buffer>> resolved_;
     /** The fragment of the reference being resolved, decoded. */
     basic_string<Traits> fragment_;
     boost::container::map<anchor_key, ir::node_id, anchor_less,

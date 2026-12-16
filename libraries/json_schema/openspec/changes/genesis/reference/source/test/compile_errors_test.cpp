@@ -184,6 +184,15 @@ void cycles() {
     }
 }
 
+void the_meta_check_comes_first() {
+    BOOST_TEST(validator.compile(boost::json::parse(R"({"minLength": -1})")).error().code ==
+               js::errc::meta_schema_violation);
+    BOOST_TEST(
+        validator.compile(boost::json::parse(R"({"minLength": -1})"), {.validate_schema = false})
+            .error()
+            .code == js::errc::invalid_keyword_value);
+}
+
 // What applies to one value, one schema from another, is bounded as the nesting of schemas is.
 void chains() {
     const auto where = [](std::string_view schema, std::size_t most) {
@@ -276,6 +285,7 @@ int main() {
     reference_errors();
     cycles();
     chains();
+    the_meta_check_comes_first();
     a_recursive_reference_is_refused();
     return boost::report_errors();
 }

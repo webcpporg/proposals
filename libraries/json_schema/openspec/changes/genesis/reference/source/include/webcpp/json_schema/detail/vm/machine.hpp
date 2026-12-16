@@ -1393,11 +1393,17 @@ private:
 
     /**
      The keyword `k` of the top frame fails on `received`: the frame no longer holds, and a
-     recording sink gets the error, its three locations rendered into the scratch strings.
+     recording sink gets the error, its three locations rendered into the scratch strings, unless it
+     has a `wants_errors` that says it would keep none.
     */
     void fail_at(std::size_t top, const ir::keyword* k, error_kind kind,
                  const boost::json::value& received, const error_details& details) {
         frames_[top].valid = false;
+        if constexpr (requires { sink_.wants_errors(); }) {
+            if (!sink_.wants_errors()) {
+                return;
+            }
+        }
         record(top, k, kind, received, details);
     }
 

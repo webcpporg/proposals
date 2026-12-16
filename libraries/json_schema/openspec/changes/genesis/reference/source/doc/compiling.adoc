@@ -22,6 +22,17 @@ holds, so a schema nested however deep is read without recursion, up to
 `errc::schema_too_deep`. Every keyword's value is checked for the shape its
 dialect gives it: a refusal names the keyword's JSON Pointer in `where`.
 
+A compile does more: before it reads the schema, it validates it against its
+dialect's meta-schema, and does the same for each document the schema reaches
+through the registry or the resolver. A schema the meta-schema refuses is
+`errc::meta_schema_violation`, `where` the first error's place in the schema
+and `what` the keyword of the meta-schema that refused it. The meta-schema is
+compiled once for each compile, which is most of the time a small schema
+takes; a `registry` in the options keeps it, so a program that compiles many
+schemas gives them all one, from one thread at a time. `validate_schema`
+turns the check off: the shape of each keyword's value is still checked, as a
+load alone checks it.
+
 `compile_or_throw`, in a build with exceptions, compiles and raises the
 diagnostic as a `boost::system::system_error`.
 
@@ -39,16 +50,16 @@ compile honours:
   (<<json_schema-references>>);
 * `regex_step_budget`, `regex_limits` and `accept_dangerous_regex`, which
   bound and judge every pattern (<<json_schema-regex>>);
+* `validate_schema`, whether a schema is checked against its meta-schema;
 * `unknown`, as `dialect_default` or `annotate`: a keyword no dialect knows
   is kept as an annotation.
 
 An option a compile cannot honour yet is refused rather than ignored, as
 `errc::invalid_keyword_value` with `where` set to `options`:
 `format_assertion`, `formats`, `content_assertion`, `vocabularies`, and an
-`unknown` of `ignore` or `reject`. Two defaults cannot
-be refused, and change nothing today: `compatibility_keywords`, so that
-`definitions` and `dependencies` load as unknown keywords, and
-`validate_schema`, since no schema is checked against its meta-schema yet.
+`unknown` of `ignore` or `reject`. One default cannot be refused, and changes
+nothing today: `compatibility_keywords`, so that `definitions` and
+`dependencies` load as unknown keywords.
 
 [#json_schema-references]
 === References

@@ -160,6 +160,7 @@ webcpp.run loader_draft2020_12 : loader_draft2020_12_test.cpp ;
 webcpp.run compile_errors : compile_errors_test.cpp ;
 webcpp.run references : references_test.cpp ;
 webcpp.run dynamic : dynamic_test.cpp ;
+webcpp.run meta_validation : meta_validation_test.cpp ;
 # A dialect policy asked before the validator is included gives the same
 # answer after it.
 webcpp.run dialect_order : dialect_order_test.cpp ;

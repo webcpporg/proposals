@@ -20,6 +20,7 @@ fixed: a value is never reused, and a new error takes the next one.
 
 | `not_a_schema` | the value is not a schema
 | `invalid_keyword_value` | a keyword's value has the wrong shape, or an option is refused
+| `meta_schema_violation` | the schema is invalid against its meta-schema
 | `unknown_dialect` | the dialect is outside the validator's set
 | `unresolvable_reference` | no resource for the reference, or no anchor of its name
 | `resolver_failed` | the resolver answered an error
@@ -69,7 +70,10 @@ but one stated exception: Boost.Regex allocates a pattern's compiled program,
 and a search's backtracking stack, through the global `operator new`. A
 compile takes from 7 global allocations for the shortest pattern to 18 for
 the longest of the 2020-12 meta-schema, more for a longer one, about 330
-bytes for each byte of the pattern, bounded by `regex_limits.max_length`; a search takes at most
-`BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB, and ends as a limit at its step
-budget or at that cap, whichever comes first (<<json_schema-regex>>). A
-schema without a pattern allocates nothing globally.
+bytes for each byte of the pattern, bounded by `regex_limits.max_length`; a
+search takes at most `BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB, and ends as a
+limit at its step budget or at that cap, whichever comes first
+(<<json_schema-regex>>). The 2020-12 meta-schema, which a compile checks its
+schema against, holds two patterns: 27 global allocations for each compile,
+or for the first one given a registry. A schema without a pattern allocates
+nothing globally itself.

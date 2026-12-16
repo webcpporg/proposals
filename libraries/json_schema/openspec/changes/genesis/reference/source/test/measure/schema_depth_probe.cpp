@@ -28,7 +28,7 @@ namespace js = webcpp::json_schema;
 
 int main(int argc, char** argv) {
     const std::span<char*> arguments(argv, static_cast<std::size_t>(argc));
-    if (arguments.size() != 2) {
+    if (arguments.size() < 2 || arguments.size() > 3) {
         return 2;
     }
     const std::size_t depth = std::strtoul(arguments[1], nullptr, 10);
@@ -46,6 +46,7 @@ int main(int argc, char** argv) {
         const js::validator_for<js::draft2020_12> validator;
         js::compile_options options;
         options.max_schema_depth = depth + 1;
+        options.validate_schema = arguments.size() == 3;  // any third argument
         const auto compiled = validator.compile(schema, options, allocator);
         if (!compiled) {
             std::printf("%zu refused\n", depth);

@@ -233,11 +233,16 @@ int main() {
     const std::pmr::polymorphic_allocator<std::byte> validation_alloc(&validation_memory);
     std::size_t compiled = 0;
     exception_measured regex;
+    // The meta-schema every compile checks its schema against, compiled before the count: its two
+    // patterns are the exception too, once for a registry.
+    js::registry registry(schema_alloc);
+    const js::compile_options options{.registry = &registry};
+    (void)validator.compile(boost::json::value(true), options, schema_alloc);
     counting = true;
     for (const sample& s : samples) {
         const std::size_t before_compile = global_allocations;
         const auto text = js::parse(s.schema, schema_alloc);
-        const auto schema = validator.compile(*text, js::compile_options(), schema_alloc);
+        const auto schema = validator.compile(*text, options, schema_alloc);
         const std::size_t by_compile = global_allocations - before_compile;
         if (!schema) {
             continue;  // a known failure until its track

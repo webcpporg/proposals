@@ -1,0 +1,277 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+/**
+ The check of a schema against its dialect's meta-schema, which a compile runs on each document
+ before it reads it; and the last step of a compile, a document and its plan made one.
+*/
+#ifndef WEBCPP_JSON_SCHEMA_DETAIL_LOADER_META_CHECK_HPP
+#define WEBCPP_JSON_SCHEMA_DETAIL_LOADER_META_CHECK_HPP
+
+#include <webcpp/json_schema/config.hpp>
+
+#include <webcpp/json_schema/detail/compiler/compile.hpp>
+#include <webcpp/json_schema/detail/json/exact_handler.hpp>
+#include <webcpp/json_schema/detail/json/pointer.hpp>
+#include <webcpp/json_schema/detail/json/value_arena.hpp>
+#include <webcpp/json_schema/detail/loader/resources.hpp>
+#include <webcpp/json_schema/detail/loader/walk.hpp>
+#include <webcpp/json_schema/detail/memory/resource.hpp>
+#include <webcpp/json_schema/detail/meta_schemas/index.hpp>
+#include <webcpp/json_schema/detail/vm/first_error_sink.hpp>
+#include <webcpp/json_schema/detail/vm/flag_sink.hpp>
+#include <webcpp/json_schema/detail/vm/machine.hpp>
+#include <webcpp/json_schema/dialects/dialect.hpp>
+#include <webcpp/json_schema/errors.hpp>
+#include <webcpp/json_schema/ir/document.hpp>
+#include <webcpp/json_schema/json/parse.hpp>
+#include <webcpp/json_schema/registry/registry.hpp>
+#include <webcpp/json_schema/traits.hpp>
+#include <webcpp/json_schema/validator/options.hpp>
+
+#include <boost/json/value.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <memory>
+#include <memory_resource>
+#include <span>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace webcpp::json_schema::detail {
+
+/** A compiled schema, shared. */
+template <traits Traits>
+using compiled_handle = std::shared_ptr<const compiled_schema<Traits>>;
+
+/**
+ Compiles `document`, which @ref ir::basic_document::check accepts, and holds it with its plan.
+
+ @return The compiled schema, in `allocator`, or @ref compile_plan's refusal.
+*/
+template <traits Traits>
+result<compiled_handle<Traits>> compile_document(ir::basic_document<Traits>&& document,
+                                                 const basic_compile_options<Traits>& options,
+                                                 const typename Traits::allocator_type& allocator) {
+    auto code = compile_plan(document, allocator, options);
+    if (!code) {
+        return code.error();
+    }
+    using compiled = compiled_schema<Traits>;
+    using rebound =
+        std::allocator_traits<typename Traits::allocator_type>::template rebind_alloc<compiled>;
+    return compiled_handle<Traits>(
+        std::allocate_shared<compiled>(rebound(allocator), std::move(document), std::move(*code)));
+}
+
+/**
+ Checks documents against the meta-schemas of their dialects, each compiled once: for one compile,
+ or, with a registry, for every compile given that registry.
+
+ A meta-schema is the bundled one, read with the options' defaults, whatever those of the compile
+ are, and never from the registry's documents or the resolver: what checks a schema is not for the
+ schema's options to change.
+
+ Tip: a validation as @ref basic_schema::validate runs it, so that the first error is the one it
+ would give, but it keeps that error alone (@ref first_error_sink).
+
+ @tparam Traits The traits of the compile.
+*/
+template <traits Traits>
+class meta_checker {
+public:
+    /** The allocator of the compile. */
+    using allocator_type = Traits::allocator_type;
+
+    /**
+     A checker for one compile, by a validator of `dialects`, with `options`; both must outlive it.
+     Everything it makes is in `allocator`, but what it keeps in the options' registry.
+    */
+    meta_checker(std::span<const dialect_keywords> dialects,
+                 const basic_compile_options<Traits>& options, allocator_type allocator)
+        : dialects_(dialects),
+          options_(options),
+          allocator_(allocator),
+          compiled_(dialects.size(), nullptr, rebind<compiled_handle<Traits>>(allocator)) {}
+
+    /**
+     Checks `document`, of the dialect `d`, against its meta-schema.
+
+     A fault of a number whose double is another is left to the load, which reads the exact one:
+     `1e-330`, a valid `multipleOf`, is 0 as a double.
+
+     @param document The document.
+     @param exact The exact numbers of its text, or null.
+     @param d Its dialect, one of the validator's.
+     @param uri The URI it was retrieved by, or empty for the schema being compiled.
+     @return Nothing when it is valid, or when json_schema bundles no meta-schema of `d`; else
+     @ref errc::meta_schema_violation, `where` the first error's instance location, after `uri` and
+     a `#` when there is one, and `what` its keyword; @ref errc::schema_too_deep in its place when
+     `document` nests deeper than any schema a load with these options reads; or the refusal of the
+     meta-schema itself, which only the traits' regex backend can give.
+    */
+    result<void> check(const boost::json::value& document, const exact_table<Traits>* exact,
+                       dialect d, std::string_view uri) {
+        const auto meta = meta_schema(d);
+        if (!meta) {
+            return meta.error();
+        }
+        return *meta == nullptr ? result<void>() : judge(**meta, document, exact, uri);
+    }
+
+private:
+    template <class T>
+    using rebind = std::allocator_traits<allocator_type>::template rebind_alloc<T>;
+
+    /**
+     Checks `document` against `meta`, as @ref check says.
+
+     Tip: each machine is in a function of its own, so that one is on the stack at a time, and none
+     while the meta-schema is compiled. One is 8 KiB, and a target may have 64 KiB of stack.
+    */
+    result<void> judge(const compiled_schema<Traits>& meta, const boost::json::value& document,
+                       const exact_table<Traits>* exact, std::string_view uri) {
+        resource_of<allocator_type> resource(allocator_);
+        bool limited = false;
+        if (is_valid(meta, document, resource.get(), limited)) {
+            return {};
+        }
+        first_error_sink sink(resource.get());
+        find_first(meta, document, limited, sink, resource.get());
+        if (exact != nullptr && exact->find(sink.instance_location()) != nullptr) {
+            return {};
+        }
+        auto where = basic_string<Traits>(sink.instance_location(), rebind<char>(allocator_));
+        if (!uri.empty()) {
+            make_absolute(where, uri);
+        }
+        if (sink.kind() == error_kind::depth_limit) {
+            return make_diagnostic(errc::schema_too_deep, where, "");
+        }
+        return make_diagnostic(errc::meta_schema_violation, where, sink.keyword());
+    }
+
+    /**
+     How deep a check descends: past every value a meta-schema reads of a schema the load accepts,
+     so that what is deeper is a schema too deep. A schema lies at most two steps below the one
+     around it, as `/properties/a`, and what its keywords hold three below it, as
+     `/dependentRequired/a/0`.
+    */
+    [[nodiscard]] std::size_t deepest() const noexcept {
+        constexpr std::size_t most = std::numeric_limits<std::uint32_t>::max();
+        constexpr std::size_t below = 3;
+        return options_.max_schema_depth > (most - below) / 2
+                   ? most
+                   : (2 * options_.max_schema_depth) + below;
+    }
+
+    /** Whether `document` is valid against `meta`, and in `limited` whether a limit was reached. */
+    bool is_valid(const compiled_schema<Traits>& meta, const boost::json::value& document,
+                  std::pmr::memory_resource& resource, bool& limited) {
+        flag_sink flags;
+        machine<Traits, flag_sink> verdict(meta, flags, allocator_, resource,
+                                           {.max_depth = deepest()});
+        const bool valid = verdict.run(document);
+        limited = verdict.limited();
+        return valid;
+    }
+
+    /** Leaves in `sink` the first error of `document`, which `meta` refuses. */
+    void find_first(const compiled_schema<Traits>& meta, const boost::json::value& document,
+                    bool limited, first_error_sink& sink, std::pmr::memory_resource& resource) {
+        // The name an error of `propertyNames` is about, which the error refers to.
+        value_arena<allocator_type> names(allocator_);
+        alternative_bits noted{std::pmr::polymorphic_allocator<std::uint64_t>(&resource)};
+        const bool limit_kept = run_first(meta, document, sink, resource,
+                                          {
+                                              .max_depth = deepest(),
+                                              .noted = &noted,
+                                              .names = names.storage(),
+                                          });
+        if (any_bit(noted) || (limited && !limit_kept)) {
+            sink.discard(false);
+            (void)run_first(meta, document, sink, resource,
+                            {
+                                .max_depth = deepest(),
+                                .replayed = &noted,
+                                .names = names.storage(),
+                                .report_limit = limited,
+                            });
+        }
+    }
+
+    /** Runs `document` against `meta` into `sink`, and gives whether the error of a limit stayed.
+     */
+    bool run_first(const compiled_schema<Traits>& meta, const boost::json::value& document,
+                   first_error_sink& sink, std::pmr::memory_resource& resource,
+                   const machine_options& options) {
+        machine<Traits, first_error_sink> run(meta, sink, allocator_, resource, options);
+        (void)run.run(document);
+        return run.limit_kept();
+    }
+
+    /** The compiled meta-schema of `d`, null when none is bundled. */
+    result<compiled_handle<Traits>> meta_schema(dialect d) {
+        const auto entry = std::ranges::find(dialects_, d, &dialect_keywords::id);
+        compiled_handle<Traits>& kept =
+            compiled_[static_cast<std::size_t>(entry - dialects_.begin())];
+        if (kept != nullptr) {
+            return kept;
+        }
+        const struct meta_schema* bundled = find_meta_schema(uri_of(d));
+        if (bundled == nullptr) {
+            return kept;
+        }
+        basic_registry<Traits>* registry = options_.registry;
+        if (registry != nullptr) {
+            kept = registry_access::meta_schema(*registry, bundled->uri);
+            if (kept != nullptr) {
+                return kept;
+            }
+        }
+        auto compiled =
+            compile_bundled(*bundled, registry == nullptr ? allocator_ : registry->get_allocator());
+        if (!compiled) {
+            return compiled.error();
+        }
+        kept = std::move(*compiled);
+        if (registry != nullptr) {
+            registry_access::keep_meta_schema(*registry, bundled->uri, kept);
+        }
+        return kept;
+    }
+
+    /** Compiles `bundled` in `allocator`. */
+    [[nodiscard]] result<compiled_handle<Traits>> compile_bundled(const struct meta_schema& bundled,
+                                                                  allocator_type allocator) const {
+        const auto parsed = parse<Traits>(bundled.text, allocator);
+        if (!parsed) {
+            return parsed.error();
+        }
+        const basic_compile_options<Traits> options;
+        walker<Traits> walk(dialects_, options, allocator);
+        auto document = walk.run(parsed->value, &parsed->exact_numbers);
+        if (!document) {
+            return document.error();
+        }
+        return compile_document(std::move(*document), options, allocator);
+    }
+
+    std::span<const dialect_keywords> dialects_;
+    const basic_compile_options<Traits>& options_;
+    allocator_type allocator_;
+    /** The meta-schemas compiled or found, in the order of `dialects_`; null until one is needed.
+     */
+    std::vector<compiled_handle<Traits>, rebind<compiled_handle<Traits>>> compiled_;
+};
+
+}  // namespace webcpp::json_schema::detail
+
+#endif  // WEBCPP_JSON_SCHEMA_DETAIL_LOADER_META_CHECK_HPP

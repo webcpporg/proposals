@@ -96,6 +96,9 @@ struct fetched_document {
 
     /** The exact numbers of its text, or nullptr; they live as long as the load. */
     const exact_table<Traits>* exact = nullptr;
+
+    /** Whether json_schema bundles it, so that nothing checks it against its meta-schema. */
+    bool bundled = false;
 };
 
 /**
@@ -129,7 +132,7 @@ result<fetched_document<Traits>> fetch_document(builder<Traits>& build,
         if (!parsed) {
             return parsed.error();
         }
-        return fetched{.value = build.copy(parsed->value), .exact = nullptr};
+        return fetched{.value = build.copy(parsed->value), .exact = nullptr, .bundled = true};
     }
     if (!options.resolver) {
         return build.refusal(errc::unresolvable_reference, where, uri);

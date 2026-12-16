@@ -37,8 +37,9 @@ namespace webcpp::json_schema {
 
  Measured (test/measure/schema_depth_probe.cpp): the largest power of two at which loading,
  compiling and validating `[]` against `{"items": ...}` nested that deep, then destroying it all,
- peaks at most 1 MiB of the given allocators' memory on wasip2 at -O0. Nothing recurses, so the
- bound is memory, never stack:
+ peaks at most 1 MiB of the given allocators' memory on wasip2 at -O0, without the check against
+ the meta-schema, which adds its own validation: 1,587,727 bytes in all at 2,048 on wasip2. Nothing
+ recurses, so the bound is memory, never stack:
 
  | Depth | wasip2, wasip3, emscripten (32-bit) | native, macOS (64-bit) |
  | --- | --- | --- |
@@ -172,8 +173,11 @@ struct basic_compile_options {
     bool compatibility_keywords = true;
 
     /**
-     Whether each resource is validated against its meta-schema first; a violation is
-     `errc::meta_schema_violation`, naming where the schema breaks it.
+     Whether a compile validates the schema, and each document it reaches, against its
+     meta-schema first; a violation is `errc::meta_schema_violation`, naming where the schema breaks
+     it.
+
+     A compile compiles the meta-schema for it, once for a `registry`. A load never does.
     */
     bool validate_schema = true;
 

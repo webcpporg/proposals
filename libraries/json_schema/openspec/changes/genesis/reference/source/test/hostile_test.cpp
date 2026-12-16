@@ -54,8 +54,7 @@ void a_deep_schema_is_refused_and_freed() {
     const auto schema = nested(storage, "not", 100000);
     BOOST_TEST(validator.load(schema).error().code == js::errc::schema_too_deep);
     const auto four_hundred = nested(storage, "items", 400);  // the recursive copy trapped here
-    BOOST_TEST(validator.compile(four_hundred, {.validate_schema = false, .max_schema_depth = 1000})
-                   .has_value());
+    BOOST_TEST(validator.compile(four_hundred, {.max_schema_depth = 1000}).has_value());
 }
 
 void deep_instances_never_reach_the_stack() {
@@ -67,10 +66,8 @@ void deep_instances_never_reach_the_stack() {
     const auto unique = validator.compile(boost::json::parse(R"({"uniqueItems": true})"));
     BOOST_TEST(!unique->is_valid(pair));  // the two copies are equal, compared iteratively
     const std::size_t levels = js::default_max_depth + 100;
-    // validate_schema off: the meta-schema check would itself stop at the instance depth limit
-    const auto descending =
-        validator.compile(nested(storage, "additionalProperties", levels),
-                          {.validate_schema = false, .max_schema_depth = levels + 1});
+    const auto descending = validator.compile(nested(storage, "additionalProperties", levels),
+                                              {.max_schema_depth = levels + 1});
     const auto outcome = descending->validate(pair.at(0));
     BOOST_TEST(!outcome->valid());
     BOOST_TEST(outcome->errors()[0].kind() == js::error_kind::depth_limit);
@@ -112,7 +109,7 @@ boost::json::value chain_of(boost::json::monotonic_resource& storage, std::size_
 void a_long_chain_of_references_is_bounded() {
     boost::json::monotonic_resource storage;
     constexpr std::size_t most = js::default_max_schema_depth;
-    const auto longest = validator.compile(chain_of(storage, most), {.validate_schema = false});
+    const auto longest = validator.compile(chain_of(storage, most));
     if (BOOST_TEST(longest.has_value())) {
         const boost::json::value text = "x";
         const auto outcome = longest->validate(text);

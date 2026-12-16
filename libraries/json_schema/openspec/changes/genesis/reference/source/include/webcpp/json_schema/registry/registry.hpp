@@ -35,14 +35,18 @@ namespace webcpp::json_schema {
 
 namespace detail {
 struct registry_access;
+
+template <traits Traits>
+struct compiled_schema;
 }  // namespace detail
 
 /**
  The user's documents, by their retrieval URIs, which a compile's references reach after the
  document's own resources and before the bundled meta-schemas.
 
- A compile given a registry also keeps in it the meta-schemas it compiles, for later compiles. It
- is the user's object, so this is no global state; two threads never write one registry at once.
+ A compile given a registry also keeps in it the meta-schemas it compiles, for later compiles, of
+ any validator of the same traits. It is the user's object, so this is no global state; two threads
+ never write one registry at once, which a compile that checks its schema may do.
 
  A document is looked up by its retrieval URI alone: its own `$id`, and the `$id`s inside it, are
  read when a reference reaches it.
@@ -72,7 +76,9 @@ public:
      @param allocator The allocator of everything the registry holds.
     */
     explicit basic_registry(allocator_type allocator) noexcept
-        : allocator_(allocator), documents_(uri_less(), entry_allocator(allocator)) {}
+        : allocator_(allocator),
+          documents_(uri_less(), entry_allocator(allocator)),
+          meta_schemas_(uri_less(), meta_allocator(allocator)) {}
 
     /** Takes everything `other` holds, and its allocator; `other` holds nothing after. */
     basic_registry(basic_registry&&) noexcept = default;
@@ -170,6 +176,12 @@ private:
     using entry_allocator = std::allocator_traits<allocator_type>::template rebind_alloc<
         std::pair<const uri_string, entry>>;
 
+    /** A compiled meta-schema, shared with the compile that runs it. */
+    using meta_handle = std::shared_ptr<const detail::compiled_schema<Traits>>;
+
+    using meta_allocator = std::allocator_traits<allocator_type>::template rebind_alloc<
+        std::pair<const uri_string, meta_handle>>;
+
     using normal_uri = boost::static_strings::static_string<Traits::url_policy::capacity>;
 
     /**
@@ -208,11 +220,13 @@ private:
 
     allocator_type allocator_;
     boost::container::map<uri_string, entry, uri_less, entry_allocator> documents_;
+    /** The meta-schemas compiles made, each in `allocator_`, by their URIs. */
+    boost::container::map<uri_string, meta_handle, uri_less, meta_allocator> meta_schemas_;
 };
 
 namespace detail {
 
-/** What the loader reads of a registry. */
+/** What the loader reads of a registry, and the meta-schemas it keeps there. */
 struct registry_access {
     /** The document `registry` has under `uri`, normalized, or nullptr. */
     template <class Traits>
@@ -220,6 +234,23 @@ struct registry_access {
                                                  std::string_view uri) noexcept {
         const auto found = registry.documents_.find(uri);
         return found == registry.documents_.end() ? nullptr : &found->second.document;
+    }
+
+    /** The compiled meta-schema `registry` keeps under `uri`, or null. */
+    template <class Traits>
+    static std::shared_ptr<const compiled_schema<Traits>> meta_schema(
+        const basic_registry<Traits>& registry, std::string_view uri) noexcept {
+        const auto found = registry.meta_schemas_.find(uri);
+        return found == registry.meta_schemas_.end() ? nullptr : found->second;
+    }
+
+    /** Keeps `compiled`, allocated through the registry's allocator, under `uri`. */
+    template <class Traits>
+    static void keep_meta_schema(basic_registry<Traits>& registry, std::string_view uri,
+                                 std::shared_ptr<const compiled_schema<Traits>> compiled) {
+        using string = basic_registry<Traits>::uri_string;
+        registry.meta_schemas_.emplace(
+            string(uri, typename string::allocator_type(registry.allocator_)), std::move(compiled));
     }
 };
 

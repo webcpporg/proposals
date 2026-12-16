@@ -14,12 +14,11 @@
 
 #include <webcpp/json_schema/config.hpp>
 
-#include <webcpp/json_schema/detail/compiler/compile.hpp>
-#include <webcpp/json_schema/detail/compiler/plan.hpp>
 #include <webcpp/json_schema/detail/dialects/draft2020_12.hpp>
 #include <webcpp/json_schema/detail/json/exact_handler.hpp>
+#include <webcpp/json_schema/detail/loader/meta_check.hpp>
+#include <webcpp/json_schema/detail/loader/resources.hpp>
 #include <webcpp/json_schema/detail/loader/walk.hpp>
-#include <webcpp/json_schema/detail/vm/machine.hpp>
 #include <webcpp/json_schema/dialects/dialect.hpp>
 #include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
@@ -32,7 +31,7 @@
 
 #include <array>
 #include <cstddef>
-#include <memory>
+#include <string_view>
 #include <utility>
 
 namespace webcpp::json_schema {
@@ -42,7 +41,8 @@ namespace webcpp::json_schema {
  compiles it into a schema that validates instances.
 
  It holds no state: it is the set of dialects, as a type, and every member is `const`, so one
- validator serves any number of loads, on any number of threads. The first dialect of the set is
+ validator serves any number of loads, on any number of threads, as long as no two compiles share
+ the registry of their options, which a compile writes. The first dialect of the set is
  the one a schema without `$schema` is read in, unless the options name another.
 
  A load reads the schema iteratively, over one copy of it that the document holds, so a schema
@@ -113,7 +113,7 @@ public:
     [[nodiscard]] result<document_type> load(const boost::json::value& schema,
                                              const compile_options& options = compile_options(),
                                              allocator_type allocator = {}) const {
-        return walk(schema, nullptr, options, allocator);
+        return walk(schema, nullptr, options, allocator, false);
     }
 
     /**
@@ -133,16 +133,24 @@ public:
     [[nodiscard]] result<document_type> load(const basic_parsed_json<Traits>& schema,
                                              const compile_options& options = compile_options(),
                                              allocator_type allocator = {}) const {
-        return walk(schema.value, &schema.exact_numbers, options, allocator);
+        return walk(schema.value, &schema.exact_numbers, options, allocator, false);
     }
 
     /**
-     Compiles a schema: @ref load, then the compiler.
+     Compiles a schema: @ref load, each document checked against its meta-schema before it is
+     read, then the compiler.
+
+     With `validate_schema`, the default, the schema and every document it reaches through the
+     registry or the resolver are validated against the meta-schema of their dialect, which the
+     compile compiles first: most of the time a small schema takes. A registry in the options keeps
+     it for the compiles that follow.
 
      @param schema The schema.
      @param options The options.
      @param allocator The allocator of the compiled schema, and of the compile's scratch.
-     @return The schema, or the diagnostic of the first fault: the load's, then the compiler's:
+     @return The schema, or the diagnostic of the first fault: @ref errc::meta_schema_violation for
+     a document its meta-schema refuses, `where` the first error's place in it and `what` the
+     meta-schema's keyword, or the load's, then the compiler's:
      @ref errc::reference_cycle, for references that lead back to themselves on the same part of the
      instance, `where` the first one's location and `what` all of theirs;
      @ref errc::schema_too_deep, for more than `max_schema_depth` schemas applied to one value one
@@ -157,7 +165,7 @@ public:
     [[nodiscard]] result<schema_type> compile(const boost::json::value& schema,
                                               const compile_options& options = compile_options(),
                                               allocator_type allocator = {}) const {
-        auto loaded = load(schema, options, allocator);
+        auto loaded = walk(schema, nullptr, options, allocator, options.validate_schema);
         if (!loaded) {
             return loaded.error();
         }
@@ -180,7 +188,8 @@ public:
     [[nodiscard]] result<schema_type> compile(const basic_parsed_json<Traits>& schema,
                                               const compile_options& options = compile_options(),
                                               allocator_type allocator = {}) const {
-        auto loaded = load(schema, options, allocator);
+        auto loaded =
+            walk(schema.value, &schema.exact_numbers, options, allocator, options.validate_schema);
         if (!loaded) {
             return loaded.error();
         }
@@ -245,29 +254,39 @@ private:
     [[nodiscard]] static result<schema_type> compile_checked(document_type&& document,
                                                              const compile_options& options,
                                                              allocator_type allocator) {
-        auto code = detail::compile_plan(document, allocator, options);
-        if (!code) {
-            return code.error();
+        auto compiled = detail::compile_document<Traits>(std::move(document), options, allocator);
+        if (!compiled) {
+            return compiled.error();
         }
-        using compiled = detail::compiled_schema<Traits>;
-        using rebound = std::allocator_traits<allocator_type>::template rebind_alloc<compiled>;
-        return detail::schema_access::make<Traits>(std::allocate_shared<compiled>(
-            rebound(allocator), std::move(document), std::move(*code)));
+        return detail::schema_access::make<Traits>(std::move(*compiled));
     }
 
-    /** Walks `schema`, with the exact numbers of `exact` when there are some. */
+    /**
+     Walks `schema`, with the exact numbers of `exact` when there are some, each document checked
+     against its meta-schema first when `checked`.
+    */
     [[nodiscard]] static result<document_type> walk(const boost::json::value& schema,
                                                     const detail::exact_table<Traits>* exact,
                                                     const compile_options& options,
-                                                    allocator_type allocator) {
+                                                    allocator_type allocator, bool checked) {
         const std::array<detail::dialect_keywords, sizeof...(Dialects)> tables{
             detail::dialect_keywords{
                 .id = Dialects::id,
                 .keywords = detail::dialect_machinery<Dialects>::keywords(),
             }...,
         };
-        detail::walker<Traits> walker(tables, options, allocator);
-        return walker.run(schema, exact);
+        if (!checked) {
+            return detail::walker<Traits>(tables, options, allocator).run(schema, exact);
+        }
+        detail::meta_checker<Traits> checker(tables, options, allocator);
+        const auto check = [&](const boost::json::value& document,
+                               const detail::exact_table<Traits>* numbers, dialect d,
+                               std::string_view uri) {
+            return checker.check(document, numbers, d, uri);
+        };
+        return detail::walker<Traits>(tables, options, allocator,
+                                      detail::document_check<Traits>(check))
+            .run(schema, exact);
     }
 };
 

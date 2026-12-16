@@ -30,7 +30,8 @@ natively
 | `default_max_schema_depth`, the deepest schema a compile reads
 | 2,048
 | the largest power of two whose load, compile and validation peak at most 1
-MiB on wasip2: 671,500 bytes at 2,048, 1,343,772 at 4,096
+MiB on wasip2, without the check against the meta-schema: 671,500 bytes at
+2,048, 1,343,772 at 4,096; with it, 1,587,727 at 2,048
 
 | `default_max_depth`, the deepest instance a validation descends into
 | 1,024
@@ -45,6 +46,13 @@ never spill
 A run of `is_valid` keeps its stacks inline, 32 frames, 64 path steps and
 the name `propertyNames` reads, so that it allocates nothing for an instance
 nesting at most 32 levels but what a pattern's search asks.
+
+No depth of a schema or of an instance reaches the C++ stack, but a compile
+that checks the schema against its meta-schema compiles the meta-schema
+inside it: at most 56 KB of stack natively without optimization and 33 KB at
+`-O2`, for the schemas measured. The tests run in the 64 KiB that wasip2,
+wasip3 and emscripten give by default. A thread with less compiles with a
+registry that already holds the meta-schema, or without the check.
 
 [#json_schema-hostile]
 === Hostile input
