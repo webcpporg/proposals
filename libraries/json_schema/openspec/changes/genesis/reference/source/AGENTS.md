@@ -27,6 +27,12 @@ its headers, is what a change is checked against.
   fails on a failing test that is not listed, on a listed test that passes and
   on a listed test it cannot find. A list is recorded from a native run, never
   edited by hand.
+- **The meta-schemas are not webcpp's text.** The JSON files of `meta_schemas/`
+  are the official ones, byte for byte, under the BSD 3-Clause License
+  (`LICENSE-JSON-SCHEMA.txt`), the one exception to webcpp's rule that a
+  library of its own has no `LICENSE-<ORIGIN>.txt`. `meta_schemas/generate.py`
+  alone writes the headers of `detail/meta_schemas/`, from files whose SHA-256
+  `meta_schemas/README.md` records, which also says how to change them.
 - **The contract files.** The IR headers (`ir/ids.hpp`, `ir/number.hpp`,
   `ir/keyword.hpp`, `ir/node.hpp`, `ir/document.hpp`), the sink and its events
   (`detail/vm/event.hpp`, `detail/vm/sink.hpp`), the output record

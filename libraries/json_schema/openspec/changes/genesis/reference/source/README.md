@@ -42,3 +42,12 @@ json_schema's page, with its API reference, is published at
 ## License
 
 Distributed under the [Boost Software License, Version 1.0](LICENSE_1_0.txt).
+
+json_schema bundles the official meta-schemas of JSON Schema, which are not
+webcpp's: the JSON files of `meta_schemas/`, and the same text in the headers
+of `include/webcpp/json_schema/detail/meta_schemas/`. They are the JSON Schema
+Specification Authors', under the BSD 3-Clause License, whose notice is in
+[LICENSE-JSON-SCHEMA.txt](LICENSE-JSON-SCHEMA.txt). It asks that a program
+distributed as a binary that holds that text reproduce the notice in its
+documentation or the materials that come with it. That adds no licence to
+json_schema's own code.

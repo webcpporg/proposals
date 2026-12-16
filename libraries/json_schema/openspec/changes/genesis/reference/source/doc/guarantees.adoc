@@ -21,3 +21,13 @@ clock.
 . [[json_schema-invariant-6]]A runaway or oversized pattern is an error,
 never a hang or an abort.
 . [[json_schema-invariant-7]]`validate` runs the plan at most twice.
+
+[#json_schema-licences]
+=== Licences
+
+json_schema is under the Boost Software License 1.0. The official
+meta-schemas it bundles, as text in its headers, are the JSON Schema
+Specification Authors', under the BSD 3-Clause License, whose notice is the
+repository's `LICENSE-JSON-SCHEMA.txt`. That licence asks that a program
+distributed as a binary that holds the text reproduce the notice in its
+documentation or the materials that come with it.

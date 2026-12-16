@@ -50,6 +50,7 @@
         {
             "headers": [
                 "include/webcpp/json_schema/detail/json/*.hpp",
+                "include/webcpp/json_schema/detail/meta_schemas/*.hpp",
                 "include/webcpp/json_schema/detail/uri/*.hpp"
             ],
             "must-not-include": [

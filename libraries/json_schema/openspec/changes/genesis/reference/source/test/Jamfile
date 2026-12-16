@@ -55,7 +55,7 @@ webcpp.run numbers_oracle : numbers_oracle_test.cpp
     [ webcpp.data $(NUMBERS) ] <dependency>numbers/oracle.txt ;
 webcpp.generated numbers_oracle : numbers/oracle.py : : numbers/oracle.txt ;
 webcpp.lane oracle : generated-numbers_oracle generated-regex_suite
-    generated-regex_fuzz ;
+    generated-regex_fuzz generated-meta_schemas ;
 
 webcpp.headers-alone json_schema : ../include : json_schema/detail/json/*.hpp ;
 # Values nested 10^6 levels deep need more memory than emscripten's fixed
@@ -208,3 +208,31 @@ suite-runner draft2020-12 : suite/suite_draft2020_12.cpp ;
 webcpp.run allocation : allocation_test.cpp
   : <library>/webcpp/third_party//json-schema-test-suite ;
 webcpp.run hostile : hostile_test.cpp : $(.deep) ;
+
+# The official meta-schemas, text in headers that meta_schemas/generate.py
+# writes from the files fetched beside it. The own lane oracle checks that the
+# committed headers are what the script writes.
+.meta-schemas = ../include/webcpp/json_schema/detail/meta_schemas ;
+webcpp.generated meta_schemas : ../meta_schemas/generate.py :
+  : $(.meta-schemas)/draft2019_09_meta_applicator.hpp
+    $(.meta-schemas)/draft2019_09_meta_content.hpp
+    $(.meta-schemas)/draft2019_09_meta_core.hpp
+    $(.meta-schemas)/draft2019_09_meta_format.hpp
+    $(.meta-schemas)/draft2019_09_meta_meta_data.hpp
+    $(.meta-schemas)/draft2019_09_meta_validation.hpp
+    $(.meta-schemas)/draft2019_09_schema.hpp
+    $(.meta-schemas)/draft2020_12_meta_applicator.hpp
+    $(.meta-schemas)/draft2020_12_meta_content.hpp
+    $(.meta-schemas)/draft2020_12_meta_core.hpp
+    $(.meta-schemas)/draft2020_12_meta_format_annotation.hpp
+    $(.meta-schemas)/draft2020_12_meta_format_assertion.hpp
+    $(.meta-schemas)/draft2020_12_meta_meta_data.hpp
+    $(.meta-schemas)/draft2020_12_meta_unevaluated.hpp
+    $(.meta-schemas)/draft2020_12_meta_validation.hpp
+    $(.meta-schemas)/draft2020_12_schema.hpp
+    $(.meta-schemas)/draft_04_schema.hpp
+    $(.meta-schemas)/draft_06_schema.hpp
+    $(.meta-schemas)/draft_07_schema.hpp
+    $(.meta-schemas)/index.hpp ;
+webcpp.headers-alone json_schema : ../include : json_schema/detail/meta_schemas/*.hpp ;
+webcpp.run meta_schemas : meta_schemas_test.cpp ;
