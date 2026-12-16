@@ -52,11 +52,19 @@ nesting at most 32 levels but what a pattern's search asks.
 A hostile schema or instance is a value, never a crash, a hang or an abort:
 text nested past `max_parse_depth` is `boost::json::error::too_deep`; a
 schema nested past `max_schema_depth` is `errc::schema_too_deep`; an
-instance nested past `max_depth` is an error of kind `depth_limit`; two instances nested 100,000 levels compare without
-recursion; a pattern too long or too deep is `errc::unsupported_regex`, and a
-search past its step budget an error of kind `pattern_limit`
+instance nested past `max_depth` is an error of kind `depth_limit`; two
+instances nested 100,000 levels compare without recursion; a cycle of
+references that consumes no part of the instance is `errc::reference_cycle`;
+a pattern too long or too deep is `errc::unsupported_regex`, and a search
+past its step budget an error of kind `pattern_limit`
 (<<json_schema-regex>>). The test `hostile_test.cpp` builds each case in
 code, on every target.
+
+One cost has no limit yet. When an instance fails at the end of a chain of
+_n_ references, each to the next, `validate` records an error for each, whose
+location names every reference before it: time and memory grow as the square
+of _n_, some seconds for 25,000 references. `is_valid`, which records nothing,
+grows as _n_.
 
 [#json_schema-limit-reached]
 === When a validation reaches a limit

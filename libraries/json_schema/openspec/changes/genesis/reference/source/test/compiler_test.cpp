@@ -66,7 +66,7 @@ void blocks_follow_a_breadth_first_walk() {
 void a_reference_is_a_jump() {
     BOOST_TEST_EQ(
         plan(
-            R"({"allOf": [{"$ref": "#/$defs/a"}, {"$ref": "#/$defs/a"}], "$defs": {"a": {"$ref": "#"}}})"),
+            R"({"allOf": [{"$ref": "#/$defs/a"}, {"$ref": "#/$defs/a"}], "$defs": {"a": {"items": {"$ref": "#"}}}})"),
         "block 0 urn:webcpp:root#\n"
         "  0 all_of 1 2 ; urn:webcpp:root#/allOf\n"
         "  1 ret\n"
@@ -77,8 +77,33 @@ void a_reference_is_a_jump() {
         "  0 jump 3 ; urn:webcpp:root#/allOf/1/$ref\n"
         "  1 ret\n"
         "block 3 urn:webcpp:root#/$defs/a\n"
-        "  0 jump 0 ; urn:webcpp:root#/$defs/a/$ref\n"
+        "  0 type_guard array 1 ; urn:webcpp:root#/$defs/a/items\n"
+        "  1 loop_items prefix 0 rest 4 ; urn:webcpp:root#/$defs/a/items\n"
+        "  2 ret\n"
+        "block 4 urn:webcpp:root#/$defs/a/items\n"
+        "  0 jump 0 ; urn:webcpp:root#/$defs/a/items/$ref\n"
         "  1 ret\n");
+}
+
+// A lookup names its anchor and the block of where it first resolves; a plain one is a jump. The
+// blocks it may find are reserved with it, in the order of their resources.
+void a_dynamic_reference_is_a_lookup_or_a_jump() {
+    BOOST_TEST_EQ(plan(R"({"allOf": [{"$dynamicRef": "#t"}, {"$dynamicRef": "#/$defs/t"}],
+                           "$defs": {"t": {"$dynamicAnchor": "t"},
+                                     "o": {"$id": "urn:o", "$dynamicAnchor": "t"}}})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 all_of 1 2 ; urn:webcpp:root#/allOf\n"
+                  "  1 ret\n"
+                  "block 1 urn:webcpp:root#/allOf/0\n"
+                  "  0 dynamic_jump \"t\" 3 ; urn:webcpp:root#/allOf/0/$dynamicRef\n"
+                  "  1 ret\n"
+                  "block 2 urn:webcpp:root#/allOf/1\n"
+                  "  0 jump 3 ; urn:webcpp:root#/allOf/1/$dynamicRef\n"
+                  "  1 ret\n"
+                  "block 3 urn:webcpp:root#/$defs/t\n"
+                  "  0 ret\n"
+                  "block 4 urn:o#\n"
+                  "  0 ret\n");
 }
 
 void a_bad_pattern_is_refused_by_place() {
@@ -429,6 +454,7 @@ int main() {
     assertions_are_guarded_by_type();
     blocks_follow_a_breadth_first_walk();
     a_reference_is_a_jump();
+    a_dynamic_reference_is_a_lookup_or_a_jump();
     a_bad_pattern_is_refused_by_place();
     constants_are_unguarded();
     numbers_are_guarded_by_number();

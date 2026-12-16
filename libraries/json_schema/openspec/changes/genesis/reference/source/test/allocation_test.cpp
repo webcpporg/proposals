@@ -21,6 +21,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <memory_resource>
@@ -29,6 +30,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #ifdef _MSC_VER
@@ -147,39 +149,27 @@ class malloc_resource final : public std::pmr::memory_resource {
     }
 };
 
-/** A case of the suite: its schema and its instances, as text, and its distinct patterns. */
+/** A case of the suite: its schema and its instances, as text. */
 struct sample {
     std::string schema;
     std::vector<std::string> instances;
-    std::size_t patterns = 0;
 };
 
 /**
- The distinct texts of `pattern` and of `patternProperties`' names that `schema` holds anywhere,
- walked without recursion: each one Boost.Regex compiles.
+ The distinct patterns of `ir`, each one Boost.Regex compiled: those of every document the schema
+ refers to as well, as the meta-schema's.
 */
-std::size_t patterns_of(const boost::json::value& schema) {
-    std::set<std::string_view> texts;
-    std::vector<const boost::json::value*> work{&schema};
-    while (!work.empty()) {
-        const boost::json::value* v = work.back();
-        work.pop_back();
-        if (const auto* object = v->if_object()) {
-            for (const auto& member : *object) {
-                if (member.key() == "pattern" && member.value().is_string()) {
-                    texts.insert(member.value().get_string());
+std::size_t patterns_of(const js::ir::document& ir) {
+    std::set<js::ir::string_id> texts;
+    for (std::uint32_t id = 0; id < ir.size(); ++id) {
+        for (const js::ir::keyword& k : ir.keywords(js::ir::node_id{id})) {
+            if (k.kind == js::ir::keyword_kind::pattern) {
+                texts.insert(std::get<js::ir::text>(k.data).value);
+            } else if (k.kind == js::ir::keyword_kind::pattern_properties) {
+                for (const auto& e :
+                     ir.entries(std::get<js::ir::named_subschemas>(k.data).entries)) {
+                    texts.insert(e.name);
                 }
-                if (const auto* names = member.value().if_object();
-                    names != nullptr && member.key() == "patternProperties") {
-                    for (const auto& entry : *names) {
-                        texts.insert(entry.key());
-                    }
-                }
-                work.push_back(&member.value());
-            }
-        } else if (const auto* array = v->if_array()) {
-            for (const auto& item : *array) {
-                work.push_back(&item);
             }
         }
     }
@@ -195,7 +185,6 @@ std::vector<sample> read_samples() {
             sample s{
                 .schema = boost::json::serialize(c.at("schema")),
                 .instances = {},
-                .patterns = patterns_of(c.at("schema")),
             };
             for (const auto& t : c.at("tests").as_array()) {
                 s.instances.push_back(boost::json::serialize(t.as_object().at("data")));
@@ -254,6 +243,9 @@ int main() {
             continue;  // a known failure until its track
         }
         ++compiled;
+        counting = false;  // the test's own
+        const std::size_t patterns = patterns_of(schema->ir());
+        counting = true;
         const std::size_t before_validation = global_allocations;
         for (const std::string& i : s.instances) {
             const auto instance = js::parse(i, validation_alloc);
@@ -266,10 +258,10 @@ int main() {
             }
         }
         const std::size_t by_validation = global_allocations - before_validation;
-        if (s.patterns != 0) {
+        if (patterns != 0) {
             ++regex.compiles;
             // rounded up: a pattern's share of its schema's compile
-            const std::size_t per_pattern = (by_compile + s.patterns - 1) / s.patterns;
+            const std::size_t per_pattern = (by_compile + patterns - 1) / patterns;
             regex.most_per_pattern = std::max(regex.most_per_pattern, per_pattern);
             regex.most_per_validation = std::max(regex.most_per_validation, by_validation);
         } else if (!BOOST_TEST_EQ(by_compile + by_validation, 0U)) {
@@ -282,10 +274,11 @@ int main() {
         "schemas with patterns: %zu compiled, at most %zu global allocations a pattern, "
         "%zu a case's validations\n",
         regex.compiles, regex.most_per_pattern, regex.most_per_validation);
-    // The stated exception's ceilings (Limits): a pattern's compile, measured over the suite, and a
-    // search's backtracking stack, Boost's block cap.
+    // The stated exception's ceilings (Limits): a pattern's compile, the mean of a schema's
+    // measured over the suite, most for the two of the 2020-12 meta-schema, 9 and 18 allocations;
+    // and a search's backtracking stack, Boost's block cap.
     BOOST_TEST(regex.compiles > 0);
-    BOOST_TEST(regex.most_per_pattern <= 10U);
+    BOOST_TEST(regex.most_per_pattern <= 14U);
     BOOST_TEST(regex.most_per_validation <= std::size_t{BOOST_REGEX_MAX_BLOCKS});
     BOOST_TEST(compiled > 300);
     BOOST_TEST(schema_memory.allocations > 0);

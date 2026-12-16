@@ -86,8 +86,9 @@ public:
      shortest text that reads back as it, which up to 17 digits hold; one the number type cannot
      hold exactly is @ref errc::invalid_number, as its text would be, never rounded.
 
-     Every `$ref` is resolved: each resource it reaches, in the schema, the options' registry, the
-     bundled meta-schemas or through the options' resolver, is in the document, whole.
+     Every `$ref` and `$dynamicRef` is resolved: each resource it reaches, in the schema, the
+     options' registry, the bundled meta-schemas or through the options' resolver, is in the
+     document, whole.
 
      Options a load cannot honour yet are refused rather than ignored: `format_assertion`,
      `formats`, `content_assertion`, `vocabularies`, and an
@@ -104,8 +105,8 @@ public:
      @ref errc::not_a_schema, @ref errc::invalid_keyword_value, @ref errc::unknown_dialect,
      @ref errc::invalid_number, @ref errc::schema_too_deep, @ref errc::invalid_uri,
      @ref errc::duplicate_resource, @ref errc::invalid_json_pointer, @ref errc::resolver_failed, and
-     @ref errc::unresolvable_reference, for a `$ref` nothing answers and for every `$dynamicRef`,
-     which no load resolves yet. A refused option's `where` is `"options"`.
+     @ref errc::unresolvable_reference, for a reference nothing answers. A refused option's `where`
+     is `"options"`. A cycle of references is a compile's to refuse, not a load's.
      @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
      @see "Loading a schema", in the guide.
     */
@@ -141,7 +142,9 @@ public:
      @param schema The schema.
      @param options The options.
      @param allocator The allocator of the compiled schema, and of the compile's scratch.
-     @return The schema, or the diagnostic of the first fault: the load's, then the compiler's,
+     @return The schema, or the diagnostic of the first fault: the load's, then the compiler's:
+     @ref errc::reference_cycle, for references that lead back to themselves on the same part of the
+     instance, `where` the first one's location and `what` all of theirs; then
      @ref errc::invalid_regex, @ref errc::unsupported_regex or @ref errc::dangerous_regex for the
      first pattern refused, `where` its pointer and `what` the pattern.
      @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.

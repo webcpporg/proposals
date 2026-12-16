@@ -16,6 +16,7 @@
 
 #include <cstddef>
 #include <string>
+#include <string_view>
 #include <utility>
 
 namespace js = webcpp::json_schema;
@@ -92,6 +93,88 @@ void hostile_patterns_are_values() {
     BOOST_TEST(validator.compile(schema).error().code == js::errc::unsupported_regex);
 }
 
+void a_long_chain_of_references_compiles_and_runs() {
+    boost::json::monotonic_resource storage;
+    boost::json::object defs(&storage);
+    for (int i = 0; i < 100000; ++i) {
+        defs["d" + std::to_string(i)] =
+            boost::json::object{{"$ref", "#/$defs/d" + std::to_string(i + 1)}};
+    }
+    defs["d100000"] = boost::json::object{{"type", "integer"}};
+    boost::json::object schema(&storage);
+    schema["$defs"] = std::move(defs);
+    schema["$ref"] = "#/$defs/d0";
+    const auto chain = validator.compile(schema, {.validate_schema = false});
+    if (!BOOST_TEST(chain.has_value())) {
+        return;
+    }
+    BOOST_TEST(chain->is_valid(boost::json::value(1)));
+    BOOST_TEST(!chain->is_valid(boost::json::value("x")));
+}
+
+void a_recursive_schema_meets_a_deep_instance() {
+    boost::json::monotonic_resource storage;
+    boost::json::value deep = boost::json::array(&storage);
+    for (int i = 0; i < 100000; ++i) {
+        boost::json::array outer(&storage);
+        outer.push_back(std::move(deep));
+        deep = std::move(outer);
+    }
+    const auto recursive = validator.compile(boost::json::parse(R"({"items": {"$ref": "#"}})"));
+    const auto outcome = recursive->validate(deep);
+    BOOST_TEST(outcome->errors()[0].kind() == js::error_kind::depth_limit);
+}
+
+// As many references as there are anchors they may find: the search for a cycle reads each once.
+void many_dynamic_references_and_anchors() {
+    boost::json::monotonic_resource storage;
+    boost::json::object defs(&storage);
+    boost::json::array all(&storage);
+    for (int i = 0; i < 20000; ++i) {
+        defs["d" + std::to_string(i)] = boost::json::object{
+            {"$id", "urn:r" + std::to_string(i)},
+            {"$dynamicAnchor", "t"},
+        };
+        all.push_back(boost::json::object{{"$dynamicRef", "urn:r0#t"}});
+    }
+    boost::json::object schema(&storage);
+    schema["$defs"] = std::move(defs);
+    schema["allOf"] = std::move(all);
+    const auto many = validator.compile(schema, {.validate_schema = false});
+    BOOST_TEST(many.has_value() && many->is_valid(boost::json::value(1)));
+}
+
+// A cycle as long as the schema is refused as a value, its text cut.
+void a_long_cycle_is_a_value() {
+    boost::json::monotonic_resource storage;
+    boost::json::object defs(&storage);
+    constexpr int length = 100000;
+    for (int i = 0; i < length; ++i) {
+        defs["d" + std::to_string(i)] =
+            boost::json::object{{"$ref", "#/$defs/d" + std::to_string((i + 1) % length)}};
+    }
+    boost::json::object schema(&storage);
+    schema["$defs"] = std::move(defs);
+    const auto cycle = validator.compile(schema, {.validate_schema = false});
+    const js::diagnostic refusal = cycle.error();
+    BOOST_TEST(refusal.code == js::errc::reference_cycle);
+    const std::string_view what = refusal.what;
+    BOOST_TEST_EQ(what.size(), decltype(js::diagnostic::what)::static_capacity);
+    BOOST_TEST(what.ends_with("..."));
+}
+
+// Each schema refers to the next twice: 2^60 ways through them, and the search takes each once.
+void many_ways_to_one_schema() {
+    boost::json::object defs;
+    for (int i = 0; i < 60; ++i) {
+        const boost::json::object next{{"$ref", "#/$defs/d" + std::to_string(i + 1)}};
+        defs["d" + std::to_string(i)] = boost::json::object{{"anyOf", {next, next}}};
+    }
+    defs["d60"] = true;
+    const auto ways = validator.compile(boost::json::object{{"$defs", std::move(defs)}});
+    BOOST_TEST(ways.has_value());
+}
+
 }  // namespace
 
 int main() {
@@ -99,5 +182,10 @@ int main() {
     a_deep_schema_is_refused_and_freed();
     deep_instances_never_reach_the_stack();
     hostile_patterns_are_values();
+    a_long_chain_of_references_compiles_and_runs();
+    a_recursive_schema_meets_a_deep_instance();
+    many_dynamic_references_and_anchors();
+    a_long_cycle_is_a_value();
+    many_ways_to_one_schema();
     return boost::report_errors();
 }

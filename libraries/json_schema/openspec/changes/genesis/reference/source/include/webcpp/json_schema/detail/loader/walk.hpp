@@ -104,8 +104,9 @@ constexpr bool is_anchor_name(std::string_view name) noexcept {
 
  References are resolved once the walk is done, in the order they were read, since any of them may
  name a resource or an anchor read after it. A node is defined once, with its keywords, so a node
- that holds a `$ref` waits, its keywords held back, until every target is known. A document or a
- hidden value a reference reaches is walked at once, and may add references, which wait their turn.
+ that holds a `$ref` or a `$dynamicRef` waits, its keywords held back, until every target is known.
+ A document or a hidden value a reference reaches is walked at once, and may add references, which
+ wait their turn.
 
  Tip: a walker reads one schema; it is made, run once and dropped.
 
@@ -406,12 +407,34 @@ private:
             if (!target) {
                 return target.error();
             }
-            std::get<ir::reference>(held_keywords_[ref.keyword].data).target = *target;
+            set_target(held_keywords_[ref.keyword].data, *target);
             if (auto r = walk_queued(); !r) {  // a hidden value the pointer reached
                 return r;
             }
         }
         return {};
+    }
+
+    /**
+     Sets the target of a reference just resolved, its fragment still in `fragment_`.
+
+     A `$dynamicRef` is bookended, a lookup in the dynamic scope, when its fragment is the name of
+     a dynamic anchor of the very node it resolves to: a pointer to that node makes it a plain one
+     (2020-12 core 8.2.3.2).
+    */
+    void set_target(ir::payload& reference, ir::node_id target) {
+        if (auto* plain = std::get_if<ir::reference>(&reference)) {
+            plain->target = target;
+            return;
+        }
+        auto& dynamic = std::get<ir::dynamic_reference>(reference);
+        dynamic.initial_target = target;
+        if (!is_anchor_name(fragment_)) {
+            return;
+        }
+        dynamic.anchor = build_.doc.intern(fragment_);
+        dynamic.bookended =
+            anchors_.contains(anchor_key{build_.doc.at(target).resource, dynamic.anchor, true});
     }
 
     /**
@@ -528,7 +551,7 @@ private:
         // An empty object has no keyword whose source needs its view.
         const ir::value_id view = object->empty() ? ir::no_value : build_.view_of(p);
         keywords_.clear();
-        reference_.reset();
+        const std::size_t first_reference = references_.size();
         for (const auto& member : *object) {
             if (auto r = read_member(p, view, member.key(), member.value()); !r) {
                 return r;
@@ -537,21 +560,25 @@ private:
         // The work list is a stack: its children reversed, the first in source order comes out
         // first.
         std::reverse(build_.work.begin() + static_cast<std::ptrdiff_t>(queued), build_.work.end());
-        if (reference_) {
-            hold(p.node, *reference_);
+        if (references_.size() != first_reference) {
+            hold(p.node, first_reference);
             return {};
         }
         build_.doc.define(p.node, ir::node_kind::object, keywords_);
         return {};
     }
 
-    /** Holds back the keywords of `node`, one of them the `$ref` of `reference`, now open. */
-    void hold(ir::node_id node, open_reference reference) {
+    /**
+     Holds back the keywords of `node`, whose references are those from `first_reference` on, each
+     naming its keyword by its place in `keywords_` until here.
+    */
+    void hold(ir::node_id node, std::size_t first_reference) {
         const std::size_t first = held_keywords_.size();
         held_keywords_.insert(held_keywords_.end(), keywords_.begin(), keywords_.end());
         held_nodes_.push_back({.node = node, .first = first, .count = keywords_.size()});
-        reference.keyword += first;
-        references_.push_back(reference);
+        for (std::size_t i = first_reference; i < references_.size(); ++i) {
+            references_[i].keyword += first;
+        }
     }
 
     /** Whether `name` is a resource keyword, read before the table and never an IR keyword. */
@@ -674,13 +701,14 @@ private:
         if (!data) {
             return data.error();
         }
-        if (rule->read == reader::ref) {
-            reference_ = open_reference{
+        if (rule->read == reader::ref || rule->read == reader::dynamic_ref) {
+            references_.push_back({
                 .resource = p.resource,
                 .where = at,
-                .uri = std::get<ir::reference>(*data).uri,
+                .uri = rule->read == reader::ref ? std::get<ir::reference>(*data).uri
+                                                 : std::get<ir::dynamic_reference>(*data).uri,
                 .keyword = keywords_.size(),
-            };
+            });
         }
         keywords_.push_back({
             .kind = rule->kind,
@@ -695,8 +723,6 @@ private:
     const basic_compile_options<Traits>& options_;
     builder<Traits> build_;
     std::vector<ir::keyword, rebind<ir::keyword>> keywords_;
-    /** The open `$ref` of the node being read, its keyword by its index in `keywords_`. */
-    std::optional<open_reference> reference_;
     std::vector<ir::keyword, rebind<ir::keyword>> held_keywords_;
     std::vector<held_node, rebind<held_node>> held_nodes_;
     std::vector<open_reference, rebind<open_reference>> references_;

@@ -103,8 +103,14 @@ enum class opcode : std::uint8_t {
      of the minimum's two words, then the maximum's; `flags` bit 0, whether there is a maximum.
     */
     loop_contains = 27,
-    /** `$ref`: `a` the target's block, run on the same instance. */
+    /** `$ref`, and a `$dynamicRef` that is one: `a` the target's block, on the same instance. */
     jump = 28,
+    /**
+     A `$dynamicRef` that looks its target up: `a` the anchor's name, a string, and `b` the block of
+     where it first resolves, run when no resource of the dynamic scope has a dynamic anchor of that
+     name; else the block of the outermost one's anchor, in the plan's `dynamic_targets`.
+    */
+    dynamic_jump = 29,
 };
 
 /**
@@ -145,6 +151,7 @@ constexpr std::string_view opcode_name(opcode op) noexcept {
         case opcode::loop_items: return "loop_items";
         case opcode::loop_contains: return "loop_contains";
         case opcode::jump: return "jump";
+        case opcode::dynamic_jump: return "dynamic_jump";
     }
     return "unknown";
 }

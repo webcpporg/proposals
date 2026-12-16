@@ -122,10 +122,11 @@ struct machine_options {
 
  It runs on an explicit stack of frames, one per block being run, and no depth of the schema or of
  the instance reaches the C++ stack: an applicator pushes its child's frame and waits, and gets the
- child's verdict when the child's block returns. Its frames, its two paths and its bits start in
- inline buffers (32 frames, 64 tokens, 256 bits), as does the one name `propertyNames` reads at a
- time (@ref name_inline_bytes), and grow in the validation's resource past them, so a run over an
- instance nesting at most 32 levels allocates nothing but what a pattern's search asks.
+ child's verdict when the child's block returns. Its frames, its two paths, its scope and its bits
+ start in inline buffers (32 frames, 64 tokens, 16 resources, 256 bits), as does the one name
+ `propertyNames` reads at a time (@ref name_inline_bytes), and grow in the validation's resource
+ past them, so a run over an instance nesting at most 32 levels allocates nothing but what a
+ pattern's search asks.
 
  With a sink that does not record (`Sink::records` false), it calls none of the sink's members and
  short-circuits (P6), and pushes no path token, which only a recording sink renders. With one
@@ -172,6 +173,7 @@ public:
           frames_(std::pmr::polymorphic_allocator<frame>(&resource)),
           instance_path_(std::pmr::polymorphic_allocator<path_token>(&resource)),
           evaluation_path_(std::pmr::polymorphic_allocator<path_token>(&resource)),
+          scope_(std::pmr::polymorphic_allocator<ir::resource_id>(&resource)),
           names_(std::pmr::polymorphic_allocator<std::string_view>(&resource)),
           name_kinds_(std::pmr::polymorphic_allocator<std::uint8_t>(&resource)),
           indices_(std::pmr::polymorphic_allocator<std::size_t>(&resource)),
@@ -289,6 +291,8 @@ private:
         std::uint32_t evaluation_path_size = 0;
         /** Whether the block holds so far. */
         bool valid = true;
+        /** Whether it entered its resource into the dynamic scope, which its end leaves. */
+        bool scoped = false;
         /** The waiting instruction's next child: a member, an item, an alternative. */
         std::uint64_t cursor = 0;
         /** Its count: passing alternatives, matches, failures, or a target's position. */
@@ -355,7 +359,9 @@ private:
             case opcode::any_of:
             case opcode::one_of: return step_alternatives(top, in, child);
             case opcode::not_: return step_not(top, in, child);
-            case opcode::jump: return step_jump(top, in, child);
+            case opcode::jump: return step_jump(top, in, in.a, child);
+            case opcode::dynamic_jump:
+                return step_jump(top, in, child ? in.b : dynamic_block(in), child);
             case opcode::if_then_else: return step_if(top, in, child);
             case opcode::loop_properties:
             case opcode::loop_property_names:
@@ -732,14 +738,15 @@ private:
     }
 
     /**
-     `$ref`: its target on the same instance; when it fails, `$ref` fails after it, its errors
-     kept.
+     `$ref` and `$dynamicRef`: the target's `block` on the same instance; when it fails, the
+     reference fails after it, its errors kept.
     */
-    next step_jump(std::size_t top, const instruction& in, std::optional<bool> child) {
+    next step_jump(std::size_t top, const instruction& in, std::uint32_t block,
+                   std::optional<bool> child) {
         if (!child) {
             start(top);
             return push_child(top, {
-                                       .block = in.a,
+                                       .block = block,
                                        .instance = frames_[top].instance,
                                        .source = keyword_of(in.location),
                                        .member = std::nullopt,
@@ -750,6 +757,22 @@ private:
             fail_at(top, keyword_of(in.location), error_kind::reference, {});
         }
         return finish(top, stops(top) ? next::stop : next::advance);
+    }
+
+    /**
+     The block a `dynamic_jump` finds: in the outermost resource of the scope that has a dynamic
+     anchor of its name, else where the reference first resolves.
+    */
+    [[nodiscard]] std::uint32_t dynamic_block(const instruction& in) const noexcept {
+        const auto& targets = plan_.dynamic_targets;
+        for (const ir::resource_id resource : scope_) {
+            const dynamic_target wanted{.name = ir::string_id{in.a}, .resource = resource};
+            const auto found = std::lower_bound(targets.begin(), targets.end(), wanted);
+            if (found != targets.end() && !(wanted < *found)) {
+                return found->block;
+            }
+        }
+        return in.b;
     }
 
     /**
@@ -1279,10 +1302,37 @@ private:
             .depth = depth,
             .instance_path_size = instance_size,
             .evaluation_path_size = evaluation_size,
+            .scoped = enter_scope(plan_.blocks[block]),
         });
         if constexpr (Sink::records) {
             sink_.enter(context_of(frames_.back()));
         }
+    }
+
+    /**
+     Enters the resource of `b` into the dynamic scope, when the plan looks anything up in it and it
+     is not there.
+
+     Tip: the scope is kept with the frames, not by instructions around a block, since a run
+     without records leaves a block before its end, and no instruction before a `dynamic_jump` knows
+     which resource it enters. A resource already there is not entered again: the outermost holds,
+     so the scope is never longer than the resources with a dynamic anchor.
+
+     @return Whether it entered it.
+    */
+    bool enter_scope(const block& b) {
+        if ((b.flags & flag_bit) == 0) {
+            return false;
+        }
+        const ir::resource_id resource = document_.at(b.node).resource;
+        if (!scope_.empty() && scope_.back() == resource) {
+            return false;  // the most common, however long the scope
+        }
+        if (std::ranges::find(scope_, resource) != scope_.end()) {
+            return false;
+        }
+        scope_.push_back(resource);
+        return true;
     }
 
     /** Pops the top frame, and returns its verdict. */
@@ -1294,6 +1344,9 @@ private:
         }
         instance_path_.resize(f.instance_path_size);
         evaluation_path_.resize(f.evaluation_path_size);
+        if (f.scoped) {
+            scope_.pop_back();
+        }
         frames_.pop_back();
         return valid;
     }
@@ -1512,6 +1565,8 @@ private:
     inline_stack<frame, 32> frames_;
     inline_stack<path_token, 64> instance_path_;
     inline_stack<path_token, 64> evaluation_path_;
+    /** The dynamic scope: the resources with a dynamic anchor being applied, outermost first. */
+    inline_stack<ir::resource_id, 16> scope_;
     /** The names an applicator's error lists, each one's on top of its children's. */
     inline_stack<std::string_view, 8> names_;
     /** For `loop_properties`, which keyword each of its names belongs to. */

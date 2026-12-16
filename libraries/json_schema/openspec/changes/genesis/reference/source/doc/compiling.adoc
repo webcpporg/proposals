@@ -52,7 +52,8 @@ be refused, and change nothing today: `compatibility_keywords`, so that
 [#json_schema-references]
 === References
 
-A load resolves every `$ref`, so a compiled schema looks up no URI. Each
+A load resolves every `$ref` and `$dynamicRef`, so a compiled schema looks up
+no URI. Each
 `$id` opens a resource, whose URI is the `$id` resolved against the one
 around it; the root's base is `base_uri`, else `urn:webcpp:root`. A
 reference's URI, without its fragment, is looked up in this order:
@@ -74,10 +75,19 @@ when it is a JSON Pointer; or an `$anchor` or a `$dynamicAnchor` of it. A
 pointer may lead into an unknown keyword: the schema there is read in the
 resource around it, its own `$id` and anchors naming nothing.
 
-Today a `$dynamicRef` is refused, as `errc::unresolvable_reference`. A cycle
-of references that consumes no part of the instance, such as `{"$ref": "#"}`,
-is not refused yet, and a validation against it does not end: do not compile a
-schema you do not trust until it is.
+A `$dynamicRef` whose fragment names a `$dynamicAnchor` where it resolves is
+looked up again as the instance is validated: among the resources the
+validation is in, the outermost one with a `$dynamicAnchor` of that name
+gives the target. So a schema can extend a recursive one, as the meta-schemas
+do. Any other `$dynamicRef` is a plain `$ref`.
+
+A schema may refer to itself, as `{"items": {"$ref": "#"}}` does, as long as
+each turn goes into a part of the instance, which ends. A cycle that stays on
+one value, such as `{"$ref": "#"}`, would never end: `compile` refuses it as
+`errc::reference_cycle`, wherever it is in the schema, and `what` lists the
+keywords around it. A `$dynamicRef` that is looked up counts as leading to
+every `$dynamicAnchor` of its name, so a schema is refused for a cycle that
+one of them would close, even one no validation would choose.
 
 [#json_schema-dialects]
 === Dialects

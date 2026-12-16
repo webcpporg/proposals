@@ -35,7 +35,7 @@
 
 namespace webcpp::json_schema::detail {
 
-/** A `$ref` read and not resolved yet. */
+/** A `$ref` or a `$dynamicRef` read and not resolved yet. */
 struct open_reference {
     /** The resource it is in, whose URI is its base. */
     ir::resource_id resource{};

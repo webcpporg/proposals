@@ -798,9 +798,8 @@ private:
     }
 
     /**
-     `$ref`, an RFC 3986 URI-reference, whose target the walk sets once every resource is known;
-     and `$dynamicRef`, refused with `errc::unresolvable_reference` naming the URI as written,
-     since no dynamic reference resolves yet.
+     `$ref` and `$dynamicRef`, an RFC 3986 URI-reference, whose target the walk sets once every
+     resource is known.
     */
     [[nodiscard]] result<ir::payload> read_reference(const keyword_rule& rule,
                                                      const boost::json::value& v,
@@ -813,7 +812,11 @@ private:
             return refusal(errc::invalid_uri, at, *uri);
         }
         if (rule.read == reader::dynamic_ref) {
-            return refusal(errc::unresolvable_reference, at, *uri);
+            return ir::payload(ir::dynamic_reference{
+                .initial_target = ir::no_node,
+                .uri = doc.intern(*uri),
+                .anchor = doc.intern(""),
+            });
         }
         return ir::payload(ir::reference{.target = ir::no_node, .uri = doc.intern(*uri)});
     }

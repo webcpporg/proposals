@@ -253,6 +253,7 @@ private:
             case opcode::one_of:
             case opcode::not_:
             case opcode::jump:
+            case opcode::dynamic_jump:
             case opcode::if_then_else: write_applicator_words(in); return;
             case opcode::loop_properties:
             case opcode::loop_property_names:
@@ -330,6 +331,12 @@ private:
     void write_applicator_words(const instruction& in) {
         if (in.op == opcode::not_ || in.op == opcode::jump) {
             append_block(in.a);
+            return;
+        }
+        if (in.op == opcode::dynamic_jump) {
+            out_.push_back(' ');
+            append_json_string(document_.string(ir::string_id{in.a}));
+            append_block(in.b);
             return;
         }
         if (in.op == opcode::if_then_else) {

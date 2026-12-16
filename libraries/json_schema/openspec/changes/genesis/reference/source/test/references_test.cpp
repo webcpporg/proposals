@@ -318,7 +318,7 @@ void bases() {
     const auto s = validator.load(boost::json::parse("{}"), based);
     BOOST_TEST_EQ(s->string(s->resources()[0].uri), "http://example.com/a/root.json");
     // The base still finds the root when its $id names it otherwise, and fetches nothing.
-    BOOST_TEST(compile(R"({"$id": "b.json", "not": {"$ref": "root.json"}})", based).has_value());
+    BOOST_TEST(compile(R"({"$id": "b.json", "items": {"$ref": "root.json"}})", based).has_value());
     refused("{}", js::errc::unresolvable_reference, "options", "root.json",
             {.base_uri = "root.json"});
     refused("{}", js::errc::invalid_uri, "options", "http://a b/", {.base_uri = "http://a b/"});

@@ -13,6 +13,7 @@
 
 #include <webcpp/json_schema/config.hpp>
 
+#include <webcpp/json_schema/detail/compiler/cycles.hpp>
 #include <webcpp/json_schema/detail/compiler/opcode.hpp>
 #include <webcpp/json_schema/detail/compiler/plan.hpp>
 #include <webcpp/json_schema/detail/json/pointer.hpp>
@@ -120,6 +121,7 @@ public:
               .blocks = table<block>(rebind<block>(allocator)),
               .locations = table<keyword_location>(rebind<keyword_location>(allocator)),
               .operands = table<std::uint32_t>(rebind<std::uint32_t>(allocator)),
+              .dynamic_targets = table<dynamic_target>(rebind<dynamic_target>(allocator)),
               .regexes = table<regex_type>(rebind<regex_type>(allocator)),
               .accepted_regexes = table<accepted_regex>(rebind<accepted_regex>(allocator)),
               .clamped_nesting =
@@ -133,6 +135,7 @@ public:
                          rebind<std::pair<const ir::string_id, std::uint32_t>>(allocator)),
           names_(rebind<std::pair<std::uint32_t, std::uint32_t>>(allocator)),
           patterns_(rebind<std::pair<std::uint32_t, std::uint32_t>>(allocator)),
+          dynamic_anchors_(rebind<dynamic_anchor>(allocator)),
           where_(rebind<char>(allocator)) {}
 
     /**
@@ -191,6 +194,54 @@ public:
     }
 
     /**
+     Refuses a document with a cycle of references that consumes no part of the instance.
+
+     @return Nothing, or @ref errc::reference_cycle, `where` the cycle's first keyword and `what`
+     its keywords' locations, joined by ` -> `.
+    */
+    result<void> refuse_cycle() {
+        const auto cycle = cycle_search<Traits>(document_, allocator_).find();
+        if (!cycle) {
+            return {};
+        }
+        auto around = basic_string<Traits>(rebind<char>(allocator_));
+        for (const keyword_location& at : *cycle) {
+            if (around.size() > decltype(diagnostic::what)::static_capacity) {
+                break;  // the diagnostic holds no more, however long the cycle
+            }
+            if (!around.empty()) {
+                around.append(" -> ");
+            }
+            spell(at.node, keyword_at(at));
+            around.append(where_);
+        }
+        spell(cycle->front().node, keyword_at(cycle->front()));
+        return make_diagnostic(errc::reference_cycle, where_, around);
+    }
+
+    /**
+     Writes the plan's `dynamic_targets`, and flags the blocks of each resource in them, once every
+     block is lowered: no block is flagged in a plan that looks nothing up.
+    */
+    void finish_dynamic_scope() {
+        table<bool> kept(document_.resources().size(), false, rebind<bool>(allocator_));
+        for (const dynamic_anchor& a : dynamic_anchors_) {
+            if (a.target.block != no_block) {
+                plan_.dynamic_targets.push_back(a.target);
+                kept[static_cast<std::size_t>(a.target.resource)] = true;
+            }
+        }
+        if (plan_.dynamic_targets.empty()) {
+            return;
+        }
+        for (block& b : plan_.blocks) {
+            if (kept[static_cast<std::size_t>(document_.at(b.node).resource)]) {
+                b.flags = flag_bit;
+            }
+        }
+    }
+
+    /**
      Takes the plan.
 
      @return The plan; the lowering holds none after.
@@ -218,6 +269,15 @@ private:
         bool conditional = false;
         /** `loop_contains`. */
         bool contains = false;
+    };
+
+    /** A dynamic anchor: what a jump to it finds, its block reserved with its name's, and its node.
+     */
+    struct dynamic_anchor {
+        /** What the plan keeps of it. */
+        dynamic_target target{};
+        /** Its node. */
+        ir::node_id node{};
     };
 
     /** The index of the first of `added` entries appended to `t`, as @ref plan_index checks it. */
@@ -300,7 +360,8 @@ private:
             case kind::not_:
             case kind::property_names:
             case kind::dependent_schemas: lower_subschemas(node, k); return {};
-            case kind::ref: lower_reference(node, k); return {};
+            case kind::ref: lower_jump(node, k, std::get<ir::reference>(k.data).target); return {};
+            case kind::dynamic_ref: return lower_dynamic_reference(node, k);
             case kind::if_:
             case kind::then_:
             case kind::else_: lower_conditional(node); return {};
@@ -503,10 +564,56 @@ private:
     }
 
     /** `$ref`: a jump to the target's block, lowered once however many jump to it. */
-    void lower_reference(ir::node_id node, const ir::keyword& k) {
+    void lower_jump(ir::node_id node, const ir::keyword& k, ir::node_id target) {
         const std::uint32_t at = locate(node, k);
-        const std::uint32_t b = block_of(std::get<ir::reference>(k.data).target);
-        emit({.op = opcode::jump, .a = b, .location = at});
+        emit({.op = opcode::jump, .a = block_of(target), .location = at});
+    }
+
+    /**
+     `$dynamicRef`: a lookup when it is bookended, else a jump. `$recursiveRef` is refused: no
+     dialect that writes it is read yet.
+    */
+    result<void> lower_dynamic_reference(ir::node_id node, const ir::keyword& k) {
+        const auto& r = std::get<ir::dynamic_reference>(k.data);
+        if (r.form != ir::dynamic_form::dynamic) {
+            spell(node, k);
+            return make_diagnostic(errc::invalid_ir, where_, document_.string(k.name));
+        }
+        if (!r.bookended) {
+            lower_jump(node, k, r.initial_target);
+            return {};
+        }
+        const std::uint32_t at = locate(node, k);
+        const std::uint32_t initial = block_of(r.initial_target);
+        reserve_dynamic(r.anchor);
+        emit({
+            .op = opcode::dynamic_jump,
+            .a = static_cast<std::uint32_t>(r.anchor),
+            .b = initial,
+            .location = at,
+        });
+        return {};
+    }
+
+    /** Reserves the block of every dynamic anchor of `name`, the first time one is looked up. */
+    void reserve_dynamic(ir::string_id name) {
+        if (dynamic_anchors_.empty()) {
+            for (const ir::anchor& a : document_.anchors()) {
+                if (a.dynamic) {
+                    dynamic_anchors_.push_back({
+                        .target = {.name = a.name, .resource = a.resource, .block = no_block},
+                        .node = a.target,
+                    });
+                }
+            }
+            std::ranges::sort(dynamic_anchors_, std::less<>(), &dynamic_anchor::target);
+        }
+        const auto name_of = [](const dynamic_anchor& a) { return a.target.name; };
+        for (auto a = std::ranges::lower_bound(dynamic_anchors_, name, std::less<>(), name_of);
+             a != dynamic_anchors_.end() && a->target.name == name && a->target.block == no_block;
+             ++a) {
+            a->target.block = block_of(a->node);
+        }
     }
 
     /** The keywords of `node` of the kinds `kinds`, those it has, in the order they stand. */
@@ -874,11 +981,27 @@ private:
     */
     diagnostic refuse(errc code, ir::node_id node, const ir::keyword& k, std::string_view pattern,
                       bool member, const regex::words& why) {
+        spell(node, k, member ? std::optional(pattern) : std::nullopt);
+        return make_diagnostic(code, where_, regex::pattern_and_reason(pattern, why));
+    }
+
+    /** The keyword `at` names. */
+    [[nodiscard]] const ir::keyword& keyword_at(const keyword_location& at) const noexcept {
+        const std::uint32_t first = document_.at(at.node).keywords.first;
+        return document_.keywords(at.node)[static_cast<std::uint32_t>(at.keyword) - first];
+    }
+
+    /**
+     Spells into `where_` the location of `k`, a keyword of `node`, or of its member: a pointer in
+     the root's resource, and after its resource's URI and a `#` in another.
+    */
+    void spell(ir::node_id node, const ir::keyword& k,
+               std::optional<std::string_view> member = std::nullopt) {
         where_.clear();
         document_.write_pointer(document_.at(node).pointer, where_);
         append_token(where_, document_.string(k.name));
         if (member) {
-            append_token(where_, pattern);
+            append_token(where_, *member);
         }
         if (const ir::resource_id resource = document_.at(node).resource;
             resource != ir::resource_id{0}) {
@@ -886,7 +1009,6 @@ private:
                 where_,
                 document_.string(document_.resources()[static_cast<std::size_t>(resource)].uri));
         }
-        return make_diagnostic(code, where_, regex::pattern_and_reason(pattern, why));
     }
 
     const document_type& document_;
@@ -910,7 +1032,9 @@ private:
     table<std::pair<std::uint32_t, std::uint32_t>> names_;
     /** The (regex, block) pairs of `patternProperties`. */
     table<std::pair<std::uint32_t, std::uint32_t>> patterns_;
-    /** The pointer of a refused pattern, spelled. */
+    /** The document's dynamic anchors, in the plan's order, once a reference looks one up. */
+    table<dynamic_anchor> dynamic_anchors_;
+    /** The location of what is refused, spelled. */
     basic_string<Traits> where_;
 };
 
@@ -927,7 +1051,10 @@ private:
  @param allocator The allocator of the plan, its compiled patterns and the scratch.
  @param options The options; the compiler reads `regex_step_budget`, `regex_limits` and
  `accept_dangerous_regex`.
- @return The plan, or the refusal of the first pattern, in the walk's order, that is refused:
+ @return The plan; @ref errc::reference_cycle, the cycle's keywords in `what`, for a document with
+ a cycle of references that consumes no part of the instance, wherever it is;
+ @ref errc::invalid_ir for a `$recursiveRef`, which no dialect read yet writes; or the refusal of
+ the first pattern, in the walk's order, that is refused:
  @ref errc::invalid_regex, @ref errc::unsupported_regex or @ref errc::dangerous_regex, `where` its
  pointer and `what` the pattern, then why in parentheses but for an invalid one.
  @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
@@ -940,12 +1067,16 @@ result<plan<Traits>> compile_plan(
     const ir::basic_document<Traits>& document, typename Traits::allocator_type allocator,
     const basic_compile_options<Traits>& options = basic_compile_options<Traits>()) {
     lowering<Traits> lower(document, allocator, options);
+    if (const auto r = lower.refuse_cycle(); !r) {
+        return r.error();
+    }
     (void)lower.block_of(document.root());
     while (const auto next = lower.next_queued()) {
         if (const auto r = lower.lower_block(*next); !r) {
             return r.error();
         }
     }
+    lower.finish_dynamic_scope();
     return lower.release();
 }
 

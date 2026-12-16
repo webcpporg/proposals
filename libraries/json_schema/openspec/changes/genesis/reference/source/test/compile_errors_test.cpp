@@ -9,7 +9,9 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/json/parse.hpp>
 
+#include <span>
 #include <string>
+#include <string_view>
 
 namespace js = webcpp::json_schema;
 
@@ -99,11 +101,140 @@ void reference_errors() {
                js::errc::duplicate_anchor);
 }
 
+void cycles() {
+    const auto self = validator.compile(boost::json::parse(R"({"$ref": "#"})"));
+    BOOST_TEST(self.error().code == js::errc::reference_cycle);
+    const auto pair = validator.compile(boost::json::parse(R"({
+        "$defs": {"a": {"allOf": [{"$ref": "#/$defs/b"}]}, "b": {"anyOf": [{"$ref": "#/$defs/a"}]}},
+        "$ref": "#/$defs/a"
+    })"));
+    BOOST_TEST(pair.error().code == js::errc::reference_cycle);
+    BOOST_TEST(std::string(pair.error().what).find(" -> ") != std::string::npos);
+    // infinite-loop-detection.json: the same location twice is no cycle
+    const auto twice = validator.compile(boost::json::parse(R"({
+        "$defs": {"int": {"type": "integer"}},
+        "allOf": [{"properties": {"foo": {"$ref": "#/$defs/int"}}}, {"additionalProperties": {"$ref": "#/$defs/int"}}]
+    })"));
+    BOOST_TEST(twice.has_value());
+
+    const auto refused_at = [](std::string_view schema, std::string_view where,
+                               std::string_view what) {
+        const auto compiled = validator.compile(*js::parse(schema));
+        if (!BOOST_TEST(compiled.has_error())) {
+            return;
+        }
+        BOOST_TEST(compiled.error().code == js::errc::reference_cycle);
+        BOOST_TEST_EQ(std::string(compiled.error().where), std::string(where));
+        BOOST_TEST_EQ(std::string(compiled.error().what), std::string(what));
+    };
+    refused_at(R"({"$ref": "#"})", "/$ref", "/$ref");
+    // The way into a cycle is no part of it, and a resource's locations are its own.
+    refused_at(R"({"not": {"$ref": "#/$defs/a"}, "$defs": {
+                   "a": {"$id": "urn:a", "dependentSchemas": {"k": {"$ref": "urn:b"}}},
+                   "b": {"$id": "urn:b", "if": {"$ref": "urn:a"}}}})",
+               "urn:a#/dependentSchemas",
+               "urn:a#/dependentSchemas -> urn:a#/dependentSchemas/k/$ref -> urn:b#/if -> "
+               "urn:b#/if/$ref");
+    for (const std::string_view applicator :
+         {"not", "if", R"(if": true, "then)", R"(if": true, "else)"}) {
+        BOOST_TEST(
+            validator
+                .compile(*js::parse(R"({")" + std::string(applicator) + R"(": {"$ref": "#"}})"))
+                .error()
+                .code == js::errc::reference_cycle);
+    }
+    // Through what a $dynamicRef may find, here the root, not where it first resolves.
+    refused_at(R"({"$id": "urn:root", "$dynamicAnchor": "t", "$ref": "urn:in", "$defs": {
+                   "in": {"$id": "urn:in", "$dynamicRef": "#t",
+                          "$defs": {"t": {"$dynamicAnchor": "t"}}}}})",
+               "/$ref", "/$ref -> urn:in#/$dynamicRef");
+    refused_at(R"({"$dynamicRef": "#"})", "/$dynamicRef", "/$dynamicRef");
+    // Through a later subschema of each list, and in a schema nothing reaches.
+    refused_at(R"({"oneOf": [true, {"$ref": "#"}]})", "/oneOf", "/oneOf -> /oneOf/1/$ref");
+    refused_at(R"({"dependentSchemas": {"a": true, "b": {"$ref": "#"}}})", "/dependentSchemas",
+               "/dependentSchemas -> /dependentSchemas/b/$ref");
+    refused_at(R"({"$defs": {"a": {"$ref": "#/$defs/a"}}})", "/$defs/a/$ref", "/$defs/a/$ref");
+    // A keyword that descends into the instance consumes it.
+    for (const std::string_view schema : {
+             R"({"properties": {"a": {"$ref": "#"}}})",
+             R"({"patternProperties": {"a": {"$ref": "#"}}})",
+             R"({"additionalProperties": {"$ref": "#"}})",
+             R"({"propertyNames": {"$ref": "#"}})",
+             R"({"prefixItems": [{"$ref": "#"}]})",
+             R"({"items": {"$ref": "#"}})",
+             R"({"contains": {"$ref": "#"}})",
+             R"({"$defs": {"a": {"$ref": "#"}}})",
+             R"({"then": {"$ref": "#"}, "else": {"$ref": "#"}})",  // without an if, nothing
+             R"({"$dynamicAnchor": "t", "items": {"$dynamicRef": "#t"}})",
+             // What a $dynamicRef may not find: a plain anchor, or one of another name; and
+             // whatever the scope holds, when where it first resolves is a plain anchor.
+             R"({"$id": "urn:root", "$anchor": "t", "$ref": "urn:in", "$defs": {
+                 "in": {"$id": "urn:in", "$dynamicRef": "#t",
+                        "$defs": {"t": {"$dynamicAnchor": "t"}}}}})",
+             R"({"$id": "urn:root", "$dynamicAnchor": "u", "$ref": "urn:in", "$defs": {
+                 "in": {"$id": "urn:in", "$dynamicRef": "#t",
+                        "$defs": {"t": {"$dynamicAnchor": "t"}}}}})",
+             R"({"$id": "urn:root", "$dynamicAnchor": "t", "$ref": "urn:in", "$defs": {
+                 "in": {"$id": "urn:in", "$dynamicRef": "#t",
+                        "$defs": {"t": {"$anchor": "t"}}}}})",
+             R"({"$defs": {"t": {"$dynamicAnchor": "t"}, "in": {"$dynamicRef": "#t"},
+                           "z": {"$dynamicAnchor": "z", "$ref": "#/$defs/in"}}})",
+         }) {
+        BOOST_TEST(validator.compile(*js::parse(schema)).has_value());
+    }
+}
+
+// 2019-09's $recursiveRef has a place in the IR, and no dialect that writes it yet.
+void a_recursive_reference_is_refused() {
+    js::ir::document d;
+    const auto root = d.reserve(js::ir::resource_id{0}, js::ir::empty_pointer);
+    (void)d.add_resource({
+        .uri = d.intern("urn:webcpp:root"),
+        .source_dialect = js::dialect::draft2019_09,
+        .root = root,
+        .parent = js::ir::resource_id{0},
+        .vocabularies = 0,
+        .recursive_anchor = false,
+    });
+    const auto item =
+        d.reserve(js::ir::resource_id{0}, d.add_pointer(js::ir::empty_pointer, d.intern("items")));
+    const js::ir::keyword reference{
+        .kind = js::ir::keyword_kind::dynamic_ref,
+        .name = d.intern("$recursiveRef"),
+        .source = js::ir::no_value,
+        .data =
+            js::ir::dynamic_reference{
+                .initial_target = root,
+                .uri = d.intern("#"),
+                .anchor = d.intern(""),
+                .form = js::ir::dynamic_form::recursive,
+                .bookended = false,
+            },
+    };
+    d.define(item, js::ir::node_kind::object, std::span(&reference, 1));
+    const js::ir::keyword items{
+        .kind = js::ir::keyword_kind::items,
+        .name = d.intern("items"),
+        .source = js::ir::no_value,
+        .data = js::ir::subschema{.schema = item},
+    };
+    d.define(root, js::ir::node_kind::object, std::span(&items, 1));
+    d.set_root(root);
+    const auto compiled = validator.compile(d);
+    if (BOOST_TEST(compiled.has_error())) {
+        BOOST_TEST(compiled.error().code == js::errc::invalid_ir);
+        BOOST_TEST_EQ(std::string(compiled.error().where), "/items/$recursiveRef");
+        BOOST_TEST_EQ(std::string(compiled.error().what), "$recursiveRef");
+    }
+}
+
 }  // namespace
 
 int main() {
     load_errors();
     compile_errors();
     reference_errors();
+    cycles();
+    a_recursive_reference_is_refused();
     return boost::report_errors();
 }

@@ -66,8 +66,25 @@ struct block {
     /** The node it was compiled from. */
     ir::node_id node{};
 
-    /** Nothing yet; 0. */
+    /** `flag_bit` when the dynamic scope keeps its node's resource; else 0. */
     std::uint32_t flags = 0;
+};
+
+/** What a `dynamic_jump` finds in a resource: the block of the dynamic anchor of a name there. */
+struct dynamic_target {
+    /** The anchor's name. */
+    ir::string_id name{};
+
+    /** The resource. */
+    ir::resource_id resource{};
+
+    /** The block of the anchor's node. */
+    std::uint32_t block = no_block;
+
+    /** The order of the plan's `dynamic_targets`: by name, then by resource. */
+    friend bool operator<(const dynamic_target& a, const dynamic_target& b) noexcept {
+        return a.name != b.name ? a.name < b.name : a.resource < b.resource;
+    }
 };
 
 /**
@@ -133,6 +150,12 @@ struct plan {
 
     /** The lists the instructions name: blocks, value ids, string ids, pairs and counts. */
     table<std::uint32_t> operands;
+
+    /**
+     The dynamic anchors of every name a `dynamic_jump` looks up, in order; empty when there is
+     none, and then no block has the flag that makes a run keep its dynamic scope.
+    */
+    table<dynamic_target> dynamic_targets;
 
     /** The patterns, one per distinct text. */
     table<regex_type> regexes;

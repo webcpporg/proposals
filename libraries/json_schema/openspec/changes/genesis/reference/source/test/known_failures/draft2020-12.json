@@ -1,267 +1,9 @@
 [
     {
-        "file": "defs.json",
-        "case": "validate definition against metaschema",
-        "test": "valid definition schema",
-        "reason": "E2: references"
-    },
-    {
-        "file": "defs.json",
-        "case": "validate definition against metaschema",
-        "test": "invalid definition schema",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "A $dynamicRef to a $dynamicAnchor in the same schema resource behaves like a normal $ref to an $anchor",
-        "test": "An array of strings is valid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "A $dynamicRef to a $dynamicAnchor in the same schema resource behaves like a normal $ref to an $anchor",
-        "test": "An array containing non-strings is invalid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "A $dynamicRef to an $anchor in the same schema resource behaves like a normal $ref to an $anchor",
-        "test": "An array of strings is valid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "A $dynamicRef to an $anchor in the same schema resource behaves like a normal $ref to an $anchor",
-        "test": "An array containing non-strings is invalid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "A $dynamicRef resolves to the first $dynamicAnchor still in scope that is encountered when the schema is evaluated",
-        "test": "An array of strings is valid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "A $dynamicRef resolves to the first $dynamicAnchor still in scope that is encountered when the schema is evaluated",
-        "test": "An array containing non-strings is invalid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "A $dynamicRef without anchor in fragment behaves identical to $ref",
-        "test": "An array of strings is invalid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "A $dynamicRef without anchor in fragment behaves identical to $ref",
-        "test": "An array of numbers is valid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "A $dynamicRef with intermediate scopes that don't include a matching $dynamicAnchor does not affect dynamic scope resolution",
-        "test": "An array of strings is valid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "A $dynamicRef with intermediate scopes that don't include a matching $dynamicAnchor does not affect dynamic scope resolution",
-        "test": "An array containing non-strings is invalid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "An $anchor with the same name as a $dynamicAnchor is not used for dynamic scope resolution",
-        "test": "Any array is valid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "A $dynamicRef without a matching $dynamicAnchor in the same schema resource behaves like a normal $ref to $anchor",
-        "test": "Any array is valid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "A $dynamicRef with a non-matching $dynamicAnchor in the same schema resource behaves like a normal $ref to $anchor",
-        "test": "Any array is valid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "A $dynamicRef that initially resolves to a schema with a matching $dynamicAnchor resolves to the first $dynamicAnchor in the dynamic scope",
-        "test": "The recursive part is valid against the root",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "A $dynamicRef that initially resolves to a schema with a matching $dynamicAnchor resolves to the first $dynamicAnchor in the dynamic scope",
-        "test": "The recursive part is not valid against the root",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "A $dynamicRef that initially resolves to a schema without a matching $dynamicAnchor behaves like a normal $ref to $anchor",
-        "test": "The recursive part doesn't need to validate against the root",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "multiple dynamic paths to the $dynamicRef keyword",
-        "test": "number list with number values",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "multiple dynamic paths to the $dynamicRef keyword",
-        "test": "number list with string values",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "multiple dynamic paths to the $dynamicRef keyword",
-        "test": "string list with number values",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "multiple dynamic paths to the $dynamicRef keyword",
-        "test": "string list with string values",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "after leaving a dynamic scope, it is not used by a $dynamicRef",
-        "test": "string matches /$defs/thingy, but the $dynamicRef does not stop here",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "after leaving a dynamic scope, it is not used by a $dynamicRef",
-        "test": "first_scope is not in dynamic scope for the $dynamicRef",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "after leaving a dynamic scope, it is not used by a $dynamicRef",
-        "test": "/then/$defs/thingy is the final stop for the $dynamicRef",
-        "reason": "E2: references"
-    },
-    {
         "file": "dynamicRef.json",
         "case": "strict-tree schema, guards against misspelled properties",
         "test": "instance with misspelled field",
         "reason": "E2: unevaluated"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "strict-tree schema, guards against misspelled properties",
-        "test": "instance with correct field",
-        "reason": "E2: unevaluated"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "tests for implementation dynamic anchor and reference link",
-        "test": "incorrect parent schema",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "tests for implementation dynamic anchor and reference link",
-        "test": "incorrect extended schema",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "tests for implementation dynamic anchor and reference link",
-        "test": "correct extended schema",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "$ref and $dynamicAnchor are independent of order - $defs first",
-        "test": "incorrect parent schema",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "$ref and $dynamicAnchor are independent of order - $defs first",
-        "test": "incorrect extended schema",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "$ref and $dynamicAnchor are independent of order - $defs first",
-        "test": "correct extended schema",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "$ref and $dynamicAnchor are independent of order - $ref first",
-        "test": "incorrect parent schema",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "$ref and $dynamicAnchor are independent of order - $ref first",
-        "test": "incorrect extended schema",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "$ref and $dynamicAnchor are independent of order - $ref first",
-        "test": "correct extended schema",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "$ref to $dynamicRef finds detached $dynamicAnchor",
-        "test": "number is valid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "$ref to $dynamicRef finds detached $dynamicAnchor",
-        "test": "non-number is invalid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "$dynamicRef points to a boolean schema",
-        "test": "follow $dynamicRef to a true schema",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "$dynamicRef points to a boolean schema",
-        "test": "follow $dynamicRef to a false schema",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "$dynamicRef skips over intermediate resources - direct reference",
-        "test": "integer property passes",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "$dynamicRef skips over intermediate resources - direct reference",
-        "test": "string property fails",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "$dynamicRef avoids the root of each schema, but scopes are still registered",
-        "test": "data is sufficient for schema at second#/$defs/length",
-        "reason": "E2: references"
-    },
-    {
-        "file": "dynamicRef.json",
-        "case": "$dynamicRef avoids the root of each schema, but scopes are still registered",
-        "test": "data is not sufficient for schema at second#/$defs/length",
-        "reason": "E2: references"
     },
     {
         "file": "not.json",
@@ -364,18 +106,6 @@
         "case": "schema dependencies with escaped characters",
         "test": "quoted quote invalid under dependent schema",
         "reason": "E2: compatibility keywords"
-    },
-    {
-        "file": "optional/dynamicRef.json",
-        "case": "$dynamicRef skips over intermediate resources - pointer reference across resource boundary",
-        "test": "integer property passes",
-        "reason": "E2: references"
-    },
-    {
-        "file": "optional/dynamicRef.json",
-        "case": "$dynamicRef skips over intermediate resources - pointer reference across resource boundary",
-        "test": "string property fails",
-        "reason": "E2: references"
     },
     {
         "file": "optional/format-assertion.json",
@@ -5647,18 +5377,6 @@
     },
     {
         "file": "ref.json",
-        "case": "remote ref, containing refs itself",
-        "test": "remote ref valid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "ref.json",
-        "case": "remote ref, containing refs itself",
-        "test": "remote ref invalid",
-        "reason": "E2: references"
-    },
-    {
-        "file": "ref.json",
         "case": "ref creates new scope when adjacent to keywords",
         "test": "referenced subschema doesn't see annotations from properties",
         "reason": "E2: unevaluated"
@@ -5745,12 +5463,6 @@
         "file": "unevaluatedItems.json",
         "case": "unevaluatedItems before $ref",
         "test": "with unevaluated items",
-        "reason": "E2: unevaluated"
-    },
-    {
-        "file": "unevaluatedItems.json",
-        "case": "unevaluatedItems with $dynamicRef",
-        "test": "with no unevaluated items",
         "reason": "E2: unevaluated"
     },
     {
@@ -5955,12 +5667,6 @@
         "file": "unevaluatedProperties.json",
         "case": "unevaluatedProperties before $ref",
         "test": "with unevaluated properties",
-        "reason": "E2: unevaluated"
-    },
-    {
-        "file": "unevaluatedProperties.json",
-        "case": "unevaluatedProperties with $dynamicRef",
-        "test": "with no unevaluated properties",
         "reason": "E2: unevaluated"
     },
     {
