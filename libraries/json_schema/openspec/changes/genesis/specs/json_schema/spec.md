@@ -443,11 +443,19 @@ Before lowering, the compiler SHALL build the graph of in-place edges (the in-pl
 - **THEN** the compile fails with `reference_cycle`
 
 ### Requirement: Bundled meta-schemas
-The official meta-schemas of 2020-12 and its vocabularies, 2019-09 and its vocabularies, drafts 7, 6 and 4, and OpenAPI 3.0's Schema Object SHALL be text in generated headers under `detail/meta_schemas/`, written by `meta_schemas/generate.py` from fetched files whose URL, date and SHA-256 its README records. A check MUST fail the build when a header differs; they are parsed only when referenced and never validated against themselves.
+The official meta-schemas of 2020-12 and its vocabularies, 2019-09 and its vocabularies, drafts 7, 6 and 4, and OpenAPI 3.0's Schema Object SHALL be text in generated headers under `detail/meta_schemas/`, written by `meta_schemas/generate.py` from fetched files whose URL, date and SHA-256 its README records, and found by their URI, with or without an empty fragment. A check MUST fail the build when a header differs, or when a fetched file is not the one the README records; the repository SHALL hold the notice of the files' licence, `LICENSE-JSON-SCHEMA.txt`; they are parsed only when referenced and never validated against themselves.
 
 #### Scenario: A header edited by hand
 - **WHEN** a generated meta-schema header is edited without the generator
 - **THEN** the generated-file check fails, naming it
+
+#### Scenario: A fetched file edited by hand
+- **WHEN** a byte of `meta_schemas/draft-07/schema.json` changes and its README's SHA-256 does not
+- **THEN** the generator writes nothing and the check fails, naming the file
+
+#### Scenario: A draft-07 schema's `$schema`
+- **WHEN** the bundled meta-schemas are asked for `http://json-schema.org/draft-07/schema#`
+- **THEN** the answer is the text of draft 7's meta-schema, as json-schema.org serves it
 
 ### Requirement: Meta-schema validation at compile
 With `validate_schema` (the default), `compile` SHALL validate each resource against its meta-schema before the walk; a violation MUST be `errc::meta_schema_violation` with `where` the first error's instance location in the schema and `what` its keyword. With it off, the loader refuses shapes the meta-schema would refuse with `errc::invalid_keyword_value`.

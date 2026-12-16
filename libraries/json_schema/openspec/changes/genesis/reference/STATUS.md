@@ -1,8 +1,8 @@
 # webcpp::json_schema: where the implementation stopped, and how to resume
 
 Written 2026-10-12, when this proposal revived the library; rewritten 2026-12-09, updated
-2026-12-15. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
-`source/` is the library's tree at `8a72436`, 2026-12-15, on the branch `e2`, two commits after the tag
+2026-12-16. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
+`source/` is the library's tree at `e311eab`, 2026-12-16, on the branch `e2`, three commits after the tag
 `contract-1`. The
 earlier snapshot (branch `e1` at `80c3b69`) and `source-wip/` (task E1.10 in progress) are in this repository's
 history.
@@ -14,7 +14,8 @@ The library is a local repository, `libs/json_schema` of a superproject worktree
 group 0 (`config.hpp`, `build.jam`, the changelog), E1 (`751bea5`), which the signed tag
 `contract-1` names, and the rule that a limit reached rejects the instance (`8fbc1bc`), which changes
 no frozen file. A second local repository, the canonical one, has the same commits and the tag on
-its `main`, and the worktrees of E2, E3 and E4 clone it on `e2`, `e3` and `e4`. E2's work is on `e2` alone: the URL policy (`8a72436`). Nothing
+its `main`, and the worktrees of E2, E3 and E4 clone it on `e2`, `e3` and `e4`. E2's work is on `e2` alone: the URL policy (`8a72436`) and the
+bundled meta-schemas (`e311eab`). Nothing
 was pushed or published.
 
 | Task | State |
@@ -26,7 +27,8 @@ was pushed or published.
 | E1.16 | done but the strict MrDocs build, left to CI (MrDocs 2026.9.29 runs on Linux x86-64 only) |
 | E1.17 | done: the freeze review (below), the tag `contract-1`, the canonical repository, the E2 to E4 worktrees |
 | E2.1 | done: the URL policy (`../design.md`, D6); no keyword uses it before E2.3 |
-| E2.2 to E2.11, E3, E4, E5, P | not started |
+| E2.2 | done: the 19 meta-schemas as text in generated headers; nothing reads them before E2.3 |
+| E2.3 to E2.11, E3, E4, E5, P | not started |
 
 ## What was measured
 
@@ -44,6 +46,10 @@ E2.1, on 2026-12-15, from scratch: native 114, wasip2 112, wasip3 112, Emscripte
 lane, and on GCC 15 the tests `url`, `allocation`, `uri` and `options`. `url_test` agrees with a
 resolver written from RFC 3986's pseudocode on over 500,000 pairs, and 6 million random pairs ran
 under ASan and UBSan without exceptions, every result a URI that resolves to itself.
+
+E2.2, on 2026-12-16, from scratch: native 135, wasip2 133, wasip3 133, Emscripten 132, the `oracle`
+lane, and on GCC 15 the test `meta_schemas`. Each of the 19 files is the same on json-schema.org and
+on its version's branch of json-schema-spec.
 
 The 2020-12 suite runner: 1137 passed, 1200 known failures, 0 unexpected, 0 stale. The oracle,
 `regex-oracle`, `threads-tsan` and `threads-asan` lanes passed. The lint was clean but for its
@@ -134,7 +140,7 @@ Only a build from scratch (`-a`) counts as evidence. A test reading the suite ge
 
 ## What to verify first
 
-1. `libs/json_schema` holds every file of `source/`, 168 of them, and the two fuzz files
+1. `libs/json_schema` holds every file of `source/`, 211 of them, and the two fuzz files
    generated as "What is not in `source/`" says.
 2. `b2 -a libs/json_schema/test libs/json_schema/example` ends with no failure, then the other
    lanes and the lint.
@@ -179,8 +185,8 @@ its ceilings (2026-11-29 to 2026-12-06). Still pending:
 - The owner's go to revive json_schema, and where its canonical repository lives for good (it is
   a local directory beside the superproject's checkout, easy to move).
 - Amendment A1 (numbers; E1.2 implements it) and A2 (`format_entry::check_in`, E5.5).
-- The plan's "What the owner must decide": the licence of the bundled meta-schemas and the
-  OpenAPI schema (recommended: commit them with `LICENSE-JSON-SCHEMA.txt` and
-  `LICENSE-OPENAPI.txt`); jsonschema-benchmark's missing licence; the benchmark's pins (its
+- The plan's "What the owner must decide": the licence of the OpenAPI schema
+  (recommended: commit it with `LICENSE-OPENAPI.txt`; the meta-schemas' is decided, BSD-3-Clause
+  with `LICENSE-JSON-SCHEMA.txt`, 2026-12-16); jsonschema-benchmark's missing licence; the benchmark's pins (its
   commit, Blaze, ajv); Bowtie's pin and its lane.
 - PD1's split of the messages between E1 and E3 (reported as open in the plan).

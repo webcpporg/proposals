@@ -7268,6 +7268,15 @@ $G commit -m "json_schema: the URL policy, Boost.URL resolving and normalizing i
 
 ### Task E2.2: The bundled meta-schemas, generated and checked
 
+> **Done 2026-12-16, under (a).** `source/` supersedes the code below, which it differs from in
+> these points:
+> - a meta-schema is one `std::string_view`, `text`, not `chunks`: adjacent literals of at most
+>   8,000 bytes, so that `js::parse` reads it as it is (MSVC takes 65,535 bytes in all);
+> - the generator checks each file's SHA-256 and identifier against `meta_schemas/README.md`, and
+>   finds each output by its name, not by its place;
+> - the target is `generated-meta_schemas`, in the lane `oracle`, with no lane of its own;
+> - `test/meta_schemas_test.cpp` is new, and `.gitattributes` needed no change.
+
 Runs alongside E2.1 (slug `meta`). Needs S1.
 - **Written for decision 1's recommended outcome (a):** the fetched files
   are committed with `LICENSE-JSON-SCHEMA.txt`, and each generated header
@@ -13934,12 +13943,8 @@ long long median(std::vector<long long> v) {
 }
 
 std::string meta_schema_text() {
-    std::string text;
-    for (const std::string_view chunk :
-         js::detail::find_meta_schema("https://json-schema.org/draft/2020-12/schema")->chunks) {
-        text += chunk;
-    }
-    return text;
+    return std::string(
+        js::detail::find_meta_schema("https://json-schema.org/draft/2020-12/schema")->text);
 }
 
 }  // namespace
@@ -15084,6 +15089,8 @@ is never mutated.
      generate the headers into the build directory; then the library is
      not usable from its headers alone without that step.
    - E2.2 and E5.0b are written for (a), with (b) named in each.
+   - Decided for the meta-schemas, 2026-12-16: (a). The OpenAPI schema's
+     licence is still open.
 2. **jsonschema-benchmark has no licence** (no LICENSE at `724607b`).
    - Recommended: clone it at run time into `.local/`, never into the
      repository, publish only our `results.json`, and ask sourcemeta to add

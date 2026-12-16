@@ -244,9 +244,12 @@ reference:
 - merges the path of a reference that has the base's scheme (`urn:x` against `urn:a/b/c` gives
   `urn:a/b/x`), which the RFC allows only to parsers that are not strict, and which would give
   two schemas one URI or a `$ref` the wrong one;
-- keeps a `..` that leads a path (`http://h/../g`), so one resource has two texts;
+- keeps a `..` that leads a path (`http://h/../g`), so one resource has two texts. Boost.URL does
+  so on purpose, after RFC 3986's erratum 4547, which is held for a later revision; the policy
+  follows the RFC's text, as browsers do;
 - fails an assertion for a base such as `x:%7e` and a reference with an authority, so a schema's
-  text alone would end a program built with assertions.
+  text alone would end a program built with assertions. Boost.URL's `develop` has mended this
+  since 2026-10-16 (its issue 1008).
 
 A string is held to RFC 3986 by `detail/uri/rfc3986.hpp` first, since Boost.URL also reads `[` in
 a query, a second `#` and a zone identifier. **Alternative:** mending what `resolve` gives; the
@@ -512,8 +515,11 @@ with a slice of the suite passing on every target.
   checks it before the freeze.
 - [E2 is the largest track] -> dynamic scope, `unevaluated*`, meta-schema compile cost; the
   registry cache mitigates the last.
-- [Licences of bundled text] -> the official meta-schemas are "BSD 3-clause or AFL-3.0", the
-  OpenAPI 3.0 schema Apache-2.0, jsonschema-benchmark has no licence; owner decisions below.
+- [Licences of bundled text] -> the official meta-schemas are "BSD 3-clause or AFL-3.0": they
+  are committed under the BSD 3-Clause License with its notice, `LICENSE-JSON-SCHEMA.txt` (owner,
+  2026-12-16), an exception to the rule that a library of webcpp's own has no
+  `LICENSE-<ORIGIN>.txt`; the page says that a binary holding the text owes the notice. The
+  OpenAPI 3.0 schema is Apache-2.0 and jsonschema-benchmark has no licence; owner decisions below.
 - [Exactness inside constants] -> bounded by the `boost::json::value`'s precision; a user needing
   more parses with `js::parse` and a larger `Number` (covers bounds, not constants).
 - [IDN formats tied to a Unicode version] -> a residue becomes known failures in E5.
@@ -541,7 +547,7 @@ Rollback: the change is a proposal; withdrawing it archives
 - The owner's go to revive the library, and where its canonical local repository lives now.
 - Amendment A1 (numbers, the exact decimal of the shortest text), which E1.2 implements; and A2
   (`format_entry::check_in`), which E5.5 needs.
-- The licence of the bundled meta-schemas and the OpenAPI schema inside a BSL-1.0 repository
-  (recommended: commit them with `LICENSE-JSON-SCHEMA.txt` and `LICENSE-OPENAPI.txt`).
+- The licence of the OpenAPI schema inside a BSL-1.0 repository (recommended: commit it with
+  `LICENSE-OPENAPI.txt`, as the meta-schemas are with theirs).
 - jsonschema-benchmark's missing licence, the benchmark's pins (its commit, Blaze, ajv) and
   Bowtie's pin.
