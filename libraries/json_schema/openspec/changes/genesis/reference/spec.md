@@ -694,7 +694,7 @@ public:
     result<void> add(std::string_view uri, const boost::json::value& document);
     result<void> add(std::string_view uri, const basic_parsed_json<Traits>& document);
 
-    bool contains(std::string_view uri) const noexcept;
+    bool contains(std::string_view uri) const;
     allocator_type get_allocator() const noexcept;
 };
 using registry = basic_registry<default_traits>;

@@ -2,7 +2,7 @@
 
 Written 2026-10-12, when this proposal revived the library; rewritten 2026-12-09, updated
 2026-12-16. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
-`source/` is the library's tree at `e311eab`, 2026-12-16, on the branch `e2`, three commits after the tag
+`source/` is the library's tree at `db32bba`, 2026-12-16, on the branch `e2`, four commits after the tag
 `contract-1`. The
 earlier snapshot (branch `e1` at `80c3b69`) and `source-wip/` (task E1.10 in progress) are in this repository's
 history.
@@ -14,8 +14,8 @@ The library is a local repository, `libs/json_schema` of a superproject worktree
 group 0 (`config.hpp`, `build.jam`, the changelog), E1 (`751bea5`), which the signed tag
 `contract-1` names, and the rule that a limit reached rejects the instance (`8fbc1bc`), which changes
 no frozen file. A second local repository, the canonical one, has the same commits and the tag on
-its `main`, and the worktrees of E2, E3 and E4 clone it on `e2`, `e3` and `e4`. E2's work is on `e2` alone: the URL policy (`8a72436`) and the
-bundled meta-schemas (`e311eab`). Nothing
+its `main`, and the worktrees of E2, E3 and E4 clone it on `e2`, `e3` and `e4`. E2's work is on `e2` alone: the URL policy (`8a72436`), the
+bundled meta-schemas (`e311eab`) and the references (`db32bba`). Nothing
 was pushed or published.
 
 | Task | State |
@@ -28,7 +28,8 @@ was pushed or published.
 | E1.17 | done: the freeze review (below), the tag `contract-1`, the canonical repository, the E2 to E4 worktrees |
 | E2.1 | done: the URL policy (`../design.md`, D6); no keyword uses it before E2.3 |
 | E2.2 | done: the 19 meta-schemas as text in generated headers; nothing reads them before E2.3 |
-| E2.3 to E2.11, E3, E4, E5, P | not started |
+| E2.3 | done: `$id`, anchors, the registry, the resolver and `$ref` (the plan's note says where the code differs); an in-place cycle, `{"$ref": "#"}`, compiles and its validation does not end until E2.4 |
+| E2.4 to E2.11, E3, E4, E5, P | not started |
 
 ## What was measured
 
@@ -51,7 +52,14 @@ E2.2, on 2026-12-16, from scratch: native 135, wasip2 133, wasip3 133, Emscripte
 lane, and on GCC 15 the test `meta_schemas`. Each of the 19 files is the same on json-schema.org and
 on its version's branch of json-schema-spec.
 
-The 2020-12 suite runner: 1137 passed, 1200 known failures, 0 unexpected, 0 stale. The oracle,
+E2.3, on 2026-12-16, from scratch: native 138, wasip2 136, wasip3 136, Emscripten 135, the `oracle`
+lane, and on GCC 15 the tests `references`, `loader_draft2020_12`, `compile_errors`, `options`,
+`compiler` and `suite-draft2020-12` (the last with GCC's garbage collector tightened, since it runs
+out of the container's 2 GiB otherwise). `references` and the loader's test ran under ASan and UBSan.
+The suite runner: 1313 passed, 1024 known failures, 0 unexpected, 0 stale. A chain of 200,000
+references compiles in 0.35 s at -O2, and `is_valid` follows it on the heap.
+
+At E1's end the 2020-12 suite runner had 1137 passed, 1200 known failures. The oracle,
 `regex-oracle`, `threads-tsan` and `threads-asan` lanes passed. The lint was clean but for its
 clang-tidy step, which could not run whole there (a library's example needs a submodule that
 was not checked out); clang-tidy over json_schema's own translation units found nothing. The
@@ -140,7 +148,7 @@ Only a build from scratch (`-a`) counts as evidence. A test reading the suite ge
 
 ## What to verify first
 
-1. `libs/json_schema` holds every file of `source/`, 211 of them, and the two fuzz files
+1. `libs/json_schema` holds every file of `source/`, 214 of them, and the two fuzz files
    generated as "What is not in `source/`" says.
 2. `b2 -a libs/json_schema/test libs/json_schema/example` ends with no failure, then the other
    lanes and the lint.

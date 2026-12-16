@@ -383,21 +383,21 @@ Each `error_kind` SHALL have an English template with named parameters in one ta
 - **THEN** the compile succeeds and the reference validates against that schema
 
 ### Requirement: The registry
-`basic_registry` SHALL register documents under their retrieval URIs (`add` of a value or a parsed JSON, copied into the registry's allocator), answer `contains`, move taking the source's allocator and never be copied. It MAY cache compiled meta-schemas for later compiles; it is the user's object and MUST NOT be written by two threads at once.
+`basic_registry` SHALL register documents under their retrieval URIs (`add` of a value or a parsed JSON, copied into the registry's allocator), answer `contains`, move taking the source's allocator and never be copied. A retrieval URI SHALL be normalized, so that two spellings are one; one that is not absolute or has a non-empty fragment MUST be `errc::invalid_uri`, and one added twice `errc::duplicate_resource`, the registry unchanged. It MAY cache compiled meta-schemas for later compiles; it is the user's object and MUST NOT be written by two threads at once.
 
 #### Scenario: The suite's remotes
 - **WHEN** the suite's `remotes/` are added to a registry under `http://localhost:1234/`
 - **THEN** cases referring to them compile with that registry in the options
 
 ### Requirement: Reference lookup order
-A reference's absolute URI, fragment removed, SHALL be looked up among the document's resources, then in `compile_options::registry`, then among the bundled meta-schemas, then through `compile_options::resolver`, called once per URI. A resolver error MUST be `errc::resolver_failed` naming the URI; no resource found MUST be `errc::unresolvable_reference` naming it.
+A reference's absolute URI, fragment removed, SHALL be looked up among the document's resources, then in `compile_options::registry`, then among the bundled meta-schemas, then through `compile_options::resolver`, called once per URI. A resolver error MUST be `errc::resolver_failed` naming the URI; no resource found MUST be `errc::unresolvable_reference` naming it. A document found so SHALL be walked whole, in the dialect its `$schema` names, else the referring resource's, and found again by both its retrieval URI and its `$id`.
 
 #### Scenario: No resolver and an unknown URI
 - **WHEN** a schema refers to `https://example.com/missing.json` with no registry entry and no resolver
-- **THEN** the compile fails with `unresolvable_reference`, `where` holding that URI
+- **THEN** the compile fails with `unresolvable_reference`, `what` holding that URI and `where` the reference's location
 
 ### Requirement: Base URIs and resources
-The root's base URI SHALL be `compile_options::base_uri`, else `urn:webcpp:root`. A `$id` (draft 4's `id`) that is not an RFC 3986 URI-reference MUST be `errc::invalid_uri` at its `$id`, and a root whose resolved URI is not an RFC 3986 absolute URI (section 4.3) MUST be `errc::unresolvable_reference`. Each `$id` without a fragment MUST open a resource whose URI is resolved against the enclosing base and normalized; in 2019-09 and 2020-12 an empty fragment is dropped and a non-empty one is `errc::invalid_uri`. Two resources with one URI are `errc::duplicate_resource`.
+The root's base URI SHALL be `compile_options::base_uri`, else `urn:webcpp:root`. A `$id` (draft 4's `id`) that is not an RFC 3986 URI-reference MUST be `errc::invalid_uri` at its `$id`, and a root whose resolved URI is not an RFC 3986 absolute URI (section 4.3) MUST be `errc::unresolvable_reference`. Each `$id` without a fragment MUST open a resource whose URI is resolved against the enclosing base and normalized; in 2019-09 and 2020-12 an empty fragment is dropped and a non-empty one is `errc::invalid_uri`. Two resources with one URI are `errc::duplicate_resource`. A refusal's `where` SHALL be a JSON Pointer in the root's resource, and `<resource URI>#<pointer>` in any other.
 
 #### Scenario: A fragment in a 2020-12 $id
 - **WHEN** a 2020-12 schema holds `"$id": "http://example.com/a.json#foo"`
@@ -415,11 +415,15 @@ A node SHALL be reachable by `$anchor` (2019-09, 2020-12), by drafts 4 to 7's `"
 - **THEN** the instance is invalid with a `type` error reached through the anchor
 
 ### Requirement: JSON Pointer fragments
-A JSON Pointer fragment SHALL resolve within the resource the URI names, following 2020-12 core 9.2.1 when it crosses into an embedded resource. A fragment that is not a JSON Pointer, or points at nothing, MUST be `errc::invalid_json_pointer`.
+A JSON Pointer fragment SHALL resolve within the resource the URI names, following 2020-12 core 9.2.1 when it crosses into an embedded resource. A fragment that is not a JSON Pointer, or points at nothing, MUST be `errc::invalid_json_pointer`. A pointer into an unknown keyword SHALL load the value there as a schema of the resource around it, whose own `$id` and anchors, and those below it, name nothing, so that what a name means never depends on which references a schema holds.
 
 #### Scenario: A pointer to nothing
 - **WHEN** a schema holds `{"$ref": "#/$defs/missing"}`
 - **THEN** the compile fails with `invalid_json_pointer`, naming the reference's location
+
+#### Scenario: An `$id` in an unknown keyword
+- **WHEN** a schema holds `"x": {"$id": "urn:in"}`, a `$ref` to `#/x` and one to `urn:in`
+- **THEN** the first resolves and the second fails with `unresolvable_reference`
 
 ### Requirement: Static references
 `$ref` SHALL be resolved at compile into a direct jump to its target's block; a recursive schema MUST become a loop of the plan, and no URI is looked up after load. A node referenced from many places exists once.

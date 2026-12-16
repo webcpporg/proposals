@@ -7554,6 +7554,22 @@ $G commit -m "json_schema: the official meta-schemas, bundled by a generator who
 
 ### Task E2.3: Resources, anchors, the registry, the resolver, and `$ref`
 
+> **Done 2026-12-16.** `source/` supersedes the code below, which it differs from in these points:
+> - references resolve first in, first out, not from a stack, so that the fault reported is the
+>   first of the document's order; a fragment alone (`#...`) skips the URL policy and its length
+>   limit;
+> - a hidden value's anchors name nothing, as its `$id` opens nothing, below it too;
+> - a resource is reserved in the loader's own table with its root's node, and opened when the walk
+>   reaches it, since a node names its resource and the document's table cannot be changed;
+> - a refusal outside the root's resource is at `<resource URI>#<pointer>`, in the loader and the
+>   compiler;
+> - `defs.json` and `ref.json` keep two known failures each: they reach the 2020-12 meta-schema,
+>   which needs `$dynamicRef` (E2.4);
+> - `{"$ref": "#"}` compiles and its validation does not end, until E2.4 refuses the cycle;
+> - `validate` of an instance that fails at the end of a chain of n references records n errors,
+>   each with its whole path, so time and memory grow with n squared (n of 25,000: 9 s); `is_valid`
+>   is linear. E2.4's hostile test should settle a bound.
+
 After E2.1 and E2.2 are merged.
 
 **Files:**
