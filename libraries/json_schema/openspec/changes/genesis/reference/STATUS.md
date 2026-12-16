@@ -15,7 +15,8 @@ group 0 (`config.hpp`, `build.jam`, the changelog), E1 (`751bea5`), which the si
 `contract-1` names, and the rule that a limit reached rejects the instance (`8fbc1bc`), which changes
 no frozen file. A second local repository, the canonical one, has the same commits and the tag on
 its `main`, and the worktrees of E2, E3 and E4 clone it on `e2`, `e3` and `e4`. E2's work is on `e2` alone: the URL policy (`8a72436`), the
-bundled meta-schemas (`e311eab`), the references (`db32bba`) and the dynamic ones (`31f4d35`). Nothing
+bundled meta-schemas (`e311eab`), the references (`db32bba`), the dynamic ones (`31f4d35`) and the bound
+of a chain (`7685544`). Nothing
 was pushed or published.
 
 | Task | State |
@@ -198,15 +199,11 @@ Only a build from scratch (`-a`) counts as evidence. A test reading the suite ge
 
 Decided since the revival and written into `../design.md` D5: the pluggable regex backend and its
 rules, `errc::unsupported_regex = 21` and `dangerous_regex = 22`, the allocation exception with
-its ceilings (2026-11-29 to 2026-12-06). Still pending:
+its ceilings (2026-11-29 to 2026-12-06); and, on 2026-12-16, that `max_schema_depth` bounds a chain of
+schemas applied to one value, which a failing `validate` pays the square of. Still pending:
 
 - The owner's go to revive json_schema, and where its canonical repository lives for good (it is
   a local directory beside the superproject's checkout, easy to move).
-- A bound for a chain of in-place references: `validate` of an instance that fails at the end of
-  one of n records n errors, each with its whole path, so its cost grows as the square of n
-  (25,000 references: about 9 s), while `is_valid` is linear. Recommended: the compile refuses a
-  chain longer than `max_schema_depth` as `schema_too_deep`, which the search for cycles can
-  measure as it goes. Until then the guide's "Hostile input" states the cost.
 - Amendment A1 (numbers; E1.2 implements it) and A2 (`format_entry::check_in`, E5.5).
 - The plan's "What the owner must decide": the licence of the OpenAPI schema
   (recommended: commit it with `LICENSE-OPENAPI.txt`; the meta-schemas' is decided, BSD-3-Clause

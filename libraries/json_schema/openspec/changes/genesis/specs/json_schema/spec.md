@@ -450,6 +450,13 @@ Before lowering, the compiler SHALL build the graph of in-place edges (the in-pl
 - **WHEN** `{"$ref": "#"}` is compiled
 - **THEN** the compile fails with `reference_cycle`
 
+### Requirement: A chain applied to one value is bounded
+`compile` SHALL refuse a path of more than `max_schema_depth` in-place edges, wherever it is in the document, with `errc::schema_too_deep`, `where` the first keyword of a path that long. The edges are those of the search for cycles, a `$dynamicRef` one edge to each of its candidates, and the same search measures them. `validate` records an error for each step of a failing path, with its whole location, so its cost grows as the square of the path; the page MUST say so.
+
+#### Scenario: A chain one reference too long
+- **WHEN** a chain of 2049 references, the first the root's and each to the next, is compiled with the default options
+- **THEN** the compile fails with `schema_too_deep`, and with `max_schema_depth` 2049 it succeeds
+
 ### Requirement: Bundled meta-schemas
 The official meta-schemas of 2020-12 and its vocabularies, 2019-09 and its vocabularies, drafts 7, 6 and 4, and OpenAPI 3.0's Schema Object SHALL be text in generated headers under `detail/meta_schemas/`, written by `meta_schemas/generate.py` from fetched files whose URL, date and SHA-256 its README records, and found by their URI, with or without an empty fragment. A check MUST fail the build when a header differs, or when a fetched file is not the one the README records; the repository SHALL hold the notice of the files' licence, `LICENSE-JSON-SCHEMA.txt`; they are parsed only when referenced and never validated against themselves.
 
@@ -868,7 +875,7 @@ The tests SHALL include `ir_test`, a `loader_<dialect>_test` per normalization r
 - **THEN** each `errc` a load or compile can return is produced once with its expected `where`
 
 ### Requirement: Hostile input
-Tests SHALL prove: an instance nested 100,000 levels gives `depth_limit` without stack overflow on every target; a schema nested 100,000 levels gives `schema_too_deep`; a chain of 100,000 in-place `$ref`s compiles or fails as a value; catastrophic patterns give `pattern_limit`; an in-place reference cycle gives `reference_cycle`.
+Tests SHALL prove: an instance nested 100,000 levels gives `depth_limit` without stack overflow on every target; a schema nested 100,000 levels gives `schema_too_deep`; a chain of 100,000 in-place `$ref`s gives `schema_too_deep`, and compiles and validates with `max_schema_depth` raised to it; catastrophic patterns give `pattern_limit`; an in-place reference cycle gives `reference_cycle`.
 
 #### Scenario: The deep instance on Emscripten
 - **WHEN** the hostile test runs on Emscripten

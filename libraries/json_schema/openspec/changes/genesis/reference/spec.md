@@ -1788,8 +1788,8 @@ not failed.
   Boost.JSON's recursive destruction; parsed text needs
   `parse_options::max_depth` raised) gives a `depth_limit` error, no stack
   overflow, on every target (S10); a schema nested 100,000 levels gives
-  `schema_too_deep`; a chain of 100,000 in-place `$ref`s compiles or fails
-  as a value; catastrophic patterns give `pattern_limit`; an in-place
+  `schema_too_deep`; a chain of 100,000 in-place `$ref`s gives
+  `schema_too_deep`, and runs with the limit raised; catastrophic patterns give `pattern_limit`; an in-place
   reference cycle gives `reference_cycle`.
 
 ### 16.6 Fuzzing

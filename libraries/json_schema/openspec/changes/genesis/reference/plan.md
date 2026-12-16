@@ -7568,7 +7568,8 @@ $G commit -m "json_schema: the official meta-schemas, bundled by a generator who
 > - `{"$ref": "#"}` compiled and its validation did not end, until E2.4 refused the cycle;
 > - `validate` of an instance that fails at the end of a chain of n references records n errors,
 >   each with its whole path, so time and memory grow with n squared (n of 25,000: 9 s); `is_valid`
->   is linear. E2.4 sets no bound; the guide says the cost, and the owner is to decide.
+>   is linear. The owner decided a bound (2026-12-16): the compile refuses a
+>   chain of more than `max_schema_depth` schemas applied to one value as `schema_too_deep`.
 
 After E2.1 and E2.2 are merged.
 
