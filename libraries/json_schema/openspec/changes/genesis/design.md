@@ -236,6 +236,22 @@ policy stays a template parameter.
 - **Alternatives:** a URI parser of webcpp's own (reimplementation); ada-url (not header-only,
   global state).
 
+**The policy joins the base and the reference itself** (task 2.1, 2026-12-15). Boost.URL parses
+both and normalizes the result; RFC 3986's pseudocode of 5.2.2 to 5.2.4, about 60 lines, stands
+in place of `boost::urls::resolve`, which in Boost 1.92, over 2.8 million pairs of a base and a
+reference:
+
+- merges the path of a reference that has the base's scheme (`urn:x` against `urn:a/b/c` gives
+  `urn:a/b/x`), which the RFC allows only to parsers that are not strict, and which would give
+  two schemas one URI or a `$ref` the wrong one;
+- keeps a `..` that leads a path (`http://h/../g`), so one resource has two texts;
+- fails an assertion for a base such as `x:%7e` and a reference with an authority, so a schema's
+  text alone would end a program built with assertions.
+
+A string is held to RFC 3986 by `detail/uri/rfc3986.hpp` first, since Boost.URL also reads `[` in
+a query, a second `#` and a zone identifier. **Alternative:** mending what `resolve` gives; the
+assertion fails inside it, and a merged path cannot be told from a right one.
+
 ### D7. Blaze's ideas only
 
 Blaze is AGPL: its design (a compiled instruction list, static `unevaluated*` analysis, fused

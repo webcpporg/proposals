@@ -28,11 +28,10 @@ created: 2026-10-09
 > `~/.buzz/RESEARCH` the owner's planning notes, which are not published;
 > `STATUS.md` says how to recreate what a resumed implementation needs.
 > Outside E1.4, where this plan names SRELL, webcpp::regex, the srell mirror
-> or `/webcpp/regex//regex` (the Tech Stack, the shared item S3, the
-> `superproject_worktree` function, E1.1's `build.jam` and `AGENTS.md`, the
-> include boundaries, the risks), `design.md`'s decision "Regular
-> expressions" supersedes it; `tasks.md`'s group 0 and task 1.4 say what
-> changes.
+> or `/webcpp/regex//regex` (the Tech Stack, the shared item S3, Task 0,
+> E1.1's `build.jam` and `AGENTS.md`, the include boundaries, the risks),
+> `design.md`'s decision "Regular expressions" supersedes it; `tasks.md`'s
+> group 0 and task 1.4 say what changes.
 >
 > **Sections and `tasks.md`.** Group 0 of `tasks.md` (bring the snapshot up
 > to the superproject's current rules) has no section here; `STATUS.md` holds
@@ -155,27 +154,34 @@ Other sources:
 - **A clone's `origin`** points at the canonical repository or a track's
   clone. That is the one kind of remote allowed; no other remote is ever
   added.
-- **The superproject branch** of each worktree is based on the infra track's
-  `infra/shared` (S1 to S5), never on `main`, until the controller
-  integrates the infra track into `main`. Its submodules come from local
-  clones only (`superproject_worktree` below).
-  - After that integration, the controller sets `SUPERPROJECT_BASE=main` in
-    the ledger, and every later rebase uses it.
-  - Nothing of S3 reaches `main` before the owner creates `webcpporg/srell`.
+- **The superproject branch** of each worktree is based on `main`
+  (`SUPERPROJECT_BASE`), and `superproject_worktree` below prepares it.
+  - Boost.Regex has no submodule: it comes with Boost's headers, configured
+    by the Jamroot's alias `/webcpp//boost_regex`. The default backend's
+    conformance test reads the submodule
+    `third_party/libs/ecma262-regex-test-data`.
+  - While `main` has neither, the function applies them from the
+    organization change `boost-regex-target`, its
+    `reference/superproject.diff` (`BOOST_REGEX_DIFF`), and leaves them
+    uncommitted.
+  - While webcpp::lexical's change `strategies` is unpublished, the function
+    checks `libs/lexical` out from a local repository that has it
+    (`LEXICAL_REPO`, `LEXICAL_REV`).
 - **Outward actions:** none until Task P. No push, no GitHub, no Bowtie pull
   request.
 
 **Commits and text**
-- **The machine's global git identity never reaches a webcpp commit, as
-  author or as committer** (ruling recorded in WEBCPP_DESIGN.md).
-  - Every git command that writes a commit or a tag runs as `git -c
-    user.name=R -c user.email=github.overboard312@passmail.net ...`, written `$G`
-    below: commit, rebase, cherry-pick, a merge that is not a fast-forward,
-    am, amend, and `tag -a`.
+- **Every commit is made under the implementer's own git identity, as
+  author and as committer** (`CODING-GUIDELINES.md`, chapter 2).
+  - The implementer sets `WEBCPP_GIT_NAME` and `WEBCPP_GIT_EMAIL`; the shell
+    functions below export them as git's author and committer. Every git
+    command that writes a commit or a tag runs in that shell, written `$G`:
+    commit, rebase, cherry-pick, a merge that is not a fast-forward, am,
+    amend, and `tag -a`.
   - Before each integration (`merge_task`, `merge_track`, Task E1.17's
     fast-forward, Task P), `ids_ok` checks `git log --format='%an %ae %cn
-    %ce'` over the range to be integrated. Every line must read `R
-    github.overboard312@passmail.net R github.overboard312@passmail.net`.
+    %ce'` over the range to be integrated. Every line must read that name
+    and address, as author and as committer.
 - Commit with `$G commit -m "<subject>" -- <paths>`.
   - No trailer, never an agent co-author.
   - A body paragraph never starts with `word:`.
@@ -211,9 +217,18 @@ shell, from a worktree's root):
 
 ```bash
 B2="env -u CPATH -u CPLUS_INCLUDE_PATH -u C_INCLUDE_PATH b2 --user-config=.local/user-config.jam"
-G="git -c user.name=R -c user.email=github.overboard312@passmail.net"
+# Set before this block: WEBCPP_GIT_NAME and WEBCPP_GIT_EMAIL, your own git
+# identity; BOOST_REGEX_DIFF, the absolute path of boost-regex-target's
+# reference/superproject.diff; and, while lexical's `strategies` is
+# unpublished, LEXICAL_REPO (a local repository that has it) and LEXICAL_REV
+# (the full hash to check out).
+: "${WEBCPP_GIT_NAME:?the name you commit under}"
+: "${WEBCPP_GIT_EMAIL:?the e-mail address you commit under}"
+export GIT_AUTHOR_NAME="$WEBCPP_GIT_NAME" GIT_COMMITTER_NAME="$WEBCPP_GIT_NAME"
+export GIT_AUTHOR_EMAIL="$WEBCPP_GIT_EMAIL" GIT_COMMITTER_EMAIL="$WEBCPP_GIT_EMAIL"
+G=git
 CANONICAL=~/dev/webcpp-repos/json_schema
-SUPERPROJECT_BASE=${SUPERPROJECT_BASE:-infra/shared}
+SUPERPROJECT_BASE=${SUPERPROJECT_BASE:-main}
 export EM_CACHE=~/dev/webcpp/.local/emscripten-cache
 FROZEN="include/webcpp/json_schema/ir/ids.hpp include/webcpp/json_schema/ir/number.hpp \
 include/webcpp/json_schema/ir/keyword.hpp include/webcpp/json_schema/ir/node.hpp \
@@ -222,10 +237,9 @@ include/webcpp/json_schema/detail/vm/sink.hpp include/webcpp/json_schema/detail/
 include/webcpp/json_schema/output/error.hpp include/webcpp/json_schema/output/outcome.hpp \
 include/webcpp/json_schema/output/message_hook.hpp"
 
-ids_ok() {       # ids_ok <repository> <range>: every commit of the range is R's, both identities
-  local bad
-  bad=$(git -C "$1" log --format='%an %ae %cn %ce' "$2" \
-    | grep -vx 'R github.overboard312@passmail.net R github.overboard312@passmail.net')
+ids_ok() {       # ids_ok <repository> <range>: every commit of the range is yours, both identities
+  local bad me="$WEBCPP_GIT_NAME $WEBCPP_GIT_EMAIL"
+  bad=$(git -C "$1" log --format='%an %ae %cn %ce' "$2" | grep -vxF "$me $me")
   [ -z "$bad" ] || { echo "ids_ok: another identity in $2:"; echo "$bad"; return 1; }
 }
 
@@ -255,13 +269,27 @@ lanes() {   # lanes <b2 targets...>: the five lanes, from scratch, in parallel
   return $status
 }
 
-superproject_worktree() {   # superproject_worktree <path> <branch>, the infra plan's lines
+superproject_worktree() {   # superproject_worktree <path> <branch>
+  local modules=(libs/config libs/document libs/idna libs/lexical
+    third_party/libs/JSON-Schema-Test-Suite third_party/libs/ecma262-regex-test-data)
   git -C ~/dev/webcpp worktree add "$1" -b "$2" "$SUPERPROJECT_BASE" || return 1
-  git -C "$1" -c protocol.file.allow=always \
-    -c submodule.third_party/libs/JSON-Schema-Test-Suite.url="$HOME/.buzz/REPOS/JSON-Schema-Test-Suite" \
-    -c submodule.third_party/libs/srell.url="$HOME/.buzz/REPOS/srell.git" \
-    submodule update --init third_party/libs/JSON-Schema-Test-Suite third_party/libs/srell || return 1
-  git -C "$1" submodule status third_party/libs
+  if ! grep -q '^alias boost_regex ' "$1/Jamroot"; then
+    # .gitmodules is written here: every submodule main gains conflicts with
+    # the diff's own lines for that file.
+    local corpus=submodule.third_party/libs/ecma262-regex-test-data
+    git -C "$1" apply --index --exclude=.gitmodules "$BOOST_REGEX_DIFF" || return 1
+    git config -f "$1/.gitmodules" $corpus.path third_party/libs/ecma262-regex-test-data
+    git config -f "$1/.gitmodules" $corpus.url \
+      https://github.com/corvus-dotnet/ecma262-regex-test-data.git
+    git config -f "$1/.gitmodules" $corpus.shallow true
+    git -C "$1" add .gitmodules
+  fi
+  git -C "$1" submodule update --init "${modules[@]}" || return 1
+  if [ -n "$LEXICAL_REPO" ]; then
+    git -C "$1/libs/lexical" fetch "$LEXICAL_REPO" "$LEXICAL_REV" || return 1
+    git -C "$1/libs/lexical" checkout --detach FETCH_HEAD || return 1
+  fi
+  git -C "$1" submodule status "${modules[@]}"
   ln -s ~/dev/webcpp/.local "$1/.local"
 }
 
@@ -297,7 +325,7 @@ merge_track() {      # merge_track <N>, from the worktree of e<N>: the controlle
     [ "$FROZEN_CHANGE_APPROVED" = yes ] || {
       echo "merge_track: a frozen file changed; the ledger must approve it first"; return 1; }
   fi
-  $G rebase "$SUPERPROJECT_BASE" || return 1
+  $G rebase --autostash "$SUPERPROJECT_BASE" || return 1
   lanes libs/json_schema/test libs/json_schema/example || return 1
   $B2 -a --build-dir=bin/doc libs/json_schema/doc > bin/doc.log 2>&1 || return 1
   lint_clean || return 1
@@ -7189,7 +7217,8 @@ webcpp.run url : url_test.cpp ;
 
 - [ ] **Step 2: Run it and watch it fail.** `$B2 libs/json_schema/test//url`.
   Expected: FAIL, `'webcpp/json_schema/url/boost_url.hpp' file not found`.
-- [ ] **Step 3: Implement.**
+- [ ] **Step 3: Implement.** The sketch below is superseded (2026-12-15): `boost::urls::resolve`
+  is not strict and may fail an assertion (`../design.md`, D6); `source/` holds the code.
 
 ```cpp
 template <std::size_t Capacity>

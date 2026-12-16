@@ -11,7 +11,7 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [x] 0.3 `build.jam` adds `<library>/webcpp/config//config` to the alias, as `libs/document` and `libs/idna` do
 - [x] 0.4 `test/Jamfile` builds `config_test.cpp` three times: `config`, `config_all_off` (with `WEBCPP_NO_EXCEPTIONS`) and `config_developer_defined`; the test checks each case
 - [ ] 0.5 Add `doc/changelog.adoc` with the "New Libraries" line; check `meta/libraries.json`'s maintainer against the superproject's `CODING-GUIDELINES.md`, chapter 2
-- [ ] 0.6 Update the plan's shell functions to the superproject of today: `SUPERPROJECT_BASE=main`, no srell submodule in `superproject_worktree`, the implementer's own commit identity (`CODING-GUIDELINES.md`, chapter 2)
+- [x] 0.6 Update the plan's shell functions to the superproject of today: `SUPERPROJECT_BASE=main`, no srell submodule in `superproject_worktree`, the implementer's own commit identity (`CODING-GUIDELINES.md`, chapter 2)
 - [ ] 0.7 Re-read the superproject's `CODING-GUIDELINES.md` and `AGENTS.md` against the snapshot (lint rules, `webcpp.jam` rules, headers-alone, Doc Comments) and fix what differs; run the lint
 - [x] 0.8 Verify: every snapshot test green on the five lanes from scratch once task 1.4b is done (STATUS.md, "What to verify first")
 - [x] 0.9 The plan's Task 0: the canonical repository, the E1 worktree, the licences re-checked (plan: Task 0), done 2026-10-09
@@ -40,7 +40,7 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 
 ## 2. E2: the compiler and the VM completed; references; annotations
 
-- [ ] 2.1 The URL policy over Boost.URL (plan: Task E2.1)
+- [x] 2.1 The URL policy over Boost.URL (plan: Task E2.1), which joins a base and a reference itself: Boost.URL 1.92's `resolve` is not strict and may fail an assertion (`design.md`, D6)
 - [ ] 2.2 The bundled meta-schemas, generated and checked (plan: Task E2.2)
 - [ ] 2.3 Resources, anchors, the registry, the resolver, and `$ref` (plan: Task E2.3)
 - [ ] 2.4 `$dynamicRef`, the dynamic scope, and cycles refused (plan: Task E2.4)

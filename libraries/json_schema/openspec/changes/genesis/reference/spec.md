@@ -414,8 +414,8 @@ concept url_policy = requires(std::string_view base, std::string_view ref,
 };
 
 template <std::size_t Capacity = 4096>
-struct boost_url { static constexpr std::size_t capacity = Capacity; /* boost::urls::
-    parse_uri_reference, resolve into a static_url<Capacity>, normalize */ };
+struct boost_url { static constexpr std::size_t capacity = Capacity; /* parsed by Boost.URL,
+    joined as 5.2.2 to 5.2.4 say, normalized in a static_url<Capacity> */ };
 ```
 
 Resolution writes into a fixed buffer on the stack, then into the schema's

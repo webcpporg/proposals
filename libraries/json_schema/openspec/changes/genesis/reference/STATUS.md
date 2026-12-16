@@ -1,8 +1,9 @@
 # webcpp::json_schema: where the implementation stopped, and how to resume
 
 Written 2026-10-12, when this proposal revived the library; rewritten 2026-12-09, updated
-2026-12-14. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
-`source/` is the library's tree at `8fbc1bc`, 2026-12-14, one commit after the tag `contract-1`. The
+2026-12-15. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
+`source/` is the library's tree at `8a72436`, 2026-12-15, on the branch `e2`, two commits after the tag
+`contract-1`. The
 earlier snapshot (branch `e1` at `80c3b69`) and `source-wip/` (task E1.10 in progress) are in this repository's
 history.
 
@@ -13,18 +14,19 @@ The library is a local repository, `libs/json_schema` of a superproject worktree
 group 0 (`config.hpp`, `build.jam`, the changelog), E1 (`751bea5`), which the signed tag
 `contract-1` names, and the rule that a limit reached rejects the instance (`8fbc1bc`), which changes
 no frozen file. A second local repository, the canonical one, has the same commits and the tag on
-its `main`, and the worktrees of E2, E3 and E4 clone it on `e2`, `e3` and `e4`. Nothing
+its `main`, and the worktrees of E2, E3 and E4 clone it on `e2`, `e3` and `e4`. E2's work is on `e2` alone: the URL policy (`8a72436`). Nothing
 was pushed or published.
 
 | Task | State |
 | --- | --- |
 | E1.1 to E1.3, E1.5 to E1.9 | done (2026-10) |
-| Group 0 | done but 0.5's maintainer check, 0.6 (the plan's shell functions) and 0.7 (the stale text below) |
+| Group 0 | done but 0.5's maintainer check and 0.7 (the stale text below) |
 | E1.4a to E1.4c | done: the policy, the Boost backend, the conformance and threads tests |
 | E1.10 to E1.15 | done: compiler, machine, `validate`, output, suite runner, measured limits |
 | E1.16 | done but the strict MrDocs build, left to CI (MrDocs 2026.9.29 runs on Linux x86-64 only) |
 | E1.17 | done: the freeze review (below), the tag `contract-1`, the canonical repository, the E2 to E4 worktrees |
-| E2, E3, E4, E5, P | not started |
+| E2.1 | done: the URL policy (`../design.md`, D6); no keyword uses it before E2.3 |
+| E2.2 to E2.11, E3, E4, E5, P | not started |
 
 ## What was measured
 
@@ -37,6 +39,11 @@ On 2026-12-14, from scratch, each run with the 5 examples:
 | wasip3 | 108 |
 | Emscripten (emsdk 7.0.3; CI pins 6.0.11) | 107 |
 | gcc-15 (a container with 2 GiB, `-j1`) | all; `allocation` and `hostile`, on which the compiler ran out of memory, only with `debug-symbols=off` |
+
+E2.1, on 2026-12-15, from scratch: native 114, wasip2 112, wasip3 112, Emscripten 111, the `oracle`
+lane, and on GCC 15 the tests `url`, `allocation`, `uri` and `options`. `url_test` agrees with a
+resolver written from RFC 3986's pseudocode on over 500,000 pairs, and 6 million random pairs ran
+under ASan and UBSan without exceptions, every result a URI that resolves to itself.
 
 The 2020-12 suite runner: 1137 passed, 1200 known failures, 0 unexpected, 0 stale. The oracle,
 `regex-oracle`, `threads-tsan` and `threads-asan` lanes passed. The lint was clean but for its
@@ -95,8 +102,8 @@ compiler, Python 3.9 or newer, wasi-sdk 34, wasmtime 47, Emscripten 6.0.11 from 
 `.local/user-config.jam` registering the toolsets.
 
 1. A superproject worktree from `main`, with what "What is not in `source/`" lists, the submodules
-   `third_party/libs/JSON-Schema-Test-Suite`, `libs/config`, `libs/idna` and `libs/lexical`,
-   and `.local` linked.
+   `third_party/libs/JSON-Schema-Test-Suite`, `libs/config`, `libs/document`, `libs/idna` and
+   `libs/lexical`, and `.local` linked. The plan's `superproject_worktree` does this step.
 2. The library's repository, one import commit under the implementer's own identity
    (`CODING-GUIDELINES.md`, chapter 2): copy `source/.` to `libs/json_schema`, `git init -b
    main` there, add every file by path and commit.
@@ -127,7 +134,7 @@ Only a build from scratch (`-a`) counts as evidence. A test reading the suite ge
 
 ## What to verify first
 
-1. `libs/json_schema` holds every file of `source/`, 164 of them, and the two fuzz files
+1. `libs/json_schema` holds every file of `source/`, 168 of them, and the two fuzz files
    generated as "What is not in `source/`" says.
 2. `b2 -a libs/json_schema/test libs/json_schema/example` ends with no failure, then the other
    lanes and the lint.
@@ -156,8 +163,7 @@ Only a build from scratch (`-a`) counts as evidence. A test reading the suite ge
 - **Stale text in the library:** `source/AGENTS.md` and `source/README.md` still describe SRELL;
   `AGENTS.md` also says nothing allocates outside the two allocators, which Boost.Regex's stated
   exception changed.
-- **The plan is dated** where it names SRELL or webcpp::regex (E3.4, E5.8, E5.10, E5.20), in its
-  shell functions (`SUPERPROJECT_BASE=infra/shared`, now `main`; the srell submodule), and in
+- **The plan is dated** where it names SRELL or webcpp::regex (E3.4, E5.8, E5.10, E5.20) and in
   E1.4, whose code is superseded by `source/`.
 - **lexical, not json_schema:** its `is_regex` checks duplicate group names in quadratic time
   (`(?<a>x)|` 8192 times takes 1.9 s natively).

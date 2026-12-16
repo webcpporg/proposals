@@ -199,11 +199,23 @@ A backend whose strategy is `shared` SHALL pass a threads test, eight threads se
 - **THEN** both pass with no report from either sanitizer
 
 ### Requirement: The URL policy
-A URL policy SHALL resolve a reference against a base (RFC 3986 5.2), normalize it (6.2.2) with the fragment kept apart, and answer `is_absolute`, writing into a `static_string<Capacity>`. The default, `boost_url<4096>`, uses Boost.URL and allocates nothing on the heap; a URI longer than the capacity MUST be `errc::invalid_uri`.
+A URL policy SHALL resolve a reference against a base as a strict parser does (RFC 3986 5.2), normalize it (6.2.2) with the fragment kept apart, and answer `is_absolute`, whether a reference has a scheme, writing into a `static_string<Capacity>`. The default, `boost_url<4096>`, reads and normalizes with Boost.URL and allocates nothing on the heap; it MUST NOT call `boost::urls::resolve`, it MUST refuse what RFC 3986 refuses and Boost.URL reads, and no text of a schema may make it raise or end the program. A policy answers `boost::system::errc::value_too_large` for a URI longer than the capacity, its dot segments counted; the schema that holds one MUST fail with `errc::invalid_uri`.
 
 #### Scenario: A relative $id resolves against its base
 - **WHEN** a resource with base `http://example.com/root.json` holds `"$id": "nested/a.json"`
 - **THEN** the nested resource's URI is `http://example.com/nested/a.json`
+
+#### Scenario: A reference with the base's scheme
+- **WHEN** `urn:x` is resolved against `urn:a/b/c`
+- **THEN** the result is `urn:x`, not `urn:a/b/x`
+
+#### Scenario: Dot segments above the root
+- **WHEN** `%2e%2E/%2e%2e/g` is resolved against `http://a/b/`
+- **THEN** the result is `http://a/g`
+
+#### Scenario: A base Boost.URL's resolve stops at
+- **WHEN** `//h` is resolved against `x:%7e`
+- **THEN** the result is `x://h`, and no assertion fails
 
 ### Requirement: Dialect tags and values
 `dialect` SHALL have the fixed values `draft4` 1, `draft6` 2, `draft7` 3, `draft2019_09` 4, `draft2020_12` 5, `openapi3_0` 6, appended only (v1 when published), with one empty tag type per value whose `id` names it, and `uri_of(dialect)` giving the `$schema` URI, empty for OpenAPI 3.0.
