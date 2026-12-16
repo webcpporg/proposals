@@ -1446,8 +1446,9 @@ themselves.
 
 ### 8.4 Meta-schema validation at compile
 
-With `validate_schema` (the default), `compile` validates each resource
-against its meta-schema, compiled once per compile call; a registry given in
+With `validate_schema` (the default), `compile` validates each document, the
+schema and those the registry or the resolver give it, against its root's
+meta-schema before it walks it, the meta-schema compiled once per compile call; a registry given in
 the options keeps the compiled meta-schemas for later compiles (it is the
 user's object, so this is no global state; a registry is not written by two
 threads at once). A violation is `errc::meta_schema_violation` whose `where`

@@ -383,7 +383,7 @@ Each `error_kind` SHALL have an English template with named parameters in one ta
 - **THEN** the compile succeeds and the reference validates against that schema
 
 ### Requirement: The registry
-`basic_registry` SHALL register documents under their retrieval URIs (`add` of a value or a parsed JSON, copied into the registry's allocator), answer `contains`, move taking the source's allocator and never be copied. A retrieval URI SHALL be normalized, so that two spellings are one; one that is not absolute or has a non-empty fragment MUST be `errc::invalid_uri`, and one added twice `errc::duplicate_resource`, the registry unchanged. It MAY cache compiled meta-schemas for later compiles; it is the user's object and MUST NOT be written by two threads at once.
+`basic_registry` SHALL register documents under their retrieval URIs (`add` of a value or a parsed JSON, copied into the registry's allocator), answer `contains`, move taking the source's allocator and never be copied. A retrieval URI SHALL be normalized, so that two spellings are one; one that is not absolute or has a non-empty fragment MUST be `errc::invalid_uri`, and one added twice `errc::duplicate_resource`, the registry unchanged. A compile that checks its schema SHALL keep the meta-schema it compiled in the registry, in the registry's allocator, for later compiles; it is the user's object and MUST NOT be written by two threads at once.
 
 #### Scenario: The suite's remotes
 - **WHEN** the suite's `remotes/` are added to a registry under `http://localhost:1234/`
@@ -473,11 +473,23 @@ The official meta-schemas of 2020-12 and its vocabularies, 2019-09 and its vocab
 - **THEN** the answer is the text of draft 7's meta-schema, as json-schema.org serves it
 
 ### Requirement: Meta-schema validation at compile
-With `validate_schema` (the default), `compile` SHALL validate each resource against its meta-schema before the walk; a violation MUST be `errc::meta_schema_violation` with `where` the first error's instance location in the schema and `what` its keyword. With it off, the loader refuses shapes the meta-schema would refuse with `errc::invalid_keyword_value`.
+With `validate_schema` (the default), `compile` SHALL validate the schema, and each document it reaches through the registry or the resolver, against the bundled meta-schema of its root's dialect before walking it; a violation MUST be `errc::meta_schema_violation` with `where` the first error's instance location in the schema, after the document's URI and a `#` when it is not the schema's own, and `what` its keyword. The meta-schema SHALL be compiled once for a compile, or once for a registry, with the default options whatever the compile's are, and a bundled document is never checked. The check MUST descend as deep as a schema within `max_schema_depth` may, a deeper one being `errc::schema_too_deep`, and MUST leave to the walk a fault of a number whose double is not its value. `load`, and `compile` of an IR document, never check. With it off, the loader refuses shapes the meta-schema would refuse with `errc::invalid_keyword_value`.
 
 #### Scenario: A negative maxLength
 - **WHEN** `{"maxLength": -1}` is compiled with the default options
 - **THEN** the compile fails with `meta_schema_violation`, `where` `/maxLength`
+
+#### Scenario: A document of the registry
+- **WHEN** a schema refers to `http://a/bad`, which the registry holds as `{"items": {"minItems": -1}}`
+- **THEN** the compile fails with `meta_schema_violation`, `where` `http://a/bad#/items/minItems`
+
+#### Scenario: A registry given twice
+- **WHEN** two schemas are compiled with one registry
+- **THEN** the second compile allocates nothing in the registry
+
+#### Scenario: A number no double holds
+- **WHEN** `{"multipleOf": 1e-330}`, read by `parse`, is compiled with the default options
+- **THEN** it compiles, though its double is 0
 
 ### Requirement: Vocabularies of a meta-schema
 `$vocabulary` SHALL be read only from a meta-schema (2019-09, 2020-12). A required vocabulary the validator does not know, official or user, MUST be `errc::unknown_vocabulary` naming its URI; an optional unknown one is ignored; a known vocabulary left out turns its keywords `unknown` in every resource using that meta-schema; `format-assertion` turns format assertion on. Vocabularies are not inherited through `$ref`.
@@ -815,11 +827,11 @@ Every suite schema of every runner SHALL load, emit into its own dialect, reload
 The schema's allocator, given to `load` and `compile`, SHALL hold the IR, the plan, constants, the emitter's output and the walk's scratch for patterns, and the shared control block; the validation's, given to `validate` and `is_valid`, the frames, marks, dynamic scope, events, strings, messages and a search's state. Nothing MUST allocate outside them except what the next requirement states.
 
 #### Scenario: Counting resources upstream
-- **WHEN** a schema without patterns is parsed, compiled and validated with counting resources and a replaced global `operator new`
+- **WHEN** a schema without patterns is parsed, compiled and validated with counting resources, a registry that holds its compiled meta-schema and a replaced global `operator new`
 - **THEN** the global count is zero
 
 ### Requirement: Stated allocation exceptions
-The allocations outside the two allocators SHALL be stated on the page: the user's resolver, hook, format and vocabulary functions; Boost.Locale in the optional header; and Boost.Regex's compiled program (up to 18 global allocations for a pattern of the meta-schemas, measured on the suite; longer patterns may allocate more within the configured length and nesting limits) and backtracking stack (at most `BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB per search, which ends at the step budget or at that cap, whichever comes first). The allocation test MUST measure them and the page MUST state both ceilings, never hide them.
+The allocations outside the two allocators SHALL be stated on the page: the user's resolver, hook, format and vocabulary functions; Boost.Locale in the optional header; and Boost.Regex's compiled program (up to 18 global allocations for a pattern of the meta-schemas, measured on the suite; longer patterns may allocate more within the configured length and nesting limits), which the two patterns of the 2020-12 meta-schema cost each compile that checks its schema without a registry that holds it, and backtracking stack (at most `BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB per search, which ends at the step budget or at that cap, whichever comes first). The allocation test MUST measure them and the page MUST state both ceilings, never hide them.
 
 #### Scenario: A pattern's compile
 - **WHEN** the allocation test compiles `{"pattern": "^[a-z]+$"}`

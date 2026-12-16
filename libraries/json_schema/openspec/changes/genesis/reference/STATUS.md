@@ -15,8 +15,8 @@ group 0 (`config.hpp`, `build.jam`, the changelog), E1 (`751bea5`), which the si
 `contract-1` names, and the rule that a limit reached rejects the instance (`8fbc1bc`), which changes
 no frozen file. A second local repository, the canonical one, has the same commits and the tag on
 its `main`, and the worktrees of E2, E3 and E4 clone it on `e2`, `e3` and `e4`. E2's work is on `e2` alone: the URL policy (`8a72436`), the
-bundled meta-schemas (`e311eab`), the references (`db32bba`), the dynamic ones (`31f4d35`) and the bound
-of a chain (`7685544`). Nothing
+bundled meta-schemas (`e311eab`), the references (`db32bba`), the dynamic ones (`31f4d35`), the bound
+of a chain (`7685544`) and the check against the meta-schemas (`d03aef8`). Nothing
 was pushed or published.
 
 | Task | State |
@@ -31,7 +31,8 @@ was pushed or published.
 | E2.2 | done: the 19 meta-schemas as text in generated headers; nothing reads them before E2.3 |
 | E2.3 | done: `$id`, anchors, the registry, the resolver and `$ref` (the plan's note says where the code differs) |
 | E2.4 | done: `$dynamicRef`, the dynamic scope kept by the machine's frames, and in-place cycles refused (the plan's note says where the code differs) |
-| E2.5 to E2.11, E3, E4, E5, P | not started |
+| E2.5 | done: each document checked against its meta-schema before it is read, the registry keeping the compiled one (the plan's note says where the code differs) |
+| E2.6 to E2.11, E3, E4, E5, P | not started |
 
 ## What was measured
 
@@ -68,6 +69,16 @@ failed at first and was built again alone: its count of patterns left out the me
 runner: 1362 passed, 975 known failures, 0 unexpected, 0 stale; none is left for a reference. 150,000
 random schemas of three resources with `$ref` and `$dynamicRef` ran under ASan and UBSan: the
 17,599 that compiled all ended, `is_valid` and `validate` giving one verdict.
+
+E2.5 and the bound of a chain, on 2026-12-16, from scratch: native 143, wasip2 141, wasip3 141,
+Emscripten 140, the `oracle` lane, and on GCC 15 the tests `meta_validation`, `compile_errors`,
+`hostile`, `references`, `lifetime`, `allocation` and `suite-draft2020-12`. `loader_draft2020_12`
+was not verified there: the compiler ran out of the container's 2 GiB, which it did not at E2.4. It
+passes on the other lanes. The suite runner is as E2.4 left it. At -O2 a small schema compiles in
+8.6 µs unchecked, in 200 µs checked and in 8 µs with a registry that holds the meta-schema. The
+first runs on wasip2, wasip3 and Emscripten ran out of their 64 KiB of stack, the meta-schema being
+compiled inside the schema's own compile; natively at -O0 that took 73,848 bytes of stack, and takes
+55,800 now.
 
 At E1's end the 2020-12 suite runner had 1137 passed, 1200 known failures. The oracle,
 `regex-oracle`, `threads-tsan` and `threads-asan` lanes passed. The lint was clean but for its

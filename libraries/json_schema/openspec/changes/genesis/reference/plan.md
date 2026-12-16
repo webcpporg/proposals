@@ -8085,6 +8085,25 @@ $G commit -m "json_schema: \$dynamicRef in its dynamic scope, and in-place refer
 
 ### Task E2.5: Meta-schema validation at compile, and the registry's cache
 
+> **Done 2026-12-16.** `source/` supersedes the code below, which it differs from in these points:
+> - the walker defers no shape fault: the check comes before the walk reads a document, so the only
+>   fault that comes first is a `$schema` that names no dialect of the validator;
+> - the check keeps its first error alone, through a sink of its own
+>   (`detail/vm/first_error_sink.hpp`), since a fault at the bottom of a deep schema is an error at
+>   each level above it, each with its whole path;
+> - it descends `2 * max_schema_depth + 3` levels, not `default_max_depth`, so that it refuses no
+>   schema the walk reads, and what is deeper is `schema_too_deep`;
+> - a fault of a number whose double is another (`1e-330` is 0) is left to the walk;
+> - a bundled document is not checked, and the registry's documents never stand for an official
+>   meta-schema;
+> - an embedded resource of another dialect is checked by its document's meta-schema alone. One
+>   dialect has its machinery, so nothing tests another: E5 must check it by its own;
+> - the meta-schema is compiled inside the schema's compile, so the walker keeps its one URI buffer
+>   in the allocator and the check has one machine on the stack at a time: the 64 KiB of stack of the
+>   WASM targets did not hold the code below;
+> - at 2,048 levels the check brings a compile's peak from 671,500 to 1,587,727 bytes on wasip2,
+>   and `default_max_schema_depth` is measured without it.
+
 After E2.4 (and E2.2 merged).
 
 **Files:**
