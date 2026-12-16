@@ -5,7 +5,7 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 /**
- The machinery of draft 2020-12: the table of the keywords it reads.
+ The machinery of draft 2020-12: the tables of the keywords it reads and of its vocabularies.
 */
 #ifndef WEBCPP_JSON_SCHEMA_DETAIL_DIALECTS_DRAFT2020_12_HPP
 #define WEBCPP_JSON_SCHEMA_DETAIL_DIALECTS_DRAFT2020_12_HPP
@@ -89,10 +89,32 @@ struct dialect_machinery<draft2020_12> {
             keyword_rule{.name = "readOnly", .kind = k::read_only, .read = r::annotation, .vocabulary = v::meta_data},
             keyword_rule{.name = "writeOnly", .kind = k::write_only, .read = r::annotation, .vocabulary = v::meta_data},
             keyword_rule{.name = "examples", .kind = k::examples, .read = r::annotation, .vocabulary = v::meta_data},
-            keyword_rule{.name = "format", .kind = k::format, .read = r::format, .vocabulary = v::format_annotation},
+            keyword_rule{.name = "format", .kind = k::format, .read = r::format, .vocabulary = v::format_annotation | v::format_assertion},
             keyword_rule{.name = "contentEncoding", .kind = k::content_encoding, .read = r::text, .vocabulary = v::content},
             keyword_rule{.name = "contentMediaType", .kind = k::content_media_type, .read = r::text, .vocabulary = v::content},
             keyword_rule{.name = "contentSchema", .kind = k::content_schema, .read = r::schema, .vocabulary = v::content},
+        };
+        // clang-format on
+        return table;
+    }
+
+    /**
+     The vocabularies of 2020-12, by the URIs a meta-schema's `$vocabulary` lists.
+
+     @return The table, which lives as long as the program.
+    */
+    static std::span<const vocabulary_rule> vocabularies() noexcept {
+        namespace v = ir::vocabulary_bit;
+        // clang-format off
+        static constexpr std::array<vocabulary_rule, 8> table{
+            vocabulary_rule{.uri = "https://json-schema.org/draft/2020-12/vocab/core", .bits = v::core},
+            vocabulary_rule{.uri = "https://json-schema.org/draft/2020-12/vocab/applicator", .bits = v::applicator},
+            vocabulary_rule{.uri = "https://json-schema.org/draft/2020-12/vocab/unevaluated", .bits = v::unevaluated},
+            vocabulary_rule{.uri = "https://json-schema.org/draft/2020-12/vocab/validation", .bits = v::validation},
+            vocabulary_rule{.uri = "https://json-schema.org/draft/2020-12/vocab/meta-data", .bits = v::meta_data},
+            vocabulary_rule{.uri = "https://json-schema.org/draft/2020-12/vocab/format-annotation", .bits = v::format_annotation},
+            vocabulary_rule{.uri = "https://json-schema.org/draft/2020-12/vocab/format-assertion", .bits = v::format_assertion},
+            vocabulary_rule{.uri = "https://json-schema.org/draft/2020-12/vocab/content", .bits = v::content},
         };
         // clang-format on
         return table;

@@ -17,6 +17,7 @@
 #include <webcpp/json_schema/detail/json/exact_handler.hpp>
 #include <webcpp/json_schema/detail/json/pointer.hpp>
 #include <webcpp/json_schema/detail/json/value_arena.hpp>
+#include <webcpp/json_schema/detail/loader/dialects.hpp>
 #include <webcpp/json_schema/detail/loader/resources.hpp>
 #include <webcpp/json_schema/detail/loader/walk.hpp>
 #include <webcpp/json_schema/detail/memory/resource.hpp>
@@ -72,12 +73,17 @@ result<compiled_handle<Traits>> compile_document(ir::basic_document<Traits>&& do
 }
 
 /**
- Checks documents against the meta-schemas of their dialects, each compiled once: for one compile,
- or, with a registry, for every compile given that registry.
+ Checks documents against their meta-schemas, each compiled once: for one compile, or, for a
+ dialect's own and with a registry, for every compile given that registry.
 
- A meta-schema is the bundled one, read with the options' defaults, whatever those of the compile
- are, and never from the registry's documents or the resolver: what checks a schema is not for the
- schema's options to change.
+ A dialect's own meta-schema is the bundled one, read with the options' defaults, whatever those of
+ the compile are, and never from the registry's documents or the resolver: what checks a schema is
+ not for the schema's options to change. A custom one is the program's, read with the compile's
+ options; and since what it refers to may come from the resolver, no registry keeps it.
+
+ A meta-schema is compiled without being checked against its own. So one compile runs inside
+ another, never more, however many meta-schemas a resolver answers; and the load still refuses a
+ keyword's value of the wrong shape.
 
  Tip: a validation as @ref basic_schema::validate runs it, so that the first error is the one it
  would give, but it keeps that error alone (@ref first_error_sink).
@@ -91,35 +97,37 @@ public:
     using allocator_type = Traits::allocator_type;
 
     /**
-     A checker for one compile, by a validator of `dialects`, with `options`; both must outlive it.
+     A checker for one compile, whose dialects `dialects` finds, with `options`; both must outlive
+     it.
      Everything it makes is in `allocator`, but what it keeps in the options' registry.
     */
-    meta_checker(std::span<const dialect_keywords> dialects,
-                 const basic_compile_options<Traits>& options, allocator_type allocator)
+    meta_checker(dialect_finder<Traits>& dialects, const basic_compile_options<Traits>& options,
+                 allocator_type allocator)
         : dialects_(dialects),
           options_(options),
           allocator_(allocator),
-          compiled_(dialects.size(), nullptr, rebind<compiled_handle<Traits>>(allocator)) {}
+          compiled_(rebind<compiled_entry>(allocator)) {}
 
     /**
-     Checks `document`, of the dialect `d`, against its meta-schema.
+     Checks `document`, read as `read` says, against its meta-schema.
 
      A fault of a number whose double is another is left to the load, which reads the exact one:
      `1e-330`, a valid `multipleOf`, is 0 as a double.
 
      @param document The document.
      @param exact The exact numbers of its text, or null.
-     @param d Its dialect, one of the validator's.
+     @param read How it is read, one of the finder's.
      @param uri The URI it was retrieved by, or empty for the schema being compiled.
-     @return Nothing when it is valid, or when json_schema bundles no meta-schema of `d`; else
+     @return Nothing when it is valid, or when json_schema bundles no meta-schema of its dialect;
+     else
      @ref errc::meta_schema_violation, `where` the first error's instance location, after `uri` and
      a `#` when there is one, and `what` its keyword; @ref errc::schema_too_deep in its place when
      `document` nests deeper than any schema a load with these options reads; or the refusal of the
-     meta-schema itself, which only the traits' regex backend can give.
+     meta-schema itself, which of a bundled one only the traits' regex backend can give.
     */
     result<void> check(const boost::json::value& document, const exact_table<Traits>* exact,
-                       dialect d, std::string_view uri) {
-        const auto meta = meta_schema(d);
+                       const resource_dialect& read, std::string_view uri) {
+        const auto meta = meta_schema(read);
         if (!meta) {
             return meta.error();
         }
@@ -217,59 +225,96 @@ private:
         return run.limit_kept();
     }
 
-    /** The compiled meta-schema of `d`, null when none is bundled. */
-    result<compiled_handle<Traits>> meta_schema(dialect d) {
-        const auto entry = std::ranges::find(dialects_, d, &dialect_keywords::id);
-        compiled_handle<Traits>& kept =
-            compiled_[static_cast<std::size_t>(entry - dialects_.begin())];
-        if (kept != nullptr) {
-            return kept;
-        }
-        const struct meta_schema* bundled = find_meta_schema(uri_of(d));
-        if (bundled == nullptr) {
-            return kept;
-        }
-        basic_registry<Traits>* registry = options_.registry;
-        if (registry != nullptr) {
-            kept = registry_access::meta_schema(*registry, bundled->uri);
-            if (kept != nullptr) {
-                return kept;
-            }
+    /** The compiled meta-schema of `read`, null when none is bundled. */
+    result<compiled_handle<Traits>> meta_schema(const resource_dialect& read) {
+        const auto known = std::ranges::find(compiled_, &read, &compiled_entry::read);
+        if (known != compiled_.end()) {
+            return known->schema;
         }
         auto compiled =
-            compile_bundled(*bundled, registry == nullptr ? allocator_ : registry->get_allocator());
-        if (!compiled) {
-            return compiled.error();
+            read.custom.empty() ? own_meta_schema(read.dialect->id) : compile_custom(read.custom);
+        if (compiled) {
+            compiled_.push_back({.read = &read, .schema = *compiled});
         }
-        kept = std::move(*compiled);
-        if (registry != nullptr) {
-            registry_access::keep_meta_schema(*registry, bundled->uri, kept);
+        return compiled;
+    }
+
+    /** The compiled meta-schema of the dialect `d`, its own: the registry's, else compiled. */
+    result<compiled_handle<Traits>> own_meta_schema(dialect d) {
+        const struct meta_schema* bundled = find_meta_schema(uri_of(d));
+        if (bundled == nullptr) {
+            return compiled_handle<Traits>();
         }
-        return kept;
+        basic_registry<Traits>* registry = options_.registry;
+        if (registry == nullptr) {
+            return compile_bundled(*bundled, allocator_);
+        }
+        if (auto kept = registry_access::meta_schema(*registry, bundled->uri)) {
+            return kept;
+        }
+        auto compiled = compile_bundled(*bundled, registry->get_allocator());
+        if (compiled) {
+            registry_access::keep_meta_schema(*registry, bundled->uri, *compiled);
+        }
+        return compiled;
+    }
+
+    /** Compiles the custom meta-schema `uri`; what it is refused for is spelled from its URI. */
+    result<compiled_handle<Traits>> compile_custom(std::string_view uri) {
+        basic_compile_options<Traits> options = options_;
+        options.base_uri = uri;
+        const basic_parsed_json<Traits>& meta = dialects_.document(uri);
+        auto compiled = compile_value(meta.value, &meta.exact_numbers, options, allocator_);
+        if (compiled) {
+            return compiled;
+        }
+        diagnostic fault = compiled.error();
+        // A pointer is a place in the root's resource; in another, the URI comes first.
+        if (fault.where.empty() || fault.where.front() == '/') {
+            auto where = basic_string<Traits>(fault.where, rebind<char>(allocator_));
+            make_absolute(where, uri);
+            return make_diagnostic(fault.code, where, fault.what);
+        }
+        return fault;
     }
 
     /** Compiles `bundled` in `allocator`. */
     [[nodiscard]] result<compiled_handle<Traits>> compile_bundled(const struct meta_schema& bundled,
-                                                                  allocator_type allocator) const {
+                                                                  allocator_type allocator) {
         const auto parsed = parse<Traits>(bundled.text, allocator);
         if (!parsed) {
             return parsed.error();
         }
-        const basic_compile_options<Traits> options;
+        return compile_value(parsed->value, &parsed->exact_numbers, basic_compile_options<Traits>(),
+                             allocator);
+    }
+
+    /** Compiles `schema`, unchecked, with `options`, in `allocator`. */
+    result<compiled_handle<Traits>> compile_value(const boost::json::value& schema,
+                                                  const exact_table<Traits>* exact,
+                                                  const basic_compile_options<Traits>& options,
+                                                  allocator_type allocator) {
         walker<Traits> walk(dialects_, options, allocator);
-        auto document = walk.run(parsed->value, &parsed->exact_numbers);
+        auto document = walk.run(schema, exact);
         if (!document) {
             return document.error();
         }
         return compile_document(std::move(*document), options, allocator);
     }
 
-    std::span<const dialect_keywords> dialects_;
+    /** A meta-schema compiled, or found in the registry. */
+    struct compiled_entry {
+        /** What it is the meta-schema of. */
+        const resource_dialect* read = nullptr;
+        /** It, or null when none is bundled. */
+        compiled_handle<Traits> schema;
+    };
+
+    dialect_finder<Traits>& dialects_;
     const basic_compile_options<Traits>& options_;
     allocator_type allocator_;
-    /** The meta-schemas compiled or found, in the order of `dialects_`; null until one is needed.
-     */
-    std::vector<compiled_handle<Traits>, rebind<compiled_handle<Traits>>> compiled_;
+    /** The meta-schemas documents were checked against; few, so a scan finds one. */
+    std::vector<compiled_entry, rebind<compiled_entry>> compiled_;
 };
 
 }  // namespace webcpp::json_schema::detail

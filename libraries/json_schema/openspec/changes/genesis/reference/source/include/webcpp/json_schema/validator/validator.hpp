@@ -16,6 +16,7 @@
 
 #include <webcpp/json_schema/detail/dialects/draft2020_12.hpp>
 #include <webcpp/json_schema/detail/json/exact_handler.hpp>
+#include <webcpp/json_schema/detail/loader/dialects.hpp>
 #include <webcpp/json_schema/detail/loader/meta_check.hpp>
 #include <webcpp/json_schema/detail/loader/resources.hpp>
 #include <webcpp/json_schema/detail/loader/walk.hpp>
@@ -81,10 +82,12 @@ public:
      Loads a schema into a document of the IR.
 
      The root's dialect is its `$schema`, else the options' `default_dialect`, else the first of
-     @ref dialects. Every keyword's value is checked for the shape its dialect gives it; a load
-     never checks the schema against its meta-schema. A number is read from its double: the
-     shortest text that reads back as it, which up to 17 digits hold; one the number type cannot
-     hold exactly is @ref errc::invalid_number, as its text would be, never rounded.
+     @ref dialects. A `$schema` may name a custom meta-schema, which the options' registry or their
+     resolver has: its own `$schema` is the dialect, and its `$vocabulary` says which keywords are
+     read, the others being unknown ones. Every keyword's value is checked for the shape its dialect
+     gives it; a load never checks the schema against its meta-schema. A number is read from its
+     double: the shortest text that reads back as it, which up to 17 digits hold; one the number
+     type cannot hold exactly is @ref errc::invalid_number, as its text would be, never rounded.
 
      Every `$ref` and `$dynamicRef` is resolved: each resource it reaches, in the schema, the
      options' registry, the bundled meta-schemas or through the options' resolver, is in the
@@ -103,6 +106,7 @@ public:
      @return The document, or the diagnostic of the first fault, a node's keywords read before its
      subschemas and those in document order, and the references after them all: among others
      @ref errc::not_a_schema, @ref errc::invalid_keyword_value, @ref errc::unknown_dialect,
+     @ref errc::unknown_vocabulary, for one a custom meta-schema requires,
      @ref errc::invalid_number, @ref errc::schema_too_deep, @ref errc::invalid_uri,
      @ref errc::duplicate_resource, @ref errc::invalid_json_pointer, @ref errc::resolver_failed, and
      @ref errc::unresolvable_reference, for a reference nothing answers. A refused option's `where`
@@ -141,9 +145,9 @@ public:
      read, then the compiler.
 
      With `validate_schema`, the default, the schema and every document it reaches through the
-     registry or the resolver are validated against the meta-schema of their dialect, which the
-     compile compiles first: most of the time a small schema takes. A registry in the options keeps
-     it for the compiles that follow.
+     registry or the resolver are validated against their meta-schema, the dialect's or a custom
+     one, which the compile compiles first: most of the time a small schema takes. A registry in the
+     options keeps a dialect's for the compiles that follow.
 
      @param schema The schema.
      @param options The options.
@@ -273,18 +277,20 @@ private:
             detail::dialect_keywords{
                 .id = Dialects::id,
                 .keywords = detail::dialect_machinery<Dialects>::keywords(),
+                .vocabularies = detail::dialect_machinery<Dialects>::vocabularies(),
             }...,
         };
+        detail::dialect_finder<Traits> finder(tables, options, allocator);
         if (!checked) {
-            return detail::walker<Traits>(tables, options, allocator).run(schema, exact);
+            return detail::walker<Traits>(finder, options, allocator).run(schema, exact);
         }
-        detail::meta_checker<Traits> checker(tables, options, allocator);
+        detail::meta_checker<Traits> checker(finder, options, allocator);
         const auto check = [&](const boost::json::value& document,
-                               const detail::exact_table<Traits>* numbers, dialect d,
-                               std::string_view uri) {
-            return checker.check(document, numbers, d, uri);
+                               const detail::exact_table<Traits>* numbers,
+                               const detail::resource_dialect& read, std::string_view uri) {
+            return checker.check(document, numbers, read, uri);
         };
-        return detail::walker<Traits>(tables, options, allocator,
+        return detail::walker<Traits>(finder, options, allocator,
                                       detail::document_check<Traits>(check))
             .run(schema, exact);
     }

@@ -28,18 +28,34 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 namespace webcpp::json_schema::detail {
 
-/** A dialect of a validator's set, and the table of the keywords it reads. */
+/** A dialect of a validator's set, and the tables of what it reads. */
 struct dialect_keywords {
     /** The dialect. */
     dialect id = dialect::draft2020_12;
 
     /** Its keyword table. */
     std::span<const keyword_rule> keywords{};
+
+    /** Its vocabularies; empty for a dialect whose meta-schemas have no `$vocabulary`. */
+    std::span<const vocabulary_rule> vocabularies{};
+};
+
+/** How a resource is read, as its `$schema` says: its dialect, and the vocabularies in use. */
+struct resource_dialect {
+    /** The dialect, an entry of the validator's set. */
+    const dialect_keywords* dialect = nullptr;
+
+    /** The vocabularies its keywords are read from, an OR of `ir::vocabulary_bit` values. */
+    std::uint16_t vocabularies = 0;
+
+    /** The URI of its custom meta-schema, normalized; empty for the dialect's own. */
+    std::string_view custom{};
 };
 
 /**
@@ -51,8 +67,8 @@ struct loading_resource {
     /** Its URI, once it is open. */
     ir::string_id uri{};
 
-    /** Its dialect, an entry of the validator's set; null until it is open. */
-    const dialect_keywords* entry = nullptr;
+    /** How it is read; null until it is open. */
+    const resource_dialect* entry = nullptr;
 
     /** Its root node. */
     ir::node_id root = ir::no_node;
@@ -71,9 +87,6 @@ struct loading_resource {
 
     /** The node of `exact` its root's pointer names. */
     std::size_t exact_root = exact_table<Traits>::root;
-
-    /** The vocabularies its keywords are read from, an OR of `ir::vocabulary_bit` values. */
-    std::uint16_t vocabularies = 0;
 };
 
 /**
@@ -135,10 +148,10 @@ public:
         for (const resource_type& r : resources_) {
             document.add_resource({
                 .uri = r.uri,
-                .source_dialect = r.entry->id,
+                .source_dialect = r.entry->dialect->id,
                 .root = r.root,
                 .parent = r.parent,
-                .vocabularies = r.vocabularies,
+                .vocabularies = r.entry->vocabularies,
                 .recursive_anchor = false,
             });
         }

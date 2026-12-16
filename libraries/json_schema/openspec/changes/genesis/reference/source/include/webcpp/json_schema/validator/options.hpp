@@ -100,13 +100,14 @@ template <traits Traits>
 struct basic_compile_options {
     /**
      The user's documents, looked up by references after the document's own resources; a compile
-     also keeps in it the meta-schemas it compiles, for later compiles.
+     also keeps in it the official meta-schemas it compiles, for later compiles.
     */
     basic_registry<Traits>* registry = nullptr;
 
     /**
-     Asked once for each absolute URI that neither the document, the registry nor the bundled
-     meta-schemas know; without it such a URI is `errc::unresolvable_reference`.
+     Asked for each absolute URI that neither the document, the registry nor the bundled
+     meta-schemas know, once, and once more for one that a custom meta-schema refers to too; without
+     it such a URI is `errc::unresolvable_reference`, or `errc::unknown_dialect` in a `$schema`.
     */
     std::optional<resolver_ref> resolver{};
 
@@ -177,7 +178,8 @@ struct basic_compile_options {
      meta-schema first; a violation is `errc::meta_schema_violation`, naming where the schema breaks
      it.
 
-     A compile compiles the meta-schema for it, once for a `registry`. A load never does.
+     A compile compiles the meta-schema for it, an official one once for a `registry`. A load never
+     does.
     */
     bool validate_schema = true;
 

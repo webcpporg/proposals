@@ -14,6 +14,7 @@
 #include <webcpp/json_schema/config.hpp>
 
 #include <webcpp/json_schema/ir/keyword.hpp>
+#include <webcpp/json_schema/ir/node.hpp>
 
 #include <cstdint>
 #include <span>
@@ -80,8 +81,17 @@ struct keyword_rule {
     /** How its value is read. */
     reader read = reader::constant;
 
-    /** The vocabulary it belongs to, one of `ir::vocabulary_bit`. */
+    /** The vocabularies that have it, an OR of `ir::vocabulary_bit` values: `format` is in two. */
     std::uint16_t vocabulary = 0;
+};
+
+/** A vocabulary of a dialect, as a meta-schema's `$vocabulary` names it. */
+struct vocabulary_rule {
+    /** Its URI. */
+    std::string_view uri{};
+
+    /** What it reads, an OR of `ir::vocabulary_bit` values. */
+    std::uint16_t bits = 0;
 };
 
 /**
@@ -100,13 +110,17 @@ constexpr const keyword_rule* rule_named(std::span<const keyword_rule> table,
     return nullptr;
 }
 
-/** The vocabularies of a table's keywords, an OR of their `ir::vocabulary_bit` values. */
+/**
+ The vocabularies of a schema whose meta-schema is the dialect's own: those of the keywords of its
+ `table`, an OR of `ir::vocabulary_bit` values, without `format_assertion`, which only a custom
+ meta-schema asks for.
+*/
 constexpr std::uint16_t vocabularies_of(std::span<const keyword_rule> table) noexcept {
     std::uint16_t bits = 0;
     for (const keyword_rule& rule : table) {
         bits = static_cast<std::uint16_t>(bits | rule.vocabulary);
     }
-    return bits;
+    return static_cast<std::uint16_t>(bits & ~ir::vocabulary_bit::format_assertion);
 }
 
 }  // namespace webcpp::json_schema::detail

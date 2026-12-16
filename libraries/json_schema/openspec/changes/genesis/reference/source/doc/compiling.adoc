@@ -28,10 +28,10 @@ through the registry or the resolver. A schema the meta-schema refuses is
 `errc::meta_schema_violation`, `where` the first error's place in the schema
 and `what` the keyword of the meta-schema that refused it. The meta-schema is
 compiled once for each compile, which is most of the time a small schema
-takes; a `registry` in the options keeps it, so a program that compiles many
-schemas gives them all one, from one thread at a time. `validate_schema`
-turns the check off: the shape of each keyword's value is still checked, as a
-load alone checks it.
+takes; a `registry` in the options keeps the official one, so a program that
+compiles many schemas gives them all one, from one thread at a time.
+`validate_schema` turns the check off: the shape of each keyword's value is
+still checked, as a load alone checks it.
 
 `compile_or_throw`, in a build with exceptions, compiles and raises the
 diagnostic as a `boost::system::system_error`.
@@ -75,7 +75,8 @@ reference's URI, without its fragment, is looked up in this order:
   retrieve them by, `registry.add(uri, document)`;
 . among the official meta-schemas of every draft, which json_schema bundles;
 . through the `resolver`, the program's own function, called once for each
-  URI. json_schema never reads the network or the disk itself.
+  URI, and once more for one that a custom meta-schema refers to too.
+  json_schema never reads the network or the disk itself.
 
 What is found is copied into the compiled schema, so neither the registry nor
 what the resolver built need outlive the compile. A document found so is read
@@ -109,6 +110,31 @@ dialects it reads: `js::validator_for<js::draft2020_12>`, which
 `js::validator` names. A schema's `$schema` chooses its dialect among them;
 one the set does not hold is `errc::unknown_dialect`. Without `$schema`, the
 options' `default_dialect` applies, else the first dialect of the set.
+
+A `$schema` may also name a custom meta-schema, by the URI the `registry`
+holds it under or the `resolver` answers; one that nothing knows is
+`errc::unknown_dialect`. Its own `$schema` gives the dialect, and its
+`$vocabulary` the keywords that are read:
+
+* a vocabulary of the dialect that the list leaves out is off, and its
+  keywords are unknown ones; the core vocabulary is always on;
+* one of the dialect that the list has is on, whether its value is `true` or
+  `false`;
+* any other is `errc::unknown_vocabulary` when its value is `true`, and
+  ignored when it is `false`;
+* without a `$vocabulary`, every vocabulary of the dialect is on.
+
+This holds for the schema, and for the schemas in it and the documents it
+refers to that have no `$schema` of their own. A compile checks the schema
+against the custom meta-schema, in place of the dialect's. It compiles the
+custom one each time, a `registry` keeping only the official ones, and does
+not check it against its own meta-schema: a fault in it is found as a load
+finds it, `where` starting with its URI. A schema embedded in another, with
+an `$id` and a `$schema` of its own, is read as its `$schema` says but
+checked with the document around it, against that one's meta-schema.
+
+The `format-assertion` vocabulary marks each `format` of the schema as one
+that asserts; no format has a check yet, so that all of them annotate.
 
 [#json_schema-ir]
 === The IR

@@ -33,6 +33,7 @@
 
 #include <boost/container/map.hpp>
 #include <boost/json/value.hpp>
+#include <boost/system/error_code.hpp>
 
 #include <algorithm>
 #include <array>
@@ -263,8 +264,8 @@ public:
      Tip: the member's pointer is spelled in scratch and never added: a refusal adds no pointer to
      the document.
     */
-    diagnostic refusal_at_member(errc code, ir::pointer_id parent, std::string_view name,
-                                 std::string_view what) {
+    diagnostic refusal_at_member(boost::system::error_code code, ir::pointer_id parent,
+                                 std::string_view name, std::string_view what) {
         path_.clear();
         doc.write_pointer(parent, path_);
         append_token(path_, name);
@@ -349,7 +350,7 @@ private:
     }
 
     /** The diagnostic of `code` at `path_`, a pointer in the current resource. */
-    diagnostic refusal_at_path(errc code, std::string_view what) {
+    diagnostic refusal_at_path(boost::system::error_code code, std::string_view what) {
         if (current_ != ir::resource_id{0}) {
             make_absolute(path_, doc.string(resources[current_].uri));
         }
@@ -721,7 +722,7 @@ private:
         return ir::payload(ir::text{.value = *value});
     }
 
-    /** `format`: a string, the format's name, which annotates. */
+    /** `format`: a string, the format's name, which asserts where the vocabularies say so. */
     result<ir::payload> read_format(const keyword_rule& rule, const boost::json::value& v,
                                     ir::pointer_id at) {
         const auto* text = v.if_string();
@@ -732,7 +733,11 @@ private:
         if (!name) {
             return name.error();
         }
-        return ir::payload(ir::format_payload{.name = *name, .assertion = false});
+        const std::uint16_t vocabularies = resources[current_].entry->vocabularies;
+        return ir::payload(ir::format_payload{
+            .name = *name,
+            .assertion = (vocabularies & ir::vocabulary_bit::format_assertion) != 0,
+        });
     }
 
     /**

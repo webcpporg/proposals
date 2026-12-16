@@ -44,9 +44,9 @@ struct compiled_schema;
  The user's documents, by their retrieval URIs, which a compile's references reach after the
  document's own resources and before the bundled meta-schemas.
 
- A compile given a registry also keeps in it the meta-schemas it compiles, for later compiles, of
- any validator of the same traits. It is the user's object, so this is no global state; two threads
- never write one registry at once, which a compile that checks its schema may do.
+ A compile given a registry also keeps in it the official meta-schemas it compiles, for later
+ compiles, of any validator of the same traits. It is the user's object, so this is no global state;
+ two threads never write one registry at once, which a compile that checks its schema may do.
 
  A document is looked up by its retrieval URI alone: its own `$id`, and the `$id`s inside it, are
  read when a reference reaches it.

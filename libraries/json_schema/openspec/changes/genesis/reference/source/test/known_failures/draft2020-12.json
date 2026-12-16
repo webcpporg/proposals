@@ -5818,35 +5818,5 @@
         "case": "Evaluated properties collection needs to consider instance location with additionalProperties",
         "test": "with an unevaluated property that exists at another location",
         "reason": "E2: unevaluated"
-    },
-    {
-        "file": "vocabulary.json",
-        "case": "schema that uses custom metaschema with with no validation vocabulary",
-        "test": "applicator vocabulary still works",
-        "reason": "E2: vocabularies"
-    },
-    {
-        "file": "vocabulary.json",
-        "case": "schema that uses custom metaschema with with no validation vocabulary",
-        "test": "no validation: valid number",
-        "reason": "E2: vocabularies"
-    },
-    {
-        "file": "vocabulary.json",
-        "case": "schema that uses custom metaschema with with no validation vocabulary",
-        "test": "no validation: invalid number, but it still validates",
-        "reason": "E2: vocabularies"
-    },
-    {
-        "file": "vocabulary.json",
-        "case": "ignore unrecognized optional vocabulary",
-        "test": "string value",
-        "reason": "E2: vocabularies"
-    },
-    {
-        "file": "vocabulary.json",
-        "case": "ignore unrecognized optional vocabulary",
-        "test": "number value",
-        "reason": "E2: vocabularies"
     }
 ]

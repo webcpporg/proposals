@@ -18,6 +18,7 @@
 #include <webcpp/json_schema/detail/json/exact_handler.hpp>
 #include <webcpp/json_schema/detail/json/pointer.hpp>
 #include <webcpp/json_schema/detail/json/utf8.hpp>
+#include <webcpp/json_schema/detail/loader/dialects.hpp>
 #include <webcpp/json_schema/detail/loader/readers.hpp>
 #include <webcpp/json_schema/detail/loader/resolve.hpp>
 #include <webcpp/json_schema/detail/loader/resources.hpp>
@@ -94,13 +95,13 @@ constexpr bool is_anchor_name(std::string_view name) noexcept {
 }
 
 /**
- Checks a document before it is walked: its value, its exact numbers or null, its dialect, and the
- URI it was retrieved by, empty for the schema loaded. What it refuses, the load refuses.
+ Checks a document before it is walked: its value, its exact numbers or null, how it is read, and
+ the URI it was retrieved by, empty for the schema loaded. What it refuses, the load refuses.
 */
 template <class Traits>
-using document_check = boost::compat::function_ref<result<void>(const boost::json::value& document,
-                                                                const exact_table<Traits>* exact,
-                                                                dialect d, std::string_view uri)>;
+using document_check = boost::compat::function_ref<result<void>(
+    const boost::json::value& document, const exact_table<Traits>* exact,
+    const resource_dialect& read, std::string_view uri)>;
 
 /**
  The loader: a schema walked into a document of the IR, iteratively.
@@ -132,11 +133,11 @@ public:
     using allocator_type = Traits::allocator_type;
 
     /**
-     A walker for the validator's `dialects`, its first the default, with `options`; each must
-     outlive it, as what `check` refers to must. It checks every document but the bundled ones
-     with `check`, when there is one.
+     A walker which finds its dialects in `dialects`, with `options`; each must outlive it, as what
+     `check` refers to must. It checks every document but the bundled ones with `check`, when
+     there is one.
     */
-    walker(std::span<const dialect_keywords> dialects, const basic_compile_options<Traits>& options,
+    walker(dialect_finder<Traits>& dialects, const basic_compile_options<Traits>& options,
            allocator_type allocator, std::optional<document_check<Traits>> check = std::nullopt)
         : dialects_(dialects),
           options_(options),
@@ -170,9 +171,8 @@ public:
         if (!base) {
             return base.error();
         }
-        const auto opened =
-            open_document({.value = build_.copy(root), .exact = exact}, *base,
-                          dialect_entry(options_.default_dialect.value_or(dialects_.front().id)));
+        const auto opened = open_document({.value = build_.copy(root), .exact = exact}, *base,
+                                          dialects_.default_one());
         if (!opened) {
             return opened.error();
         }
@@ -207,7 +207,7 @@ private:
     };
 
     /** A URI the URL policy writes. */
-    using uri_buffer = boost::static_strings::static_string<Traits::url_policy::capacity>;
+    using uri_buffer = dialect_finder<Traits>::uri_buffer;
 
     /**
      Where the load resolves a URI, one at a time: the next one resolved writes over it.
@@ -231,7 +231,7 @@ private:
      it: `where` is `"options"`.
     */
     [[nodiscard]] result<void> refuse_options() const {
-        if (options_.default_dialect && !dialect_entry(*options_.default_dialect)) {
+        if (options_.default_dialect && dialects_.official(*options_.default_dialect) == nullptr) {
             const dialect d = *options_.default_dialect;
             const std::string_view uri = d == dialect::openapi3_0 ? "openapi3_0" : uri_of(d);
             return make_diagnostic(errc::unknown_dialect, "options", uri);
@@ -240,12 +240,6 @@ private:
             return make_diagnostic(errc::invalid_keyword_value, "options", *name);
         }
         return {};
-    }
-
-    /** The entry of `d` in the validator's set, or nullptr. */
-    [[nodiscard]] const dialect_keywords* dialect_entry(dialect d) const noexcept {
-        const auto found = std::ranges::find(dialects_, d, &dialect_keywords::id);
-        return found == dialects_.end() ? nullptr : &*found;
     }
 
     /**
@@ -272,8 +266,8 @@ private:
      The dialect of a resource whose root, at `where` of the current resource, is `root`: its
      `$schema`, else `inherited`.
     */
-    result<const dialect_keywords*> dialect_of(const boost::json::object* root,
-                                               const dialect_keywords* inherited,
+    result<const resource_dialect*> dialect_of(const boost::json::object* root,
+                                               const resource_dialect* inherited,
                                                ir::pointer_id where) {
         const boost::json::value* schema = root == nullptr ? nullptr : root->if_contains("$schema");
         if (schema == nullptr) {
@@ -284,12 +278,14 @@ private:
             return build_.refusal_at_member(errc::invalid_keyword_value, where, "$schema",
                                             "$schema");
         }
-        const std::optional<dialect> named = dialect_of_uri(*uri);
-        const dialect_keywords* entry = named ? dialect_entry(*named) : nullptr;
-        if (entry == nullptr) {
-            return build_.refusal_at_member(errc::unknown_dialect, where, "$schema", *uri);
+        const auto found = dialects_.find(*uri, resolved());
+        if (found) {
+            return *found;
         }
-        return entry;
+        const diagnostic fault = found.error();
+        return fault.where.empty()
+                   ? build_.refusal_at_member(fault.code, where, "$schema", fault.what)
+                   : fault;
     }
 
     /** An `$id` as written, and its URI: as written, less an empty fragment. */
@@ -341,7 +337,7 @@ private:
     */
     result<ir::resource_id> open_document(const fetched_document<Traits>& fetched,
                                           ir::string_id retrieval,
-                                          const dialect_keywords* inherited) {
+                                          const resource_dialect* inherited) {
         const boost::json::value& root = build_.doc.value(fetched.value);
         const ir::resource_id id = build_.resources.reserve({
             .uri = retrieval,
@@ -363,7 +359,7 @@ private:
             }
             const std::string_view uri =
                 id == ir::resource_id{0} ? std::string_view() : build_.doc.string(retrieval);
-            if (const auto r = (*check)(root, fetched.exact, (*entry)->id, uri); !r) {
+            if (const auto r = (*check)(root, fetched.exact, **entry, uri); !r) {
                 return r.error();
             }
         }
@@ -386,7 +382,7 @@ private:
      @ref errc::duplicate_resource when another resource has its URI.
     */
     result<void> open_resource(ir::resource_id id, const boost::json::object* object,
-                               ir::string_id base, const dialect_keywords* inherited) {
+                               ir::string_id base, const resource_dialect* inherited) {
         const ir::pointer_id where = build_.resources[id].place;
         const auto entry = dialect_of(object, inherited, where);
         if (!entry) {
@@ -414,7 +410,6 @@ private:
         auto& resource = build_.resources[id];
         resource.uri = uri;
         resource.entry = *entry;
-        resource.vocabularies = vocabularies_of((*entry)->keywords);
         return {};
     }
 
@@ -508,7 +503,7 @@ private:
         if (const auto known = build_.resources.find(name)) {
             return *known;
         }
-        const auto fetched = fetch_document(build_, options_, build_.doc.string(name), ref.where);
+        const auto fetched = fetch(name, ref.where);
         if (!fetched) {
             return fetched.error();
         }
@@ -520,6 +515,15 @@ private:
             return r.error();
         }
         return *opened;
+    }
+
+    /** The document `uri` names, for the reference at `where`, as @ref fetch_document finds it. */
+    result<fetched_document<Traits>> fetch(ir::string_id uri, ir::pointer_id where) {
+        // The resolver is asked once for a document that is a meta-schema too.
+        if (const auto* known = dialects_.resolved(build_.doc.string(uri))) {
+            return fetched_document<Traits>{.value = build_.copy(*known), .exact = nullptr};
+        }
+        return fetch_document(build_, options_, build_.doc.string(uri), where);
     }
 
     /** The node the fragment in `fragment_` names in `resource`, for `ref`, as `written`. */
@@ -695,8 +699,8 @@ private:
     [[nodiscard]] const keyword_rule* rule_of(ir::resource_id resource,
                                               std::string_view name) const noexcept {
         const loading_resource<Traits>& r = build_.resources[resource];
-        const keyword_rule* rule = rule_named(r.entry->keywords, name);
-        if (rule == nullptr || (rule->vocabulary & r.vocabularies) == 0) {
+        const keyword_rule* rule = rule_named(r.entry->dialect->keywords, name);
+        if (rule == nullptr || (rule->vocabulary & r.entry->vocabularies) == 0) {
             return nullptr;
         }
         return rule;
@@ -749,7 +753,7 @@ private:
         return {};
     }
 
-    std::span<const dialect_keywords> dialects_;
+    dialect_finder<Traits>& dialects_;
     const basic_compile_options<Traits>& options_;
     /** What checks each document, when something does. */
     std::optional<document_check<Traits>> check_;

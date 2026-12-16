@@ -21,7 +21,8 @@ fixed: a value is never reused, and a new error takes the next one.
 | `not_a_schema` | the value is not a schema
 | `invalid_keyword_value` | a keyword's value has the wrong shape, or an option is refused
 | `meta_schema_violation` | the schema is invalid against its meta-schema
-| `unknown_dialect` | the dialect is outside the validator's set
+| `unknown_dialect` | the dialect is outside the validator's set, or `$schema` names no meta-schema that is found
+| `unknown_vocabulary` | a custom meta-schema requires a vocabulary the validator does not know
 | `unresolvable_reference` | no resource for the reference, or no anchor of its name
 | `resolver_failed` | the resolver answered an error
 | `invalid_json_pointer` | the reference's JSON Pointer is invalid or points at nothing
