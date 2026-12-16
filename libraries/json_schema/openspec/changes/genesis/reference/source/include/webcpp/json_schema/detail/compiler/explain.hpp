@@ -252,6 +252,7 @@ private:
             case opcode::any_of:
             case opcode::one_of:
             case opcode::not_:
+            case opcode::jump:
             case opcode::if_then_else: write_applicator_words(in); return;
             case opcode::loop_properties:
             case opcode::loop_property_names:
@@ -327,7 +328,7 @@ private:
 
     /** The words of `allOf`, `anyOf`, `oneOf` and `not` (the blocks) and `if` (the three). */
     void write_applicator_words(const instruction& in) {
-        if (in.op == opcode::not_) {
+        if (in.op == opcode::not_ || in.op == opcode::jump) {
             append_block(in.a);
             return;
         }

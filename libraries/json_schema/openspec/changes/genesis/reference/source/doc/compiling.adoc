@@ -34,18 +34,50 @@ compile honours:
 
 * `default_dialect`, the dialect of a schema without `$schema`;
 * `max_schema_depth`, the deepest nesting it reads;
+* `registry`, `resolver` and `base_uri`, which say what a reference reaches
+  (<<json_schema-references>>);
 * `regex_step_budget`, `regex_limits` and `accept_dangerous_regex`, which
   bound and judge every pattern (<<json_schema-regex>>);
 * `unknown`, as `dialect_default` or `annotate`: a keyword no dialect knows
   is kept as an annotation.
 
 An option a compile cannot honour yet is refused rather than ignored, as
-`errc::invalid_keyword_value` with `where` set to `options`: a `registry`, a
-`resolver`, a `base_uri`, `format_assertion`, `formats`, `content_assertion`,
-`vocabularies`, and an `unknown` of `ignore` or `reject`. Two defaults cannot
+`errc::invalid_keyword_value` with `where` set to `options`:
+`format_assertion`, `formats`, `content_assertion`, `vocabularies`, and an
+`unknown` of `ignore` or `reject`. Two defaults cannot
 be refused, and change nothing today: `compatibility_keywords`, so that
 `definitions` and `dependencies` load as unknown keywords, and
 `validate_schema`, since no schema is checked against its meta-schema yet.
+
+[#json_schema-references]
+=== References
+
+A load resolves every `$ref`, so a compiled schema looks up no URI. Each
+`$id` opens a resource, whose URI is the `$id` resolved against the one
+around it; the root's base is `base_uri`, else `urn:webcpp:root`. A
+reference's URI, without its fragment, is looked up in this order:
+
+. among the resources the load has read;
+. in the `registry`, where a program adds documents by the URIs it would
+  retrieve them by, `registry.add(uri, document)`;
+. among the official meta-schemas of every draft, which json_schema bundles;
+. through the `resolver`, the program's own function, called once for each
+  URI. json_schema never reads the network or the disk itself.
+
+What is found is copied into the compiled schema, so neither the registry nor
+what the resolver built need outlive the compile. A document found so is read
+in the dialect its `$schema` names, else in the one of the schema that refers
+to it.
+
+The fragment then names the resource's root, when it is empty; a place in it,
+when it is a JSON Pointer; or an `$anchor` or a `$dynamicAnchor` of it. A
+pointer may lead into an unknown keyword: the schema there is read in the
+resource around it, its own `$id` and anchors naming nothing.
+
+Today a `$dynamicRef` is refused, as `errc::unresolvable_reference`. A cycle
+of references that consumes no part of the instance, such as `{"$ref": "#"}`,
+is not refused yet, and a validation against it does not end: do not compile a
+schema you do not trust until it is.
 
 [#json_schema-dialects]
 === Dialects

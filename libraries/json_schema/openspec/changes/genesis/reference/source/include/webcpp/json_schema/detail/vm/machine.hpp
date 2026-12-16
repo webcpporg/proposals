@@ -355,6 +355,7 @@ private:
             case opcode::any_of:
             case opcode::one_of: return step_alternatives(top, in, child);
             case opcode::not_: return step_not(top, in, child);
+            case opcode::jump: return step_jump(top, in, child);
             case opcode::if_then_else: return step_if(top, in, child);
             case opcode::loop_properties:
             case opcode::loop_property_names:
@@ -726,6 +727,27 @@ private:
         discard(top);
         if (*child) {
             fail_at(top, keyword_of(in.location), error_kind::not_schema, {});
+        }
+        return finish(top, stops(top) ? next::stop : next::advance);
+    }
+
+    /**
+     `$ref`: its target on the same instance; when it fails, `$ref` fails after it, its errors
+     kept.
+    */
+    next step_jump(std::size_t top, const instruction& in, std::optional<bool> child) {
+        if (!child) {
+            start(top);
+            return push_child(top, {
+                                       .block = in.a,
+                                       .instance = frames_[top].instance,
+                                       .source = keyword_of(in.location),
+                                       .member = std::nullopt,
+                                       .at = std::nullopt,
+                                   });
+        }
+        if (!*child) {
+            fail_at(top, keyword_of(in.location), error_kind::reference, {});
         }
         return finish(top, stops(top) ? next::stop : next::advance);
     }

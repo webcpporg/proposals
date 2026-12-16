@@ -443,7 +443,8 @@ void anchors() {
     BOOST_TEST(same->anchors()[2].target == items);
 }
 
-// The root's $id names its resource; a relative or nested one is refused until references exist.
+// The root's $id names its resource, and a nested one a resource of its own, whose nodes' pointers
+// start at it.
 void ids() {
     const auto absolute = load(R"({"$id": "https://example.com/root.json#"})");
     BOOST_TEST_EQ(absolute->string(absolute->resources()[0].uri), "https://example.com/root.json");
@@ -452,10 +453,23 @@ void ids() {
     BOOST_TEST_EQ(empty->string(empty->resources()[0].uri), "urn:webcpp:root");
     refused(R"({"$id": "https://example.com/a#b"})", js::errc::invalid_uri, "/$id",
             "https://example.com/a#b");
-    refused(R"({"$id": "root.json"})", js::errc::unresolvable_reference, "/$id", "root.json");
     refused(R"({"$id": 1})", js::errc::invalid_keyword_value, "/$id", "$id");
-    refused(R"({"items": {"$id": "urn:inner"}})", js::errc::unresolvable_reference, "/items/$id",
-            "urn:inner");
+    const auto nested = load(
+        R"({"$id": "http://a/b/c", "items": {"$id": "d#", "items": {"not": {"$id": "../e"}}}})");
+    if (!BOOST_TEST(nested.has_value()) || !BOOST_TEST_EQ(nested->resources().size(), 3U)) {
+        return;
+    }
+    BOOST_TEST(nested->check().has_value());
+    BOOST_TEST_EQ(nested->string(nested->resources()[1].uri), "http://a/b/d");
+    BOOST_TEST_EQ(nested->string(nested->resources()[2].uri), "http://a/e");
+    BOOST_TEST(nested->resources()[2].parent == ir::resource_id{1});
+    const auto inner = std::get<ir::subschema>(find(*nested, k::items)->data).schema;
+    BOOST_TEST(nested->resources()[1].root == inner);
+    BOOST_TEST(nested->at(inner).pointer == ir::empty_pointer);
+    const auto below = std::get<ir::subschema>(nested->find(inner, k::items)->data).schema;
+    std::string pointer;
+    nested->write_pointer(nested->at(below).pointer, pointer);
+    BOOST_TEST_EQ(pointer, "/items");
 }
 
 // A $id that is not an RFC 3986 URI-reference is refused where it stands, whatever its scheme
@@ -499,16 +513,9 @@ struct option_case {
 
 // Options a load cannot honour are refused by name; those it honours are not.
 void options() {
-    js::registry registry;
     const auto always = [](std::string_view) noexcept { return true; };
     const std::array<js::format_entry, 1> formats{js::format_entry{.name = "x", .check = always}};
-    const auto resolver = [](std::string_view, const boost::json::storage_ptr&) {
-        return boost::system::result<boost::json::value>(boost::json::value{});
-    };
-    const std::array<option_case, 8> unread{
-        option_case{.options = {.registry = &registry}, .name = "registry"},
-        option_case{.options = {.resolver = resolver}, .name = "resolver"},
-        option_case{.options = {.base_uri = "https://example.com/"}, .name = "base_uri"},
+    const std::array<option_case, 5> unread{
         option_case{.options = {.format_assertion = true}, .name = "format_assertion"},
         option_case{.options = {.formats = formats}, .name = "formats"},
         option_case{.options = {.content_assertion = true}, .name = "content_assertion"},
@@ -648,6 +655,66 @@ void allocations_go_through_the_allocator() {
     BOOST_TEST_EQ(recorded.mismatched, 0U);
 }
 
+// What references reach goes through the allocator too: the registry's copies and its numbers
+// through the registry's, and what the resolver builds and the meta-schema's text through the
+// load's.
+template <class Traits>
+void load_with_references(typename Traits::allocator_type registered,
+                          typename Traits::allocator_type loading) {
+    const auto document = js::parse<Traits>(R"({"$defs": {"a key too long for a small string": {
+            "maximum": 0.1234567890123456}}})",
+                                            registered);
+    js::basic_registry<Traits> registry(registered);
+    BOOST_TEST(registry.add("http://example.com/registered", *document).has_value());
+    auto resolve =
+        [](std::string_view,
+           const boost::json::storage_ptr& storage) -> boost::system::result<boost::json::value> {
+        boost::json::object built(storage);
+        built["const"] = "a string too long for a small string";
+        return boost::json::value(std::move(built));
+    };
+    js::basic_compile_options<Traits> options;
+    options.registry = &registry;
+    options.resolver.emplace(resolve);
+    const js::basic_validator<Traits, js::draft2020_12> loader;
+    const auto schema = js::parse<Traits>(R"({"allOf": [
+        {"$ref": "http://example.com/registered#/$defs/a%20key%20too%20long%20for%20a%20small%20string"},
+        {"$ref": "http://example.com/resolved"},
+        {"$ref": "https://json-schema.org/draft/2020-12/meta/validation#/$defs/simpleTypes"},
+        {"$ref": "#/a~1key/another key too long for a small string~0"}
+    ], "a/key": {"another key too long for a small string~": {"$ref": "#"}}})",
+                                          loading);
+    BOOST_TEST(loader.load(*schema, options, loading).error().code == js::errc::invalid_uri);
+    const auto good = js::parse<Traits>(R"({"allOf": [
+        {"$ref": "http://example.com/registered#/$defs/a%20key%20too%20long%20for%20a%20small%20string"},
+        {"$ref": "http://example.com/resolved"},
+        {"$ref": "https://json-schema.org/draft/2020-12/meta/validation#/$defs/simpleTypes"},
+        {"$ref": "#/a~1key/another%20key%20too%20long%20for%20a%20small%20string~0"}
+    ], "a/key": {"another key too long for a small string~": {"$ref": "#"}}})",
+                                        loading);
+    const auto d = loader.load(*good, options, loading);
+    BOOST_TEST(d.has_value() && d->check().has_value());
+}
+
+void references_go_through_the_allocator() {
+    webcpp::test::counting_resource elsewhere;
+    const default_resource_guard guard(&elsewhere);
+    webcpp::test::counting_resource registered;
+    webcpp::test::counting_resource loading;
+    load_with_references<js::default_traits>(&registered, &loading);
+    BOOST_TEST_EQ(elsewhere.allocations, 0U);
+    BOOST_TEST_GT(registered.allocations, 0U);
+    BOOST_TEST_EQ(registered.live, 0U);
+    BOOST_TEST_EQ(loading.live, 0U);
+
+    webcpp::test::recording_resource recorded;
+    const webcpp::test::recording_allocator<std::byte> allocator(&recorded);
+    load_with_references<recording_traits>(allocator, allocator);
+    BOOST_TEST_EQ(elsewhere.allocations, 0U);
+    BOOST_TEST_EQ(recorded.live_blocks(), 0U);
+    BOOST_TEST_EQ(recorded.mismatched, 0U);
+}
+
 // The most bytes a load of `schema` holds at once through its allocator.
 template <class Schema>
 std::size_t peak_of(const Schema& schema) {
@@ -684,7 +751,7 @@ std::string list_of(std::string_view open, std::size_t count, Item item, std::st
 // The shapes that hold the most for each byte of their text, each just past a power of two.
 void the_smallest_items_stay_within_the_constant() {
     constexpr std::size_t count = 16'385;
-    const std::array<std::string, 5> shapes{
+    const std::array<std::string, 8> shapes{
         list_of(
             R"({"anyOf": [)", count, [](std::size_t) { return std::string("{}"); }, "]}"),
         list_of(
@@ -697,6 +764,15 @@ void the_smallest_items_stay_within_the_constant() {
         list_of(
             R"({"anyOf": [)", count,
             [](std::size_t i) { return "{\"" + std::to_string(i % 10) + "\": 0}"; }, "]}"),
+        list_of(
+            R"({"anyOf": [)", count, [](std::size_t) { return std::string(R"({"$ref":"#"})"); },
+            "]}"),
+        list_of(
+            R"({"anyOf": [)", count,
+            [](std::size_t i) { return R"({"$ref":"#/anyOf/)" + std::to_string(i) + "\"}"; }, "]}"),
+        list_of(
+            R"({"anyOf": [)", count,
+            [](std::size_t i) { return R"({"$id":")" + std::to_string(i) + "\"}"; }, "]}"),
     };
     for (const std::string& text : shapes) {
         const auto parsed = js::parse(text);
@@ -804,6 +880,7 @@ int main() {
     unknown_keywords_hold_data();
     nested_to_the_limit();
     allocations_go_through_the_allocator();
+    references_go_through_the_allocator();
     memory_is_linear_in_the_input();
     checking_spells_no_pointer();
     the_smallest_items_stay_within_the_constant();

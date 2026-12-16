@@ -86,8 +86,11 @@ public:
      shortest text that reads back as it, which up to 17 digits hold; one the number type cannot
      hold exactly is @ref errc::invalid_number, as its text would be, never rounded.
 
-     Options a load cannot honour yet are refused rather than ignored: a `registry`, a `resolver`,
-     a `base_uri`, `format_assertion`, `formats`, `content_assertion`, `vocabularies`, and an
+     Every `$ref` is resolved: each resource it reaches, in the schema, the options' registry, the
+     bundled meta-schemas or through the options' resolver, is in the document, whole.
+
+     Options a load cannot honour yet are refused rather than ignored: `format_assertion`,
+     `formats`, `content_assertion`, `vocabularies`, and an
      `unknown` other than `dialect_default` or `annotate`.
      Two defaults are not honoured yet, since a default cannot be refused: with
      `compatibility_keywords` on, `definitions` and `dependencies` still load as unknown keywords,
@@ -97,11 +100,12 @@ public:
      @param options The options.
      @param allocator The allocator of the document and of the load's scratch.
      @return The document, or the diagnostic of the first fault, a node's keywords read before its
-     subschemas and those in document order: among others
+     subschemas and those in document order, and the references after them all: among others
      @ref errc::not_a_schema, @ref errc::invalid_keyword_value, @ref errc::unknown_dialect,
-     @ref errc::invalid_number, @ref errc::schema_too_deep, and
-     @ref errc::unresolvable_reference for a `$ref`, a `$dynamicRef` and an `$id` but the root's
-     absolute one, which no load resolves yet; a refused option's `where` is `"options"`.
+     @ref errc::invalid_number, @ref errc::schema_too_deep, @ref errc::invalid_uri,
+     @ref errc::duplicate_resource, @ref errc::invalid_json_pointer, @ref errc::resolver_failed, and
+     @ref errc::unresolvable_reference, for a `$ref` nothing answers and for every `$dynamicRef`,
+     which no load resolves yet. A refused option's `where` is `"options"`.
      @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
      @see "Loading a schema", in the guide.
     */

@@ -10,7 +10,8 @@
 A call that can fail answers `js::result<T>`, Boost.System's `result` with a
 `js::diagnostic` as its error: `code`, an `errc` of the category
 `webcpp.json_schema`; `where`, the JSON Pointer of the place in the schema,
-or `options`; and `what`, what was found there. The values of `errc` are
+after the URI of its resource and a `#` when that is not the root's, or
+`options`; and `what`, what was found there. The values of `errc` are
 fixed: a value is never reused, and a new error takes the next one.
 
 [cols="1,3"]
@@ -20,8 +21,11 @@ fixed: a value is never reused, and a new error takes the next one.
 | `not_a_schema` | the value is not a schema
 | `invalid_keyword_value` | a keyword's value has the wrong shape, or an option is refused
 | `unknown_dialect` | the dialect is outside the validator's set
-| `unresolvable_reference` | no resource for the reference
+| `unresolvable_reference` | no resource for the reference, or no anchor of its name
+| `resolver_failed` | the resolver answered an error
+| `invalid_json_pointer` | the reference's JSON Pointer is invalid or points at nothing
 | `invalid_uri` | the URI is not a URI reference
+| `duplicate_resource` | two resources have one URI
 | `duplicate_anchor` | two anchors have one name
 | `invalid_regex` | the pattern is not a valid ECMA-262 regular expression
 | `unsupported_regex` | the regex backend cannot run the pattern, or it is too long or too deep

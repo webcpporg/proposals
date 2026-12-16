@@ -13,6 +13,7 @@
 
 #include <webcpp/json_schema/dialects/dialect.hpp>
 #include <webcpp/json_schema/errors.hpp>
+#include <webcpp/json_schema/registry/registry.hpp>
 
 #include <boost/json.hpp>
 
@@ -247,10 +248,41 @@ std::string_view verdict_of(const Schema& schema, const boost::json::object& tes
     return {};
 }
 
+/** The registry of a validator's traits. */
 template <class Validator>
-void run_case(const Validator& validator, const run_options& options, const std::string& file,
+using registry_of = webcpp::json_schema::basic_registry<typename Validator::traits_type>;
+
+/**
+ Adds every document of the suite's remotes/ to `registry`, under the URIs its tests refer to.
+
+ @return Whether there was one, and none was refused.
+*/
+template <class Registry>
+bool add_remotes(Registry& registry, std::string_view root) {
+    const std::filesystem::path base = std::filesystem::path(root) / "remotes";
+    bool all = false;
+    for (const auto& entry : std::filesystem::recursive_directory_iterator(base)) {
+        const std::filesystem::path& found = entry.path();
+        if (!entry.is_regular_file() || found.extension() != ".json") {
+            continue;
+        }
+        const std::string uri =
+            "http://localhost:1234/" + found.lexically_relative(base).generic_string();
+        if (const auto added = registry.add(uri, boost::json::parse(read_file(found))); !added) {
+            std::cout << "remote refused: " << uri << '\n';
+            return false;
+        }
+        all = true;
+    }
+    return all;
+}
+
+template <class Validator>
+void run_case(const Validator& validator, const run_options& options,
+              registry_of<Validator>& registry, const std::string& file,
               const boost::json::object& c, ledger& l) {
     typename Validator::compile_options compile;
+    compile.registry = &registry;
     compile.format_assertion =
         file.starts_with("optional/format/") || file == "optional/format-assertion.json";
     const auto schema = validator.compile(c.at("schema"), compile);
@@ -306,9 +338,13 @@ int run(const Validator& validator, const run_options& options) {
     if (!options.record) {
         l.known = read_known(options.known_failures);
     }
+    registry_of<Validator> registry;
+    if (!add_remotes(registry, options.root)) {
+        return 1;
+    }
     for_each_case(options.root, options.dialect,
                   [&](const std::string& file, const boost::json::object& c) {
-                      run_case(validator, options, file, c, l);
+                      run_case(validator, options, registry, file, c, l);
                   });
     return report(l, options);
 }

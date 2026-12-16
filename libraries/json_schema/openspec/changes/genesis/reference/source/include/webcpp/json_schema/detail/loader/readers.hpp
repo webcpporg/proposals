@@ -15,10 +15,13 @@
 
 #include <webcpp/json_schema/detail/dialects/keyword_table.hpp>
 #include <webcpp/json_schema/detail/json/exact_handler.hpp>
+#include <webcpp/json_schema/detail/json/pointer.hpp>
 #include <webcpp/json_schema/detail/json/utf8.hpp>
+#include <webcpp/json_schema/detail/loader/resources.hpp>
 #include <webcpp/json_schema/detail/numbers/arithmetic.hpp>
 #include <webcpp/json_schema/detail/numbers/compare.hpp>
 #include <webcpp/json_schema/detail/numbers/decompose.hpp>
+#include <webcpp/json_schema/detail/uri/rfc3986.hpp>
 #include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
 #include <webcpp/json_schema/ir/ids.hpp>
@@ -28,6 +31,7 @@
 #include <webcpp/json_schema/numbers/number.hpp>
 #include <webcpp/json_schema/traits.hpp>
 
+#include <boost/container/map.hpp>
 #include <boost/json/value.hpp>
 
 #include <algorithm>
@@ -36,6 +40,7 @@
 #include <compare>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -49,7 +54,7 @@ namespace webcpp::json_schema::detail {
 
 /** A value in a schema position, its node reserved, waiting to be walked. */
 struct pending {
-    /** The value, inside the document's one copy of the schema. */
+    /** The value, inside the document's copy of the schema it is in. */
     const boost::json::value* value = nullptr;
 
     /** Its node. */
@@ -61,7 +66,7 @@ struct pending {
     /** How many schemas enclose it: 0 for the root. */
     std::uint32_t depth = 0;
 
-    /** Its JSON Pointer from the document's root. */
+    /** Its JSON Pointer from its resource's root. */
     ir::pointer_id pointer = ir::empty_pointer;
 
     /** The document's view of the value, or @ref ir::no_value until the walk makes it. */
@@ -69,6 +74,13 @@ struct pending {
 
     /** The view of the value it lies in, one step above it: its keyword's, or its own. */
     ir::value_id parent_view = ir::no_value;
+
+    /**
+     Whether a reference reached it, or a schema it lies in, through a keyword no dialect knows:
+     its `$id` then opens no resource and its anchors name nothing, so that what a name means
+     never depends on which references a schema holds.
+    */
+    bool hidden = false;
 };
 
 /**
@@ -81,7 +93,11 @@ struct pending {
 
  A pointer is one step added to its parent's, and a view one step inside its parent's view, so a
  load holds memory linear in its schema however long its keys and however deep its nesting; a
- pointer is spelled only where a refusal reports it.
+ pointer is spelled only where a refusal reports it: in the root's resource as it is, in another
+ one after the resource's URI and a `#`.
+
+ A subschema with an `$id` roots a resource of its own: its node's pointer is empty, and those
+ below it start there. The builder reserves the resource with the node; the walk opens it.
 
  Tip: every scratch table lives in the document's allocator, and is cleared, not freed, between
  two keywords, so it grows to what the largest keyword needs and is allocated no more after.
@@ -108,6 +124,12 @@ public:
     explicit builder(allocator_type allocator)
         : doc(allocator),
           work(rebound<pending>(allocator)),
+          resources(allocator),
+          allocator_(allocator),
+          node_values_(rebound<const boost::json::value*>(allocator)),
+          node_of_value_(
+              std::less<>(),
+              rebound<std::pair<const boost::json::value* const, ir::node_id>>(allocator)),
           nodes_(rebound<ir::node_id>(allocator)),
           entries_(rebound<ir::named_subschema>(allocator)),
           strings_(rebound<ir::string_id>(allocator)),
@@ -122,15 +144,87 @@ public:
           path_(rebound<char>(allocator)),
           token_(rebound<char>(allocator)) {}
 
+    /** The allocator of the document and of every scratch table. */
+    [[nodiscard]] allocator_type get_allocator() const noexcept { return allocator_; }
+
+    /** An empty string in the document's allocator. */
+    [[nodiscard]] basic_string<Traits> empty_string() const {
+        return basic_string<Traits>(rebound<char>(allocator_));
+    }
+
     /**
-     Copies `root` into the document, once: every value the walk reads is inside this copy.
+     Copies `root`, the root of a JSON document, into the document, once: every value the walk reads
+     is inside such a copy.
 
      @return The copy's id.
     */
     ir::value_id copy(const boost::json::value& root) { return doc.add_value(root); }
 
-    /** Reads the exact numbers of `exact`, or of nothing; `exact` must outlive the builder. */
-    void use_exact_numbers(const exact_table<Traits>* exact) noexcept { exact_ = exact; }
+    /**
+     Makes `id` the current resource: the one whose pointers the refusals spell and the readers of
+     numbers look up.
+    */
+    void enter(ir::resource_id id) noexcept { current_ = id; }
+
+    /** Reserves the node of `p` and queues `p`, whose `node` it sets. */
+    ir::node_id queue(pending p) {
+        p.node = doc.reserve(p.resource, p.pointer);
+        node_values_.push_back(p.value);
+        work.push_back(p);
+        return p.node;
+    }
+
+    /** The value of the node `id`. */
+    [[nodiscard]] const boost::json::value& value_of(ir::node_id id) const noexcept {
+        return *node_values_[static_cast<std::size_t>(id)];
+    }
+
+    /**
+     The node made for the value `v`, or nothing.
+
+     Tip: the index by address is brought up to date here, so that a schema without a pointer to
+     look up never pays for it.
+    */
+    std::optional<ir::node_id> node_of(const boost::json::value& v) {
+        for (; indexed_ < node_values_.size(); ++indexed_) {
+            node_of_value_.try_emplace(node_values_[indexed_],
+                                       ir::node_id{static_cast<std::uint32_t>(indexed_)});
+        }
+        const auto found = node_of_value_.find(&v);
+        return found == node_of_value_.end() ? std::nullopt : std::optional(found->second);
+    }
+
+    /**
+     Reserves and queues a node for the value `beyond` names from the value of `known`, the nearest
+     node above it, in the resource of `known`.
+
+     Tip: its depth starts at 0, as a document's root does: what lies above it is not schemas.
+    */
+    ir::node_id hidden_node(ir::node_id known, std::string_view beyond) {
+        const ir::resource_id resource = doc.at(known).resource;
+        ir::pointer_id at = doc.at(known).pointer;
+        const boost::json::value* v = &value_of(known);
+        while (!beyond.empty()) {
+            const std::string_view token = take_token(beyond);
+            const auto* array = v->if_array();
+            v = child_at(*v, token, token_);
+            if (array != nullptr) {
+                at = doc.add_pointer(at, static_cast<std::uint32_t>(v - array->data()));
+                continue;
+            }
+            // A token without `~` is its key; child_at left the key of any other in `token_`.
+            const bool escaped = token.find('~') != std::string_view::npos;
+            at = doc.add_pointer(at, doc.intern(escaped ? std::string_view(token_) : token));
+        }
+        return queue({
+            .value = v,
+            .resource = resource,
+            .depth = 0,
+            .pointer = at,
+            .view = doc.add_value_at(resources[resource].view, at),
+            .hidden = true,
+        });
+    }
 
     /** The pointer `parent`, then the member `name`. */
     ir::pointer_id member_pointer(ir::pointer_id parent, ir::string_id name) {
@@ -160,12 +254,7 @@ public:
      view, by the last step of its pointer.
     */
     ir::value_id view_of(const pending& p) {
-        if (p.view != ir::no_value) {
-            return p.view;
-        }
-        const ir::pointer_step last = doc.step(p.pointer);
-        return last.element ? view_of_element(p.parent_view, last.index)
-                            : view_of_member(p.parent_view, last.name);
+        return p.view != ir::no_value ? p.view : view_inside(p.parent_view, p.pointer);
     }
 
     /**
@@ -178,24 +267,15 @@ public:
                                  std::string_view what) {
         path_.clear();
         doc.write_pointer(parent, path_);
-        path_.push_back('/');
-        for (const char c : name) {
-            if (c == '~') {
-                path_.append("~0");
-            } else if (c == '/') {
-                path_.append("~1");
-            } else {
-                path_.push_back(c);
-            }
-        }
-        return make_diagnostic(code, path_, what);
+        append_token(path_, name);
+        return refusal_at_path(code, what);
     }
 
     /** The diagnostic of `code` at the pointer `at`, spelled, `what` as given. */
     diagnostic refusal(errc code, ir::pointer_id at, std::string_view what) {
         path_.clear();
         doc.write_pointer(at, path_);
-        return make_diagnostic(code, path_, what);
+        return refusal_at_path(code, what);
     }
 
     /**
@@ -254,6 +334,9 @@ public:
     /** The values still to walk, the next one last. */
     table<pending> work;
 
+    /** The resources, reserved and open. */
+    resource_table<Traits> resources;
+
 private:
     template <class T>
     static rebind<T> rebound(const allocator_type& allocator) noexcept {
@@ -265,22 +348,60 @@ private:
         return refusal(errc::invalid_keyword_value, at, rule.name);
     }
 
+    /** The diagnostic of `code` at `path_`, a pointer in the current resource. */
+    diagnostic refusal_at_path(errc code, std::string_view what) {
+        if (current_ != ir::resource_id{0}) {
+            make_absolute(path_, doc.string(resources[current_].uri));
+        }
+        return make_diagnostic(code, path_, what);
+    }
+
+    /** The view of the value one step, the last of `at`, inside the value `base` views. */
+    ir::value_id view_inside(ir::value_id base, ir::pointer_id at) {
+        const ir::pointer_step last = doc.step(at);
+        return last.element ? view_of_element(base, last.index) : view_of_member(base, last.name);
+    }
+
     /**
      Reserves the node of the subschema `v` at `at`, inside the node of `p`, and queues it with its
      view, when it is known, else the view one step above it.
+
+     One with an `$id` roots a resource, which is reserved too, its view made here, since the
+     node's pointer, now empty, no longer says the last step to it. Below a hidden node no `$id`
+     does, and a value a reference reached first keeps its node.
     */
     ir::node_id child(const pending& p, const boost::json::value& v, ir::pointer_id at,
                       ir::value_id view, ir::value_id parent_view) {
-        const ir::node_id node = doc.reserve(p.resource, at);
-        work.push_back({
+        pending next{
             .value = &v,
-            .node = node,
             .resource = p.resource,
             .depth = p.depth + 1,
             .pointer = at,
             .view = view,
             .parent_view = parent_view,
+            .hidden = p.hidden,
+        };
+        if (p.hidden) {
+            const auto known = node_of(v);
+            return known ? *known : queue(next);
+        }
+        const auto* object = v.if_object();
+        if (object == nullptr || !object->contains("$id")) {
+            return queue(next);
+        }
+        if (next.view == ir::no_value) {
+            next.view = view_inside(parent_view, at);
+        }
+        next.resource = resources.reserve({
+            .parent = p.resource,
+            .place = at,
+            .view = next.view,
+            .exact = resources[p.resource].exact,
+            .exact_root = exact_place(at),
         });
+        next.pointer = ir::empty_pointer;
+        const ir::node_id node = queue(next);
+        resources[next.resource].root = node;
         return node;
     }
 
@@ -417,26 +538,34 @@ private:
             token_.append(digits.data(), written.ptr);
             return;
         }
-        for (const char c : doc.string(s.name)) {
-            if (c == '~') {
-                token_.append("~0");
-            } else if (c == '/') {
-                token_.append("~1");
-            } else {
-                token_.push_back(c);
-            }
-        }
+        append_token(token_, doc.string(s.name));
+        token_.erase(token_.begin());  // its slash
+    }
+
+    /** Whether `resource` was parsed from a text with a number its double does not hold. */
+    static bool has_exact(const loading_resource<Traits>& resource) noexcept {
+        return resource.exact != nullptr && !resource.exact->empty();
     }
 
     /**
-     The node of the table of exact numbers the pointer `at` names, or @ref absent_node.
+     The node of the table of exact numbers the pointer `at` of the current resource names, where
+     a resource inside it starts; the table's root when there is no such number.
+    */
+    std::size_t exact_place(ir::pointer_id at) {
+        const loading_resource<Traits>& resource = resources[current_];
+        return has_exact(resource) ? exact_node(resource, at) : exact_table<Traits>::root;
+    }
+
+    /**
+     The node of the table of exact numbers the pointer `at` of `resource` names, or
+     @ref absent_node.
 
      Tip: each step's node is looked up once and kept, from the nearest step whose node is known,
      so the lookups of a load cost each step's token once, however long the pointers.
     */
-    std::size_t exact_node(ir::pointer_id at) {
+    std::size_t exact_node(const loading_resource<Traits>& resource, ir::pointer_id at) {
         if (at == ir::empty_pointer) {
-            return exact_table<Traits>::root;
+            return resource.exact_root;
         }
         const auto index = [](ir::pointer_id id) { return static_cast<std::size_t>(id); };
         if (exact_nodes_.size() <= index(at)) {
@@ -448,12 +577,11 @@ private:
             chain_.push_back(up);
             up = doc.step(up).parent;
         }
-        std::size_t node =
-            up == ir::empty_pointer ? exact_table<Traits>::root : exact_nodes_[index(up)];
+        std::size_t node = up == ir::empty_pointer ? resource.exact_root : exact_nodes_[index(up)];
         for (auto step = chain_.rbegin(); step != chain_.rend(); ++step) {
             if (node != absent_node) {
                 spell_token(doc.step(*step));
-                node = exact_->child_of(node, token_).value_or(absent_node);
+                node = resource.exact->child_of(node, token_).value_or(absent_node);
             }
             exact_nodes_[index(*step)] = node;
         }
@@ -469,10 +597,11 @@ private:
     */
     [[nodiscard]] result<std::optional<number_type>> exact_number(const keyword_rule& rule,
                                                                   double d, ir::pointer_id at) {
-        if (exact_ == nullptr || exact_->empty()) {
+        const loading_resource<Traits>& resource = resources[current_];
+        if (!has_exact(resource)) {
             return std::optional<number_type>{};
         }
-        const auto* entry = exact_->entry_at(exact_node(at));
+        const auto* entry = resource.exact->entry_at(exact_node(resource, at));
         if (entry == nullptr || entry->read_as != d) {
             return std::optional<number_type>{};
         }
@@ -669,17 +798,24 @@ private:
     }
 
     /**
-     `$ref` and `$dynamicRef`: a string, refused with `errc::unresolvable_reference` naming the
-     URI as written, since no reference resolves yet.
+     `$ref`, an RFC 3986 URI-reference, whose target the walk sets once every resource is known;
+     and `$dynamicRef`, refused with `errc::unresolvable_reference` naming the URI as written,
+     since no dynamic reference resolves yet.
     */
     [[nodiscard]] result<ir::payload> read_reference(const keyword_rule& rule,
                                                      const boost::json::value& v,
                                                      ir::pointer_id at) {
         const auto* uri = v.if_string();
-        if (uri == nullptr) {
+        if (uri == nullptr || !is_valid_utf8(*uri)) {
             return invalid(rule, at);
         }
-        return refusal(errc::unresolvable_reference, at, *uri);
+        if (!is_uri_reference(*uri)) {
+            return refusal(errc::invalid_uri, at, *uri);
+        }
+        if (rule.read == reader::dynamic_ref) {
+            return refusal(errc::unresolvable_reference, at, *uri);
+        }
+        return ir::payload(ir::reference{.target = ir::no_node, .uri = doc.intern(*uri)});
     }
 
     /**
@@ -707,7 +843,15 @@ private:
         return ir::payload(ir::constant{.value = source});
     }
 
-    const exact_table<Traits>* exact_ = nullptr;
+    allocator_type allocator_;
+    ir::resource_id current_{};
+    // Each node's value, by the node's id, and the nodes by their values' addresses, the first
+    // `indexed_` of them.
+    table<const boost::json::value*> node_values_;
+    boost::container::map<const boost::json::value*, ir::node_id, std::less<>,
+                          rebind<std::pair<const boost::json::value* const, ir::node_id>>>
+        node_of_value_;
+    std::size_t indexed_ = 0;
     table<ir::node_id> nodes_;
     table<ir::named_subschema> entries_;
     table<ir::string_id> strings_;

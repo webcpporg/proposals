@@ -6,7 +6,8 @@
 
 /**
  The loader's walk: a schema read into the IR, one value in a schema position at a time, on an
- explicit work list, over one copy of the schema.
+ explicit work list, over one copy of the schema; then every reference resolved, each document one
+ reaches walked the same way.
 */
 #ifndef WEBCPP_JSON_SCHEMA_DETAIL_LOADER_WALK_HPP
 #define WEBCPP_JSON_SCHEMA_DETAIL_LOADER_WALK_HPP
@@ -15,8 +16,11 @@
 
 #include <webcpp/json_schema/detail/dialects/keyword_table.hpp>
 #include <webcpp/json_schema/detail/json/exact_handler.hpp>
+#include <webcpp/json_schema/detail/json/pointer.hpp>
 #include <webcpp/json_schema/detail/json/utf8.hpp>
 #include <webcpp/json_schema/detail/loader/readers.hpp>
+#include <webcpp/json_schema/detail/loader/resolve.hpp>
+#include <webcpp/json_schema/detail/loader/resources.hpp>
 #include <webcpp/json_schema/detail/uri/rfc3986.hpp>
 #include <webcpp/json_schema/dialects/dialect.hpp>
 #include <webcpp/json_schema/errors.hpp>
@@ -30,6 +34,7 @@
 #include <boost/container/map.hpp>
 #include <boost/json/object.hpp>
 #include <boost/json/value.hpp>
+#include <boost/static_string/static_string.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -41,22 +46,14 @@
 #include <string_view>
 #include <tuple>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace webcpp::json_schema::detail {
 
-/** A dialect of a validator's set, and the table of the keywords it reads. */
-struct dialect_keywords {
-    /** The dialect. */
-    dialect id = dialect::draft2020_12;
-
-    /** Its keyword table. */
-    std::span<const keyword_rule> keywords{};
-};
-
 /**
- The name of the first option a load cannot honour yet, or nothing: one that asks for references,
- formats, content, user vocabularies, or an unknown keyword ignored or refused.
+ The name of the first option a load cannot honour yet, or nothing: one that asks for formats,
+ content, user vocabularies, or an unknown keyword ignored or refused.
 
  Tip: `compatibility_keywords` and `validate_schema` off are honoured, as their defaults are not
  yet: `definitions` and `dependencies` load as unknown keywords, and a load never checks a schema
@@ -64,15 +61,6 @@ struct dialect_keywords {
 */
 template <class Traits>
 std::optional<std::string_view> unread_option(const basic_compile_options<Traits>& o) noexcept {
-    if (o.registry != nullptr) {
-        return "registry";
-    }
-    if (o.resolver) {
-        return "resolver";
-    }
-    if (!o.base_uri.empty()) {
-        return "base_uri";
-    }
     if (o.format_assertion) {
         return "format_assertion";
     }
@@ -107,11 +95,17 @@ constexpr bool is_anchor_name(std::string_view name) noexcept {
 /**
  The loader: a schema walked into a document of the IR, iteratively.
 
- The schema is copied once into the document, and every keyword's source is a view of that copy.
+ The schema is copied once into the document, and every keyword's source is a view of that copy; so
+ is each document a reference reaches, from the registry, the bundled meta-schemas or the resolver.
  The walk keeps an explicit list of the values in schema positions whose nodes are reserved and not
  yet defined, so that nothing recurses on the schema's depth. It reads a node's keywords before it
  walks the node's subschemas, and walks those in document order, so the fault it reports is the
  first of that order.
+
+ References are resolved once the walk is done, in the order they were read, since any of them may
+ name a resource or an anchor read after it. A node is defined once, with its keywords, so a node
+ that holds a `$ref` waits, its keywords held back, until every target is known. A document or a
+ hidden value a reference reaches is walked at once, and may add references, which wait their turn.
 
  Tip: a walker reads one schema; it is made, run once and dropped.
 
@@ -136,7 +130,10 @@ public:
           options_(options),
           build_(allocator),
           keywords_(rebind<ir::keyword>(allocator)),
-          resource_keywords_(rebind<std::span<const keyword_rule>>(allocator)),
+          held_keywords_(rebind<ir::keyword>(allocator)),
+          held_nodes_(rebind<held_node>(allocator)),
+          references_(rebind<open_reference>(allocator)),
+          fragment_(rebind<char>(allocator)),
           anchors_(anchor_less(), rebind<std::pair<const anchor_key, ir::node_id>>(allocator)) {}
 
     /** Not copyable: one walker builds one document. */
@@ -155,27 +152,51 @@ public:
         if (const auto refused = refuse_options(); !refused) {
             return refused.error();
         }
-        build_.use_exact_numbers(exact);
-        const ir::value_id copy = build_.copy(root);
-        const auto opened = open_root_resource(build_.doc.value(copy), copy);
+        const auto base = root_base();
+        if (!base) {
+            return base.error();
+        }
+        const auto opened =
+            open_document({.value = build_.copy(root), .exact = exact}, *base,
+                          dialect_entry(options_.default_dialect.value_or(dialects_.front().id)));
         if (!opened) {
             return opened.error();
         }
-        build_.work.push_back(*opened);
-        while (!build_.work.empty()) {
-            const pending p = build_.work.back();
-            build_.work.pop_back();
-            if (const auto r = walk_one(p); !r) {
-                return r.error();
-            }
+        if (const auto r = walk_queued(); !r) {
+            return r.error();
         }
-        build_.doc.set_root(opened->node);
+        if (const auto r = resolve_references(); !r) {
+            return r.error();
+        }
+        for (const held_node& held : held_nodes_) {
+            const std::span<const ir::keyword> all(held_keywords_);
+            build_.doc.define(held.node, ir::node_kind::object,
+                              all.subspan(held.first, held.count));
+        }
+        build_.resources.add_to(build_.doc);
+        build_.doc.set_root(build_.resources[*opened].root);
         return std::move(build_.doc);
     }
 
 private:
     template <class T>
     using rebind = std::allocator_traits<allocator_type>::template rebind_alloc<T>;
+
+    /** A node whose keywords wait for their references' targets, and where they are held. */
+    struct held_node {
+        /** The node. */
+        ir::node_id node{};
+        /** The first of its keywords, in `held_keywords_`. */
+        std::size_t first = 0;
+        /** How many it has. */
+        std::size_t count = 0;
+    };
+
+    /** A URI the URL policy writes. */
+    using uri_buffer = boost::static_strings::static_string<Traits::url_policy::capacity>;
+
+    /** The base URI of a document without one. */
+    static constexpr std::string_view default_base = "urn:webcpp:root";
 
     /** An anchor's resource, name and dynamism: what makes one unique (invariant 10). */
     using anchor_key = std::tuple<ir::resource_id, ir::string_id, bool>;
@@ -206,14 +227,36 @@ private:
     }
 
     /**
-     The dialect of the root resource: its `$schema`, else `default_dialect`, else the validator's
-     first.
+     The base URI of the root: `base_uri`, normalized, without its fragment, or @ref default_base.
+
+     @return The URI; or, `where` `"options"`, @ref errc::invalid_uri for a `base_uri` that is no
+     URI reference, and @ref errc::unresolvable_reference for one that is not absolute.
     */
-    result<const dialect_keywords*> root_dialect(const boost::json::object* root) {
-        const ir::pointer_id where = ir::empty_pointer;
+    result<ir::string_id> root_base() {
+        const std::string_view given = options_.base_uri;
+        if (given.empty()) {
+            return build_.doc.intern(default_base);
+        }
+        if (is_uri_reference(given) && !Traits::url_policy::is_absolute(given)) {
+            return make_diagnostic(errc::unresolvable_reference, "options", given);
+        }
+        uri_buffer normal;
+        if (!Traits::url_policy::resolve(given, "", normal)) {
+            return make_diagnostic(errc::invalid_uri, "options", given);
+        }
+        return build_.doc.intern(normal);
+    }
+
+    /**
+     The dialect of a resource whose root, at `where` of the current resource, is `root`: its
+     `$schema`, else `inherited`.
+    */
+    result<const dialect_keywords*> dialect_of(const boost::json::object* root,
+                                               const dialect_keywords* inherited,
+                                               ir::pointer_id where) {
         const boost::json::value* schema = root == nullptr ? nullptr : root->if_contains("$schema");
         if (schema == nullptr) {
-            return dialect_entry(options_.default_dialect.value_or(dialects_.front().id));
+            return inherited;
         }
         const auto* uri = schema->if_string();
         if (uri == nullptr) {
@@ -238,28 +281,29 @@ private:
     };
 
     /**
-     The `$id` of the node of `p`, read.
+     The `$id` of the schema `object` at `where` of the current resource, read.
 
      @return Nothing when it has none, else the `$id`; or the refusal of a value that is not a
      string or not UTF-8, or of one that is not an RFC 3986 URI-reference or whose fragment is not
      empty (`errc::invalid_uri`).
     */
-    result<std::optional<id_text>> read_id(const pending& p, const boost::json::object& object) {
+    result<std::optional<id_text>> read_id(const boost::json::object& object,
+                                           ir::pointer_id where) {
         const boost::json::value* id = object.if_contains("$id");
         if (id == nullptr) {
             return std::optional<id_text>{};
         }
         const auto* text = id->if_string();
         if (text == nullptr || !is_valid_utf8(*text)) {
-            return build_.refusal_at_member(errc::invalid_keyword_value, p.pointer, "$id", "$id");
+            return build_.refusal_at_member(errc::invalid_keyword_value, where, "$id", "$id");
         }
         std::string_view uri = *text;
         if (!is_uri_reference(uri)) {
-            return build_.refusal_at_member(errc::invalid_uri, p.pointer, "$id", *text);
+            return build_.refusal_at_member(errc::invalid_uri, where, "$id", *text);
         }
         if (const std::size_t hash = uri.find('#'); hash != std::string_view::npos) {
             if (hash + 1 != uri.size()) {
-                return build_.refusal_at_member(errc::invalid_uri, p.pointer, "$id", *text);
+                return build_.refusal_at_member(errc::invalid_uri, where, "$id", *text);
             }
             uri.remove_suffix(1);
         }
@@ -267,61 +311,206 @@ private:
     }
 
     /**
-     Opens the root resource: its dialect, its base URI and its root node.
+     Reserves the root of the document `fetched`, opens its resource and queues it.
 
-     Tip: the base URI is the root's `$id` when it is absolute, else `urn:webcpp:root`; a relative
-     one would be resolved against that base, which needs the URL policy, so it is refused as
-     `errc::unresolvable_reference` meanwhile, as a nested `$id` is.
-
-     @param root The document's copy of the schema.
-     @param view The copy's id.
-     @return The root's pending value, or the refusal of its `$schema` or its `$id`.
+     @param fetched The document's copy of it, and its exact numbers.
+     @param retrieval The URI it was retrieved by, its base, which finds it whatever its `$id`.
+     @param inherited The dialect it has without a `$schema`.
+     @return Its resource, or the refusal of its `$schema` or its `$id`.
     */
-    result<pending> open_root_resource(const boost::json::value& root, ir::value_id view) {
-        const boost::json::object* object = root.if_object();
-        const auto entry = root_dialect(object);
+    result<ir::resource_id> open_document(const fetched_document<Traits>& fetched,
+                                          ir::string_id retrieval,
+                                          const dialect_keywords* inherited) {
+        const boost::json::value& root = build_.doc.value(fetched.value);
+        const ir::resource_id id = build_.resources.reserve({
+            .uri = retrieval,
+            .parent = build_.resources.next(),
+            .view = fetched.value,
+            .exact = fetched.exact,
+        });
+        build_.resources[id].root = build_.queue({
+            .value = &root,
+            .resource = id,
+            .view = fetched.value,
+        });
+        build_.enter(id);
+        if (const auto r = open_resource(id, root.if_object(), retrieval, inherited); !r) {
+            return r.error();
+        }
+        // Not one's own URI: a document without a base names nothing by the default one.
+        if (build_.doc.string(retrieval) != default_base && !build_.resources.name(retrieval, id)) {
+            return build_.refusal(errc::duplicate_resource, ir::empty_pointer,
+                                  build_.doc.string(retrieval));
+        }
+        return id;
+    }
+
+    /**
+     Opens the resource `id`, whose root is `object`: its dialect, and its URI, its `$id` resolved
+     against `base`, else `base`. The current resource is the one its `place` is in.
+
+     @return Nothing, or the refusal of its `$schema` or its `$id`, at its place:
+     @ref errc::duplicate_resource when another resource has its URI.
+    */
+    result<void> open_resource(ir::resource_id id, const boost::json::object* object,
+                               ir::string_id base, const dialect_keywords* inherited) {
+        const ir::pointer_id where = build_.resources[id].place;
+        const auto entry = dialect_of(object, inherited, where);
         if (!entry) {
             return entry.error();
         }
-        const pending root_pending{
-            .value = &root,
-            .node = build_.doc.reserve(ir::resource_id{0}, ir::empty_pointer),
-            .resource = ir::resource_id{0},
-            .depth = 0,
-            .pointer = ir::empty_pointer,
-            .view = view,
-            .parent_view = view,
-        };
-        std::string_view uri = "urn:webcpp:root";
+        ir::string_id uri = base;
         if (object != nullptr) {
-            const auto id = read_id(root_pending, *object);
-            if (!id) {
-                return id.error();
+            const auto written = read_id(*object, where);
+            if (!written) {
+                return written.error();
             }
-            if (*id && !(*id)->uri.empty()) {
-                if (!is_absolute_uri((*id)->uri)) {
-                    return build_.refusal_at_member(errc::unresolvable_reference,
-                                                    root_pending.pointer, "$id", (*id)->written);
+            if (*written && !(*written)->uri.empty()) {
+                uri_buffer absolute;
+                if (!Traits::url_policy::resolve(build_.doc.string(base), (*written)->uri,
+                                                 absolute)) {
+                    return build_.refusal_at_member(errc::invalid_uri, where, "$id",
+                                                    (*written)->written);
                 }
-                uri = (*id)->uri;
+                uri = build_.doc.intern(absolute);
             }
         }
-        build_.doc.add_resource({
-            .uri = build_.doc.intern(uri),
-            .source_dialect = (*entry)->id,
-            .root = root_pending.node,
-            .parent = ir::resource_id{0},
-            .vocabularies = vocabularies_of((*entry)->keywords),
-            .recursive_anchor = false,
-        });
-        resource_keywords_.push_back((*entry)->keywords);
-        return root_pending;
+        if (!build_.resources.name(uri, id)) {
+            return build_.refusal_at_member(errc::duplicate_resource, where, "$id",
+                                            build_.doc.string(uri));
+        }
+        auto& resource = build_.resources[id];
+        resource.uri = uri;
+        resource.entry = *entry;
+        resource.vocabularies = vocabularies_of((*entry)->keywords);
+        return {};
+    }
+
+    /** Walks every value queued, and those each one queues. */
+    result<void> walk_queued() {
+        while (!build_.work.empty()) {
+            const pending p = build_.work.back();
+            build_.work.pop_back();
+            if (auto r = walk_one(p); !r) {
+                return r;
+            }
+        }
+        return {};
+    }
+
+    /** Sets the target of every reference read, in order, those of the documents reached too. */
+    result<void> resolve_references() {
+        for (std::size_t i = 0; i < references_.size(); ++i) {
+            const open_reference ref = references_[i];
+            const auto target = target_of(ref);
+            if (!target) {
+                return target.error();
+            }
+            std::get<ir::reference>(held_keywords_[ref.keyword].data).target = *target;
+            if (auto r = walk_queued(); !r) {  // a hidden value the pointer reached
+                return r;
+            }
+        }
+        return {};
+    }
+
+    /**
+     The node `ref` refers to.
+
+     @return The node; or the refusal of a URI too long for the URL policy
+     (@ref errc::invalid_uri), of one no document answers, of a fragment that is not a JSON Pointer
+     or points at nothing (@ref errc::invalid_json_pointer), or of a name no anchor has
+     (@ref errc::unresolvable_reference).
+    */
+    result<ir::node_id> target_of(const open_reference& ref) {
+        build_.enter(ref.resource);
+        const std::string_view written = build_.doc.string(ref.uri);
+        std::string_view fragment = written;
+        ir::resource_id resource = ref.resource;
+        uri_buffer absolute;
+        // A fragment alone names the resource it is in, whose URI needs no resolving.
+        if (!written.starts_with('#')) {
+            const std::string_view base = build_.doc.string(build_.resources[ref.resource].uri);
+            if (!Traits::url_policy::resolve(base, written, absolute)) {
+                return build_.refusal(errc::invalid_uri, ref.where, written);
+            }
+            fragment = absolute;
+            const auto found = find_or_load(ref, rfc3986::before(fragment, fragment.find('#')));
+            if (!found) {
+                return found.error();
+            }
+            resource = *found;
+            build_.enter(ref.resource);
+        }
+        const std::size_t hash = fragment.find('#');
+        decode_fragment(
+            hash == std::string_view::npos ? std::string_view() : fragment.substr(hash + 1),
+            fragment_);
+        return node_named(ref, resource, written);
+    }
+
+    /** The resource found by `uri`, or the document it names, loaded and walked. */
+    result<ir::resource_id> find_or_load(const open_reference& ref, std::string_view uri) {
+        const ir::string_id name = build_.doc.intern(uri);
+        if (const auto known = build_.resources.find(name)) {
+            return *known;
+        }
+        const auto fetched = fetch_document(build_, options_, build_.doc.string(name), ref.where);
+        if (!fetched) {
+            return fetched.error();
+        }
+        auto opened = open_document(*fetched, name, build_.resources[ref.resource].entry);
+        if (!opened) {
+            return opened.error();
+        }
+        if (const auto r = walk_queued(); !r) {
+            return r.error();
+        }
+        return *opened;
+    }
+
+    /** The node the fragment in `fragment_` names in `resource`, for `ref`, as `written`. */
+    result<ir::node_id> node_named(const open_reference& ref, ir::resource_id resource,
+                                   std::string_view written) {
+        const std::string_view fragment = fragment_;
+        if (fragment.empty()) {
+            return build_.resources[resource].root;
+        }
+        if (fragment.starts_with('/')) {
+            if (is_valid_utf8(fragment) && is_valid_pointer(fragment)) {
+                if (const auto node = node_at_pointer(build_, resource, fragment)) {
+                    return *node;
+                }
+            }
+            return build_.refusal(errc::invalid_json_pointer, ref.where, written);
+        }
+        if (is_anchor_name(fragment)) {
+            const auto anchor =
+                anchors_.find(anchor_key{resource, build_.doc.intern(fragment), false});
+            if (anchor != anchors_.end()) {
+                return anchor->second;
+            }
+        }
+        return build_.refusal(errc::unresolvable_reference, ref.where, written);
     }
 
     /** Defines the node of `p` from its value, and queues its subschemas in document order. */
     result<void> walk_one(const pending& p) {
+        // A resource not open yet has no URI: what is refused there is spelled from the one it
+        // lies in.
+        const loading_resource<Traits> resource = build_.resources[p.resource];
+        const bool opens = resource.entry == nullptr;
+        build_.enter(opens ? resource.parent : p.resource);
         if (p.depth > options_.max_schema_depth) {
-            return build_.refusal(errc::schema_too_deep, p.pointer, "");
+            return build_.refusal(errc::schema_too_deep, opens ? resource.place : p.pointer, "");
+        }
+        if (opens) {
+            const loading_resource<Traits>& outer = build_.resources[resource.parent];
+            if (auto r = open_resource(p.resource, p.value->if_object(), outer.uri, outer.entry);
+                !r) {
+                return r;
+            }
+            build_.enter(p.resource);
         }
         if (const bool* b = p.value->if_bool()) {
             build_.doc.define(p.node, *b ? ir::node_kind::always_valid : ir::node_kind::never_valid,
@@ -339,6 +528,7 @@ private:
         // An empty object has no keyword whose source needs its view.
         const ir::value_id view = object->empty() ? ir::no_value : build_.view_of(p);
         keywords_.clear();
+        reference_.reset();
         for (const auto& member : *object) {
             if (auto r = read_member(p, view, member.key(), member.value()); !r) {
                 return r;
@@ -347,8 +537,21 @@ private:
         // The work list is a stack: its children reversed, the first in source order comes out
         // first.
         std::reverse(build_.work.begin() + static_cast<std::ptrdiff_t>(queued), build_.work.end());
+        if (reference_) {
+            hold(p.node, *reference_);
+            return {};
+        }
         build_.doc.define(p.node, ir::node_kind::object, keywords_);
         return {};
+    }
+
+    /** Holds back the keywords of `node`, one of them the `$ref` of `reference`, now open. */
+    void hold(ir::node_id node, open_reference reference) {
+        const std::size_t first = held_keywords_.size();
+        held_keywords_.insert(held_keywords_.end(), keywords_.begin(), keywords_.end());
+        held_nodes_.push_back({.node = node, .first = first, .count = keywords_.size()});
+        reference.keyword += first;
+        references_.push_back(reference);
     }
 
     /** Whether `name` is a resource keyword, read before the table and never an IR keyword. */
@@ -359,7 +562,8 @@ private:
 
     /**
      Reads the resource keywords of the node of `p`: `$schema` and `$vocabulary` for their shape,
-     `$id`, which only the root may have yet, and `$anchor` and `$dynamicAnchor`, which name it.
+     and `$anchor` and `$dynamicAnchor`, which name it. `$id` was read when its resource opened;
+     a hidden node's, which opens none, is read here for its shape, and its anchors name nothing.
     */
     result<void> read_resource_keywords(const pending& p, const boost::json::object& object) {
         if (const auto* schema = object.if_contains("$schema");
@@ -376,14 +580,9 @@ private:
                                                 "$vocabulary", "$vocabulary");
             }
         }
-        if (p.node != build_.doc.resources()[static_cast<std::size_t>(p.resource)].root) {
-            const auto id = read_id(p, object);
-            if (!id) {
+        if (p.hidden) {
+            if (const auto id = read_id(object, p.pointer); !id) {
                 return id.error();
-            }
-            if (*id) {
-                return build_.refusal_at_member(errc::unresolvable_reference, p.pointer, "$id",
-                                                (*id)->written);
             }
         }
         if (const auto* name = object.if_contains("$anchor")) {
@@ -413,6 +612,9 @@ private:
             return build_.refusal_at_member(errc::invalid_keyword_value, p.pointer, keyword,
                                             keyword);
         }
+        if (p.hidden) {
+            return {};
+        }
         const ir::string_id name = build_.doc.intern(*text);
         const auto [at, added] =
             anchors_.try_emplace(anchor_key{p.resource, name, dynamic}, p.node);
@@ -435,9 +637,9 @@ private:
      */
     [[nodiscard]] const keyword_rule* rule_of(ir::resource_id resource,
                                               std::string_view name) const noexcept {
-        const auto r = static_cast<std::size_t>(resource);
-        const keyword_rule* rule = rule_named(resource_keywords_[r], name);
-        if (rule == nullptr || (rule->vocabulary & build_.doc.resources()[r].vocabularies) == 0) {
+        const loading_resource<Traits>& r = build_.resources[resource];
+        const keyword_rule* rule = rule_named(r.entry->keywords, name);
+        if (rule == nullptr || (rule->vocabulary & r.vocabularies) == 0) {
             return nullptr;
         }
         return rule;
@@ -472,6 +674,14 @@ private:
         if (!data) {
             return data.error();
         }
+        if (rule->read == reader::ref) {
+            reference_ = open_reference{
+                .resource = p.resource,
+                .where = at,
+                .uri = std::get<ir::reference>(*data).uri,
+                .keyword = keywords_.size(),
+            };
+        }
         keywords_.push_back({
             .kind = rule->kind,
             .name = name_id,
@@ -485,8 +695,13 @@ private:
     const basic_compile_options<Traits>& options_;
     builder<Traits> build_;
     std::vector<ir::keyword, rebind<ir::keyword>> keywords_;
-    std::vector<std::span<const keyword_rule>, rebind<std::span<const keyword_rule>>>
-        resource_keywords_;
+    /** The open `$ref` of the node being read, its keyword by its index in `keywords_`. */
+    std::optional<open_reference> reference_;
+    std::vector<ir::keyword, rebind<ir::keyword>> held_keywords_;
+    std::vector<held_node, rebind<held_node>> held_nodes_;
+    std::vector<open_reference, rebind<open_reference>> references_;
+    /** The fragment of the reference being resolved, decoded. */
+    basic_string<Traits> fragment_;
     boost::container::map<anchor_key, ir::node_id, anchor_less,
                           rebind<std::pair<const anchor_key, ir::node_id>>>
         anchors_;

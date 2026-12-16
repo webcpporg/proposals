@@ -103,6 +103,8 @@ enum class opcode : std::uint8_t {
      of the minimum's two words, then the maximum's; `flags` bit 0, whether there is a maximum.
     */
     loop_contains = 27,
+    /** `$ref`: `a` the target's block, run on the same instance. */
+    jump = 28,
 };
 
 /**
@@ -142,6 +144,7 @@ constexpr std::string_view opcode_name(opcode op) noexcept {
         case opcode::loop_dependent_schemas: return "loop_dependent_schemas";
         case opcode::loop_items: return "loop_items";
         case opcode::loop_contains: return "loop_contains";
+        case opcode::jump: return "jump";
     }
     return "unknown";
 }

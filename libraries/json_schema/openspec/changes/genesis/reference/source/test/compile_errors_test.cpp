@@ -40,7 +40,7 @@ void load_errors() {
     // as its text is, never rounded.
     refused(R"({"minimum": -18446744073709551615})", js::errc::invalid_number, "/minimum",
             "minimum");
-    refused(R"({"$ref": "#/x"})", js::errc::unresolvable_reference, "/$ref", "#/x");
+    refused(R"({"$ref": "#/x"})", js::errc::invalid_json_pointer, "/$ref", "#/x");
     refused("{}", js::errc::unknown_dialect, "options", "http://json-schema.org/draft-07/schema#",
             {.default_dialect = js::dialect::draft7});
     refused(R"({"not": {"not": {"not": {"not": {}}}}})", js::errc::schema_too_deep,
@@ -51,8 +51,8 @@ void load_errors() {
             js::errc::duplicate_anchor, "/$defs/y/$anchor", "a");
     refused(R"({"$dynamicRef": "#meta"})", js::errc::unresolvable_reference, "/$dynamicRef",
             "#meta");
-    refused(R"({"items": {"$id": "urn:b"}})", js::errc::unresolvable_reference, "/items/$id",
-            "urn:b");
+    refused(R"({"items": {"$id": "urn:webcpp:root"}})", js::errc::duplicate_resource, "/items/$id",
+            "urn:webcpp:root");
     refused("{}", js::errc::invalid_keyword_value, "options", "format_assertion",
             {.format_assertion = true});
 }
@@ -82,10 +82,28 @@ void compile_errors() {
     BOOST_TEST(validator.compile(broken).error().code == js::errc::invalid_ir);
 }
 
+void reference_errors() {
+    const auto code = [](std::string_view schema) {
+        return validator.compile(boost::json::parse(schema), {.validate_schema = false})
+            .error()
+            .code;
+    };
+    BOOST_TEST(code(R"({"$id": "http://a/b#frag"})") == js::errc::invalid_uri);
+    BOOST_TEST(code(R"({"$ref": "http://a b/"})") == js::errc::invalid_uri);
+    BOOST_TEST(code(R"({"$ref": "urn:nowhere"})") == js::errc::unresolvable_reference);
+    BOOST_TEST(code(R"({"$ref": "#/$defs/missing"})") == js::errc::invalid_json_pointer);
+    BOOST_TEST(code(R"({"$ref": "#/~2"})") == js::errc::invalid_json_pointer);
+    BOOST_TEST(code(R"({"$defs": {"a": {"$id": "urn:x"}, "b": {"$id": "urn:x"}}})") ==
+               js::errc::duplicate_resource);
+    BOOST_TEST(code(R"({"$defs": {"a": {"$anchor": "x"}, "b": {"$anchor": "x"}}})") ==
+               js::errc::duplicate_anchor);
+}
+
 }  // namespace
 
 int main() {
     load_errors();
     compile_errors();
+    reference_errors();
     return boost::report_errors();
 }

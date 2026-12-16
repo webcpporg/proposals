@@ -156,6 +156,24 @@ public:
           allocator_(a) {}
 
     /**
+     Copies the nodes and the numbers of `other` into this table, which is empty, through its own
+     allocator.
+
+     Tip: the map's own copy would copy each token with the allocator its string selects for a
+     copy, the default resource for a polymorphic one, never this table's.
+    */
+    void copy_from(const exact_table& other) {
+        for (const auto& [s, node] : other.steps_) {
+            steps_.emplace_hint(
+                steps_.end(),
+                step{.parent = s.parent, .token = string(s.token, char_allocator(allocator_))},
+                node);
+        }
+        entries_.assign(other.entries_.begin(), other.entries_.end());
+        recorded_ = other.recorded_;
+    }
+
+    /**
      The entry of `pointer`, or nullptr: for a pointer that is not one, names no number recorded,
      or names one with a token spelled otherwise than its canonical form (an index with a leading
      zero, a `~` not followed by `0` or `1`).

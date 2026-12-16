@@ -15,6 +15,7 @@
 
 #include <webcpp/json_schema/detail/compiler/opcode.hpp>
 #include <webcpp/json_schema/detail/compiler/plan.hpp>
+#include <webcpp/json_schema/detail/json/pointer.hpp>
 #include <webcpp/json_schema/detail/regex/both.hpp>
 #include <webcpp/json_schema/detail/regex/judge.hpp>
 #include <webcpp/json_schema/errors.hpp>
@@ -299,6 +300,7 @@ private:
             case kind::not_:
             case kind::property_names:
             case kind::dependent_schemas: lower_subschemas(node, k); return {};
+            case kind::ref: lower_reference(node, k); return {};
             case kind::if_:
             case kind::then_:
             case kind::else_: lower_conditional(node); return {};
@@ -498,6 +500,13 @@ private:
                                                .b = static_cast<std::uint32_t>(entries.size()),
                                                .location = at,
                                            });
+    }
+
+    /** `$ref`: a jump to the target's block, lowered once however many jump to it. */
+    void lower_reference(ir::node_id node, const ir::keyword& k) {
+        const std::uint32_t at = locate(node, k);
+        const std::uint32_t b = block_of(std::get<ir::reference>(k.data).target);
+        emit({.op = opcode::jump, .a = b, .location = at});
     }
 
     /** The keywords of `node` of the kinds `kinds`, those it has, in the order they stand. */
@@ -860,30 +869,24 @@ private:
 
     /**
      The refusal of `pattern`: `code`, `where` the pointer of the keyword (and of the member, for
-     `patternProperties`), `what` the pattern and, when `why` is not empty, why in parentheses.
+     `patternProperties`), after its resource's URI and a `#` in any but the root's, `what` the
+     pattern and, when `why` is not empty, why in parentheses.
     */
     diagnostic refuse(errc code, ir::node_id node, const ir::keyword& k, std::string_view pattern,
                       bool member, const regex::words& why) {
         where_.clear();
         document_.write_pointer(document_.at(node).pointer, where_);
-        append_token(document_.string(k.name));
+        append_token(where_, document_.string(k.name));
         if (member) {
-            append_token(pattern);
+            append_token(where_, pattern);
+        }
+        if (const ir::resource_id resource = document_.at(node).resource;
+            resource != ir::resource_id{0}) {
+            make_absolute(
+                where_,
+                document_.string(document_.resources()[static_cast<std::size_t>(resource)].uri));
         }
         return make_diagnostic(code, where_, regex::pattern_and_reason(pattern, why));
-    }
-
-    /** Appends to the refusal's pointer a slash and `name`, escaped as RFC 6901 writes it. */
-    void append_token(std::string_view name) {
-        where_.push_back('/');
-        for (const char c : name) {
-            if (c == '~' || c == '/') {
-                where_.push_back('~');
-                where_.push_back(c == '~' ? '0' : '1');
-            } else {
-                where_.push_back(c);
-            }
-        }
     }
 
     const document_type& document_;

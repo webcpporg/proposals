@@ -62,6 +62,25 @@ void blocks_follow_a_breadth_first_walk() {
         "  2 ret\n");
 }
 
+// A jump is one instruction, and its target one block, however many jump to it.
+void a_reference_is_a_jump() {
+    BOOST_TEST_EQ(
+        plan(
+            R"({"allOf": [{"$ref": "#/$defs/a"}, {"$ref": "#/$defs/a"}], "$defs": {"a": {"$ref": "#"}}})"),
+        "block 0 urn:webcpp:root#\n"
+        "  0 all_of 1 2 ; urn:webcpp:root#/allOf\n"
+        "  1 ret\n"
+        "block 1 urn:webcpp:root#/allOf/0\n"
+        "  0 jump 3 ; urn:webcpp:root#/allOf/0/$ref\n"
+        "  1 ret\n"
+        "block 2 urn:webcpp:root#/allOf/1\n"
+        "  0 jump 3 ; urn:webcpp:root#/allOf/1/$ref\n"
+        "  1 ret\n"
+        "block 3 urn:webcpp:root#/$defs/a\n"
+        "  0 jump 0 ; urn:webcpp:root#/$defs/a/$ref\n"
+        "  1 ret\n");
+}
+
 void a_bad_pattern_is_refused_by_place() {
     BOOST_TEST_EQ(plan(R"({"properties": {"a": {"pattern": "("}}})"),
                   "the pattern is not a valid regular expression /properties/a/pattern");
@@ -409,6 +428,7 @@ void names_are_json_strings_and_the_location_is_stable() {
 int main() {
     assertions_are_guarded_by_type();
     blocks_follow_a_breadth_first_walk();
+    a_reference_is_a_jump();
     a_bad_pattern_is_refused_by_place();
     constants_are_unguarded();
     numbers_are_guarded_by_number();
