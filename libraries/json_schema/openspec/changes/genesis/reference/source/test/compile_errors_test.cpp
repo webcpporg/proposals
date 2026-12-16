@@ -184,6 +184,46 @@ void cycles() {
     }
 }
 
+// What applies to one value, one schema from another, is bounded as the nesting of schemas is.
+void chains() {
+    const auto where = [](std::string_view schema, std::size_t most) {
+        const auto compiled = validator.compile(
+            *js::parse(schema), {.validate_schema = false, .max_schema_depth = most});
+        if (compiled) {
+            return std::string("compiled");
+        }
+        BOOST_TEST(compiled.error().code == js::errc::schema_too_deep);
+        BOOST_TEST(compiled.error().what.empty());
+        return std::string(compiled.error().where);
+    };
+    // Three steps: the root to a, a to b, b to c.
+    constexpr std::string_view three = R"({"$ref": "#/$defs/a", "$defs": {
+        "c": true, "b": {"$ref": "#/$defs/c"}, "a": {"$ref": "#/$defs/b"}}})";
+    BOOST_TEST_EQ(where(three, 3), "compiled");
+    BOOST_TEST_EQ(where(three, 2), "/$ref");
+    // Through any keyword that applies to the same value, and the longest way, not the first.
+    constexpr std::string_view mixed = R"({"anyOf": [true, {"$ref": "#/$defs/a"}], "$defs": {
+        "a": {"allOf": [true, {"not": {"$ref": "#/$defs/b"}}]}, "b": true}})";
+    BOOST_TEST_EQ(where(mixed, 5), "compiled");
+    BOOST_TEST_EQ(where(mixed, 4), "/anyOf");
+    // A chain met again from elsewhere counts whole, in a schema nothing refers to too.
+    constexpr std::string_view again = R"({"$defs": {
+        "a": {"$ref": "#/$defs/b"}, "b": {"$ref": "#/$defs/c"}, "c": true,
+        "z": {"$ref": "#/$defs/a"}}})";
+    BOOST_TEST_EQ(where(again, 3), "compiled");
+    BOOST_TEST_EQ(where(again, 2), "/$defs/z/$ref");
+    // A $dynamicRef is one step to whatever it may find.
+    constexpr std::string_view dynamic = R"({"$id": "urn:root", "$defs": {
+        "t": {"$dynamicAnchor": "t", "$ref": "#/$defs/a"}, "a": {"$ref": "#/$defs/b"}, "b": true,
+        "in": {"$id": "urn:in", "$dynamicRef": "#t", "$defs": {"t": {"$dynamicAnchor": "t"}}}}})";
+    BOOST_TEST_EQ(where(dynamic, 3), "compiled");
+    BOOST_TEST_EQ(where(dynamic, 2), "urn:in#/$dynamicRef");
+    // What descends into the instance starts another.
+    constexpr std::string_view consumed = R"({"$ref": "#/$defs/a", "$defs": {
+        "a": {"items": {"$ref": "#/$defs/b"}}, "b": {"properties": {"x": {"$ref": "#"}}}}})";
+    BOOST_TEST_EQ(where(consumed, 2), "compiled");
+}
+
 // 2019-09's $recursiveRef has a place in the IR, and no dialect that writes it yet.
 void a_recursive_reference_is_refused() {
     js::ir::document d;
@@ -235,6 +275,7 @@ int main() {
     compile_errors();
     reference_errors();
     cycles();
+    chains();
     a_recursive_reference_is_refused();
     return boost::report_errors();
 }

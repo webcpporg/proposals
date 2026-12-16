@@ -180,7 +180,14 @@ struct basic_compile_options {
     /** The user vocabularies whose keywords the compile reads, as active as each one says. */
     std::span<const basic_vocabulary<Traits>> vocabularies = {};
 
-    /** The deepest nesting of schemas the compile reads; deeper is `errc::schema_too_deep`. */
+    /**
+     The deepest nesting of schemas the compile reads; deeper is `errc::schema_too_deep`.
+
+     It also bounds the schemas applied to one value one from another, through `$ref`,
+     `$dynamicRef`, `allOf` and the other keywords that stay on the value: `validate` records an
+     error for each, with its whole path, so a failure at the end of such a chain costs the square
+     of its length.
+    */
     std::size_t max_schema_depth = default_max_schema_depth;
 };
 

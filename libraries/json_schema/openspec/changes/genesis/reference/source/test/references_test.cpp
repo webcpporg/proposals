@@ -495,13 +495,13 @@ void the_first_fault() {
 // A document reached by reference is held to the depth limit, counted from its own root.
 void depth() {
     js::registry registry;
-    (void)registry.add("urn:deep", boost::json::parse(R"({"not": {"not": {"not": {}}}})"));
-    const std::string_view schema = R"({"not": {"not": {"$ref": "urn:deep"}}})";
+    (void)registry.add("urn:deep", boost::json::parse(R"({"items": {"items": {"items": {}}}})"));
+    const std::string_view schema = R"({"items": {"items": {"$ref": "urn:deep"}}})";
     BOOST_TEST(compile(schema, {.registry = &registry, .max_schema_depth = 3}).has_value());
-    refused(schema, js::errc::schema_too_deep, "urn:deep#/not/not/not", "",
+    refused(schema, js::errc::schema_too_deep, "urn:deep#/items/items/items", "",
             {.registry = &registry, .max_schema_depth = 2});
-    refused(R"({"not": {"$id": "urn:x", "not": {"$id": "urn:y"}}})", js::errc::schema_too_deep,
-            "urn:x#/not", "", {.max_schema_depth = 1});
+    refused(R"({"items": {"$id": "urn:x", "items": {"$id": "urn:y"}}})", js::errc::schema_too_deep,
+            "urn:x#/items", "", {.max_schema_depth = 1});
 }
 
 }  // namespace

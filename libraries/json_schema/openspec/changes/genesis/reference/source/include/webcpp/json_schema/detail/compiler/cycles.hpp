@@ -5,8 +5,8 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 /**
- The search for a cycle of references that consumes no part of the instance, which a validation
- would follow for ever: the compiler refuses it.
+ The search for a chain of schemas applied to one value that never ends, a cycle, which a validation
+ would follow for ever, or that is too long: the compiler refuses both.
 */
 #ifndef WEBCPP_JSON_SCHEMA_DETAIL_COMPILER_CYCLES_HPP
 #define WEBCPP_JSON_SCHEMA_DETAIL_COMPILER_CYCLES_HPP
@@ -14,6 +14,7 @@
 #include <webcpp/json_schema/config.hpp>
 
 #include <webcpp/json_schema/detail/compiler/plan.hpp>
+#include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
 #include <webcpp/json_schema/ir/ids.hpp>
 #include <webcpp/json_schema/ir/keyword.hpp>
@@ -34,7 +35,8 @@
 namespace webcpp::json_schema::detail {
 
 /**
- Searches a document for a cycle of its in-place edges, depth first, on a stack of its own.
+ Searches a document for a cycle of its in-place edges, or a chain of too many, depth first, on a
+ stack of its own.
 
  An in-place edge goes from a node to one applied to the same instance: a subschema of `allOf`,
  `anyOf`, `oneOf`, `not`, `if`, `dependentSchemas`, of `then` and `else` beside an `if`, the target
@@ -57,14 +59,27 @@ public:
     /** The document searched. */
     using document_type = ir::basic_document<Traits>;
 
-    /** A cycle: its keywords, each the one that leads to the next one's node. */
-    using cycle = plan<Traits>::template table<keyword_location>;
+    /** A list of keywords. */
+    using keyword_list = plan<Traits>::template table<keyword_location>;
 
-    /** A search of `document`, which is checked and outlives it, in `allocator`. */
-    cycle_search(const document_type& document, allocator_type allocator)
+    /** What the search refuses. */
+    struct fault {
+        /** @ref errc::reference_cycle, or @ref errc::schema_too_deep for a chain too long. */
+        errc code = errc::reference_cycle;
+        /** A cycle's keywords, each the one that leads to the next one's node; a chain's first. */
+        keyword_list keywords;
+    };
+
+    /**
+     A search of `document`, which is checked and outlives it, in `allocator`, for a cycle or a
+     chain of more than `longest` edges.
+    */
+    cycle_search(const document_type& document, std::size_t longest, allocator_type allocator)
         : document_(document),
+          longest_(longest),
           anchors_(rebind<std::pair<ir::string_id, ir::node_id>>(allocator)),
           state_(rebind<colour>(allocator)),
+          lengths_(rebind<std::uint32_t>(allocator)),
           path_(rebind<step>(allocator)),
           found_(rebind<keyword_location>(allocator)) {
         for (const ir::anchor& a : document.anchors()) {
@@ -74,17 +89,21 @@ public:
         }
         std::ranges::sort(anchors_);
         state_.resize(document.size() + anchors_.size(), colour::white);
+        lengths_.resize(state_.size(), 0);
     }
 
     /**
-     Finds the first cycle, from the nodes in the order of their ids.
+     Finds the first cycle or chain too long, from the nodes in the order of their ids.
 
-     @return The cycle, or nothing when there is none.
+     @return The fault, or nothing when there is none.
     */
-    std::optional<cycle> find() {
+    std::optional<fault> find() {
         for (std::size_t start = 0; start < document_.size(); ++start) {
-            if (state_[start] == colour::white && reaches_itself(start)) {
-                return std::move(found_);
+            if (state_[start] != colour::white) {
+                continue;
+            }
+            if (const auto code = follow(start)) {
+                return fault{.code = *code, .keywords = std::move(found_)};
             }
         }
         return std::nullopt;
@@ -103,7 +122,7 @@ private:
         white,
         /** On the path. */
         grey,
-        /** Done: no cycle goes through it. */
+        /** Done: no cycle goes through it, and `lengths_` has its longest chain. */
         black,
     };
 
@@ -127,25 +146,49 @@ private:
         std::size_t item = 0;
     };
 
-    /** Follows every edge from `start`; whether one closes a cycle, then in `found_`. */
-    bool reaches_itself(std::size_t start) {
+    /** Follows every edge from `start`, and returns the first fault, its keywords in `found_`. */
+    std::optional<errc> follow(std::size_t start) {
         visit(start, std::nullopt);
         while (!path_.empty()) {
             const std::optional<edge> next = next_edge(path_.back());
             if (!next) {
-                state_[path_.back().vertex] = colour::black;
+                const step done = path_.back();
+                state_[done.vertex] = colour::black;
                 path_.pop_back();
+                if (!path_.empty() && !lengthen({.target = done.vertex, .via = done.via})) {
+                    return errc::schema_too_deep;
+                }
                 continue;
             }
-            if (state_[next->target] == colour::grey) {
-                close(*next);
-                return true;
-            }
-            if (state_[next->target] == colour::white) {
-                visit(next->target, next->via);
+            switch (state_[next->target]) {
+                case colour::white: visit(next->target, next->via); break;
+                case colour::grey: close(*next); return errc::reference_cycle;
+                case colour::black:
+                    if (!lengthen(*next)) {
+                        return errc::schema_too_deep;
+                    }
+                    break;
             }
         }
-        return false;
+        return std::nullopt;
+    }
+
+    /**
+     Counts in the longest chain of the last vertex of the path the one through `e`, whose target
+     is done. One from a name to an anchor of it adds nothing: it is half of a `$dynamicRef`'s.
+
+     @return False when that is too long, the keyword of `e` then in `found_`: only an edge with
+     one makes a chain longer than its target's, which was not too long.
+    */
+    bool lengthen(const edge& e) {
+        const std::size_t length = lengths_[e.target] + std::size_t{e.via ? 1U : 0U};
+        if (e.via && length > longest_) {
+            found_.push_back(*e.via);
+            return false;
+        }
+        std::uint32_t& longest = lengths_[path_.back().vertex];
+        longest = std::max(longest, static_cast<std::uint32_t>(length));
+        return true;
     }
 
     void visit(std::size_t vertex, const std::optional<keyword_location>& via) {
@@ -253,12 +296,16 @@ private:
     }
 
     const document_type& document_;
+    /** The most edges a chain may have. */
+    std::size_t longest_;
     /** The dynamic anchors, by name. */
     table<std::pair<ir::string_id, ir::node_id>> anchors_;
     /** Each vertex's: the nodes' by id, then the anchors', of which a name's first is its own. */
     table<colour> state_;
+    /** The edges of the longest chain from each vertex done, in the order of `state_`. */
+    table<std::uint32_t> lengths_;
     table<step> path_;
-    cycle found_;
+    keyword_list found_;
 };
 
 }  // namespace webcpp::json_schema::detail

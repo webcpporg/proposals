@@ -144,7 +144,9 @@ public:
      @param allocator The allocator of the compiled schema, and of the compile's scratch.
      @return The schema, or the diagnostic of the first fault: the load's, then the compiler's:
      @ref errc::reference_cycle, for references that lead back to themselves on the same part of the
-     instance, `where` the first one's location and `what` all of theirs; then
+     instance, `where` the first one's location and `what` all of theirs;
+     @ref errc::schema_too_deep, for more than `max_schema_depth` schemas applied to one value one
+     from another, `where` the first keyword of the chain; then
      @ref errc::invalid_regex, @ref errc::unsupported_regex or @ref errc::dangerous_regex for the
      first pattern refused, `where` its pointer and `what` the pattern.
      @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
@@ -190,8 +192,8 @@ public:
      first, then the compiler, over a copy in `allocator`.
 
      @param document The document.
-     @param options The options; the compiler reads `regex_step_budget`, `regex_limits` and
-     `accept_dangerous_regex`.
+     @param options The options; the compiler reads `max_schema_depth`, `regex_step_budget`,
+     `regex_limits` and `accept_dangerous_regex`.
      @param allocator The allocator of the compiled schema, and of the compile's scratch.
      @return The schema; @ref errc::invalid_ir for a document `check` refuses; or the first
      pattern refused, as the other overloads'.

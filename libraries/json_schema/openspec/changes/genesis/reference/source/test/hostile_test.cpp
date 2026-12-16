@@ -93,23 +93,42 @@ void hostile_patterns_are_values() {
     BOOST_TEST(validator.compile(schema).error().code == js::errc::unsupported_regex);
 }
 
-void a_long_chain_of_references_compiles_and_runs() {
-    boost::json::monotonic_resource storage;
+/** A schema whose root refers to the first of `length` references, each to the next. */
+boost::json::value chain_of(boost::json::monotonic_resource& storage, std::size_t length) {
     boost::json::object defs(&storage);
-    for (int i = 0; i < 100000; ++i) {
+    for (std::size_t i = 1; i < length; ++i) {
         defs["d" + std::to_string(i)] =
             boost::json::object{{"$ref", "#/$defs/d" + std::to_string(i + 1)}};
     }
-    defs["d100000"] = boost::json::object{{"type", "integer"}};
+    defs["d" + std::to_string(length)] = boost::json::object{{"type", "integer"}};
     boost::json::object schema(&storage);
     schema["$defs"] = std::move(defs);
-    schema["$ref"] = "#/$defs/d0";
-    const auto chain = validator.compile(schema, {.validate_schema = false});
-    if (!BOOST_TEST(chain.has_value())) {
-        return;
+    schema["$ref"] = "#/$defs/d1";
+    return schema;
+}
+
+// A failing validate records an error for each reference of a chain, each with its whole path, so
+// a compile bounds the chain; a program that raises the bound gets a schema that runs on the heap.
+void a_long_chain_of_references_is_bounded() {
+    boost::json::monotonic_resource storage;
+    constexpr std::size_t most = js::default_max_schema_depth;
+    const auto longest = validator.compile(chain_of(storage, most), {.validate_schema = false});
+    if (BOOST_TEST(longest.has_value())) {
+        const boost::json::value text = "x";
+        const auto outcome = longest->validate(text);
+        BOOST_TEST_EQ(outcome->errors().size(), most + 1);
     }
-    BOOST_TEST(chain->is_valid(boost::json::value(1)));
-    BOOST_TEST(!chain->is_valid(boost::json::value("x")));
+    for (const std::size_t length : {most + 1, std::size_t{100000}}) {
+        const auto refused =
+            validator.compile(chain_of(storage, length), {.validate_schema = false});
+        BOOST_TEST(refused.error().code == js::errc::schema_too_deep);
+    }
+    const auto raised = validator.compile(chain_of(storage, 100000),
+                                          {.validate_schema = false, .max_schema_depth = 100000});
+    if (BOOST_TEST(raised.has_value())) {
+        BOOST_TEST(raised->is_valid(boost::json::value(1)));
+        BOOST_TEST(!raised->is_valid(boost::json::value("x")));
+    }
 }
 
 void a_recursive_schema_meets_a_deep_instance() {
@@ -182,7 +201,7 @@ int main() {
     a_deep_schema_is_refused_and_freed();
     deep_instances_never_reach_the_stack();
     hostile_patterns_are_values();
-    a_long_chain_of_references_compiles_and_runs();
+    a_long_chain_of_references_is_bounded();
     a_recursive_schema_meets_a_deep_instance();
     many_dynamic_references_and_anchors();
     a_long_cycle_is_a_value();

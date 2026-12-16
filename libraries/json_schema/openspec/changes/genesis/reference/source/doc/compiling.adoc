@@ -33,7 +33,8 @@ members it sets, `js::compile_options{.max_schema_depth = 4096}`. Today a
 compile honours:
 
 * `default_dialect`, the dialect of a schema without `$schema`;
-* `max_schema_depth`, the deepest nesting it reads;
+* `max_schema_depth`, the deepest nesting it reads, and the longest chain of
+  schemas applied to one value;
 * `registry`, `resolver` and `base_uri`, which say what a reference reaches
   (<<json_schema-references>>);
 * `regex_step_budget`, `regex_limits` and `accept_dangerous_regex`, which

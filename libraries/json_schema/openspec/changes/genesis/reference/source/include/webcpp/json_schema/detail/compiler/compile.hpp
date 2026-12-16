@@ -194,18 +194,24 @@ public:
     }
 
     /**
-     Refuses a document with a cycle of references that consumes no part of the instance.
+     Refuses a document with a chain of schemas applied to one value that never ends, or longer
+     than `longest` steps.
 
-     @return Nothing, or @ref errc::reference_cycle, `where` the cycle's first keyword and `what`
-     its keywords' locations, joined by ` -> `.
+     @return Nothing, or, `where` the chain's first keyword, @ref errc::reference_cycle, `what` the
+     locations of the cycle's keywords, joined by ` -> `, or @ref errc::schema_too_deep.
     */
-    result<void> refuse_cycle() {
-        const auto cycle = cycle_search<Traits>(document_, allocator_).find();
-        if (!cycle) {
+    result<void> refuse_endless(std::size_t longest) {
+        const auto fault = cycle_search<Traits>(document_, longest, allocator_).find();
+        if (!fault) {
             return {};
         }
+        const keyword_location& first = fault->keywords.front();
+        if (fault->code != errc::reference_cycle) {
+            spell(first.node, keyword_at(first));
+            return make_diagnostic(fault->code, where_, "");
+        }
         auto around = basic_string<Traits>(rebind<char>(allocator_));
-        for (const keyword_location& at : *cycle) {
+        for (const keyword_location& at : fault->keywords) {
             if (around.size() > decltype(diagnostic::what)::static_capacity) {
                 break;  // the diagnostic holds no more, however long the cycle
             }
@@ -215,7 +221,7 @@ public:
             spell(at.node, keyword_at(at));
             around.append(where_);
         }
-        spell(cycle->front().node, keyword_at(cycle->front()));
+        spell(first.node, keyword_at(first));
         return make_diagnostic(errc::reference_cycle, where_, around);
     }
 
@@ -1049,10 +1055,12 @@ private:
  @tparam Traits The traits of the document.
  @param document The document, which @ref ir::basic_document::check accepts.
  @param allocator The allocator of the plan, its compiled patterns and the scratch.
- @param options The options; the compiler reads `regex_step_budget`, `regex_limits` and
- `accept_dangerous_regex`.
+ @param options The options; the compiler reads `max_schema_depth`, `regex_step_budget`,
+ `regex_limits` and `accept_dangerous_regex`.
  @return The plan; @ref errc::reference_cycle, the cycle's keywords in `what`, for a document with
- a cycle of references that consumes no part of the instance, wherever it is;
+ a cycle of references that consumes no part of the instance, wherever it is, and
+ @ref errc::schema_too_deep for a chain of schemas applied to one value of more than
+ `max_schema_depth` steps;
  @ref errc::invalid_ir for a `$recursiveRef`, which no dialect read yet writes; or the refusal of
  the first pattern, in the walk's order, that is refused:
  @ref errc::invalid_regex, @ref errc::unsupported_regex or @ref errc::dangerous_regex, `where` its
@@ -1067,7 +1075,7 @@ result<plan<Traits>> compile_plan(
     const ir::basic_document<Traits>& document, typename Traits::allocator_type allocator,
     const basic_compile_options<Traits>& options = basic_compile_options<Traits>()) {
     lowering<Traits> lower(document, allocator, options);
-    if (const auto r = lower.refuse_cycle(); !r) {
+    if (const auto r = lower.refuse_endless(options.max_schema_depth); !r) {
         return r.error();
     }
     (void)lower.block_of(document.root());
