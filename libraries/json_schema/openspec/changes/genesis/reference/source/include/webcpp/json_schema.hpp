@@ -49,6 +49,9 @@
 #include <webcpp/json_schema/registry/registry.hpp>
 #include <webcpp/json_schema/registry/resolver.hpp>
 
+#include <webcpp/json_schema/url/boost_url.hpp>
+#include <webcpp/json_schema/url/url_policy.hpp>
+
 #include <webcpp/json_schema/validator/options.hpp>
 #include <webcpp/json_schema/validator/schema.hpp>
 #include <webcpp/json_schema/validator/validator.hpp>

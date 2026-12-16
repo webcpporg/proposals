@@ -8,7 +8,7 @@
 // global operator new replaced here, over every case of the 2020-12 suite: a schema without a
 // pattern, parsed, compiled and validated, allocates nothing globally; a schema with one allocates
 // globally only Boost.Regex's compiled program and backtracking stack, the stated exception, which
-// this test measures; and is_valid allocates nothing on its common path.
+// this test measures; is_valid allocates nothing on its common path, and the URL policy nothing.
 
 #include <webcpp/json_schema.hpp>
 
@@ -17,6 +17,7 @@
 
 #include <boost/config.hpp>
 #include <boost/core/lightweight_test.hpp>
+#include <boost/static_string/static_string.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -211,9 +212,29 @@ struct exception_measured {
     std::size_t most_per_validation = 0;
 };
 
+/** The URL policy works in its buffers alone, whatever the URI or the error. */
+void resolving_allocates_nothing() {
+    const std::string long_base = "http://example.com/" + std::string(3000, 'a') + "/b/../c";
+    const std::string too_long(5000, 'x');
+    boost::static_strings::static_string<js::boost_url<>::capacity> out;
+    const std::size_t before = global_allocations;
+    counting = true;
+    for (const std::string_view ref : {
+             std::string_view("../x/%7e/%2e%2e/y?q#f"),
+             std::string_view("urn:webcpp:root"),
+             std::string_view("a b"),
+             std::string_view(too_long),
+         }) {
+        static_cast<void>(js::boost_url<>::resolve(long_base, ref, out));
+    }
+    counting = false;
+    BOOST_TEST_EQ(global_allocations, before);
+}
+
 }  // namespace
 
 int main() {
+    resolving_allocates_nothing();
     const std::vector<sample> samples = read_samples();
     const js::validator_for<js::draft2020_12> validator;
     malloc_resource upstream;

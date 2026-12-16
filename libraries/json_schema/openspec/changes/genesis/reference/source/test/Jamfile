@@ -70,6 +70,9 @@ webcpp.run utf8 : utf8_test.cpp ;
 # resource URI to, against webcpp::lexical's rules over Boost.URL.
 webcpp.headers-alone json_schema : ../include : json_schema/detail/uri/*.hpp ;
 webcpp.run uri : uri_test.cpp ;
+# The URL policy, against a resolver written from RFC 3986's pseudocode.
+webcpp.headers-alone json_schema : ../include : json_schema/url/*.hpp ;
+webcpp.run url : url_test.cpp ;
 webcpp.run json_memory : json_memory_test.cpp ;
 # An allocation that scratch cannot make reaches the caller of equal and of
 # deep_copy as std::bad_alloc, which this test catches; built without

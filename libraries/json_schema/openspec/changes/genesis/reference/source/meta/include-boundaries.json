@@ -224,6 +224,23 @@
                 "webcpp/lexical/detail"
             ],
             "why": "the Boost backend reads a pattern through lexical's public regex headers, never its detail"
+        },
+        {
+            "headers": ["include/webcpp/json_schema/url/url_policy.hpp"],
+            "must-not-include": [
+                "boost/locale",
+                "boost/regex",
+                "webcpp/regex",
+                "srell",
+                "boost/url",
+                "webcpp/lexical"
+            ],
+            "why": "the URL policy's concept knows no engine"
+        },
+        {
+            "headers": ["include/webcpp/json_schema/url/boost_url.hpp"],
+            "must-not-include": ["boost/locale", "boost/regex", "webcpp/regex", "srell", "webcpp/lexical"],
+            "why": "Boost.URL's one header reaches no other engine"
         }
     ]
 }
