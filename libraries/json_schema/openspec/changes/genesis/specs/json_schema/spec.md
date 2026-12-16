@@ -473,7 +473,7 @@ The official meta-schemas of 2020-12 and its vocabularies, 2019-09 and its vocab
 - **THEN** the answer is the text of draft 7's meta-schema, as json-schema.org serves it
 
 ### Requirement: Meta-schema validation at compile
-With `validate_schema` (the default), `compile` SHALL validate the schema, and each document it reaches through the registry or the resolver, against the bundled meta-schema of its root's dialect before walking it; a violation MUST be `errc::meta_schema_violation` with `where` the first error's instance location in the schema, after the document's URI and a `#` when it is not the schema's own, and `what` its keyword. The meta-schema SHALL be compiled once for a compile, or once for a registry, with the default options whatever the compile's are, and a bundled document is never checked. The check MUST descend as deep as a schema within `max_schema_depth` may, a deeper one being `errc::schema_too_deep`, and MUST leave to the walk a fault of a number whose double is not its value. `load`, and `compile` of an IR document, never check. With it off, the loader refuses shapes the meta-schema would refuse with `errc::invalid_keyword_value`.
+With `validate_schema` (the default), `compile` SHALL validate the schema, and each document it reaches through the registry or the resolver, against its root's meta-schema, the bundled one of its dialect or the custom one its `$schema` names, before walking it; a violation MUST be `errc::meta_schema_violation` with `where` the first error's instance location in the schema, after the document's URI and a `#` when it is not the schema's own, and `what` its keyword. A bundled meta-schema SHALL be compiled once for a compile, or once for a registry, with the default options whatever the compile's are; a custom one once for each compile, with that compile's options, no registry keeping it. No meta-schema is checked against its own, so that one compile runs inside another and never more, and a bundled document is never checked. The check MUST descend as deep as a schema within `max_schema_depth` may, a deeper one being `errc::schema_too_deep`, and MUST leave to the walk a fault of a number whose double is not its value. `load`, and `compile` of an IR document, never check. With it off, the loader refuses shapes the meta-schema would refuse with `errc::invalid_keyword_value`.
 
 #### Scenario: A negative maxLength
 - **WHEN** `{"maxLength": -1}` is compiled with the default options
@@ -492,11 +492,21 @@ With `validate_schema` (the default), `compile` SHALL validate the schema, and e
 - **THEN** it compiles, though its double is 0
 
 ### Requirement: Vocabularies of a meta-schema
-`$vocabulary` SHALL be read only from a meta-schema (2019-09, 2020-12). A required vocabulary the validator does not know, official or user, MUST be `errc::unknown_vocabulary` naming its URI; an optional unknown one is ignored; a known vocabulary left out turns its keywords `unknown` in every resource using that meta-schema; `format-assertion` turns format assertion on. Vocabularies are not inherited through `$ref`.
+A `$schema` that names no official dialect SHALL name a custom meta-schema, looked up in the registry, among the bundled ones and through the resolver; one that none has, or an official URI in another spelling, MUST be `errc::unknown_dialect`. Its dialect is the one its own `$schema` names, through any number of custom ones up to `max_schema_depth`, past which it is `errc::schema_too_deep`; meta-schemas that name each other are `errc::unknown_dialect`.
+
+`$vocabulary` SHALL be read only from a meta-schema (2019-09, 2020-12). A required vocabulary the validator does not know, official or user, MUST be `errc::unknown_vocabulary` naming its URI; an optional unknown one is ignored; a known vocabulary listed is read whether it is required or not; a known vocabulary left out turns its keywords `unknown` in every resource using that meta-schema, but for the core one, which is always read; `format-assertion` turns format assertion on. A meta-schema without `$vocabulary` has every vocabulary of its dialect. The vocabularies of a meta-schema another one refers to through `$ref` MUST NOT be added to its own. A fault in a custom meta-schema MUST be reported with `where` starting with its URI and a `#`.
 
 #### Scenario: A required unknown vocabulary
 - **WHEN** a schema's custom meta-schema requires `https://example.com/vocab/x` and no such vocabulary is registered
 - **THEN** the load fails with `unknown_vocabulary` naming that URI
+
+#### Scenario: A vocabulary left out
+- **WHEN** a schema's custom meta-schema lists the core and applicator vocabularies alone, and `{"minimum": 10}` written for it validates `1`
+- **THEN** the instance is valid, and `minimum` is an unknown keyword of the IR
+
+#### Scenario: Meta-schemas that name each other
+- **WHEN** `urn:one` has the `$schema` `urn:two`, which has the `$schema` `urn:one`, and a schema names `urn:one`
+- **THEN** the load fails with `unknown_dialect`, `where` `urn:two#/$schema`
 
 ### Requirement: Unknown keywords
 An unknown keyword SHALL be, by `unknown_keywords::dialect_default`, an annotation in 2019-09 and 2020-12, inert in drafts 4 to 7, and `errc::unknown_keyword` in OpenAPI 3.0 unless it starts with `x-`. The option MUST also offer `annotate`, `ignore` and `reject`. A schema inside an unknown keyword is loaded only when a reference reaches it, and an `$id` inside it registers no resource.

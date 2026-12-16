@@ -1460,10 +1460,14 @@ keyword (S5).
 Read only from a meta-schema (2019-09, 2020-12). A required (`true`)
 vocabulary the validator does not know, official or user, is
 `errc::unknown_vocabulary` naming its URI; an optional unknown one is
-ignored; a known vocabulary left out switches its keywords to `unknown` for
-every resource using that meta-schema; `format-assertion` sets
-`format_payload::assertion` (S4). Vocabularies are not inherited through
-`$ref`.
+ignored; a known one is read whether it is required or not; a known
+vocabulary left out switches its keywords to `unknown` for
+every resource using that meta-schema, but for the core one, always read;
+`format-assertion` sets `format_payload::assertion` (S4). Without a
+`$vocabulary`, every vocabulary of the dialect is read. Vocabularies are not
+inherited through `$ref`. The dialect is the one the meta-schema's own
+`$schema` names, through a chain of custom ones of at most
+`max_schema_depth`, followed in a loop.
 
 ## 9. Output and messages
 

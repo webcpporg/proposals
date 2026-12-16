@@ -8240,6 +8240,22 @@ $G commit -m "json_schema: schemas checked against their meta-schemas first, the
 
 ### Task E2.6: `$vocabulary` and custom meta-schemas
 
+> **Done 2026-12-16.** `source/` supersedes the code below, which it differs from in these points:
+> - what a `$schema` names is found by a class of its own, `detail/loader/dialects.hpp`, one for a
+>   compile, shared by the load and the check, so that a custom meta-schema is fetched once; the
+>   tests are in `test/custom_meta_schema_test.cpp`;
+> - a custom meta-schema is compiled without being checked against its own. Otherwise a resolver
+>   that answers each meta-schema with another would nest a compile for each on the C++ stack;
+> - a registry does not keep a compiled custom meta-schema: what it refers to may come from the
+>   resolver, which another compile may answer otherwise;
+> - the core vocabulary is always read, and a listed vocabulary that is known is read whatever its
+>   value, as the suite's `format-assertion.json` says;
+> - `format-assertion` sets the payload, but no format has a check before E5: until then it
+>   annotates, and `optional/format-assertion.json` stays in the known failures;
+> - `optional/no-schema` was already passing;
+> - still for E5: an embedded resource whose `$schema` is not its document's is read by its own but
+>   checked by its document's meta-schema. Custom meta-schemas make that testable from here on.
+
 After E2.5.
 
 **Files:**
