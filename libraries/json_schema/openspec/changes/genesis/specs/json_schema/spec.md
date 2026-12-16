@@ -433,14 +433,18 @@ A JSON Pointer fragment SHALL resolve within the resource the URI names, followi
 - **THEN** the verdict is computed without recursion on the C++ stack
 
 ### Requirement: Dynamic references
-A `$dynamicRef` whose initial target carries the matching `$dynamicAnchor` (bookended) SHALL compile to a runtime lookup taking the outermost resource of the dynamic scope that holds a dynamic anchor of that name; otherwise it MUST compile to a plain jump. `$recursiveRef` SHALL apply 2019-09's `$recursiveAnchor` rule. Only then does the plan track the dynamic scope.
+A `$dynamicRef` whose initial target carries the matching `$dynamicAnchor` (bookended) SHALL compile to a runtime lookup taking the outermost resource of the dynamic scope that holds a dynamic anchor of that name; otherwise it MUST compile to a plain jump. `$recursiveRef` SHALL apply 2019-09's `$recursiveAnchor` rule. Only then does a validation track the dynamic scope: the resources holding a dynamic anchor that is looked up, each entered by the first schema of it applied and left when that schema is done, whatever its verdict.
 
 #### Scenario: The suite's dynamicRef cases
 - **WHEN** the 2020-12 runner runs `dynamicRef.json`
 - **THEN** every test passes
 
+#### Scenario: A resource left is out of the scope
+- **WHEN** the first branch of an `anyOf` goes through a resource with a dynamic anchor and fails, and the second looks that anchor's name up without going through it
+- **THEN** the second branch does not find the first's anchor
+
 ### Requirement: Reference cycles that consume nothing are refused
-Before lowering, the compiler SHALL build the graph of in-place edges (the in-place applicators, `not`, and every candidate of a `$dynamicRef`) and refuse a cycle made of them alone with `errc::reference_cycle`, naming the keyword locations around it. Reaching one node twice without such a cycle MUST be accepted.
+Before lowering, the compiler SHALL build the graph of in-place edges (the in-place applicators, `not`, and every candidate of a `$dynamicRef`) and refuse a cycle made of them alone with `errc::reference_cycle`, naming the keyword locations around it: `where` the first, `what` all of them joined by ` -> `, cut as every `what` is. Every node of the document counts, reached from the root or not, and the search MUST take time linear in the schema. Reaching one node twice without such a cycle MUST be accepted, and so MUST `then` and `else` without an `if`, which apply nothing.
 
 #### Scenario: A self-reference that consumes nothing
 - **WHEN** `{"$ref": "#"}` is compiled
@@ -609,7 +613,7 @@ Each keyword that applies to one instance type SHALL open with `type_guard <type
 - **THEN** the root block holds one `loop_properties` naming one name and an additional block
 
 ### Requirement: Opcode values are fixed
-`detail::opcode` SHALL number instructions from 0 (`ret` 0, `type_guard` 1, `fail` 2, `assert_type` 3 to `assert_dependent_required` 17, `all_of` 18 to `if_then_else` 22, `loop_properties` 23 to `loop_contains` 27), each later instruction (`annotate`, `jump`, `dynamic_jump`, `enter_resource`, `leave_resource`, `mark_evaluated`, `loop_unevaluated_*`, `assert_format`, `assert_content`, `call_user`, `assert_enum_hash`) MUST take a new value.
+`detail::opcode` SHALL number instructions from 0 (`ret` 0, `type_guard` 1, `fail` 2, `assert_type` 3 to `assert_dependent_required` 17, `all_of` 18 to `if_then_else` 22, `loop_properties` 23 to `loop_contains` 27), each later instruction (`annotate`, `jump` 28, `dynamic_jump` 29, `mark_evaluated`, `loop_unevaluated_*`, `assert_format`, `assert_content`, `call_user`, `assert_enum_hash`) MUST take a new value.
 
 #### Scenario: opcode_name
 - **WHEN** `opcode_name(opcode::not_)` is called
@@ -808,7 +812,7 @@ The schema's allocator, given to `load` and `compile`, SHALL hold the IR, the pl
 - **THEN** the global count is zero
 
 ### Requirement: Stated allocation exceptions
-The allocations outside the two allocators SHALL be stated on the page: the user's resolver, hook, format and vocabulary functions; Boost.Locale in the optional header; and Boost.Regex's compiled program (up to 10 global allocations per pattern measured on the suite; longer patterns may allocate more within the configured length and nesting limits) and backtracking stack (at most `BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB per search, which ends at the step budget or at that cap, whichever comes first). The allocation test MUST measure them and the page MUST state both ceilings, never hide them.
+The allocations outside the two allocators SHALL be stated on the page: the user's resolver, hook, format and vocabulary functions; Boost.Locale in the optional header; and Boost.Regex's compiled program (up to 18 global allocations for a pattern of the meta-schemas, measured on the suite; longer patterns may allocate more within the configured length and nesting limits) and backtracking stack (at most `BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB per search, which ends at the step budget or at that cap, whichever comes first). The allocation test MUST measure them and the page MUST state both ceilings, never hide them.
 
 #### Scenario: A pattern's compile
 - **WHEN** the allocation test compiles `{"pattern": "^[a-z]+$"}`

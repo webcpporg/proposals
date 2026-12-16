@@ -43,7 +43,7 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [x] 2.1 The URL policy over Boost.URL (plan: Task E2.1), which joins a base and a reference itself: Boost.URL 1.92's `resolve` is not strict and may fail an assertion (`design.md`, D6)
 - [x] 2.2 The bundled meta-schemas, generated and checked (plan: Task E2.2)
 - [x] 2.3 Resources, anchors, the registry, the resolver, and `$ref` (plan: Task E2.3)
-- [ ] 2.4 `$dynamicRef`, the dynamic scope, and cycles refused (plan: Task E2.4)
+- [x] 2.4 `$dynamicRef`, the dynamic scope, and cycles refused (plan: Task E2.4)
 - [ ] 2.5 Meta-schema validation at compile, and the registry's cache (plan: Task E2.5)
 - [ ] 2.6 `$vocabulary` and custom meta-schemas (plan: Task E2.6)
 - [ ] 2.7 Compatibility keywords, and what an unknown keyword becomes (plan: Task E2.7)

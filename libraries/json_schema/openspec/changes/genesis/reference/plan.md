@@ -7564,11 +7564,11 @@ $G commit -m "json_schema: the official meta-schemas, bundled by a generator who
 > - a refusal outside the root's resource is at `<resource URI>#<pointer>`, in the loader and the
 >   compiler;
 > - `defs.json` and `ref.json` keep two known failures each: they reach the 2020-12 meta-schema,
->   which needs `$dynamicRef` (E2.4);
-> - `{"$ref": "#"}` compiles and its validation does not end, until E2.4 refuses the cycle;
+>   which needs `$dynamicRef` (E2.4, which settled them);
+> - `{"$ref": "#"}` compiled and its validation did not end, until E2.4 refused the cycle;
 > - `validate` of an instance that fails at the end of a chain of n references records n errors,
 >   each with its whole path, so time and memory grow with n squared (n of 25,000: 9 s); `is_valid`
->   is linear. E2.4's hostile test should settle a bound.
+>   is linear. E2.4 sets no bound; the guide says the cost, and the owner is to decide.
 
 After E2.1 and E2.2 are merged.
 
@@ -7845,6 +7845,21 @@ $G commit -m "json_schema: resources, anchors, the registry, the resolver, and \
 
 ### Task E2.4: `$dynamicRef`, the dynamic scope, and cycles refused
 
+> **Done 2026-12-16.** `source/` supersedes the code below, which it differs from in these points:
+> - there is no `enter_resource` nor `leave_resource`, and opcodes 30 and 31 stay unused, the later
+>   ones keeping their values. `is_valid` leaves a block at its first failure, so it would skip a
+>   `leave_resource` at its end, and the compiler does not know which resource a `dynamic_jump`
+>   enters. The machine's frames keep the scope instead: a frame enters its block's resource unless
+>   it is there already, and its end leaves it;
+> - the plan has a table, `dynamic_targets`, of the anchors looked up, each with its resource and
+>   its block, and a flag on the blocks of those resources; a plan that looks nothing up has
+>   neither;
+> - the search for a cycle is a class, `cycle_search`, which takes the schema's allocator and gives
+>   locations, not ids; each anchor name is one vertex, so its time is linear where an edge from
+>   each `$dynamicRef` to each candidate would be quadratic;
+> - a cycle is refused wherever it is, in a schema nothing refers to as well;
+> - two tests of E1 and E2.3 compiled schemas with such a cycle, and now use `items`.
+
 After E2.3.
 
 **Files:**
@@ -7853,8 +7868,7 @@ After E2.3.
 - Modify:
   - `detail/loader/walk.hpp`, `detail/loader/resolve.hpp`
     (`dynamic_reference`);
-  - `detail/compiler/opcode.hpp` (appends `dynamic_jump = 29`,
-    `enter_resource = 30`, `leave_resource = 31`), `compile.hpp`,
+  - `detail/compiler/opcode.hpp` (appends `dynamic_jump = 29`), `compile.hpp`,
     `explain.hpp`;
   - `detail/vm/machine.hpp`;
   - `test/compile_errors_test.cpp`, `test/hostile_test.cpp`,
@@ -7870,19 +7884,16 @@ After E2.3.
     - `jump` for a reference that is not bookended;
     - `dynamic_jump` (`a` the anchor's string id, `b` the initial block)
       for one that is;
-    - and, only when the plan holds a `dynamic_jump`, `enter_resource` and
-      `leave_resource` (`a` the resource id) around every block whose node
-      roots a resource, and around every jump into a node of another
-      resource.
+    - and, only when the plan holds a `dynamic_jump`, a flag on every block
+      whose node's resource holds an anchor looked up.
   - The machine keeps the dynamic scope as an `inline_stack<ir::resource_id,
     16>` in the validation's resource. `dynamic_jump` takes the outermost
     resource on it that holds a dynamic anchor of the name, and jumps to
     that anchor's target; with none, it jumps to the initial target (2020-12
     core 8.2.3.2). A `form = recursive` reference is refused with
     `invalid_ir` naming it, until 2019-09's runtime arrives.
-  - `template <class Traits> std::optional<std::pmr::vector<ir::keyword_id>>
-    detail::find_cycle(const ir::basic_document<Traits>&,
-    std::pmr::memory_resource&)` over the in-place edges of spec 7.5:
+  - `detail::cycle_search<Traits>(document, allocator).find()`, an optional
+    list of keyword locations, over the in-place edges of spec 7.5:
     - a cycle is `reference_cycle`;
     - its `where` is the first keyword's location;
     - its `what` is the locations around the cycle joined by ` -> `, cut

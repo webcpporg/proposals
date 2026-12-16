@@ -15,7 +15,7 @@ group 0 (`config.hpp`, `build.jam`, the changelog), E1 (`751bea5`), which the si
 `contract-1` names, and the rule that a limit reached rejects the instance (`8fbc1bc`), which changes
 no frozen file. A second local repository, the canonical one, has the same commits and the tag on
 its `main`, and the worktrees of E2, E3 and E4 clone it on `e2`, `e3` and `e4`. E2's work is on `e2` alone: the URL policy (`8a72436`), the
-bundled meta-schemas (`e311eab`) and the references (`db32bba`). Nothing
+bundled meta-schemas (`e311eab`), the references (`db32bba`) and the dynamic ones (`31f4d35`). Nothing
 was pushed or published.
 
 | Task | State |
@@ -28,8 +28,9 @@ was pushed or published.
 | E1.17 | done: the freeze review (below), the tag `contract-1`, the canonical repository, the E2 to E4 worktrees |
 | E2.1 | done: the URL policy (`../design.md`, D6); no keyword uses it before E2.3 |
 | E2.2 | done: the 19 meta-schemas as text in generated headers; nothing reads them before E2.3 |
-| E2.3 | done: `$id`, anchors, the registry, the resolver and `$ref` (the plan's note says where the code differs); an in-place cycle, `{"$ref": "#"}`, compiles and its validation does not end until E2.4 |
-| E2.4 to E2.11, E3, E4, E5, P | not started |
+| E2.3 | done: `$id`, anchors, the registry, the resolver and `$ref` (the plan's note says where the code differs) |
+| E2.4 | done: `$dynamicRef`, the dynamic scope kept by the machine's frames, and in-place cycles refused (the plan's note says where the code differs) |
+| E2.5 to E2.11, E3, E4, E5, P | not started |
 
 ## What was measured
 
@@ -58,6 +59,14 @@ lane, and on GCC 15 the tests `references`, `loader_draft2020_12`, `compile_erro
 out of the container's 2 GiB otherwise). `references` and the loader's test ran under ASan and UBSan.
 The suite runner: 1313 passed, 1024 known failures, 0 unexpected, 0 stale. A chain of 200,000
 references compiles in 0.35 s at -O2, and `is_valid` follows it on the heap.
+
+E2.4, on 2026-12-16, from scratch: native 140, wasip2 138, wasip3 138, Emscripten 137, the `oracle`
+lane, and on GCC 15 the tests `dynamic`, `compile_errors`, `compiler`, `hostile`, `references`,
+`loader_draft2020_12`, `allocation` and `suite-draft2020-12`. The from-scratch run of `allocation`
+failed at first and was built again alone: its count of patterns left out the meta-schema's. The suite
+runner: 1362 passed, 975 known failures, 0 unexpected, 0 stale; none is left for a reference. 150,000
+random schemas of three resources with `$ref` and `$dynamicRef` ran under ASan and UBSan: the
+17,599 that compiled all ended, `is_valid` and `validate` giving one verdict.
 
 At E1's end the 2020-12 suite runner had 1137 passed, 1200 known failures. The oracle,
 `regex-oracle`, `threads-tsan` and `threads-asan` lanes passed. The lint was clean but for its
@@ -165,7 +174,8 @@ Only a build from scratch (`-a`) counts as evidence. A test reading the suite ge
 
 ## Where the code and the specification differ
 - **Compile memory.** Boost.Regex takes about 330 global bytes per byte of pattern (about
-  21 MiB at `max_length`), and up to 10 allocations per pattern on the suite.
+  21 MiB at `max_length`), and up to 18 allocations for a pattern of the meta-schemas (it was 10 until
+  E2.4, when the suite's schemas that refer to the 2020-12 meta-schema first compiled).
 - **The feature table's gate** (95 %, at least 30 cases) is provisional.
 - **The bignum suite.** One case of `optional/bignum` fails by design under `decimal64_t`; the
   plan's "passes whole" is corrected.
@@ -192,6 +202,11 @@ its ceilings (2026-11-29 to 2026-12-06). Still pending:
 
 - The owner's go to revive json_schema, and where its canonical repository lives for good (it is
   a local directory beside the superproject's checkout, easy to move).
+- A bound for a chain of in-place references: `validate` of an instance that fails at the end of
+  one of n records n errors, each with its whole path, so its cost grows as the square of n
+  (25,000 references: about 9 s), while `is_valid` is linear. Recommended: the compile refuses a
+  chain longer than `max_schema_depth` as `schema_too_deep`, which the search for cycles can
+  measure as it goes. Until then the guide's "Hostile input" states the cost.
 - Amendment A1 (numbers; E1.2 implements it) and A2 (`format_entry::check_in`, E5.5).
 - The plan's "What the owner must decide": the licence of the OpenAPI schema
   (recommended: commit it with `LICENSE-OPENAPI.txt`; the meta-schemas' is decided, BSD-3-Clause

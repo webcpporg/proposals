@@ -1293,7 +1293,7 @@ struct block { std::uint32_t first, count; ir::node_id node; std::uint32_t flags
 | Annotation | `annotate` (meta-data, `unknown`, format and content annotations, a user keyword that annotates) (E2) |
 | Logical | `all_of`, `any_of`, `one_of`, `not`, `if_then_else` (E1) |
 | Loop | `loop_properties` (properties, patternProperties and additionalProperties fused: name table, then patterns, then the rest), `loop_property_names`, `loop_dependent_schemas`, `loop_items` (prefix blocks and the rest), `loop_contains` (with its bounds) (E1); `loop_unevaluated_properties`, `loop_unevaluated_items` (E2) |
-| Control | `type_guard` (skip the rest of the block unless the instance has a type), `return` (E1); `jump` (`$ref`), `dynamic_jump`, `enter_resource`, `leave_resource`, `mark_evaluated` (E2) |
+| Control | `type_guard` (skip the rest of the block unless the instance has a type), `return` (E1); `jump` (`$ref`), `dynamic_jump`, `mark_evaluated` (E2) |
 
 Fused instructions and the optimizations of S6 (fused type checks, a large
 `enum` as a hash table on a hash consistent with JSON equality, `required`
@@ -1374,9 +1374,10 @@ evaluate properties (`properties`, `patternProperties`,
 
 `ref` compiles to `jump` to the target's block; a recursive schema is a loop
 of the plan. A `dynamic_ref` that is not bookended is a plain `jump`; one that
-is becomes `dynamic_jump(anchor)`, and only then does the plan carry
-`enter_resource`/`leave_resource` at resource roots, to keep the dynamic
-scope (S5). At run time `dynamic_jump` takes the outermost resource of the
+is becomes `dynamic_jump(anchor)`, and only then does the plan list the
+dynamic anchors looked up and flag the blocks of their resources, whose
+frames keep the dynamic scope: a frame enters its resource, unless it is
+there, and its end leaves it (S5). At run time `dynamic_jump` takes the outermost resource of the
 scope that holds a dynamic anchor of that name (2020-12), or applies
 2019-09's `$recursiveAnchor` rule for `form = recursive`; the suite is the
 oracle for both.
@@ -1385,7 +1386,8 @@ Before lowering, the compiler builds the graph of in-place edges (the
 applicators of 7.4 and `not`; every keyword that descends into a member, an
 item, a property name or decoded content consumes) and refuses a cycle made
 of in-place edges alone with `errc::reference_cycle`, naming the keyword
-locations around it (S5). A `$dynamicRef` adds an edge to every candidate.
+locations around it (S5). A `$dynamicRef` adds an edge to every candidate,
+through one vertex for each anchor name, so the search stays linear.
 Reaching one node twice without a cycle is fine
 (`infinite-loop-detection.json`).
 
