@@ -1,20 +1,27 @@
 # Review snapshot
 
-Updated 17 December 2026. The draft and its reference are local and uncommitted.
-The design was approved for drafting. No public review, maintainer decision,
-library repository, release or upstream CI result is claimed. The task list
-remains unchecked under the project's commit rule.
+Updated 17 December 2026. This Genesis is proposed for review. The initial
+reference and measurements are in `34c7d63`. Commit `0a7479b` adds the
+benchmark replay and executable B18 reporting tests. Commit `5b10cbb`
+records the public metadata corpus and initial API documentation corrections.
+The Emscripten view test gets its own memory growth setting in `bbbf0d3`.
+The latest production headers and allocator test are in `1bd22d9`.
+Commit `2ea8c75` ties the guide to the compiled examples and API.
+Commit `7dc9184` records the eight b2 configurations, the browser runs,
+static analysis and targeted checks.
+The branch carries the reference. Maintainer acceptance, ownership of a
+separate library repository, upstream CI and a release are still open.
 
 ## State by implementation task
 
-| Task | Local evidence | Remaining decision or work |
+| Task | Committed work and evidence | Remaining decision or work |
 |---|---|---|
-| 1. Contract | 18 OpenSpec requirements and matching Given/When/Then cases. `trace.py` verifies wording and target bindings. | Maintainer review of semantics and D9. |
-| 2. Foundations | Result types, strict reader, resources, backpressure and validation exercised. | Extended corpus and budgets on deployment targets. |
-| 3. Consumers | Owning DOM, index, fixed tables, allocator tests and controlled same-ABI remap. | More allocator families and workload-based depth review. |
-| 4. Output | Direct encoder, traversal, conversions and actual Codecs bridge with byte parity. | Formal decision on the extra DOM entry points. |
-| 5. Evidence | Native b2 matrix, selected WebAssembly checks, independent fixtures, peer runs and measurements below. | Remaining target configurations, browser tests, sustained fuzzing and controlled performance work. |
-| 6. Integration | Unpublished source compiled in an isolated superproject layout. | Owner, repository, submodule, generated public documentation, project lint and CI. |
+| 1. Contract | B01-B17 bind Gherkin steps to C++ programs. B18 executes Python tests for incomplete and mixed platform reports. | Review semantics and the D9 naming exception with maintainers. |
+| 2. Foundations | Strict grammar, resource controls, EOF, pause and resume, diagnostics and negative compilation. | Extend the corpus when new workloads appear. |
+| 3. Consumers | Ordered DOM, allocation failures, stable input, exact slices, indexing and materialization. [Measured budgets](measurements/qualification/corpus/README.md) inform D14. | Review workloads with thousands of files before widening the limits. |
+| 4. Output | Counting, fixed and incremental output, sinks, STL conversions and parity on the actual Codecs bridge. | D9 leaves the acceptance of the two DOM names to maintainers. |
+| 5. Qualification | [Results by configuration](measurements/qualification/README.md), metadata, compiler diagnostics and peer measurements. | Repeat timings on a dedicated idle host with matching validation profiles. |
+| 6. Integration | The reference was compiled in a separate superproject layout and the API pages were generated locally. | Confirm ownership. Import the library, register its targets and submodule, publish the documentation and verify both main branches. |
 
 Behavioral tests preceded the respective reference algorithms. The initial
 foundation, writer and DOM parser builds exposed missing headers. Those
@@ -31,20 +38,33 @@ and destruction at that depth without changing the WASI stack size. A PMR
 construction regression during the change was corrected by passing an
 allocator-aware value to the backing vector instead of a second allocator.
 
+Native Clang also exposed a default argument that attempted to create a
+Boost.Interprocess allocator without its required segment manager. A
+portable test with an allocator that deletes its default constructor
+reproduced the issue in type traits. The five owning types now make their
+zero-argument constructors conditional on `std::default_initializable<A>`.
+Explicitly supplied storage works in either case. GCC 14 and native
+Clang 24 passed the revised allocator test with exceptions on and off.
+The Interprocess remap runs only with exceptions, and the portable
+compile-time contract runs in both modes. The [regression](source/test/unit/dom_allocator.cpp)
+is part of the platform suite.
+
 ## Results
 
 | Check | Outcome and scope |
 |---|---|
 | OpenSpec 1.10.0 | Strict validation in 21 roots, 47 active changes or specifications, zero failures. Generated proposal index, 52 entries with zero problems. All 18 proposal-tool tests passed. |
 | Native GCC 14.2, Linux x86-64 | b2 debug, C++20, Boost 1.92.0, exceptions on and off. WebCPP report passed. 83 entries per configuration comprising 36 standalone headers, 5 compile contracts, 10 expected compilation failures, 16 runtime programs and 16 examples with expected output. |
-| WASIp2 b2 debug | All 82 applicable entries passed the WebCPP XML report with exceptions enabled. This includes 16 examples and the 256-level copy and teardown regression on the default stack. Only the global allocation counter is declared native-only. |
-| WASI Preview 2 and Preview 3 | Direct builds of `contract.cpp` and `interop.cpp` with WASI SDK 34.0. Each program passed five normal launches and one cache-disabled launch per target in Wasmtime 50.0.1. [Commands and measurements](measurements/wasi/README.md). |
-| Emscripten 6.0.11 | Both acceptance programs built with exceptions and ran in Node 24.22.3. The unoptimized Wasm modules were 655,904 and 622,315 bytes respectively, excluding JavaScript loaders. No browser execution. |
-| Properties and sanitizers | 512 deterministic generated trees. 7 seeds and 2,800 mutations through the fuzzer entry. GCC ASan and UBSan with leak detection passed all 12 unit programs, property, the 4 GiB offset probe, smoke and [200,000 seeded comparisons](source/test/external/README.md) of the event reader with both index modes. No extended coverage-guided run. |
+| WASIp2 and WASIp3 | Each target passed all 82 applicable b2 entries in each exception configuration. The [WASI record](measurements/qualification/wasi.md) includes the first compiler failure and the clean repeat. |
+| WASI startup and timing | The [direct compiler runs](measurements/wasi/README.md) use Wasmtime 50.0.1 with WASI SDK 34.0. Timings and coverage of the b2 suite are separate. |
+| Emscripten 6.0.11 | [Node.js and Chromium](measurements/qualification/ems/README.md) passed in both exception modes. Node ran the 82 b2 checks per mode. Chromium ran the 31 executable cases per mode. Only the view boundary program needed heap growth in Node. |
+| Properties and sanitizers | The property suite covers 512 trees. Seven seeds and 2,800 mutations run through the smoke test. ASan and UBSan with leak detection passed the existing twelve unit programs, property, offset probe, smoke and [200,000 reader comparisons](source/test/external/README.md). The [extended grammar campaign](measurements/qualification/README.md#sustained-grammar-based-fuzzing) added 2,000,000 generated documents and 8,716,560 writes. |
+| Real metadata | The [pinned corpus](measurements/qualification/corpus/README.md) covers 40 published torrents and ten upstream test files. All 40 and nine fixtures round-tripped. A deliberate depth test met the configured limit at offset 307. |
 | Peer comparison | Common ASCII encodings round-tripped identically for all four implementations in 60 cases. [Nine boundary observations](measurements/differential.json) are separate. Local KRPC, torrent, metadata, BEP 44 and Pkarr fixtures do not establish live peer interoperability. |
 | Reader compatibility | The [cross-version comparison](measurements/stream-parity.txt) produced byte-identical traces from the two readers across 415,048 scenarios with both policies, limits, pauses, callback errors and resets. |
 | Allocation | Native counter and failure injection on a selected fixture, both exception builds for the counter. With exceptions, each simulated PMR allocation failure was recoverable on that fixture. No blanket allocator guarantee. |
-| Documentation | The WebCPP Doc Comment checker and clang-format returned zero on all 36 headers. This is distinct from generating MrDocs or completing full project lint. |
+| Documentation | [MrDocs and the project checks](measurements/qualification/mrdocs.md) passed on all 36 headers. The local API page has 447 sections and 2,352 verified internal links. The guide and README passed the complete documentation check. The seven additional snippets ran with and without exceptions. |
+| Lint | [WebCPP lint results](measurements/qualification/lint.md). Clang-tidy reported 896 distinct findings across headers (431), tests (408) and examples (57). The [additional probe](measurements/qualification/triage.md) passed. Resolve the findings before merging the implementation. |
 
 The native matrix is one XML lane with two exception settings. Native b2 ran
 with `-a` and the superproject XML report evaluated each build. The optional
@@ -58,9 +78,12 @@ Read the [view and DOM comparison](source/bench/README.md),
 [WebTorrent measurement](source/bench/WEBTORRENT.md) and
 [WASI Preview 2 results](measurements/wasi/README.md). The native
 comparison rotates library order over nine rounds. The peer binaries
-retain their recorded hashes. The WebCPP binaries were rebuilt from
-the revised source. A separate ten-round experiment alternates the
-previous and current WebCPP binaries on the same CPU. Each study checks
+retain their recorded hashes. Both WebCPP versions can be [rebuilt and verified](source/bench/OPTIMIZATION.md#method)
+from the inputs at `34c7d63`. The same toolchain reproduced all four
+executable hashes. Rebuilding both native drivers against the revised
+headers in `1bd22d9` also reproduced the recorded post-optimization
+digests. A separate ten-round experiment alternates the two measured
+WebCPP versions on the same CPU. Each study checks
 allocation counts and peaks across all runs.
 
 The strict dynamic view used 12 bytes per token on these inputs, with
@@ -91,45 +114,12 @@ on native GCC.
 ## How to resume
 
 1. Follow [the native instructions](source/README.md) in a fresh output
-   directory. Keep [the superproject revision](https://github.com/webcpporg/webcpp/tree/fe6c56028143a4901e2781f652287047a20e6b9e)
-   and [proposal baseline](https://github.com/webcpporg/proposals/tree/9c981c476576d7836634c1f07045cd80649f94dc)
-   recorded until an intentional update.
-2. Repeat [the peer comparison](source/test/external/README.md). Run
-   [the benchmark](source/bench/README.md) on the requested target and
-   preserve the command, measurements and failures.
-3. For Emscripten, from `source` with the pinned SDK active and the Config
-   and Boost include variables set, use the following Node command loop.
-
-```sh
-for name in contract interop; do
-    em++ -std=c++20 -Wall -Wextra -Wpedantic -Werror -fexceptions \
-        -sSTACK_SIZE=2097152 -sALLOW_MEMORY_GROWTH=1 -sENVIRONMENT=node \
-        -Iinclude -I"$CONFIG_INCLUDE" -I"$BOOST_INCLUDE" \
-        "test/acceptance/$name.cpp" -o "$name.js" && node "$name.js"
-done
-```
-
-4. For the WASIp2 debug suite, use the build root created by `verify.py`.
-   Put Wasmtime on the path and use the same SDK as in the [direct runs](measurements/wasi/README.md).
-   With `WASI_SDK` set to that SDK and `BOOST_ROOT` set to the extracted Boost tree,
-   run these commands in that build root.
-
-```sh
-export RAYON_NUM_THREADS=1
-cat user-config.jam - > wasi-config.jam <<EOF
-local wasi-sdk = "$WASI_SDK" ;
-modules.poke : WASI_SDK : \$(wasi-sdk) ;
-using clang : wasip2 : \$(wasi-sdk)/bin/clang++
-  : <cflags>--target=wasm32-wasip2 <cxxflags>--target=wasm32-wasip2
-    <linkflags>--target=wasm32-wasip2
-    <archiver>\$(wasi-sdk)/bin/llvm-ar <ranlib>\$(wasi-sdk)/bin/llvm-ranlib ;
-EOF
-"$BOOST_ROOT/b2" --user-config=./wasi-config.jam -sBOOST_SOURCE="$BOOST_ROOT" \
-    -a -j4 --dump-tests --build-dir=bin/p2 --out-xml=wasip2.xml \
-    toolset=clang-wasip2 testing.launcher=wasmtime libs/bencode/test libs/bencode/example
-python3 tools/report/report.py --lane native=native.xml --lane wasip2=wasip2.xml --out matrix
-```
-
-5. Review the uncommitted changes and [the plan](plan.md) before accepting
-   or importing anything. Keep the repository and release decisions separate
-   from these test outcomes.
+   directory using the [superproject revision](https://github.com/webcpporg/webcpp/tree/fe6c56028143a4901e2781f652287047a20e6b9e).
+   The proposal changes start at [the review base](https://github.com/webcpporg/proposals/tree/9c981c476576d7836634c1f07045cd80649f94dc).
+2. Repeat [qualification](measurements/qualification/README.md) and the
+   [peer comparison](source/test/external/README.md). Retain XML, failing
+   diagnostics and the commands for each target. Recheck timing on a
+   dedicated host before drawing conclusions about small differences.
+3. Resolve [the review questions](../design.md#open-questions) and the
+   remaining items in [the plan](plan.md). Integrate only after the
+   project decision. Track the implementation and release separately.

@@ -5,7 +5,7 @@ webcpp:
   title: "bencode: canonical binary values, streaming events and borrowed views"
   kind: own
   port_of: null
-  status: draft
+  status: proposed
   release: null
-  implementation: null
+  implementation: libraries/bencode/openspec/changes/genesis/reference/source
   decided: null

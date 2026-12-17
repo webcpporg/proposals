@@ -10,8 +10,8 @@ or an edited reconstruction has answered another question.
 The [normative delta](specs/bencode/spec.md) names 18 requirements. The
 [wire contract and protocol matrix](reference/spec.md) give their vocabulary,
 exact profiles and sources. The [verification record](reference/STATUS.md)
-describes the evidence for this snapshot. User design approval authorized
-this draft. Acceptance by WebCPP maintainers remains open.
+describes the evidence for this submission. The maintainers decide whether
+to accept the proposed library and the exception in D9.
 
 ## Goals / Non-Goals
 
@@ -232,6 +232,31 @@ Boost.JSON, libtorrent, fbdtemme and WebTorrent supply design or comparison
 evidence only. Hash2 occurs in an external example. No socket, filesystem,
 database, digest or event loop is necessary to parse or write bytes.
 
+### D13. Keep a single index in the initial release
+
+The first version uses the preorder table for navigation and a linear
+search among dictionary entries. A secondary child index adds another
+allocation or a larger fixed workspace to each document. For a single
+query on an input buffer, `views::find_view` can return an encoded field
+with no table. The [lookup study](reference/source/bench/README.md)
+compares single queries. It does not measure the break-even point for
+repeated random lookups. Defer a secondary index until an application
+trace shows that the saved comparisons cover its construction and memory.
+
+### D14. Retain bounded, configurable defaults
+
+Adopt the [document, token and workspace budgets](reference/spec.md#security-and-operational-model)
+in the reference for the initial profile. The [metadata study](reference/measurements/qualification/corpus/README.md)
+includes 40 published documents and ten test fixtures. All 40 documents
+and nine fixtures fit. The deliberately deep fixture hits the configured
+limit of 64 open containers. A larger default stack would penalize small
+messages even when the caller never uses the extra depth.
+
+These are application limits. They do not restrict the wire grammar.
+The sample has few large directory trees. Revisit the limits with such
+workloads before increasing them. Applications with tighter budgets can
+lower them now. Increasing depth can also require caller-supplied frames.
+
 ## Risks / Trade-offs
 
 - A caller can create a dangling span before entry or lose a named result
@@ -257,15 +282,14 @@ database, digest or event loop is necessary to parse or write bytes.
 This is a new library. Review the naming exception and safety contracts first.
 After acceptance, import a reviewed source tree into its own repository,
 register its submodule and targets, and run the matrix against those commits.
-Existing code needs no change. Reverting the draft removes the new proposal
+Existing code needs no change. Reverting the proposal removes the new proposal
 and its index entry without affecting other libraries.
 
 ## Open Questions
 
 - O1. Will maintainers approve the two DOM names alongside Codecs decision 31?
-- O2. Would an optional child index justify its cost for repeated random
-  lookup in large dictionaries?
-- O3. What limits should ship after representative corpus and target review?
-  The reference pins trial defaults so these choices can be tested today.
 - O4. Which maintainer will own the new repository, its support matrix and
-  release? No identity is assigned here.
+  release? The proposed location is `webcpporg/bencode`.
+
+D13 resolves O2 for this submission. D14 resolves O3. Keep the original
+question numbers so that review comments continue to identify each decision.

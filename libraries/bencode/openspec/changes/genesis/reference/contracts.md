@@ -3,7 +3,7 @@
 All names below are relative to `webcpp::bencode`. See
 [the public entry point](source/include/webcpp/bencode.hpp) and
 [the optional format](source/include/webcpp/bencode/codecs.hpp).
-API spellings are provisional while the proposal remains a draft.
+API spellings are subject to maintainer review.
 
 ## Boost.JSON and Bencode
 

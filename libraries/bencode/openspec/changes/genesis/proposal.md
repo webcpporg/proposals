@@ -33,15 +33,27 @@ writer that applications can use without a network, filesystem or cryptography.
 None. The requested exception applies only to this library. General Codecs
 operations and other formats retain their current names and behavior.
 
+## Review requested
+
+Review the [byte contract](reference/spec.md) and the
+[exception for the two owning DOM functions](design.md#d9-adapt-types-by-direction-and-request-a-narrow-one-verb-exception).
+The proposed defaults are backed by a [metadata corpus](reference/measurements/qualification/corpus/README.md).
+A separate child index is deferred pending measurements of repeated
+random queries. Reviewers can build the [sixteen examples](reference/source/example/README.md)
+and compare [views and owning readers](reference/source/bench/README.md)
+under the stated workloads and validation policies.
+
 ## Impact
 
 - **Kind:** own, BSL-1.0, Copyright (c) 2026 WebCpp.org.
-- **Implementation:** local review tree in `reference/source/`. Intended home
-  `webcpporg/bencode` as `libs/bencode`, subject to maintainer approval.
-- **Status:** draft. See [verification and remaining work](reference/STATUS.md).
+- **Implementation:** the [reference source](reference/source/) is available
+  with this proposal. The intended repository is `webcpporg/bencode`,
+  to be registered as `libs/bencode` after approval. The index links the
+  reviewable source until an implementation repository exists.
+- **Status:** proposed. See [verification and remaining work](reference/STATUS.md).
 - **Dependencies:** webcpp::config, Boost headers and the C++20 standard library.
   The Codecs adapter alone brings Codecs and its transitive requirements.
   External comparison tools and example hashing stay outside the library.
 - **Targets:** native, Emscripten, WASIp2 and WASIp3. A target requires its
   own evidence. Integration would add the library and its lanes to the
-  superproject. No published target or repository is changed by this draft.
+  superproject. The proposal changes no published target.

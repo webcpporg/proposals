@@ -16,9 +16,11 @@ A checked task requires committed work under the project's process.
    identical bytes on successful common cases and separate adapter errors.
 3. Check `python3 trace.py`. It compares the specification with the Given,
    When and Then steps in [bencode.feature](source/test/acceptance/bencode.feature)
-   and checks the b2 bindings by name. All 18 entries must resolve. Step
-   semantics execute in compiled C++ tests. The script checks traceability
-   only and never declares a behavioral pass.
+   and checks the b2 bindings for B01-B17 by name. The C++ tests exercise
+   the semantics of those steps. For B18 the script runs
+   [the reporting tests](matrix_test.py). A native-only result must leave
+   all WebAssembly configurations unverified. A successful trace cannot
+   replace execution of the C++ suite.
 
 ## Task 2. Prove the foundations
 
@@ -63,14 +65,17 @@ A checked task requires committed work under the project's process.
    Verify captured expected output. Compare the strict shared subset and keep
    errors, precision differences and duplicate policies visible separately.
 2. Run [properties](source/test/property.cpp) and [fuzz entry](source/test/fuzz.cpp)
-   with correctness checks and memory instrumentation. Vary allocation failure
-   points and run longer campaigns on CI. Archive any minimal reproducer.
+   with correctness checks and memory instrumentation. Repeat the
+   [seeded grammar campaign](measurements/qualification/README.md).
+   Vary allocation failure points. Keep longer campaigns in the integration
+   plan and archive any minimal reproducer.
 3. Repeat [benchmarks](source/bench/README.md) with pinned versions on
    idle hosts and compare equivalent validation profiles. Include compiler,
    target, flags, distributions, heap counters, sizes and startup costs.
 4. Use a clean superproject with the supported SDKs, both exception modes
    and the full b2 lanes. Pass each XML file through `tools/report/report.py`.
-   A partial run must be labelled with its targets and exclusions.
+   Check [the matrix](matrix.py) against the XML. A partial run must be
+   labelled with its targets and exclusions. Browser execution is separate.
 
 ## Task 6. Integrate after acceptance
 

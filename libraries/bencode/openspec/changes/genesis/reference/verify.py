@@ -4,7 +4,7 @@
 # accompanying file LICENSE_1_0.txt or copy at
 # https://www.boost.org/LICENSE_1_0.txt)
 
-"""Build the draft in an isolated WebCPP superproject and run its XML verdict."""
+"""Build the reference in an isolated WebCPP superproject and run its XML verdict."""
 
 import argparse
 from pathlib import Path
