@@ -34,6 +34,7 @@
 #include <webcpp/json_schema/traits.hpp>
 
 #include <boost/assert.hpp>
+#include <boost/json/array.hpp>
 #include <boost/json/object.hpp>
 #include <boost/json/storage_ptr.hpp>
 #include <boost/json/string.hpp>
@@ -131,7 +132,9 @@ struct machine_options {
  With a sink that does not record (`Sink::records` false), it calls none of the sink's members and
  short-circuits (P6), and pushes no path token, which only a recording sink renders. With one
  that records, it evaluates every branch and records each failed keyword's error after its
- subschemas'.
+ subschemas'. It annotates after everything that can fail in a block, each loop the values it
+ computed as it ends, and nothing where the sink has a `wants_annotations` that says it would keep
+ none, nor on a name `propertyNames` reads, which is no value of the instance.
 
  A run that reaches a limit, the depth of the instance or the steps of a pattern's search, cannot
  tell what is past it. Without records it ends there, the instance invalid. With records it goes on,
@@ -275,6 +278,9 @@ private:
         additional = 2,
     };
 
+    /** The bit of a name's kind that says its member passed, kept for the keyword's annotation. */
+    static constexpr std::uint8_t evaluated_bit = 4;
+
     /** A block being run, and the state of the instruction it waits in. */
     struct frame {
         /** The block. */
@@ -368,6 +374,7 @@ private:
             case opcode::loop_dependent_schemas:
             case opcode::loop_items:
             case opcode::loop_contains: return step_loop(top, in, child);
+            case opcode::annotate: return step_annotate(top, in);
             default: return step_assertion(top, in);
         }
     }
@@ -853,6 +860,10 @@ private:
                 name_kinds_.push_back(static_cast<std::uint8_t>(f.second));
             }
         }
+        if (child && *child && annotates(top)) {
+            keep_evaluated(top, member_at(members, f.cursor).key(),
+                           static_cast<std::uint8_t>(f.second | evaluated_bit));
+        }
         while (f.cursor < members.size()) {
             const auto& member = member_at(members, f.cursor);
             if (const auto target = next_target(top, in, member)) {
@@ -866,7 +877,7 @@ private:
             f.matched = false;
         }
         if constexpr (Sink::records) {
-            fail_per_kind(top);
+            report_per_kind(top);
         }
         return finish(top, stops(top) ? next::stop : next::advance);
     }
@@ -979,8 +990,24 @@ private:
         return i < entries.size() ? document_.string(entries[i].name) : std::string_view{};
     }
 
-    /** One error per keyword of `loop_properties` whose members failed, naming them. */
-    void fail_per_kind(std::size_t top) {
+    /**
+     Keeps a member's name for the annotation of the keyword `kind` names, once: the patterns a
+     member matches follow each other, and no other member of the object has its name.
+    */
+    void keep_evaluated(std::size_t top, std::string_view name, std::uint8_t kind) {
+        if (name_kinds_.size() != frames_[top].kinds && name_kinds_.back() == kind &&
+            names_.back() == name) {
+            return;
+        }
+        names_.push_back(name);
+        name_kinds_.push_back(kind);
+    }
+
+    /**
+     For each keyword of `loop_properties`: an error that names the members that failed it, or,
+     when none did, its annotation, the names it evaluated.
+    */
+    void report_per_kind(std::size_t top) {
         static constexpr std::array<std::pair<ir::keyword_kind, error_kind>, 3> kinds{
             {
                 {ir::keyword_kind::properties, error_kind::properties},
@@ -991,18 +1018,23 @@ private:
         const std::size_t first = frames_[top].names;
         const std::size_t kinds_first = frames_[top].kinds;
         const std::size_t end = names_.size();
-        for (std::size_t k = 0; k < kinds.size(); ++k) {
-            const std::size_t gathered = names_.size();
+        const auto gather = [&](std::size_t kind) {
             for (std::size_t i = first; i < end; ++i) {
-                if (name_kinds_[kinds_first + (i - first)] == k) {
+                if (name_kinds_[kinds_first + (i - first)] == kind) {
                     names_.push_back(names_[i]);
                 }
             }
-            if (names_.size() != gathered) {
-                fail_at(top, document_.find(node_of(top), kinds[k].first), kinds[k].second,
-                        names_since(gathered));
-                names_.resize(gathered);
+        };
+        for (std::size_t k = 0; k < kinds.size(); ++k) {
+            const ir::keyword* const keyword = document_.find(node_of(top), kinds[k].first);
+            gather(k);
+            if (names_.size() != end) {
+                fail_at(top, keyword, kinds[k].second, names_since(end));
+            } else if (keyword != nullptr && annotates(top)) {
+                gather(k | evaluated_bit);
+                annotate_list(top, *keyword, names_, end);
             }
+            names_.resize(end);
         }
     }
 
@@ -1126,8 +1158,30 @@ private:
                 fail_at(top, document_.find(node, ir::keyword_kind::items), error_kind::items,
                         {.value = f.second});
             }
+            annotate_items(top, prefix, in.b != no_block);
         }
         return finish(top, stops(top) ? next::stop : next::advance);
+    }
+
+    /**
+     The annotations of `loop_items`: the largest index `prefixItems` was applied to, and `true` for
+     an `items` that was applied; none for one that failed or had no item.
+    */
+    void annotate_items(std::size_t top, std::size_t prefix, bool has_items) {
+        const frame& f = frames_[top];
+        const std::size_t size = f.instance->get_array().size();
+        if (!annotates(top)) {
+            return;
+        }
+        const ir::node_id node = node_of(top);
+        if (f.count == 0 && std::min(prefix, size) != 0) {
+            annotate_at(top, *document_.find(node, ir::keyword_kind::prefix_items),
+                        boost::json::value(as_json(std::min(prefix, size) - 1)));
+        }
+        if (f.second == 0 && has_items && size > prefix) {
+            annotate_at(top, *document_.find(node, ir::keyword_kind::items),
+                        boost::json::value(true));
+        }
     }
 
     /** The bounds of `loop_contains`: `minContains`, 1 by default, and `maxContains`. */
@@ -1156,6 +1210,9 @@ private:
         const contains_bounds bounds = bounds_of(in);
         if (child && *child) {
             ++f.count;
+            if ((in.flags & second_flag_bit) != 0 && annotates(top)) {
+                indices_.push_back(static_cast<std::size_t>(f.cursor - 1));
+            }
         } else if (child) {
             discard(top);
         }
@@ -1194,7 +1251,10 @@ private:
         return std::nullopt;
     }
 
-    /** `contains` after its last item: the matches checked against the bounds. */
+    /**
+     `contains` after its last item: the matches checked against the bounds, and, when they hold,
+     its annotation, the indices it matched, also for an empty array (core, section 10.3.1.3).
+    */
     next finish_contains(std::size_t top, const instruction& in, const contains_bounds& bounds) {
         const frame& f = frames_[top];
         const ir::node_id node = node_of(top);
@@ -1204,11 +1264,94 @@ private:
                     minimum == nullptr ? error_kind::contains : error_kind::min_contains,
                     {.value = f.count});
         }
-        if (bounds.bounded && f.count > bounds.maximum) {
+        const bool exceeded = bounds.bounded && f.count > bounds.maximum;
+        if (exceeded) {
             fail_at(top, document_.find(node, ir::keyword_kind::max_contains),
                     error_kind::max_contains, {.value = f.count});
         }
+        if ((in.flags & second_flag_bit) != 0 && f.count >= bounds.minimum && !exceeded &&
+            annotates(top)) {
+            annotate_list(top, *keyword_of(in.location), indices_, f.indices);
+        }
         return finish(top, stops(top) ? next::stop : next::advance);
+    }
+
+    // ---- the annotations
+
+    /**
+     Whether the sink would keep an annotation of the top frame's node now: never without records,
+     nor on a name `propertyNames` reads, else as the sink's `wants_annotations` says when it has
+     one.
+    */
+    [[nodiscard]] bool annotates(std::size_t top) const noexcept {
+        if constexpr (!Sink::records) {
+            return false;
+        } else {
+            if (frames_[top].instance == &name_) {
+                return false;
+            }
+            if constexpr (requires { sink_.wants_annotations(true); }) {
+                return sink_.wants_annotations(frames_[top].valid);
+            } else {
+                return true;
+            }
+        }
+    }
+
+    /**
+     A constant's annotation. Only others and the block's end follow it, so the block ends at the
+     first one when none would be kept.
+    */
+    next step_annotate(std::size_t top, const instruction& in) {
+        if (!annotates(top)) {
+            return next::stop;
+        }
+        if ((in.flags & flag_bit) != 0 && !frames_[top].instance->is_string()) {
+            return next::advance;
+        }
+        const ir::keyword& k = *keyword_of(in.location);
+        if ((in.flags & second_flag_bit) != 0) {
+            json_resource json(*resource_);
+            annotate_at(top, k,
+                        boost::json::value(document_.string(ir::string_id{in.a}),
+                                           boost::json::storage_ptr(&json)));
+        } else {
+            annotate_at(top, k, document_.value(ir::value_id{in.a}));
+        }
+        return next::advance;
+    }
+
+    /** A count or an index as a JSON integer, of the kind a parser gives it. */
+    static std::int64_t as_json(std::size_t n) noexcept { return static_cast<std::int64_t>(n); }
+
+    /** A name as a JSON string. */
+    static std::string_view as_json(std::string_view name) noexcept { return name; }
+
+    /** The keyword `k` of the top frame annotates the array of what `stack` holds from `first`. */
+    template <class Stack>
+    void annotate_list(std::size_t top, const ir::keyword& k, const Stack& stack,
+                       std::size_t first) {
+        json_resource json(*resource_);
+        auto list = boost::json::array(boost::json::storage_ptr(&json));
+        list.reserve(stack.size() - first);
+        for (std::size_t i = first; i < stack.size(); ++i) {
+            list.emplace_back(as_json(stack[i]));
+        }
+        annotate_at(top, k, boost::json::value(std::move(list)));
+    }
+
+    /** The keyword `k` of the top frame annotates `value`, which the sink copies. */
+    void annotate_at(std::size_t top, const ir::keyword& k, const boost::json::value& value) {
+        if constexpr (Sink::records) {
+            spell_location(top, &k);
+            sink_.annotate(error_access::make_annotation({
+                .keyword = document_.string(k.name),
+                .instance_location = instance_location_,
+                .keyword_location = keyword_location_,
+                .absolute_keyword_location = absolute_location_,
+                .value = &value,
+            }));
+        }
     }
 
     // ---- frames and paths
@@ -1463,23 +1606,10 @@ private:
                                      const error_details& details) {
         if constexpr (Sink::records) {
             const boost::json::value* const kept = &received == &name_ ? keep_name() : &received;
-            const ir::node_id node = node_of(top);
-            const std::string_view name =
-                k == nullptr ? std::string_view{} : document_.string(k->name);
-            render(instance_location_, instance_path_);
-            render(keyword_location_, evaluation_path_);
-            pointer_.clear();
-            document_.write_pointer(document_.at(node).pointer, pointer_);
-            if (k != nullptr) {
-                append_token(keyword_location_, name);
-                append_token(pointer_, name);
-            }
-            absolute_location_.assign(resource_uri(node));
-            absolute_location_.push_back('#');
-            append_fragment(absolute_location_, pointer_);
+            spell_location(top, k);
             sink_.fail(error_access::make_error({
                 .kind = kind,
-                .keyword = name,
+                .keyword = k == nullptr ? std::string_view{} : document_.string(k->name),
                 .instance_location = instance_location_,
                 .keyword_location = keyword_location_,
                 .absolute_keyword_location = absolute_location_,
@@ -1491,6 +1621,26 @@ private:
         } else {
             return &received;
         }
+    }
+
+    /**
+     Renders where the keyword `k` of the top frame is, or its node when null, into the three
+     scratch strings: the instance location, the evaluation path and the absolute location.
+    */
+    void spell_location(std::size_t top, const ir::keyword* k) {
+        const ir::node_id node = node_of(top);
+        render(instance_location_, instance_path_);
+        render(keyword_location_, evaluation_path_);
+        pointer_.clear();
+        document_.write_pointer(document_.at(node).pointer, pointer_);
+        if (k != nullptr) {
+            const std::string_view name = document_.string(k->name);
+            append_token(keyword_location_, name);
+            append_token(pointer_, name);
+        }
+        absolute_location_.assign(resource_uri(node));
+        absolute_location_.push_back('#');
+        append_fragment(absolute_location_, pointer_);
     }
 
     /** The `expected` of an error of the keyword `k`, or of the schema `false` when null. */
@@ -1575,9 +1725,13 @@ private:
     inline_stack<ir::resource_id, 16> scope_;
     /** The names an applicator's error lists, each one's on top of its children's. */
     inline_stack<std::string_view, 8> names_;
-    /** For `loop_properties`, which keyword each of its names belongs to. */
+    /** For `loop_properties`, which keyword each of its names belongs to, and @ref evaluated_bit.
+     */
     inline_stack<std::uint8_t, 8> name_kinds_;
-    /** The indices an error lists: two equal items, or the passing alternatives of `oneOf`. */
+    /**
+     The indices an error lists, two equal items or the passing alternatives of `oneOf`, or the
+     annotation of `contains`.
+    */
     inline_stack<std::size_t, 8> indices_;
     /** A child past the depth limit, delivered as failed at the next step. */
     std::optional<bool> pending_;

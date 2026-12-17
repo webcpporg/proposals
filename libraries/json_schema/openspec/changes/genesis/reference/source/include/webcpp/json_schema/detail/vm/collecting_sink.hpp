@@ -96,6 +96,15 @@ public:
     /** Records `e`, copied, in the open unit. */
     void fail(const error& e) { record_->add_error(e); }
 
+    /**
+     Whether an annotation of the open node, `valid` so far, would be kept: one of a node that
+     failed only under `collect::everything`, and none under `collect::errors`.
+    */
+    [[nodiscard]] bool wants_annotations(bool valid) const noexcept {
+        return record_->collected() == collect::everything ||
+               (valid && record_->collected() == collect::errors_and_annotations);
+    }
+
     /** Records `a`, copied, in the open unit, unless the record collects errors alone. */
     void annotate(const annotation& a) { record_->add_annotation(a); }
 

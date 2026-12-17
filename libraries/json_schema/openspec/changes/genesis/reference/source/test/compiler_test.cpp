@@ -334,11 +334,36 @@ void prefix_items_and_items_are_one_loop() {
                   "  0 ret\n");
 }
 
+// The constants a node annotates are the last instructions of its block, whatever the order its
+// keywords stand in.
+void annotations_end_the_block() {
+    const std::string_view mixed = R"({
+        "title": "T",
+        "contentEncoding": "base64",
+        "contentSchema": true,
+        "format": "a\"b",
+        "$comment": "none",
+        "type": "string"
+    })";
+    BOOST_TEST_EQ(plan(mixed),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 assert_type string ; urn:webcpp:root#/type\n"
+                  "  1 annotate ; urn:webcpp:root#/title\n"
+                  "  2 annotate string \"base64\" ; urn:webcpp:root#/contentEncoding\n"
+                  "  3 annotate \"a\\\"b\" ; urn:webcpp:root#/format\n"
+                  "  4 ret\n");
+    BOOST_TEST_EQ(plan(R"({"contentSchema": true, "contentMediaType": "a/b"})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 annotate string ; urn:webcpp:root#/contentSchema\n"
+                  "  1 annotate string \"a/b\" ; urn:webcpp:root#/contentMediaType\n"
+                  "  2 ret\n");
+}
+
 void contains_carries_its_bounds() {
     BOOST_TEST_EQ(plan(R"({"contains": {"type": "null"}})"),
                   "block 0 urn:webcpp:root#\n"
                   "  0 type_guard array 1 ; urn:webcpp:root#/contains\n"
-                  "  1 loop_contains 1 min 1 max none ; urn:webcpp:root#/contains\n"
+                  "  1 loop_contains 1 min 1 max none indices ; urn:webcpp:root#/contains\n"
                   "  2 ret\n"
                   "block 1 urn:webcpp:root#/contains\n"
                   "  0 assert_type null ; urn:webcpp:root#/contains/type\n"
@@ -346,7 +371,7 @@ void contains_carries_its_bounds() {
     BOOST_TEST_EQ(plan(R"({"contains": true, "minContains": 0, "maxContains": 2})"),
                   "block 0 urn:webcpp:root#\n"
                   "  0 type_guard array 1 ; urn:webcpp:root#/contains\n"
-                  "  1 loop_contains 1 min 0 max 2 ; urn:webcpp:root#/contains\n"
+                  "  1 loop_contains 1 min 0 max 2 indices ; urn:webcpp:root#/contains\n"
                   "  2 ret\n"
                   "block 1 urn:webcpp:root#/contains\n"
                   "  0 ret\n");
@@ -468,6 +493,7 @@ int main() {
     properties_patterns_and_additional_are_one_loop();
     property_names_and_dependent_schemas_loop_over_objects();
     prefix_items_and_items_are_one_loop();
+    annotations_end_the_block();
     contains_carries_its_bounds();
     the_table_joins_types_and_names();
     if_then_without_else();

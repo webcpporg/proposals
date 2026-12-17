@@ -168,7 +168,7 @@ public:
 
     /**
      Lowers the node of the block `index`: `fail` for the schema `false`, each keyword in IR order,
-     then `ret`.
+     the annotations that are constants, in IR order, then `ret`.
 
      @param index The block, reserved.
      @return Nothing, or @ref errc::invalid_regex for a pattern the regex policy refuses, `where`
@@ -186,6 +186,9 @@ public:
             if (auto r = lower_keyword(node, k); !r) {
                 return r;
             }
+        }
+        for (const ir::keyword& k : keywords) {
+            lower_annotation(node, k);
         }
         emit({.op = opcode::ret});
         plan_.blocks[index].first = first;
@@ -338,7 +341,10 @@ private:
         return static_cast<std::uint32_t>(n >> 32U);
     }
 
-    /** Lowers one keyword by its kind; a kind with no instruction yet lowers to nothing. */
+    /**
+     Lowers one keyword by its kind; a kind that only annotates, or with no instruction yet, lowers
+     to nothing.
+    */
     result<void> lower_keyword(ir::node_id node, const ir::keyword& k) {
         using kind = ir::keyword_kind;
         switch (k.kind) {
@@ -381,6 +387,60 @@ private:
             case kind::max_contains: lower_contains(node); return {};
             default: return {};
         }
+    }
+
+    /**
+     The annotation of a keyword whose value is the schema's: the meta-data, OpenAPI 3.0's, a
+     keyword nothing knows, `format` and the content keywords, which annotate strings alone.
+
+     `contentSchema` annotates beside `contentMediaType` only (validation, section 8.5), and not
+     when it was built in code, where nothing wrote its value.
+    */
+    void lower_annotation(ir::node_id node, const ir::keyword& k) {
+        using kind = ir::keyword_kind;
+        switch (k.kind) {
+            case kind::title:
+            case kind::description:
+            case kind::default_:
+            case kind::deprecated:
+            case kind::read_only:
+            case kind::write_only:
+            case kind::examples:
+            case kind::discriminator:
+            case kind::example:
+            case kind::xml:
+            case kind::external_docs:
+            case kind::unknown:
+                emit_annotation(node, k, 0, std::get<ir::constant>(k.data).value);
+                return;
+            case kind::format:
+                emit_annotation(node, k, second_flag_bit,
+                                std::get<ir::format_payload>(k.data).name);
+                return;
+            case kind::content_encoding:
+            case kind::content_media_type:
+                emit_annotation(node, k, flag_bit | second_flag_bit,
+                                std::get<ir::text>(k.data).value);
+                return;
+            case kind::content_schema:
+                if (k.source != ir::no_value &&
+                    document_.find(node, kind::content_media_type) != nullptr) {
+                    emit_annotation(node, k, flag_bit, k.source);
+                }
+                return;
+            default: return;
+        }
+    }
+
+    /** Emits the `annotate` of `k` with `flags`, its value the id `value`. */
+    template <class Id>
+    void emit_annotation(ir::node_id node, const ir::keyword& k, std::uint8_t flags, Id value) {
+        emit({
+            .op = opcode::annotate,
+            .flags = flags,
+            .a = static_cast<std::uint32_t>(value),
+            .location = locate(node, k),
+        });
     }
 
     /** `type`: `assert_type`, unguarded. */
@@ -824,16 +884,20 @@ private:
         const std::uint64_t min = minimum == nullptr ? 1 : std::get<ir::count>(minimum->data).value;
         const std::uint64_t max = maximum == nullptr ? 0 : std::get<ir::count>(maximum->data).value;
         const std::uint32_t at = locate(node, *contains);
-        const std::uint32_t b = block_of(std::get<ir::contains_payload>(contains->data).schema);
+        const auto& payload = std::get<ir::contains_payload>(contains->data);
+        const std::uint32_t b = block_of(payload.schema);
         const std::array<std::uint32_t, 4> bounds{low(min), high(min), low(max), high(max)};
-        emit_guarded(ir::type_set::array,
-                     {
-                         .op = opcode::loop_contains,
-                         .flags = maximum == nullptr ? std::uint8_t{0} : flag_bit,
-                         .a = b,
-                         .b = append(bounds),
-                         .location = at,
-                     });
+        std::uint8_t flags = maximum == nullptr ? std::uint8_t{0} : flag_bit;
+        if (payload.annotates_items) {
+            flags |= second_flag_bit;
+        }
+        emit_guarded(ir::type_set::array, {
+                                              .op = opcode::loop_contains,
+                                              .flags = flags,
+                                              .a = b,
+                                              .b = append(bounds),
+                                              .location = at,
+                                          });
     }
 
     /**

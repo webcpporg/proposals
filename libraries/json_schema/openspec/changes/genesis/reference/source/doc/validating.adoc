@@ -50,4 +50,48 @@ value nested deeper than `validate_options::max_depth` is an error of kind
 `depth_limit` at that place, and makes the instance invalid wherever in the
 schema it is (<<json_schema-limit-reached>>).
 
+[#json_schema-annotations]
+=== Annotations
+
+A keyword that passes may say something of the instance: its title, its
+default, the names of the members it looked at. With `validate_options::what`
+set to `collect::errors_and_annotations`, the outcome holds them, in
+`annotations()`, each with its three locations, as an error has, and its
+`value()`, a copy the outcome owns:
+
+[cols="1,2"]
+|===
+| Keyword | Value
+
+| `title`, `description`, `default`, `examples`, `deprecated`, `readOnly`,
+`writeOnly`, and a keyword nothing knows
+| the keyword's own
+
+| `format`
+| the format's name, on a value of any type
+
+| `contentEncoding`, `contentMediaType`, and `contentSchema` beside
+`contentMediaType`
+| the keyword's own, on a string only
+
+| `properties`, `patternProperties`, `additionalProperties`
+| on an object, the names of the members the keyword was applied to, which may
+be none
+
+| `prefixItems`
+| the largest index it was applied to, when there is one
+
+| `items`
+| `true`, when it was applied to an item
+
+| `contains`
+| on an array, the indices of the items that match, which may be none
+|===
+
+A node annotates after its subschemas, its own constants last. The
+annotations of a node that fails are dropped, with those of everything in it,
+so an invalid instance has none. Nothing is annotated on a name
+`propertyNames` checks, since a name is no value of the instance. `$comment`
+is never an annotation.
+
 One compiled schema validates on any number of threads at once.

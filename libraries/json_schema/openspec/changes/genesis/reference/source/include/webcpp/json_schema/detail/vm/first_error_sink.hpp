@@ -68,6 +68,9 @@ public:
     /** Whether an error would be kept: none is held. */
     [[nodiscard]] bool wants_errors() const noexcept { return !held_; }
 
+    /** Whether an annotation would be kept: none is. */
+    [[nodiscard]] static constexpr bool wants_annotations(bool /*valid*/) noexcept { return false; }
+
     /** The kind of the error held. */
     [[nodiscard]] error_kind kind() const noexcept { return kind_; }
 

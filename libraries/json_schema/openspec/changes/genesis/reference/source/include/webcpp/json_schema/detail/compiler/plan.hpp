@@ -34,12 +34,15 @@ inline constexpr std::uint32_t no_location = 0xFFFF'FFFFU;
 /** The bit of an instruction's `flags` that @ref opcode documents for it. */
 inline constexpr std::uint8_t flag_bit = 1;
 
+/** The second bit of an instruction's `flags`, for an opcode that documents two. */
+inline constexpr std::uint8_t second_flag_bit = 2;
+
 /** One instruction: its opcode, its operands as @ref opcode says, and its keyword's location. */
 struct instruction {
     /** What it does. */
     opcode op = opcode::ret;
 
-    /** A bit its opcode reads. */
+    /** The bits its opcode reads. */
     std::uint8_t flags = 0;
 
     /** A short operand: a type's bits. */

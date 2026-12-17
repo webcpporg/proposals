@@ -13,6 +13,7 @@
 
 #include <webcpp/json_schema/dialects/dialect.hpp>
 #include <webcpp/json_schema/errors.hpp>
+#include <webcpp/json_schema/output/error.hpp>
 #include <webcpp/json_schema/registry/registry.hpp>
 
 #include <boost/json.hpp>
@@ -241,6 +242,12 @@ std::string_view verdict_of(const Schema& schema, const boost::json::object& tes
     const auto outcome = schema.validate(test.at("data"));
     if (!outcome || outcome->valid() != flag) {
         return "is_valid and validate disagree";
+    }
+    const auto annotated = schema.validate(
+        test.at("data"), {.what = webcpp::json_schema::collect::errors_and_annotations});
+    if (!annotated || annotated->valid() != flag ||
+        annotated->errors().size() != outcome->errors().size()) {
+        return "collecting annotations changes the outcome";
     }
     if (flag != test.at("valid").as_bool()) {
         return test.at("valid").as_bool() ? "expected valid" : "expected invalid";

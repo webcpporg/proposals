@@ -254,7 +254,8 @@ int main() {
         const std::size_t before_validation = global_allocations;
         for (const std::string& i : s.instances) {
             const auto instance = js::parse(i, validation_alloc);
-            (void)schema->validate(instance->value, js::validate_options(), validation_alloc);
+            (void)schema->validate(instance->value, {.what = js::collect::errors_and_annotations},
+                                   validation_alloc);
             const std::size_t before = validation_memory.allocations;
             (void)schema->is_valid(instance->value, js::validate_options(), validation_alloc);
             // the common path

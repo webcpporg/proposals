@@ -128,6 +128,11 @@ public:
      Only a branch @ref is_valid does not reach, such as an alternative after one that passed, may
      meet a limit and leave the instance valid, without that branch's annotations.
 
+     With `options.what` past `collect::errors`, the outcome holds the annotations of the keywords
+     of every node that passed, with its parents: the values of the meta-data, `format`, content
+     and unknown keywords, and the names or the items the applicators evaluated. Nothing is
+     annotated on a name `propertyNames` reads.
+
      @param instance The instance; it must outlive the outcome, whose errors point into it.
      @param options The options: what to collect, the message hook and `max_depth`.
      @param allocator The allocator of the outcome and of the validation's scratch.

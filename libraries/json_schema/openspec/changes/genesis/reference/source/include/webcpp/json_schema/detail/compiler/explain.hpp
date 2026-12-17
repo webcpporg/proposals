@@ -260,6 +260,7 @@ private:
             case opcode::loop_dependent_schemas:
             case opcode::loop_items:
             case opcode::loop_contains: write_loop_words(in); return;
+            case opcode::annotate: write_annotation_words(in); return;
             default: return;
         }
     }
@@ -385,8 +386,22 @@ private:
                 } else {
                     append_count(plan_.operands[in.b + 2], plan_.operands[in.b + 3]);
                 }
+                if ((in.flags & second_flag_bit) != 0) {
+                    out_.append(" indices");
+                }
                 return;
             default: append_block(in.a); return;
+        }
+    }
+
+    /** The words of an annotation: the type it is for, when there is one, and a text's value. */
+    void write_annotation_words(const instruction& in) {
+        if ((in.flags & flag_bit) != 0) {
+            out_.append(" string");
+        }
+        if ((in.flags & second_flag_bit) != 0) {
+            out_.push_back(' ');
+            append_json_string(document_.string(ir::string_id{in.a}));
         }
     }
 

@@ -100,7 +100,8 @@ enum class opcode : std::uint8_t {
     loop_items = 26,
     /**
      `contains`, with `minContains` and `maxContains`: `a` the block; `b` the index in `operands`
-     of the minimum's two words, then the maximum's; `flags` bit 0, whether there is a maximum.
+     of the minimum's two words, then the maximum's; `flags` bit 0, whether there is a maximum, and
+     bit 1, whether it annotates the items it matched.
     */
     loop_contains = 27,
     /** `$ref`, and a `$dynamicRef` that is one: `a` the target's block, on the same instance. */
@@ -111,6 +112,14 @@ enum class opcode : std::uint8_t {
      name; else the block of the outermost one's anchor, in the plan's `dynamic_targets`.
     */
     dynamic_jump = 29,
+    /**
+     A keyword's annotation, when the node holds: `a` the value, or with `flags` bit 1 a string that
+     is the value; `flags` bit 0, whether only a string is annotated. Those of a node are the last
+     instructions of its block before `ret`, after everything that can fail.
+
+     @note The applicators whose annotation is computed have none: their own instructions annotate.
+    */
+    annotate = 32,
 };
 
 /**
@@ -152,6 +161,7 @@ constexpr std::string_view opcode_name(opcode op) noexcept {
         case opcode::loop_contains: return "loop_contains";
         case opcode::jump: return "jump";
         case opcode::dynamic_jump: return "dynamic_jump";
+        case opcode::annotate: return "annotate";
     }
     return "unknown";
 }
