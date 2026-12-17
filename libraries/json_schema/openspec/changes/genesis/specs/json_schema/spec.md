@@ -15,7 +15,7 @@ The library SHALL be header-only C++20, in namespace `webcpp::json_schema`, with
 - **THEN** it compiles and links without any library of json_schema's own being built
 
 ### Requirement: Build target and its dependencies
-`build.jam` SHALL declare `project /webcpp/json_schema` and one alias `json_schema` whose usage requirements are `<include>include`, `/boost//headers`, `/webcpp/config//config`, `/webcpp//boost_json`, `/webcpp//boost_url` and `/webcpp/lexical//lexical`. It MUST NOT name `/webcpp/regex//regex`, SRELL or `/boost//url`; Boost.Locale is linked only by the locale header's users.
+`build.jam` SHALL declare `project /webcpp/json_schema` and one alias `json_schema` whose usage requirements are `<include>include`, `/boost//headers`, `/webcpp/config//config`, `/webcpp//boost_json`, `/webcpp//boost_url`, `/webcpp//boost_regex` (Boost.Regex's one configuration, the superproject's) and `/webcpp/lexical//lexical`. It MUST NOT name `/webcpp/regex//regex`, SRELL, `/boost//regex` or `/boost//url`, nor define Boost.Regex's macros itself; Boost.Locale is linked only by the locale header's users.
 
 #### Scenario: No abandoned engine in the build
 - **WHEN** `build.jam` is read
@@ -29,7 +29,7 @@ The library SHALL be header-only C++20, in namespace `webcpp::json_schema`, with
 - **THEN** it compiles, and no Boost.Locale header is included
 
 ### Requirement: Include boundaries
-`meta/include-boundaries.json` SHALL keep: the IR from the compiler, the VM, the output, the emitter, Boost.URL and Boost.Regex; the emitter from the compiler and the VM; `boost/locale` inside `output/locale.hpp`; `boost/url` inside `url/boost_url.hpp`; formats inside `formats/default_formats.hpp` and `regex/boost_regex.hpp` (which may include only `webcpp/lexical/regex.hpp`). No header MUST include `srell` or `webcpp/regex`.
+`meta/include-boundaries.json` SHALL keep: the IR from the compiler, the VM, the output, the emitter, Boost.URL and Boost.Regex; the emitter from the compiler and the VM; `boost/locale` inside `output/locale.hpp`; `boost/url` inside `url/boost_url.hpp`; webcpp::lexical inside `formats/default_formats.hpp` (`webcpp/lexical`) and `regex/boost_regex.hpp` (`webcpp/lexical/regex/walk.hpp`, `features.hpp`, `classes.hpp` and `property.hpp`), and lexical's walk and feature report also inside `regex/regex_policy.hpp` and the compiler's header that judges patterns (`webcpp/lexical/regex/walk.hpp` and `features.hpp`); `boost/regex` inside `regex/boost_regex.hpp` alone; and `webcpp/lexical/detail` out of every header. No header MUST include `srell` or `webcpp/regex`.
 
 #### Scenario: The lint refuses a header crossing a boundary
 - **WHEN** a header under `ir/` includes `<webcpp/json_schema/detail/vm/sink.hpp>`
@@ -71,7 +71,7 @@ Every API that throws SHALL sit behind `#ifndef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
 - **THEN** each enumerator has the value listed, and no value is reused
 
 ### Requirement: Error codes after 15, and the category
-`errc` SHALL continue with `invalid_number` 16, `invalid_ir` 17, `unrepresentable` 18, `output_not_collected` 19, `vocabulary_conflict` 20 and `unsupported_regex` 21; a new error MUST take the next value. The category's name SHALL be `webcpp.json_schema` and its fixed identity `0x6a736368656d6100`, with `make_error_code` and the `is_error_code_enum` specialization.
+`errc` SHALL continue with `invalid_number` 16, `invalid_ir` 17, `unrepresentable` 18, `output_not_collected` 19, `vocabulary_conflict` 20, `unsupported_regex` 21 and `dangerous_regex` 22; a new error MUST take the next value. The category's name SHALL be `webcpp.json_schema` and its fixed identity `0x6a736368656d6100`, with `make_error_code` and the `is_error_code_enum` specialization.
 
 #### Scenario: An errc converts to an error code of the category
 - **WHEN** `make_error_code(errc::invalid_regex)` is compared with `error_category()`
@@ -99,14 +99,18 @@ Every operation that can fail SHALL return `result<T>`, `boost::system::result<T
 - **THEN** it does not model `traits`, since `number_traits<double>` is not specialized
 
 ### Requirement: The regex policy concept
-A regex policy `R` SHALL provide `R::compile(text, schema_allocator, step_budget)` returning `result<R::compiled<SchemaAlloc>>` and `R::search(re, text, validation_allocator)` returning `match_result` (`found`, `not_found`, `limit`). The pattern is ECMA-262 in `u` mode, unanchored, over UTF-8; the searched text MUST be well-formed UTF-8.
+A regex policy `R` SHALL provide `R::compile(text, schema_allocator, step_budget)` returning `result<R::compiled<SchemaAlloc>>` and `R::search(re, text, validation_allocator)` returning `match_result` (`found`, `not_found`, `limit`), and SHALL state, as `constexpr` members, what json_schema judges it by: `limits` (whether it proves a time limit, a heap ceiling and a native stack depth, each enforced inside the engine and ending as `limit` without exceptions), `threading` (`shared`, `per_call`, `per_thread_copy`, `pool` or `serialised`, and whether the threads test proves it), and `features`, its committed table giving each of lexical's features (`lexical::ecma262::feature`) the status `verified`, `wrong`, `not_measured` or `refused`, with the Unicode version of its property features. The pattern is ECMA-262 in `u` mode, unanchored, over UTF-8, already judged valid by lexical's walk; the searched text MUST be well-formed UTF-8. json_schema SHALL provide wrappers that give a policy the `per_thread_copy`, `pool` and `serialised` strategies, a copy being made by compiling the text again.
 
 #### Scenario: The default policy models the concept
 - **WHEN** `regex_policy<boost_regex, alloc, alloc>` is asked with the default allocator, and with a non-polymorphic validation allocator
-- **THEN** both hold
+- **THEN** both hold, and `boost_regex` states all three limits, the `shared` strategy and a table of all 48 features
+
+#### Scenario: A policy that states no stack limit
+- **WHEN** a policy whose `limits` lacks the native stack depth is used to compile a schema with a pattern
+- **THEN** the compile fails with `dangerous_regex`, reason `unbounded`, unless the options accept that reason
 
 ### Requirement: The default regex engine
-The default policy, `boost_regex` in `regex/boost_regex.hpp`, SHALL run patterns on Boost.Regex 1.92, header-only, through webcpp::lexical's public ECMA-262 translator. json_schema MUST NOT copy the translator nor include any header under `webcpp/lexical/detail/`; it MUST NOT depend on SRELL or webcpp::regex.
+The default policy, `boost_regex` in `regex/boost_regex.hpp`, SHALL run patterns on Boost.Regex 1.92, header-only and unmodified, configured by `/webcpp//boost_regex`. Its emitter MUST be a visitor of `lexical::ecma262::walk` that writes Boost's Perl syntax over code points with ECMA-262's semantics, compiled with `perl`, `no_mod_m` and `no_mod_s` (and `icase` as the modifiers ask), and its traits, `ecma262_traits`, MUST be built on lexical's class queries and never read a locale. One walk per pattern MUST feed both the emitter and lexical's `feature_report`, through json_schema's adaptor of two visitors. A search MUST run over the UTF-8 text through a decoding iterator that spends the step budget. json_schema MUST NOT copy lexical's reader nor include any header under `webcpp/lexical/detail/`; it MUST NOT depend on SRELL or webcpp::regex.
 
 #### Scenario: ECMA-262 semantics in u mode
 - **WHEN** `^\p{Letter}+$` is searched in "École", `b` in "abc", and `^abc$` in "abc\n"
@@ -116,23 +120,71 @@ The default policy, `boost_regex` in `regex/boost_regex.hpp`, SHALL run patterns
 - **WHEN** `(?:ab){1,2}` is searched in "ab"
 - **THEN** the answer is `found`
 
+#### Scenario: The traits never read the locale
+- **WHEN** a test changes `std::locale::global` while eight threads search patterns with `\w`, `\s` and `\p{L}` under `i`
+- **THEN** every answer equals a single-threaded run's under the classic locale
+
 ### Requirement: Patterns compiled once, refusals as values
-Every `pattern` and every `patternProperties` key SHALL be compiled once, at schema compile, one compiled regex per distinct text. A pattern ECMA-262 refuses MUST fail the compile with `errc::invalid_regex`; a valid pattern the engine cannot run as ECMA-262 does, or past the translator's bounds, with `errc::unsupported_regex`; both with `where` the keyword's location and `what` the pattern.
+Every `pattern` and every `patternProperties` key SHALL be compiled once, at schema compile, one compiled regex per distinct text, after lexical's walk has judged it, whatever the backend. A pattern ECMA-262 refuses MUST fail the compile with `errc::invalid_regex`, before any backend sees it, so that the verdict is the same on every backend; a valid pattern the backend cannot run as ECMA-262 does, or past `compile_options::regex_limits` (lexical's `too_long` or `beyond_bounds`), with `errc::unsupported_regex`; a runnable pattern the backend is not proven safe for, with `errc::dangerous_regex` unless its reason is accepted; each with `where` the keyword's location and `what` the pattern.
 
 #### Scenario: An invalid pattern is named by place
 - **WHEN** `{"properties": {"a": {"pattern": "("}}}` is compiled
 - **THEN** the result is `invalid_regex` with `where` `/properties/a/pattern` and `what` `(`
+
+#### Scenario: Invalid wins over unsupported
+- **WHEN** a schema holds `"pattern": "(?<=xa+)b\\2"`, which Boost cannot run and ECMA-262 refuses
+- **THEN** the compile fails with `invalid_regex` on every backend, and no backend's emitter was called
 
 #### Scenario: An unsupported lookbehind
 - **WHEN** a schema holds `"pattern": "(?<=\\$\\d*)x"`
 - **THEN** the compile fails with `unsupported_regex`, naming the keyword and the pattern
 
 ### Requirement: Runaway searches are errors, never aborts
-A search SHALL spend a step budget, `compile_options::regex_step_budget` in iterator steps per search, 0 meaning 10,000,000 plus 64 per byte of the text. A spent budget MUST answer `match_result::limit`, which the keyword reports as an error of kind `pattern_limit`; a search MUST NOT hang, and MUST NOT abort through Boost's backtracking stack cap.
+A search SHALL spend a step budget, `compile_options::regex_step_budget` in steps per search, 0 meaning 10,000,000 plus 64 per byte of the text; there is no unlimited budget. A spent budget MUST answer `match_result::limit`, which the keyword reports as an error of kind `pattern_limit`; a search MUST NOT hang, and MUST NOT abort through Boost's block cap, which `/webcpp//boost_regex` sets above the budget, measured together on every target; with exceptions, Boost's `bad_alloc` and `error_stack` MUST be caught and answered `limit`.
 
 #### Scenario: Catastrophic backtracking
 - **WHEN** `(a*)*b` is searched in 40 `a`, or `(x+x+)+y` in 30 `x`
 - **THEN** the answer is `limit` within a bounded time, on every target, with and without exceptions
+
+### Requirement: Dangerous patterns and their reasons
+A runnable pattern SHALL be dangerous for one of three reasons: `unverified` (it uses a feature the backend's table marks `wrong` or `not_measured`), `unbounded` (the backend does not prove all three limits) or `unsynchronised` (the backend's thread strategy is not proven). `compile_options::accept_dangerous_regex` SHALL accept each reason separately (`regex_danger::unverified`, `unbounded`, `unsynchronised`, combinable, none by default); a dangerous pattern whose reason is not accepted MUST fail the compile with `errc::dangerous_regex`, its message naming the reason and, for `unverified`, the features; an accepted one MUST compile, and `explain` and the conformance report MUST list it with its reason. A feature the table marks `refused` MUST be `unsupported_regex`.
+
+#### Scenario: An unverified feature
+- **WHEN** a backend's table marks `lookbehind_variable` as `not_measured` and a schema's pattern holds `(?<=ab?)c`
+- **THEN** the compile fails with `dangerous_regex`, reason `unverified`, naming `lookbehind_variable`; with `accept_dangerous_regex = regex_danger::unverified` it compiles, and `explain` lists the pattern and the reason
+
+#### Scenario: Reasons are accepted apart
+- **WHEN** a backend is both unbounded and unverified for a pattern, and only `regex_danger::unbounded` is accepted
+- **THEN** the compile fails with `dangerous_regex`, reason `unverified`
+
+### Requirement: The regex limits and the clamp
+`compile_options::regex_limits` SHALL hold `max_length` (65,536) and `max_nesting` (32) and be given to lexical's walk for every pattern. A `max_nesting` above lexical's ceiling of 64 is clamped by lexical; json_schema MUST tell the user: a pattern that reaches the ceiling fails with `unsupported_regex` and a message naming the ceiling, the nesting asked and that it was clamped, and `explain` MUST note once that the requested nesting was clamped to 64.
+
+#### Scenario: A clamped nesting
+- **WHEN** `regex_limits.max_nesting` is 100 and a pattern nests groups 70 deep
+- **THEN** the compile fails with `unsupported_regex`, the message saying that 100 was clamped to lexical's ceiling of 64
+
+#### Scenario: A clamp that no pattern reaches
+- **WHEN** `regex_limits.max_nesting` is 100 and every pattern nests less than 64 deep
+- **THEN** the schema compiles, and `explain` notes once that the nesting was clamped to 64
+
+### Requirement: The conformance test of a regex backend
+json_schema SHALL ship a conformance test any backend's author runs: every regex-dependent test of the JSON-Schema-Test-Suite (never sampled), a corpus tagged by lexical's features (the suite's patterns, a fuzz with V8's answers committed, the cases of the spike's section 2.6), reported per draft, for required and for required plus optional tests, per target, as fail % = (failed + errors) / (total - skipped), wrong answers and refusals apart. It MUST produce the backend's feature table, which is committed and checked against the measured result; a backend fails the test over 10% of refusals, and any wrong answer marks its feature `wrong`. The default backend MUST pass at 100% but a committed list of `unsupported_regex` refusals, on every target, and its report MUST be on the page. Nothing of the test runs in a user's program.
+
+#### Scenario: The default backend's table is what is measured
+- **WHEN** the conformance test runs `boost_regex` on native, wasip2, wasip3 and Emscripten
+- **THEN** the measured table equals the committed one, no answer is wrong, and the refusals are exactly the committed list
+
+#### Scenario: A wrong answer
+- **WHEN** a backend answers one query of a feature differently from V8
+- **THEN** that feature is `wrong` in the measured table, and a pattern using it is dangerous, reason `unverified`
+
+### Requirement: The threads test of a regex backend
+A backend whose strategy is `shared` SHALL pass a threads test, eight threads searching shared compiled patterns while the global locale changes, under ThreadSanitizer and under AddressSanitizer, in json_schema's own native lanes `threads-tsan` and `threads-asan`; a strategy no such test proves MUST be `unsynchronised`. `boost_regex` is `shared` only with its traits reading no locale, Boost's block cache synchronised or off (`/webcpp//boost_regex`), and the test passing.
+
+#### Scenario: The threads lanes
+- **WHEN** the own lanes `threads-tsan` and `threads-asan` run json_schema's threads test
+- **THEN** both pass with no report from either sanitizer
 
 ### Requirement: The URL policy
 A URL policy SHALL resolve a reference against a base (RFC 3986 5.2), normalize it (6.2.2) with the fragment kept apart, and answer `is_absolute`, writing into a `static_string<Capacity>`. The default, `boost_url<4096>`, uses Boost.URL and allocates nothing on the heap; a URI longer than the capacity MUST be `errc::invalid_uri`.
@@ -181,7 +233,7 @@ A resource's dialect SHALL be its `$schema`, else the enclosing resource's, else
 - **THEN** the compiled schema stays valid after the temporary is destroyed
 
 ### Requirement: Compile options
-`basic_compile_options` SHALL hold, with designated initializers: `registry` (null), `resolver` (none), `base_uri` (empty, meaning `urn:webcpp:root`), `default_dialect` (none), `format_assertion` (false), `formats`, `content_assertion` (false), `regex_step_budget` (0), `unknown` (`dialect_default`), `compatibility_keywords` (true), `validate_schema` (true), `vocabularies` (empty), `max_schema_depth` (measured default).
+`basic_compile_options` SHALL hold, with designated initializers: `registry` (null), `resolver` (none), `base_uri` (empty, meaning `urn:webcpp:root`), `default_dialect` (none), `format_assertion` (false), `formats`, `content_assertion` (false), `regex_step_budget` (0), `regex_limits` (65,536 bytes, nesting 32), `accept_dangerous_regex` (none), `unknown` (`dialect_default`), `compatibility_keywords` (true), `validate_schema` (true), `vocabularies` (empty), `max_schema_depth` (measured default).
 
 #### Scenario: Default options
 - **WHEN** a schema is compiled with `compile_options()`
@@ -657,18 +709,18 @@ Every suite schema of every runner SHALL load, emit into its own dialect, reload
 - **THEN** every case reloads equivalent and every verdict is unchanged
 
 ### Requirement: Two allocators
-The schema's allocator, given to `load` and `compile`, SHALL hold the IR, the plan, constants, the translator's memory for patterns and the shared control block; the validation's, given to `validate` and `is_valid`, the frames, marks, dynamic scope, events, strings, messages and a search's state. Nothing MUST allocate outside them except what the next requirement states.
+The schema's allocator, given to `load` and `compile`, SHALL hold the IR, the plan, constants, the emitter's output and the walk's scratch for patterns, and the shared control block; the validation's, given to `validate` and `is_valid`, the frames, marks, dynamic scope, events, strings, messages and a search's state. Nothing MUST allocate outside them except what the next requirement states.
 
 #### Scenario: Counting resources upstream
 - **WHEN** a schema without patterns is parsed, compiled and validated with counting resources and a replaced global `operator new`
 - **THEN** the global count is zero
 
 ### Requirement: Stated allocation exceptions
-The allocations outside the two allocators SHALL be stated on the page: the user's resolver, hook, format and vocabulary functions; Boost.Locale in the optional header; and Boost.Regex's compiled program (7 to 9 global allocations per pattern) and backtracking stack (4 KiB blocks, a process-wide cache). The allocation test MUST measure them, never hide them.
+The allocations outside the two allocators SHALL be stated on the page: the user's resolver, hook, format and vocabulary functions; Boost.Locale in the optional header; and Boost.Regex's compiled program (7 to 9 global allocations per pattern, bounded by lexical's length and nesting) and backtracking stack (at most `BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB per search, the step budget ending a search first). The allocation test MUST measure them and the page MUST state both ceilings, never hide them.
 
 #### Scenario: A pattern's compile
 - **WHEN** the allocation test compiles `{"pattern": "^[a-z]+$"}`
-- **THEN** it reports Boost.Regex's global allocations as the stated exception, and the translator's memory in the schema's resource
+- **THEN** it reports Boost.Regex's global allocations as the stated exception, and the emitter's output and the walk's scratch in the schema's resource
 
 ### Requirement: is_valid allocates nothing on the common path
 `is_valid` SHALL allocate nothing when the instance nests at most 32 levels and the schema holds no pattern: its frames, marks and dynamic scope start in inline buffers, and only a nesting past them allocates, in the validation's allocator.
@@ -783,7 +835,7 @@ The work SHALL proceed in sub-tracks E1 (2020-12 core, about 770 of 772 core tes
 - **THEN** its slice passes on native, wasip2, wasip3 and Emscripten from `b2 -a`, the lint is clean, and the contract is tagged `contract-1`
 
 ### Requirement: The snapshot follows the superproject's current rules
-Before any further task, the library SHALL be brought up to the superproject's rules of 2026-10-12: `config.hpp` on `<webcpp/config.hpp>` and `WEBCPP_HAS_EXCEPTIONS`, `build.jam` with `/webcpp/config//config`, the configuration test built three times, `doc/changelog.adoc`, and the maintainer and commit identity of the superproject's `AGENTS.md`.
+Before any further task, the library SHALL be brought up to the superproject's rules of 2026-10-12: `config.hpp` on `<webcpp/config.hpp>` and `WEBCPP_HAS_EXCEPTIONS`, `build.jam` with `/webcpp/config//config`, the configuration test built three times, `doc/changelog.adoc`, and the maintainer and commit identity of the superproject's `CODING-GUIDELINES.md`, chapter 2.
 
 #### Scenario: Resuming from the snapshot
 - **WHEN** the repository is recreated from the snapshot and group 0 of the tasks is done

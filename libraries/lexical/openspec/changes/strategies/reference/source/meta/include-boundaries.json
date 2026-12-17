@@ -1,0 +1,74 @@
+{
+    "boundaries": [
+        {
+            "headers": [
+                "include/webcpp/lexical.hpp",
+                "include/webcpp/lexical/*.hpp",
+                "include/webcpp/lexical/detail/*.hpp",
+                "include/webcpp/lexical/regex/*.hpp"
+            ],
+            "except": [
+                "include/webcpp/lexical/regex.hpp",
+                "include/webcpp/lexical/regex/*.hpp",
+                "include/webcpp/lexical/detail/regex_*.hpp"
+            ],
+            "must-not-include": [
+                "webcpp/lexical/regex",
+                "webcpp/lexical/detail/regex_"
+            ],
+            "why": "only regex.hpp brings the Unicode tables of ECMA-262's classes, which lexical.hpp leaves out"
+        },
+        {
+            "headers": [
+                "include/webcpp/lexical.hpp",
+                "include/webcpp/lexical/*.hpp",
+                "include/webcpp/lexical/detail/*.hpp",
+                "include/webcpp/lexical/regex/*.hpp"
+            ],
+            "must-not-include": [
+                "webcpp/idna/detail"
+            ],
+            "why": "lexical uses idna's public interface"
+        },
+        {
+            "headers": [
+                "include/webcpp/lexical.hpp",
+                "include/webcpp/lexical/*.hpp",
+                "include/webcpp/lexical/detail/*.hpp",
+                "include/webcpp/lexical/regex/*.hpp"
+            ],
+            "must-not-include": [
+                "boost/json"
+            ],
+            "why": "JSON is the tests', not the library's"
+        },
+        {
+            "headers": [
+                "include/webcpp/lexical.hpp",
+                "include/webcpp/lexical/*.hpp",
+                "include/webcpp/lexical/detail/*.hpp",
+                "include/webcpp/lexical/regex/*.hpp"
+            ],
+            "must-not-include": [
+                "boost/regex",
+                "webcpp/regex",
+                "srell"
+            ],
+            "why": "is_regex and the walk are lexical's own: lexical runs no regular expression and depends on no regex library, the regex headers included, with no exception"
+        },
+        {
+            "headers": [
+                "include/webcpp/lexical/regex.hpp",
+                "include/webcpp/lexical/regex/*.hpp",
+                "include/webcpp/lexical/detail/regex_*.hpp"
+            ],
+            "must-not-include": [
+                "locale",
+                "clocale",
+                "cctype",
+                "cwctype"
+            ],
+            "why": "ECMA-262's classes are the same in every locale: the regex headers read no locale, global or C"
+        }
+    ]
+}

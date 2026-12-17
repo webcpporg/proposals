@@ -10,10 +10,10 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [ ] 0.2 `config.hpp` includes `<webcpp/config.hpp>` and defines `WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS` when `WEBCPP_HAS_EXCEPTIONS` is not defined; its Doc Comment says what `WEBCPP_NO_EXCEPTIONS` does, as `libs/idna`'s does
 - [ ] 0.3 `build.jam` adds `<library>/webcpp/config//config` to the alias, as `libs/document` and `libs/idna` do
 - [ ] 0.4 `test/Jamfile` builds `config_test.cpp` three times: `config`, `config_all_off` (with `WEBCPP_NO_EXCEPTIONS`) and `config_developer_defined`; the test checks each case
-- [ ] 0.5 Add `doc/changelog.adoc` with the "New Libraries" line; check `meta/libraries.json`'s maintainer against the superproject's chapter 2 (this snapshot already carries the address chapter 11 names)
-- [ ] 0.6 Update the plan's shell functions to the superproject of today: `SUPERPROJECT_BASE=main`, no srell submodule in `superproject_worktree`, the commit identity of chapter 11
-- [ ] 0.7 Re-read the superproject's `AGENTS.md` against the snapshot (lint rules, `webcpp.jam` rules, headers-alone, Doc Comments) and fix what differs; run the lint
-- [ ] 0.8 Verify: every snapshot test green on the five lanes from scratch once task 1.4 is redone (STATUS.md, "What to verify first")
+- [ ] 0.5 Add `doc/changelog.adoc` with the "New Libraries" line; check `meta/libraries.json`'s maintainer against the superproject's `CODING-GUIDELINES.md`, chapter 2
+- [ ] 0.6 Update the plan's shell functions to the superproject of today: `SUPERPROJECT_BASE=main`, no srell submodule in `superproject_worktree`, the implementer's own commit identity (`CODING-GUIDELINES.md`, chapter 2)
+- [ ] 0.7 Re-read the superproject's `CODING-GUIDELINES.md` and `AGENTS.md` against the snapshot (lint rules, `webcpp.jam` rules, headers-alone, Doc Comments) and fix what differs; run the lint
+- [ ] 0.8 Verify: every snapshot test green on the five lanes from scratch once task 1.4b is done (STATUS.md, "What to verify first")
 - [x] 0.9 The plan's Task 0: the canonical repository, the E1 worktree, the licences re-checked (plan: Task 0), done 2026-10-09
 
 ## 1. E1: runner, IR, loader, core keywords (2020-12)
@@ -21,7 +21,9 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [x] 1.1 The skeleton, the configuration, the errors and the memory adapters (plan: Task E1.1)
 - [x] 1.2 Exact numbers: the number concept, decimal traits, exact comparison and `multipleOf` (plan: Task E1.2)
 - [x] 1.3 JSON equality, iterative copies into an arena, JSON Pointers and UTF-8 (plan: Task E1.3)
-- [ ] 1.4 The regex policy over Boost.Regex through webcpp::lexical's ECMA-262 translator (plan: Task E1.4). REDO: done once over webcpp::regex (kept in `reference/source/` as history); redone on Boost.Regex after the owner abandoned SRELL and webcpp::regex on 2026-10-12; waits for lexical's public matching interface (lexical's change `strategies`, group 3)
+- [ ] 1.4a The pluggable regex policy (plan: Task E1.4, part a): the concept with its limits, thread strategy and feature table; the copy, pool and mutex wrappers; `errc::unsupported_regex = 21` and `dangerous_regex = 22`; `regex_limits` with the clamp's messages; `accept_dangerous_regex` per reason; the judgment of a pattern's features against a table, and `explain`'s lines. REDO of the task done once over webcpp::regex (kept in `reference/source/` as history); needs nothing of lexical's new interfaces but their declarations' shape (`design.md` D5)
+- [ ] 1.4b The Boost backend (plan: Task E1.4, part b): the emitter as a visitor of lexical's walk, json_schema's adaptor of two visitors, `ecma262_traits` on lexical's class queries, compile and search with the step budget, the three limits and both ceilings measured together with `/webcpp//boost_regex` on every target. Waits for lexical's change `strategies`, groups 2 and 3, and the organization's change `boost-regex-target`; no temporary copy of a translator
+- [ ] 1.4c The conformance test and the threads test (plan: Task E1.4, part c): the tagged corpus, the report, the default backend's committed table and list of refusals, the gate; the threads test in the own lanes `threads-tsan` and `threads-asan`
 - [x] 1.5 Errors, annotations, the evaluation events, the record and the two sinks (plan: Task E1.5)
 - [x] 1.6 Traits, the dialect tags, and JSON text read exactly with its depth bounded (plan: Task E1.6)
 - [x] 1.7 The IR: one copy of each value, pointers as steps, and the check of its invariants (plan: Task E1.7)

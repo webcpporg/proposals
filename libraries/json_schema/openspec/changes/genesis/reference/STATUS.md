@@ -18,7 +18,7 @@ received a commit: E1.17's fast-forward was never reached. Nothing was pushed or
 | E1.1 skeleton, configuration, errors, memory adapters | done | `bba2c1b` the library's skeleton...; `02cb5ed` the allocator adapter serves every alignment...; `64144f4` a diagnostic's cut moves back three bytes at most... |
 | E1.2 exact numbers | done | `1fe02ad` exact numbers, an instance double never rounded, multipleOf without floating point; `052b74d` a decimal literal of any length is read whole... |
 | E1.3 JSON equality, copies, pointers, UTF-8 | done | `9055771` JSON equality, iterative copies into a trivially freed arena...; `8c48061` equal passes an allocation failure to its caller... |
-| E1.4 the regex policy | done over webcpp::regex; **to redo** on Boost.Regex through formats | `61da457` the regex policy over webcpp::regex, in both allocators, with its step budget |
+| E1.4 the regex policy | done over webcpp::regex; **to redo** as 1.4a to 1.4c: a pluggable backend, Boost.Regex by default, over lexical's walk (`../design.md` D5) | `61da457` the regex policy over webcpp::regex, in both allocators, with its step budget |
 | E1.5 errors, annotations, events, record, sinks | done | `e0aa6f0` errors, annotations, the evaluation events, the record and the two sinks |
 | E1.6 traits, dialects, exact JSON text | done | `56f39d6` traits, the dialect tags, and JSON text read exactly...; `786e123` exact_table orders its nodes instead of hashing them... |
 | E1.7 the IR | done | `f100116` the IR, one copy of each value...; `3dce8b8` the IR refuses a bound that is not finite... |
@@ -57,8 +57,8 @@ re-run here.
 ### One edit to the snapshot
 
 `source/meta/libraries.json`'s `maintainers` carried an address this repository does not
-publish; it now holds the address the superproject's `AGENTS.md` (chapter 11) gives for
-commits. Every other file is byte for byte the branch `e1` at `80c3b69`
+publish; it now holds the address the superproject's `AGENTS.md` (then chapter 11) gave for
+commits. Group 0 checks it against `CODING-GUIDELINES.md`, chapter 2. Every other file is byte for byte the branch `e1` at `80c3b69`
 (`git archive`).
 
 ## How to resume
@@ -88,28 +88,30 @@ Emscripten 6.0.11 from emsdk, MrDocs 2026.9.29 and Node for the documentation, a
 
    ```bash
    mkdir libs/json_schema
-   cp -R <proposals>/openspec/changes/json-schema/reference/source/. libs/json_schema/
+   cp -R <proposals>/libraries/json_schema/openspec/changes/genesis/reference/source/. libs/json_schema/
    git -C libs/json_schema init -b main
    cd libs/json_schema
    git add -- $(find . -type f -not -path './.git/*' | sort)   # every file by path
-   git -c user.name=R -c user.email=github.overboard312@passmail.net \
-       commit -m "json_schema: import, as the library stood after its 2020-12 loader"
+   git commit -m "json_schema: import, as the library stood after its 2020-12 loader"
    git checkout -b e1
    ```
+
+   The commit is made under the implementer's own identity, as `CODING-GUIDELINES.md`,
+   chapter 2, says.
 3. **The work in progress:**
 
    ```bash
-   cp -R <proposals>/openspec/changes/json-schema/reference/source-wip/include \
-         <proposals>/openspec/changes/json-schema/reference/source-wip/test \
-         <proposals>/openspec/changes/json-schema/reference/source-wip/meta .
+   cp -R <proposals>/libraries/json_schema/openspec/changes/genesis/reference/source-wip/include \
+         <proposals>/libraries/json_schema/openspec/changes/genesis/reference/source-wip/test \
+         <proposals>/libraries/json_schema/openspec/changes/genesis/reference/source-wip/meta .
    ```
 
    (`source-wip/README.md` itself is not copied.)
-4. **webcpp::lexical beside it**, for task 1.4: at `libs/lexical` (with `libs/idna`, which it
-   needs), from `webcpporg/lexical` once published, or from the formats track's local
-   repository until then, at the commit that carries its Boost.Regex translator and the public
-   matching interface `plan.md`'s E1.4 lists.
-5. **Group 0 of `../tasks.md`**, then **task 1.4**, then E1.10's remaining points
+4. **webcpp::lexical beside it**, for task 1.4b: at `libs/lexical` (with `libs/idna`, which it
+   needs), at the commit of `webcpporg/lexical` that carries its change `strategies`, groups 2
+   (the walk and the feature report) and 3 (the class queries); and the superproject's
+   `/webcpp//boost_regex` (the organization's change `boost-regex-target`).
+5. **Group 0 of `../tasks.md`**, then **task 1.4a**, then E1.10's remaining points
    (`source-wip/README.md`), its commit, and task 1.11 on, in the plan's order. Each task
    follows its section of `plan.md`: the failing test first, seen failing, the implementation,
    the five lanes and the lint, the commit.
@@ -142,16 +144,16 @@ Only a build from scratch (`-a`) counts as evidence. A test reading the suite ge
 2. After step 3, every file of `source-wip/` but its README is in place, and `test/Jamfile`
    ends with the two `compiler` lines.
 3. Group 0's changes compile: `$B2 libs/json_schema/test//config` and its two twins.
-4. After task 1.4, the whole test directory on the five lanes from scratch, and the lint. The
+4. After task 1.4b, the whole test directory on the five lanes from scratch, and the lint. The
    expected count is the snapshot's 71 plus E1.10's 5 and group 0's `config_all_off`; `regex`'s
-   cases change with the redo.
+   cases change with the redo, and 1.4a to 1.4c add their own tests.
 5. `test/compiler_test.cpp`'s three goldens, unchanged by the regex redo (the compiler reaches
    the policy only through its concept).
 
-Before task 1.4 the snapshot does not build on a fresh superproject: `traits.hpp` includes
+Before task 1.4b the snapshot does not build on a fresh superproject: `traits.hpp` includes
 `regex/webcpp_regex.hpp`, which includes `<webcpp/regex.hpp>`, and webcpp::regex was never
 published (it lived as local repositories in the original machine's worktrees). Group 0 and
-task 1.4 therefore reach green together.
+task 1.4b therefore reach green together; task 1.4a's tests run with a test policy of their own.
 
 ## Known issues
 
@@ -160,14 +162,15 @@ task 1.4 therefore reach green together.
   the include boundaries of E1.2, E1.4, E4.2 (done or to come: every `srell` and `webcpp/regex`
   entry becomes `boost/regex`); E1.6's `default_traits` (done: `webcpp_regex` becomes
   `boost_regex`); E1.15 (the regex limits: `regex_inline_bytes` is measured again for
-  Boost.Regex's `match_results`, and the nesting bound is formats' 32); E3.4 (a note on SRELL's
-  required-character scan answering `(a*)*b` quickly); E5.8 (the Bowtie Dockerfile copies
-  SRELL: it copies formats' and idna's headers instead); E5.10 (allocation over patterns:
+  Boost.Regex's `match_results`, and the nesting bound is `compile_options::regex_limits`, 32 by
+  default); E3.4 (a note on SRELL's required-character scan answering `(a*)*b` quickly); E5.8
+  (the Bowtie Dockerfile copies SRELL: it copies lexical's and idna's headers instead); E5.10 (allocation over patterns:
   Boost.Regex's stated exception instead of SRELL's allocator patch); E5.20 (the AGENTS.md
   cautions); the plan's Task 0 and `superproject_worktree` (no srell submodule).
-- **formats' matching interface does not exist yet.** formats (being turned into production
-  code by another track) exposes `is_regex` and keeps its translator in `detail`; E1.4 needs a
-  public compile-and-search. json_schema must not reach `detail`.
+- **lexical's walk and class queries do not exist yet.** lexical's change `strategies`
+  (groups 2 and 3) specifies them; task 1.4b waits for them, and json_schema never reaches
+  lexical's `detail` nor copies a translator in the meantime (the owner's decision of
+  2026-12-06).
 - **The allocation guarantee narrows** for schemas with patterns (Boost.Regex's own
   allocations, `design.md` D5); E1.15's and E5.10's allocation tests are written for SRELL's
   allocator patch and change accordingly.
@@ -182,10 +185,11 @@ task 1.4 therefore reach green together.
 
 ## Decisions pending
 
+Decided since the revival and written into `../design.md` D5: the pluggable regex backend and its
+rules, `errc::unsupported_regex = 21` and `dangerous_regex = 22`, the allocation exception with
+its ceilings (2026-11-29 to 2026-12-06). Still pending:
+
 - The owner's go to revive json_schema, and where its canonical repository lives.
-- `errc::unsupported_regex = 21` and the allocation exception for Boost.Regex (`design.md` D5).
-- lexical's public matching interface (lexical's change `strategies`, group 3): names, and whether its compiled pattern keeps the
-  resource it was given.
 - Amendment A1 (numbers; E1.2 implements it) and A2 (`format_entry::check_in`, E5.5).
 - The plan's "What the owner must decide": the licence of the bundled meta-schemas and the
   OpenAPI schema (recommended: commit them with `LICENSE-JSON-SCHEMA.txt` and
