@@ -1,0 +1,63 @@
+= WebCPP Bencode
+:toc: left
+:toclevels: 2
+:source-highlighter: highlight.js
+
+include::introduction.adoc[]
+
+== Choose a read contract
+
+Use `parse` to keep an independent value. Use `views::parse_view` when the
+input will remain available and its exact representation matters. Use
+`read_all` or `basic_parser` to act on an event stream. The header
+`<webcpp/bencode.hpp>` includes the core and STL adapters. Codecs remains
+available through `<webcpp/bencode/codecs.hpp>`.
+
+A complete read requires exactly one root. `parse_prefix` gives the root
+and byte count for protocols with additional data. The DOM entry points
+reject inspection. Use `views::inspect_view` to analyze an older representation
+before deciding whether to materialize or re-encode it. The latter is an
+explicit operation. Always check the result before using its value.
+
+[source,cpp]
+----
+include::../example/14_canonical.cpp[tag=program]
+----
+
+[listing]
+----
+include::../example/14_canonical.expected[]
+----
+
+== Incremental ownership
+
+Each `stream_parser::write` consumes a disposable span and returns per-call
+progress. An empty write allows pending work without declaring end of input.
+Use `finish`, then `release` once, and `reset` before reusing the parser.
+A failed read has no publishable value. The allocator and workspace supplied
+to the parser remain the caller's responsibility. A noncontiguous single-pass
+range of `std::byte` can be passed to `parse`. Prefix reads take a stable span
+so the caller can locate the remaining bytes exactly.
+
+[source,cpp]
+----
+include::../example/07_stream.cpp[tag=program]
+----
+
+include::dom.adoc[]
+include::events.adoc[]
+include::reading.adoc[]
+include::writing.adoc[]
+include::conversion.adoc[]
+
+== Failure handling
+
+`boost::system::result<T, diagnostic>` stores either a value or a diagnostic.
+Check the result and inspect `error().code` and `error().offset.value` on
+failure. `make_error_code` uses the category `webcpp.bencode`. A failed
+checked accessor can throw or terminate depending on the build. The reader
+does not log input. External sinks, protocol checks, hashing and persistence
+stay with the caller. See the examples for operating on borrowed bytes
+without extending a buffer's lifetime.
+
+include::benchmarks.adoc[]

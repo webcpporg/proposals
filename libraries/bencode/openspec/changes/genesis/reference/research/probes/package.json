@@ -1,0 +1,8 @@
+{
+  "name": "bencode-source-comparison",
+  "private": true,
+  "dependencies": {
+    "bencode": "4.0.1",
+    "uint8-util": "2.3.3"
+  }
+}

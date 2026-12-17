@@ -1,0 +1,95 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#introduction]
+== Introduction
+
+Bencode is the binary format used in BitTorrent metadata and in messages
+between nodes of the Mainline DHT. WebCPP Bencode lets a C++20 program read
+these messages, keep selected values and produce canonical bytes. The
+application supplies the bytes and decides what a field means.
+
+Consider the dictionary `d4:name3:cate`. The first `d` opens a dictionary.
+The key `4:name` has four bytes. Its value `3:cat` has three. The last `e`
+closes the dictionary. The length counts bytes, so a field can contain
+zero bytes, a digest or a filename. The examples use printable data.
+
+[cols="2,2,4",options="header"]
+|===
+|Kind |Example |Meaning
+
+|Byte string |`3:cat` |Three bytes. The length prefix belongs to the encoding.
+|Integer |`i-7e` |An exact decimal. Conversion to a machine integer checks its range.
+|List |`li-7e3:cate` |Two items in order, an integer and a byte string.
+|Dictionary |`d4:name3:cate` |A mapping from unique byte strings to values, sorted by unsigned key bytes.
+|===
+
+=== Which reader should I use?
+
+* *Find a single encoded field* with `views::find_view` when the root is a
+  dictionary. It validates the whole message and returns a span with its
+  original offsets. No token table is built.
+* *Borrow the input* with `views::parse_view` when you want to inspect
+  fields or pass the bytes of a torrent's `info` dictionary to a hash
+  function. The parser builds an index. It leaves the payloads in place.
+  Keep the input unchanged and the index alive while navigating.
+* *Own the document* with `parse` when a receive buffer will be reused
+  or you want to edit the data. The result is a tree of `value` objects,
+  also called a document object model (DOM). It owns its keys and values.
+* *Build a tree from fragments* with `stream_parser`. Supply a fragment at
+  a time with `write`. Check `finish()` before taking the tree with `release()`.
+* *Consume events* with `basic_parser` when you only need a running count,
+  a validation step or a few fields from a stream. Copy fields you will
+  use after the callback returns.
+
+=== Read the same message two ways
+
+This complete program first looks up the original field and then keeps an
+independent document. In an application, choose the one read that serves
+your purpose. The core header requires WebCPP Config and Boost headers.
+The reference build uses Boost 1.92.0.
+
+[source,cpp]
+----
+#include <webcpp/bencode.hpp>
+#include <iostream>
+#include <string>
+
+namespace bc = webcpp::bencode;
+
+int main() {
+    std::string message = "d4:name3:cate";
+    {
+        auto index = bc::views::parse_view(bc::as_bytes(message));
+        if (!index) return 1;
+        auto name = index->root().at("name");
+        if (!name || !name->is_byte_string()) return 2;
+        std::cout << bc::as_text(name->encoded_bytes()) << '\n';
+        std::cout << bc::as_text(name->payload_bytes()) << '\n';
+    }
+
+    auto tree = bc::parse(bc::as_bytes(message));
+    if (!tree) return 3;
+    message.clear();
+    auto encoded = bc::serialize(*tree);
+    if (!encoded) return 4;
+    std::cout << bc::as_text(*encoded) << '\n';
+}
+----
+
+The program prints the encoded field, its payload and the whole document.
+
+[listing]
+----
+3:cat
+cat
+d4:name3:cate
+----
+
+In a signed or content-addressed protocol, the exact input bytes can matter.
+Use `encoded_bytes()` for that field before releasing the input. A new
+serialization always applies the canonical writing rules. See
+<<parser-benchmarks,the parser measurements>> for the cost of each read.

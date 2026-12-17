@@ -1,0 +1,5 @@
+source,target,bytes,compile_s,cache_disabled_ms,repeats_median_ms,repeats_min_ms,repeats_max_ms
+test/acceptance/contract.cpp,wasip2,584293,19.35,1938.258,19.569,17.885,29.506
+test/acceptance/contract.cpp,wasip3,608110,31.357,2527.057,96.144,48.154,102.387
+test/acceptance/interop.cpp,wasip2,579381,31.649,1558.129,16.77,14.893,19.798
+test/acceptance/interop.cpp,wasip3,603143,21.833,1975.719,30.861,18.721,58.505

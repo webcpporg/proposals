@@ -1,0 +1,14 @@
+{
+    "key": "bencode",
+    "name": "bencode",
+    "authors": [
+        "WebCpp.org"
+    ],
+    "description": "Exact decimal values, binary dictionaries, incremental parsing and source-preserving Bencode views.",
+    "category": [
+        "Serialization"
+    ],
+    "maintainers": [],
+    "cxxstd": "20",
+    "port-of": null
+}

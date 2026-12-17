@@ -1,0 +1,121 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+#ifndef WEBCPP_BENCODE_TYPES_HPP
+#define WEBCPP_BENCODE_TYPES_HPP
+
+#include <webcpp/bencode/config.hpp>
+
+#include <algorithm>
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <memory>
+#include <ranges>
+#include <span>
+#include <string_view>
+#include <type_traits>
+#include <vector>
+
+namespace webcpp::bencode {
+
+/** The four wire kinds. */
+enum class kind { integer, byte_string, list, dictionary };
+/** Read-only span of borrowed octets. */
+using bytes_view = std::span<std::byte const>;
+/** Writable span over caller-supplied storage. */
+using buffer = std::span<std::byte>;
+/** Dynamically sized owned byte sequence. */
+using bytes = std::vector<std::byte>;
+/** Default allocator used for owning values. */
+using default_allocator = std::allocator<std::byte>;
+
+/** Position from the beginning of a source, in octets. */
+struct byte_offset {
+    std::size_t value{};
+    friend constexpr auto operator<=>(byte_offset, byte_offset) = default;
+};
+
+/** Index in a descriptor table. */
+struct token_index {
+    std::size_t value{};
+    friend constexpr auto operator<=>(token_index, token_index) = default;
+};
+
+/** Half-open source interval, with begin and end in the same input. */
+struct source_range {
+    byte_offset begin{}, end{};
+    friend constexpr bool operator==(source_range, source_range) = default;
+};
+
+/** Borrow exactly the bytes in text, including embedded NULs.
+ @param text Characters kept alive by the caller.
+ @return A byte span over the same storage.
+*/
+inline bytes_view as_bytes(std::string_view text) noexcept {
+    return std::as_bytes(std::span{text.data(), text.size()});
+}
+
+/** Borrow the array excluding only a final NUL terminator.
+ @tparam N Total character count including any terminator.
+ @param data Array whose embedded zero bytes are preserved.
+ @return A byte span over the original array.
+*/
+template <std::size_t N>
+inline bytes_view as_bytes(char const (&data)[N]) noexcept {
+    return as_bytes(std::string_view(data, N - (data[N - 1] == 0)));
+}
+
+/** Borrow a character view without decoding or validating Unicode.
+ @param input Payload bytes.
+ @return An explicitly sized character view of the same bytes.
+*/
+inline std::string_view as_text(bytes_view input) noexcept {
+    if (input.empty())
+        return {};
+    return {reinterpret_cast<char const*>(input.data()), input.size()};
+}
+
+/** Single-pass source of octets.
+ @tparam R Input range yielding byte values.
+*/
+template <class R>
+concept byte_input_range =
+    std::ranges::input_range<R> && std::same_as<std::ranges::range_value_t<R>, std::byte> &&
+    std::convertible_to<std::ranges::range_reference_t<R>, std::byte>;
+
+/** A contiguous, sized and borrowed source usable by indexed reads.
+ @tparam R Source range of bytes.
+ @note The caller keeps the storage stable for the entire borrowing period.
+*/
+template <class R>
+concept stable_byte_range =
+    byte_input_range<R> && std::ranges::contiguous_range<R> && std::ranges::sized_range<R> &&
+    std::ranges::borrowed_range<R> && std::constructible_from<bytes_view, R>;
+
+/** Lexicographic order of unsigned octets with the shorter equal prefix first. */
+struct byte_less {
+    /** Enables lookup with a compatible borrowed key. */
+    using is_transparent = void;
+
+    /** Compares two keys in wire order without interpreting character data.
+     @param lhs First key.
+     @param rhs Second key.
+     @return True when the first payload precedes the second.
+    */
+    constexpr bool operator()(bytes_view lhs, bytes_view rhs) const noexcept {
+        if (std::is_constant_evaluated())
+            return std::lexicographical_compare(lhs.begin(), lhs.end(), rhs.begin(), rhs.end());
+        auto const n = (std::min)(lhs.size(), rhs.size());
+        auto const order = n ? std::memcmp(lhs.data(), rhs.data(), n) : 0;
+        return order < 0 || (order == 0 && lhs.size() < rhs.size());
+    }
+};
+
+}  // namespace webcpp::bencode
+
+#endif  // WEBCPP_BENCODE_TYPES_HPP

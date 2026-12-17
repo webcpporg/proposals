@@ -1,0 +1,68 @@
+{
+  "equal_in_common_domain": 60,
+  "outside_common_domain": [
+    {
+      "input": "i03e",
+      "bencode": "reject invalid_integer",
+      "libtorrent": "i03e\tleading zero in integer bytes=4 int=3 encoded=i3e",
+      "fbdtemme": "exit -6",
+      "webtorrent": "i03e value 3 position 4 bytes 4 encoded i3e"
+    },
+    {
+      "input": "i-0e",
+      "bencode": "reject invalid_integer",
+      "libtorrent": "i-0e\tok bytes=4 int=0 encoded=i0e",
+      "fbdtemme": "exit -6",
+      "webtorrent": "i-0e value -0 position 4 bytes 4 encoded i0e"
+    },
+    {
+      "input": "03:abc",
+      "bencode": "reject non_canonical_encoding",
+      "libtorrent": "03:abc\tleading zero in string length bytes=6 encoded=3:abc",
+      "fbdtemme": "exit -6",
+      "webtorrent": "03:abc value Uint8Array(3) [ 97, 98, 99 ] position 6 bytes 6 encoded 3:abc"
+    },
+    {
+      "input": "4:abc",
+      "bencode": "reject incomplete_string",
+      "libtorrent": "4:abc\tunexpected end of file in bencoded string at 1",
+      "fbdtemme": "exit -6",
+      "webtorrent": "4:abc value Uint8Array(3) [ 97, 98, 99 ] position 6 bytes 5 encoded 3:abc"
+    },
+    {
+      "input": "i1ei2e",
+      "bencode": "reject trailing_data",
+      "libtorrent": "i1ei2e\tok bytes=3 int=1 encoded=i1e",
+      "fbdtemme": "i2e",
+      "webtorrent": "i1ei2e value 1 position 3 bytes 6 encoded i1e"
+    },
+    {
+      "input": "d1:bi1e1:ai2ee",
+      "bencode": "reject unordered_dictionary_keys",
+      "libtorrent": "d1:bi1e1:ai2ee\tunsorted dictionary key bytes=14 pairs=2 a=2 encoded=d1:ai2e1:bi1ee",
+      "fbdtemme": "d1:ai2e1:bi1ee",
+      "webtorrent": "d1:bi1e1:ai2ee value { b: 1, a: 2 } position 14 bytes 14 encoded d1:ai2e1:bi1ee"
+    },
+    {
+      "input": "d1:ai1e1:ai2ee",
+      "bencode": "reject duplicate_dictionary_key",
+      "libtorrent": "d1:ai1e1:ai2ee\tduplicate dictionary key bytes=14 pairs=2 a=1 encoded=d1:ai2ee",
+      "fbdtemme": "d1:ai2ee",
+      "webtorrent": "d1:ai1e1:ai2ee value { a: 2 } position 14 bytes 14 encoded d1:ai2ee"
+    },
+    {
+      "input": "i9007199254740993e",
+      "bencode": "accept i9007199254740993e",
+      "libtorrent": "i9007199254740993e\tok bytes=18 int=9007199254740993 encoded=i9007199254740993e",
+      "fbdtemme": "i9007199254740993e",
+      "webtorrent": "i9007199254740993e value 9007199254740992 position 18 bytes 18 encoded i9007199254740992e"
+    },
+    {
+      "input": "i9223372036854775808e",
+      "bencode": "accept i9223372036854775808e",
+      "libtorrent": "i9223372036854775808e\tok bytes=21 int=0 encoded=i0e",
+      "fbdtemme": "exit -6",
+      "webtorrent": "i9223372036854775808e value 9223372036854778000 position 21 bytes 21 encoded i9223372036854777856e"
+    }
+  ]
+}

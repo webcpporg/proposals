@@ -1,0 +1,42 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+import webcpp ;
+
+project : requirements <library>/webcpp/bencode//bencode <library>/webcpp/bencode//codecs ;
+webcpp.targets native emscripten wasip2 wasip3 ;
+webcpp.headers-alone bencode : ../include ;
+webcpp.run contract : acceptance/contract.cpp ;
+webcpp.run interop : acceptance/interop.cpp ;
+webcpp.run unit_allocation : unit/allocation.cpp : : native ;
+webcpp.run property : property.cpp ;
+webcpp.run fuzz_smoke : fuzz_smoke.cpp fuzz.cpp ;
+webcpp.compile compile_conversion : compile/conversion.cpp ;
+webcpp.compile compile_dom : compile/dom.cpp ;
+webcpp.compile compile_events : compile/events.cpp ;
+webcpp.compile compile_views : compile/views.cpp ;
+webcpp.compile compile_write : compile/write.cpp ;
+webcpp.compile-fail negative_conversion_bool : negative/conversion_bool.cpp ;
+webcpp.compile-fail negative_conversion_borrow : negative/conversion_borrow.cpp ;
+webcpp.compile-fail negative_dom_children : negative/dom_children.cpp ;
+webcpp.compile-fail negative_dom_keys : negative/dom_keys.cpp ;
+webcpp.compile-fail negative_events : negative/events.cpp ;
+webcpp.compile-fail negative_index_offset : negative/index_offset.cpp ;
+webcpp.compile-fail negative_views_owner : negative/views_owner.cpp ;
+webcpp.compile-fail negative_views_temporary : negative/views_temporary.cpp ;
+webcpp.compile-fail negative_write_sink : negative/write_sink.cpp ;
+webcpp.compile-fail negative_write_temporary : negative/write_temporary.cpp ;
+webcpp.run unit_conversion : unit/conversion.cpp ;
+webcpp.run unit_conversion_codecs : unit/conversion_codecs.cpp ;
+webcpp.run unit_dom : unit/dom.cpp ;
+webcpp.run unit_dom_allocator : unit/dom_allocator.cpp ;
+webcpp.run unit_events : unit/events.cpp ;
+webcpp.run unit_foundation : unit/foundation.cpp ;
+webcpp.run unit_parse : unit/parse.cpp ;
+webcpp.run unit_views : unit/views.cpp ;
+webcpp.run unit_write : unit/write.cpp ;
+webcpp.run unit_write_events : unit/write_events.cpp ;
+webcpp.run unit_write_views : unit/write_views.cpp ;

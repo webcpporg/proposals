@@ -1,0 +1,22 @@
+i42e value 42 position 4 bytes 4 encoded i42e
+i-4e value -4 position 4 bytes 4 encoded i-4e
+3:abc value Uint8Array(3) [ 97, 98, 99 ] position 5 bytes 5 encoded 3:abc
+d1:ai1ee value { a: 1 } position 8 bytes 8 encoded d1:ai1ee
+d4:infod1:ai1eee value { info: { a: 1 } } position 16 bytes 16 encoded d4:infod1:ai1eee
+i03e value 3 position 4 bytes 4 encoded i3e
+i00e value 0 position 4 bytes 4 encoded i0e
+i-0e value -0 position 4 bytes 4 encoded i0e
+i+42e value 42 position 5 bytes 5 encoded i42e
+ie value 0 position 2 bytes 2 encoded i0e
+03:abc value Uint8Array(3) [ 97, 98, 99 ] position 6 bytes 6 encoded 3:abc
+00: value Uint8Array(0) [] position 3 bytes 3 encoded 0:
+4:abc value Uint8Array(3) [ 97, 98, 99 ] position 6 bytes 5 encoded 3:abc
+i1ei2e value 1 position 3 bytes 6 encoded i1e
+d1:bi1e1:ai2ee value { b: 1, a: 2 } position 14 bytes 14 encoded d1:ai2e1:bi1ee
+d1:ai1e1:ai2ee value { a: 2 } position 14 bytes 14 encoded d1:ai2ee
+i9007199254740993e value 9007199254740992 position 18 bytes 18 encoded i9007199254740992e
+i9223372036854775808e value 9223372036854778000 position 21 bytes 21 encoded i9223372036854777856e
+i-9223372036854775808e value -9223372036854778000 position 22 bytes 22 encoded i-9223372036854777856e
+i123456789012345678901234567890e value 1.2345678901234566e+29 position 32 bytes 32 encoded i123456789012345660285533552640e
+binary 64313aff69316565 { ff: 1 } 64323a666669316565
+map order 64313a0a693265313a0269316565

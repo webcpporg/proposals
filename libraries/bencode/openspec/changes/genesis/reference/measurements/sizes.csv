@@ -1,0 +1,8 @@
+type,bytes
+value,40
+index_record,40
+value_view,16
+parser_frame,56
+basic_parser_counter,8088
+stream_parser,8208
+serializer,2400

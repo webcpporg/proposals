@@ -1,0 +1,79 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+#ifndef WEBCPP_BENCODE_SINK_HPP
+#define WEBCPP_BENCODE_SINK_HPP
+
+#include <webcpp/bencode/config.hpp>
+
+#include <webcpp/bencode/diagnostic.hpp>
+
+#include <concepts>
+#include <cstring>
+#include <limits>
+
+namespace webcpp::bencode {
+
+/** A synchronous destination that accepts an entire span or returns an error.
+
+ The span is borrowed only during write. A failure commits none of that span.
+ A sink accepting partial writes needs an adapter with its own buffering.
+ @tparam Sink Destination with a synchronous write operation.
+*/
+template <class Sink>
+concept byte_sink_for = requires(Sink& sink, bytes_view input) {
+    { sink.write(input) } -> std::same_as<result<void>>;
+};
+
+/** Writes to the unfilled suffix of caller-owned storage. */
+class span_sink {
+    buffer target_;
+    std::size_t written_{};
+
+public:
+    /** Binds storage that outlives every call to write. */
+    explicit span_sink(buffer target) noexcept : target_(target) {}
+
+    /** Copies a complete segment in linear time, with no allocation.
+     @pre The input does not overlap the output.
+     @return Success or insufficient_buffer, leaving the target intact on failure.
+    */
+    [[nodiscard]] result<void> write(bytes_view input) noexcept {
+        if (input.size() > target_.size() - written_) {
+            return fail(errc::insufficient_buffer, written_, stage::serialize);
+        }
+        if (!input.empty()) {
+            std::memcpy(target_.data() + written_, input.data(), input.size());
+            written_ += input.size();
+        }
+        return {};
+    }
+
+    /** Returns the accepted byte count in constant time. */
+    [[nodiscard]] std::size_t bytes_written() const noexcept { return written_; }
+};
+
+/** Counts accepted bytes without reading the payload or allocating storage. */
+class count_sink {
+    std::size_t written_{};
+
+public:
+    /** Checks the sum before updating the count in constant time. */
+    [[nodiscard]] result<void> write(bytes_view input) noexcept {
+        if (input.size() > (std::numeric_limits<std::size_t>::max)() - written_) {
+            return fail(errc::output_limit_exceeded, written_, stage::serialize);
+        }
+        written_ += input.size();
+        return {};
+    }
+
+    /** Returns the accepted byte count in constant time. */
+    [[nodiscard]] std::size_t bytes_written() const noexcept { return written_; }
+};
+
+}  // namespace webcpp::bencode
+
+#endif  // WEBCPP_BENCODE_SINK_HPP

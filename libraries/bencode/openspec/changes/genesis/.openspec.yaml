@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-16
+webcpp:
+  library: bencode
+  title: "bencode: canonical binary values, streaming events and borrowed views"
+  kind: own
+  port_of: null
+  status: draft
+  release: null
+  implementation: null
+  decided: null

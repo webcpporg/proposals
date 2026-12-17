@@ -1,0 +1,39 @@
+{
+    "boundaries": [
+        {
+            "headers": [
+                "include/webcpp/bencode.hpp",
+                "include/webcpp/bencode/*.hpp",
+                "include/webcpp/bencode/*/*.hpp"
+            ],
+            "except": [
+                "include/webcpp/bencode/codecs.hpp"
+            ],
+            "must-not-include": [
+                "boost/json",
+                "webcpp/codecs",
+                "webcpp/crypto",
+                "webcpp/hash",
+                "boost/asio",
+                "boost/beast",
+                "boost/cobalt",
+                "filesystem",
+                "libtorrent"
+            ],
+            "why": "Only the optional Codecs adapter imports Codecs. Transport, protocols and hashing belong to applications."
+        },
+        {
+            "headers": [
+                "include/webcpp/bencode/views/*.hpp",
+                "include/webcpp/bencode/basic_parser.hpp",
+                "include/webcpp/bencode/validate.hpp"
+            ],
+            "must-not-include": [
+                "webcpp/bencode/value.hpp",
+                "webcpp/bencode/parse.hpp",
+                "webcpp/bencode/serialize.hpp"
+            ],
+            "why": "The recognizer and borrowed index must be usable independently of the owning tree."
+        }
+    ]
+}

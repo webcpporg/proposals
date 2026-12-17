@@ -1,0 +1,19 @@
+Linux-6.18.64-x86_64-with-glibc2.41
+3.12.14
+g++ (Debian 14.2.0-19) 14.2.0
+model name	: INTEL(R) XEON(R) PLATINUM 8573C
+allowed CPU numbers 4
+load average before sampling 3.22 3.71 2.82 1/239 39707
+webcpp executable bytes 172392
+webcpp SHA256 cdc57e42e8f6ee7fa8fd3d05d3ecb9e8d95635d3134b94030989d8021357afd4
+webcpp-heap SHA256 c0f4d69426cffc140c34e100854014dce43ddb74083d23672513b24d090979b0
+libtorrent executable bytes 88648
+libtorrent SHA256 f87498d898bd350c343cc87fc65863b80942e80c7e96cebc89c983042200deb3
+libtorrent-heap SHA256 c65bd9f48a46bf2459dc2da58019630648bbefa67fb28d22346aee3c86ee50be
+fbdtemme executable bytes 188928
+fbdtemme SHA256 873a1d78bdf0b53c9fe8fa27792f4a76bf168100aa1e1e253c159d28df7d76a8
+fbdtemme-heap SHA256 ea774c2cf26e4cdd9239c9945cc739ab0c48b8b573baa3984c37e71af212d028
+workloads SHA256 d1c94bf83d2009adddc3591be698ed152230302cec2f27ebac4527190225c835
+workloads-heap SHA256 e98375ea67d62577ec66beddf033e27bb8561af0206fed67eb9b91bbccd07843
+rounds 9, first executable rotates each round
+load average after sampling 3.04 3.67 2.81 1/239 39811

@@ -1,0 +1,60 @@
+i42e
+  view status=0 stdout='i42e' stderr=''
+  dom status=0 stdout='i42e' stderr=''
+i-4e
+  view status=0 stdout='i-4' stderr=''
+  dom status=0 stdout='i-4e' stderr=''
+3:abc
+  view status=0 stdout='3:abc' stderr=''
+  dom status=0 stdout='3:abc' stderr=''
+d1:ai1ee
+  view status=0 stdout='d1:ai1ee' stderr=''
+  dom status=0 stdout='d1:ai1ee' stderr=''
+d4:infod1:ai1eee
+  view status=0 stdout='d4:infod1:ai1eee info=d4:infod' stderr=''
+  dom status=0 stdout='d4:infod1:ai1eee' stderr=''
+i03e
+  view status=0 stdout='caught parse error: invalid character read at position 3, while parsing: "integer": leading zero(s) is forbidden' stderr=''
+  dom status=-6 stdout='' stderr='terminate called after throwing an instance of \'bencode::parsing_error\'\n  what():  parse error: invalid character read at position 3, while parsing: "integer": leading zero(s) is forbidden'
+i00e
+  view status=0 stdout='i0' stderr=''
+  dom status=0 stdout='i0e' stderr=''
+i-0e
+  view status=0 stdout='caught parse error: invalid character read at position 3, while parsing: "integer": negative zero is forbidden' stderr=''
+  dom status=-6 stdout='' stderr='terminate called after throwing an instance of \'bencode::parsing_error\'\n  what():  parse error: invalid character read at position 3, while parsing: "integer": negative zero is forbidden'
+i+42e
+  view status=0 stdout='caught parse error: invalid character read at position 1, while parsing: "integer": expected digit' stderr=''
+  dom status=-6 stdout='' stderr='terminate called after throwing an instance of \'bencode::parsing_error\'\n  what():  parse error: invalid character read at position 1, while parsing: "integer": expected digit'
+ie
+  view status=0 stdout='caught parse error: invalid character read at position 1, while parsing: "integer": expected digit' stderr=''
+  dom status=-6 stdout='' stderr='terminate called after throwing an instance of \'bencode::parsing_error\'\n  what():  parse error: invalid character read at position 1, while parsing: "integer": expected digit'
+03:abc
+  view status=0 stdout='caught parse error: invalid character read at position 2, while parsing: "string": leading zero(s) is forbidden' stderr=''
+  dom status=-6 stdout='' stderr='terminate called after throwing an instance of \'bencode::parsing_error\'\n  what():  parse error: invalid character read at position 2, while parsing: "string": leading zero(s) is forbidden'
+00:
+  view status=0 stdout='00:' stderr=''
+  dom status=0 stdout='0:' stderr=''
+4:abc
+  view status=0 stdout='caught parse error: invalid character read at position 6, while parsing: "string": unexpected end of input' stderr=''
+  dom status=-6 stdout='' stderr='terminate called after throwing an instance of \'bencode::parsing_error\'\n  what():  parse error: invalid character read at position 6, while parsing: "string": unexpected end of input'
+i1ei2e
+  view status=0 stdout='i1e' stderr=''
+  dom status=0 stdout='i2e' stderr=''
+d1:bi1e1:ai2ee
+  view status=0 stdout='d1:bi1e1:ai2ee' stderr=''
+  dom status=0 stdout='d1:ai2e1:bi1ee' stderr=''
+d1:ai1e1:ai2ee
+  view status=0 stdout='d1:ai1e1:ai2ee' stderr=''
+  dom status=0 stdout='d1:ai2ee' stderr=''
+i9007199254740993e
+  view status=0 stdout='i9007199254740993e' stderr=''
+  dom status=0 stdout='i9007199254740993e' stderr=''
+i9223372036854775808e
+  view status=0 stdout='caught parse error: invalid character read at position 20, while parsing: "integer": result out of range of destination type' stderr=''
+  dom status=-6 stdout='' stderr='terminate called after throwing an instance of \'bencode::parsing_error\'\n  what():  parse error: invalid character read at position 20, while parsing: "integer": result out of range of destination type'
+i-9223372036854775808e
+  view status=0 stdout='i-9223372036854775808e' stderr=''
+  dom status=0 stdout='i-9223372036854775808e' stderr=''
+i123456789012345678901234567890e
+  view status=0 stdout='caught parse error: invalid character read at position 21, while parsing: "integer": result out of range of destination type' stderr=''
+  dom status=-6 stdout='' stderr='terminate called after throwing an instance of \'bencode::parsing_error\'\n  what():  parse error: invalid character read at position 21, while parsing: "integer": result out of range of destination type'
