@@ -39,10 +39,15 @@ class basic_list final : public detail::dom_sequence<basic_value<A>, A> {
     using base = detail::dom_sequence<item, A>;
 
 public:
+    /** Constructs an empty list with a default allocator. */
+    explicit basic_list()
+        requires std::default_initializable<A>
+        : basic_list(A{}) {}
+
     /** Constructs an empty list.
      @param a Destination allocator.
     */
-    explicit basic_list(A const& a = A{}) : base(a) {}
+    explicit basic_list(A const& a) : base(a) {}
 
     /** Clones the complete tree into the selected allocator.
      @param source Container supplying all entries.
@@ -262,10 +267,15 @@ public:
     /** A read-only entry position. */
     using typename base::const_iterator;
 
+    /** Constructs an empty dictionary with a default allocator. */
+    explicit basic_dictionary()
+        requires std::default_initializable<A>
+        : basic_dictionary(A{}) {}
+
     /** Constructs an empty dictionary.
      @param a Destination allocator.
     */
-    explicit basic_dictionary(A const& a = A{}) : base(a) {}
+    explicit basic_dictionary(A const& a) : base(a) {}
 
     /** Clones all keys and values into the specified allocator.
      @param source Container supplying all entries.
@@ -662,7 +672,9 @@ public:
     using allocator_type = A;
 
     /** The default value is integer zero. */
-    basic_value() : basic_value(A{}) {}
+    basic_value()
+        requires std::default_initializable<A>
+        : basic_value(A{}) {}
 
     /** Builds zero with the selected allocator.
      @param a Destination allocator.

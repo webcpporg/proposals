@@ -16,6 +16,7 @@
 
 #include <array>
 #include <charconv>
+#include <concepts>
 #include <limits>
 #include <memory>
 #include <string_view>
@@ -51,10 +52,15 @@ public:
     /** Allocator of this value. */
     using allocator_type = A;
 
+    /** Constructs integer zero with a default allocator. */
+    explicit basic_integer()
+        requires std::default_initializable<A>
+        : basic_integer(A{}) {}
+
     /** Builds integer zero.
      @param alloc Allocator retained for decimal storage.
     */
-    explicit basic_integer(A const& alloc = A{}) : digits_(chars(alloc)) {}
+    explicit basic_integer(A const& alloc) : digits_(chars(alloc)) {}
 
     /** Converts an integral value directly to minimal decimal.
      @tparam T Signed or unsigned integral source type.

@@ -9,9 +9,39 @@
 #include <boost/core/lightweight_test.hpp>
 
 #include <array>
+#include <concepts>
+#include <memory>
 #include <memory_resource>
 
 namespace bc = webcpp::bencode;
+
+namespace {
+
+template <class T>
+struct supplied_allocator : std::allocator<T> {
+    supplied_allocator() = delete;
+
+    explicit supplied_allocator(int) noexcept {}
+
+    template <class U>
+    supplied_allocator(supplied_allocator<U> const&) noexcept {}
+};
+
+template <class A>
+constexpr bool allocator_contract = !std::default_initializable<bc::basic_byte_string<A>> &&
+                                    !std::default_initializable<bc::basic_integer<A>> &&
+                                    !std::default_initializable<bc::basic_list<A>> &&
+                                    !std::default_initializable<bc::basic_dictionary<A>> &&
+                                    !std::default_initializable<bc::basic_value<A>> &&
+                                    std::constructible_from<bc::basic_byte_string<A>, A const&> &&
+                                    std::constructible_from<bc::basic_integer<A>, A const&> &&
+                                    std::constructible_from<bc::basic_list<A>, A const&> &&
+                                    std::constructible_from<bc::basic_dictionary<A>, A const&> &&
+                                    std::constructible_from<bc::basic_value<A>, A const&>;
+
+static_assert(allocator_contract<supplied_allocator<std::byte>>);
+
+}  // namespace
 
 #if defined(WEBCPP_TARGET_NATIVE) && !defined(WEBCPP_BENCODE_NO_EXCEPTIONS)
 #include <boost/interprocess/allocators/allocator.hpp>
@@ -23,6 +53,7 @@ static void remap() {
     namespace bip = boost::interprocess;
     using segment = bip::managed_external_buffer;
     using allocator = bip::allocator<std::byte, segment::segment_manager>;
+    static_assert(allocator_contract<allocator>);
     using scalar = bc::basic_value<allocator>;
     using key = bc::basic_byte_string<allocator>;
     using map = bc::basic_dictionary<allocator>;

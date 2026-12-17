@@ -14,6 +14,7 @@
 #include <boost/container/string.hpp>
 #include <boost/container/vector.hpp>
 
+#include <concepts>
 #include <cstring>
 #include <memory>
 #include <memory_resource>
@@ -100,10 +101,15 @@ public:
     /** A signed element distance. */
     using difference_type = std::ptrdiff_t;
 
+    /** Constructs an empty sequence with a default allocator. */
+    explicit basic_byte_string()
+        requires std::default_initializable<A>
+        : basic_byte_string(A{}) {}
+
     /** Constructs an empty sequence.
      @param alloc Storage for the owned bytes.
     */
-    explicit basic_byte_string(A const& alloc = A{}) : data_(storage_allocator(alloc)) {}
+    explicit basic_byte_string(A const& alloc) : data_(storage_allocator(alloc)) {}
 
     /** Disallows a null character pointer. */
     basic_byte_string(std::nullptr_t) = delete;
