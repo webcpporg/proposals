@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-16
+webcpp:
+  library: trystero
+  title: "trystero: C++23, by the organization's decision"
+  kind: port
+  port_of: "Trystero 0.26.0"
+  status: accepted
+  release: null
+  implementation: https://github.com/webcpporg/trystero
+  decided: 2026-12-16

@@ -2,7 +2,7 @@ schema: spec-driven
 
 context: |
   This repository holds the OpenSpec proposals of webcpp (github.com/webcpporg),
-  a superproject of C++20 libraries with explicit compiled support units for native, WASI (wasip2,
+  a superproject of C++23 libraries with explicit compiled support units for native, WASI (wasip2,
   wasip3) and Emscripten targets, each library a repository of its own under
   libs/<name>, licensed BSL-1.0, "Copyright (c) 2026 WebCpp.org".
   The superproject's CODING-GUIDELINES.md holds the rules every library follows

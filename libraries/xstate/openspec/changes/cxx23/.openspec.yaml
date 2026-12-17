@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-16
+webcpp:
+  library: xstate
+  title: "xstate: C++23, by the organization's decision"
+  kind: port
+  port_of: "XState 5.33.2 (TypeScript, MIT)"
+  status: accepted
+  release: null
+  implementation: https://github.com/webcpporg/xstate
+  decided: 2026-12-16

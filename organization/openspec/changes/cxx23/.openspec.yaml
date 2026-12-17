@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-16
+webcpp:
+  library: organization
+  title: "organization: webcpp is C++23, and MSVC 14.3 leaves the lanes"
+  kind: organization
+  port_of: null
+  status: accepted
+  release: null
+  implementation: https://github.com/webcpporg/webcpp
+  decided: 2026-12-16
