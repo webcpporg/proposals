@@ -7,6 +7,8 @@ test inputs to exercise structures underrepresented in release images.
 Nine passed, including v2 and hybrid file trees. All readers rejected
 `v2_deep_recursion` with `depth_limit_exceeded` at byte offset 307.
 The depth guard triggered before the reader could classify the remainder.
+A replay from the verified cache against the allocator changes in `1bd22d9`
+reproduced all 50 outcomes and the recorded peak counts.
 
 [Recorded observations](results.csv) include each HTTPS URL, SHA-256 of
 the full metadata file, byte count and expected result. The selection

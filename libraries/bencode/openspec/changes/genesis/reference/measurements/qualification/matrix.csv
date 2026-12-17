@@ -1,0 +1,9 @@
+target,exceptions,verdict,passed,applicable
+native,on,pass,83,83
+native,off,pass,83,83
+wasip2,on,pass,82,82
+wasip2,off,pass,82,82
+wasip3,on,pass,82,82
+wasip3,off,pass,82,82
+emscripten,on,pass,82,82
+emscripten,off,pass,82,82

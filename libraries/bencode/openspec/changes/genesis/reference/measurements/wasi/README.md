@@ -4,8 +4,9 @@ Both [acceptance programs](../../source/test/acceptance) completed with exit cod
 Boost.Core's successful test summary under WASI Preview 2 and Preview 3. These were direct
 compiler and Wasmtime invocations. They cover two programs, with exceptions enabled, on a
 shared Linux x86-64 KVM guest reporting an Intel Xeon Platinum 8573C. See the
-[review snapshot](../../STATUS.md) for the separate WASIp2 b2 debug run and its XML verdict.
-The full WASIp3 suite and browser measurements remain open.
+[qualification record](../qualification/README.md) for separate b2 debug
+runs, exception configurations and browser correctness tests. The timings
+on this page cover only the commands and workloads listed below.
 
 ## Commands
 
