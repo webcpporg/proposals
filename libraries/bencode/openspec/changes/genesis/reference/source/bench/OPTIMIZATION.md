@@ -136,13 +136,52 @@ used a separate nine-round rotation. Its medians may differ even for the
 same executable. The [previous results](../../measurements/previous/native.csv)
 are provided for context and excluded from the paired experiment.
 
-Build both source revisions with [the native instructions](README.md)
-and use separate output directories. From the revised source run
+## Rebuild both readers
+
+The initial proposal commit `34c7d63317c6de93e1f90373719d874d18e9c6a9`
+contains the revised reader. The earlier reader was measured before
+that commit. The [reconstruction script](../../measurements/previous/reconstruct.py)
+copies the inputs needed by these two benchmarks to a fresh directory.
+It reads the pinned commit from local Git history and applies the
+[12-header patch](../../measurements/previous/before.patch) only to
+the `before` copy. It verifies the [36 headers and shared fixture generator](../../measurements/cpu/sources.csv)
+against both sets of SHA-256 digests and checks the four common drivers.
+The output is a pair of benchmark source trees independent of subsequent
+edits. The additional workload study uses the current tree.
+
+For a shallow clone or source package without this commit in local history,
+add `--source /absolute/path/to/exported/source` to the reconstruction command.
+Use the `reference/source` directory from that commit, containing `include/`
+and `bench/`. The script applies the same digest checks in both modes.
+
+Use [the native prerequisites](README.md) plus Git, with absolute
+`CONFIG_INCLUDE` and `BOOST_INCLUDE` paths. Run the following from
+`reference/source`. Set `CPU` to an available logical CPU on an idle host.
 
 ```sh
-taskset -c 4 python3 bench/compare_versions.py /path/to/before-bin /path/to/after-bin /path/to/output
+set -e
+unset REFS WORKLOADS
+CPU=4
+pair="$(mktemp -d)/readers"
+python3 ../measurements/previous/reconstruct.py "$pair"
+for version in before after; do
+    bash "$pair/$version/bench/build.sh" "$pair/$version/bin"
+done
+taskset -c "$CPU" python3 "$pair/after/bench/compare_versions.py" \
+    "$pair/before/bin" "$pair/after/bin" "$pair/results"
 ```
 
+The new per-round data and executable hashes are in `$pair/results`.
+Our verification build reproduced all four [executable hashes](../../measurements/versions.txt)
+with the original toolchain. To check a build made with the same tools, run
+
+```sh
+awk '{print $4 "  " $1 "/bin/" $2}' ../measurements/versions.txt | (cd "$pair" && sha256sum -c -)
+```
+
+Different compiler, dependency or linker versions can change the binary
+digests even when the source checks pass.
+
 For the independent repeat, select a fresh output directory and append
-`--rounds 30` to the command. The resulting `optimization.csv` is stored
-as `repeat.csv` here.
+`--rounds 30` to the comparison command. The resulting `optimization.csv`
+is stored as `repeat.csv` here.

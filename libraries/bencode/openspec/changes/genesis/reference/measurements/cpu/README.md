@@ -89,22 +89,24 @@ measurements to evaluate speed and space per document.
 
 ## Repeat the measurement
 
-Use Linux x86-64 with Bash, GCC, glibc, binutils, util-linux and Python 3.
-Run from this directory with a writable output location. Set the include
-roots and choose a logical CPU available to the process. For a repeat
-comparison keep that CPU fixed across both builds. Each source tree needs
-its own `include` and `bench` directories. The baseline is the reference
-immediately preceding the second round of reader changes.
+Use Linux x86-64 with Git, Bash, GCC, glibc, binutils, util-linux and
+Python 3.10 or later. Run from this directory. Set the include roots
+and choose an available logical CPU. Keep it fixed across both builds.
+The [same reconstruction](../../source/bench/OPTIMIZATION.md) as the
+timing study supplies and checks both header sets and the shared fixtures.
+Its `--source` option also works here for an exported archive.
 
 ```sh
+set -e
 export CPU=0
 export CONFIG_INCLUDE=/path/to/webcpp/libs/config/include
 export BOOST_INCLUDE=/path/to/boost_1_92_0
-export SRC=/path/to/baseline/source
-bash run.sh results/before
-export SRC=/path/to/revised/source
-bash run.sh results/after
-python3 compare.py results/before results/after results/combined
+out=$(mktemp -d)
+python3 ../previous/reconstruct.py "$out/readers"
+for version in before after; do
+    SRC="$out/readers/$version" bash run.sh "$out/$version"
+done
+python3 compare.py "$out/before" "$out/after" "$out/combined"
 ```
 
 A single revision needs only one invocation of [run.sh](run.sh). Each

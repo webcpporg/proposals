@@ -1,0 +1,1193 @@
+diff --git a/include/webcpp/bencode/basic_parser.hpp b/include/webcpp/bencode/basic_parser.hpp
+index ea4eba1..9a7d1c9 100644
+--- a/include/webcpp/bencode/basic_parser.hpp
++++ b/include/webcpp/bencode/basic_parser.hpp
+@@ -25,7 +25,7 @@ namespace webcpp::bencode {
+ */
+ template <event_handler_for H>
+ class basic_parser {
+-    std::array<parser_frame, 64> frames_;
++    std::array<parser_frame, 64> frames_{};
+     std::array<std::byte, 4096> keys_;
+     detail::reader<H> reader_;
+
+diff --git a/include/webcpp/bencode/byte_string.hpp b/include/webcpp/bencode/byte_string.hpp
+index d469ed1..feca261 100644
+--- a/include/webcpp/bencode/byte_string.hpp
++++ b/include/webcpp/bencode/byte_string.hpp
+@@ -14,7 +14,6 @@
+ #include <boost/container/string.hpp>
+ #include <boost/container/vector.hpp>
+
+-#include <cstring>
+ #include <memory>
+ #include <memory_resource>
+ #include <string_view>
+@@ -24,9 +23,6 @@
+ namespace webcpp::bencode {
+
+ namespace detail {
+-template <class A, bool Stable>
+-class dom_builder;
+-
+ /** Borrows the complete array except for an optional terminating NUL. */
+ template <std::size_t N>
+ std::string_view dom_text(char const (&text)[N]) noexcept {
+@@ -54,34 +50,6 @@ class basic_byte_string {
+     using storage_allocator = typename storage::allocator_type;
+     storage data_;
+
+-    friend class detail::dom_builder<A, false>;
+-
+-    // Only the incremental builder can extend a scalar, before publication.
+-    // A declared length of zero also denotes integer fragments of unknown size.
+-    void append_fragment(bytes_view bytes, std::size_t declared) {
+-        if (bytes.empty())
+-            return;
+-        // Keep small payloads inline and limit speculative storage for an
+-        // incomplete string. Custom octet vectors have no inline capacity.
+-        constexpr std::size_t max_lookahead = 256 * 1024;
+-        auto const received = data_.size() + bytes.size();
+-        if (received > data_.capacity() && (inline_storage || received >= 16) &&
+-            declared >= received && declared - received <= max_lookahead &&
+-            declared <= data_.max_size())
+-            data_.reserve(declared);
+-        if constexpr (inline_storage) {
+-            data_.resize(received, boost::container::default_init);
+-            std::memcpy(data_.data() + (received - bytes.size()), bytes.data(), bytes.size());
+-        } else if constexpr (requires(A& a, std::byte* p, std::byte const& b) {
+-                                 a.construct(p, b);
+-                             }) {
+-            for (auto const& byte : bytes)
+-                data_.emplace_back(byte);
+-        } else {
+-            data_.insert(data_.end(), bytes.data(), bytes.data() + bytes.size());
+-        }
+-    }
+-
+ public:
+     /** Allocator for the owned data. */
+     using allocator_type = A;
+diff --git a/include/webcpp/bencode/detail/build_value.hpp b/include/webcpp/bencode/detail/build_value.hpp
+index 14e0a1e..c2c2b89 100644
+--- a/include/webcpp/bencode/detail/build_value.hpp
++++ b/include/webcpp/bencode/detail/build_value.hpp
+@@ -37,7 +37,7 @@ class dom_builder {
+     using frames_alloc = typename std::allocator_traits<A>::template rebind_alloc<frame>;
+     A alloc_;
+     boost::container::vector<frame, frames_alloc> stack_;
+-    std::conditional_t<Stable, bytes_view, std::optional<basic_byte_string<A>>> scalar_;
++    std::conditional_t<Stable, bytes_view, boost::container::vector<std::byte, A>> scalar_;
+     std::optional<node> root_;
+
+     result<flow> attach(node item) {
+@@ -81,27 +81,22 @@ class dom_builder {
+             case integer_begin:
+             case bytes_begin:
+                 if constexpr (!Stable)
+-                    scalar_.emplace(alloc_);
++                    scalar_.clear();
+                 break;
+             case integer_part:
+             case bytes_part:
+-                if constexpr (!Stable)
+-                    scalar_->append_fragment(e.data, e.count);
++                if constexpr (!Stable) {
++                    if (!e.data.empty())
++                        scalar_.insert(scalar_.end(), e.data.data(), e.data.data() + e.data.size());
++                }
+                 break;
+             case integer_end: {
+-                auto n = basic_integer<A>::from_validated_decimal(as_text(payload(e)), alloc_);
+-                if constexpr (!Stable)
+-                    scalar_.reset();
+-                return attach(node(std::move(n)));
++                auto n = basic_integer<A>::from_decimal(as_text(payload(e)), alloc_);
++                if (!n)
++                    return n.error();
++                return attach(node(std::move(*n)));
+             }
+-            case bytes_end:
+-                if constexpr (Stable)
+-                    return attach(node(basic_byte_string<A>(payload(e), alloc_)));
+-                else {
+-                    node value(std::move(*scalar_));
+-                    scalar_.reset();
+-                    return attach(std::move(value));
+-                }
++            case bytes_end: return attach(node(basic_byte_string<A>(payload(e), alloc_)));
+             case document_begin:
+             case document_end: break;
+         }
+@@ -115,15 +110,15 @@ class dom_builder {
+             auto const end = e.type == event_kind::integer_end ? e.end - 1 : e.end;
+             return scalar_.subspan(e.payload, end - e.payload);
+         } else {
+-            return scalar_->view();
++            return {std::to_address(scalar_.data()), scalar_.size()};
+         }
+     }
+
+ public:
+-    /** Accumulates disposable fragments in an unpublished owned scalar. */
++    /** Copies fragments into scratch storage before their input buffer expires. */
+     explicit dom_builder(A const& a)
+         requires(!Stable)
+-        : alloc_(a), stack_(frames_alloc(a)) {}
++        : alloc_(a), stack_(frames_alloc(a)), scalar_(a) {}
+
+     /** Reads scalar payloads directly from the complete source at their end event. */
+     dom_builder(A const& a, bytes_view source)
+@@ -146,7 +141,7 @@ public:
+         requires(!Stable)
+     {
+         stack_.clear();
+-        scalar_.reset();
++        scalar_.clear();
+         root_.reset();
+     }
+
+diff --git a/include/webcpp/bencode/detail/reader.hpp b/include/webcpp/bencode/detail/reader.hpp
+index 7de4707..0409940 100644
+--- a/include/webcpp/bencode/detail/reader.hpp
++++ b/include/webcpp/bencode/detail/reader.hpp
+@@ -10,7 +10,6 @@
+ #include <webcpp/bencode/config.hpp>
+
+ #include <algorithm>
+-#include <boost/config.hpp>
+ #include <cstring>
+ #include <limits>
+ #include <new>
+@@ -26,7 +25,7 @@ namespace webcpp::bencode::detail {
+  The index builder never pauses or consumes scalar fragments. It can run the
+  same transitions back to back inside the current bounded input span.
+ */
+-template <class H, bool Index = false>
++template <event_handler_for H, bool Index = false>
+ class reader {
+     using state = parser_state;
+
+@@ -56,7 +55,7 @@ class reader {
+
+     [[nodiscard]] parser_frame& top() noexcept { return work_.frames[depth_ - 1]; }
+
+-    BOOST_NOINLINE void reject(diagnostic d, std::size_t item) noexcept {
++    void reject(diagnostic d, std::size_t item) noexcept {
+         if (error_)
+             return;
+         d.consumed = total_ - call_start_;
+@@ -70,9 +69,7 @@ class reader {
+         error_ = d;
+     }
+
+-    BOOST_NOINLINE void reject(errc code, std::size_t at) noexcept {
+-        reject(fail(code, at), start_);
+-    }
++    void reject(errc code, std::size_t at) noexcept { reject(fail(code, at), start_); }
+
+     void emit(event const& e) {
+ #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+@@ -95,35 +92,6 @@ class reader {
+ #endif
+     }
+
+-    // An index never pauses or rejects a document boundary. Keep its hot
+-    // operations free of the general callback switch and result object.
+-    void open_item(event const& e, kind type) {
+-        if constexpr (!Index) {
+-            emit(e);
+-        } else {
+-#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+-            try {
+-#endif
+-                auto const code = handler_.open(e, type);
+-                if (code != errc::success) [[unlikely]]
+-                    reject(fail(code, e.begin, stage::index), e.begin);
+-#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+-            } catch (std::bad_alloc const&) {
+-                reject(fail(errc::allocation_failure, e.begin, stage::index), e.begin);
+-            } catch (...) {
+-                reject(fail(errc::handler_error, e.begin, stage::handler), e.begin);
+-            }
+-#endif
+-        }
+-    }
+-
+-    void close_item(event const& e) {
+-        if constexpr (Index)
+-            handler_.close(e);
+-        else
+-            emit(e);
+-    }
+-
+     void complete_value() noexcept {
+         if (depth_ == 0) {
+             state_ = state::document_end;
+@@ -150,12 +118,12 @@ class reader {
+             key_used_ = closed.base;
+             ++total_;
+             complete_value();
+-            close_item({dictionary ? event_kind::dictionary_end : event_kind::list_end,
+-                        {},
+-                        closed.begin,
+-                        total_,
+-                        0,
+-                        closed.count});
++            emit({dictionary ? event_kind::dictionary_end : event_kind::list_end,
++                  {},
++                  closed.begin,
++                  total_,
++                  0,
++                  closed.count});
+             return;
+         }
+         if (key_ && !digit(c))
+@@ -180,7 +148,7 @@ class reader {
+         if (c == 'i') {
+             payload_ = ++total_;
+             state_ = state::integer;
+-            open_item({event_kind::integer_begin, {}, start_, total_, payload_}, kind::integer);
++            emit({event_kind::integer_begin, {}, start_, total_, payload_});
+             if constexpr (Index) {
+                 if (!error_ && part.size() > 1)
+                     integer(part.subspan(1));
+@@ -194,11 +162,10 @@ class reader {
+             return reject(errc::workspace_exhausted, total_);
+         }
+         auto const type = c == 'l' ? kind::list : kind::dictionary;
+-        work_.frames[depth_++] = parser_frame{type, start_, 0, key_used_, 0, 0, false};
++        work_.frames[depth_++] = parser_frame{type, start_, 0, key_used_};
+         ++total_;
+-        open_item(
+-            {c == 'l' ? event_kind::list_begin : event_kind::dictionary_begin, {}, start_, total_},
+-            type);
++        emit(
++            {c == 'l' ? event_kind::list_begin : event_kind::dictionary_begin, {}, start_, total_});
+     }
+
+     void finish_integer() {
+@@ -206,43 +173,33 @@ class reader {
+             return reject(errc::invalid_integer, total_);
+         ++total_;
+         complete_value();
+-        close_item({event_kind::integer_end, {}, start_, total_, payload_, digits_});
++        emit({event_kind::integer_end, {}, start_, total_, payload_, digits_});
+     }
+
+     void integer(bytes_view part) {
+         auto const c = std::to_integer<std::uint8_t>(part.front());
+         if (c == 'e')
+             return finish_integer();
+-        // Only the first digit carries a sign or a leading-zero rule.
+-        // Scan the remaining run without updating three flags per byte.
+         std::size_t n{};
+-        if (!digits_) {
+-            if (c == '-' && !negative_) {
+-                negative_ = true;
+-                ++n;
+-            }
+-            if (n < part.size()) {
+-                auto const first = std::to_integer<std::uint8_t>(part[n]);
+-                if (digit(first) && !(negative_ && first == '0') &&
+-                    options_.limits.max_integer_digits) {
+-                    zero_ = first == '0';
+-                    ++digits_;
+-                    ++n;
+-                }
+-            }
++        if (c == '-' && !negative_ && !digits_) {
++            negative_ = true;
++            ++n;
+         }
+-        if (digits_ && !zero_) {
+-            auto const room = options_.limits.max_integer_digits - digits_;
+-            auto const end = n + (std::min)(room, part.size() - n);
+-            auto const from = n;
+-            while (n < end && digit(std::to_integer<std::uint8_t>(part[n])))
+-                ++n;
+-            digits_ += n - from;
+-        }
+-        if (!n) {
+-            if (!digit(c) || zero_ || (negative_ && !digits_ && c == '0'))
++        while (n < part.size()) {
++            auto const next = std::to_integer<std::uint8_t>(part[n]);
++            if (!digit(next) || zero_ || (negative_ && !digits_ && next == '0')) {
++                if (n)
++                    break;
+                 return reject(errc::invalid_integer, total_);
+-            return reject(errc::digit_limit_exceeded, total_);
++            }
++            if (digits_ >= options_.limits.max_integer_digits) {
++                if (n)
++                    break;
++                return reject(errc::digit_limit_exceeded, total_);
++            }
++            zero_ = !digits_ && next == '0';
++            ++digits_;
++            ++n;
+         }
+         total_ += n;
+         if constexpr (Index) {
+@@ -277,7 +234,7 @@ class reader {
+         }
+         if (c != ':')
+             return reject(errc::invalid_string_length, total_);
+-        if (!Index && key_ && !source_) {
++        if (key_ && !source_) {
+             if (length_ > lim.max_key_bytes - key_used_)
+                 return reject(errc::size_limit_exceeded, total_);
+             if (length_ > work_.keys.size() - key_used_) {
+@@ -285,22 +242,17 @@ class reader {
+                 return reject(errc::workspace_exhausted, total_);
+             }
+         }
+-        begin_bytes();
+-    }
+-
+-    void begin_bytes() {
+         payload_ = ++total_;
+         state_ = length_ ? state::payload : state::bytes_end;
+         if (!key_)
+-            open_item({event_kind::bytes_begin, {}, start_, total_, payload_, length_, nonminimal_},
+-                      kind::byte_string);
++            emit({event_kind::bytes_begin, {}, start_, total_, payload_, length_, nonminimal_});
+     }
+
+     void payload(bytes_view part) {
+         auto const used = total_ - payload_;
+         auto const left = length_ - used;
+         auto const bytes = part.first((std::min)(left, part.size()));
+-        if (!Index && key_ && !source_)
++        if (key_ && !source_)
+             std::memcpy(work_.keys.data() + key_used_ + used, bytes.data(), bytes.size());
+         total_ += bytes.size();
+         if (bytes.size() == left)
+@@ -315,14 +267,13 @@ class reader {
+     void finish_bytes() {
+         if (!key_) {
+             complete_value();
+-            close_item({event_kind::bytes_end, {}, start_, total_, payload_, length_, nonminimal_});
++            emit({event_kind::bytes_end, {}, start_, total_, payload_, length_, nonminimal_});
+             return;
+         }
+         auto& frame = top();
+-        bytes_view current = (Index || source_)
+-                                 ? source_->subspan(payload_, length_)
+-                                 : bytes_view(work_.keys).subspan(key_used_, length_);
+-        auto const previous = (Index || source_)
++        bytes_view current = source_ ? source_->subspan(payload_, length_)
++                                     : bytes_view(work_.keys).subspan(key_used_, length_);
++        auto const previous = source_
+                                   ? source_->subspan(frame.previous_offset, frame.previous_size)
+                                   : bytes_view(work_.keys).subspan(frame.base, frame.previous_size);
+         if (frame.count && !byte_less{}(previous, current)) {
+@@ -330,7 +281,7 @@ class reader {
+                                                              : errc::duplicate_dictionary_key;
+             return reject(code, start_);
+         }
+-        if (!Index && !source_) {
++        if (!source_) {
+             // The outgoing key is at the top of the stack and is no longer
+             // needed. Sliding over it can overlap when the new key is longer.
+             if (length_)
+@@ -342,63 +293,35 @@ class reader {
+         frame.previous_size = length_;
+         frame.pending = true;
+         state_ = state::value;
+-        open_item({event_kind::key, current, start_, total_, payload_, length_, nonminimal_},
+-                  kind::byte_string);
++        emit({event_kind::key, current, start_, total_, payload_, length_, nonminimal_});
+     }
+
+     // The caller has already capped part at the document budget. A partial
+     // length or payload falls back to the common budget and end-of-input checks.
+     void index_string(bytes_view part) {
+-        // The short canonical forms need no overflow arithmetic. Slow or
+-        // malformed prefixes still use length() for exact failure positions.
+-        auto const& lim = options_.limits;
+-        auto const first = std::to_integer<unsigned>(part[0]) - '0';
+-        if (part.size() >= 2 && part[1] == std::byte{':'} && lim.max_length_digits &&
+-            first <= lim.max_string_size) {
+-            length_ = first;
+-            ++total_;
+-            part = part.subspan(2);
+-            begin_bytes();
+-        } else if (part.size() >= 3 && first && part[2] == std::byte{':'} &&
+-                   digit(std::to_integer<std::uint8_t>(part[1])) && lim.max_length_digits >= 2 &&
+-                   first * 10 + (std::to_integer<unsigned>(part[1]) - '0') <= lim.max_string_size) {
+-            length_ = first * 10 + (std::to_integer<unsigned>(part[1]) - '0');
+-            total_ += 2;
+-            part = part.subspan(3);
+-            begin_bytes();
+-        }
+-        if (error_)
+-            return;
+         while (!part.empty() && state_ == state::length) {
+             length(std::to_integer<std::uint8_t>(part.front()));
+             if (error_)
+                 return;
+             part = part.subspan(1);
+         }
+-        if (state_ != state::length) {
+-            total_ += (std::min)(length_, part.size());
+-            if (length_ <= part.size()) {
+-                state_ = state::bytes_end;
+-                finish_bytes();
+-            }
+-        }
++        if (state_ == state::payload)
++            payload(part);
++        if (state_ == state::bytes_end)
++            finish_bytes();
+     }
+
+     // Drain pending zero-byte transitions before testing for more input.
+     void step(bytes_view part) {
+         if (state_ == state::document_begin) {
+             state_ = state::value;
+-            if constexpr (!Index)
+-                emit({event_kind::document_begin});
+-            return;
++            return emit({event_kind::document_begin});
+         }
+         if (state_ == state::bytes_end)
+             return finish_bytes();
+         if (state_ == state::document_end) {
+             state_ = state::complete;
+-            if constexpr (!Index)
+-                emit({event_kind::document_end, {}, 0, total_});
+-            return;
++            return emit({event_kind::document_end, {}, 0, total_});
+         }
+         switch (state_) {
+             case state::value:
+@@ -421,42 +344,6 @@ class reader {
+         }
+     }
+
+-    void consume_steps(bytes_view input) {
+-        while (!error_ && !paused_) {
+-            auto const part = input.subspan(total_ - call_start_);
+-            if (state_ == state::complete) {
+-                if (!part.empty() && options_.mode == framing::document) {
+-                    start_ = 0;
+-                    reject(errc::trailing_data, total_);
+-                }
+-                break;
+-            }
+-            if (state_ == state::document_begin || state_ == state::document_end ||
+-                state_ == state::bytes_end) {
+-                step({});
+-                continue;
+-            }
+-            if (part.empty()) {
+-                if (final_) {
+-                    if (state_ == state::value)
+-                        start_ = depth_ ? top().begin : 0;
+-                    reject(state_ == state::payload ? errc::incomplete_string
+-                                                    : errc::incomplete_document,
+-                           total_);
+-                }
+-                break;
+-            }
+-            auto const room = options_.limits.max_document_size - total_;
+-            if (!room) {
+-                if (state_ == state::value)
+-                    start_ = total_;
+-                reject(errc::size_limit_exceeded, total_);
+-                break;
+-            }
+-            step(part.first((std::min)(part.size(), room)));
+-        }
+-    }
+-
+ public:
+     /** Binds the handler, limits, workspace and optional stable input. */
+     reader(H& h, parse_options opt, parser_workspace work,
+@@ -489,14 +376,38 @@ public:
+         active_ = true;
+         paused_ = false;
+         final_ = final_ || final;
+-        // A fragment wholly inside one string cannot end a value. Preserve
+-        // the normal callback, pause, error and budget checks on this path.
+-        if (!Index && !final_ && state_ == state::payload && !input.empty() &&
+-            input.size() < length_ - (total_ - payload_) &&
+-            input.size() <= options_.limits.max_document_size - total_) {
+-            payload(input);
+-        } else {
+-            consume_steps(input);
++        while (!error_ && !paused_) {
++            auto const part = input.subspan(total_ - call_start_);
++            if (state_ == state::complete) {
++                if (!part.empty() && options_.mode == framing::document) {
++                    start_ = 0;
++                    reject(errc::trailing_data, total_);
++                }
++                break;
++            }
++            if (state_ == state::document_begin || state_ == state::document_end ||
++                state_ == state::bytes_end) {
++                step({});
++                continue;
++            }
++            if (part.empty()) {
++                if (final_) {
++                    if (state_ == state::value)
++                        start_ = depth_ ? top().begin : 0;
++                    reject(state_ == state::payload ? errc::incomplete_string
++                                                    : errc::incomplete_document,
++                           total_);
++                }
++                break;
++            }
++            auto const room = options_.limits.max_document_size - total_;
++            if (!room) {
++                if (state_ == state::value)
++                    start_ = total_;
++                reject(errc::size_limit_exceeded, total_);
++                break;
++            }
++            step(part.first((std::min)(part.size(), room)));
+         }
+         active_ = false;
+         if (error_)
+diff --git a/include/webcpp/bencode/events.hpp b/include/webcpp/bencode/events.hpp
+index 0850aef..036fbd5 100644
+--- a/include/webcpp/bencode/events.hpp
++++ b/include/webcpp/bencode/events.hpp
+@@ -98,19 +98,19 @@ enum class parser_state : std::uint8_t {
+     The parser initializes every slot before use. Its contents are private. */
+ struct parser_frame {
+     /** List or dictionary. */
+-    kind type;
++    kind type{};
+     /** Opening delimiter position. */
+-    std::size_t begin;
++    std::size_t begin{};
+     /** Completed elements or pairs. */
+-    std::size_t count;
++    std::size_t count{};
+     /** Base of the active key in streaming scratch. */
+-    std::size_t base;
++    std::size_t base{};
+     /** Previous key's payload offset in the stable source, if any. */
+-    std::size_t previous_offset;
++    std::size_t previous_offset{};
+     /** Previous key length in the corresponding storage. */
+-    std::size_t previous_size;
++    std::size_t previous_size{};
+     /** A dictionary key has arrived and still needs its value. */
+-    bool pending;
++    bool pending{};
+ };
+
+ /** Exclusive storage for one reader.
+diff --git a/include/webcpp/bencode/integer.hpp b/include/webcpp/bencode/integer.hpp
+index a3b4910..36cab07 100644
+--- a/include/webcpp/bencode/integer.hpp
++++ b/include/webcpp/bencode/integer.hpp
+@@ -23,11 +23,6 @@
+
+ namespace webcpp::bencode {
+
+-namespace detail {
+-template <class A, bool Stable>
+-class dom_builder;
+-}
+-
+ /** Minimal signed decimal digits of an owned Bencode integer.
+  @tparam A Allocator used for the decimal storage.
+ */
+@@ -37,16 +32,6 @@ class basic_integer {
+     using storage = boost::container::basic_string<char, std::char_traits<char>, chars>;
+     storage digits_;
+
+-    template <class, bool>
+-    friend class detail::dom_builder;
+-
+-    // Called only after the common reader has consumed a valid decimal.
+-    static basic_integer from_validated_decimal(std::string_view s, A const& alloc) {
+-        basic_integer out(alloc);
+-        out.digits_.assign(s.data(), s.size());
+-        return out;
+-    }
+-
+ public:
+     /** Allocator of this value. */
+     using allocator_type = A;
+@@ -96,8 +81,11 @@ public:
+                 return fail(errc::invalid_integer, i, stage::dom);
+             }
+         }
+-        return detail::dom_attempt(
+-            [&]() -> result<basic_integer> { return from_validated_decimal(s, alloc); });
++        return detail::dom_attempt([&]() -> result<basic_integer> {
++            basic_integer out(alloc);
++            out.digits_.assign(s.data(), s.size());
++            return out;
++        });
+     }
+
+     /** Returns the allocator used for owned storage.
+diff --git a/include/webcpp/bencode/types.hpp b/include/webcpp/bencode/types.hpp
+index d646ad2..eb34a5c 100644
+--- a/include/webcpp/bencode/types.hpp
++++ b/include/webcpp/bencode/types.hpp
+@@ -13,12 +13,10 @@
+ #include <concepts>
+ #include <cstddef>
+ #include <cstdint>
+-#include <cstring>
+ #include <memory>
+ #include <ranges>
+ #include <span>
+ #include <string_view>
+-#include <type_traits>
+ #include <vector>
+
+ namespace webcpp::bencode {
+@@ -108,11 +106,7 @@ struct byte_less {
+      @return True when the first payload precedes the second.
+     */
+     constexpr bool operator()(bytes_view lhs, bytes_view rhs) const noexcept {
+-        if (std::is_constant_evaluated())
+-            return std::lexicographical_compare(lhs.begin(), lhs.end(), rhs.begin(), rhs.end());
+-        auto const n = (std::min)(lhs.size(), rhs.size());
+-        auto const order = n ? std::memcmp(lhs.data(), rhs.data(), n) : 0;
+-        return order < 0 || (order == 0 && lhs.size() < rhs.size());
++        return std::lexicographical_compare(lhs.begin(), lhs.end(), rhs.begin(), rhs.end());
+     }
+ };
+
+diff --git a/include/webcpp/bencode/validate.hpp b/include/webcpp/bencode/validate.hpp
+index f50e8d7..0d828be 100644
+--- a/include/webcpp/bencode/validate.hpp
++++ b/include/webcpp/bencode/validate.hpp
+@@ -25,7 +25,7 @@ namespace detail {
+     @param work Optional frame storage.
+     @return Consumed input and completion status, or a located diagnostic.
+ */
+-template <class H>
++template <event_handler_for H>
+ [[nodiscard]] result<progress> read_index(H& handler, bytes_view input, parse_options opts,
+                                           std::optional<parser_workspace> work) {
+     auto run = [&](parser_workspace storage) {
+@@ -34,7 +34,7 @@ template <class H>
+     };
+     if (work)
+         return run(*work);
+-    std::array<parser_frame, 64> frames;
++    std::array<parser_frame, 64> frames{};
+     return run({frames, {}});
+ }
+
+@@ -70,7 +70,7 @@ template <event_handler_for H>
+ */
+ template <event_handler_for H>
+ [[nodiscard]] result<progress> read_all(H& handler, bytes_view input, parse_options opts = {}) {
+-    std::array<parser_frame, 64> frames;
++    std::array<parser_frame, 64> frames{};
+     return read_all(handler, input, opts, {frames, {}});
+ }
+
+@@ -97,7 +97,7 @@ template <event_handler_for H>
+  @return Success after the final byte or a diagnostic.
+ */
+ [[nodiscard]] inline result<void> validate_canonical(bytes_view input, limits bounds = {}) {
+-    std::array<parser_frame, 64> frames;
++    std::array<parser_frame, 64> frames{};
+     return validate_canonical(input, bounds, {frames, {}});
+ }
+
+diff --git a/include/webcpp/bencode/value.hpp b/include/webcpp/bencode/value.hpp
+index 968fcaa..f095bce 100644
+--- a/include/webcpp/bencode/value.hpp
++++ b/include/webcpp/bencode/value.hpp
+@@ -102,14 +102,6 @@ public:
+             return fail(errc::depth_limit_exceeded, 0, stage::dom);
+         }
+         return detail::dom_attempt([&]() -> result<void> {
+-            if constexpr (std::same_as<A, default_allocator> && std::same_as<V, item>) {
+-                if (n == this->size()) {
+-                    auto const height = child.depth() + 1;
+-                    this->items_.push_back(std::move(child));
+-                    this->depth_ = (std::max)(this->depth_, height);
+-                    return {};
+-                }
+-            }
+             item prepared(std::forward<V>(child), this->get_allocator());
+             auto depth = prepared.depth();
+             auto& entries = this->items_;
+@@ -222,16 +214,6 @@ class basic_dictionary final
+             return fail(errc::depth_limit_exceeded, 0, stage::dom);
+         }
+         return detail::dom_attempt([&]() -> result<void> {
+-            // An ordered, owned pair already uses the destination allocator.
+-            if constexpr (std::same_as<A, default_allocator> && std::same_as<K, key_type> &&
+-                          std::same_as<V, mapped_type>) {
+-                if (pos == this->end()) {
+-                    auto const height = child.depth() + 1;
+-                    this->items_.emplace_back(std::move(key), std::move(child));
+-                    this->depth_ = (std::max)(this->depth_, height);
+-                    return {};
+-                }
+-            }
+             auto const index = pos - this->begin();
+             auto a = this->get_allocator();
+             mapped_type prepared(std::forward<V>(child), a);
+diff --git a/include/webcpp/bencode/views/index.hpp b/include/webcpp/bencode/views/index.hpp
+index 4adefd6..513eba5 100644
+--- a/include/webcpp/bencode/views/index.hpp
++++ b/include/webcpp/bencode/views/index.hpp
+@@ -37,32 +37,23 @@ class document_view {
+     detail::table table_;
+     std::size_t used_;
+     // The vector's address can change on publication, but its elements stay put.
+-    using storage =
+-        std::variant<std::monostate, std::pmr::vector<detail::strict_record>,
+-                     std::pmr::vector<detail::small_record>, std::pmr::vector<index_record>>;
++    using storage = std::variant<std::monostate, std::pmr::vector<detail::small_record>,
++                                 std::pmr::vector<index_record>>;
+     storage owned_;
+
+     document_view(bytes_view input, index_record const* fixed, std::size_t used)
+-        : table_{input, nullptr, nullptr, fixed}, used_(used) {}
++        : table_{input, nullptr, fixed}, used_(used) {}
+
+-    // The last two alternatives may coincide on a 32-bit platform.
+-    template <class Slot>
+-    static constexpr std::size_t storage_index = std::same_as<Slot, detail::strict_record>  ? 1
+-                                                 : std::same_as<Slot, detail::small_record> ? 2
+-                                                                                            : 3;
+-
+-    template <class Slot>
+-    document_view(bytes_view input, std::pmr::vector<Slot>&& records)
++    template <class Word>
++    document_view(bytes_view input, std::pmr::vector<detail::record<Word>>&& records)
+         : table_{input},
+           used_(records.size()),
+-          owned_(std::in_place_index<storage_index<Slot>>, std::move(records)) {
+-        auto const* data = std::get<storage_index<Slot>>(owned_).data();
+-        if constexpr (std::same_as<Slot, detail::strict_record>)
+-            table_.packed = data;
+-        else if constexpr (std::same_as<Slot, detail::small_record>)
+-            table_.small = data;
++          owned_(std::in_place_index<(std::same_as<Word, std::uint32_t> ? 1 : 2)>,
++                 std::move(records)) {
++        if constexpr (std::same_as<Word, std::uint32_t>)
++            table_.small = std::get<1>(owned_).data();
+         else
+-            table_.wide = data;
++            table_.wide = std::get<2>(owned_).data();
+     }
+
+ public:
+@@ -99,16 +90,18 @@ concept index_buffer =
+     std::constructible_from<std::span<index_record>, I> && std::ranges::borrowed_range<I>;
+
+ /** Shared event consumer for both owning and fixed-capacity index storage.
+- @tparam Slot Record format selected before parsing the first byte.
++ @tparam Word Unsigned word large enough for the source and all tagged links.
+ */
+-template <class Slot>
++template <class Word>
+ struct index_builder {
+-    /** Word used by this record format. */
+-    using Word = decltype(Slot::begin_);
++    /** Record type selected before parsing. */
++    using slot_type = record<Word>;
++    /** Sentinel for an absent warning. */
++    static constexpr Word none = (std::numeric_limits<Word>::max)();
+     /** Growable storage, disengaged for caller-owned records. */
+-    std::optional<std::pmr::vector<Slot>> owned;
++    std::optional<std::pmr::vector<slot_type>> owned;
+     /** Current storage, refreshed after every growth. */
+-    std::span<Slot> slots;
++    std::span<slot_type> slots;
+     /** Number of initialized records. */
+     std::size_t used{};
+     /** One-based parent link, zero at the document boundary. */
+@@ -122,29 +115,18 @@ struct index_builder {
+         auto const parent = r.link_ >> 3;
+         r.link_ = static_cast<Word>(((used - (top - 1)) << 3) | (r.link_ & 7));
+         r.end_ = static_cast<Word>(e.end);
+-        bool container = e.type == event_kind::list_end || e.type == event_kind::dictionary_end;
+-        if constexpr (std::same_as<Slot, strict_record>) {
+-            if (container) {
+-                auto const count = static_cast<Word>(e.count);
+-                r.begin_ |= (count & 63u) << 26;
+-                r.end_ |= ((count >> 6) & 31u) << 27;
+-                r.link_ |= (count >> 11) << 24;
+-            }
+-        } else {
+-            if (container)
+-                r.body_ = static_cast<Word>(e.count);
+-            constexpr auto none = (std::numeric_limits<Word>::max)();
+-            if (parent && r.warning_ != none && slots[parent - 1].warning_ == none)
+-                slots[parent - 1].warning_ = r.warning_;
+-        }
++        if (e.type == event_kind::list_end || e.type == event_kind::dictionary_end)
++            r.body_ = static_cast<Word>(e.count);
++        if (parent && r.warning_ != none && slots[parent - 1].warning_ == none)
++            slots[parent - 1].warning_ = r.warning_;
+         top = parent;
+     }
+
+     /** Acquires a slot before consuming a new value or key. */
+-    errc open(event const& e, bencode::kind type) {
++    result<flow> open(event const& e, bencode::kind type) {
+         if (owned) {
+             if (used == owned->max_size())
+-                return errc::size_limit_exceeded;
++                return fail(errc::size_limit_exceeded, e.begin, stage::index);
+             // Reserve only a small, bounded number on the first container.
+             // Stay inside the reader's exception boundary and never trust a wire count.
+             if (!used && (type == kind::list || type == kind::dictionary))
+@@ -152,25 +134,38 @@ struct index_builder {
+             owned->emplace_back();
+             slots = *owned;
+         } else if (used == slots.size()) {
+-            return errc::workspace_exhausted;
++            return fail(errc::workspace_exhausted, e.begin, stage::index);
+         }
+         auto& r = slots[used++];
+         auto const key = e.type == event_kind::key;
+         r.link_ = static_cast<Word>((top << 3) | (key ? 4u : 0u) | static_cast<unsigned>(type));
+         r.begin_ = static_cast<Word>(e.begin);
+-        if constexpr (std::same_as<Slot, strict_record>) {
+-            // A strict decimal header contains at most 20 digits and a colon
+-            // on the supported targets. Container events have no payload.
+-            if (e.payload)
+-                r.begin_ |= static_cast<Word>(e.payload - e.begin) << 26;
+-        } else {
+-            r.body_ = static_cast<Word>(e.payload);
+-            r.warning_ = e.nonminimal ? r.begin_ : (std::numeric_limits<Word>::max)();
+-        }
++        r.body_ = static_cast<Word>(e.payload);
++        r.warning_ = e.nonminimal ? r.begin_ : none;
+         top = used;
+         if (key)
+             close(e);
+-        return errc::success;
++        return flow::next;
++    }
++
++    /** Receives all structural facts from the common reader. */
++    result<flow> operator()(event const& e) {
++        switch (e.type) {
++            case event_kind::integer_begin: return open(e, kind::integer);
++            case event_kind::key:
++            case event_kind::bytes_begin: return open(e, kind::byte_string);
++            case event_kind::list_begin: return open(e, kind::list);
++            case event_kind::dictionary_begin: return open(e, kind::dictionary);
++            case event_kind::integer_end:
++            case event_kind::bytes_end:
++            case event_kind::list_end:
++            case event_kind::dictionary_end: close(e); break;
++            case event_kind::document_begin:
++            case event_kind::document_end:
++            case event_kind::integer_part:
++            case event_kind::bytes_part: break;
++        }
++        return flow::next;
+     }
+
+     /** Publishes only a complete index for one entire document. */
+@@ -189,7 +184,7 @@ struct index_builder {
+         if (status->status != parse_status::item_complete || top != 0 || used == 0 ||
+             status->consumed != input.size())
+             return fail(errc::invalid_state, status->consumed, stage::index);
+-        if constexpr (std::same_as<Slot, index_record>) {
++        if constexpr (std::same_as<Word, std::size_t>) {
+             if (!owned)
+                 return document_view{input, slots.data(), used};
+         }
+@@ -206,25 +201,17 @@ inline result<document_view> build_index(bytes_view input, limits bounds, parsin
+     // Full-width tables cannot have more slots than SIZE_MAX / sizeof(record).
+     static_assert(sizeof(index_record) >= 8);
+     parse_options options{bounds, framing::document, policy};
+-    if (resource && policy == parsing_mode::strict && input.size() <= strict_record::input_limit &&
+-        (std::min)(input.size(), bounds.max_tokens) <= strict_record::token_limit &&
+-        bounds.max_list_elements <= strict_record::count_limit &&
+-        bounds.max_dictionary_entries <= strict_record::count_limit) {
+-        index_builder<strict_record> builder;
+-        builder.owned.emplace(resource);
+-        return builder.build(input, options, work);
+-    }
+     if constexpr (sizeof(std::size_t) > sizeof(std::uint32_t)) {
+         // Each token consumes at least one byte, even on a truncated input.
+         // The all-ones warning sentinel cannot be a first byte of an item.
+         if (resource && input.size() <= UINT32_MAX &&
+             (std::min)(input.size(), bounds.max_tokens) <= (UINT32_MAX >> 3)) {
+-            index_builder<small_record> builder;
++            index_builder<std::uint32_t> builder;
+             builder.owned.emplace(resource);
+             return builder.build(input, options, work);
+         }
+     }
+-    index_builder<index_record> builder;
++    index_builder<std::size_t> builder;
+     if (resource)
+         builder.owned.emplace(resource);
+     else
+diff --git a/include/webcpp/bencode/views/value.hpp b/include/webcpp/bencode/views/value.hpp
+index 1d23730..1695d28 100644
+--- a/include/webcpp/bencode/views/value.hpp
++++ b/include/webcpp/bencode/views/value.hpp
+@@ -66,35 +66,6 @@ public:
+     record() = default;
+ };
+
+-/** Compact strict slot for documents up to 64 MiB.
+-
+- The first two words hold a 26-bit start and a 27-bit exclusive end. The
+- third holds a 21-bit jump (parent while open) and three tag bits. Their
+- spare high bits hold a 19-bit child count, split across 6, 5 and 8 bits.
+- A scalar needs only the first six spare bits for its header length.
+-*/
+-class strict_record {
+-    template <class>
+-    friend struct index_builder;
+-    friend struct position;
+-
+-    std::uint32_t begin_{};
+-    std::uint32_t end_{};
+-    std::uint32_t link_{};
+-
+-public:
+-    /** Maximum input byte count, including the last delimiter. */
+-    static constexpr std::uint32_t input_limit = 1u << 26;
+-    /** Greatest one-based parent or subtree jump. */
+-    static constexpr std::uint32_t token_limit = (1u << 21) - 1;
+-    /** Greatest representable list length or pair count. */
+-    static constexpr std::uint32_t count_limit = (1u << 19) - 1;
+-    /** Mask for the tagged link without the high count bits. */
+-    static constexpr std::uint32_t link_mask = (1u << 24) - 1;
+-};
+-
+-static_assert(sizeof(strict_record) == 12);
+-
+ /** Compact slot for bounded input and token counts. */
+ using small_record = record<std::uint32_t>;
+ }  // namespace detail
+@@ -112,8 +83,6 @@ namespace detail {
+ struct table {
+     /** Validated, immutable input bytes. */
+     bytes_view source;
+-    /** First strict record, if active. */
+-    strict_record const* packed{};
+     /** First compact record, if active. */
+     small_record const* small{};
+     /** First native-width record, if active. */
+@@ -129,8 +98,6 @@ struct position {
+
+     /** Tagged subtree size for a completed record. */
+     std::size_t link() const noexcept {
+-        if (records->packed)
+-            return records->packed[current].link_ & strict_record::link_mask;
+         return records->small ? records->small[current].link_ : records->wide[current].link_;
+     }
+
+@@ -143,36 +110,29 @@ struct position {
+     /** Whether the current record describes a key. */
+     bool key() const noexcept { return (link() & 4) != 0; }
+
+-    /** Direct child or pair count of a container. */
+-    std::size_t count() const noexcept {
+-        if (records->packed) {
+-            auto const& r = records->packed[current];
+-            return (r.begin_ >> 26) | ((r.end_ >> 27) << 6) | ((r.link_ >> 24) << 11);
+-        }
++    /** Number of direct children or start of scalar data. */
++    std::size_t body() const noexcept {
+         return records->small ? records->small[current].body_ : records->wide[current].body_;
+     }
+
++    /** Direct child or pair count of a container. */
++    std::size_t count() const noexcept { return body(); }
++
+     /** Wire type of this node. */
+     bencode::kind type() const noexcept { return static_cast<bencode::kind>(link() & 3); }
+
+     /** First encoded byte. */
+     std::size_t start() const noexcept {
+-        if (records->packed)
+-            return records->packed[current].begin_ & (strict_record::input_limit - 1);
+         return records->small ? records->small[current].begin_ : records->wide[current].begin_;
+     }
+
+     /** End of the original encoding. */
+     std::size_t end() const noexcept {
+-        if (records->packed)
+-            return records->packed[current].end_ & ((1u << 27) - 1);
+         return records->small ? records->small[current].end_ : records->wide[current].end_;
+     }
+
+     /** First non-minimal length marker, or the native sentinel. */
+     std::size_t warning() const noexcept {
+-        if (records->packed)
+-            return absent;
+         if (records->small) {
+             auto const w = records->small[current].warning_;
+             return w == UINT32_MAX ? absent : w;
+@@ -185,9 +145,7 @@ struct position {
+         auto const k = type();
+         if (k != kind::integer && k != kind::byte_string)
+             return {};
+-        auto const offset = records->packed  ? start() + (records->packed[current].begin_ >> 26)
+-                            : records->small ? records->small[current].body_
+-                                             : records->wide[current].body_;
++        auto const offset = body();
+         return records->source.subspan(offset, end() - offset - (k == kind::integer ? 1 : 0));
+     }
+ };
+diff --git a/include/webcpp/bencode/views.hpp b/include/webcpp/bencode/views.hpp
+index 0a323f4..f5d6b0e 100644
+--- a/include/webcpp/bencode/views.hpp
++++ b/include/webcpp/bencode/views.hpp
+@@ -9,144 +9,8 @@
+
+ #include <webcpp/bencode/config.hpp>
+
+-#include <algorithm>
+-#include <cstddef>
+-#include <optional>
+-#include <string_view>
+-#include <webcpp/bencode/validate.hpp>
+ #include <webcpp/bencode/views/container.hpp>
+ #include <webcpp/bencode/views/index.hpp>
+ #include <webcpp/bencode/views/value.hpp>
+
+-namespace webcpp::bencode::views {
+-
+-namespace detail {
+-struct field_selector;
+-}  // namespace detail
+-
+-/** One complete encoded field borrowed directly from a strict document.
+-
+-    The caller keeps the input alive and unchanged. No index or parser workspace
+-    is needed after the lookup completes.
+-*/
+-class encoded_view {
+-    friend struct detail::field_selector;
+-    bytes_view bytes_;
+-    std::size_t begin_;
+-
+-    encoded_view(bytes_view bytes, std::size_t begin) noexcept : bytes_(bytes), begin_(begin) {}
+-
+-public:
+-    /** Return the original value, excluding the dictionary key.
+-     @return Borrowed bytes including the length prefix or delimiters.
+-    */
+-    [[nodiscard]] bytes_view encoded_bytes() const noexcept { return bytes_; }
+-
+-    /** Locate the encoded field in its original document.
+-     @return Half-open byte interval relative to the input.
+-    */
+-    [[nodiscard]] bencode::source_range source_range() const noexcept {
+-        return {{begin_}, {begin_ + bytes_.size()}};
+-    }
+-};
+-
+-namespace detail {
+-
+-/** Retain only the selected field's boundaries while validating the full input. */
+-struct field_selector {
+-    /** Requested key borrowed for the duration of the lookup. */
+-    bytes_view wanted;
+-    /** Number of open containers including the root. */
+-    std::size_t depth{};
+-    /** Start of the selected value, or zero while looking for the key. */
+-    std::size_t begin{};
+-    /** Exclusive end of the selected value, or zero before completion. */
+-    std::size_t end{};
+-
+-    /** Observe keys at the root and count open containers. */
+-    errc open(event const& e, kind type) noexcept {
+-        if (type == kind::dictionary || type == kind::list) {
+-            ++depth;
+-        } else if (e.type == event_kind::key && depth == 1 && !begin &&
+-                   std::ranges::equal(e.data, wanted)) {
+-            // The first byte after a key starts its value. Zero is never a legal
+-            // field offset, even for the empty key.
+-            begin = e.end;
+-        }
+-        return errc::success;
+-    }
+-
+-    /** Retain only the end of the selected value. */
+-    void close(event const& e) noexcept {
+-        if (e.type == event_kind::dictionary_end || e.type == event_kind::list_end)
+-            --depth;
+-        if (depth == 1 && e.begin == begin)
+-            end = e.end;
+-    }
+-
+-    /** Publish the borrowed span only after complete validation succeeds. */
+-    result<encoded_view> find(bytes_view input, limits bounds,
+-                              std::optional<parser_workspace> work) {
+-        auto status = bencode::detail::read_index(*this, input, parse_options{bounds}, work);
+-        if (!status)
+-            return status.error();
+-        if (input.front() != std::byte{'d'})
+-            return fail(errc::type_mismatch, 0, stage::index);
+-        if (!end)
+-            return fail(errc::key_not_found, 0, stage::index);
+-        return encoded_view(input.subspan(begin, end - begin), begin);
+-    }
+-};
+-
+-}  // namespace detail
+-
+-/** Find one top-level field without allocating a document index.
+-
+-    Validates the whole strict document, including all bytes after the field.
+-    Uses one parser frame per open container and no dynamic storage.
+-    @tparam R Stable, contiguous range of bytes.
+-    @param input Complete document kept alive and unchanged by the caller.
+-    @param key Exact dictionary key bytes, borrowed for this call.
+-    @param bounds Logical budgets applied to the complete input.
+-    @param work Optional frames disjoint from input and key, otherwise 64 local frames.
+-    @return Borrowed encoded field, a parse diagnostic, type_mismatch for a
+-    non-dictionary root or key_not_found for an absent key.
+-*/
+-template <stable_byte_range R>
+-[[nodiscard]] result<encoded_view> find_view(R&& input, bytes_view key, limits bounds = {},
+-                                             std::optional<parser_workspace> work = {}) {
+-    return detail::field_selector{key}.find(bytes_view{input}, bounds, work);
+-}
+-
+-/** Find one field by a sized character key, preserving embedded zeroes.
+-    @tparam R Stable, contiguous range of bytes.
+-    @param input Complete strict document kept alive and unchanged by the caller.
+-    @param key Key viewed as bytes without character conversion.
+-    @param bounds Logical budgets applied to the complete input.
+-    @param work Optional frames disjoint from input and key, otherwise 64 local frames.
+-    @return Borrowed encoded field or a diagnostic.
+-*/
+-template <stable_byte_range R>
+-[[nodiscard]] result<encoded_view> find_view(R&& input, std::string_view key, limits bounds = {},
+-                                             std::optional<parser_workspace> work = {}) {
+-    return find_view(input, as_bytes(key), bounds, work);
+-}
+-
+-/** Find one field by a character array, excluding only a final terminator.
+-    @tparam R Stable, contiguous range of bytes.
+-    @tparam N Number of characters including any terminator.
+-    @param input Complete strict document kept alive and unchanged by the caller.
+-    @param key Dictionary key, borrowed for this call.
+-    @param bounds Logical budgets applied to the complete input.
+-    @param work Optional frames disjoint from input and key, otherwise 64 local frames.
+-    @return Borrowed encoded field or a diagnostic.
+-*/
+-template <stable_byte_range R, std::size_t N>
+-[[nodiscard]] result<encoded_view> find_view(R&& input, char const (&key)[N], limits bounds = {},
+-                                             std::optional<parser_workspace> work = {}) {
+-    return find_view(input, as_bytes(key), bounds, work);
+-}
+-
+-}  // namespace webcpp::bencode::views
+-
+ #endif  // WEBCPP_BENCODE_VIEWS_HPP

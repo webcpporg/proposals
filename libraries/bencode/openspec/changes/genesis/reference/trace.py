@@ -4,10 +4,12 @@
 # accompanying file LICENSE_1_0.txt or copy at
 # https://www.boost.org/LICENSE_1_0.txt)
 
-"""Check the OpenSpec-to-Gherkin wording and each b2 binding, independent of build success."""
+"""Check the OpenSpec-to-Gherkin wording and bindings, then test B18 reporting."""
 
 from pathlib import Path
 import re
+import subprocess
+import sys
 
 HERE = Path(__file__).resolve().parent
 TEST = HERE / "source/test"
@@ -29,7 +31,7 @@ LINKS = {
     "B15": "compile_conversion unit_conversion negative_conversion_bool negative_conversion_borrow",
     "B16": "unit_foundation unit_events",
     "B17": "unit_conversion_codecs",
-    "B18": "contract interop",
+    "B18": "matrix_test.py",
 }
 
 spec = (HERE.parent / "specs/bencode/spec.md").read_text()
@@ -45,6 +47,10 @@ for code, title, given, when, then in scenarios:
     expected = f"  @{code}\n  Scenario: {title}\n    Given {given}\n    When {when}\n    Then {then}\n"
     if expected not in feature:
         raise SystemExit(f"{code} has different steps in OpenSpec and Gherkin.")
+    if code == "B18":
+        subprocess.run([sys.executable, "-B", str(HERE / LINKS[code])], check=True)
+        print(code, title, "->", LINKS[code])
+        continue
     for name in LINKS[code].split():
         if name not in bound or any(not (TEST / file).is_file() for file in bound[name].split()):
             raise SystemExit(f"{code} has no executable binding for {name}.")
