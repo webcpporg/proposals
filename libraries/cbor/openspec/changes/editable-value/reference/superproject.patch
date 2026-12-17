@@ -1,0 +1,108 @@
+diff --git a/AGENTS.md b/AGENTS.md
+index 65c32c2..5d27ced 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -80 +80 @@ for web developers and for AI developers (`CODING-GUIDELINES.md` chapter 16).
+-| cbor | Native CBOR encoding, incremental events and borrowed views, with optional codecs and DOM adapters; webcpp's own | native, emscripten, wasip2, wasip3 | a submodule at `libs/cbor`; core depends on config and Boost headers |
++| cbor | CBOR encoding, incremental events, borrowed views and an editable DOM with Boost.JSON adapters | native, emscripten, wasip2, wasip3 | a submodule at `libs/cbor` with a Chrome and Firefox browser lane on Emscripten |
+@@ -1767,2 +1767,2 @@ jobs:
+-    target, document's `js`, webrtc's `browser`, crypto's `browser`, and the
+-    browser lanes of asio, beast and cobalt),
++    target, document's `js`, webrtc's `browser`, and the browser lanes of crypto,
++    cbor, asio, beast and cobalt),
+@@ -1774,2 +1774,2 @@ jobs:
+-    `FIREFOX_LANES` in `tools/ci/matrix.py` (crypto's `browser`), has its
+-    entry's `firefox`, and its job runs the `firefox` action, which gives it
++    `FIREFOX_LANES` in `tools/ci/matrix.py` (crypto and cbor), has its entry's
++    `firefox`, and its job runs the `firefox` action, which gives it
+@@ -1959,2 +1959,2 @@ wrapper each quoted as one word of Jam.
+-  (revision 1511, the version crypto's lane browser pins in its
+-  `package-lock.json`, which `tools/ci/matrix_test.py` checks), from the URL
++  (revision 1511, the version crypto and cbor pin in their browser lanes'
++  `package-lock.json` files, which `tools/ci/matrix_test.py` checks), from the URL
+diff --git a/doc/releases/0.1.0.adoc b/doc/releases/0.1.0.adoc
+index f758343..282efd6 100644
+--- a/doc/releases/0.1.0.adoc
++++ b/doc/releases/0.1.0.adoc
+@@ -78,0 +79 @@ None.
++* Added Chrome and Firefox coverage for CBOR in the Emscripten matrix.
+diff --git a/tools/ci/matrix.py b/tools/ci/matrix.py
+index edbf182..c183493 100755
+--- a/tools/ci/matrix.py
++++ b/tools/ci/matrix.py
+@@ -186,2 +186,2 @@ EXTERNAL_VARIABLES: tuple[str, ...] = ()
+-# audio worklet and throughput pages Playwright opens, and the browser and
+-# chat applications whose fixture connects Chrome to native or WASI servers.
++# audio worklet and throughput pages Playwright opens, cbor's browser comparison, and the browser
++# and chat applications whose fixture connects Chrome to native or WASI servers.
+@@ -194 +194,2 @@ CHROME_LANES = {('asio', 'browser'), ('asio', 'browser-workers'),
+-                ('cobalt', 'browser-network-counterparts'), ('crypto', 'browser'),
++                ('cobalt', 'browser-network-counterparts'), ('cbor', 'browser'),
++                ('crypto', 'browser'),
+@@ -199,3 +200,3 @@ CHROME_LANES = {('asio', 'browser'), ('asio', 'browser-workers'),
+-# firefox action gives the Firefox build their Playwright pins, as FIREFOX: crypto's browser, whose
+-# oracle, audio worklet and throughput pages run in Chromium and Firefox. Each meets Chrome too.
+-FIREFOX_LANES = {('crypto', 'browser')}
++# firefox action gives the Firefox build their Playwright pins, as FIREFOX. The crypto and CBOR
++# browser lanes run their checks and measurements in both engines.
++FIREFOX_LANES = {('cbor', 'browser'), ('crypto', 'browser')}
+diff --git a/tools/ci/matrix_test.py b/tools/ci/matrix_test.py
+index 2e9b324..53a7d82 100755
+--- a/tools/ci/matrix_test.py
++++ b/tools/ci/matrix_test.py
+@@ -1268,0 +1269,13 @@ def test_asio_browser_lane_receives_chrome(root):
++def test_cbor_browser_lane_receives_both_browsers(root):
++    harness.add_library(root, 'cbor',
++                        'import webcpp ;\nwebcpp.targets emscripten ;\n'
++                        'webcpp.original node ;\n'
++                        'webcpp.drive check : pass.cpp : : run.mjs ;\n'
++                        'webcpp.lane browser : check : emscripten ;\n',
++                        {'pass.cpp': 'int main() {}\n', 'run.mjs': '',
++                         'package.json': '{}\n', 'package-lock.json': '{}\n'})
++    entry, = own_lanes(root, '--library', 'cbor')
++    assert entry['id'] == 'emscripten.cbor.browser', entry
++    assert entry['chrome'] and entry['firefox'] and entry['node'], entry
++
++
+@@ -1294,5 +1307,2 @@ def test_a_browser_lane_has_the_pinned_chrome(root):
+-    # An own lane whose driver meets a browser, asio's browser, crypto's browser, trystero's
+-    # interop, document's js and webrtc's browser and interop (CHROME_LANES), says chrome, on
+-    # every target it runs on,
+-    # and its job installs the pinned chrome-headless-shell, which gives CHROME; no other own lane
+-    # does, and no job names the image's Chrome.
++    # Every lane in CHROME_LANES requests Chrome on every target it runs on. Its job installs
++    # the pinned chrome-headless-shell and sets CHROME. No other job uses the image's Chrome.
+@@ -1306 +1316,2 @@ def test_a_browser_lane_has_the_pinned_chrome(root):
+-        ('cobalt', 'browser-network-counterparts'), ('crypto', 'browser'), ('document', 'js'),
++        ('cobalt', 'browser-network-counterparts'), ('cbor', 'browser'),
++        ('crypto', 'browser'), ('document', 'js'),
+@@ -1334,2 +1345,2 @@ def test_a_browser_lane_has_the_pinned_chrome(root):
+-def firefox_pin_holds(root: Path, declared: bool, playwright: str) -> None:
+-    """Where crypto declares its lane browser (declared), its package-lock.json is there and pins
++def firefox_pin_holds(root: Path, declared: bool, playwright: str, library: str = 'crypto') -> None:
++    """Where a library declares its lane browser (declared), its package-lock.json is there and pins
+@@ -1339,2 +1350,2 @@ def firefox_pin_holds(root: Path, declared: bool, playwright: str) -> None:
+-    pinned = root / 'libs/crypto/test/browser/package-lock.json'
+-    assert pinned.is_file(), f'crypto declares its lane browser and {pinned} is missing'
++    pinned = root / 'libs' / library / 'test/browser/package-lock.json'
++    assert pinned.is_file(), f'{library} declares its lane browser and {pinned} is missing'
+@@ -1346 +1357 @@ def test_a_firefox_lane_has_the_pinned_firefox(root):
+-    # An own lane whose driver opens its pages in Firefox too, crypto's browser (FIREFOX_LANES),
++    # An own lane whose driver opens its pages in Firefox too (FIREFOX_LANES),
+@@ -1350 +1361,2 @@ def test_a_firefox_lane_has_the_pinned_firefox(root):
+-    assert matrix.FIREFOX_LANES == {('crypto', 'browser')}, matrix.FIREFOX_LANES
++    expected = {('cbor', 'browser'), ('crypto', 'browser')}
++    assert matrix.FIREFOX_LANES == expected, matrix.FIREFOX_LANES
+@@ -1362,5 +1374,5 @@ def test_a_firefox_lane_has_the_pinned_firefox(root):
+-    # Where crypto declares the lane browser, its lockfile pins the action's Playwright; the tools
+-    # land before crypto's browser backend (the merge order), when crypto declares no such lane.
+-    declared = any(own.lane == 'browser' for own in
+-                   matrix.own_lanes(matrix.ROOT / '.local/user-config.jam', 'crypto'))
+-    firefox_pin_holds(matrix.ROOT, declared, playwright.group(1))
++    # The CI change can land before a library adds its browser lane.
++    declared = {(own.library, own.lane) for own in
++                matrix.own_lanes(matrix.ROOT / '.local/user-config.jam', None)}
++    for library, lane in matrix.FIREFOX_LANES:
++        firefox_pin_holds(matrix.ROOT, (library, lane) in declared, playwright.group(1), library)
+@@ -1713,0 +1726 @@ CASES = [
++    test_cbor_browser_lane_receives_both_browsers,

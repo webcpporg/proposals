@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-17
+webcpp:
+  library: cbor
+  title: "cbor: editable CBOR documents and cross-platform measurement"
+  kind: own
+  port_of: null
+  status: accepted
+  release: null
+  implementation: https://github.com/webcpporg/cbor
+  decided: 2026-12-17
