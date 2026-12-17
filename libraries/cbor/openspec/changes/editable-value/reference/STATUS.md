@@ -2,6 +2,10 @@
 
 The owner accepted the design and reference on 2026-12-17. The local results below describe the submitted snapshot. The library and superproject track the integration separately.
 
+## Integration
+
+The [acceptance](https://github.com/webcpporg/proposals/pull/53) precedes [the browser provisioning change](https://github.com/webcpporg/webcpp/pull/82) and [the library implementation](https://github.com/webcpporg/cbor/pull/2). The first library revision after the snapshot names the intermediate values in the parser and tests to satisfy the project's lint rules. The native and browser measurements were regenerated and the four browser tests passed locally again.
+
 ## Reconstruct the change
 
 - Apply the [source overlay](source/) to a clean `webcpporg/cbor` checkout at `27d776f3feda37c39a99d304a4017e864762e1b4`. It contains the 70 new or modified files, with no deletions. Its tree matches local commit `e8a9c5df60924f411ccfdd0a02618ac20b3457cd`.
