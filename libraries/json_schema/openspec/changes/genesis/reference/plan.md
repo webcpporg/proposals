@@ -8456,6 +8456,23 @@ $G commit -m "json_schema: compatibility keywords, and an unknown keyword's kind
 
 ### Task E2.8: Annotations
 
+> **Done 2026-12-17.** `source/` supersedes the code below, which it differs from in these points:
+> - `annotate` (32) is emitted for the constants alone: `a` the value, or a string with `flags` bit
+>   1, and `flags` bit 0 for a string instance only. The applicators have none: each loop annotates
+>   what it computed as it ends, since a later instruction would search every pattern again.
+>   `loop_contains` carries `annotates_items` in its `flags`, bit 1;
+> - the `annotate`s of a node are the last instructions of its block, whatever order its keywords
+>   stand in, so `is_valid` leaves the block at the first one and a failed node copies nothing;
+> - the machine asks a sink that has one its `wants_annotations(valid)`, as it asks `wants_errors`,
+>   and computes nothing that would not be kept. The frozen `evaluation_sink` is unchanged;
+> - a computed value is built in the validation's scratch, not in the record's `storage()`: the
+>   record copies what it keeps, and would hold both;
+> - nothing is annotated on a name `propertyNames` checks, which the suite asks for;
+> - until a format has a check (E5), one that the `format-assertion` vocabulary marks annotates too;
+> - the suite's 2020-12 cases are 44 assertions without `unevaluated*`, all holding, and 18 cases
+>   skipped until E2.9. The suite runner also checks that collecting annotations changes neither
+>   the verdict nor the count of errors.
+
 After E2.4, in `task_worktree 2 annotations`, alongside E2.5 to E2.7.
 
 **Files:**

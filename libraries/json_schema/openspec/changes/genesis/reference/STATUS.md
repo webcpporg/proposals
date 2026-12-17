@@ -16,8 +16,8 @@ group 0 (`config.hpp`, `build.jam`, the changelog), E1 (`751bea5`), which the si
 no frozen file. A second local repository, the canonical one, has the same commits and the tag on
 its `main`, and the worktrees of E2, E3 and E4 clone it on `e2`, `e3` and `e4`. E2's work is on `e2` alone: the URL policy (`8a72436`), the
 bundled meta-schemas (`e311eab`), the references (`db32bba`), the dynamic ones (`31f4d35`), the bound
-of a chain (`7685544`), the check against the meta-schemas (`d03aef8`), the custom ones (`a2e23c1`) and
-the compatibility keywords (`836d418`). Nothing
+of a chain (`7685544`), the check against the meta-schemas (`d03aef8`), the custom ones (`a2e23c1`),
+the compatibility keywords (`836d418`) and the annotations (`03831fd`). Nothing
 was pushed or published.
 
 | Task | State |
@@ -35,7 +35,8 @@ was pushed or published.
 | E2.5 | done: each document checked against its meta-schema before it is read, the registry keeping the compiled one (the plan's note says where the code differs) |
 | E2.6 | done: custom meta-schemas and `$vocabulary` (the plan's note says where the code differs, and what it leaves to E5) |
 | E2.7 | done: `definitions`, `dependencies`, and unknown keywords by the option (the plan's note says where the code differs) |
-| E2.8 to E2.11, E3, E4, E5, P | not started |
+| E2.8 | done: annotations, but for those of `unevaluated*` (the plan's note says where the code differs) |
+| E2.9 to E2.11, E3, E4, E5, P | not started |
 
 ## What was measured
 
@@ -95,6 +96,12 @@ lane, and on GCC 15 the tests `compatibility`, `errors`, `meta_validation`, `cus
 `compile_errors`, `hostile`, `references`, `allocation` and `suite-draft2020-12`;
 `loader_draft2020_12` is still not verified there. `compatibility` ran under ASan and UBSan. The
 suite runner: 1381 passed, 956 known failures, 0 unexpected, 0 stale.
+
+E2.8, on 2026-12-17, from scratch: native 147, wasip2 145, wasip3 145, Emscripten 144, the `oracle`
+lane, and on GCC 15 the tests `annotations`, `compiler`, `vm`, `sink`, `validate`, `output`,
+`meta_validation`, `allocation`, `hostile` and `suite-draft2020-12`. `annotations` ran under ASan and
+UBSan. The annotation suite: 44 assertions, all holding, and 18 cases skipped until `unevaluated*`.
+The suite runner's known failures did not change.
 
 At E1's end the 2020-12 suite runner had 1137 passed, 1200 known failures. The oracle,
 `regex-oracle`, `threads-tsan` and `threads-asan` lanes passed. The lint was clean but for its

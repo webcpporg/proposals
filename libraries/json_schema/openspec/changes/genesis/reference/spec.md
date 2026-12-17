@@ -1302,7 +1302,7 @@ struct block { std::uint32_t first, count; ir::node_id node; std::uint32_t flags
 | Category | Instructions (E1 marks the core subset E1 builds) |
 | --- | --- |
 | Assertion | `fail` (false schema), `assert_type`, `assert_const`, `assert_enum`, `assert_multiple_of`, the four bounds, `assert_length`, `assert_pattern`, `assert_item_count`, `assert_unique`, `assert_property_count`, `assert_required`, `assert_dependent_required` (E1); `assert_format`, `assert_content`, `call_user`, `assert_enum_hash` (E5) |
-| Annotation | `annotate` (meta-data, `unknown`, format and content annotations, a user keyword that annotates) (E2) |
+| Annotation | `annotate` (meta-data, `unknown`, format and content annotations, a user keyword that annotates), the last instructions of a block; the loops annotate what they computed themselves (E2) |
 | Logical | `all_of`, `any_of`, `one_of`, `not`, `if_then_else` (E1) |
 | Loop | `loop_properties` (properties, patternProperties and additionalProperties fused: name table, then patterns, then the rest), `loop_property_names`, `loop_dependent_schemas`, `loop_items` (prefix blocks and the rest), `loop_contains` (with its bounds) (E1); `loop_unevaluated_properties`, `loop_unevaluated_items` (E2) |
 | Control | `type_guard` (skip the rest of the block unless the instance has a type), `return` (E1); `jump` (`$ref`), `dynamic_jump`, `mark_evaluated` (E2) |

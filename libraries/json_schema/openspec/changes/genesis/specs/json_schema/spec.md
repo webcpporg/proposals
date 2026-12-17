@@ -329,9 +329,19 @@ For every instance and schema, `is_valid` SHALL return the same verdict as `vali
 ### Requirement: Annotations
 `annotation` SHALL give `keyword()`, `instance_location()`, `keyword_location()`, `absolute_keyword_location()` and `value()`, the schema's constant or a computed value (a set of evaluated property names). The annotations of a failed node MUST be discarded.
 
+The meta-data keywords, `format` and an unknown keyword SHALL annotate their value on every instance, and the content keywords on a string only, `contentSchema` only beside `contentMediaType`. `properties`, `patternProperties` and `additionalProperties` SHALL annotate an object with the names they were applied to, each once, also when there is none; `prefixItems` the largest index it was applied to, and `items` `true`, when they were applied to an item; `contains` (2020-12) an array with the indices it matched, also when there is none. `$comment` MUST NOT annotate, and nothing SHALL be annotated on a name `propertyNames` checks. A node annotates after its subschemas.
+
 #### Scenario: A title is annotated
 - **WHEN** `{"title": "T"}` validates `1` with `collect::errors_and_annotations`
 - **THEN** `annotations()` holds one annotation with keyword `title` and value `"T"`
+
+#### Scenario: The names an applicator evaluated
+- **WHEN** `{"properties": {"a": true}, "additionalProperties": true}` validates `{"a": 1, "b": 2}` with `collect::errors_and_annotations`
+- **THEN** `annotations()` holds `["a"]` from `properties` and `["b"]` from `additionalProperties`
+
+#### Scenario: A property name is not annotated
+- **WHEN** `{"propertyNames": {"title": "N"}}` validates `{"a": 1}` with `collect::errors_and_annotations`
+- **THEN** `annotations()` is empty
 
 ### Requirement: Output formats
 `to_json` SHALL write 2020-12 section 12's formats: `flag` `{"valid": bool}`; `basic` a flat list of units; `detailed` the hierarchy of failing branches, a node with no children removed and one with a single child replaced by it; `verbose` the full hierarchy with `valid` on every node and annotations. A format needing more than was collected MUST be `errc::output_not_collected`.
@@ -652,7 +662,7 @@ Each keyword that applies to one instance type SHALL open with `type_guard <type
 - **THEN** the root block holds one `loop_properties` naming one name and an additional block
 
 ### Requirement: Opcode values are fixed
-`detail::opcode` SHALL number instructions from 0 (`ret` 0, `type_guard` 1, `fail` 2, `assert_type` 3 to `assert_dependent_required` 17, `all_of` 18 to `if_then_else` 22, `loop_properties` 23 to `loop_contains` 27), each later instruction (`annotate`, `jump` 28, `dynamic_jump` 29, `mark_evaluated`, `loop_unevaluated_*`, `assert_format`, `assert_content`, `call_user`, `assert_enum_hash`) MUST take a new value.
+`detail::opcode` SHALL number instructions from 0 (`ret` 0, `type_guard` 1, `fail` 2, `assert_type` 3 to `assert_dependent_required` 17, `all_of` 18 to `if_then_else` 22, `loop_properties` 23 to `loop_contains` 27), each later instruction (`jump` 28, `dynamic_jump` 29, `annotate` 32, `mark_evaluated`, `loop_unevaluated_*`, `assert_format`, `assert_content`, `call_user`, `assert_enum_hash`) MUST take a new value.
 
 #### Scenario: opcode_name
 - **WHEN** `opcode_name(opcode::not_)` is called
