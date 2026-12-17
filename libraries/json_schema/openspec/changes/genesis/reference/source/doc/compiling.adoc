@@ -51,15 +51,32 @@ compile honours:
 * `regex_step_budget`, `regex_limits` and `accept_dangerous_regex`, which
   bound and judge every pattern (<<json_schema-regex>>);
 * `validate_schema`, whether a schema is checked against its meta-schema;
-* `unknown`, as `dialect_default` or `annotate`: a keyword no dialect knows
-  is kept as an annotation.
+* `unknown`, what a keyword nothing knows becomes: an annotation, as 2020-12
+  has it (`dialect_default`, `annotate`), nothing (`ignore`), or
+  `errc::unknown_keyword` (`reject`, but for a name that starts with `x-`);
+* `compatibility_keywords`, whether the two keywords 2020-12 renamed are read
+  under their old names too (<<json_schema-compatibility>>).
 
 An option a compile cannot honour yet is refused rather than ignored, as
 `errc::invalid_keyword_value` with `where` set to `options`:
-`format_assertion`, `formats`, `content_assertion`, `vocabularies`, and an
-`unknown` of `ignore` or `reject`. One default cannot be refused, and changes
-nothing today: `compatibility_keywords`, so that `definitions` and
-`dependencies` load as unknown keywords.
+`format_assertion`, `formats`, `content_assertion` and `vocabularies`.
+
+[#json_schema-compatibility]
+=== Keywords of older drafts
+
+2020-12 writes `$defs` for draft 7's `definitions`, and `dependentRequired`
+and `dependentSchemas` for its `dependencies`. Many schemas still have the old
+names, and the meta-schema of 2020-12 still lists them, so they are read:
+`definitions` as `$defs` is, and each member of `dependencies` as an entry of
+`dependentRequired` when it is an array and of `dependentSchemas` when it is a
+schema. Errors name the keyword as the schema has it.
+
+A schema with both names of one keyword is refused, as
+`errc::duplicate_keyword` at the old one: `definitions` beside `$defs`, or
+`dependencies` beside the keyword its members are entries of. Merge the two,
+or set `compatibility_keywords` to `false`: the old names are then unknown
+keywords, so `dependencies` checks nothing, and an `$id` or an anchor inside
+`definitions` names nothing.
 
 [#json_schema-references]
 === References

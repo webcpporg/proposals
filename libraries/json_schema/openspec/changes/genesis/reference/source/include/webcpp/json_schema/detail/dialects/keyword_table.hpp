@@ -68,6 +68,11 @@ enum class reader : std::uint8_t {
     dynamic_ref,
     /** A value of the shape its annotation's meta-schema gives: a view of it. */
     annotation,
+    /**
+     An object of both: an array of distinct strings is an entry of `dependentRequired`, any other
+     value a subschema, an entry of `dependentSchemas`.
+    */
+    dependencies,
 };
 
 /** One row of a dialect's keyword table. */
@@ -83,6 +88,9 @@ struct keyword_rule {
 
     /** The vocabularies that have it, an OR of `ir::vocabulary_bit` values: `format` is in two. */
     std::uint16_t vocabulary = 0;
+
+    /** Whether it is an older draft's, read only with `compile_options::compatibility_keywords`. */
+    bool compatibility = false;
 };
 
 /** A vocabulary of a dialect, as a meta-schema's `$vocabulary` names it. */

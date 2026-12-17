@@ -94,11 +94,8 @@ public:
      document, whole.
 
      Options a load cannot honour yet are refused rather than ignored: `format_assertion`,
-     `formats`, `content_assertion`, `vocabularies`, and an
-     `unknown` other than `dialect_default` or `annotate`.
-     Two defaults are not honoured yet, since a default cannot be refused: with
-     `compatibility_keywords` on, `definitions` and `dependencies` still load as unknown keywords,
-     as with it off; and `validate_schema` is a compile's, which a load never runs.
+     `formats`, `content_assertion` and `vocabularies`. `validate_schema` is a compile's, which a
+     load never runs.
 
      @param schema The schema.
      @param options The options.
@@ -107,6 +104,7 @@ public:
      subschemas and those in document order, and the references after them all: among others
      @ref errc::not_a_schema, @ref errc::invalid_keyword_value, @ref errc::unknown_dialect,
      @ref errc::unknown_vocabulary, for one a custom meta-schema requires,
+     @ref errc::unknown_keyword, for one the options reject, @ref errc::duplicate_keyword,
      @ref errc::invalid_number, @ref errc::schema_too_deep, @ref errc::invalid_uri,
      @ref errc::duplicate_resource, @ref errc::invalid_json_pointer, @ref errc::resolver_failed, and
      @ref errc::unresolvable_reference, for a reference nothing answers. A refused option's `where`

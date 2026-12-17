@@ -263,6 +263,8 @@ private:
     result<compiled_handle<Traits>> compile_custom(std::string_view uri) {
         basic_compile_options<Traits> options = options_;
         options.base_uri = uri;
+        // What the caller asks of unknown keywords is about the schema, not about what checks it.
+        options.unknown = unknown_keywords::dialect_default;
         const basic_parsed_json<Traits>& meta = dialects_.document(uri);
         auto compiled = compile_value(meta.value, &meta.exact_numbers, options, allocator_);
         if (compiled) {

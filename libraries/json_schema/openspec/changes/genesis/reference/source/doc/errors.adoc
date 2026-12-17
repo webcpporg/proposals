@@ -23,6 +23,8 @@ fixed: a value is never reused, and a new error takes the next one.
 | `meta_schema_violation` | the schema is invalid against its meta-schema
 | `unknown_dialect` | the dialect is outside the validator's set, or `$schema` names no meta-schema that is found
 | `unknown_vocabulary` | a custom meta-schema requires a vocabulary the validator does not know
+| `unknown_keyword` | a keyword nothing knows, which the options reject
+| `duplicate_keyword` | a keyword is under its old name and its new one, as `definitions` and `$defs`
 | `unresolvable_reference` | no resource for the reference, or no anchor of its name
 | `resolver_failed` | the resolver answered an error
 | `invalid_json_pointer` | the reference's JSON Pointer is invalid or points at nothing

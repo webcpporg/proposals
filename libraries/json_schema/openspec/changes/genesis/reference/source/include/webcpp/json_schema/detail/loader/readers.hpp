@@ -32,6 +32,7 @@
 #include <webcpp/json_schema/traits.hpp>
 
 #include <boost/container/map.hpp>
+#include <boost/json/object.hpp>
 #include <boost/json/value.hpp>
 #include <boost/system/error_code.hpp>
 
@@ -82,6 +83,15 @@ struct pending {
      never depends on which references a schema holds.
     */
     bool hidden = false;
+};
+
+/** What `dependencies` holds: the payloads of the two keywords its members are entries of. */
+struct split_dependencies {
+    /** Its arrays, when it has any that is read. */
+    std::optional<ir::payload> required{};
+
+    /** Its schemas, when it has any that is read. */
+    std::optional<ir::payload> schemas{};
 };
 
 /**
@@ -304,6 +314,7 @@ public:
             case reader::pattern: return read_text(rule, v, at);
             case reader::names: return read_names(rule, v, at);
             case reader::dependent_required: return read_dependent_required(rule, v, at);
+            case reader::dependencies: break;  // two payloads: read_dependencies
             case reader::format: return read_format(rule, v, at);
             case reader::contains:
                 return ir::payload(ir::contains_payload{
@@ -315,6 +326,47 @@ public:
             case reader::annotation: return read_annotation(rule, v, at, source);
         }
         return invalid(rule, at);
+    }
+
+    /**
+     The payloads of `dependencies`, whose value `v` is at `at`, in the node of `p`: an array is
+     an entry of `dependentRequired`, read with the validation vocabulary, and any other value a
+     subschema, an entry of `dependentSchemas`, read with the applicator one.
+
+     @return The payloads, neither for an object without a member that is read, or the diagnostic
+     of the refusal.
+    */
+    result<split_dependencies> read_dependencies(const keyword_rule& rule, const pending& p,
+                                                 const boost::json::value& v, ir::pointer_id at,
+                                                 ir::value_id source) {
+        const auto* object = v.if_object();
+        if (object == nullptr) {
+            return invalid(rule, at);
+        }
+        const std::uint16_t vocabularies = resources[current_].entry->vocabularies;
+        const bool arrays = (vocabularies & ir::vocabulary_bit::validation) != 0;
+        const bool schemas = (vocabularies & ir::vocabulary_bit::applicator) != 0;
+        dependencies_.clear();
+        entries_.clear();
+        for (const auto& member : *object) {
+            const bool is_array = member.value().is_array();
+            if (is_array ? !arrays : !schemas) {
+                continue;
+            }
+            const auto r = is_array ? add_dependency(rule, member, at)
+                                    : add_entry(rule, p, member, at, source);
+            if (!r) {
+                return r.error();
+            }
+        }
+        split_dependencies split;
+        if (!dependencies_.empty()) {
+            split.required = ir::dependencies{.entries = doc.add_dependencies(dependencies_)};
+        }
+        if (!entries_.empty()) {
+            split.schemas = ir::named_subschemas{.entries = doc.add_entries(entries_)};
+        }
+        return split;
     }
 
     /**
@@ -440,15 +492,25 @@ private:
         }
         entries_.clear();
         for (const auto& member : *object) {
-            const auto name = intern(rule, member.key(), at);
-            if (!name) {
-                return name.error();
+            if (const auto r = add_entry(rule, p, member, at, source); !r) {
+                return r.error();
             }
-            const ir::node_id schema =
-                child(p, member.value(), member_pointer(at, *name), ir::no_value, source);
-            entries_.push_back({.name = *name, .schema = schema});
         }
         return ir::payload(ir::named_subschemas{.entries = doc.add_entries(entries_)});
+    }
+
+    /** Adds to `entries_` the subschema `member` of the value at `at`, its node queued. */
+    result<void> add_entry(const keyword_rule& rule, const pending& p,
+                           const boost::json::key_value_pair& member, ir::pointer_id at,
+                           ir::value_id source) {
+        const auto name = intern(rule, member.key(), at);
+        if (!name) {
+            return name.error();
+        }
+        const ir::node_id schema =
+            child(p, member.value(), member_pointer(at, *name), ir::no_value, source);
+        entries_.push_back({.name = *name, .schema = schema});
+        return {};
     }
 
     /** The bit of the type `name`, or nothing for a name that is no type. */
@@ -790,16 +852,25 @@ private:
         }
         dependencies_.clear();
         for (const auto& member : *object) {
-            const auto name = intern(rule, member.key(), at);
-            if (!name) {
-                return name.error();
-            }
-            if (const auto r = read_distinct_strings(rule, member.value(), at); !r) {
+            if (const auto r = add_dependency(rule, member, at); !r) {
                 return r.error();
             }
-            dependencies_.push_back({.name = *name, .strings = doc.add_strings(strings_)});
         }
         return ir::payload(ir::dependencies{.entries = doc.add_dependencies(dependencies_)});
+    }
+
+    /** Adds to `dependencies_` the names `member` of the value at `at` requires. */
+    result<void> add_dependency(const keyword_rule& rule, const boost::json::key_value_pair& member,
+                                ir::pointer_id at) {
+        const auto name = intern(rule, member.key(), at);
+        if (!name) {
+            return name.error();
+        }
+        if (const auto r = read_distinct_strings(rule, member.value(), at); !r) {
+            return r.error();
+        }
+        dependencies_.push_back({.name = *name, .strings = doc.add_strings(strings_)});
+        return {};
     }
 
     /**

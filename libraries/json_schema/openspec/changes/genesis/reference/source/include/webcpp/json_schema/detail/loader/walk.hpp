@@ -55,11 +55,9 @@ namespace webcpp::json_schema::detail {
 
 /**
  The name of the first option a load cannot honour yet, or nothing: one that asks for formats,
- content, user vocabularies, or an unknown keyword ignored or refused.
+ content or user vocabularies.
 
- Tip: `compatibility_keywords` off is honoured, as its default is not yet: `definitions` and
- `dependencies` load as unknown keywords. `validate_schema` is a compile's, and
- `regex_step_budget` the compiler's.
+ Tip: `validate_schema` is a compile's, and `regex_step_budget` the compiler's.
 */
 template <class Traits>
 std::optional<std::string_view> unread_option(const basic_compile_options<Traits>& o) noexcept {
@@ -72,13 +70,42 @@ std::optional<std::string_view> unread_option(const basic_compile_options<Traits
     if (o.content_assertion) {
         return "content_assertion";
     }
-    if (o.unknown != unknown_keywords::dialect_default && o.unknown != unknown_keywords::annotate) {
-        return "unknown";
-    }
     if (!o.vocabularies.empty()) {
         return "vocabularies";
     }
     return std::nullopt;
+}
+
+/**
+ The kind a keyword `name` that nothing read in the dialect `d` knows loads as, or nothing when it
+ is refused: `unknown`, which annotates, or `ignored`, which is inert.
+
+ Tip: the kind carries the meaning, so that no reader of the IR asks for the dialect. An `x-` name
+ is an extension, which `reject` leaves as its dialect has it.
+*/
+constexpr std::optional<ir::keyword_kind> kind_of_unknown(unknown_keywords option, dialect d,
+                                                          std::string_view name) noexcept {
+    using kind = std::optional<ir::keyword_kind>;
+    if (option == unknown_keywords::annotate) {
+        return ir::keyword_kind::unknown;
+    }
+    if (option == unknown_keywords::ignore) {
+        return ir::keyword_kind::ignored;
+    }
+    const bool extension = name.starts_with("x-");
+    if (option == unknown_keywords::reject && !extension) {
+        return std::nullopt;
+    }
+    switch (d) {
+        case dialect::draft4:
+        case dialect::draft6:
+        case dialect::draft7: return ir::keyword_kind::ignored;
+        case dialect::draft2019_09:
+        case dialect::draft2020_12: return ir::keyword_kind::unknown;
+        case dialect::openapi3_0:
+            return extension ? kind(ir::keyword_kind::unknown) : kind(std::nullopt);
+    }
+    return ir::keyword_kind::unknown;
 }
 
 /** Whether `name` is an anchor's name in 2020-12: `^[A-Za-z_][-A-Za-z0-9._]*$`. */
@@ -694,13 +721,16 @@ private:
         return {};
     }
 
-    /** The row of `name` in the table of `resource`, or nullptr when no active vocabulary has it.
-     */
+    /**
+     The row of `name` in the table of `resource`, or nullptr when no active vocabulary has it, or
+     when it is an older draft's and the options leave those out.
+    */
     [[nodiscard]] const keyword_rule* rule_of(ir::resource_id resource,
                                               std::string_view name) const noexcept {
         const loading_resource<Traits>& r = build_.resources[resource];
         const keyword_rule* rule = rule_named(r.entry->dialect->keywords, name);
-        if (rule == nullptr || (rule->vocabulary & r.entry->vocabularies) == 0) {
+        if (rule == nullptr || (rule->vocabulary & r.entry->vocabularies) == 0 ||
+            (rule->compatibility && !options_.compatibility_keywords)) {
             return nullptr;
         }
         return rule;
@@ -722,15 +752,15 @@ private:
         const ir::value_id source = build_.view_of_member(view, name_id);
         const keyword_rule* rule = rule_of(p.resource, name);
         if (rule == nullptr) {
-            keywords_.push_back({
-                .kind = ir::keyword_kind::unknown,
-                .name = name_id,
-                .source = source,
-                .data = ir::constant{.value = source},
-            });
-            return {};
+            return read_unknown(p, name_id, source);
         }
         const ir::pointer_id at = build_.member_pointer(p.pointer, name_id);
+        if (rule->read == reader::dependencies) {
+            return read_dependencies(*rule, p, v, at, name_id, source);
+        }
+        if (auto r = refuse_both(*rule, p, at, "$defs"); !r) {
+            return r;
+        }
         auto data = build_.read_payload(*rule, p, v, at, source);
         if (!data) {
             return data.error();
@@ -744,13 +774,84 @@ private:
                 .keyword = keywords_.size(),
             });
         }
-        keywords_.push_back({
-            .kind = rule->kind,
-            .name = name_id,
-            .source = source,
-            .data = *std::move(data),
-        });
+        add_keyword(rule->kind, name_id, source, *data);
         return {};
+    }
+
+    /**
+     Reads a keyword nothing read knows, named `name`, as the options say, its value data: the
+     keyword, or the refusal of one the options or its dialect reject (`errc::unknown_keyword`).
+    */
+    result<void> read_unknown(const pending& p, ir::string_id name, ir::value_id source) {
+        const std::string_view text = build_.doc.string(name);
+        const dialect d = build_.resources[p.resource].entry->dialect->id;
+        const auto kind = kind_of_unknown(options_.unknown, d, text);
+        if (!kind) {
+            return build_.refusal_at_member(errc::unknown_keyword, p.pointer, text, text);
+        }
+        add_keyword(*kind, name, source, ir::constant{.value = source});
+        return {};
+    }
+
+    /**
+     Reads `dependencies`, at `at` in the node of `p`, into a `dependent_required` and a
+     `dependent_schemas`, each when it has a member of its form, and both of its name.
+
+     Tip: an empty one is `ignored`: it says nothing, and stays in the document. One that holds
+     only what a vocabulary left out would read is unknown, as its keyword would be.
+    */
+    result<void> read_dependencies(const keyword_rule& rule, const pending& p,
+                                   const boost::json::value& v, ir::pointer_id at,
+                                   ir::string_id name, ir::value_id source) {
+        const auto split = build_.read_dependencies(rule, p, v, at, source);
+        if (!split) {
+            return split.error();
+        }
+        if (!split->required && !split->schemas) {
+            if (!v.get_object().empty()) {
+                return read_unknown(p, name, source);
+            }
+            add_keyword(ir::keyword_kind::ignored, name, source, ir::constant{.value = source});
+            return {};
+        }
+        if (split->required) {
+            if (auto r = refuse_both(rule, p, at, "dependentRequired"); !r) {
+                return r;
+            }
+            add_keyword(ir::keyword_kind::dependent_required, name, source, *split->required);
+        }
+        if (split->schemas) {
+            if (auto r = refuse_both(rule, p, at, "dependentSchemas"); !r) {
+                return r;
+            }
+            add_keyword(ir::keyword_kind::dependent_schemas, name, source, *split->schemas);
+        }
+        return {};
+    }
+
+    /** Adds a keyword to those of the node being read. */
+    void add_keyword(ir::keyword_kind kind, ir::string_id name, ir::value_id source,
+                     const ir::payload& data) {
+        keywords_.push_back({.kind = kind, .name = name, .source = source, .data = data});
+    }
+
+    /**
+     Refuses the keyword of `rule`, at `at` in the schema of `p`, when it is an older draft's and
+     the schema has `newer` too, the same keyword (`errc::duplicate_keyword`, its `what` naming
+     both).
+
+     Tip: a node holds one keyword of a kind (invariant 4), and neither name may be dropped: each
+     has schemas a reference may reach, or names an instance must have.
+    */
+    result<void> refuse_both(const keyword_rule& rule, const pending& p, ir::pointer_id at,
+                             std::string_view newer) {
+        if (!rule.compatibility || !p.value->get_object().contains(newer)) {
+            return {};
+        }
+        boost::static_strings::static_string<64> both(rule.name);
+        both += " and ";
+        both += newer;
+        return build_.refusal(errc::duplicate_keyword, at, both);
     }
 
     dialect_finder<Traits>& dialects_;

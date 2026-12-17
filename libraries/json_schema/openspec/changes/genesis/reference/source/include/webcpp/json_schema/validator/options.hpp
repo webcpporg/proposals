@@ -80,7 +80,10 @@ enum class unknown_keywords : std::uint8_t {
     /** Inert, in every dialect: it neither asserts nor annotates. */
     ignore,
 
-    /** `errc::unknown_keyword`, naming the keyword, in every dialect. */
+    /**
+     `errc::unknown_keyword`, naming the keyword, in every dialect, but for a name that starts with
+     `x-`, an extension, which is as its dialect says.
+    */
     reject,
 };
 
@@ -170,6 +173,9 @@ struct basic_compile_options {
     /**
      Whether 2019-09 and 2020-12 read `definitions` and `dependencies` as drafts 4 to 7 do, as
      `$defs` and as `dependentRequired` and `dependentSchemas`; else they are unknown keywords.
+
+     Both names of one keyword in one schema are `errc::duplicate_keyword`: `definitions` beside
+     `$defs`, or `dependencies` beside the one its members are entries of.
     */
     bool compatibility_keywords = true;
 

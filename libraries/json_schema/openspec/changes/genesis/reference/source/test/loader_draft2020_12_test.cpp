@@ -96,7 +96,7 @@ void sources_are_views_of_the_document() {
 
 void anchors_and_unknown_keywords() {
     const auto d = load(R"({"$anchor": "a", "$dynamicAnchor": "d", "x-note": {"$id": "urn:no"},
-                            "$comment": "c", "definitions": {}})");
+                            "$comment": "c"})");
     if (!BOOST_TEST(d.has_value())) {
         return;
     }
@@ -268,7 +268,7 @@ void every_keyword_of_the_table() {
         BOOST_TEST((resource.vocabularies & bit) != 0);
     }
     BOOST_TEST((resource.vocabularies & v::format_assertion) == 0);
-    BOOST_TEST_EQ(table.size(), 52U);
+    BOOST_TEST_EQ(table.size(), 54U);
 }
 
 // Each reader refuses a value of the wrong shape, at the keyword's pointer, naming it.
@@ -515,12 +515,10 @@ struct option_case {
 void options() {
     const auto always = [](std::string_view) noexcept { return true; };
     const std::array<js::format_entry, 1> formats{js::format_entry{.name = "x", .check = always}};
-    const std::array<option_case, 5> unread{
+    const std::array<option_case, 3> unread{
         option_case{.options = {.format_assertion = true}, .name = "format_assertion"},
         option_case{.options = {.formats = formats}, .name = "formats"},
         option_case{.options = {.content_assertion = true}, .name = "content_assertion"},
-        option_case{.options = {.unknown = js::unknown_keywords::reject}, .name = "unknown"},
-        option_case{.options = {.unknown = js::unknown_keywords::ignore}, .name = "unknown"},
     };
     for (const option_case& c : unread) {
         refused("{}", js::errc::invalid_keyword_value, "options", c.name, c.options);
@@ -535,6 +533,8 @@ void options() {
              js::compile_options{.default_dialect = js::dialect::draft2020_12},
              js::compile_options{.regex_step_budget = 10},
              js::compile_options{.unknown = js::unknown_keywords::annotate},
+             js::compile_options{.unknown = js::unknown_keywords::ignore},
+             js::compile_options{.unknown = js::unknown_keywords::reject},
              js::compile_options{.compatibility_keywords = false},
              js::compile_options{.validate_schema = false},
              js::compile_options{.max_schema_depth = 0},
@@ -575,8 +575,8 @@ void refusals_come_in_document_order() {
 
 // A subschema of an unknown keyword, enum or const is not walked: no refusal, no node.
 void unknown_keywords_hold_data() {
-    const auto d = load(R"({"x": {"type": 1, "$id": "rel"}, "definitions": {"a": {"minLength": -1}},
-                            "dependencies": {"a": 1}})");
+    const auto d = load(R"({"x": {"type": 1, "$id": "rel"}, "definition": {"a": {"minLength": -1}},
+                            "dependency": {"a": 1}})");
     if (!BOOST_TEST(d.has_value())) {
         return;
     }

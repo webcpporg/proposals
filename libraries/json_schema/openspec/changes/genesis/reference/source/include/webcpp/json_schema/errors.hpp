@@ -119,6 +119,13 @@ enum class errc : int {
      do not accept: unverified, unbounded or unsynchronised, as `what` says after the pattern.
     */
     dangerous_regex = 22,
+
+    /**
+     A schema has a keyword under its name in an older draft and under its new one, `definitions`
+     and `$defs`, or `dependencies` and the `dependentRequired` or `dependentSchemas` its members
+     are; `what` names both.
+    */
+    duplicate_keyword = 23,
 };
 
 namespace detail {
@@ -150,6 +157,7 @@ inline const char* message_of(int value) noexcept {
         case errc::unrepresentable: return "the target dialect cannot express the schema";
         case errc::output_not_collected: return "the output format needs more than was collected";
         case errc::vocabulary_conflict: return "a user keyword's name is taken";
+        case errc::duplicate_keyword: return "a keyword is under its old name and its new one";
     }
     return "unknown webcpp.json_schema error";
 }
