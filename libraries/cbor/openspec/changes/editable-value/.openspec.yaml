@@ -5,7 +5,7 @@ webcpp:
   title: "cbor: editable CBOR documents and cross-platform measurement"
   kind: own
   port_of: null
-  status: proposed
+  status: accepted
   release: null
   implementation: https://github.com/webcpporg/cbor
-  decided: null
+  decided: 2026-12-17

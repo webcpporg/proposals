@@ -18,6 +18,6 @@ Add an optional allocator-aware document tree and binary input and output over t
 
 - **Kind:** own
 - **Implementation:** https://github.com/webcpporg/cbor
-- **Status:** proposed
+- **Status:** accepted by the owner on 2026-12-17 after review of the interface and reference implementation. See [pull request #53](https://github.com/webcpporg/proposals/pull/53).
 
 Existing event and view clients that use the encoded item discriminator must rename `kind` to `wire_kind`. The editable interface expands the scope of the original design. Native DOM users opt into Boost.Variant2 and Boost.Container headers. The event core needs no DOM dependency. The CBOR reader and encoder remain WebCPP implementations.

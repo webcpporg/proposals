@@ -1,6 +1,6 @@
 # Editable CBOR reference
 
-Prepared 2026-12-17. This change is proposed for review. All results below are local. No remote merge, published documentation or hosted CI result is implied.
+The owner accepted the design and reference on 2026-12-17. The local results below describe the submitted snapshot. The library and superproject track the integration separately.
 
 ## Reconstruct the change
 
