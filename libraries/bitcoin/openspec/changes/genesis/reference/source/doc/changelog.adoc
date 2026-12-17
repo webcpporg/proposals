@@ -1,0 +1,6 @@
+[appendix]
+== Changelog
+
+=== Unreleased
+
+* Initial reference for native Linux validation and typed Bitcoin values.

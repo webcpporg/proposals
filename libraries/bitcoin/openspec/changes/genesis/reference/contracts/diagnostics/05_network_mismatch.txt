@@ -1,0 +1,23 @@
+./negative/05_network_mismatch.cpp: In function 'void rejected(const webcpp::bitcoin::reference::chainstate<webcpp::bitcoin::reference::backends::decoder, webcpp::bitcoin::reference::networks::mainnet>&, const webcpp::bitcoin::reference::chain_parameters<webcpp::bitcoin::reference::backends::decoder, webcpp::bitcoin::reference::networks::regtest>&)':
+./negative/05_network_mismatch.cpp:11:49: error: no matching function for call to 'accept_chain_configuration_contract(const webcpp::bitcoin::reference::chainstate<webcpp::bitcoin::reference::backends::decoder, webcpp::bitcoin::reference::networks::mainnet>&, const webcpp::bitcoin::reference::chain_parameters<webcpp::bitcoin::reference::backends::decoder, webcpp::bitcoin::reference::networks::regtest>&)'
+   11 |     bitcoin::accept_chain_configuration_contract(chain, parameters);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+In file included from ./negative/05_network_mismatch.cpp:2:
+./type_contracts.hpp:309:6: note: candidate: 'template<class chain, class parameters>  requires (chainstate_type<chain>) && (chain_parameters_type<parameters>) && ((same_backend_family<chain, parameters>) && (same_network<chain, parameters>)) void webcpp::bitcoin::reference::accept_chain_configuration_contract(const chain&, const parameters&)'
+  309 | void accept_chain_configuration_contract(const chain&, const parameters&);
+      |      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+./type_contracts.hpp:309:6: note:   template argument deduction/substitution failed:
+./type_contracts.hpp:309:6: note: constraints not satisfied
+In file included from /usr/include/c++/14/compare:40,
+                 from /usr/include/c++/14/array:38,
+                 from ./type_contracts.hpp:8:
+/usr/include/c++/14/concepts: In substitution of 'template<class chain, class parameters>  requires (chainstate_type<chain>) && (chain_parameters_type<parameters>) && ((same_backend_family<chain, parameters>) && (same_network<chain, parameters>)) void webcpp::bitcoin::reference::accept_chain_configuration_contract(const chain&, const parameters&) [with chain = webcpp::bitcoin::reference::chainstate<webcpp::bitcoin::reference::backends::decoder, webcpp::bitcoin::reference::networks::mainnet>; parameters = webcpp::bitcoin::reference::chain_parameters<webcpp::bitcoin::reference::backends::decoder, webcpp::bitcoin::reference::networks::regtest>]':
+./negative/05_network_mismatch.cpp:11:49:   required from here
+   11 |     bitcoin::accept_chain_configuration_contract(chain, parameters);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/concepts:57:15:   required for the satisfaction of '__same_as<_Tp, _Up>' [with _Tp = webcpp::bitcoin::reference::networks::mainnet; _Up = webcpp::bitcoin::reference::networks::regtest]
+/usr/include/c++/14/concepts:62:13:   required for the satisfaction of 'same_as<typename std::remove_cvref<_Tp>::type::network_type, typename std::remove_cvref<_Tp2>::type::network_type>' [with left = webcpp::bitcoin::reference::chainstate<webcpp::bitcoin::reference::backends::decoder, webcpp::bitcoin::reference::networks::mainnet>; right = webcpp::bitcoin::reference::chain_parameters<webcpp::bitcoin::reference::backends::decoder, webcpp::bitcoin::reference::networks::regtest>]
+./type_contracts.hpp:278:9:   required for the satisfaction of 'same_network<chain, parameters>' [with chain = webcpp::bitcoin::reference::chainstate<webcpp::bitcoin::reference::backends::decoder, webcpp::bitcoin::reference::networks::mainnet>; parameters = webcpp::bitcoin::reference::chain_parameters<webcpp::bitcoin::reference::backends::decoder, webcpp::bitcoin::reference::networks::regtest>]
+/usr/include/c++/14/concepts:57:32: note: the expression 'is_same_v<_Tp, _Up> [with _Tp = webcpp::bitcoin::reference::networks::mainnet; _Up = webcpp::bitcoin::reference::networks::regtest]' evaluated to 'false'
+   57 |       concept __same_as = std::is_same_v<_Tp, _Up>;
+      |                           ~~~~~^~~~~~~~~~~~~~~~~~~

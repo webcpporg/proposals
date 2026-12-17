@@ -1,0 +1,23 @@
+./negative/01_txid_as_block_hash.cpp: In function 'void rejected(const webcpp::bitcoin::reference::txid&)':
+./negative/01_txid_as_block_hash.cpp:7:40: error: no matching function for call to 'accept_block_hash_contract(const webcpp::bitcoin::reference::txid&)'
+    7 |     bitcoin::accept_block_hash_contract(input);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~
+In file included from ./negative/01_txid_as_block_hash.cpp:2:
+./type_contracts.hpp:294:6: note: candidate: 'template<class value>  requires  block_hash_type<value> void webcpp::bitcoin::reference::accept_block_hash_contract(const value&)'
+  294 | void accept_block_hash_contract(const value&);
+      |      ^~~~~~~~~~~~~~~~~~~~~~~~~~
+./type_contracts.hpp:294:6: note:   template argument deduction/substitution failed:
+./type_contracts.hpp:294:6: note: constraints not satisfied
+In file included from /usr/include/c++/14/compare:40,
+                 from /usr/include/c++/14/array:38,
+                 from ./type_contracts.hpp:8:
+/usr/include/c++/14/concepts: In substitution of 'template<class value>  requires  block_hash_type<value> void webcpp::bitcoin::reference::accept_block_hash_contract(const value&) [with value = webcpp::bitcoin::reference::digest<webcpp::bitcoin::reference::detail::txid_tag>]':
+./negative/01_txid_as_block_hash.cpp:7:40:   required from here
+    7 |     bitcoin::accept_block_hash_contract(input);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~
+/usr/include/c++/14/concepts:57:15:   required for the satisfaction of '__same_as<_Tp, _Up>' [with _Tp = webcpp::bitcoin::reference::digest<webcpp::bitcoin::reference::detail::txid_tag>; _Up = webcpp::bitcoin::reference::digest<webcpp::bitcoin::reference::detail::block_hash_tag>]
+/usr/include/c++/14/concepts:62:13:   required for the satisfaction of 'same_as<typename std::remove_cvref<_Tp>::type, webcpp::bitcoin::reference::digest<webcpp::bitcoin::reference::detail::block_hash_tag> >' [with value = webcpp::bitcoin::reference::digest<webcpp::bitcoin::reference::detail::txid_tag>]
+./type_contracts.hpp:58:9:   required for the satisfaction of 'block_hash_type<value>' [with value = webcpp::bitcoin::reference::digest<webcpp::bitcoin::reference::detail::txid_tag>]
+/usr/include/c++/14/concepts:57:32: note: the expression 'is_same_v<_Tp, _Up> [with _Tp = webcpp::bitcoin::reference::digest<webcpp::bitcoin::reference::detail::txid_tag>; _Up = webcpp::bitcoin::reference::digest<webcpp::bitcoin::reference::detail::block_hash_tag>]' evaluated to 'false'
+   57 |       concept __same_as = std::is_same_v<_Tp, _Up>;
+      |                           ~~~~~^~~~~~~~~~~~~~~~~~~

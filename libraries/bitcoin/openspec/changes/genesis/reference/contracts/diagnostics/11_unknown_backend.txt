@@ -1,0 +1,56 @@
+In file included from ./negative/11_unknown_backend.cpp:2:
+./type_contracts.hpp: In instantiation of 'consteval void webcpp::bitcoin::reference::diagnose_backend() [with backend = unknown_backend]':
+./negative/11_unknown_backend.cpp:9:47:   required from here
+    9 |     bitcoin::diagnose_backend<unknown_backend>();
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~
+./type_contracts.hpp:127:19: error: static assertion failed: [bitcoin.backend.recognized] the reference backend tag is not recognized
+  127 |     static_assert(recognized_backend<backend>,
+      |                   ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+./type_contracts.hpp:127:19: note: constraints not satisfied
+./type_contracts.hpp:109:9:   required by the constraints of 'template<class backend> concept webcpp::bitcoin::reference::recognized_backend'
+./type_contracts.hpp:111:56: note: no operand of the disjunction is satisfied
+  110 |     std::same_as<backend, backends::decoder> ||
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  111 |     std::same_as<backend, backends::alternate_decoder> ||
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~
+  112 |     std::same_as<backend, backends::verifier>;
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+./type_contracts.hpp:110:10: note: the operand 'same_as<backend, webcpp::bitcoin::reference::backends::decoder>' is unsatisfied because
+  110 |     std::same_as<backend, backends::decoder> ||
+      |     ~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  111 |     std::same_as<backend, backends::alternate_decoder> ||
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  112 |     std::same_as<backend, backends::verifier>;
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+In file included from /usr/include/c++/14/compare:40,
+                 from /usr/include/c++/14/array:38,
+                 from ./type_contracts.hpp:8:
+/usr/include/c++/14/concepts:57:15:   required for the satisfaction of '__same_as<_Tp, _Up>' [with _Tp = unknown_backend; _Up = webcpp::bitcoin::reference::backends::decoder]
+/usr/include/c++/14/concepts:62:13:   required for the satisfaction of 'same_as<backend, webcpp::bitcoin::reference::backends::decoder>' [with backend = unknown_backend]
+/usr/include/c++/14/concepts:57:32: note: the expression 'is_same_v<_Tp, _Up> [with _Tp = unknown_backend; _Up = webcpp::bitcoin::reference::backends::decoder]' evaluated to 'false'
+   57 |       concept __same_as = std::is_same_v<_Tp, _Up>;
+      |                           ~~~~~^~~~~~~~~~~~~~~~~~~
+./type_contracts.hpp:111:10: note: the operand 'same_as<backend, webcpp::bitcoin::reference::backends::alternate_decoder>' is unsatisfied because
+  110 |     std::same_as<backend, backends::decoder> ||
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  111 |     std::same_as<backend, backends::alternate_decoder> ||
+      |     ~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  112 |     std::same_as<backend, backends::verifier>;
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/concepts:57:15:   required for the satisfaction of '__same_as<_Tp, _Up>' [with _Tp = unknown_backend; _Up = webcpp::bitcoin::reference::backends::alternate_decoder]
+/usr/include/c++/14/concepts:62:13:   required for the satisfaction of 'same_as<backend, webcpp::bitcoin::reference::backends::alternate_decoder>' [with backend = unknown_backend]
+/usr/include/c++/14/concepts:57:32: note: the expression 'is_same_v<_Tp, _Up> [with _Tp = unknown_backend; _Up = webcpp::bitcoin::reference::backends::alternate_decoder]' evaluated to 'false'
+   57 |       concept __same_as = std::is_same_v<_Tp, _Up>;
+      |                           ~~~~~^~~~~~~~~~~~~~~~~~~
+./type_contracts.hpp:112:10: note: the operand 'same_as<backend, webcpp::bitcoin::reference::backends::verifier>' is unsatisfied because
+  110 |     std::same_as<backend, backends::decoder> ||
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  111 |     std::same_as<backend, backends::alternate_decoder> ||
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+  112 |     std::same_as<backend, backends::verifier>;
+      |     ~~~~~^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/concepts:57:15:   required for the satisfaction of '__same_as<_Tp, _Up>' [with _Tp = unknown_backend; _Up = webcpp::bitcoin::reference::backends::verifier]
+/usr/include/c++/14/concepts:62:13:   required for the satisfaction of 'same_as<backend, webcpp::bitcoin::reference::backends::verifier>' [with backend = unknown_backend]
+/usr/include/c++/14/concepts:57:32: note: the expression 'is_same_v<_Tp, _Up> [with _Tp = unknown_backend; _Up = webcpp::bitcoin::reference::backends::verifier]' evaluated to 'false'
+   57 |       concept __same_as = std::is_same_v<_Tp, _Up>;
+      |                           ~~~~~^~~~~~~~~~~~~~~~~~~

@@ -1,0 +1,15 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+project : requirements <library>/webcpp/bitcoin//bitcoin ;
+
+import webcpp ;
+
+webcpp.targets native ;
+webcpp.run unit : unit.cpp ;
+# Supplied by the consuming superproject after its explicit dependency migration.
+webcpp.run contracts : contracts.cpp : <library>/webcpp/third_party//bitcoinkernel : native ;
+webcpp.run acceptance : acceptance.cpp : <library>/webcpp/third_party//bitcoinkernel : native ;

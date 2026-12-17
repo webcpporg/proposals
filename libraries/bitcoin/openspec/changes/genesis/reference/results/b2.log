@@ -1,0 +1,17 @@
+PASS verify 136 exports, header and binary manifest
+...patience...
+...found 547 targets...
+...updating 34 targets...
+gcc.compile.c++ bin/unit.test/gcc-14/debug/cxxstd-20-iso/threading-multi/bitcoin/test/unit.o
+gcc.link bin/unit.test/gcc-14/debug/cxxstd-20-iso/threading-multi/unit
+testing.capture-output bin/unit.test/gcc-14/debug/cxxstd-20-iso/threading-multi/unit.run
+**passed** bin/unit.test/gcc-14/debug/cxxstd-20-iso/threading-multi/unit.test
+gcc.compile.c++ bin/contracts.test/gcc-14/debug/cxxstd-20-iso/threading-multi/bitcoin/test/contracts.o
+gcc.link bin/contracts.test/gcc-14/debug/cxxstd-20-iso/threading-multi/contracts
+testing.capture-output bin/contracts.test/gcc-14/debug/cxxstd-20-iso/threading-multi/contracts.run
+**passed** bin/contracts.test/gcc-14/debug/cxxstd-20-iso/threading-multi/contracts.test
+gcc.compile.c++ bin/acceptance.test/gcc-14/debug/cxxstd-20-iso/threading-multi/bitcoin/test/acceptance.o
+gcc.link bin/acceptance.test/gcc-14/debug/cxxstd-20-iso/threading-multi/acceptance
+testing.capture-output bin/acceptance.test/gcc-14/debug/cxxstd-20-iso/threading-multi/acceptance.run
+**passed** bin/acceptance.test/gcc-14/debug/cxxstd-20-iso/threading-multi/acceptance.test
+...updated 34 targets...

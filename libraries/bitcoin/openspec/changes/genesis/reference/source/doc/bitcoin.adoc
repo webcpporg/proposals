@@ -1,0 +1,36 @@
+= bitcoin: typed values and kernel validation
+:toc: left
+:idprefix:
+
+== Dependencies
+
+[source,jam]
+----
+include::{library-root}/build.jam[tag=dependencies]
+----
+
+== Values
+
+[source,cpp]
+----
+include::../example/inspect.cpp[]
+----
+
+== Native operations
+
+Include webcpp/bitcoin/kernel.hpp and link the matched Bitcoin Core v32.1 library.
+Parsing exact bytes checks round-trip encoding. Check the outer result before checking
+the optional evidence. A transaction check is structural. A block check runs all
+stateless flags for its parameter domain. Neither proves active-chain membership.
+Call prepare with one ordered previous output per input. Each script verification
+reports a verdict separately from its status. The caller supplies the prevouts.
+
+== Lifetime and concurrency
+
+The memory resource must be non-null and outlive all handles, child values, buffers,
+receipts, queues and copies using it. Use a synchronized resource across threads.
+Pass a live owner when using a borrowed reference. Process-wide logging and mock time
+need external coordination. Each chainstate serializes reads and changes. Its event
+queue holds 64 copied records and counts dropped arrivals. Poll outside callbacks.
+
+include::changelog.adoc[]
