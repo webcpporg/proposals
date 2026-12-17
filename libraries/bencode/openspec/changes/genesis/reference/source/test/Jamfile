@@ -36,7 +36,7 @@ webcpp.run unit_dom_allocator : unit/dom_allocator.cpp ;
 webcpp.run unit_events : unit/events.cpp ;
 webcpp.run unit_foundation : unit/foundation.cpp ;
 webcpp.run unit_parse : unit/parse.cpp ;
-webcpp.run unit_views : unit/views.cpp ;
+webcpp.run unit_views : unit/views.cpp : <toolset>emscripten:<linkflags>-sALLOW_MEMORY_GROWTH=1 ;
 webcpp.run unit_write : unit/write.cpp ;
 webcpp.run unit_write_events : unit/write_events.cpp ;
 webcpp.run unit_write_views : unit/write_views.cpp ;

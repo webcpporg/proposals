@@ -329,7 +329,6 @@ void count_boundary() {
     }
 }
 
-#ifndef WEBCPP_TARGET_EMSCRIPTEN
 // Reuse one 64 MiB allocation. The last item's 26-bit start approaches
 // the upper bound. The root's exclusive end needs its 27th bit exactly
 // at the boundary. Raising the document limit permits the wider case.
@@ -356,7 +355,6 @@ void offset_boundary() {
                    bc::as_text(last->encoded_bytes()) == "0:");
     }
 }
-#endif
 
 void index_storage_parity() {
     // Compare caller slots and a growable table through their public handles.
@@ -413,8 +411,6 @@ int main() {
     index_storage_parity();
     strict_storage_parity();
     count_boundary();
-#ifndef WEBCPP_TARGET_EMSCRIPTEN
     offset_boundary();
-#endif
     return boost::report_errors();
 }
