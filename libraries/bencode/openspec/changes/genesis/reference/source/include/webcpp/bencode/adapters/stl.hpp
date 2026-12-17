@@ -82,6 +82,9 @@ template <class A>
 struct value_traits<basic_value<A>> {
     /** Preserve the complete tree when copying between resources of the same type.
      @tparam C Conversion policy shared with nested adaptations.
+     @param v Source tree to copy.
+     @param c Context selecting the allocator for the copy.
+     @return A tree owned by the selected resource.
     */
     template <class C>
         requires std::same_as<detail::context_allocator<C>, A>
@@ -91,6 +94,9 @@ struct value_traits<basic_value<A>> {
 
     /** Return an independent value.
      @tparam C Conversion policy shared with nested adaptations.
+     @param v Source tree to copy.
+     @param c Context supplying a compatible allocator when available.
+     @return An owning copy independent of the source tree.
     */
     template <class C>
     static result<basic_value<A>> read(basic_value<A> const& v, C const& c) {
@@ -109,6 +115,9 @@ template <detail::dom_integer_type T>
 struct value_traits<T> {
     /** Format a decimal without passing through floating point.
      @tparam C Conversion policy shared with nested adaptations.
+     @param n Signed or unsigned value to represent.
+     @param c Context selecting storage for the decimal.
+     @return An owning integer with the exact value of n.
     */
     template <class C>
     static result<detail::context_value<C>> from(T n, C const& c) {
@@ -118,6 +127,8 @@ struct value_traits<T> {
     /** Check the destination range before conversion.
      @tparam A Byte allocator of the owning tree.
      @tparam C Conversion policy shared with nested adaptations.
+     @param v Tree to read as an integer.
+     @return The exact integer or a type or range error.
     */
     template <class A, class C>
     static result<T> read(basic_value<A> const& v, C const&) {
@@ -130,6 +141,9 @@ struct value_traits<T> {
     /** Emit an integer directly through the checked encoder.
      @tparam Encoder Destination accepting the integral value.
      @tparam C Conversion policy shared with nested adaptations.
+     @param out Encoder receiving the integer.
+     @param n Value to emit.
+     @return The result of writing the integer to the encoder.
     */
     template <class Encoder, class C>
         requires requires(Encoder& out, T n) {
@@ -240,6 +254,9 @@ template <std::size_t N>
 struct value_traits<char[N]> {
     /** Copy a counted character array, including interior zero bytes.
      @tparam C Conversion policy shared with nested adaptations.
+     @param s Array whose last byte is omitted only if it is zero.
+     @param c Context selecting storage for the copy.
+     @return An owned byte string or a conversion diagnostic.
     */
     template <class C>
     static result<detail::context_value<C>> from(char const (&s)[N], C const& c) {

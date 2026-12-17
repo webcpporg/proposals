@@ -71,6 +71,8 @@ template <std::size_t Capacity = 64, class Value, byte_sink_for Sink>
 /** Measures a canonical encoding without copying or scanning string payloads.
  @tparam Capacity Maximum number of simultaneous container frames.
  @tparam Value Owning DOM value or indexed value view.
+ @param source Complete value to measure.
+ @param options Logical budgets checked during traversal.
  @return Canonical byte count, which may differ from a view's encoded_size().
 */
 template <std::size_t Capacity = 64, class Value>
@@ -84,6 +86,9 @@ template <std::size_t Capacity = 64, class Value>
 /** Measures and encodes one root into fixed storage without allocating.
  @tparam Capacity Maximum number of simultaneous container frames.
  @tparam Value Owning DOM value or indexed value view.
+ @param source Complete value kept stable during measurement and emission.
+ @param output Destination for the canonical bytes.
+ @param options Logical budgets for both passes.
  @pre Output and immutable input do not overlap.
  @return Bytes written. An insufficient buffer remains untouched.
 */
@@ -144,6 +149,9 @@ template <std::size_t Capacity = 64, class Value, class Allocator>
 /** Produces canonical bytes without modifying the original data.
  @tparam Capacity Maximum number of simultaneous container frames.
  @tparam Value Owning DOM value or indexed value view.
+ @param source Complete value kept stable during measurement and emission.
+ @param options Logical budgets for both passes.
+ @return The owned encoding or a diagnostic.
 */
 template <std::size_t Capacity = 64, class Value>
     requires detail::write_source<Value>
@@ -155,6 +163,9 @@ template <std::size_t Capacity = 64, class Value>
  @tparam Capacity Maximum number of simultaneous container frames.
  @tparam Value Owning DOM value or indexed value view.
  @tparam Out Iterator accepting individual octets.
+ @param source Complete value to encode.
+ @param output Iterator pointing to the first destination position.
+ @param options Logical budgets checked during traversal.
  @pre The destination has space for the entire output and never invalidates
    the source. The iterator must signal exceptions itself. Use serialize_to
    with a fallible sink when partial external effects must be counted.

@@ -51,7 +51,8 @@ void nested_source() {
     BOOST_TEST(!info->at("missing"));
     auto held = name->payload_bytes();
     auto moved = std::move(*doc);
-    BOOST_TEST(moved.root().at("info").has_value());
+    auto moved_root = moved.root();
+    BOOST_TEST(moved_root.at("info").has_value());
     BOOST_TEST(bc::as_text(held) == "x");
 }
 
@@ -245,7 +246,10 @@ void allocation_lifetime() {
 
 void binary_keys() {
     using namespace std::literals;
-    auto input = bc::as_bytes("d1:\0000:1:\3771:\000e"sv);
+    auto input = bc::as_bytes(
+        "d1:\000"
+        "0:1:\377"
+        "1:\000e"sv);
     auto doc = bv::parse_view(input);
     if (!BOOST_TEST(doc.has_value()))
         return;

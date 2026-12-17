@@ -11,7 +11,7 @@
 
 #include <webcpp/bencode/diagnostic.hpp>
 
-#include <boost/interprocess/exceptions.hpp>
+#include <boost/interprocess/exceptions.hpp>  // lint-world: catches allocation errors only.
 
 #include <new>
 #include <stdexcept>

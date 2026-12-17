@@ -34,13 +34,15 @@ def main():
     with (args.destination / "versions.txt").open("w") as f:
         for label, program in zip(("before", "after"), programs):
             for binary in (program, program.with_name("webcpp-heap")):
-                print(label, binary.name, "SHA256", hashlib.sha256(binary.read_bytes()).hexdigest(), file=f)
+                print(label, binary.name, "SHA256", hashlib.sha256(binary.read_bytes()).hexdigest(),
+                      file=f)
     for i in range(runs):
         seen = []
         for version in (i % 2, 1 - i % 2):
             program = programs[version]
             keys = set()
-            for row, heap in zip(output(program), output(program.with_name("webcpp-heap")), strict=True):
+            for row, heap in zip(
+                    output(program), output(program.with_name("webcpp-heap")), strict=True):
                 key = tuple(row[:4])
                 if len(row) != 8 or len(heap) != 4 or row[:2] != heap[:2] or key in keys:
                     raise ValueError("Unexpected benchmark data")

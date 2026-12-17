@@ -12,7 +12,7 @@
 #include <webcpp/bencode/value.hpp>
 #include <webcpp/bencode/value_traits.hpp>
 
-#include <boost/interprocess/exceptions.hpp>
+#include <boost/interprocess/exceptions.hpp>  // lint-world: catches allocation errors only.
 
 #include <new>
 #include <stdexcept>

@@ -10,11 +10,12 @@
 #include "cases.hpp"
 
 namespace bc = webcpp::bencode;
-using sample::require;
 using sample::observe;
+using sample::require;
 
 struct counter {
     std::size_t events{};
+
     bc::result<bc::flow> operator()(bc::event const&) {
         ++events;
         return bc::flow::next;
@@ -25,17 +26,19 @@ int main(int argc, char** argv) {
     if (argc == 2) {
         std::string_view arg(argv[1]);
         if (arg == "--sizes") {
-            std::cout << "type,bytes\nvalue," << sizeof(bc::value)
-                      << "\nindex_record," << sizeof(bc::views::index_record)
-                      << "\nvalue_view," << sizeof(bc::views::value_view)
-                      << "\nparser_frame," << sizeof(bc::parser_frame)
-                      << "\nbasic_parser_counter," << sizeof(bc::basic_parser<counter>)
-                      << "\nstream_parser," << sizeof(bc::stream_parser)
-                      << "\nserializer," << sizeof(bc::serializer) << '\n';
+            std::cout << "type,bytes\nvalue," << sizeof(bc::value) << "\nindex_record,"
+                      << sizeof(bc::views::index_record) << "\nvalue_view,"
+                      << sizeof(bc::views::value_view) << "\nparser_frame,"
+                      << sizeof(bc::parser_frame) << "\nbasic_parser_counter,"
+                      << sizeof(bc::basic_parser<counter>) << "\nstream_parser,"
+                      << sizeof(bc::stream_parser) << "\nserializer," << sizeof(bc::serializer)
+                      << '\n';
             return 0;
         }
-        if (arg != "--cold") return 2;
-        auto first = bc::parse(bc::as_bytes("d1:ad2:id20:abcdefghij0123456789e1:q4:ping1:t2:aa1:y1:qe"));
+        if (arg != "--cold")
+            return 2;
+        auto first =
+            bc::parse(bc::as_bytes("d1:ad2:id20:abcdefghij0123456789e1:q4:ping1:t2:aa1:y1:qe"));
         observe(first);
         return first ? 0 : 1;
     }

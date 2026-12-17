@@ -23,7 +23,8 @@ def output(*args):
 
 def sample(programs, rounds, dest):
     """Rotate the first executable. Keep every run and check allocation repeatability."""
-    fields = 'case operation bytes batch median_ns p95_ns ops_s bytes_s new_calls peak_requested_bytes'.split()
+    fields = ('case operation bytes batch median_ns p95_ns ops_s bytes_s '
+              'new_calls peak_requested_bytes').split()
     samples = {}
     with (dest / 'rounds.csv').open('w', newline='') as f:
         writer = csv.writer(f, lineterminator='\n')
@@ -42,7 +43,8 @@ def sample(programs, rounds, dest):
                     entry = row + memory[2:]
                     writer.writerow([i + 1, order, *entry])
                     previous = samples.setdefault(key, [])
-                    if previous and (entry[2:4] != previous[0][2:4] or entry[8:] != previous[0][8:]):
+                    if previous and (entry[2:4] != previous[0][2:4] or
+                                     entry[8:] != previous[0][8:]):
                         raise ValueError(f'input, batch or heap measurements changed for {key}')
                     previous.append(entry)
     with (dest / 'native.csv').open('w', newline='') as f:
@@ -60,8 +62,10 @@ def main():
     ap.add_argument("bin", type=Path)
     ap.add_argument("dest", type=Path)
     ap.add_argument("--peers", action="store_true")
-    ap.add_argument("--workloads", action="store_true", help="also measure fragment sizes and one-field lookups")
-    ap.add_argument("--rounds", type=int, default=1, help="number of passes with rotating program order")
+    ap.add_argument("--workloads", action="store_true",
+                    help="also measure fragment sizes and one-field lookups")
+    ap.add_argument("--rounds", type=int, default=1,
+                    help="number of passes with rotating program order")
     opt = ap.parse_args()
     if opt.rounds < 1:
         ap.error("--rounds must be positive")
@@ -70,14 +74,17 @@ def main():
     programs = [exe]
     if opt.peers:
         programs += [exe.with_name(name) for name in ('libtorrent', 'fbdtemme')]
-    metadata = [platform.platform(), platform.python_version(), output("g++", "--version").splitlines()[0]]
-    metadata += [s for s in Path('/proc/cpuinfo').read_text().splitlines() if s.startswith("model name")][:1]
+    metadata = [platform.platform(), platform.python_version(),
+                output("g++", "--version").splitlines()[0]]
+    metadata += [s for s in Path('/proc/cpuinfo').read_text().splitlines()
+                 if s.startswith("model name")][:1]
     metadata += ['allowed CPU numbers ' + ','.join(map(str, sorted(os.sched_getaffinity(0))))]
     metadata += ['load average before sampling ' + Path('/proc/loadavg').read_text().strip()]
     for prog in programs:
         metadata.append(f'{prog.name} executable bytes {prog.stat().st_size}')
         for binary in (prog, prog.with_name(prog.name + '-heap')):
-            metadata.append(f'{binary.name} SHA256 {hashlib.sha256(binary.read_bytes()).hexdigest()}')
+            metadata.append(
+                f'{binary.name} SHA256 {hashlib.sha256(binary.read_bytes()).hexdigest()}')
     if opt.workloads:
         for name in ("workloads", "workloads-heap"):
             binary = exe.with_name(name)

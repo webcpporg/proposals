@@ -34,10 +34,13 @@ class span_sink {
     std::size_t written_{};
 
 public:
-    /** Binds storage that outlives every call to write. */
+    /** Binds storage that outlives every call to write.
+     @param target Writable storage to fill from the beginning.
+    */
     explicit span_sink(buffer target) noexcept : target_(target) {}
 
     /** Copies a complete segment in linear time, with no allocation.
+     @param input Segment to append to the accepted prefix.
      @pre The input does not overlap the output.
      @return Success or insufficient_buffer, leaving the target intact on failure.
     */
@@ -52,7 +55,9 @@ public:
         return {};
     }
 
-    /** Returns the accepted byte count in constant time. */
+    /** Returns the accepted byte count in constant time.
+     @return Number of bytes copied into the target.
+    */
     [[nodiscard]] std::size_t bytes_written() const noexcept { return written_; }
 };
 
@@ -61,7 +66,10 @@ class count_sink {
     std::size_t written_{};
 
 public:
-    /** Checks the sum before updating the count in constant time. */
+    /** Checks the sum before updating the count in constant time.
+     @param input Segment whose length contributes to the total.
+     @return Success, or output_limit_exceeded if the sum would overflow.
+    */
     [[nodiscard]] result<void> write(bytes_view input) noexcept {
         if (input.size() > (std::numeric_limits<std::size_t>::max)() - written_) {
             return fail(errc::output_limit_exceeded, written_, stage::serialize);
@@ -70,7 +78,9 @@ public:
         return {};
     }
 
-    /** Returns the accepted byte count in constant time. */
+    /** Returns the accepted byte count in constant time.
+     @return Sum of all accepted segment lengths.
+    */
     [[nodiscard]] std::size_t bytes_written() const noexcept { return written_; }
 };
 

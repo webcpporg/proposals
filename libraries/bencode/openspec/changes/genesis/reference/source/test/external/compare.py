@@ -12,10 +12,12 @@ import pathlib
 import resource
 import subprocess
 
+
 def run(args, batch, work):
     p = subprocess.run(args, cwd=work, input=batch, text=True, timeout=30, check=True,
                        capture_output=True)
     return p.stdout.splitlines()
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -47,7 +49,8 @@ def main():
             if (observed != "accept " + s or dom != s or
                 not torrent.endswith(" encoded=" + s) or
                 not javascript.endswith(" encoded " + s)):
-                raise SystemExit(f"Common-domain mismatch: {s}, {observed}, {dom}, {torrent}, {javascript}")
+                raise SystemExit(
+                    f"Common-domain mismatch: {s}, {observed}, {dom}, {torrent}, {javascript}")
         else:
             if (s in rejected and not observed.startswith("reject ")) or (
                     s in wide and observed != "accept " + s):

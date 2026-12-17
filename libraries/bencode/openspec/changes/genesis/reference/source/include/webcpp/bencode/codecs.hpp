@@ -42,10 +42,15 @@ struct basic_format {
     /** Optional exclusive key storage, reused on every direct encoding pass. */
     std::optional<encoder_workspace> workspace{};
 
-    /** Get the selected policy, unwrapping a context reference if present. */
+    /** Get the selected policy, unwrapping a context reference if present.
+     @return A borrowed reference to the conversion policy.
+    */
     context_type const& get_context() const noexcept { return context; }
 
-    /** Publish only the native operation failure, preserving its complete diagnostic. */
+    /** Publish only the native operation failure, preserving its complete diagnostic.
+     @param problem Native failure to copy to the optional collector.
+     @return The error code corresponding to the diagnostic.
+    */
     boost::system::error_code report(diagnostic const& problem) const noexcept {
         if (collector)
             *collector = problem;

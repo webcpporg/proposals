@@ -17,7 +17,20 @@
 namespace webcpp::bencode {
 
 /** Operation that detected the problem. */
-enum class stage { parse, index, serialize, convert, dom, handler };
+enum class stage {
+    /** Read or validate an encoded value. */
+    parse,
+    /** Build or query a borrowed index. */
+    index,
+    /** Measure or emit a canonical encoding. */
+    serialize,
+    /** Map a value to or from an application type. */
+    convert,
+    /** Construct, inspect or edit an owning value. */
+    dom,
+    /** Deliver an event to a receiver. */
+    handler
+};
 
 /** A self-contained failure that retains neither the source nor its keys. */
 struct diagnostic {
@@ -27,6 +40,7 @@ struct diagnostic {
     byte_offset offset{};
     /** Operation that detected the error. */
     stage where{};
+    /** The byte count is `consumed` for this call and `total` across calls. */
     std::size_t consumed{}, total{};
     /** Byte position at which the current item began, if known. */
     byte_offset item{};

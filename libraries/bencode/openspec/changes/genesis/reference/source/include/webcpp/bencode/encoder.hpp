@@ -143,6 +143,9 @@ class encoder {
 
 public:
     /** Uses the specified resource for saved dictionary keys.
+     @param sink Destination for complete output segments.
+     @param options Logical budgets for this root.
+     @param resource Allocator for the active dictionary keys.
      @pre The sink and the non-null resource outlive the encoder.
     */
     explicit encoder(Sink& sink, serialize_options options = {},
@@ -150,6 +153,9 @@ public:
         : sink_(sink), packet_(options), owned_(resource) {}
 
     /** Binds exclusive workspace and never requests more key storage.
+     @param sink Destination for complete output segments.
+     @param options Logical budgets for this root.
+     @param workspace Fixed storage for active dictionary keys.
      @pre Sink and workspace outlive the encoder and do not overlap input.
     */
     encoder(Sink& sink, serialize_options options, encoder_workspace workspace)
@@ -158,19 +164,30 @@ public:
           fixed_(workspace.keys),
           owned_(std::pmr::null_memory_resource()) {}
 
-    /** Opens a list. */
+    /** Opens a list.
+     @return Success when the opening list marker is accepted, or a diagnostic.
+    */
     [[nodiscard]] result<void> begin_list() { return open(false); }
 
-    /** Closes the innermost list. */
+    /** Closes the innermost list.
+     @return Success when the matching closing marker is accepted, or a diagnostic.
+    */
     [[nodiscard]] result<void> end_list() { return close(false); }
 
-    /** Opens a dictionary requiring strictly increasing byte keys. */
+    /** Opens a dictionary requiring strictly increasing byte keys.
+     @return Success when the dictionary marker is accepted, or a diagnostic.
+    */
     [[nodiscard]] result<void> begin_dictionary() { return open(true); }
 
-    /** Closes a dictionary between complete pairs. */
+    /** Closes a dictionary between complete pairs.
+     @return Success on closing a complete dictionary, or a diagnostic.
+    */
     [[nodiscard]] result<void> end_dictionary() { return close(true); }
 
-    /** Checks order, saves the key before publishing it and expects one value. */
+    /** Checks order, saves the key before publishing it and expects one value.
+     @param input Key payload without a length prefix.
+     @return Success if the key was accepted, or a diagnostic.
+    */
     [[nodiscard]] result<void> key(bytes_view input) {
         if (packet_.failure()) {
             return *packet_.failure();
@@ -202,18 +219,26 @@ public:
         return packet_.send(sink_);
     }
 
-    /** Accepts the raw octets of a sized character sequence as a key. */
+    /** Accepts the raw octets of a sized character sequence as a key.
+     @param input Key characters including any embedded zeroes.
+     @return Success if the key was accepted, or a diagnostic.
+    */
     [[nodiscard]] result<void> key(std::string_view input) { return key(as_bytes(input)); }
 
     /** Accepts an array as a key, dropping only a final terminator.
      @tparam N Key array extent, including any terminator.
+     @param input Array supplying the key bytes.
+     @return Success if the key was accepted, or a diagnostic.
     */
     template <std::size_t N>
     [[nodiscard]] result<void> key(char const (&input)[N]) {
         return key(std::string_view(input, N - (input[N - 1] == '\0')));
     }
 
-    /** Writes a complete string, including its minimal decimal length. */
+    /** Writes a complete string, including its minimal decimal length.
+     @param input Borrowed payload without a length prefix.
+     @return Success after writing the length and payload, or a diagnostic.
+    */
     [[nodiscard]] result<void> bytes(bytes_view input) {
         auto ready = start_value();
         if (!ready) {
@@ -222,7 +247,10 @@ public:
         return deliver(packet_.string(input));
     }
 
-    /** Validates an exact decimal including any minus sign, without delimiters. */
+    /** Validates an exact decimal including any minus sign, without delimiters.
+     @param decimal Canonical signed decimal spelling without wire markers.
+     @return Success after writing the integer, or a diagnostic.
+    */
     [[nodiscard]] result<void> integer(std::string_view decimal) {
         auto ready = start_value();
         if (!ready) {
@@ -233,6 +261,8 @@ public:
 
     /** Validates the entire array, excluding only a final terminator.
      @tparam N Decimal array extent, including any terminator.
+     @param decimal Array containing the decimal spelling without wire markers.
+     @return Success after writing the integer, or a diagnostic.
     */
     template <std::size_t N>
     [[nodiscard]] result<void> integer(char const (&decimal)[N]) {
@@ -241,6 +271,8 @@ public:
 
     /** Formats a machine integer using bounded local storage.
      @tparam I Signed or unsigned integral type excluding bool and text characters.
+     @param number Integral value to write.
+     @return Success after writing the integer, or a diagnostic.
     */
     template <std::integral I>
         requires(!std::same_as<I, bool> && !std::same_as<I, char> && !std::same_as<I, wchar_t> &&
@@ -254,7 +286,9 @@ public:
             std::string_view(decimal.data(), static_cast<std::size_t>(end.ptr - decimal.data())));
     }
 
-    /** Reports a missing root, unfinished container or the first prior failure. */
+    /** Reports a missing root, unfinished container or the first prior failure.
+     @return Success for exactly one complete root, or a diagnostic.
+    */
     [[nodiscard]] result<void> finish() {
         if (packet_.failure()) {
             return *packet_.failure();
@@ -265,7 +299,9 @@ public:
         return {};
     }
 
-    /** Returns the length of the prefix accepted by this sink. */
+    /** Returns the length of the prefix accepted by this sink.
+     @return Total bytes accepted, including any prefix before a failure.
+    */
     [[nodiscard]] std::size_t bytes_written() const noexcept { return packet_.total(); }
 };
 

@@ -59,9 +59,10 @@ def tables():
         timing, retention = node[case,], heap[case,]
         if int(timing["bytes"]) != size or int(retention["bytes"]) != size:
             raise ValueError(f"Node input size differs for {case}")
-        result["node"].append([{"datagram": "KRPC ping", "depth48": "48 nested lists"}.get(case, label),
-                               f"{size:,}", us(timing), us(timing, "p95_ns"),
-                               f"{Decimal(retention['retained_B']):,.1f}"])
+        result["node"].append([
+            {"datagram": "KRPC ping", "depth48": "48 nested lists"}.get(case, label),
+            f"{size:,}", us(timing), us(timing, "p95_ns"),
+            f"{Decimal(retention['retained_B']):,.1f}"])
     changes = read("optimization.csv", "case", "operation")
     result["changes"] = [["Input", "Reader", "Before (µs)", "After (µs)",
                           "Peak before (B)", "Peak after (B)", "Calls before", "Calls after"]]
@@ -70,7 +71,8 @@ def tables():
         raise ValueError("The repeat must cover the same cases and operations")
     for (case, op), row in changes.items():
         current = native[case, op]
-        if (current["new_calls"], current["peak_requested_bytes"], current["bytes"], current["batch"]) != (
+        if (current["new_calls"], current["peak_requested_bytes"],
+                current["bytes"], current["batch"]) != (
                 row["after_calls"], row["after_peak_B"], row["bytes"], row["batch"]):
             raise ValueError(f"Different fixtures or heap measurements for {case}, {op}")
         second = repeat[case, op]
@@ -87,7 +89,8 @@ def tables():
         for case, (label, _) in CASES.items():
             row = changes[case, op]
             result["changes"].append([label, reader, us(row, "before_ns"), us(row, "after_ns"),
-                                      f"{int(row['before_peak_B']):,}", f"{int(row['after_peak_B']):,}",
+                                      f"{int(row['before_peak_B']):,}",
+                                      f"{int(row['after_peak_B']):,}",
                                       row["before_calls"], row["after_calls"]])
     workloads = read("workloads/native.csv", "case", "operation")
     result["chunks"] = [["Fragment (B)", "Writes", "Time (µs)", "p95 (µs)", "Peak (B)", "Calls"]]
@@ -96,7 +99,8 @@ def tables():
         size = int(row["bytes"])
         if size != int(native["metadata", "webcpp_stream_dom"]["bytes"]):
             raise ValueError("Unexpected streaming input size")
-        result["chunks"].append([f"{chunk:,}", f"{(size + chunk - 1) // chunk:,}", us(row), us(row, "p95_ns"),
+        result["chunks"].append([f"{chunk:,}", f"{(size + chunk - 1) // chunk:,}", us(row),
+                                 us(row, "p95_ns"),
                                  f"{int(row['peak_requested_bytes']):,}", row["new_calls"]])
     result["select"] = [["Input", "Reader", "Time (µs)", "p95 (µs)", "Peak (B)", "Calls"]]
     for case in ("datagram", "metadata", "keys256"):
@@ -129,7 +133,8 @@ def main():
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
     data = tables()
-    for path, names in [(BENCH.parent / "doc/benchmarks.adoc", ("views", "dom", "fixed", "chunks", "select", "node")),
+    for path, names in [(BENCH.parent / "doc/benchmarks.adoc",
+                         ("views", "dom", "fixed", "chunks", "select", "node")),
                         (BENCH / "OPTIMIZATION.md", ("changes",)),
                         (BENCH / "README.md", ("views", "dom", "fixed", "chunks", "select")),
                         (BENCH / "WEBTORRENT.md", ("node",))]:

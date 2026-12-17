@@ -134,6 +134,8 @@ public:
     basic_serializer() = default;
 
     /** Starts a traversal, discarding a previous traversal and its diagnostic.
+     @param source Root borrowed for the traversal.
+     @param options Logical budgets for the new encoding.
      @pre The value, any backing index and all storage remain alive and
        unchanged until completion or reset. The cursor never owns these data.
      @return Success. Resource checks occur as values are visited.
@@ -151,12 +153,16 @@ public:
     /** A retained cursor cannot borrow a temporary root. */
     result<void> reset(Value const&&, serialize_options = {}) = delete;
 
-    /** Reports whether the last byte has been accepted. */
+    /** Reports whether the last byte has been accepted.
+     @return True after successful traversal and delivery of the complete root.
+    */
     [[nodiscard]] bool done() const noexcept {
         return started_ && !pending_ && depth_ == 0 && packet_.empty() && !packet_.failure();
     }
 
-    /** Counts accepted bytes across read and write_to calls. */
+    /** Counts accepted bytes across read and write_to calls.
+     @return Length of the accepted prefix since the last reset.
+    */
     [[nodiscard]] std::size_t bytes_written() const noexcept { return packet_.total(); }
 
     /** Fills the supplied buffer or reaches the end of one canonical root.
@@ -193,6 +199,7 @@ public:
 
     /** Drains remaining segments to a synchronous sink without staging a copy.
      @tparam Sink Destination accepting whole segments synchronously.
+     @param sink Destination for the unconsumed part of the encoding.
      @pre The sink does not re-enter the cursor or write over its source.
      @return Bytes accepted during this call or a sticky failure with the
        total accepted prefix length. A sink exception propagates to its caller.

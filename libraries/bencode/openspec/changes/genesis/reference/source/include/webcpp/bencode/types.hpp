@@ -24,7 +24,16 @@
 namespace webcpp::bencode {
 
 /** The four wire kinds. */
-enum class kind { integer, byte_string, list, dictionary };
+enum class kind {
+    /** An integer with exact decimal digits. */
+    integer,
+    /** An arbitrary sequence of octets. */
+    byte_string,
+    /** An ordered sequence of values. */
+    list,
+    /** Unique byte keys in ascending order, each paired with one value. */
+    dictionary
+};
 /** Read-only span of borrowed octets. */
 using bytes_view = std::span<std::byte const>;
 /** Writable span over caller-supplied storage. */
@@ -36,19 +45,31 @@ using default_allocator = std::allocator<std::byte>;
 
 /** Position from the beginning of a source, in octets. */
 struct byte_offset {
+    /** Number of octets before this position. */
     std::size_t value{};
+    /** Compare two byte positions.
+     @return Their ordering by offset.
+    */
     friend constexpr auto operator<=>(byte_offset, byte_offset) = default;
 };
 
 /** Index in a descriptor table. */
 struct token_index {
+    /** Zero-based position in the table. */
     std::size_t value{};
+    /** Compare two table positions.
+     @return Their ordering by index.
+    */
     friend constexpr auto operator<=>(token_index, token_index) = default;
 };
 
 /** Half-open source interval, with begin and end in the same input. */
 struct source_range {
+    /** The range includes `begin` and stops just before `end`. */
     byte_offset begin{}, end{};
+    /** Compare both boundaries.
+     @return True if the two ranges have identical offsets.
+    */
     friend constexpr bool operator==(source_range, source_range) = default;
 };
 
