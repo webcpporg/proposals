@@ -9,29 +9,22 @@
 
 Include `<webcpp/bencode/conversion.hpp>` to convert between application
 objects and a DOM. Use `value_from(x, context)` to create a new owning
-tree and `value_to<T>(tree, context)` to extract a specific C++ type. Both
+tree and `value_to<T>(tree, context)` to extract a specific {cpp} type. Both
 return a checked `result`. A type can provide either direction on its own.
+
+For example, a map of counters becomes a dictionary of exact integers.
+This function uses `<map>`, `<string>` and `<cstdint>`.
 
 [source,cpp]
 ----
-#include <webcpp/bencode/conversion.hpp>
-#include <cstdint>
-#include <map>
-#include <string>
-
-namespace bc = webcpp::bencode;
-
-bc::result<bc::value> counters() {
-    std::map<std::string, std::uint64_t> input{{"writes", 12}, {"reads", 35}};
-    return bc::value_from(input);
-}
+include::{examples}/guide.hpp[tag=map]
 ----
 
 === Representation and shape
 
 [cols="2,1,3",options="header"]
 |===
-|C++ object |Wire type |Checked condition
+|{cpp} object |Wire type |Checked condition
 
 |Integral types other than booleans and character types used for text
 |Integer
@@ -126,22 +119,13 @@ its dependencies. A `format` selects strict single-document input, canonical
 binary output and configurable `limits`. The Codecs entry points use
 `std::uint8_t` at the boundary and share the native parser and writer.
 
+The following check uses `<optional>` and the alias
+`namespace codecs = webcpp::codecs;`. It compares independent values after
+an encode and decode through the same format.
+
 [source,cpp]
 ----
-#include <webcpp/bencode/codecs.hpp>
-#include <optional>
-
-namespace bc = webcpp::bencode;
-namespace codecs = webcpp::codecs;
-
-bool round_trip(bc::value const& original) {
-    std::optional<bc::diagnostic> note;
-    auto fmt = bc::adapters::with_diagnostics(bc::format{}, note);
-    auto bytes = codecs::encode(fmt, original);
-    if (!bytes) return false;
-    auto decoded = codecs::decode<bc::value>(fmt, *bytes);
-    return decoded && *decoded == original;
-}
+include::{examples}/guide.hpp[tag=bridge]
 ----
 
 A direct writer must accept both `encoder<count_sink>` and `encoder<span_sink>`.

@@ -8,7 +8,7 @@
 == Introduction
 
 Bencode is the binary format used in BitTorrent metadata and in messages
-between nodes of the Mainline DHT. WebCPP Bencode lets a C++20 program read
+between nodes of the Mainline DHT. WebCPP Bencode lets a {cpp}20 program read
 these messages, keep selected values and produce canonical bytes. The
 application supplies the bytes and decides what a field means.
 
@@ -47,40 +47,22 @@ zero bytes, a digest or a filename. The examples use printable data.
 
 === Read the same message two ways
 
-This complete program first looks up the original field and then keeps an
-independent document. In an application, choose the one read that serves
-your purpose. The core header requires WebCPP Config and Boost headers.
-The reference build uses Boost 1.92.0.
+The first read below borrows the original field. The second creates an
+independent document that remains valid after the program clears its input.
+In an application, choose the read that serves your purpose.
+
+For this example, include `<webcpp/bencode.hpp>`, `<iostream>` and
+`<string>`. The core header requires WebCPP Config and Boost headers.
+The reference build uses Boost 1.92.0. The guide uses
+`namespace bc = webcpp::bencode;`.
 
 [source,cpp]
 ----
-#include <webcpp/bencode.hpp>
-#include <iostream>
-#include <string>
-
-namespace bc = webcpp::bencode;
-
-int main() {
-    std::string message = "d4:name3:cate";
-    {
-        auto index = bc::views::parse_view(bc::as_bytes(message));
-        if (!index) return 1;
-        auto name = index->root().at("name");
-        if (!name || !name->is_byte_string()) return 2;
-        std::cout << bc::as_text(name->encoded_bytes()) << '\n';
-        std::cout << bc::as_text(name->payload_bytes()) << '\n';
-    }
-
-    auto tree = bc::parse(bc::as_bytes(message));
-    if (!tree) return 3;
-    message.clear();
-    auto encoded = bc::serialize(*tree);
-    if (!encoded) return 4;
-    std::cout << bc::as_text(*encoded) << '\n';
-}
+include::{examples}/guide.hpp[tag=message]
 ----
 
-The program prints the encoded field, its payload and the whole document.
+A complete driver for this function is `int main() { return read_message(std::cout); }`.
+It prints the encoded field, its payload and the whole document.
 
 [listing]
 ----

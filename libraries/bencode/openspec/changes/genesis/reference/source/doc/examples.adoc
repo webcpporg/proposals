@@ -1,0 +1,254 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#worked-examples]
+== Worked examples
+
+Each program under `example/` runs against a fixed input and checks its
+results. The listings show the program bodies and the expected output
+used by the tests. Each named file also contains its required headers.
+
+Three programs appear earlier in the guide. See
+<<example-canonical,canonical validation>> for `14_canonical.cpp`,
+<<example-stream,incremental ownership>> for `07_stream.cpp` and
+<<example-views,range composition>> for `10_views.cpp`.
+
+[#example-01]
+=== Construct an info dictionary
+
+Insert fields in application order. The serializer uses canonical byte order
+for the keys and preserves the binary piece digest.
+
+.`01_dom.cpp`
+[source,cpp]
+----
+include::{examples}/01_dom.cpp[tag=program]
+----
+
+.Expected output
+[listing]
+----
+include::{examples}/01_dom.expected[]
+----
+
+[#example-02]
+=== Read a torrent name
+
+Check the root, the `info` dictionary and the type of its `name` field
+before using the fixture's ASCII display name.
+
+.`02_torrent.cpp`
+[source,cpp]
+----
+include::{examples}/02_torrent.cpp[tag=program]
+----
+
+.Expected output
+[listing]
+----
+include::{examples}/02_torrent.expected[]
+----
+
+[#example-03]
+=== Hash the received info field
+
+The two external Boost.Hash2 digests cover the encoded `info` dictionary
+in a hybrid torrent. The `4:info` key and the outer fields stay outside both
+digests. This program does not verify file contents or piece layers.
+
+.`03_info_hash.cpp`
+[source,cpp]
+----
+include::{examples}/03_info_hash.cpp[tag=program]
+----
+
+.Expected output
+[listing]
+----
+include::{examples}/03_info_hash.expected[]
+----
+
+[#example-04]
+=== Encode a KRPC ping
+
+A transaction identifier can begin with a zero byte. Send only the written
+prefix of the fixed buffer as the datagram.
+
+.`04_krpc.cpp`
+[source,cpp]
+----
+include::{examples}/04_krpc.cpp[tag=program]
+----
+
+.Expected output
+[listing]
+----
+include::{examples}/04_krpc.expected[]
+----
+
+[#example-05]
+=== Prepare a BEP 44 value
+
+Use the encoded value for the immutable target and for the unsalted
+mutable signing input. The caller supplies the hash and any signature.
+
+.`05_bep44.cpp`
+[source,cpp]
+----
+include::{examples}/05_bep44.cpp[tag=program]
+----
+
+.Expected output
+[listing]
+----
+include::{examples}/05_bep44.expected[]
+----
+
+[#example-06]
+=== Carry Pkarr fields
+
+Keep the public key, signature and DNS answer binary. The program checks
+the sizes of the payload and the encoded value. It does not interpret
+the DNS packet or contact a peer.
+
+.`06_pkarr.cpp`
+[source,cpp]
+----
+include::{examples}/06_pkarr.cpp[tag=program]
+----
+
+.Expected output
+[listing]
+----
+include::{examples}/06_pkarr.expected[]
+----
+
+[#example-08]
+=== Count strings received in fragments
+
+Count each string once, including the empty one. Count its bytes as
+fragments arrive and publish the totals only after successful completion.
+
+.`08_events.cpp`
+[source,cpp]
+----
+include::{examples}/08_events.cpp[tag=program]
+----
+
+.Expected output
+[listing]
+----
+include::{examples}/08_events.expected[]
+----
+
+[#example-09]
+=== Inspect a dictionary with standard algorithms
+
+Locate a list, unpack the dictionary entry with a structured binding and
+count the integer elements with a ranges algorithm.
+
+.`09_algorithms.cpp`
+[source,cpp]
+----
+include::{examples}/09_algorithms.cpp[tag=program]
+----
+
+.Expected output
+[listing]
+----
+include::{examples}/09_algorithms.expected[]
+----
+
+[#example-11]
+=== Adapt a user-defined request
+
+A specialization of `value_traits` maps the request to nested fields.
+The reader checks the width of the node ID and returns an owning object.
+
+.`11_custom.cpp`
+[source,cpp]
+----
+include::{examples}/11_custom.cpp[tag=program]
+----
+
+.Expected output
+[listing]
+----
+include::{examples}/11_custom.expected[]
+----
+
+[#example-12]
+=== Use a fixed memory resource
+
+The tree uses an arena with no upstream capacity. Destroy it before the
+resource. In a build without exceptions, exhausting the arena can terminate
+the program.
+
+.`12_memory.cpp`
+[source,cpp]
+----
+include::{examples}/12_memory.cpp[tag=program]
+----
+
+.Expected output
+[listing]
+----
+include::{examples}/12_memory.expected[]
+----
+
+[#example-13]
+=== Round-trip all octets
+
+An output iterator appends the encoding to a byte vector. Compare the
+payload after parsing, including the zero byte and every high-bit value.
+
+.`13_binary.cpp`
+[source,cpp]
+----
+include::{examples}/13_binary.cpp[tag=program]
+----
+
+.Expected output
+[listing]
+----
+include::{examples}/13_binary.expected[]
+----
+
+[#example-15]
+=== Read the same port through two representations
+
+A consumer of `value_like` can extract an integer from an owning value
+or an indexed view. Check that the number fits the destination type.
+
+.`15_generic.cpp`
+[source,cpp]
+----
+include::{examples}/15_generic.cpp[tag=program]
+----
+
+.Expected output
+[listing]
+----
+include::{examples}/15_generic.expected[]
+----
+
+[#example-16]
+=== Drain a serializer into a small buffer
+
+The same three-byte buffer carries successive parts of a root. Use each
+part before asking the serializer to overwrite the buffer.
+
+.`16_serializer.cpp`
+[source,cpp]
+----
+include::{examples}/16_serializer.cpp[tag=program]
+----
+
+.Expected output
+[listing]
+----
+include::{examples}/16_serializer.expected[]
+----

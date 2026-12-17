@@ -8,9 +8,13 @@
 :toc: left
 :toclevels: 2
 :source-highlighter: highlight.js
+ifndef::examples[]
+:examples: ../example
+endif::[]
 
 include::introduction.adoc[]
 
+[#example-canonical]
 == Choose a read contract
 
 Use `parse` to keep an independent value. Use `views::parse_view` when the
@@ -27,14 +31,15 @@ explicit operation. Always check the result before using its value.
 
 [source,cpp]
 ----
-include::../example/14_canonical.cpp[tag=program]
+include::{examples}/14_canonical.cpp[tag=program]
 ----
 
 [listing]
 ----
-include::../example/14_canonical.expected[]
+include::{examples}/14_canonical.expected[]
 ----
 
+[#example-stream]
 == Incremental ownership
 
 Each `stream_parser::write` consumes a disposable span and returns per-call
@@ -47,7 +52,12 @@ so the caller can locate the remaining bytes exactly.
 
 [source,cpp]
 ----
-include::../example/07_stream.cpp[tag=program]
+include::{examples}/07_stream.cpp[tag=program]
+----
+
+[listing]
+----
+include::{examples}/07_stream.expected[]
 ----
 
 include::dom.adoc[]
@@ -66,4 +76,29 @@ does not log input. External sinks, protocol checks, hashing and persistence
 stay with the caller. See the examples for operating on borrowed bytes
 without extending a buffer's lifetime.
 
+include::examples.adoc[]
+
 include::benchmarks.adoc[]
+
+[#reference]
+== API reference
+
+ifdef::reference[]
+The following entries are generated from the public headers. Each entry
+shows the declaration and the contract of that name.
+
+include::{reference}[leveloffset=+1]
+endif::[]
+
+ifndef::reference[]
+ifdef::api-page[]
+link:{api-page}[Open the searchable API reference] to look up declarations,
+overloads and parameter contracts.
+endif::[]
+ifndef::api-page[]
+The API reference is generated from the public headers by MrDocs.
+The documentation build supplies the `reference` attribute pointing to its
+AsciiDoc output. The standalone guide can also be read without a generated
+reference.
+endif::[]
+endif::[]

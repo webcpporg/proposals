@@ -7,10 +7,11 @@ states and events, individual budgets, arguments, return values and
 progress counters. Six briefs then needed shortening for the project
 comment checker.
 
-On 17 December 2026 the final run of `tools/doc/reference.py` returned
-zero without diagnostics. The driver ran MrDocs with warnings as errors
-and checked comments with Clang. Its AsciiDoc output contained 443
-sections after removing the global and WebCPP namespace wrappers.
+On 17 December 2026 the strict run of `tools/doc/reference.py` on the
+headers at `1bd22d9` returned zero without diagnostics. The driver ran
+MrDocs with warnings as errors and checked comments with Clang. Its
+AsciiDoc output contained 447 sections after removing the global and
+WebCPP namespace wrappers.
 Overloads and individual members can have their own sections.
 
 | Check | Result |
@@ -18,15 +19,20 @@ Overloads and individual members can have their own sections.
 | Aggregate translation unit | 36 of 36 headers |
 | MrDocs and the WebCPP comment checker | Passed with the shared settings |
 | Asciidoctor and both WebCPP extensions | Passed with failure level INFO |
-| WebCPP rendered page check | Passed |
-| Internal reference links | 2,332 resolved, no duplicate IDs |
-| Declaration links | 440 valid header paths and line numbers in the local source |
+| Complete guide source and README check | Passed after integrating all 16 examples and the reference |
+| WebCPP rendered page checks | Standalone API, portable guide and combined page passed |
+| Six guide functions and one README function | Passed on native GCC with exceptions enabled and disabled |
+| Internal reference links | 2,352 resolved, no duplicate IDs |
+| Declaration links | 444 valid header paths and line numbers in the local source |
 
 The declaration links lead to 26 headers. The umbrella, configuration,
 list and dictionary forwarding headers and the six internal headers add
-no separately linked public declarations. Local rendering exercises the
-API page in isolation. Integration into the superproject's documentation
-build and published site belongs to the implementation step.
+no separately linked public declarations. The table counts links on the
+standalone API page in the review package. A second render combined the
+guide and API in one page. Source and rendered checks identified five
+literal C++ spellings and an arrow replacement in inline code. Correcting
+those six occurrences let the standalone source and combined rendered
+checks pass.
 
 ## Reproduce the strict reference
 
@@ -46,7 +52,7 @@ Run from `reference/source` in a shell with those variables set.
 set -e
 work=$(mktemp -d)
 mkdir -p "$work/libs/bencode"
-cp -R include "$work/libs/bencode/"
+cp -R include doc example README.md "$work/libs/bencode/"
 python3 "$WEBCPP_ROOT/tools/doc/reference.py" \
     --library bencode --std 20 --root "$work" \
     --output "$work/out/reference.adoc" \
@@ -88,3 +94,63 @@ node node_modules/asciidoctor/bin/asciidoctor \
     -a 'webfonts!' -a reproducible -a nofooter -o api.html api.adoc
 python3 "$WEBCPP_ROOT/tools/doc/doc-check.py" --rendered api.html
 ```
+
+## Check the guide and API together
+
+The first `--complete` run reported 26 findings. Nine source blocks needed
+the project include conventions, sixteen example programs lacked recognized
+includes, and the integrated page needed the generated reference. The README
+check separately identified its inline program. Both checks now pass.
+The portable and combined pages each show the code and expected output of
+all 16 examples and the six additional functions taught in the guide.
+
+Retain the shell and working directory from the preceding step. The
+`reference` attribute includes the generated API after the guide. For an
+offline guide with a separate API page, supply `api-page=reference.html`
+instead of `reference`.
+
+```sh
+lib="$work/libs/bencode"
+python3 "$WEBCPP_ROOT/tools/doc/doc-check.py" \
+    --complete --readme "$lib/README.md" --library bencode \
+    --library-root "$lib" --webcpp-root "$WEBCPP_ROOT" \
+    --examples "$lib/example" --page "$lib/doc/guide.adoc" "$lib"/doc/*.adoc
+echo 'include::libs/bencode/doc/guide.adoc[]' > combined.adoc
+node node_modules/asciidoctor/bin/asciidoctor \
+    -r "$PWD/highlighter.mjs" -r "$PWD/postprocess.mjs" \
+    -v --failure-level INFO -S safe -B "$work" \
+    -a source-highlighter=hljs-static -a source-language=cpp \
+    -a 'webfonts!' -a reproducible -a nofooter \
+    -a "examples=$lib/example" -a "reference=$work/out/reference.adoc" \
+    -o "$work/combined.html" "$PWD/combined.adoc"
+python3 "$WEBCPP_ROOT/tools/doc/doc-check.py" --rendered "$work/combined.html"
+```
+
+The [guide functions](../../source/example/guide.hpp) are the source of
+the six extra listings and the README snippet. The [standalone check](guide.cpp)
+compares the introduction's exact output, counts complete integers, rejects
+a trailing byte, verifies a borrowed field's address and offsets, compares
+the encoded map and round-trips it through Codecs. It also runs the README
+example. This check is separate from the 16 b2 example targets.
+
+Run the following from `reference` with the same include roots.
+
+```sh
+set -e
+out=$(mktemp -d)
+for mode in on off; do
+    set --
+    if test "$mode" = off; then
+        set -- -fno-exceptions "$WEBCPP_ROOT/tools/throw_exception.cpp"
+    fi
+    g++ -std=c++20 -Wall -Wextra -Wpedantic -Werror -Isource/include \
+        -I"$WEBCPP_ROOT/libs/config/include" -I"$WEBCPP_ROOT/libs/secure/include" \
+        -I"$WEBCPP_ROOT/libs/codecs/include" -isystem "$BOOST_ROOT" \
+        measurements/qualification/guide.cpp "$@" -o "$out/guide-$mode"
+    "$out/guide-$mode"
+done
+```
+
+The checks here run in a temporary layout. Cross-repository links, the
+integrated b2 documentation target and the published site still require
+the library repository and its registration in the superproject.

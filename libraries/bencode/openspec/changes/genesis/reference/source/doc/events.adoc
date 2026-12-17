@@ -13,22 +13,13 @@ stable span, or `basic_parser<H>` when bytes arrive in disposable fragments.
 All three drive the same state machine. The reader takes no ownership of the
 receiver. Its work is synchronous and independent of transport or scheduling.
 
+The following receiver counts complete integers in a stable input buffer.
+Include `<webcpp/bencode/validate.hpp>` for `read_all`. A single integer
+can arrive in several parts, so count only its end event.
+
 [source,cpp]
 ----
-#include <webcpp/bencode/validate.hpp>
-
-namespace bc = webcpp::bencode;
-
-bc::result<std::size_t> count_integers(bc::bytes_view input) {
-    std::size_t n{};
-    auto count = [&](bc::event const& e) -> bc::result<bc::flow> {
-        if (e.type == bc::event_kind::integer_end) ++n;
-        return bc::flow::next;
-    };
-    auto parsed = bc::read_all(count, input);
-    if (!parsed) return parsed.error();
-    return n;
-}
+include::{examples}/guide.hpp[tag=events]
 ----
 
 The counter belongs to this call and is published only on success. A callback

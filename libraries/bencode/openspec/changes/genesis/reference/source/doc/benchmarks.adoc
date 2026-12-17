@@ -22,7 +22,7 @@ how they handle invalid input.
 
 * *Time* is the median in microseconds per document. Lower is faster.
   Documents per second express the same speed as a rate.
-* *Peak* counts the maximum live bytes requested through global C++ allocation
+* *Peak* counts the maximum live bytes requested through global {cpp} allocation
   functions in a separate run. *Calls* counts these allocations. Both
   exclude the input, stack, earlier reservations, direct C allocations
   and allocator bookkeeping. A borrowed result also keeps its input alive.
@@ -192,7 +192,7 @@ remained intact after overwriting both input and decoder scratch bytes.
 Node timings use 31 batches after 40 warmup batches. The runtime may
 collect objects later. Retained bytes estimate the change in V8 heap
 and array buffer storage per live tree after garbage collection, taking
-the median of five trials. C++ peaks count temporary allocations as well.
+the median of five trials. {cpp} peaks count temporary allocations as well.
 Use each memory column within its own measurement method.
 
 === How the native run was measured

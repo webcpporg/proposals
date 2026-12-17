@@ -12,22 +12,12 @@ constructing its owning tree. A field's original bytes include its length or
 delimiters. Hashing applications can borrow the exact field independently of
 whether they need its decoded contents.
 
+This helper uses `<array>` to supply a fixed table and returns the borrowed
+wire bytes of the `info` field.
+
 [source,cpp]
 ----
-#include <webcpp/bencode/views.hpp>
-#include <array>
-
-namespace bc = webcpp::bencode;
-namespace bv = bc::views;
-
-bc::result<bc::bytes_view> original_info(bc::bytes_view input) {
-    std::array<bv::index_record, 5> records;
-    auto document = bv::parse_view(input, records);
-    if (!document) return document.error();
-    auto info = document->root().at("info");
-    if (!info) return info.error();
-    return info->encoded_bytes();
-}
+include::{examples}/guide.hpp[tag=info]
 ----
 
 For `d4:infod4:name1:xee`, five records cover the two dictionaries, two keys
@@ -127,7 +117,7 @@ owner that the caller has already destroyed.
   including `depth_limit_exceeded` and `token_limit_exceeded`. Use fixed
   storage for recoverable capacity errors in a build without exceptions.
 
-Name the returned `result<document_view>` before using `->root()`.
+Name the returned `result<document_view>` before calling `root()` on its value.
 A temporary result's arrow operator can produce an lvalue to a document
 that dies at the end of the expression. Direct calls on an rvalue
 `document_view` are deleted. Moving or destroying the document invalidates
@@ -140,6 +130,7 @@ takes O(N + T) work and O(T) index storage plus parser frames. The index
 holds offsets and relative jumps. Skipping a nested sibling never scans its
 contents again. The table's O(T) storage is independent of payload copies.
 
+[#example-views]
 === Compose ranges
 
 A `list_view` yields `value_view` by value. A `dictionary_view` yields
@@ -151,12 +142,12 @@ document, input and index must outlive even a borrowed iterator.
 
 [source,cpp]
 ----
-include::../example/10_views.cpp[tag=program,indent=0]
+include::{examples}/10_views.cpp[tag=program,indent=0]
 ----
 
 [listing]
 ----
-include::../example/10_views.expected[]
+include::{examples}/10_views.expected[]
 ----
 
 Use `entries`, `keys` and `values` for standard range and pair projections.
@@ -184,18 +175,7 @@ leaves hashing to your application.
 
 [source,cpp]
 ----
-#include <webcpp/bencode/views.hpp>
-
-namespace bc = webcpp::bencode;
-
-int main() {
-    auto input = bc::as_bytes("d4:infod4:name1:xee");
-    auto field = bc::views::find_view(input, "info");
-    if (!field) return 1;
-    auto range = field->source_range();
-    if (range.begin.value != 7 || range.end.value != 18) return 2;
-    return bc::as_text(field->encoded_bytes()) == "d4:name1:xe" ? 0 : 3;
-}
+include::{examples}/guide.hpp[tag=field]
 ----
 
 The reader compares only root dictionary keys. A nested key with the

@@ -112,9 +112,16 @@ heap allocation. Copies reserve the destination entries before descending.
 The traversal takes linear work in the visited nodes and their data.
 The workspace size is fixed for this reference and depends on the target ABI.
 
-The `basic_*` forms take a byte allocator. Rebinding reaches the backing
-vectors and decimal characters. Copies use allocator selection or an explicit
-destination, then clone the subtree. Assignment follows propagation traits.
+The `basic_*` forms take a byte allocator. Default construction of a value,
+byte string, integer, list or dictionary requires a default-initializable
+allocator. For storage tied to a segment manager, construct the allocator
+first and pass it explicitly. This lets generic code check
+`std::default_initializable` before attempting to create an empty object.
+The ordinary `value{}` still represents integer zero.
+
+Rebinding reaches the backing vectors and decimal characters. Copies use
+allocator selection or an explicit destination, then clone the subtree.
+Assignment follows propagation traits.
 Moving compatible storage transfers it. Between unequal non-propagating
 allocators a move can visit the whole subtree. Checked container and value
 member `swap` operations reject incompatible non-propagating allocators.

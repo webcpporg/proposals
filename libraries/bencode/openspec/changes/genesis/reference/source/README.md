@@ -11,35 +11,42 @@ Its index gives you the original wire bytes, including the length prefix.
 Use `parse` to keep an editable document after reusing that buffer.
 For a stream you can also handle events as the bytes arrive.
 
-This header-only C++20 reference accompanies a draft Genesis. It awaits
+This header-only C++20 reference accompanies the Genesis proposal. It awaits
 project review and integration.
 
 - [Introduction with a complete program](doc/introduction.adoc) and [view and DOM measurements](doc/benchmarks.adoc)
 - [Guide](doc/guide.adoc) and [16 complete programs](example/README.md)
 - [Entry header](include/webcpp/bencode.hpp), [optional adapter](include/webcpp/bencode/codecs.hpp)
 - [Bencode contract](../spec.md), [concepts and costs](../contracts.md), [execution record](../STATUS.md)
+- [Platform reports, corpus and extended checks](../measurements/qualification/README.md)
 - [External comparisons](test/external/README.md), [benchmarks](bench/README.md)
 
 ## Read a field without rebuilding it
 
+<!-- include::example/guide.hpp[tags=core;array;readme] -->
 ```cpp
 #include <webcpp/bencode.hpp>
 #include <array>
 
-int main() {
+inline int read_field() {
     namespace bc = webcpp::bencode;
     auto original = bc::as_bytes("d4:infod4:name1:xee");
     std::array<bc::views::index_record, 5> slots{};
     auto doc = bc::views::parse_view(original, slots);
-    if (!doc) return 1;
+    if (!doc)
+        return 1;
     auto info = doc->root().at("info");
-    if (!info) return 2;
-    if (bc::as_text(info->encoded_bytes()) != "d4:name1:xe") return 3;
+    if (!info)
+        return 2;
+    if (bc::as_text(info->encoded_bytes()) != "d4:name1:xe")
+        return 3;
 
     auto encoded = bc::serialize(bc::value{});
     return encoded && bc::as_text(*encoded) == "i0e" ? 0 : 4;
 }
 ```
+
+To run this example, add `int main() { return read_field(); }`.
 
 Keep the named result, slots and original bytes alive while navigating.
 The extracted span alone depends only on the original input. For an owned
@@ -49,28 +56,29 @@ The default grammar checks a single canonical document, including end of input.
 ## Reproduce the native review
 
 The following commands assume Linux, GCC, Python 3.10 or later, the
-[WebCPP checkout used for this draft](https://github.com/webcpporg/webcpp/tree/fe6c56028143a4901e2781f652287047a20e6b9e)
+[WebCPP checkout used for this proposal](https://github.com/webcpporg/webcpp/tree/fe6c56028143a4901e2781f652287047a20e6b9e)
 with `libs/config`, `libs/codecs` and `libs/secure` initialized, and the
-Boost 1.92.0 source archive with `./bootstrap.sh` completed. Use a fresh
-directory outside these checkouts. Run from this source directory.
+Boost 1.92.0 source archive with `./bootstrap.sh` completed. Run from this
+source directory and choose a new output path outside the checkouts.
 
 ```sh
 export WEBCPP_ROOT=/absolute/path/to/webcpp
 export BOOST_ROOT=/absolute/path/to/boost_1_92_0
-python3 ../verify.py "$WEBCPP_ROOT" "$BOOST_ROOT" "$PWD/../build-native" --jobs 4
+export BUILD_ROOT="$(mktemp -d)/native"
+python3 ../verify.py "$WEBCPP_ROOT" "$BOOST_ROOT" "$BUILD_ROOT" --jobs 4
 ```
 
-The verifier checks the 18 behavioral bindings, creates an isolated build
+The verifier checks B01-B17 bindings, tests B18 reporting, creates a build
 root with symlinks, invokes the actual WebCPP b2 rules with `-a` and both
 exception modes, and reads the XML with `tools/report/report.py`. See
-`../build-native/report/bencode.html`. b2 alone cannot establish success.
+`$BUILD_ROOT/report/bencode.html`. b2 alone cannot establish success.
 Use `--exceptions on` or `--exceptions off` to narrow the run.
 Each negative translation unit is a separate `webcpp.compile-fail` target.
 Inspect its diagnostic when changing a constraint. Missing prerequisites
 must also fail the corresponding positive builds.
 
 For individual programs the core requires only Config and Boost headers.
-To build the previous example copied into `main.cpp`, run
+To build the preceding function and its `main` entry point in `main.cpp`, run
 
 ```sh
 g++ -std=c++20 -Iinclude -I"$WEBCPP_ROOT/libs/config/include" \
