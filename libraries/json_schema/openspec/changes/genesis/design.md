@@ -479,6 +479,7 @@ with a slice of the suite passing on every target.
   does the catalogue, the locale header and the proofs.
 - **PD2:** an unknown keyword's IR kind carries its meaning: `unknown` (annotates) in 2019-09 and
   2020-12, `ignored` (inert) in drafts 4 to 7, refused in OpenAPI 3.0.
+  `reject` leaves an `x-` name as the dialect has it.
 - **PD3:** `ir::equivalent` is modulo the emitter's rewrites.
 - **PD4:** a `$ref` with evaluated siblings is emitted as `allOf` in drafts 4 to 7 and OpenAPI.
 - **PD5:** `error_kind::schema` (41) is reserved; no keyword raises it.

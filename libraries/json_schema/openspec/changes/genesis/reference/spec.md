@@ -268,6 +268,9 @@ enum class errc : int {
     unrepresentable = 18,       // emit: the target dialect cannot express a node
     output_not_collected = 19,  // to_json: a format needs more than validate collected
     vocabulary_conflict = 20,   // a user keyword's name is taken in a resource
+    unsupported_regex = 21,     // a valid pattern the regex backend cannot run
+    dangerous_regex = 22,       // a pattern the backend is not proven safe for
+    duplicate_keyword = 23,     // a keyword under its old name and its new one (section 6.2)
 };
 
 const boost::system::error_category& error_category() noexcept;   // "webcpp.json_schema"
@@ -1248,10 +1251,19 @@ OpenAPI 3.0.
 | `discriminator`, `example`, `xml`, `externalDocs` | OA | their annotation kinds |
 | a known keyword of a vocabulary the resource's meta-schema leaves out | 19, 20 | `unknown` (S4; `vocabulary.json`) |
 | unknown keyword | 19, 20 | `unknown` (annotation by default) |
-| unknown keyword | 4, 6, 7 | `unknown` (no annotation: these dialects have no annotation output) |
+| unknown keyword | 4, 6, 7 | `ignored` (no annotation: these dialects have no annotation output; PD2) |
 | unknown keyword but `x-` | OA | `errc::unknown_keyword` by default (the Schema Object lists what it supports) |
 | `$schema`, `$vocabulary` | all | the resource's dialect and vocabularies, not keywords |
 | a user vocabulary's keyword, active (4.8) | all | `user` |
+
+In 19 and 20, an older name beside the new name of the same keyword is
+`errc::duplicate_keyword` at the older one: `definitions` beside `$defs`, and
+`dependencies` beside `dependentRequired` when it has an array, or beside
+`dependentSchemas` when it has a schema. A node holds one keyword of a kind
+(invariant 4), and neither may be dropped (the owner's decision of
+2026-12-17: the frozen invariant stays). An array of `dependencies` is read
+with the validation vocabulary and a schema with the applicator one; an empty
+`dependencies` is `ignored`.
 
 A schema inside an unknown keyword is not loaded unless a reference reaches
 it; then it is loaded at that point, and an `$id` inside it does not

@@ -71,7 +71,7 @@ Every API that throws SHALL sit behind `#ifndef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
 - **THEN** each enumerator has the value listed, and no value is reused
 
 ### Requirement: Error codes after 15, and the category
-`errc` SHALL continue with `invalid_number` 16, `invalid_ir` 17, `unrepresentable` 18, `output_not_collected` 19, `vocabulary_conflict` 20, `unsupported_regex` 21 and `dangerous_regex` 22; a new error MUST take the next value. The category's name SHALL be `webcpp.json_schema` and its fixed identity `0x6a736368656d6100`, with `make_error_code` and the `is_error_code_enum` specialization.
+`errc` SHALL continue with `invalid_number` 16, `invalid_ir` 17, `unrepresentable` 18, `output_not_collected` 19, `vocabulary_conflict` 20, `unsupported_regex` 21, `dangerous_regex` 22 and `duplicate_keyword` 23; a new error MUST take the next value. The category's name SHALL be `webcpp.json_schema` and its fixed identity `0x6a736368656d6100`, with `make_error_code` and the `is_error_code_enum` specialization.
 
 #### Scenario: The two regex error messages
 - **WHEN** a caller requests the category message for `unsupported_regex` or `dangerous_regex`
@@ -473,7 +473,7 @@ The official meta-schemas of 2020-12 and its vocabularies, 2019-09 and its vocab
 - **THEN** the answer is the text of draft 7's meta-schema, as json-schema.org serves it
 
 ### Requirement: Meta-schema validation at compile
-With `validate_schema` (the default), `compile` SHALL validate the schema, and each document it reaches through the registry or the resolver, against its root's meta-schema, the bundled one of its dialect or the custom one its `$schema` names, before walking it; a violation MUST be `errc::meta_schema_violation` with `where` the first error's instance location in the schema, after the document's URI and a `#` when it is not the schema's own, and `what` its keyword. A bundled meta-schema SHALL be compiled once for a compile, or once for a registry, with the default options whatever the compile's are; a custom one once for each compile, with that compile's options, no registry keeping it. No meta-schema is checked against its own, so that one compile runs inside another and never more, and a bundled document is never checked. The check MUST descend as deep as a schema within `max_schema_depth` may, a deeper one being `errc::schema_too_deep`, and MUST leave to the walk a fault of a number whose double is not its value. `load`, and `compile` of an IR document, never check. With it off, the loader refuses shapes the meta-schema would refuse with `errc::invalid_keyword_value`.
+With `validate_schema` (the default), `compile` SHALL validate the schema, and each document it reaches through the registry or the resolver, against its root's meta-schema, the bundled one of its dialect or the custom one its `$schema` names, before walking it; a violation MUST be `errc::meta_schema_violation` with `where` the first error's instance location in the schema, after the document's URI and a `#` when it is not the schema's own, and `what` its keyword. A bundled meta-schema SHALL be compiled once for a compile, or once for a registry, with the default options whatever the compile's are; a custom one once for each compile, with that compile's options but `unknown`, which is about the schema and not about what checks it, no registry keeping it. No meta-schema is checked against its own, so that one compile runs inside another and never more, and a bundled document is never checked. The check MUST descend as deep as a schema within `max_schema_depth` may, a deeper one being `errc::schema_too_deep`, and MUST leave to the walk a fault of a number whose double is not its value. `load`, and `compile` of an IR document, never check. With it off, the loader refuses shapes the meta-schema would refuse with `errc::invalid_keyword_value`.
 
 #### Scenario: A negative maxLength
 - **WHEN** `{"maxLength": -1}` is compiled with the default options
@@ -509,11 +509,15 @@ A `$schema` that names no official dialect SHALL name a custom meta-schema, look
 - **THEN** the load fails with `unknown_dialect`, `where` `urn:two#/$schema`
 
 ### Requirement: Unknown keywords
-An unknown keyword SHALL be, by `unknown_keywords::dialect_default`, an annotation in 2019-09 and 2020-12, inert in drafts 4 to 7, and `errc::unknown_keyword` in OpenAPI 3.0 unless it starts with `x-`. The option MUST also offer `annotate`, `ignore` and `reject`. A schema inside an unknown keyword is loaded only when a reference reaches it, and an `$id` inside it registers no resource.
+An unknown keyword SHALL be, by `unknown_keywords::dialect_default`, an annotation in 2019-09 and 2020-12, inert in drafts 4 to 7, and `errc::unknown_keyword` in OpenAPI 3.0 unless it starts with `x-`. The option MUST also offer `annotate`, `ignore` and `reject`, each for every dialect; `reject` leaves a name that starts with `x-` as the dialect has it. A schema inside an unknown keyword is loaded only when a reference reaches it, and an `$id` inside it registers no resource.
 
 #### Scenario: A non-extension keyword in OpenAPI 3.0
 - **WHEN** an OpenAPI 3.0 schema holds `{"foo": 1}` and meta-schema validation is off
 - **THEN** the load fails with `unknown_keyword` naming `foo`
+
+#### Scenario: Unknown keywords rejected
+- **WHEN** 2020-12's `{"foo": 1}` and `{"x-foo": 1}` are loaded with `unknown_keywords::reject`
+- **THEN** the first fails with `unknown_keyword`, `where` `/foo`, and the second loads, `x-foo` an unknown keyword of the IR
 
 ### Requirement: The IR's shape
 The IR (`webcpp::json_schema::ir`) SHALL hold nodes (`always_valid`, `never_valid`, `object`; a resource, a pointer, a contiguous keyword range), resources (URI, source dialect, root, parent, vocabularies, recursive anchor), anchors, and pointers as steps (parent, name or element index), named only by index types (`node_id`, `keyword_id`, `resource_id`, `string_id`, `value_id`, `number_id`, `pointer_id`). It MUST hold no pointer inside.
@@ -593,11 +597,17 @@ In draft 4 and OpenAPI 3.0, `maximum: n` with `exclusiveMaximum: true` SHALL loa
 - **THEN** the instance is invalid
 
 ### Requirement: Compatibility keywords
-`definitions` SHALL load as `defs` named `definitions` in drafts 4, 6, 7, and in 2019-09 and 2020-12 when `compatibility_keywords` is on (the default); `dependencies` MUST split each member into a `dependent_required` (array) or `dependent_schemas` (schema) entry named `dependencies`, under the same rule. With the option off they load as `unknown`.
+`definitions` SHALL load as `defs` named `definitions` in drafts 4, 6, 7, and in 2019-09 and 2020-12 when `compatibility_keywords` is on (the default); `dependencies` MUST split each member into a `dependent_required` (array) or `dependent_schemas` (schema) entry named `dependencies`, under the same rule. With the option off they load as an unknown keyword does. An array is read with the validation vocabulary and a schema with the applicator one; a `dependencies` without members is `ignored`.
+
+In 2019-09 and 2020-12 a schema that holds the older name and the new name of one keyword MUST be `errc::duplicate_keyword`, `where` the older one and `what` naming both: `definitions` beside `$defs`, `dependencies` with an array beside `dependentRequired`, and with a schema beside `dependentSchemas`.
 
 #### Scenario: dependencies in 2020-12
 - **WHEN** 2020-12's `{"dependencies": {"a": ["b"]}}` validates `{"a": 1}` with default options
 - **THEN** the instance is invalid with a `dependent_required` error naming `b`
+
+#### Scenario: Both names of a keyword
+- **WHEN** 2020-12's `{"$defs": {}, "definitions": {}}` is loaded with default options, and with `compatibility_keywords` off
+- **THEN** the first fails with `duplicate_keyword`, `where` `/definitions`, and the second loads, `definitions` an unknown keyword
 
 ### Requirement: References hide their siblings up to draft 7
 In drafts 4, 6, 7 and OpenAPI 3.0 a `$ref` SHALL make every sibling keyword `ignored`; in 2019-09 and 2020-12 siblings MUST be evaluated with the reference.

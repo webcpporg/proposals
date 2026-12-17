@@ -46,7 +46,7 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [x] 2.4 `$dynamicRef`, the dynamic scope, and cycles refused (plan: Task E2.4)
 - [x] 2.5 Meta-schema validation at compile, and the registry's cache (plan: Task E2.5)
 - [x] 2.6 `$vocabulary` and custom meta-schemas (plan: Task E2.6)
-- [ ] 2.7 Compatibility keywords, and what an unknown keyword becomes (plan: Task E2.7)
+- [x] 2.7 Compatibility keywords, and what an unknown keyword becomes (plan: Task E2.7)
 - [ ] 2.8 Annotations (plan: Task E2.8)
 - [ ] 2.9 `unevaluated*` with marks, checkpoint and rewind (plan: Task E2.9)
 - [ ] 2.10 The measured instance depth (plan: Task E2.10)

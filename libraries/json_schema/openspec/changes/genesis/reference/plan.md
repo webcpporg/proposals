@@ -8342,6 +8342,22 @@ $G commit -m "json_schema: \$vocabulary and custom meta-schemas" -- $F
 
 ### Task E2.7: Compatibility keywords, and what an unknown keyword becomes
 
+> **Done 2026-12-17.** `source/` supersedes the code below, which it differs from in these points:
+> - a schema with the older and the new name of one keyword would put two keywords of one kind in a
+>   node, which the frozen invariant 4 forbids. The owner decided to refuse it and keep the
+>   contract: `errc::duplicate_keyword` (23, appended) at the older name. `dependencies` is refused
+>   only beside the keyword its members are entries of;
+> - both are rows of the dialect's table, `keyword_rule::compatibility` saying that the option
+>   governs them. A dialect that has them as its own (E5.0a) leaves it `false`, and nothing is
+>   refused there;
+> - an array of `dependencies` needs the validation vocabulary and a schema the applicator one; an
+>   empty `dependencies` is `ignored`;
+> - `reject` leaves an `x-` name as its dialect has it, so `ignored` in drafts 4 to 7. The function
+>   `kind_of_unknown` already answers for every dialect, so E5 only adds the tests of its loads;
+> - a custom meta-schema is compiled with the compile's options but `unknown`;
+> - the tests are in `test/compatibility_test.cpp`, which GCC 15 compiles in the container;
+> - `optional/unknownKeyword`, `refOfUnknownKeyword` and `id` were already passing.
+
 After E2.6.
 
 **Files:**
