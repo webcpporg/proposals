@@ -80,6 +80,23 @@ Fixed records and frames permit checked exhaustion without relying on throwing
 allocation. One top-level field can be selected with `find_view` without a token
 table. Generic allocation and thread safety remain the caller's responsibility.
 
+Use one record per value and one per key. When the input and configured
+bounds fit, the strict growable index packs a record into 12 bytes. Keeping
+both byte offsets makes the encoded interval available without consulting
+another record. The subtree jump skips descendants. With spare capacity,
+the builder can append a complete validated key, byte string or integer
+directly, avoiding a temporary parent link and a second update. Containers
+still need a closing update. Inspection retains warning information in a
+wider record. Record layout is an implementation detail.
+
+For repeated documents of a familiar shape, `initial_index_capacity` lets
+the caller estimate the number of records without a counting pass. Zero
+keeps automatic sizing. Reserve on the first record, cap the request at the
+input and resource bounds, and grow geometrically if needed. A scalar root
+needs one record even for a large payload. A high estimate can waste space
+or exhaust an arena, while a low estimate can cost extra allocations.
+Use fixed storage for a hard memory budget.
+
 ### D5. Give both read paths equal standing
 
 The typed parser is a `basic_parser` alias binding the record handler.
@@ -126,7 +143,9 @@ and the original suffix. It supports replacement only.
 ### D9. Complete operations
 
 Retain `parse_into` and `serialize` as the familiar typed Boost.JSON-style
-operations, with `views::parse_view` and `find_view` for borrowing.
+operations, with `views::parse_view` and `views::find_view` for borrowing.
+Expose the same strict overloads at `be::parse_view` through a using
+declaration. Both spellings enforce the same stable byte range constraint.
 The old naming exception for an owning `parse` has no remaining use.
 Request review under Codecs decision 31 for the format-local names that
 remain. Use [the optional Codecs adapter](reference/source/doc/records.adoc)

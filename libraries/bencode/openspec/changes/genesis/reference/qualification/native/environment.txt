@@ -13,7 +13,7 @@ Flags -std=c++23 -O2 -DNDEBUG -ffunction-sections -fdata-sections -Wl\,--gc-sect
 f0b535dbe7dd1a7c96bdb977088e0b5f7ba752ffcc472c9c9533de71294230dc  native.cpp
 529efdeb7693b330658abcc1bb3dbff9441d6bd4912c3cc5a0433e94559d78cd  cases.hpp
 dd4dd363fb972bbd26ec701c1fe6352d7b1dfe1bb8b821f8b5bf2094a019d7de  heap.cpp
-eb5d5a9846cb42946393b7ff9fa018d85b44a5ab83d406b8ca2157d7f4716a77  initial-tables.py
+d8e613f555dc346aa8f48ea250a07cb8e732c1f47537fde70452e3f84da8cfb3  tables.py
 544b1dd37cc7f39184b1f45bcb00790ec01428774eaa6356e63087b2a7190006  run.sh
 608b89619168757750870f845c68a873a8ca21af069cfa11c5be00e2bcc07813  ../include/webcpp/bencode.hpp
 61e13e9b588ecc86e38e90fb0ffdca1b2d86fb58ccda175fa7c6e3568e7932bc  ../include/webcpp/bencode/adapters.hpp
@@ -25,22 +25,20 @@ b91019d4ab6321d263ef3e3d9a4c761458b3f0fdee99a9ac0bd1d17bf08c41e0  ../include/web
 8549bbbcdb11558294b2c633bdfa8ec43218e7e644d25a4238b5e8d93ed2d279  ../include/webcpp/bencode/codecs.hpp
 2739d3ff9ceff8d3585abb63c5f955445bae94bf07964cf8a8e0129148bbc86d  ../include/webcpp/bencode/config.hpp
 cbd2724c63c94b28814b61d93cbfe7611a165749f770a285bc8cf41deb545d5b  ../include/webcpp/bencode/detail/integer_projection.hpp
-1fbdb844659edbd9939ad2cf7fa1e8e437ef24dd4ab362e2f28bac900f620a90  ../include/webcpp/bencode/detail/reader.hpp
+c76218bfe5855739acf6f275c9ed088281ca9de7816c41bb2c0786f523809f69  ../include/webcpp/bencode/detail/reader.hpp
 a446e6ed24f55e1bce79abdc04128d044ae8489307c7a545ac8020c505a8bcb3  ../include/webcpp/bencode/detail/write_packet.hpp
 89bc1424683e108b5aee879205856a04f2ad4205d98a91e575288abfec86bf31  ../include/webcpp/bencode/diagnostic.hpp
 ab6d932b1d67690942217a0133db210a8f6519c84ac686c7da155420e83baae8  ../include/webcpp/bencode/encoder.hpp
 def8083559c471639255dd226f3d95855a06f473d0355c6bc99cf11276aeb811  ../include/webcpp/bencode/error.hpp
 08c7e733667ba5fd38d3eb4fe9218c824268144c8663afb40a3e7dc3659286b9  ../include/webcpp/bencode/events.hpp
-c13244e89727f6c58a3b51f9df21810cb8e9d2bfd19dd7266a19709b08aeb6ed  ../include/webcpp/bencode/options.hpp
+6896d09e84952de0621027d1852c9009700327d8dd9b9f2cdedf1d1a10231e25  ../include/webcpp/bencode/options.hpp
 939ed5469a074a3c172ee4dc88bb86b9f97d7d35a7172709e59685251b08ad07  ../include/webcpp/bencode/serializer.hpp
 86937dc4338df9318a38e7329f2da40fa1e708e3f23a3a4f251962779b868bf4  ../include/webcpp/bencode/sink.hpp
 2bcab1682177707c3b393633be429e24aa88c14077358592554c205d343d84f8  ../include/webcpp/bencode/types.hpp
 e4936852735cdc32b7e3beb35e35a8462a95ca865df0e2761aef66f01e4f05e0  ../include/webcpp/bencode/validate.hpp
 014e7a48aa77732d7c1f66fd292b99409130585d6fcccdb7023f8f1660e4acdb  ../include/webcpp/bencode/views.hpp
 a204e6f0614b5a15ed65bd0129812c503359f7e92810bac2901abd1ecea1909e  ../include/webcpp/bencode/views/container.hpp
-e32b6c984c9e0faffbabcf9514f6036fa7d5c3592b3972dcb214ead41ef30a53  ../include/webcpp/bencode/views/index.hpp
+b1a8e6a29c0e42d9fce32cdd3a1d7059abbc5febd36d7dbf7a621d5283964016  ../include/webcpp/bencode/views/index.hpp
 1c5450eb3343614a6d78af51f4b4cbce53c891fec3629fef7c99f206194bb598  ../include/webcpp/bencode/views/value.hpp
-CPU affinity: taskset -c 2 for the timed and instrumented runs.
-Postprocessing scripts for the combined five runs
-d8e613f555dc346aa8f48ea250a07cb8e732c1f47537fde70452e3f84da8cfb3  tables.py
 a99622519ec4c994bce621d36aac8e0af847f7bec7eba15b455774a63528ef51  guide.py
+CPU affinity: taskset -c 2 for the timed and instrumented runs.

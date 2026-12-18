@@ -143,7 +143,30 @@ class reader {
 
     static constexpr bool digit(std::uint8_t c) noexcept { return c >= '0' && c <= '9'; }
 
-    void begin_value(byte_view part) {
+    static std::size_t scan_digits(byte_view part, std::size_t pos, std::size_t end) noexcept {
+        while (pos < end && digit(std::to_integer<std::uint8_t>(part[pos])))
+            ++pos;
+        return pos;
+    }
+
+    // Commit only complete, canonical decimals. Leave the input untouched on
+    // failure so the incremental reader can report the precise failure byte.
+    bool index_integer(byte_view part) {
+        if (part.size() < 3)
+            return false;
+        std::size_t const first = part[1] == std::byte{'-'} ? 2 : 1;
+        auto const room = (std::min)(options_.limits.max_integer_digits, part.size() - first);
+        auto const end = scan_digits(part, first, first + room);
+        if (end == first || end == part.size() || part[end] != std::byte{'e'} ||
+            (part[first] == std::byte{'0'} && (first != 1 || end != 2)))
+            return false;
+        total_ += end + 1;
+        handler_.scalar(start_, start_ + 1, total_, kind::integer, false);
+        complete_value();
+        return true;
+    }
+
+    BOOST_FORCEINLINE void begin_value(byte_view part) {
         auto const c = std::to_integer<std::uint8_t>(part.front());
         start_ = total_;
         auto const& lim = options_.limits;
@@ -174,6 +197,10 @@ class reader {
         if (tokens_ >= lim.max_tokens)
             return reject(errc::token_limit_exceeded, total_);
         ++tokens_;
+        if constexpr (Index && requires { handler_.has_room(); }) {
+            if (c == 'i' && handler_.has_room() && index_integer(part))
+                return;
+        }
         digits_ = 0;
         negative_ = zero_ = nonminimal_ = false;
         if (digit(c)) {
@@ -247,8 +274,7 @@ class reader {
             auto const room = options_.limits.max_integer_digits - digits_;
             auto const end = n + (std::min)(room, part.size() - n);
             auto const from = n;
-            while (n < end && digit(std::to_integer<std::uint8_t>(part[n])))
-                ++n;
+            n = scan_digits(part, n, end);
             digits_ += n - from;
         }
         if (!n) {
@@ -348,45 +374,74 @@ class reader {
                 emit({event_kind::key, {}, start_, total_, payload_, 0, nonminimal_});
             return;
         }
-        auto& frame = top();
         auto const current = source_.subspan(payload_, length_);
+        if (!accept_key(current))
+            return;
+        open_item({event_kind::key, current, start_, total_, payload_, length_, nonminimal_},
+                  kind::byte_string);
+    }
+
+    bool accept_key(byte_view current) {
+        auto& frame = top();
         auto const previous = source_.subspan(frame.previous_offset, frame.previous_size);
         if (frame.count && !byte_less{}(previous, current)) {
             auto const code = byte_less{}(current, previous) ? errc::unordered_dictionary_keys
                                                              : errc::duplicate_dictionary_key;
-            return reject(code, start_);
+            reject(code, start_);
+            return false;
         }
         frame.previous_offset = payload_;
         frame.previous_size = length_;
         frame.pending = true;
         state_ = state::value;
-        open_item({event_kind::key, current, start_, total_, payload_, length_, nonminimal_},
-                  kind::byte_string);
+        return true;
     }
 
-    // The caller has already capped part at the document budget. A partial
-    // length or payload falls back to the common budget and end-of-input checks.
-    void index_string(byte_view part) {
-        // The short canonical forms need no overflow arithmetic. Slow or
-        // malformed prefixes still use length() for exact failure positions.
+    // Recognize a bounded canonical prefix without modifying the reader.
+    // Longer or malformed prefixes use length() for overflow and diagnostics.
+    std::size_t index_header(byte_view part, std::size_t& size) const noexcept {
         auto const& lim = options_.limits;
-        auto const first = std::to_integer<unsigned>(part[0]) - '0';
-        if (part.size() >= 2 && part[1] == std::byte{':'} && lim.max_length_digits &&
-            first <= lim.max_string_size) {
-            length_ = first;
-            ++total_;
-            part = part.subspan(2);
-            begin_bytes();
-        } else if (part.size() >= 3 && first && part[2] == std::byte{':'} &&
-                   digit(std::to_integer<std::uint8_t>(part[1])) && lim.max_length_digits >= 2 &&
-                   first * 10 + (std::to_integer<unsigned>(part[1]) - '0') <= lim.max_string_size) {
-            length_ = first * 10 + (std::to_integer<unsigned>(part[1]) - '0');
-            total_ += 2;
-            part = part.subspan(3);
-            begin_bytes();
+        auto n = std::to_integer<std::size_t>(part[0]) - '0';
+        std::size_t i = 1;
+        if (n) {
+            constexpr auto safe = std::numeric_limits<std::size_t>::digits10;
+            auto const end = (std::min)({part.size(), lim.max_length_digits, std::size_t{safe}});
+            while (i < end && digit(std::to_integer<std::uint8_t>(part[i]))) {
+                n = 10 * n + (std::to_integer<unsigned>(part[i]) - '0');
+                ++i;
+            }
         }
-        if (error_)
-            return;
+        if (i >= part.size() || part[i] != std::byte{':'} || i > lim.max_length_digits ||
+            n > lim.max_string_size)
+            return 0;
+        size = n;
+        return i + 1;
+    }
+
+    // The span is already capped at the document budget. Skip binary payloads
+    // by length. Growth, partial data and inspection keep the normal lifecycle.
+    void index_string(byte_view part) {
+        if (auto head = index_header(part, length_)) {
+            part = part.subspan(head);
+            if constexpr (requires { handler_.has_room(); }) {
+                if (length_ <= part.size() && handler_.has_room()) {
+                    payload_ = start_ + head;
+                    total_ = payload_ + length_;
+                    if (key_) {
+                        if (!accept_key(part.first(length_)))
+                            return;
+                    } else {
+                        complete_value();
+                    }
+                    handler_.scalar(start_, payload_, total_, kind::byte_string, key_);
+                    return;
+                }
+            }
+            total_ += head - 1;
+            begin_bytes();
+            if (error_)
+                return;
+        }
         while (!part.empty() && state_ == state::length) {
             length(std::to_integer<std::uint8_t>(part.front()));
             if (error_)

@@ -60,6 +60,12 @@ struct parse_options {
     framing mode = framing::document;
     /** Whether a redundant length spelling fails or is flagged for inspection. */
     parsing_mode policy = parsing_mode::strict;
+    /** Initial slot estimate for a growable array or object index.
+        Zero selects automatic growth. Each key and each value uses one slot.
+        The estimate is capped by the input size and resource limits. It never
+        limits growth. Scalar roots, fixed storage and non-index readers ignore it.
+    */
+    std::size_t initial_index_capacity = 0;
 };
 
 /** Configure the canonical writer. */

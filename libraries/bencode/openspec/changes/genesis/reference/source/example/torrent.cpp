@@ -36,13 +36,15 @@ int main(int argc, char** argv) {
         return 1;
     }
     // Pass these original bytes, including both dictionary markers, to a v1 SHA-1 consumer.
-    auto original = field->encoded_bytes();
-    auto info = be::views::parse_view(original);
-    if (!info || !info->root().is_object()) {
+    auto input = field->encoded_bytes();
+    be::parse_options options;
+    options.initial_index_capacity = 9;
+    auto doc = be::parse_view(input, options);
+    if (!doc || !doc->root().is_object()) {
         return 1;
     }
-    auto name = info->root().at("name");
-    auto pieces = info->root().at("pieces");
+    auto name = doc->root().at("name");
+    auto pieces = doc->root().at("pieces");
     if (!name || !name->is_byte_string() || !pieces || !pieces->is_byte_string()) {
         return 1;
     }
@@ -50,7 +52,7 @@ int main(int argc, char** argv) {
     if (hashes.size() % 20 != 0) {
         return 1;
     }
-    std::cout << "Bytes to hash " << original.size() << '\n';
+    std::cout << "Bytes to hash " << input.size() << '\n';
     std::cout << "Piece hashes " << hashes.size() / 20 << '\n';
 
     // Write an updated torrent in separate storage. Offsets inside info are relative to it.

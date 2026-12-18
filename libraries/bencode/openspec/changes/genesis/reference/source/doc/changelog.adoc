@@ -12,6 +12,7 @@
 === Unreleased
 
 // tag::unreleased[]
+* Improved indexed reads and added an optional initial record count estimate.
 * Added strict Bencode validation, immutable indexed views and exact field selection.
 * Added incremental callbacks and checked conversion of signed decimal integers.
 * Added application record adapters, canonical encoders and optional WebCPP Codecs support.

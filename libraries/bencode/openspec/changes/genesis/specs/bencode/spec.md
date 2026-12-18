@@ -94,6 +94,8 @@ Borrowed values SHALL expose exact bytes and half-open offsets into caller-owned
 
 The growable navigation index SHALL use the selected standard memory resource. The caller MUST keep its backing store and input alive. Fixed storage SHALL allow recoverable exhaustion.
 
+`be::parse_view` SHALL expose the same overloads and stable byte range constraint as `be::views::parse_view`. The `std::size_t` member `parse_options::initial_index_capacity` SHALL default to zero for automatic sizing. For a growable strict or inspection index with an array or object root, a positive estimate SHALL request an initial reservation in records when the first slot is needed. The request SHALL be the minimum of the estimate, the input byte count, `limits.max_document_size`, `limits.max_tokens` and the vector's maximum size. The index SHALL grow past an underestimate subject to the existing limits and available memory. A scalar root SHALL request one record. Fixed indexes, `views::find_view` and event readers SHALL ignore the estimate.
+
 #### Scenario: B10 Caller storage
 
 - **GIVEN** a tracked resource and an immutable input

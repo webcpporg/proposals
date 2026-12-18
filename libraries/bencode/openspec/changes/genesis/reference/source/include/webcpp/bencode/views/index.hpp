@@ -128,6 +128,27 @@ struct index_builder {
     /** Upper bound on requested capacity, including partially parsed tokens. */
     std::size_t max_slots{};
 
+    /** A complete strict scalar can be published without growing the vector. */
+    [[nodiscard]] bool has_room() const noexcept
+        requires std::same_as<Slot, strict_record>
+    {
+        return used < owned->capacity();
+    }
+
+    /** Write the final one-slot jump without changing the open parent.
+        @pre has_room() and a validated scalar within the compact input limits.
+    */
+    void scalar(std::size_t begin, std::size_t payload, std::size_t end, kind type, bool key)
+        requires std::same_as<Slot, strict_record>
+    {
+        auto& r = owned->emplace_back();
+        r.begin_ = static_cast<Word>(begin | ((payload - begin) << 26));
+        r.end_ = static_cast<Word>(end);
+        r.link_ = (1u << 3) | (key ? 4u : 0u) | static_cast<Word>(type);
+        ++used;
+        slots = *owned;
+    }
+
     /** Replaces a temporary parent link with a forward jump at completion. */
     void close(event const& e) noexcept {
         auto& r = slots[top - 1];
@@ -196,7 +217,9 @@ struct index_builder {
             // container can open one slot per byte before the reader fails.
             auto const bytes = (std::min)(input.size(), options.limits.max_document_size);
             max_slots = (std::min)({bytes, options.limits.max_tokens, owned->max_size()});
-            initial = (std::min)({std::size_t{16}, bytes / 2, max_slots});
+            auto const hint = options.initial_index_capacity;
+            initial = hint ? (std::min)(hint, max_slots)
+                           : (std::min)({std::size_t{16}, bytes / 2, max_slots});
             if (initial == 0 && max_slots)
                 initial = 1;
         }
@@ -219,21 +242,21 @@ struct index_builder {
 };
 
 /** Selects the word width once, without narrowing any byte or token offset. */
-inline result<document_view> build_index(byte_view input, limits bounds, parsing_mode policy,
+inline result<document_view> build_index(byte_view input, parse_options options,
                                          std::span<index_record> fixed,
                                          std::pmr::memory_resource* resource,
                                          std::optional<parser_workspace> work) {
     static_assert(static_cast<unsigned>(kind::object) <= 3);
     // Full-width tables cannot have more slots than SIZE_MAX / sizeof(record).
     static_assert(sizeof(index_record) >= 8);
-    parse_options options{bounds, framing::document, policy};
+    auto const& bounds = options.limits;
     // An element or member occupies at least one token. A loose limit on
     // container size cannot force a wide table for a small document.
     auto const bytes = (std::min)(input.size(), bounds.max_document_size);
     auto const tokens = (std::min)(bytes, bounds.max_tokens);
     auto const count =
         (std::min)(tokens, (std::max)(bounds.max_array_elements, bounds.max_dictionary_entries));
-    if (resource && policy == parsing_mode::strict && bytes <= strict_record::input_limit &&
+    if (resource && options.policy == parsing_mode::strict && bytes <= strict_record::input_limit &&
         tokens <= strict_record::token_limit && count <= strict_record::count_limit) {
         index_builder<strict_record> builder;
         builder.owned.emplace(resource);
@@ -278,8 +301,7 @@ template <stable_byte_range R>
         return fail(errc::invalid_argument, 0, stage::index);
     if (options.mode != framing::document || options.policy != parsing_mode::strict)
         return fail(errc::invalid_argument, 0, stage::index);
-    return detail::build_index(byte_view{input}, options.limits, parsing_mode::strict, {}, resource,
-                               work);
+    return detail::build_index(byte_view{input}, options, {}, resource, work);
 }
 
 /** Indexes a strict document with default limits and a borrowed PMR resource.
@@ -310,8 +332,8 @@ template <stable_byte_range R, detail::index_buffer I>
                                                std::optional<parser_workspace> work = {}) {
     if (options.mode != framing::document || options.policy != parsing_mode::strict)
         return fail(errc::invalid_argument, 0, stage::index);
-    return detail::build_index(byte_view{input}, options.limits, parsing_mode::strict,
-                               std::span<index_record>{index}, nullptr, work);
+    return detail::build_index(byte_view{input}, options, std::span<index_record>{index}, nullptr,
+                               work);
 }
 
 /** Indexes one full document, recording every subtree with a redundant length.
@@ -333,8 +355,8 @@ template <stable_byte_range R>
         return fail(errc::invalid_argument, 0, stage::index);
     if (options.mode != framing::document)
         return fail(errc::invalid_argument, 0, stage::index);
-    return detail::build_index(byte_view{input}, options.limits, parsing_mode::inspect, {},
-                               resource, work);
+    options.policy = parsing_mode::inspect;
+    return detail::build_index(byte_view{input}, options, {}, resource, work);
 }
 
 /** Inspects a document with default limits and a borrowed PMR resource.
@@ -364,10 +386,16 @@ template <stable_byte_range R, detail::index_buffer I>
                                                  std::optional<parser_workspace> work = {}) {
     if (options.mode != framing::document)
         return fail(errc::invalid_argument, 0, stage::index);
-    return detail::build_index(byte_view{input}, options.limits, parsing_mode::inspect,
-                               std::span<index_record>{index}, nullptr, work);
+    options.policy = parsing_mode::inspect;
+    return detail::build_index(byte_view{input}, options, std::span<index_record>{index}, nullptr,
+                               work);
 }
 
 }  // namespace webcpp::bencode::views
+
+namespace webcpp::bencode {
+/** Expose the same borrowing overloads as views::parse_view. */
+using views::parse_view;
+}  // namespace webcpp::bencode
 
 #endif  // WEBCPP_BENCODE_VIEWS_INDEX_HPP

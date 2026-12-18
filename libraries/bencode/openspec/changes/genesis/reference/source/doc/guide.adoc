@@ -93,13 +93,15 @@ throws a Boost.System exception on failure.
 |API |Use when |Resource or lifetime
 |`validate_canonical` |Checking one complete input |Container frames, no index
 |`views::find_view` |Selecting one top-level field and validating the whole input |Result borrows input only
-|`views::parse_view` |Navigating a complete validated document repeatedly |Retain the input and index
+|`parse_view` |Navigating a complete validated document repeatedly |Retain the input and index
 |`views::inspect_view` |Investigating a length such as `03:abc` |Same index contract, flags nonminimal lengths
 |`basic_parser<Handler>` |Processing fragments and custom events |Handler consumes each slice before returning
 |`parser_for<T>` |Decoding application records over multiple writes |Destination outlives parser use
 |`parse_into` |Decoding a complete input directly |Caller supplies a separate writable destination
 |===
 
+`be::parse_view` and `be::views::parse_view` name the same overloads.
+Pass a stable, contiguous range of bytes, such as a `be::byte_view`.
 `document_view` owns its growable index or binds the supplied index slots.
 Either way, keep the original bytes unchanged and alive. Moving the document
 invalidates its node handles and iterators. Reacquire them from the destination.
@@ -118,10 +120,31 @@ many lookups can project records into its own index. An inspection result
 reports `is_canonical()` and `first_noncanonical()` for a subtree. Inspection
 preserves redundant length digits and still checks integer spelling and key order.
 
+=== Estimate index storage
+
+Count one record for each value, including the root and nested containers,
+and one for each key. A byte string occupies one record regardless of its
+length. Closing delimiters need no records. For inputs of a familiar shape,
+set `parse_options::initial_index_capacity` to the estimated record count.
+The default of zero leaves sizing to the library.
+
+For a growable array or object root, `parse_view` and `views::inspect_view`
+reserve space on the first insertion. They cap a positive estimate at the
+smallest of the input byte count, `limits.max_document_size`,
+`limits.max_tokens` and the vector's maximum size. The index grows if needed.
+A high estimate can exhaust a small arena even when the final index would fit.
+A scalar root requests just one slot. Fixed tables, `views::find_view` and
+event readers ignore the estimate.
+
+The compact strict index uses 12 bytes per record when its offsets, jumps
+and counts fit. With room in the table, it can append a complete validated
+scalar or key in one step. Wider tables and inspection can use more memory.
+Allow for unused capacity and for both allocations during growth.
+
 For a growable table, pass a pointer to a
 https://en.cppreference.com/w/cpp/memory/memory_resource.html[standard memory resource]
-as the second
-argument to `parse_view` or `inspect_view`. The caller owns the resource.
+as the second argument to `parse_view` or `views::inspect_view`, or as
+the third argument after the options. The caller owns the resource.
 Destroy the document before releasing its arena. The resource applies to the
 index alone. A null pointer is invalid. With exceptions enabled, both functions
 translate a resource's `std::bad_alloc` into a result with error code
@@ -144,6 +167,10 @@ piece digest contains an embedded zero. The reserved tracker name is never
 contacted. The program extracts the input to the hash function and counts
 20-byte hashes. A full torrent validator would also check piece geometry
 and each required protocol field.
+
+The example estimates nine records for this fixture's `info` dictionary.
+The object itself takes one, and its four key-value pairs take two each.
+Additional fields can grow the index without changing the estimate.
 
 [source,cpp]
 ----

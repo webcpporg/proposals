@@ -206,10 +206,12 @@ void lookup() {
 
 // Observe individual vector requests separately from total PMR space.
 struct meter final : std::pmr::memory_resource {
-    std::size_t peak_request{}, live{};
+    std::size_t requests{}, first{}, peak_request{}, live{};
 
     void* do_allocate(std::size_t n, std::size_t alignment) override {
         auto* p = std::pmr::new_delete_resource()->allocate(n, alignment);
+        if (requests++ == 0)
+            first = n;
         peak_request = (std::max)(peak_request, n);
         live += n;
         return p;
@@ -224,6 +226,102 @@ struct meter final : std::pmr::memory_resource {
         return this == &other;
     }
 };
+
+void initial_capacity() {
+    constexpr auto slot = sizeof(v::detail::strict_record);
+    auto const input = be::as_bytes(wire);
+    be::parse_options options;
+    BOOST_TEST(options.initial_index_capacity == 0);
+
+    // The estimate counts the root, dictionary keys and values, but no end markers.
+    meter exact;
+    options.initial_index_capacity = 18;
+    {
+        auto doc = be::parse_view(input, options, &exact);
+        if (BOOST_TEST(doc.has_value()))
+            check_tree(*doc);
+        BOOST_TEST(exact.requests == 1 && exact.live == 18 * slot);
+    }
+    BOOST_TEST(exact.live == 0);
+
+    meter low;
+    options.initial_index_capacity = 1;
+    auto grown = be::parse_view(input, options, &low);
+    if (BOOST_TEST(grown.has_value()))
+        check_tree(*grown);
+    BOOST_TEST(low.first == slot && low.requests > 1);
+
+    meter inspection;
+    options.initial_index_capacity = 7;
+    auto inspected = v::inspect_view(be::as_bytes(legacy), options, &inspection);
+    if (BOOST_TEST(inspected.has_value()))
+        check_warnings(*inspected);
+    BOOST_TEST(inspection.requests == 1 && inspection.live == 7 * sizeof(v::detail::small_record));
+
+    options.initial_index_capacity = (std::numeric_limits<std::size_t>::max)();
+    meter capped;
+    auto large = be::parse_view(input, options, &capped);
+    BOOST_TEST(large && capped.first == input.size() * slot);
+    meter scalar;
+    auto one = be::parse_view(be::as_bytes("10:0123456789"), options, &scalar);
+    BOOST_TEST(one && one->token_count() == 1 && scalar.first == slot);
+
+    std::array<v::index_record, 18> fixed{};
+    BOOST_TEST(be::parse_view(input, fixed, options).has_value());
+    rejects(be::parse_view(input, std::span(fixed).first(17), options),
+            be::errc::workspace_exhausted);
+}
+
+void complete_scalars() {
+    // Adjacent scalars with exact limits. The final payload byte looks like a delimiter.
+    std::string mixed = "li-";
+    mixed.append(4096, '9');
+    mixed += "e10:012345678ee";
+    be::parse_options options;
+    options.limits.max_integer_digits = 4096;
+    options.limits.max_length_digits = 2;
+    options.limits.max_string_size = 10;
+    options.initial_index_capacity = 3;
+    auto doc = be::parse_view(be::as_bytes(mixed), options);
+    if (!BOOST_TEST(doc && doc->token_count() == 3))
+        return;
+    auto number = doc->root().at(0);
+    BOOST_TEST(number && number->is_integer() &&
+               number->get_integer() == std::string_view(mixed).substr(2, 4097));
+    auto bytes = doc->root().at(1);
+    BOOST_TEST(bytes && bytes->source_offset().value == 4100 &&
+               be::as_text(bytes->payload_bytes()) == "012345678e");
+
+    // A fast path must report the same failing byte and consumed prefix as the reader.
+    auto reject = [](std::string_view text, be::errc why, std::size_t offset, std::size_t consumed,
+                     be::limits limits = {}) {
+        be::parse_options opts{.limits = limits, .initial_index_capacity = 8};
+        auto result = be::parse_view(be::as_bytes(text), opts);
+        if (!BOOST_TEST(!result))
+            return;
+        auto const& error = result.error();
+        BOOST_TEST(error.code == why && error.where == be::stage::parse);
+        BOOST_TEST(error.offset.value == offset && error.consumed == consumed);
+    };
+    using enum be::errc;
+    reject(mixed, digit_limit_exceeded, 4098, 4098, {.max_integer_digits = 4095});
+    reject("li0ee", digit_limit_exceeded, 2, 2, {.max_integer_digits = 0});
+    reject("li-0ee", invalid_integer, 3, 3);
+    reject("li-42xe", invalid_integer, 5, 5);
+    reject("li-42", incomplete_document, 5, 5);
+    reject("li-42ee", size_limit_exceeded, 4, 4, {.max_document_size = 4});
+    reject("l01:xe", non_canonical_encoding, 1, 2);
+    reject("l1x", invalid_string_length, 2, 2);
+    reject("l0:e", digit_limit_exceeded, 1, 1, {.max_length_digits = 0});
+    reject("l12:foobar", incomplete_string, 10, 10);
+    reject("l10:abcdefghije", digit_limit_exceeded, 2, 2, {.max_length_digits = 1});
+    reject("l10:abcdefghije", size_limit_exceeded, 4, 4, {.max_document_size = 4});
+    reject("d10:abcdefghij0:e", size_limit_exceeded, 2, 2, {.max_string_size = 9});
+    reject("d2:a", incomplete_string, 4, 4);
+    reject("d1:a0:e", token_limit_exceeded, 4, 4, {.max_tokens = 2});
+    reject("d1:ai1e1:ai2ee", duplicate_dictionary_key, 7, 10);
+    reject("d1:bi1e1:ai2ee", unordered_dictionary_keys, 7, 10);
+}
 
 void budgets() {
     std::string many = "l";
@@ -244,12 +342,20 @@ void budgets() {
     options.limits.max_tokens = 17;
     rejects(v::parse_view(all, options, &tokens), be::errc::token_limit_exceeded);
     BOOST_TEST(tokens.live == 0 && tokens.peak_request <= 17 * slot);
+    meter capped_tokens;
+    options.initial_index_capacity = 8192;
+    rejects(be::parse_view(all, options, &capped_tokens), be::errc::token_limit_exceeded);
+    BOOST_TEST(capped_tokens.live == 0 && capped_tokens.first == 17 * slot);
 
     meter bytes;
     options = {};
     options.limits.max_document_size = 2;
     rejects(v::parse_view(all, options, &bytes), be::errc::size_limit_exceeded);
     BOOST_TEST(bytes.live == 0 && bytes.peak_request <= slot);
+    meter capped_bytes;
+    options.initial_index_capacity = 8192;
+    rejects(be::parse_view(all, options, &capped_bytes), be::errc::size_limit_exceeded);
+    BOOST_TEST(capped_bytes.live == 0 && capped_bytes.first == 2 * slot);
 
     meter wide;
     options = {};
@@ -275,6 +381,8 @@ void budgets() {
 int main() {
     layouts();
     lookup();
+    initial_capacity();
+    complete_scalars();
     budgets();
     return boost::report_errors();
 }
