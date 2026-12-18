@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-18
+webcpp:
+  library: organization
+  title: "organization: require Boost 1.93 and C++23 across webcpp"
+  kind: organization
+  port_of: null
+  status: draft
+  release: null
+  implementation: https://github.com/webcpporg/webcpp
+  decided: null
