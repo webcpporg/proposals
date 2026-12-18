@@ -1,0 +1,66 @@
+<!--
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+WebCPP Bencode offline benchmark page.
+-->
+<div id="browser">
+<nav aria-label="Browser benchmark controls">
+<label>Task<select id="task">
+<option value="decode">Decode</option>
+<option value="encode">Encode</option>
+<option value="roundtrip">Round trip</option>
+<option value="extract">Extract a field</option>
+</select></label>
+<label>Input<select id="fixture"></select></label>
+<label>Time per document<select id="stat">
+<option value="median_us">Median</option>
+<option value="p95_us">95th percentile</option>
+</select></label>
+</nav>
+<div role="status" aria-atomic="true">
+<p id="webMeta"></p>
+<p id="webScope"></p>
+</div>
+<div class="webCards">
+<section aria-labelledby="chromeTitle">
+<div class="top"><h2 id="chromeTitle">Chrome</h2><span id="chromeVersion"></span></div>
+<table id="chrome" aria-labelledby="chromeTitle"></table>
+</section>
+<section aria-labelledby="firefoxTitle">
+<div class="top"><h2 id="firefoxTitle">Firefox</h2><span id="firefoxVersion"></span></div>
+<table id="firefox" aria-labelledby="firefoxTitle"></table>
+</section>
+</div>
+<div class="webLegend">
+<p class="caption">Shorter bars mean less time. Both browsers share a scale. Changes use the JavaScript time in the same browser as the baseline. A minus sign means less time.</p>
+<button id="webExport" type="button">Download six rows · CSV</button>
+</div>
+<aside>
+<div><h3>Which bytes move?</h3>
+<p><strong>Resident</strong> keeps buffers in WebAssembly memory. <strong>With copies</strong> includes transferring bytes across the JavaScript boundary. <span id="copyScope"></span> Decoded objects stay in the runtime that built them.</p></div>
+<div><h3>What is comparable?</h3>
+<p id="modelScope"></p>
+<p>Browser results cover elapsed time. The native suite reports heap usage and instruction counts for a separate workload.</p></div>
+</aside>
+<details>
+<summary>Measurement method and scope</summary>
+<p>The isolated JavaScript bundle matches the codec sources in WebTorrent 3.0.21 via parse-torrent 11.0.24. The WebAssembly build uses Emscripten 6.0.11, C++23 and Boost 1.93.0 with <code>-O3 -DNDEBUG -fno-exceptions</code>. Both browsers ran headless on Linux x86-64 on an Intel Xeon Platinum 8573C.</p>
+<p>Each result summarizes 45 batch averages from three fresh browser processes, with five warm-up and 15 timed blocks per process. The order of implementations varies by block. The p95 describes batches, so an individual call may take longer. The timer excludes module loading, hashing, networking and full output checks.</p>
+<p>Results cover canonical inputs with matching outputs for the selected task. JavaScript and WebCPP have different integer limits and validation policies. File sizes for this build were 5,971 bytes of bundled JavaScript for the codec and 68,815 bytes of Wasm plus 5,422 bytes of JavaScript for WebCPP. All sizes are uncompressed.</p>
+</details>
+<section aria-labelledby="matrixTitle" id="allCases">
+<div class="top"><h2 id="matrixTitle">All tasks relative to JavaScript</h2>
+<button id="allExport" type="button">Download all browser rows · CSV</button></div>
+<p class="caption"><span id="matrixStat"></span> Select a row label to see its times above. The columns distinguish resident buffers from transfers across the runtime boundary.</p>
+<table id="matrix" aria-labelledby="matrixTitle">
+<thead><tr><th scope="col" rowspan="2">Task and input</th><th scope="colgroup" colspan="2">Chrome</th><th scope="colgroup" colspan="2">Firefox</th></tr>
+<tr><th scope="col">Resident</th><th scope="col">With copies</th><th scope="col">Resident</th><th scope="col">With copies</th></tr></thead>
+<tbody></tbody>
+</table>
+</section>
+<footer><p>WebCPP Bencode in WebAssembly &nbsp; · &nbsp; WebTorrent bencode 4.0.1 in JavaScript &nbsp; · &nbsp; All summary rows are embedded in this page.</p></footer>
+</div>

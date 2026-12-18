@@ -5,18 +5,23 @@
 # accompanying file LICENSE_1_0.txt or copy at
 # https://www.boost.org/LICENSE_1_0.txt)
 
-"""Run the two b2 Emscripten all.test builds in real Chromium and Firefox."""
+"""Run Emscripten B2 tests and examples in Chrome or Chromium, and Firefox."""
 
 import argparse
 import hashlib
 import json
+import re
 import shlex
 import subprocess
+import xml.etree.ElementTree as ET
+from dataclasses import dataclass
 from importlib.metadata import version
 from pathlib import Path
 
 from playwright.sync_api import Error, sync_playwright
 
+SOURCE = Path(__file__).resolve().parents[1]
+MODES = ("on", "off")
 ORIGIN = "http://127.0.0.1/"
 PAGE = """<!doctype html><meta charset="utf-8"><title>Bencode integration</title>
 <script>
@@ -25,7 +30,10 @@ const report = window.testReport;
 const fail = reason => { report.error = String(reason); };
 window.addEventListener("error", event => fail(event.message));
 window.addEventListener("unhandledrejection", event => fail(event.reason));
+const fixtureBytes = @INPUT@;
+let fixtureIndex = 0;
 var Module = {
+    stdin: () => fixtureBytes[fixtureIndex++] ?? null,
     print: line => report.stdout.push(line),
     printErr: line => report.stderr.push(line),
     onAbort: fail,
@@ -39,72 +47,127 @@ var Module = {
     }]
 };
 </script>
-<script src="all.js"></script>"""
+<script src="@SCRIPT@"></script>"""
 
 
-def builds(root):
-    """Reject missing or ambiguous builds instead of silently skipping a mode."""
-    result = {}
+@dataclass(frozen=True)
+class Program:
+    group: str
+    name: str
+    mode: str
+    script: Path
+    objects: tuple[Path, ...]
+
+    @property
+    def key(self):
+        return f"{self.group}/{self.name}"
+
+
+def integration(root):
+    """Keep the original two-build invocation available without an XML report."""
+    seen = set()
     for js in sorted(root.rglob("all.js")):
-        mode = "off" if "exception-handling-off" in js.relative_to(root).parts else "on"
-        if mode in result:
+        relative = js.relative_to(root)
+        mode = "off" if "exception-handling-off" in relative.parts else "on"
+        if mode in seen:
             raise ValueError(f"More than one all.js for exception handling {mode}")
-        payload = {f.name: f.read_bytes() for f in (js, js.with_suffix(".wasm"))}
-        if not payload["all.js"] or not payload["all.wasm"].startswith(b"\x00asm"):
-            raise ValueError(f"Missing JavaScript or invalid WebAssembly pair at {js}")
-        result[mode] = (str(js.relative_to(root)), payload)
-    if set(result) != {"on", "off"}:
-        raise ValueError(f"Expected both exception modes under {root}, found {sorted(result)}")
-    return result
+        seen.add(mode)
+        objects = [js.with_suffix(".o")]
+        if mode == "off":
+            objects.append(root.parents[3] / relative.parent / "throw_exception.o")
+        yield Program("test", "all", mode, js, tuple(objects))
+    if seen != set(MODES):
+        raise ValueError(f"Missing Emscripten variant under {root}")
+
+
+def suite(xml, root):
+    """Follow the actual link dependencies, including fuzz.cpp and the throw hook."""
+    tests = (SOURCE / "test/Jamfile").read_text()
+    examples = (SOURCE / "example/Jamfile").read_text()
+    names = {
+        "test": set(re.findall(r"^webcpp\.run (\w+) :", tests, re.M))
+                - set(re.findall(r"^webcpp\.run (\w+) : .* : : native ;", tests, re.M)),
+        "example": set(re.findall(r"^webcpp\.example (\w+)\.cpp", examples, re.M)),
+    }
+    if "all" not in names["test"] or not names["example"]:
+        raise ValueError("Incomplete Bencode test or example registrations")
+    targets = {}
+    for target in ET.parse(xml).findall("targets/target"):
+        name = target.findtext("name")
+        if not name.endswith((".js", ".o")):
+            continue
+        folder = Path(target.findtext("path"))
+        if not any(part.startswith("emscripten-") for part in folder.parts):
+            continue
+        mode = "off" if "exception-handling-off" in folder.parts else "on"
+        if (mode, name) in targets:
+            raise ValueError(f"Multiple configurations for {mode} {name}")
+        path = root.parents[4] / folder / name.split("//")[-1]
+        edges = [d.text for d in target.findall("dependencies/dependency") if d.text.endswith(".o")]
+        targets[mode, name] = path, edges
+    for mode in MODES:
+        for group, stems in names.items():
+            for name in sorted(stems):
+                script, edges = targets[mode, f"libs/bencode/{group}//{name}.js"]
+                objects = tuple(targets[mode, edge][0] for edge in edges)
+                if not objects or not script.is_relative_to(root.parents[1] / group):
+                    raise ValueError(f"Invalid Emscripten target for {mode} {script}")
+                yield Program(group, name, mode, script, objects)
+
+
+def artifacts(js):
+    files = {f.name: f.read_bytes() for f in (js, js.with_suffix(".wasm"))}
+    if not files[js.name] or not files[js.with_suffix(".wasm").name].startswith(b"\x00asm"):
+        raise ValueError(f"Missing JavaScript or invalid WebAssembly pair at {js}")
+    return files
 
 
 def digests(payload):
     return {name: hashlib.sha256(blob).hexdigest() for name, blob in payload.items()}
 
 
-def web_builds(programs, args):
-    """Relink original objects for browsers when b2 used Node-only NODERAWFS."""
-    inputs = {}
+def web_build(program, args):
+    """Relink original objects for browsers when B2 used Node-only NODERAWFS."""
+    root = args.all_test.parents[1] if args.suite else args.all_test
+    script = str(program.script.relative_to(root))
+    payload = artifacts(program.script)
     if not args.emxx:
-        return programs, inputs
-    web = {}
-    for mode, (script, payload) in programs.items():
-        relative = Path(script)
-        objects = [(args.all_test / relative).with_suffix(".o")]
-        if mode == "off":
-            # b2 builds the WebCPP throw hook under bin/<same variant>.
-            objects.append(args.all_test.parents[3] / relative.parent / "throw_exception.o")
-        output = args.web_dir / mode / "all.js"
-        output.parent.mkdir(parents=True, exist_ok=True)
-        flags = ["-fwasm-exceptions" if mode == "on" else "-fno-exceptions",
-                 "-O0", "-g0", "-m32", "-sENVIRONMENT=web", "-sEXIT_RUNTIME=1"]
-        inputs[mode] = {
-            "script": script,
-            "b2_sha256": digests(payload),
-            "objects_sha256": digests({obj.name: obj.read_bytes() for obj in objects}),
-            "link_flags": flags,
-        }
-        command = [str(args.emxx), *flags, *map(str, objects), "-o", str(output)]
-        print(shlex.join(command), flush=True)
-        subprocess.run(command, check=True)
-        web[mode] = (str(output.relative_to(args.web_dir)),
-                     {f.name: f.read_bytes() for f in (output, output.with_suffix(".wasm"))})
-    return web, inputs
+        return script, payload, None
+    output = args.web_dir / program.mode
+    if args.suite:
+        output /= program.group
+    output /= program.script.name
+    output.parent.mkdir(parents=True, exist_ok=True)
+    flags = ["-fwasm-exceptions" if program.mode == "on" else "-fno-exceptions",
+             "-O0", "-g0", "-m32", "-sENVIRONMENT=web", "-sEXIT_RUNTIME=1"]
+    inputs = {
+        "script": script,
+        "b2_sha256": digests(payload),
+        "objects_sha256": digests({obj.name: obj.read_bytes() for obj in program.objects}),
+        "link_flags": flags,
+    }
+    command = [str(args.emxx), *flags, *map(str, program.objects), "-o", str(output)]
+    print(shlex.join(command), flush=True)
+    subprocess.run(command, check=True)
+    return str(output.relative_to(args.web_dir)), artifacts(output), inputs
 
 
-def run(browser, payload, timeout):
+def run(browser, program, payload, timeout):
     """Serve unmodified artifacts from memory. No network server is needed."""
     fetched = set()
     errors = []
+    fixture = (SOURCE / program.key).with_suffix(".input")
+    data = fixture.read_bytes() if fixture.is_file() else b""
+    html = PAGE.replace("@SCRIPT@", program.script.name).replace("@INPUT@", json.dumps(list(data)))
 
     def respond(route):
         url = route.request.url
         if url == ORIGIN:
-            route.fulfill(content_type="text/html", body=PAGE)
-        elif url in (ORIGIN + "all.js", ORIGIN + "all.wasm"):
+            route.fulfill(content_type="text/html", body=html)
+        elif url.removeprefix(ORIGIN) in payload:
             name = url.rsplit("/", 1)[-1]
             fetched.add(name)
-            mime = "text/javascript" if name == "all.js" else "application/wasm"
+            mime = "text/javascript" if name.endswith(".js") else "application/wasm"
             route.fulfill(content_type=mime, body=payload[name])
         else:
             route.abort()
@@ -122,8 +185,27 @@ def run(browser, payload, timeout):
         report["error"] = "; ".join(errors)
     if fetched != set(payload):
         report["error"] = report["error"] or "The page did not request both artifacts"
-    if "No errors detected." not in report["stdout"] + report["stderr"]:
+    if data:
+        report["stdin_sha256"] = hashlib.sha256(data).hexdigest()
+    if program.group == "example":
+        expected = (SOURCE / program.key).with_suffix(".expected").read_text()
+        actual = "".join(line + "\n" for line in report["stdout"])
+        if actual != expected or report["stderr"]:
+            report["error"] = report["error"] or "Example transcript mismatch"
+    elif program.name == "fuzz_smoke":
+        if report["stdout"] or report["stderr"]:
+            report["error"] = report["error"] or "Unexpected fuzz smoke output"
+    elif report["stderr"] != ["No errors detected."]:
         report["error"] = report["error"] or "Missing Boost.Test success output"
+    elif program.key == "test/borrowing":
+        # The memory probe prints its measurements before Boost.Test reports
+        # success. Require the same measurements as B2 captured under Node.
+        expected = program.script.with_suffix(".output").read_text().splitlines()
+        actual = report["stdout"] + report["stderr"] + ["", "EXIT STATUS: 0"]
+        if len(report["stdout"]) != 1 or actual != expected:
+            report["error"] = report["error"] or "Borrowing metrics differ from B2"
+    elif report["stdout"]:
+        report["error"] = report["error"] or "Unexpected test output"
     report["passed"] = report["finished"] and report["exit"] == 0 and report["error"] is None
     return report
 
@@ -131,7 +213,8 @@ def run(browser, payload, timeout):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("all_test", type=Path, help="b2 bin/libs/bencode/test/all.test directory")
-    parser.add_argument("--chromium", type=Path, help="Local Chromium executable")
+    parser.add_argument("--suite", type=Path, help="B2 XML for all runtime tests and examples")
+    parser.add_argument("--chromium", type=Path, help="Local Chrome or Chromium executable")
     parser.add_argument("--firefox", type=Path, help="Local Playwright Firefox executable")
     parser.add_argument("--emxx", type=Path, help="Relink b2 Node objects with this em++")
     parser.add_argument("--web-dir", type=Path, help="Write browser pairs here when relinking")
@@ -143,11 +226,24 @@ def main():
     if bool(args.emxx) != bool(args.web_dir):
         parser.error("Supply --emxx and --web-dir together")
     args.all_test = args.all_test.resolve()
+    report = {"test": "suite" if args.suite else "all", "playwright": version("playwright"),
+              "executables": {}, "runs": []}
+    programs = []
+    inputs = {}
     try:
-        programs, inputs = web_builds(builds(args.all_test), args)
-    except (OSError, ValueError) as exc:
+        selected = suite(args.suite, args.all_test) if args.suite else integration(args.all_test)
+        for program in list(selected):
+            script, payload, sources = web_build(program, args)
+            if sources:
+                group = inputs.setdefault(program.key, {}) if args.suite else inputs
+                group[program.mode] = sources
+            programs.append((program, script, payload))
+    except (OSError, ValueError, KeyError, ET.ParseError) as exc:
         parser.error(str(exc))
-    report = {"test": "all", "playwright": version("playwright"), "runs": []}
+    report["programs_per_mode"] = {
+        group: sum(p.group == group and p.mode == "on" for p, _, _ in programs)
+        for group in ("test", "example")
+    }
     if args.emxx:
         report["b2_inputs"] = inputs
         report["emxx"] = subprocess.check_output(
@@ -155,25 +251,30 @@ def main():
     with sync_playwright() as pw:
         for engine in ("chromium", "firefox"):
             executable = getattr(args, engine)
+            if executable:
+                report["executables"][engine] = subprocess.check_output(
+                    [str(executable), "--version"], text=True).strip()
             try:
                 browser = getattr(pw, engine).launch(executable_path=executable, headless=True)
             except Error as exc:
                 report["runs"].append({"browser": engine, "passed": False, "error": str(exc)})
                 continue
             try:
-                for mode in ("on", "off"):
-                    script, payload = programs[mode]
-                    row = {"browser": engine, "version": browser.version, "exceptions": mode,
-                           "script": script, "sha256": digests(payload)}
+                for program, script, payload in programs:
+                    row = {"browser": engine, "version": browser.version,
+                           "program": program.key, "exceptions": program.mode,
+                           "script": script, "sha256": digests(payload),
+                           "bytes": {name: len(data) for name, data in payload.items()}}
                     try:
-                        row.update(run(browser, payload, args.timeout_ms))
+                        row.update(run(browser, program, payload, args.timeout_ms))
                     except Error as exc:
                         row.update(passed=False, error=str(exc))
                     report["runs"].append(row)
                     print(json.dumps(row), flush=True)
             finally:
                 browser.close()
-    report["passed"] = len(report["runs"]) == 4 and all(r["passed"] for r in report["runs"])
+    report["passed"] = (len(report["runs"]) == 2 * len(programs)
+                        and all(r["passed"] for r in report["runs"]))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
     if not report["passed"]:

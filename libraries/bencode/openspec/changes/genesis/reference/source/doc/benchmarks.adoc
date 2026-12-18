@@ -14,6 +14,88 @@ once and the cost of each visit. For an application record, compare
 `parse_into` with the combined cost of indexing and projection.
 The <<bencode-measurements,native operation tables>> also cover event delivery,
 fragmented input and canonical output.
+The <<bencode-browser-benchmarks,browser tables>> include the cost of moving
+bytes between JavaScript and WebAssembly.
+
+[#bencode-browser-benchmarks]
+=== WebTorrent and WebAssembly
+
+Which runtime will use the result?
+For an application passing byte arrays between JavaScript and Wasm, read
+the *Wasm + copies* column first. For a pipeline that already keeps data
+in Wasm, use the *Wasm* column. Lower times are better.
+
+The JavaScript column uses the public `encode` and `decode` functions of
+https://github.com/webtorrent/node-bencode/tree/41336c98902a1ac2646373f8906c7559648c1969[bencode 4.0.1].
+https://github.com/webtorrent/webtorrent/tree/e75f75c7ac6b755c2eb36842c51806da8ff560ff[WebTorrent 3.0.21]
+uses this codec through `parse-torrent` 11.0.24. We checked eight source
+files from the codec and `uint8-util` 2.3.2 against the published WebTorrent
+browser source map. The benchmark runs the isolated codec. Client startup,
+networking, hashing and metadata validation are outside the measurement.
+
+Decode, encode and round trip::
+`small` is a record with three binary bytes, including zero and 0xff.
+`binary` carries a 262,140-byte payload. `records` contains 1,024 objects
+with an integer `id` and a binary `payload`. Decode builds a fresh owning
+result in each runtime. WebCPP uses `parse_into` with a known record type.
+JavaScript constructs dynamic objects. Encode starts with prepared objects
+and produces fresh bytes. A round trip decodes and re-encodes in one call.
+The harness checks complete input consumption, payload ownership and
+byte-for-byte output outside the timed loops.
+Read field::
+Both implementations return the same 20 bytes from `a.id` in a DHT ping,
+or the same `info.name` from one of three libtorrent 2.1.3 fixtures.
+WebCPP builds a strict borrowed index and performs two lookups.
+JavaScript decodes the complete object and selects the field. These rows
+compare the cost of obtaining a field. They cannot establish an equivalent
+round trip for v2 torrents with binary dictionary keys.
+Transfers::
+Both Wasm columns include calls from JavaScript. The resident case reads
+from Wasm memory and exposes a borrowed output. The other case copies input
+for decode, round trip and field reads. It returns a fresh JavaScript byte
+array for encode, round trip and field reads. Decoded objects stay in their
+own runtime in both cases. Applications that need a JavaScript object from
+Wasm must also account for that translation.
+
+In this run WebCPP had a lower median with copies in 12 of 13 Chrome
+cases and five of 13 Firefox cases. Both browsers favored the Wasm
+path for reading a name from each torrent. For the 1,024-object round trip,
+WebCPP took 718 microseconds in Chrome and 4,620 in Firefox. JavaScript
+took 11,415 and 3,995 microseconds respectively.
+
+Returning a large byte array changes the outcome. For `binary` encoding,
+resident Wasm took 19 microseconds in Chrome and 27 in Firefox. Returning
+a fresh JavaScript array raised those times to 178 and 189 microseconds.
+The JavaScript codec took 161 and 114 microseconds respectively.
+
+include::browser-results.adoc[]
+
+[#bencode-browser-method]
+==== Reading the browser measurements
+
+The browser builds ran headless on Linux x86-64 with an Intel Xeon Platinum
+8573C. Emscripten 6.0.11 compiled the {cpp}23 program with Boost 1.93.0,
+`-O3 -DNDEBUG -fno-exceptions` and 16 MiB of fixed linear memory.
+The size of this buffer does not measure peak heap use. Browser results
+omit instruction and heap counts because there was no comparable counter
+for the two runtimes.
+
+Each browser started in a fresh process for each of three seeds. The page
+calibrated each batch to about 10 ms, warmed up for five batches and timed
+15 more with `performance.now()`. The order of implementations varied within
+each block. Each table cell reports the median of 45 batch means.
+The clock includes allocation and any garbage collection during the loop.
+It excludes loading and module instantiation. Process medians varied,
+especially when allocating binary buffers. For example, JavaScript binary
+decode in Chrome ranged from 422 to 3,225 microseconds across processes.
+Treat small differences as inconclusive. The counts above describe the
+observed medians, without a test of statistical significance.
+
+These are valid inputs with matching results for the specified operation.
+JavaScript and WebCPP differ on malformed input, key ordering and integers
+outside the safe JavaScript range. The proposal's `qualification/web`
+directory contains the workload generator, dependency lock, artifact hashes,
+3,510 raw batch measurements and the script that rebuilds both tables.
 
 [#bencode-view-comparison]
 === Comparing borrowed views

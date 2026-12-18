@@ -1,0 +1,69 @@
+{
+  "compiler": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.11 (a0014542110d6078c3a1a7941fa1ddb3a2281f16)",
+  "playwright": "1.62.0",
+  "os": "Linux",
+  "kernel": "6.18.64",
+  "machine": "x86_64",
+  "artifacts": {
+    "bridge.wasm": {
+      "bytes": 68815,
+      "sha256": "3303b9c3388a58816cb0d8a3a6637c8464132762a553aee21fe3afb358436502"
+    },
+    "bridge.js": {
+      "bytes": 5422,
+      "sha256": "14c6121ffebb79183d5d7a1c3ab62f7d77d84e43a126fdb8a5cf57ad2a976b4e"
+    },
+    "bencode.js": {
+      "bytes": 5971,
+      "sha256": "3a83e55a7855a4acb1d7c8ae61cb2ac677e6a6a830fb99c6d6b2ef9da1f71402"
+    },
+    "timing.js": {
+      "bytes": 6536,
+      "sha256": "48b0708d73df6ab176dd30fce3cee0a1efdb7207cfe3147dd39228af711af413"
+    },
+    "small.bin": {
+      "bytes": 24,
+      "sha256": "2abfa3f80ca1bdabe618b6a72e2f1ad383de5fa803d8ba7c35daadbcf5a1ab6c"
+    },
+    "binary.bin": {
+      "bytes": 262174,
+      "sha256": "5be96ca27703b6685f38e1e62240e0ec432113c4f4f2a368de83979cbf279826"
+    },
+    "records.bin": {
+      "bytes": 41814,
+      "sha256": "8e2552d215c4f8b6544327684abbdcd429babc91e156905df03b076a92a7a10e"
+    },
+    "ping.bin": {
+      "bytes": 56,
+      "sha256": "f1bf0d324b39fc71e10f3c18bb239beb49678377cdbe4cb9d85d694bffce9b9d"
+    },
+    "large.bin": {
+      "bytes": 100144,
+      "sha256": "00279b074c112bdf14c4ceb2bfeba020bf074e148254ebea18c80b76e9205988"
+    },
+    "v2_hybrid.bin": {
+      "bytes": 91576,
+      "sha256": "2eb9a492ea4089d91c1b30698947a72893f3ead97852467ec3cd0a2431c87366"
+    },
+    "v2_multiple_files.bin": {
+      "bytes": 96605,
+      "sha256": "6df616ff6af5aaa8040ab9147d1bb8ab2b6d22de864d467d25497eac01712a33"
+    }
+  },
+  "libtorrent": "87b77c039e98200e0e7625ddc5bdc55b44c7f2c1",
+  "browsers": {
+    "chrome": {
+      "isolated": true,
+      "heapBytes": 16777216,
+      "version": "159.0.8154.112",
+      "agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36"
+    },
+    "firefox": {
+      "isolated": true,
+      "heapBytes": 16777216,
+      "version": "153.0",
+      "agent": "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0"
+    }
+  },
+  "cpu": "INTEL(R) XEON(R) PLATINUM 8573C"
+}

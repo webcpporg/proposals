@@ -40,10 +40,17 @@
 2. Run the [benchmark procedure](source/bench/README.md) on an idle host, retaining raw
    batches and the compiler and input metadata. Keep output generation separate from
    borrowed parsing. Browser testing uses the [browser runner](source/tools/browser.py)
-   on the Emscripten integration program.
+   on every portable Emscripten runtime test and example. Follow the
+   [browser procedure](qualification/web/README.md) for separate, optimized timings.
+   Verify the archive with `python3 -B qualification/web/driver/report.py`.
+   Generate the interactive comparison with
+   `python3 -B qualification/dashboard/chart.py /tmp/bencode.html` and check it with
+   `CHROMIUM="$CHROME" python3 -B qualification/dashboard/verify.py /tmp/bencode.html`.
 3. Run `python3 -B qualification/views/measurements.py check` to recompute the view
    benchmark chapter from archived measurements. Follow the [comparison procedure](qualification/views/experiments/README.md)
-   to collect a new run or verify the reader policies without timing.
+   to collect a new run or verify the reader policies without timing. Run the
+   [cross-platform replay](qualification/workloads/README.md) to compare
+   complete view traces at `-O3` across native and Wasm builds.
 4. Run `b2 libs/bencode/doc` with the WebCPP documentation toolchain. Check the six
    example transcripts, guide and MrDocs reference. Publish only after maintainer acceptance
    and independent CI verification. [Historical measurements](baseline/measurements/)
@@ -61,7 +68,11 @@ The optional offline source tour requires Python 3 and Pygments. Generate it wit
 `python3 -B source/tools/header_guide.py /tmp/headers.html`. It fails if any
 header in the include tree lacks a chapter. The manual is independent of this tour.
 
-For a browser run, install Playwright for Python and its browsers. In an
+On Linux, run `bash qualification/sanitize.sh "$(mktemp -d)"` with WEBCPP and
+BOOST exported. GCC checks seven programs and a seeded record generator under
+AddressSanitizer, leak detection and UndefinedBehaviorSanitizer.
+
+For a browser run, install Python Playwright, Chrome for Testing and Playwright Firefox. In an
 Emscripten build with both exception settings, let BUILD point at the isolated
 superproject root. Supply the same em++ used by B2 when the Node.js build uses
 NODERAWFS. The script relinks the existing C++ objects with web settings and
@@ -69,8 +80,12 @@ records hashes and per-browser results.
 
 ```sh
 python3 -B source/tools/browser.py "$BUILD/bin/libs/bencode/test/all.test" \
+    --suite "$BUILD/results.xml" --chromium "$CHROME" --firefox "$FIREFOX" \
     --emxx "$(command -v em++)" --web-dir "$BUILD/web" --output "$BUILD/browser.json"
 ```
 
-Use `--chromium` or `--firefox` to override a browser path. A passing browser
-run covers the integration program only. It does not qualify the entire B2 suite.
+Point CHROME and FIREFOX at the respective executables. Use the XML produced
+with `--dump-tests --out-xml=results.xml` in this build. The browser runner
+checks program exits and example transcripts for both exception settings.
+Omitting `--suite` selects only the integration program. Compile checks and
+the native allocation test have no browser executable.

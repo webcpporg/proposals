@@ -1,0 +1,95 @@
+/*
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+*/
+[hidden]{display:none!important}
+header>div{padding-bottom:20px}
+.modes{display:inline-flex;border-radius:9px;background:#082432;margin-top:20px;padding:4px;gap:3px}
+.modes button{padding:8px 22px;min-height:36px;font-size:14px;border:0;background:transparent;color:#cdf2ef}
+.modes button:hover{background:#1e4556}
+.modes button[aria-pressed=true]{color:#073d3a;background:#a0e6de}
+.modes button:focus-visible{outline-color:#fff}
+#browser nav{grid-template-columns:1fr 1.25fr 1fr}
+#webMeta{font-weight:650;font-size:14px;margin:19px 0 4px}
+#webScope{color:var(--slate);font-size:14px;min-height:1.5em}
+.webCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:17px}
+.webCards section{margin:18px 0 8px;padding:18px 20px 8px}
+.webCards .top{flex-direction:row;align-items:baseline;gap:7px;flex-wrap:wrap}
+.webCards .top span{color:var(--slate);font-size:13px;overflow-wrap:anywhere}
+.webCards th:first-child{white-space:normal;width:39%}
+.webCards th:nth-child(2){width:36%}
+.webCards td{font-size:15px;font-weight:650}
+.webCards th[scope=row]{border-left:3px solid var(--hue);padding-left:10px;line-height:1.3}
+.webCards th span{display:block;color:var(--slate);font-size:12px;font-weight:450;margin-top:3px}
+.webCards .js{--hue:#ac5626}
+.webCards .wasm{--hue:var(--blue)}
+.webCards .wasm_copy{--hue:var(--green)}
+.webLegend{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:4px 0 18px}
+.webLegend button{flex-shrink:0}
+#browser aside{padding:17px 0;border-top:1px solid var(--line)}
+#browser strong{color:var(--ink)}
+#matrix{margin-top:12px}
+#matrix thead tr:first-child th[colspan]{text-align:center;background:#f4f7f8}
+#matrix thead th{padding:8px 10px}
+#matrix thead th:first-child[rowspan]{padding-left:0}
+#matrix thead th:last-child:not([colspan]){padding-right:0}
+#matrix td{width:16%}
+#matrix td:nth-child(even),#matrix thead tr:first-child th[colspan],#matrix thead tr:nth-child(2) th:nth-child(odd){border-left:1px solid var(--line)}
+#matrix tbody th{padding:1px 0}
+#matrix tbody tr.active{background:#eff8f7;box-shadow:inset 3px 0 var(--green)}
+#matrix tbody button{padding:5px 10px;width:100%;text-align:left;color:#155b58;background:transparent;border:0}
+#matrix tbody button span{font-weight:450;color:var(--slate);margin-right:8px;display:inline-block;min-width:80px}
+#matrix tbody button:hover{text-decoration:underline}
+#matrix tbody button:focus-visible{outline-offset:-3px}
+#matrix tbody tr.group{border-top:2px solid var(--border)}
+@media(max-width:970px){
+  .webCards{gap:12px}
+  .webCards section{padding:14px 12px 4px}
+  .webCards td,.webCards th{padding:10px 6px}
+  .webCards td{font-size:14px}
+  #matrix tbody button span{display:block}
+}
+@media(max-width:800px){
+  .webCards{grid-template-columns:1fr;gap:0}
+  .webCards section{margin:13px 0 0}
+  .webLegend{margin:12px 0}
+  #matrix{table-layout:auto}
+}
+@media(max-width:650px){
+  #browser nav{grid-template-columns:1fr 1fr}
+  #browser nav label:nth-child(2){order:3;grid-column:1/-1}
+  .webCards .top{gap:3px}
+  .webCards h2{font-size:18px}
+  .webCards td,.webCards th{font-size:13px;padding:9px 4px}
+  .webCards th[scope=row]{padding-left:7px}
+  .webCards thead th{font-size:12px}
+  .webCards th:first-child{width:39%}
+  .webCards th:nth-child(2){width:32%}
+  .webCards th:last-child,.webCards td:last-child{white-space:normal;overflow-wrap:anywhere}
+  .webLegend{align-items:start;flex-direction:column;gap:6px}
+  #matrix,#matrix thead,#matrix tbody{display:block}
+  #matrix tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+  #matrix thead tr:first-child th[colspan]{grid-column:span 2}
+  #matrix thead tr:first-child th[rowspan]{grid-column:1/-1;text-align:left}
+  #matrix thead tr:nth-child(2) th,#matrix thead tr:nth-child(2) th:last-child{padding:7px 1px;text-align:center;white-space:normal}
+  #matrix tbody th{grid-column:1/-1}
+  #matrix tbody button{min-height:36px}
+  #matrix tbody button span{display:inline-block}
+  #matrix tbody td{width:auto;text-align:center;padding:0 1px 8px;white-space:normal;overflow-wrap:anywhere;font-size:12px}
+  #matrix tbody td:nth-child(even){border-left:0}
+}
+@media(max-width:380px){
+  .webCards th[scope=row] span{font-size:11px;overflow-wrap:anywhere}
+  .webCards th:first-child{width:37%}
+  .webCards td{font-size:12px;white-space:normal;overflow-wrap:anywhere}
+  #matrix tbody button span{display:block}
+  #matrix thead th{font-size:11px}
+}
+
+#browser details{margin:16px 0;font-size:14px;color:var(--slate)}
+#browser summary{font-size:15px;font-weight:650;cursor:pointer;color:var(--ink)}
+#browser details p{max-width:90ch;margin:10px 0}

@@ -1,0 +1,6 @@
+g++ (Debian 14.2.0-19) 14.2.0
+clang version 23.1.0-wasi-sdk (https://github.com/llvm/llvm-project 895aa2c896ada719451be2e3673c83da8ddf1141)
+wasmtime 50.0.1 (c307ec81d 2026-10-29)
+native passed, 10 inputs, 670166 bytes, 22855 nodes per growth policy
+wasip2 passed, 10 inputs, 670166 bytes, 22855 nodes per growth policy
+wasip3 passed, 10 inputs, 670166 bytes, 22855 nodes per growth policy

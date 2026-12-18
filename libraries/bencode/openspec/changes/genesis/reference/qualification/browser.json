@@ -1,15 +1,24 @@
 {
-  "test": "all",
+  "test": "suite",
   "playwright": "1.62.0",
+  "executables": {
+    "chromium": "Google Chrome for Testing 159.0.8154.112",
+    "firefox": "Mozilla Firefox 153.0"
+  },
   "runs": [
     {
       "browser": "chromium",
-      "version": "156.0.8078.79",
+      "version": "159.0.8154.112",
+      "program": "test/adapters",
       "exceptions": "on",
-      "script": "on/all.js",
+      "script": "on/test/adapters.js",
       "sha256": {
-        "all.js": "c049dfc432cb4e88f43e7cd380479c3564ad4c5ccab445bdbee18101746958c1",
-        "all.wasm": "7a222399b0d8eb76f4f356d7e6b2811f856af6dd1e1685e4e800814e9858c31b"
+        "adapters.js": "35eb6bcc056cba9002454a4ef4a4534303a432ce07473624beb3bbb5f88bc898",
+        "adapters.wasm": "a03aed35993b153a378422a35416e3bf283f53ee2e6981c25301a3c9e19435c6"
+      },
+      "bytes": {
+        "adapters.js": 157147,
+        "adapters.wasm": 604948
       },
       "stdout": [],
       "stderr": [
@@ -22,30 +31,1030 @@
     },
     {
       "browser": "chromium",
-      "version": "156.0.8078.79",
-      "exceptions": "off",
-      "script": "off/all.js",
-      "sha256": {
-        "all.js": "d9312f963bc3ab37002a9de5cd74a03ca332576d133c82ee35057af5f92ecc5b",
-        "all.wasm": "84f16d38e50f7e0ec350ab405416954a194f6396b7c0e4d39672ab7cbdd2ba95"
-      },
-      "stdout": [],
-      "stderr": [
-        "No errors detected."
-      ],
-      "exit": 0,
-      "error": null,
-      "finished": true,
-      "passed": true
-    },
-    {
-      "browser": "firefox",
-      "version": "153.0",
+      "version": "159.0.8154.112",
+      "program": "test/all",
       "exceptions": "on",
-      "script": "on/all.js",
+      "script": "on/test/all.js",
       "sha256": {
         "all.js": "c049dfc432cb4e88f43e7cd380479c3564ad4c5ccab445bdbee18101746958c1",
-        "all.wasm": "7a222399b0d8eb76f4f356d7e6b2811f856af6dd1e1685e4e800814e9858c31b"
+        "all.wasm": "44bb8ffe86ed8a899e245dd2479101d5c14cb43b105a4a8319ad85974bcf6e62"
+      },
+      "bytes": {
+        "all.js": 157142,
+        "all.wasm": 463250
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/borrowing",
+      "exceptions": "on",
+      "script": "on/test/borrowing.js",
+      "sha256": {
+        "borrowing.js": "ff8194d516d17a1d4450f7d9ce52cced03da674eff31e50daf54ff2fbaa48b9c",
+        "borrowing.wasm": "14ae50aa7db30e82bc5eba4bc0723aaa86db342370bb17f6456effff70455ec6"
+      },
+      "bytes": {
+        "borrowing.js": 157148,
+        "borrowing.wasm": 445267
+      },
+      "stdout": [
+        "input=302 tokens=7 fixed_slot=20 fixed_buffer=140 frames=48 pmr_allocations=1 pmr_peak=192 pmr_live=192"
+      ],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/codecs",
+      "exceptions": "on",
+      "script": "on/test/codecs.js",
+      "sha256": {
+        "codecs.js": "678ff5381f9c0cafa09cb2612cec345ac93f206eda558a19f788a5226e92206c",
+        "codecs.wasm": "8a9e3a05a4271fe82da05067d4afa5b2a907a298e2603b6bcca0d3f72ff145b5"
+      },
+      "bytes": {
+        "codecs.js": 157145,
+        "codecs.wasm": 476298
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/contract",
+      "exceptions": "on",
+      "script": "on/test/contract.js",
+      "sha256": {
+        "contract.js": "f126987f277376f1fae83e7e0815bf35db7068629de44ac5ac64ea109a4a190b",
+        "contract.wasm": "54fe9a7199257e56e9f0be6b8f48ca0127da2aa02e122dc705424e53cc87798b"
+      },
+      "bytes": {
+        "contract.js": 157147,
+        "contract.wasm": 400571
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/contracts",
+      "exceptions": "on",
+      "script": "on/test/contracts.js",
+      "sha256": {
+        "contracts.js": "b5262c727f0d94ad62f6c8c0063fe36e4bed66430912c3242256183f3fbef84f",
+        "contracts.wasm": "3827de8ac7524e9bdfca9367451367518ea0617cb24c319ff37f2e79444c6862"
+      },
+      "bytes": {
+        "contracts.js": 157148,
+        "contracts.wasm": 555803
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/differential",
+      "exceptions": "on",
+      "script": "on/test/differential.js",
+      "sha256": {
+        "differential.js": "f4d1631d3bca3d004e13eb4686dd71cbf89d0143ebfc06b3fdb12219e92abd32",
+        "differential.wasm": "3b65699af34f1e016146b768030fd41d6abaa2f2c41e3e270c826d02b7957883"
+      },
+      "bytes": {
+        "differential.js": 157151,
+        "differential.wasm": 529918
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/events",
+      "exceptions": "on",
+      "script": "on/test/events.js",
+      "sha256": {
+        "events.js": "f088d02ca94d55b4acf2753f2e9b842aeaed01c76c4f2a72b83d1eee823c891a",
+        "events.wasm": "f3ec7e1b98c6c793319489131cf4577d79c90fca10de78764e6ea6e68226413f"
+      },
+      "bytes": {
+        "events.js": 157145,
+        "events.wasm": 458269
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/fuzz_smoke",
+      "exceptions": "on",
+      "script": "on/test/fuzz_smoke.js",
+      "sha256": {
+        "fuzz_smoke.js": "b3241cda1ffdad95d1b0d2d06b6a29df40d8923387c98b82a2c76e65ec680e95",
+        "fuzz_smoke.wasm": "c798a5a2babb8d4bc687ddce2848bbdc76438c6104b4a7f06d1f9a83aa9174d5"
+      },
+      "bytes": {
+        "fuzz_smoke.js": 57773,
+        "fuzz_smoke.wasm": 219870
+      },
+      "stdout": [],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/interop",
+      "exceptions": "on",
+      "script": "on/test/interop.js",
+      "sha256": {
+        "interop.js": "eaebbf35644b6c3625ef130f2006c46b60dcfc7c49c237789266d236a40f1d37",
+        "interop.wasm": "acea2cc724f6605baef025e7bb60f9cad64b9a91095d58a14f65ed1ca5018e18"
+      },
+      "bytes": {
+        "interop.js": 157146,
+        "interop.wasm": 415390
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/numeric",
+      "exceptions": "on",
+      "script": "on/test/numeric.js",
+      "sha256": {
+        "numeric.js": "ad30bad21e1f5b8cee95ab9211c32847ce7dfed42ece8ba1d3c0609e63cbf140",
+        "numeric.wasm": "9a1e8d789819414df5ad62d29d59da49a651765e4de120aa572804c7a8e81c4b"
+      },
+      "bytes": {
+        "numeric.js": 157146,
+        "numeric.wasm": 410298
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/output",
+      "exceptions": "on",
+      "script": "on/test/output.js",
+      "sha256": {
+        "output.js": "c5738fabf7172cdf3ddbad478669a7a19673138c771cf46d46bf51bdfac482cf",
+        "output.wasm": "942048f952adb0d73d9bb6bfff6ef8a8ad76673b4a77a368c02ae1f4264a0aa6"
+      },
+      "bytes": {
+        "output.js": 157145,
+        "output.wasm": 370935
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/pmr",
+      "exceptions": "on",
+      "script": "on/test/pmr.js",
+      "sha256": {
+        "pmr.js": "4c3de53c7d325c7f536534d52fe76d7fc9dacd94013bffd1fce002cf2b672ef2",
+        "pmr.wasm": "8c05d78a72cb151cfe088f2a2637a5cf91ba7e1064a5b3afc4184671c1b99e89"
+      },
+      "bytes": {
+        "pmr.js": 157142,
+        "pmr.wasm": 370104
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/preserve",
+      "exceptions": "on",
+      "script": "on/test/preserve.js",
+      "sha256": {
+        "preserve.js": "c4eefcae0e98d4af3e61f1d8346749a40d83f3e07f7a1987e9b97fc52b656ce0",
+        "preserve.wasm": "272533e45cd98a543a1ada675490db3c9546370e56b9f59c87468d9505a15350"
+      },
+      "bytes": {
+        "preserve.js": 157147,
+        "preserve.wasm": 327048
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/profile",
+      "exceptions": "on",
+      "script": "on/test/profile.js",
+      "sha256": {
+        "profile.js": "8c3db3187dc003b31208f56ca9a9316e4c525cedbb8cabedea92d532b4c4eacd",
+        "profile.wasm": "e6c86d31b84e1fdbff721b3ecb8cc8a97f7d0d3c12e6a0689949f7602f42de64"
+      },
+      "bytes": {
+        "profile.js": 157146,
+        "profile.wasm": 482173
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/views",
+      "exceptions": "on",
+      "script": "on/test/views.js",
+      "sha256": {
+        "views.js": "ff76369c9bf1d6b01baa0dd07895546981e3fb258ca9b168c28da53e435a3ffa",
+        "views.wasm": "53a029ee0b9a7921cc6c3d3ad7445ff7cbd87609d0131868dbcdc15fb23bda80"
+      },
+      "bytes": {
+        "views.js": 157144,
+        "views.wasm": 464145
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "example/codecs",
+      "exceptions": "on",
+      "script": "on/example/codecs.js",
+      "sha256": {
+        "codecs.js": "678ff5381f9c0cafa09cb2612cec345ac93f206eda558a19f788a5226e92206c",
+        "codecs.wasm": "829146bf859c7ef0e1fcfb376c360aa218e6509eb65a2615278e85ffd0603081"
+      },
+      "bytes": {
+        "codecs.js": 157145,
+        "codecs.wasm": 401375
+      },
+      "stdout": [
+        "Name bytes 3",
+        "File length 42"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "example/dht",
+      "exceptions": "on",
+      "script": "on/example/dht.js",
+      "sha256": {
+        "dht.js": "49bf2063cf8a290283b8cd7455e6e37140eeefbc5d1ec412a67bd9e6e6f4a682",
+        "dht.wasm": "15eebc8a1df5a56859a92e44847445aaa13a04675e5ae27314e24cd0052048fd"
+      },
+      "bytes": {
+        "dht.js": 157142,
+        "dht.wasm": 383833
+      },
+      "stdout": [
+        "Ping bytes 56",
+        "Node ID bytes 20"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "example/events",
+      "exceptions": "on",
+      "script": "on/example/events.js",
+      "sha256": {
+        "events.js": "f088d02ca94d55b4acf2753f2e9b842aeaed01c76c4f2a72b83d1eee823c891a",
+        "events.wasm": "420eba0ca37c53674a902b83e9e7d0de3b88fba19ff013cdbbc930467aa231a7"
+      },
+      "bytes": {
+        "events.js": 157145,
+        "events.wasm": 324521
+      },
+      "stdout": [
+        "Declared 5",
+        "Part 2 total 2",
+        "Part 1 total 3",
+        "Final 2 total 5",
+        "Unread XYZ"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "example/inspect",
+      "exceptions": "on",
+      "script": "on/example/inspect.js",
+      "sha256": {
+        "inspect.js": "18ff3dd755101be77b63d9c45be302ce3c21eb6c4e79203a8e35c94d2ca5b3d7",
+        "inspect.wasm": "a2d76ee6e1c000cb161fc8d406b9b10b298db95b8a8891c533dc703e8a9c2e91"
+      },
+      "bytes": {
+        "inspect.js": 157146,
+        "inspect.wasm": 372296
+      },
+      "stdout": [
+        "a.bin has 42 bytes",
+        "Exact integer 18446744073709551616",
+        "Incomplete string at byte 5"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "example/records",
+      "exceptions": "on",
+      "script": "on/example/records.js",
+      "sha256": {
+        "records.js": "368ea210f7cf0ab7892630d6bda02d776804f63be242d2f2df451a2fbf3118d4",
+        "records.wasm": "a20e3366882e2ff0f76897738524d7a61d5773519b99524fb2f4178d6cae3aa3"
+      },
+      "bytes": {
+        "records.js": 157146,
+        "records.wasm": 508181
+      },
+      "stdout": [
+        "ld6:lengthi42e4:name5:b.bined6:lengthi7e4:name5:a.binee",
+        "ld6:lengthi42e4:name5:b.bined6:lengthi8e4:name5:a.binee"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "example/torrent",
+      "exceptions": "on",
+      "script": "on/example/torrent.js",
+      "sha256": {
+        "torrent.js": "d93087fdbe7ed095a0f7b8a852225383ab8747f8b78bfa30e93c741bb92c982b",
+        "torrent.wasm": "66e9feb3ffc5464309aa799646e976d50756ffea3290f78c2ad6f2852bfc6ccc"
+      },
+      "bytes": {
+        "torrent.js": 163415,
+        "torrent.wasm": 400584
+      },
+      "stdout": [
+        "Bytes to hash 80",
+        "Piece hashes 1",
+        "New info bytes 87"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "stdin_sha256": "2c958310b22ececfed883886fa817c4ba88d38295f4d21e1a60a2b482f3ba6c3",
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/adapters",
+      "exceptions": "off",
+      "script": "off/test/adapters.js",
+      "sha256": {
+        "adapters.js": "82313a0e9fa7f00c356cacf7c14818051b9ae5f9dd76ca51c1153d4f51a2048f",
+        "adapters.wasm": "6faea340b0dbcd87f0e19fed5ccb924449d67fd41684e2e68d084742b3538ee3"
+      },
+      "bytes": {
+        "adapters.js": 152733,
+        "adapters.wasm": 492894
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/all",
+      "exceptions": "off",
+      "script": "off/test/all.js",
+      "sha256": {
+        "all.js": "d9312f963bc3ab37002a9de5cd74a03ca332576d133c82ee35057af5f92ecc5b",
+        "all.wasm": "585edb7829eab2322ff96d66c1c741acdeae17c19c7838f934b247e0c67c10ca"
+      },
+      "bytes": {
+        "all.js": 152728,
+        "all.wasm": 360573
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/borrowing",
+      "exceptions": "off",
+      "script": "off/test/borrowing.js",
+      "sha256": {
+        "borrowing.js": "25c8e8f96282d1d9db6f3dc2536954fd58b14bada39b9d9dd11dd70d7640e240",
+        "borrowing.wasm": "7a168b6cf7b7684ad43937aa71b5cb2bc89422119984976d1ea5abb9320a0313"
+      },
+      "bytes": {
+        "borrowing.js": 152734,
+        "borrowing.wasm": 341963
+      },
+      "stdout": [
+        "input=302 tokens=7 fixed_slot=20 fixed_buffer=140 frames=48 pmr_allocations=1 pmr_peak=192 pmr_live=192"
+      ],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/codecs",
+      "exceptions": "off",
+      "script": "off/test/codecs.js",
+      "sha256": {
+        "codecs.js": "cab078fb06ed42fda9b13077a8e82259fe377b0869294ebcbe989f7c79b70ea7",
+        "codecs.wasm": "518a19e3e2cdef3d1ee58323c0845ce3bedf6148756b48e607dc2383b18c989b"
+      },
+      "bytes": {
+        "codecs.js": 152731,
+        "codecs.wasm": 374344
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/contract",
+      "exceptions": "off",
+      "script": "off/test/contract.js",
+      "sha256": {
+        "contract.js": "141bea4fa6237235e09a40721feb663188c0688d3dcc6930982d2d7ee6d15b40",
+        "contract.wasm": "6fc798b4c24945e94dd6f1f4c896100403b0be88381f560bd720e09c2b9799cc"
+      },
+      "bytes": {
+        "contract.js": 152733,
+        "contract.wasm": 293313
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/contracts",
+      "exceptions": "off",
+      "script": "off/test/contracts.js",
+      "sha256": {
+        "contracts.js": "b027c87b479c73f79bab9f01dd3ebce0871f3be54a7177c80a30adc4766ec108",
+        "contracts.wasm": "e759ae492affe033fe8e1f21741005e6fbb2694501d97b01546c67cecd646b2f"
+      },
+      "bytes": {
+        "contracts.js": 152734,
+        "contracts.wasm": 448731
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/differential",
+      "exceptions": "off",
+      "script": "off/test/differential.js",
+      "sha256": {
+        "differential.js": "506d878fc6685e78e22a8f8b264dc831c5b77f3a4af0af0ec9877df7c681e353",
+        "differential.wasm": "84eba34f66eba0f54cd327270005eca816064039ef0527005a86e07cef94ae98"
+      },
+      "bytes": {
+        "differential.js": 152737,
+        "differential.wasm": 424766
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/events",
+      "exceptions": "off",
+      "script": "off/test/events.js",
+      "sha256": {
+        "events.js": "e29a5a290183224a63c9223368bafb8d8bdbda27283a22992d75ac5628c104ad",
+        "events.wasm": "f9a6f0802689214551939dca90b40648bb7ee3a3269aa7736af481ef8cb39a22"
+      },
+      "bytes": {
+        "events.js": 152731,
+        "events.wasm": 346725
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/fuzz_smoke",
+      "exceptions": "off",
+      "script": "off/test/fuzz_smoke.js",
+      "sha256": {
+        "fuzz_smoke.js": "c12f7b5533c2192671ade73d3d23328fc6bb0739d510e05d960caabbeaf938bb",
+        "fuzz_smoke.wasm": "774406007cd8e141153fcb841d2a50b3758762f156147cf8490c7b8ccbf91c29"
+      },
+      "bytes": {
+        "fuzz_smoke.js": 53359,
+        "fuzz_smoke.wasm": 124213
+      },
+      "stdout": [],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/interop",
+      "exceptions": "off",
+      "script": "off/test/interop.js",
+      "sha256": {
+        "interop.js": "41cffa9c5468a77c7df9f5fc8e132c0a1d51e0b6aacda7fd5c794f53192bf03a",
+        "interop.wasm": "f8a3378ae5ab06c3352b0729d35c0c960ba3ce2f0e7b3a7b951e608477213fa4"
+      },
+      "bytes": {
+        "interop.js": 152732,
+        "interop.wasm": 308378
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/numeric",
+      "exceptions": "off",
+      "script": "off/test/numeric.js",
+      "sha256": {
+        "numeric.js": "4be7048c0f8a339ba4c4b280c03dbffc85a4f6db4be0f35fba9cd1a755d01309",
+        "numeric.wasm": "58bd23cf7937c27c3d03f673f123dd1f18c903874d7ff98272ef84cc55103700"
+      },
+      "bytes": {
+        "numeric.js": 152732,
+        "numeric.wasm": 309272
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/output",
+      "exceptions": "off",
+      "script": "off/test/output.js",
+      "sha256": {
+        "output.js": "5131e01c17997d1c64ec0fb5c728f382faa9dfaa0dd71036d28f6cfdddc211da",
+        "output.wasm": "54e71498250254a5dd451bd0c39588e485827aaa5eed459a95f8ae6182916f06"
+      },
+      "bytes": {
+        "output.js": 152731,
+        "output.wasm": 267203
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/pmr",
+      "exceptions": "off",
+      "script": "off/test/pmr.js",
+      "sha256": {
+        "pmr.js": "b7fdd892300aa31f089a044cde1bc32e2979eadefd75bb9d2938f7e4fff1567e",
+        "pmr.wasm": "2af456390dcac01d51ecd9f2dd0793a65f88bbed81d748b4a067b41b291aa3b7"
+      },
+      "bytes": {
+        "pmr.js": 152728,
+        "pmr.wasm": 263592
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/preserve",
+      "exceptions": "off",
+      "script": "off/test/preserve.js",
+      "sha256": {
+        "preserve.js": "6716ec0ac53e9b3b12fd5145b960360aceec2a1bdeb3de50638fbfb6145c9741",
+        "preserve.wasm": "e715c711224f048df1ec99cd613ad9596525781b3ef60bc2395a126355928f1c"
+      },
+      "bytes": {
+        "preserve.js": 152733,
+        "preserve.wasm": 227453
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/profile",
+      "exceptions": "off",
+      "script": "off/test/profile.js",
+      "sha256": {
+        "profile.js": "ca20aadba36edc1a85115200629657e5e9c4cef3bb70ae024ff09667f75138e5",
+        "profile.wasm": "8ccc26b18eb3e276b0b667e9475cbe4445985be1499e3c57e53d76213350e37f"
+      },
+      "bytes": {
+        "profile.js": 152732,
+        "profile.wasm": 376083
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "test/views",
+      "exceptions": "off",
+      "script": "off/test/views.js",
+      "sha256": {
+        "views.js": "55d61003fcd692b68f094a32344a07155371caff41ef57e98558bf8e015371c6",
+        "views.wasm": "c137b7a6bec1cea0a173ec2ccf8c2682dac632222b212857aed72d229f3bc89b"
+      },
+      "bytes": {
+        "views.js": 152730,
+        "views.wasm": 357364
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "example/codecs",
+      "exceptions": "off",
+      "script": "off/example/codecs.js",
+      "sha256": {
+        "codecs.js": "cab078fb06ed42fda9b13077a8e82259fe377b0869294ebcbe989f7c79b70ea7",
+        "codecs.wasm": "3090839b7a2e920e995502feb2cf7a37fb6e92d4517845c1afe4b5f8ffef7f00"
+      },
+      "bytes": {
+        "codecs.js": 152731,
+        "codecs.wasm": 302667
+      },
+      "stdout": [
+        "Name bytes 3",
+        "File length 42"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "example/dht",
+      "exceptions": "off",
+      "script": "off/example/dht.js",
+      "sha256": {
+        "dht.js": "e79bea4d03c7385ea27b860a87f366cb0a67b50247701108b08751553a61a6dc",
+        "dht.wasm": "a47ed78686c24c4636bf62619a860f800358c1cf6fe4baf8b3a697e5aafb021a"
+      },
+      "bytes": {
+        "dht.js": 152728,
+        "dht.wasm": 277100
+      },
+      "stdout": [
+        "Ping bytes 56",
+        "Node ID bytes 20"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "example/events",
+      "exceptions": "off",
+      "script": "off/example/events.js",
+      "sha256": {
+        "events.js": "0d3be0842f662904a3cda1a238ee6aaa26ff4a05cbe87c122c7b87883a74663b",
+        "events.wasm": "0dbf761a46c35b7280455f5f554b1a9f5442885737b47c17223cdb4fb95ebf67"
+      },
+      "bytes": {
+        "events.js": 152731,
+        "events.wasm": 224041
+      },
+      "stdout": [
+        "Declared 5",
+        "Part 2 total 2",
+        "Part 1 total 3",
+        "Final 2 total 5",
+        "Unread XYZ"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "example/inspect",
+      "exceptions": "off",
+      "script": "off/example/inspect.js",
+      "sha256": {
+        "inspect.js": "08c2e0228374b11ea3e2cb78d00158486d08861456f7574f2f063c1a2746bfc4",
+        "inspect.wasm": "249f5af17e19b6f9118dc5ed4fca763b548b723f2bb07cbe5767b1a5b9bc0e70"
+      },
+      "bytes": {
+        "inspect.js": 152732,
+        "inspect.wasm": 274832
+      },
+      "stdout": [
+        "a.bin has 42 bytes",
+        "Exact integer 18446744073709551616",
+        "Incomplete string at byte 5"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "example/records",
+      "exceptions": "off",
+      "script": "off/example/records.js",
+      "sha256": {
+        "records.js": "71564a016a1e2bd94c031085554585d00f1f6738a9458cc966582073ce3b5775",
+        "records.wasm": "9e41476c4c13e62a5ca633f6f359bddd411c4b69472f216f558e2ce044785eea"
+      },
+      "bytes": {
+        "records.js": 152732,
+        "records.wasm": 404727
+      },
+      "stdout": [
+        "ld6:lengthi42e4:name5:b.bined6:lengthi7e4:name5:a.binee",
+        "ld6:lengthi42e4:name5:b.bined6:lengthi8e4:name5:a.binee"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "159.0.8154.112",
+      "program": "example/torrent",
+      "exceptions": "off",
+      "script": "off/example/torrent.js",
+      "sha256": {
+        "torrent.js": "2be94f39b5e4954a4d2d52b6e9af4f98443cd172f5bc44cf594242c4e6e11590",
+        "torrent.wasm": "fead4441cb4564c2e31607a03b40fa662857edac29e4fc2c9acc77f3970dfb0d"
+      },
+      "bytes": {
+        "torrent.js": 159058,
+        "torrent.wasm": 294174
+      },
+      "stdout": [
+        "Bytes to hash 80",
+        "Piece hashes 1",
+        "New info bytes 87"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "stdin_sha256": "2c958310b22ececfed883886fa817c4ba88d38295f4d21e1a60a2b482f3ba6c3",
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/adapters",
+      "exceptions": "on",
+      "script": "on/test/adapters.js",
+      "sha256": {
+        "adapters.js": "35eb6bcc056cba9002454a4ef4a4534303a432ce07473624beb3bbb5f88bc898",
+        "adapters.wasm": "a03aed35993b153a378422a35416e3bf283f53ee2e6981c25301a3c9e19435c6"
+      },
+      "bytes": {
+        "adapters.js": 157147,
+        "adapters.wasm": 604948
       },
       "stdout": [],
       "stderr": [
@@ -59,11 +1068,16 @@
     {
       "browser": "firefox",
       "version": "153.0",
-      "exceptions": "off",
-      "script": "off/all.js",
+      "program": "test/all",
+      "exceptions": "on",
+      "script": "on/test/all.js",
       "sha256": {
-        "all.js": "d9312f963bc3ab37002a9de5cd74a03ca332576d133c82ee35057af5f92ecc5b",
-        "all.wasm": "84f16d38e50f7e0ec350ab405416954a194f6396b7c0e4d39672ab7cbdd2ba95"
+        "all.js": "c049dfc432cb4e88f43e7cd380479c3564ad4c5ccab445bdbee18101746958c1",
+        "all.wasm": "44bb8ffe86ed8a899e245dd2479101d5c14cb43b105a4a8319ad85974bcf6e62"
+      },
+      "bytes": {
+        "all.js": 157142,
+        "all.wasm": 463250
       },
       "stdout": [],
       "stderr": [
@@ -72,46 +1086,1863 @@
       "exit": 0,
       "error": null,
       "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/borrowing",
+      "exceptions": "on",
+      "script": "on/test/borrowing.js",
+      "sha256": {
+        "borrowing.js": "ff8194d516d17a1d4450f7d9ce52cced03da674eff31e50daf54ff2fbaa48b9c",
+        "borrowing.wasm": "14ae50aa7db30e82bc5eba4bc0723aaa86db342370bb17f6456effff70455ec6"
+      },
+      "bytes": {
+        "borrowing.js": 157148,
+        "borrowing.wasm": 445267
+      },
+      "stdout": [
+        "input=302 tokens=7 fixed_slot=20 fixed_buffer=140 frames=48 pmr_allocations=1 pmr_peak=192 pmr_live=192"
+      ],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/codecs",
+      "exceptions": "on",
+      "script": "on/test/codecs.js",
+      "sha256": {
+        "codecs.js": "678ff5381f9c0cafa09cb2612cec345ac93f206eda558a19f788a5226e92206c",
+        "codecs.wasm": "8a9e3a05a4271fe82da05067d4afa5b2a907a298e2603b6bcca0d3f72ff145b5"
+      },
+      "bytes": {
+        "codecs.js": 157145,
+        "codecs.wasm": 476298
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/contract",
+      "exceptions": "on",
+      "script": "on/test/contract.js",
+      "sha256": {
+        "contract.js": "f126987f277376f1fae83e7e0815bf35db7068629de44ac5ac64ea109a4a190b",
+        "contract.wasm": "54fe9a7199257e56e9f0be6b8f48ca0127da2aa02e122dc705424e53cc87798b"
+      },
+      "bytes": {
+        "contract.js": 157147,
+        "contract.wasm": 400571
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/contracts",
+      "exceptions": "on",
+      "script": "on/test/contracts.js",
+      "sha256": {
+        "contracts.js": "b5262c727f0d94ad62f6c8c0063fe36e4bed66430912c3242256183f3fbef84f",
+        "contracts.wasm": "3827de8ac7524e9bdfca9367451367518ea0617cb24c319ff37f2e79444c6862"
+      },
+      "bytes": {
+        "contracts.js": 157148,
+        "contracts.wasm": 555803
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/differential",
+      "exceptions": "on",
+      "script": "on/test/differential.js",
+      "sha256": {
+        "differential.js": "f4d1631d3bca3d004e13eb4686dd71cbf89d0143ebfc06b3fdb12219e92abd32",
+        "differential.wasm": "3b65699af34f1e016146b768030fd41d6abaa2f2c41e3e270c826d02b7957883"
+      },
+      "bytes": {
+        "differential.js": 157151,
+        "differential.wasm": 529918
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/events",
+      "exceptions": "on",
+      "script": "on/test/events.js",
+      "sha256": {
+        "events.js": "f088d02ca94d55b4acf2753f2e9b842aeaed01c76c4f2a72b83d1eee823c891a",
+        "events.wasm": "f3ec7e1b98c6c793319489131cf4577d79c90fca10de78764e6ea6e68226413f"
+      },
+      "bytes": {
+        "events.js": 157145,
+        "events.wasm": 458269
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/fuzz_smoke",
+      "exceptions": "on",
+      "script": "on/test/fuzz_smoke.js",
+      "sha256": {
+        "fuzz_smoke.js": "b3241cda1ffdad95d1b0d2d06b6a29df40d8923387c98b82a2c76e65ec680e95",
+        "fuzz_smoke.wasm": "c798a5a2babb8d4bc687ddce2848bbdc76438c6104b4a7f06d1f9a83aa9174d5"
+      },
+      "bytes": {
+        "fuzz_smoke.js": 57773,
+        "fuzz_smoke.wasm": 219870
+      },
+      "stdout": [],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/interop",
+      "exceptions": "on",
+      "script": "on/test/interop.js",
+      "sha256": {
+        "interop.js": "eaebbf35644b6c3625ef130f2006c46b60dcfc7c49c237789266d236a40f1d37",
+        "interop.wasm": "acea2cc724f6605baef025e7bb60f9cad64b9a91095d58a14f65ed1ca5018e18"
+      },
+      "bytes": {
+        "interop.js": 157146,
+        "interop.wasm": 415390
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/numeric",
+      "exceptions": "on",
+      "script": "on/test/numeric.js",
+      "sha256": {
+        "numeric.js": "ad30bad21e1f5b8cee95ab9211c32847ce7dfed42ece8ba1d3c0609e63cbf140",
+        "numeric.wasm": "9a1e8d789819414df5ad62d29d59da49a651765e4de120aa572804c7a8e81c4b"
+      },
+      "bytes": {
+        "numeric.js": 157146,
+        "numeric.wasm": 410298
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/output",
+      "exceptions": "on",
+      "script": "on/test/output.js",
+      "sha256": {
+        "output.js": "c5738fabf7172cdf3ddbad478669a7a19673138c771cf46d46bf51bdfac482cf",
+        "output.wasm": "942048f952adb0d73d9bb6bfff6ef8a8ad76673b4a77a368c02ae1f4264a0aa6"
+      },
+      "bytes": {
+        "output.js": 157145,
+        "output.wasm": 370935
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/pmr",
+      "exceptions": "on",
+      "script": "on/test/pmr.js",
+      "sha256": {
+        "pmr.js": "4c3de53c7d325c7f536534d52fe76d7fc9dacd94013bffd1fce002cf2b672ef2",
+        "pmr.wasm": "8c05d78a72cb151cfe088f2a2637a5cf91ba7e1064a5b3afc4184671c1b99e89"
+      },
+      "bytes": {
+        "pmr.js": 157142,
+        "pmr.wasm": 370104
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/preserve",
+      "exceptions": "on",
+      "script": "on/test/preserve.js",
+      "sha256": {
+        "preserve.js": "c4eefcae0e98d4af3e61f1d8346749a40d83f3e07f7a1987e9b97fc52b656ce0",
+        "preserve.wasm": "272533e45cd98a543a1ada675490db3c9546370e56b9f59c87468d9505a15350"
+      },
+      "bytes": {
+        "preserve.js": 157147,
+        "preserve.wasm": 327048
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/profile",
+      "exceptions": "on",
+      "script": "on/test/profile.js",
+      "sha256": {
+        "profile.js": "8c3db3187dc003b31208f56ca9a9316e4c525cedbb8cabedea92d532b4c4eacd",
+        "profile.wasm": "e6c86d31b84e1fdbff721b3ecb8cc8a97f7d0d3c12e6a0689949f7602f42de64"
+      },
+      "bytes": {
+        "profile.js": 157146,
+        "profile.wasm": 482173
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/views",
+      "exceptions": "on",
+      "script": "on/test/views.js",
+      "sha256": {
+        "views.js": "ff76369c9bf1d6b01baa0dd07895546981e3fb258ca9b168c28da53e435a3ffa",
+        "views.wasm": "53a029ee0b9a7921cc6c3d3ad7445ff7cbd87609d0131868dbcdc15fb23bda80"
+      },
+      "bytes": {
+        "views.js": 157144,
+        "views.wasm": 464145
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "example/codecs",
+      "exceptions": "on",
+      "script": "on/example/codecs.js",
+      "sha256": {
+        "codecs.js": "678ff5381f9c0cafa09cb2612cec345ac93f206eda558a19f788a5226e92206c",
+        "codecs.wasm": "829146bf859c7ef0e1fcfb376c360aa218e6509eb65a2615278e85ffd0603081"
+      },
+      "bytes": {
+        "codecs.js": 157145,
+        "codecs.wasm": 401375
+      },
+      "stdout": [
+        "Name bytes 3",
+        "File length 42"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "example/dht",
+      "exceptions": "on",
+      "script": "on/example/dht.js",
+      "sha256": {
+        "dht.js": "49bf2063cf8a290283b8cd7455e6e37140eeefbc5d1ec412a67bd9e6e6f4a682",
+        "dht.wasm": "15eebc8a1df5a56859a92e44847445aaa13a04675e5ae27314e24cd0052048fd"
+      },
+      "bytes": {
+        "dht.js": 157142,
+        "dht.wasm": 383833
+      },
+      "stdout": [
+        "Ping bytes 56",
+        "Node ID bytes 20"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "example/events",
+      "exceptions": "on",
+      "script": "on/example/events.js",
+      "sha256": {
+        "events.js": "f088d02ca94d55b4acf2753f2e9b842aeaed01c76c4f2a72b83d1eee823c891a",
+        "events.wasm": "420eba0ca37c53674a902b83e9e7d0de3b88fba19ff013cdbbc930467aa231a7"
+      },
+      "bytes": {
+        "events.js": 157145,
+        "events.wasm": 324521
+      },
+      "stdout": [
+        "Declared 5",
+        "Part 2 total 2",
+        "Part 1 total 3",
+        "Final 2 total 5",
+        "Unread XYZ"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "example/inspect",
+      "exceptions": "on",
+      "script": "on/example/inspect.js",
+      "sha256": {
+        "inspect.js": "18ff3dd755101be77b63d9c45be302ce3c21eb6c4e79203a8e35c94d2ca5b3d7",
+        "inspect.wasm": "a2d76ee6e1c000cb161fc8d406b9b10b298db95b8a8891c533dc703e8a9c2e91"
+      },
+      "bytes": {
+        "inspect.js": 157146,
+        "inspect.wasm": 372296
+      },
+      "stdout": [
+        "a.bin has 42 bytes",
+        "Exact integer 18446744073709551616",
+        "Incomplete string at byte 5"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "example/records",
+      "exceptions": "on",
+      "script": "on/example/records.js",
+      "sha256": {
+        "records.js": "368ea210f7cf0ab7892630d6bda02d776804f63be242d2f2df451a2fbf3118d4",
+        "records.wasm": "a20e3366882e2ff0f76897738524d7a61d5773519b99524fb2f4178d6cae3aa3"
+      },
+      "bytes": {
+        "records.js": 157146,
+        "records.wasm": 508181
+      },
+      "stdout": [
+        "ld6:lengthi42e4:name5:b.bined6:lengthi7e4:name5:a.binee",
+        "ld6:lengthi42e4:name5:b.bined6:lengthi8e4:name5:a.binee"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "example/torrent",
+      "exceptions": "on",
+      "script": "on/example/torrent.js",
+      "sha256": {
+        "torrent.js": "d93087fdbe7ed095a0f7b8a852225383ab8747f8b78bfa30e93c741bb92c982b",
+        "torrent.wasm": "66e9feb3ffc5464309aa799646e976d50756ffea3290f78c2ad6f2852bfc6ccc"
+      },
+      "bytes": {
+        "torrent.js": 163415,
+        "torrent.wasm": 400584
+      },
+      "stdout": [
+        "Bytes to hash 80",
+        "Piece hashes 1",
+        "New info bytes 87"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "stdin_sha256": "2c958310b22ececfed883886fa817c4ba88d38295f4d21e1a60a2b482f3ba6c3",
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/adapters",
+      "exceptions": "off",
+      "script": "off/test/adapters.js",
+      "sha256": {
+        "adapters.js": "82313a0e9fa7f00c356cacf7c14818051b9ae5f9dd76ca51c1153d4f51a2048f",
+        "adapters.wasm": "6faea340b0dbcd87f0e19fed5ccb924449d67fd41684e2e68d084742b3538ee3"
+      },
+      "bytes": {
+        "adapters.js": 152733,
+        "adapters.wasm": 492894
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/all",
+      "exceptions": "off",
+      "script": "off/test/all.js",
+      "sha256": {
+        "all.js": "d9312f963bc3ab37002a9de5cd74a03ca332576d133c82ee35057af5f92ecc5b",
+        "all.wasm": "585edb7829eab2322ff96d66c1c741acdeae17c19c7838f934b247e0c67c10ca"
+      },
+      "bytes": {
+        "all.js": 152728,
+        "all.wasm": 360573
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/borrowing",
+      "exceptions": "off",
+      "script": "off/test/borrowing.js",
+      "sha256": {
+        "borrowing.js": "25c8e8f96282d1d9db6f3dc2536954fd58b14bada39b9d9dd11dd70d7640e240",
+        "borrowing.wasm": "7a168b6cf7b7684ad43937aa71b5cb2bc89422119984976d1ea5abb9320a0313"
+      },
+      "bytes": {
+        "borrowing.js": 152734,
+        "borrowing.wasm": 341963
+      },
+      "stdout": [
+        "input=302 tokens=7 fixed_slot=20 fixed_buffer=140 frames=48 pmr_allocations=1 pmr_peak=192 pmr_live=192"
+      ],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/codecs",
+      "exceptions": "off",
+      "script": "off/test/codecs.js",
+      "sha256": {
+        "codecs.js": "cab078fb06ed42fda9b13077a8e82259fe377b0869294ebcbe989f7c79b70ea7",
+        "codecs.wasm": "518a19e3e2cdef3d1ee58323c0845ce3bedf6148756b48e607dc2383b18c989b"
+      },
+      "bytes": {
+        "codecs.js": 152731,
+        "codecs.wasm": 374344
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/contract",
+      "exceptions": "off",
+      "script": "off/test/contract.js",
+      "sha256": {
+        "contract.js": "141bea4fa6237235e09a40721feb663188c0688d3dcc6930982d2d7ee6d15b40",
+        "contract.wasm": "6fc798b4c24945e94dd6f1f4c896100403b0be88381f560bd720e09c2b9799cc"
+      },
+      "bytes": {
+        "contract.js": 152733,
+        "contract.wasm": 293313
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/contracts",
+      "exceptions": "off",
+      "script": "off/test/contracts.js",
+      "sha256": {
+        "contracts.js": "b027c87b479c73f79bab9f01dd3ebce0871f3be54a7177c80a30adc4766ec108",
+        "contracts.wasm": "e759ae492affe033fe8e1f21741005e6fbb2694501d97b01546c67cecd646b2f"
+      },
+      "bytes": {
+        "contracts.js": 152734,
+        "contracts.wasm": 448731
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/differential",
+      "exceptions": "off",
+      "script": "off/test/differential.js",
+      "sha256": {
+        "differential.js": "506d878fc6685e78e22a8f8b264dc831c5b77f3a4af0af0ec9877df7c681e353",
+        "differential.wasm": "84eba34f66eba0f54cd327270005eca816064039ef0527005a86e07cef94ae98"
+      },
+      "bytes": {
+        "differential.js": 152737,
+        "differential.wasm": 424766
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/events",
+      "exceptions": "off",
+      "script": "off/test/events.js",
+      "sha256": {
+        "events.js": "e29a5a290183224a63c9223368bafb8d8bdbda27283a22992d75ac5628c104ad",
+        "events.wasm": "f9a6f0802689214551939dca90b40648bb7ee3a3269aa7736af481ef8cb39a22"
+      },
+      "bytes": {
+        "events.js": 152731,
+        "events.wasm": 346725
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/fuzz_smoke",
+      "exceptions": "off",
+      "script": "off/test/fuzz_smoke.js",
+      "sha256": {
+        "fuzz_smoke.js": "c12f7b5533c2192671ade73d3d23328fc6bb0739d510e05d960caabbeaf938bb",
+        "fuzz_smoke.wasm": "774406007cd8e141153fcb841d2a50b3758762f156147cf8490c7b8ccbf91c29"
+      },
+      "bytes": {
+        "fuzz_smoke.js": 53359,
+        "fuzz_smoke.wasm": 124213
+      },
+      "stdout": [],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/interop",
+      "exceptions": "off",
+      "script": "off/test/interop.js",
+      "sha256": {
+        "interop.js": "41cffa9c5468a77c7df9f5fc8e132c0a1d51e0b6aacda7fd5c794f53192bf03a",
+        "interop.wasm": "f8a3378ae5ab06c3352b0729d35c0c960ba3ce2f0e7b3a7b951e608477213fa4"
+      },
+      "bytes": {
+        "interop.js": 152732,
+        "interop.wasm": 308378
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/numeric",
+      "exceptions": "off",
+      "script": "off/test/numeric.js",
+      "sha256": {
+        "numeric.js": "4be7048c0f8a339ba4c4b280c03dbffc85a4f6db4be0f35fba9cd1a755d01309",
+        "numeric.wasm": "58bd23cf7937c27c3d03f673f123dd1f18c903874d7ff98272ef84cc55103700"
+      },
+      "bytes": {
+        "numeric.js": 152732,
+        "numeric.wasm": 309272
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/output",
+      "exceptions": "off",
+      "script": "off/test/output.js",
+      "sha256": {
+        "output.js": "5131e01c17997d1c64ec0fb5c728f382faa9dfaa0dd71036d28f6cfdddc211da",
+        "output.wasm": "54e71498250254a5dd451bd0c39588e485827aaa5eed459a95f8ae6182916f06"
+      },
+      "bytes": {
+        "output.js": 152731,
+        "output.wasm": 267203
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/pmr",
+      "exceptions": "off",
+      "script": "off/test/pmr.js",
+      "sha256": {
+        "pmr.js": "b7fdd892300aa31f089a044cde1bc32e2979eadefd75bb9d2938f7e4fff1567e",
+        "pmr.wasm": "2af456390dcac01d51ecd9f2dd0793a65f88bbed81d748b4a067b41b291aa3b7"
+      },
+      "bytes": {
+        "pmr.js": 152728,
+        "pmr.wasm": 263592
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/preserve",
+      "exceptions": "off",
+      "script": "off/test/preserve.js",
+      "sha256": {
+        "preserve.js": "6716ec0ac53e9b3b12fd5145b960360aceec2a1bdeb3de50638fbfb6145c9741",
+        "preserve.wasm": "e715c711224f048df1ec99cd613ad9596525781b3ef60bc2395a126355928f1c"
+      },
+      "bytes": {
+        "preserve.js": 152733,
+        "preserve.wasm": 227453
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/profile",
+      "exceptions": "off",
+      "script": "off/test/profile.js",
+      "sha256": {
+        "profile.js": "ca20aadba36edc1a85115200629657e5e9c4cef3bb70ae024ff09667f75138e5",
+        "profile.wasm": "8ccc26b18eb3e276b0b667e9475cbe4445985be1499e3c57e53d76213350e37f"
+      },
+      "bytes": {
+        "profile.js": 152732,
+        "profile.wasm": 376083
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "test/views",
+      "exceptions": "off",
+      "script": "off/test/views.js",
+      "sha256": {
+        "views.js": "55d61003fcd692b68f094a32344a07155371caff41ef57e98558bf8e015371c6",
+        "views.wasm": "c137b7a6bec1cea0a173ec2ccf8c2682dac632222b212857aed72d229f3bc89b"
+      },
+      "bytes": {
+        "views.js": 152730,
+        "views.wasm": 357364
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "example/codecs",
+      "exceptions": "off",
+      "script": "off/example/codecs.js",
+      "sha256": {
+        "codecs.js": "cab078fb06ed42fda9b13077a8e82259fe377b0869294ebcbe989f7c79b70ea7",
+        "codecs.wasm": "3090839b7a2e920e995502feb2cf7a37fb6e92d4517845c1afe4b5f8ffef7f00"
+      },
+      "bytes": {
+        "codecs.js": 152731,
+        "codecs.wasm": 302667
+      },
+      "stdout": [
+        "Name bytes 3",
+        "File length 42"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "example/dht",
+      "exceptions": "off",
+      "script": "off/example/dht.js",
+      "sha256": {
+        "dht.js": "e79bea4d03c7385ea27b860a87f366cb0a67b50247701108b08751553a61a6dc",
+        "dht.wasm": "a47ed78686c24c4636bf62619a860f800358c1cf6fe4baf8b3a697e5aafb021a"
+      },
+      "bytes": {
+        "dht.js": 152728,
+        "dht.wasm": 277100
+      },
+      "stdout": [
+        "Ping bytes 56",
+        "Node ID bytes 20"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "example/events",
+      "exceptions": "off",
+      "script": "off/example/events.js",
+      "sha256": {
+        "events.js": "0d3be0842f662904a3cda1a238ee6aaa26ff4a05cbe87c122c7b87883a74663b",
+        "events.wasm": "0dbf761a46c35b7280455f5f554b1a9f5442885737b47c17223cdb4fb95ebf67"
+      },
+      "bytes": {
+        "events.js": 152731,
+        "events.wasm": 224041
+      },
+      "stdout": [
+        "Declared 5",
+        "Part 2 total 2",
+        "Part 1 total 3",
+        "Final 2 total 5",
+        "Unread XYZ"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "example/inspect",
+      "exceptions": "off",
+      "script": "off/example/inspect.js",
+      "sha256": {
+        "inspect.js": "08c2e0228374b11ea3e2cb78d00158486d08861456f7574f2f063c1a2746bfc4",
+        "inspect.wasm": "249f5af17e19b6f9118dc5ed4fca763b548b723f2bb07cbe5767b1a5b9bc0e70"
+      },
+      "bytes": {
+        "inspect.js": 152732,
+        "inspect.wasm": 274832
+      },
+      "stdout": [
+        "a.bin has 42 bytes",
+        "Exact integer 18446744073709551616",
+        "Incomplete string at byte 5"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "example/records",
+      "exceptions": "off",
+      "script": "off/example/records.js",
+      "sha256": {
+        "records.js": "71564a016a1e2bd94c031085554585d00f1f6738a9458cc966582073ce3b5775",
+        "records.wasm": "9e41476c4c13e62a5ca633f6f359bddd411c4b69472f216f558e2ce044785eea"
+      },
+      "bytes": {
+        "records.js": 152732,
+        "records.wasm": 404727
+      },
+      "stdout": [
+        "ld6:lengthi42e4:name5:b.bined6:lengthi7e4:name5:a.binee",
+        "ld6:lengthi42e4:name5:b.bined6:lengthi8e4:name5:a.binee"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "program": "example/torrent",
+      "exceptions": "off",
+      "script": "off/example/torrent.js",
+      "sha256": {
+        "torrent.js": "2be94f39b5e4954a4d2d52b6e9af4f98443cd172f5bc44cf594242c4e6e11590",
+        "torrent.wasm": "fead4441cb4564c2e31607a03b40fa662857edac29e4fc2c9acc77f3970dfb0d"
+      },
+      "bytes": {
+        "torrent.js": 159058,
+        "torrent.wasm": 294174
+      },
+      "stdout": [
+        "Bytes to hash 80",
+        "Piece hashes 1",
+        "New info bytes 87"
+      ],
+      "stderr": [],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "stdin_sha256": "2c958310b22ececfed883886fa817c4ba88d38295f4d21e1a60a2b482f3ba6c3",
       "passed": true
     }
   ],
+  "programs_per_mode": {
+    "test": 16,
+    "example": 6
+  },
   "b2_inputs": {
-    "off": {
-      "script": "emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/all.js",
-      "b2_sha256": {
-        "all.js": "363868b4f608776000854a6ae0be38bcc9715a97129280188ec6c7b831221386",
-        "all.wasm": "85a062bb33e49c06d9c2ae949713e74c3169c5d7c751b8014f7649427bc6eb39"
+    "test/adapters": {
+      "on": {
+        "script": "test/adapters.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/adapters.js",
+        "b2_sha256": {
+          "adapters.js": "bebb01cbc28167f9439fc3a8de8e157e119571e6805f62615c475744a545553c",
+          "adapters.wasm": "6a5f30071bd352b80159e7075129e5bb25b1c92f63d089d8ce8f858d5ab898da"
+        },
+        "objects_sha256": {
+          "adapters.o": "3729d03d208242fdbca23177301d95e0f6c207b0e29c8411bd1a1aa4f109944f"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
       },
-      "objects_sha256": {
-        "all.o": "ee0c78c9de1068d0cb7775211fcc8f0b0109edcc15585967256fbe76286602cc",
-        "throw_exception.o": "d46c15f2160d6dffe3b7459135afd186f778a2555403e2405625bdaad56095c7"
-      },
-      "link_flags": [
-        "-fno-exceptions",
-        "-O0",
-        "-g0",
-        "-m32",
-        "-sENVIRONMENT=web",
-        "-sEXIT_RUNTIME=1"
-      ]
+      "off": {
+        "script": "test/adapters.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/adapters.js",
+        "b2_sha256": {
+          "adapters.js": "19e38fbcdc750f6e2fe226353eb7d067f830d45eca265e7346f9068b968edfd3",
+          "adapters.wasm": "9c61705cbe47e463239d87609821ca4aadb5bd9c7de69287f82841dcf3c84b91"
+        },
+        "objects_sha256": {
+          "adapters.o": "a0cab26c02da8a5603dc4d5133d8a61dd3af65ebffd3cad1d1707257fd26a244",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
     },
-    "on": {
-      "script": "emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/all.js",
-      "b2_sha256": {
-        "all.js": "09f586a53924cd39c369f7713810397ef4db3c0b9bc749fa624e074f1791cdcb",
-        "all.wasm": "3e99a0565d6c9cf5015020f4f9f52c0ec273dc4b246cf825e8d6e322033b8f2a"
+    "test/all": {
+      "on": {
+        "script": "test/all.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/all.js",
+        "b2_sha256": {
+          "all.js": "8bd8dee1aee3b4fd004f84a35e14ccd41668ff926865242de58bb328fe8bc9e8",
+          "all.wasm": "fcd1bd422d675ff751a058cdf6868d74305a7f21ee9cb193afc802b97db1c0a2"
+        },
+        "objects_sha256": {
+          "all.o": "e51f50e8e998c44b0c5777ca3052c5fa3da7b030138044202b475865072c0c54"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
       },
-      "objects_sha256": {
-        "all.o": "c10f34b3ffad71d389424989fe41622b05a8c5c576bc69276215ff11e0497f49"
+      "off": {
+        "script": "test/all.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/all.js",
+        "b2_sha256": {
+          "all.js": "c723d91929159769b975a03467aefa89845debfb57a75f9fc1a33b49aec98e34",
+          "all.wasm": "f449197da94969486614895cf5b4d3237cdc02c1f11721719c63b0a43db97c31"
+        },
+        "objects_sha256": {
+          "all.o": "401dd33782e5d77a97dbc335a9a6f4fbb496575b57ac4ae1a845dd4f0040782c",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "test/borrowing": {
+      "on": {
+        "script": "test/borrowing.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/borrowing.js",
+        "b2_sha256": {
+          "borrowing.js": "b061c747bafb4be16e4a1002b462feb4b5230e905c92b4e20cb0997714beaf2c",
+          "borrowing.wasm": "2ba3715f354a60f5dea808b5499dc5262e7aa10d17461c8d61f329d4f1f0080a"
+        },
+        "objects_sha256": {
+          "borrowing.o": "e61011975f310b0f89e2134936bc1c027831a07d56bf51c6c3cd7fd26afb113f"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
       },
-      "link_flags": [
-        "-fwasm-exceptions",
-        "-O0",
-        "-g0",
-        "-m32",
-        "-sENVIRONMENT=web",
-        "-sEXIT_RUNTIME=1"
-      ]
+      "off": {
+        "script": "test/borrowing.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/borrowing.js",
+        "b2_sha256": {
+          "borrowing.js": "16120e1887fb6c9f63bd90b57bf69df83b8773091254c40ceb4fe277c475c95d",
+          "borrowing.wasm": "840456a835b7bcbce450cd2b8391c52da0563baa6443596aba10b8fa43dc8863"
+        },
+        "objects_sha256": {
+          "borrowing.o": "d1edc3f031853096fb36dc5458b86b6506935d464e95c8a19eec092b128dfe1c",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "test/codecs": {
+      "on": {
+        "script": "test/codecs.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/codecs.js",
+        "b2_sha256": {
+          "codecs.js": "3875db28703137cf6dd4f9ba66d998532c032209844ceec1fbe4dfb7bccc5172",
+          "codecs.wasm": "f51cdaa5d68ea1a45dcc5bf8006c897dadcfd73b9ecdc1bc07a7d5999ec1e5de"
+        },
+        "objects_sha256": {
+          "codecs.o": "07a2e1031db303597de7f19ee777b69fadd3acc244ac6a618e60dcc3a3f765a8"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "test/codecs.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/codecs.js",
+        "b2_sha256": {
+          "codecs.js": "a79ca8c52ecce44b667f321b46b0564dacc014d49f7303acac63cbbab1438dac",
+          "codecs.wasm": "2ee1445a402534df54355c010ff0081e0be5592753aeb72b8656ea5a14830f02"
+        },
+        "objects_sha256": {
+          "codecs.o": "09f65d5b5a51d1191b8da5384e18f3a9c6b919a0e0458b0716960f48328ce948",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "test/contract": {
+      "on": {
+        "script": "test/contract.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/contract.js",
+        "b2_sha256": {
+          "contract.js": "7f3daffcc4039b7d0d00dbc1c9c1c452d3e3f66077ef6385742671d502405bb2",
+          "contract.wasm": "dc81b27982f7e13bc286c4b1bf90833d30fe751d2c2967526aaab235816037c4"
+        },
+        "objects_sha256": {
+          "contract.o": "9bdd4d13c3a12ff28b84c21df2d1901c1ee55897fe2327f93044262bdc481746"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "test/contract.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/contract.js",
+        "b2_sha256": {
+          "contract.js": "0aa3a88251f989d4db10060f0c9e225ca4cfce08c077479797f6358b283bd28f",
+          "contract.wasm": "6a1a9dadd57b8acbea42d233110343eac7b896f64c1ac9fa65f3550610794412"
+        },
+        "objects_sha256": {
+          "contract.o": "12ede9df9f1635e3e2165ba9dcc2bb4828828b3001d3cb1d649117963c84de3c",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "test/contracts": {
+      "on": {
+        "script": "test/contracts.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/contracts.js",
+        "b2_sha256": {
+          "contracts.js": "9633ee1243ad3acc66308558a0992cd2d5ec08b29a232657825e712b968849db",
+          "contracts.wasm": "c305e2240ede82578da58c4893fa16429ec8b311eb1e00f36b0176c9f6256d93"
+        },
+        "objects_sha256": {
+          "contracts.o": "17b1ec044af1cc1c205795ae2957ff8fc045459acef365bc16f4df56a5ba8095"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "test/contracts.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/contracts.js",
+        "b2_sha256": {
+          "contracts.js": "8a6e009b8ff3c733721c565f30a793be272d344e67664527fa188988876eb0bf",
+          "contracts.wasm": "1bd6b169784166accae92de06f5b82e966dc92f6edc354fe913429297eb909e0"
+        },
+        "objects_sha256": {
+          "contracts.o": "ab2ca911ef922cc911b0bb5c58d276ff36ef9bc5d6598d6a85b62944aedd0f95",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "test/differential": {
+      "on": {
+        "script": "test/differential.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/differential.js",
+        "b2_sha256": {
+          "differential.js": "2a390cf7fb880ca81950d059a0b1ae732d70aede991233be8f4a9a50e53af551",
+          "differential.wasm": "a2359279ca9e89a2843b4041966bad5d9ed33d15cc8411254d10e5cb9f12e81d"
+        },
+        "objects_sha256": {
+          "differential.o": "3056c8f843260b68f613ff78b336e298f7c4eaab7746245e934d2430e666e645"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "test/differential.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/differential.js",
+        "b2_sha256": {
+          "differential.js": "bc278c1c142f86ad447aa880fa790b174438394e91f3e8d33ee2273c99cb4210",
+          "differential.wasm": "3fbc65ac0185f2b0cc19cf91eb516e1c480111da498744dd8a19967a6350a0a7"
+        },
+        "objects_sha256": {
+          "differential.o": "df73ada6e331c91f5c3d339ccf6a6ebeb9915d94bc67390477bab6579e5a51eb",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "test/events": {
+      "on": {
+        "script": "test/events.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/events.js",
+        "b2_sha256": {
+          "events.js": "809785b2e984eab448506b65861e42a3bb9f8259dfabaf49668ad74f6e11ff50",
+          "events.wasm": "fadb055ab937cb3bf5e1c8ada72d7d4c4f1f5fcd60e8710c1dbc6a99e7e9dda9"
+        },
+        "objects_sha256": {
+          "events.o": "2aa0118971577cdde48fb35b79f44503d11c37e3fc3753323d53ae5d5131802e"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "test/events.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/events.js",
+        "b2_sha256": {
+          "events.js": "528debeb62f12d6ca0b2858d20c4b25431e24bdef53adb16da75154497c6e2aa",
+          "events.wasm": "de8c991a16be7d073f79bcc457460c5adb9293e3af4acc3607219cb5a016c689"
+        },
+        "objects_sha256": {
+          "events.o": "2b636e36b70c09b9c195b77eb514ead43091437a195e972dd33ef175d77fe967",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "test/fuzz_smoke": {
+      "on": {
+        "script": "test/fuzz_smoke.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/fuzz_smoke.js",
+        "b2_sha256": {
+          "fuzz_smoke.js": "f7766723732ad5d9b48ff3be4ad59a15624c9b6f9df2444680720268fd1864eb",
+          "fuzz_smoke.wasm": "2c5945c868ecabd3027f58904ef3e6982425a2eed7c9376f3e4ac4173b9c9d78"
+        },
+        "objects_sha256": {
+          "fuzz_smoke.o": "fc717cb580ae9b44cf0d889a640c93324fb4c136a266da2015970bc7957ac792",
+          "fuzz.o": "25203607891aa586db8b0f9f08844afa517532377225ed5a1f0c37864ee47834"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "test/fuzz_smoke.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/fuzz_smoke.js",
+        "b2_sha256": {
+          "fuzz_smoke.js": "c42948a3b8aa217ea505fb1704c8c2530edaf368267451e485c78cb72c78d3f2",
+          "fuzz_smoke.wasm": "99f0614c3410bccb22922bb2c87dac9046f6edd5b381d1ba8103cf3ed5475b3f"
+        },
+        "objects_sha256": {
+          "fuzz_smoke.o": "e81310e9b9078a6b2e046072e70cb59a6bd146a756c5d86c40e6d5c85b23f5c2",
+          "fuzz.o": "5aed9e562d7e05f61dd53364c4b6f4b2c02bf95e4ec04579f991eb449c87c4ed",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "test/interop": {
+      "on": {
+        "script": "test/interop.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/interop.js",
+        "b2_sha256": {
+          "interop.js": "e23b2d8bc0c038bee273659e23a710b56af2f61c2b97eb843806833af6cf4780",
+          "interop.wasm": "144400452d0fdadd44c79770ebd76ba601038c1ff1d7e77fb51c1e1184fc9f79"
+        },
+        "objects_sha256": {
+          "interop.o": "390dfb9f87ca77fa153a794f39adf79ddaf6a529a21433d0150906705f84519f"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "test/interop.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/interop.js",
+        "b2_sha256": {
+          "interop.js": "f47eb536841d5086b329adca9d070cbd6aa2319306858f6de688c216ee9721aa",
+          "interop.wasm": "8f4e2cbea6afb2500813ce81521262a0a91d859bbdd307f2d1c93b4ae301c950"
+        },
+        "objects_sha256": {
+          "interop.o": "9a00342756e4c27ceeb3b6d0b3cd49aeca8f43cea2543b64c100e3b3551fc85d",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "test/numeric": {
+      "on": {
+        "script": "test/numeric.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/numeric.js",
+        "b2_sha256": {
+          "numeric.js": "920ba618e24817936c23e2c75b493d6ebc9488edee3b27fb737c19c24be9058b",
+          "numeric.wasm": "d8d35e0a604365a70b100d4a16eca0f924b0c748717d7dbf52135aeceee1e491"
+        },
+        "objects_sha256": {
+          "numeric.o": "91b42bd92d5140d8316c14be51f5295272d5b5b212d8683a3e521c86e508c426"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "test/numeric.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/numeric.js",
+        "b2_sha256": {
+          "numeric.js": "06bc3434c864201b2ed2bb0aa60f9dc50d7704559904760d218ad7e041104b99",
+          "numeric.wasm": "dcb05f520071021c42f7437e9eaa422e480d1c20651d3d9830ebfb1e4c5d88aa"
+        },
+        "objects_sha256": {
+          "numeric.o": "d7a3e1d0a0a42050e18eb61e47c716a0c796e3c8ee3d4715502810cd024eaa8d",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "test/output": {
+      "on": {
+        "script": "test/output.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/output.js",
+        "b2_sha256": {
+          "output.js": "7c56b6a916271dc018b74bc858736af2a89f7b1aae8c3c72aa5f7b38676bdcf9",
+          "output.wasm": "c8e49fdc455cf3b6e944f57ba325e10c89775d8acbb12689e04708aed3d9ea3d"
+        },
+        "objects_sha256": {
+          "output.o": "1945f7ed1d5bbea03b9e34aee2b3ce1405bad390619a40db4fcb088528f54f27"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "test/output.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/output.js",
+        "b2_sha256": {
+          "output.js": "302bcedceba56bfa1f10d126b82e1312164a3d69e26a1c0058db7df6aa12bca2",
+          "output.wasm": "e0702dded7b7c4e8e4a9fa0dcab6fff79a17da20ee6a54348fb2149e4054f576"
+        },
+        "objects_sha256": {
+          "output.o": "ded6422b46c0634896acac5921a1b810aff6b6fe8151f325cb027fc165019c57",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "test/pmr": {
+      "on": {
+        "script": "test/pmr.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/pmr.js",
+        "b2_sha256": {
+          "pmr.js": "a34f5f2a8734ff47ece4534591f425047dc56e6e50f043715371bcc49181c160",
+          "pmr.wasm": "f3a83401d1f57598b67ab17a48507e4993edd2b689af93816b17febb5d5ba2b7"
+        },
+        "objects_sha256": {
+          "pmr.o": "a5c6c1029e34be78a839ed58bcfd023cf72da1bea964fb1511628515afa644bf"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "test/pmr.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/pmr.js",
+        "b2_sha256": {
+          "pmr.js": "04cdaf024a6f5dcde6180d2b3f2b817bfaa4b029c5a2b89c33f9dbb3c917c396",
+          "pmr.wasm": "16ae7d1e062e049a62109fc73e7ed5ff6c3ff07ce388fb31f734c43c87e6b307"
+        },
+        "objects_sha256": {
+          "pmr.o": "6b2764358fcf0ecb1e516b4d8e40e695a4022d4c28d8a329edfa484e582028d3",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "test/preserve": {
+      "on": {
+        "script": "test/preserve.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/preserve.js",
+        "b2_sha256": {
+          "preserve.js": "02afd9fe02e7b5bb3d877cbf4e87d1b10901795cbe20aed4a318aacc2ebd6501",
+          "preserve.wasm": "a00cd821853a1416e604050ff4b7c847a8f1ae02c0b0646c2e6df446bd9ab744"
+        },
+        "objects_sha256": {
+          "preserve.o": "b24f8106a2611ca3e548cfa34dcfe6e6f1f515dc6ee980f6422c0630efe600b6"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "test/preserve.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/preserve.js",
+        "b2_sha256": {
+          "preserve.js": "72f4a7ca2f6b2187d5028ae31856086d13d00509cc08e011ddd852338f541a62",
+          "preserve.wasm": "cc3cdfecae8e7eadf99942054fb7287c4ecb129e5b129989d97f52580e05ede5"
+        },
+        "objects_sha256": {
+          "preserve.o": "c9b8f700ecb8a09a333dec110c27f68eea719281b29509561f1e2cc7f11ef745",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "test/profile": {
+      "on": {
+        "script": "test/profile.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/profile.js",
+        "b2_sha256": {
+          "profile.js": "1e34810d2ea759271bc69e87c8a4f556645bf2fc4b1a75fca2429f87565e273e",
+          "profile.wasm": "f81ddfcc29ae4198cfbb6afb84f679427263a68139b64ecd0c690e951c201ff0"
+        },
+        "objects_sha256": {
+          "profile.o": "19f9c4f49e97cc816a44acd5aab169864e4d6a91a3024d6ed5d1d88970210c9b"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "test/profile.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/profile.js",
+        "b2_sha256": {
+          "profile.js": "48ad29dfffb78c2e8283f2efee01577515a5878e558b1ab29d1d7afc4c43e9f1",
+          "profile.wasm": "b45fe8c721f39bac9635a40826d67297c41cdc49c0ef707db55e2bdb562f0aad"
+        },
+        "objects_sha256": {
+          "profile.o": "20f1ddb19e2018f710afacf8256fb2cb6ea1164fffe36102bc779c4e0eac1102",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "test/views": {
+      "on": {
+        "script": "test/views.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/views.js",
+        "b2_sha256": {
+          "views.js": "04f82b34290e51c4b0b9a00402b7348ebfb8f9f962e30c131ca74bc308ff8952",
+          "views.wasm": "efeebb32d192e3573d8ccd9e13ac3ef7a9c04f051bf4523277891d04c7224706"
+        },
+        "objects_sha256": {
+          "views.o": "d80f6523a3844f137ffcc387d0384de3abdd37b9840f63e6847238653fef42e6"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "test/views.test/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/views.js",
+        "b2_sha256": {
+          "views.js": "30c74b7f301be21abe881675de3d4e77949c0e9ed40f879feff5294b136106da",
+          "views.wasm": "894c0d775e105684e93e2870a1b331e03aec34c3da4fc41c72aca236251a2db0"
+        },
+        "objects_sha256": {
+          "views.o": "7345501ff64b5027218ee7929c95058e2b2e4bcd13a5879ad872062245d22f50",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "example/codecs": {
+      "on": {
+        "script": "example/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/codecs.js",
+        "b2_sha256": {
+          "codecs.js": "3875db28703137cf6dd4f9ba66d998532c032209844ceec1fbe4dfb7bccc5172",
+          "codecs.wasm": "794da1cec041cba436c32f5c18ded52d7872eadeac2bf09e27e6d23859b3dbd3"
+        },
+        "objects_sha256": {
+          "codecs.o": "c1e4fedbcfa6fb010aaa413dfe11851232d56cc84aad623ef6956bb1b03dcf0c"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "example/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/codecs.js",
+        "b2_sha256": {
+          "codecs.js": "a79ca8c52ecce44b667f321b46b0564dacc014d49f7303acac63cbbab1438dac",
+          "codecs.wasm": "7ebf0bfc94dd569ad8d3c2fb9936b422e98c75b8acbe5391b90ac06178dcb7be"
+        },
+        "objects_sha256": {
+          "codecs.o": "54a40a7444947eb409198160aea96c8040597d5c7a923c9b802dca4d95ba54e3",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "example/dht": {
+      "on": {
+        "script": "example/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/dht.js",
+        "b2_sha256": {
+          "dht.js": "e69a537c7c37db8f63fbb83c652f4d22e45c03e333edd6cd5e829feb3912c3f8",
+          "dht.wasm": "08ca233be37110452a315a18b165d1e87b75fa791beef6fa137b76a6622b8426"
+        },
+        "objects_sha256": {
+          "dht.o": "4fa492720cc6a57a5dc83cee700642290f065af85be2ed2aa38a23ce6e574836"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "example/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/dht.js",
+        "b2_sha256": {
+          "dht.js": "cf7f496e98eb5e7b334fabb6398304e362ce396f91e680fef6dbfe45e2797671",
+          "dht.wasm": "5420e37c67fc116789e997190f2a60ffeabe0d05243ea32df8de73ed2870cfa9"
+        },
+        "objects_sha256": {
+          "dht.o": "443833201e7074f139872ad737d9c7e9ac75e50e9c5b9a4b098a71f2d2083e92",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "example/events": {
+      "on": {
+        "script": "example/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/events.js",
+        "b2_sha256": {
+          "events.js": "809785b2e984eab448506b65861e42a3bb9f8259dfabaf49668ad74f6e11ff50",
+          "events.wasm": "59ae0893794e692f3c7c03a78d0319a843ed475880f30bea0a960936261e0132"
+        },
+        "objects_sha256": {
+          "events.o": "6d054c6454813ee3ef7d8d125b12b3f8bb68833e010114ed010ea61c85e600d2"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "example/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/events.js",
+        "b2_sha256": {
+          "events.js": "b352ee7dba8427378627a7ae14ff8a928dc0f53873393de94bfd997ef0680623",
+          "events.wasm": "d4093a40f064dd10d3793a1a509ce68028fad34595b93024270f5a46699f2966"
+        },
+        "objects_sha256": {
+          "events.o": "93606e796e1076b4fc9ac1f54e035f3d7e1470b7733f413a96595578f4144d58",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "example/inspect": {
+      "on": {
+        "script": "example/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/inspect.js",
+        "b2_sha256": {
+          "inspect.js": "6c42780ab13cc4d03d3268a06cd49903ed83f84cd11187a2a028c05a2217d1fe",
+          "inspect.wasm": "0a43e71bf18b078fc215c7a525d2f5744fb47de6925d3a48acfcdc5b037cf0b0"
+        },
+        "objects_sha256": {
+          "inspect.o": "d867fcec09a67c687c220ffc6995dd4c66bf948a49e59db80b0729852109b7d8"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "example/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/inspect.js",
+        "b2_sha256": {
+          "inspect.js": "3f42e00070ebbe63de0dd4ca2756647b082a405a72e60cf6fbb7a1c02dbc00d1",
+          "inspect.wasm": "bc8978514481088c3904cbe8d5dee063fb2a8b08da688fda7ffbb897576788ab"
+        },
+        "objects_sha256": {
+          "inspect.o": "14db08ef37e9daa3aeee8c7d1fdcdd3208b8c9d9d98d626265d59f7c8dd3ae59",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "example/records": {
+      "on": {
+        "script": "example/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/records.js",
+        "b2_sha256": {
+          "records.js": "4038e06978eb506b268ba70519548b8646941c301c22ba0f01158a5f9531f4ff",
+          "records.wasm": "d827fd897403037442c398f19a8b2a0769675d83e228d395bd30a363549da97d"
+        },
+        "objects_sha256": {
+          "records.o": "0b043b3025ff9cce255c2ade35a218897d51a3308c95d0f49a25c132ed9ac9bd"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "example/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/records.js",
+        "b2_sha256": {
+          "records.js": "42e3a38c04a91947e080d13f16f8ca898649d13d545b00769d3c7a632196214e",
+          "records.wasm": "5939017ae9a6c5f0d9c7e06e30f10be41ce6d2cc8de9b373db6d957f9c499f6c"
+        },
+        "objects_sha256": {
+          "records.o": "0e58438c30f5b0512db7a5b1ea4692b087a59425e157450faf6584961225aa58",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
+    },
+    "example/torrent": {
+      "on": {
+        "script": "example/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/torrent.js",
+        "b2_sha256": {
+          "torrent.js": "ffcbaba10b7c9e64fe8c65eb67c15508c944dd24324ba9bd959327b4e6094ea5",
+          "torrent.wasm": "a8345a055044c76338f5946f20e87172e7076513399837cfa215016502076f6a"
+        },
+        "objects_sha256": {
+          "torrent.o": "f7bcaf210bf757b8fed3b6cff5c229e586f47ec2337bbeaa7f3136abb8e18379"
+        },
+        "link_flags": [
+          "-fwasm-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      },
+      "off": {
+        "script": "example/emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/torrent.js",
+        "b2_sha256": {
+          "torrent.js": "2ff64b4aec442091ff6a325e24fbf1fa426c5471525c9d71c99644bfaead308e",
+          "torrent.wasm": "1c65548a95ed9bd1ad47dcb039031db0969de20d4a2b1889e0fff6611d0b4c35"
+        },
+        "objects_sha256": {
+          "torrent.o": "0d52e5e13a7358e98e188872b0b0eb3e5852b59f05093974c3387263c58d0adc",
+          "throw_exception.o": "af6fa0517153808c8172737393672b34845cf8a8f6c389a9afa3adcf7621f58c"
+        },
+        "link_flags": [
+          "-fno-exceptions",
+          "-O0",
+          "-g0",
+          "-m32",
+          "-sENVIRONMENT=web",
+          "-sEXIT_RUNTIME=1"
+        ]
+      }
     }
   },
   "emxx": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.11 (a0014542110d6078c3a1a7941fa1ddb3a2281f16)",

@@ -1,0 +1,15 @@
+{
+  "name": "webcpp-bencode-browser-peer",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node bundle.mjs"
+  },
+  "dependencies": {
+    "bencode": "4.0.1",
+    "uint8-util": "2.3.2"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

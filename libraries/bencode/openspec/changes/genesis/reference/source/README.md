@@ -44,7 +44,9 @@ B2 generates the API reference with MrDocs and combines it with the guide at
 strict borrowed reads and navigation with libtorrent. See the
 [view results](doc/view-results.adoc) for latency, instructions and heap use.
 The [native suite](bench/) also measures field selection, events,
-application records and canonical output. Results apply to the builds
+application records and canonical output. The [browser tables](doc/browser-results.adoc)
+compare WebAssembly with WebTorrent's JavaScript codec in Chrome and Firefox,
+including a separate profile for byte transfers. Results apply to the builds
 and workloads identified in each section.
 
 Distributed under the [Boost Software License 1.0](LICENSE_1_0.txt).

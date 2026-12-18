@@ -169,7 +169,8 @@ performance require independent qualification.
 - O1. Should the first published adapter support nested described records,
   key renaming or maps, beyond the closed schema verified here?
 - O2. Review the complete-operation names in D9 with maintainers.
-- O3. Repeat the [native view workloads](reference/qualification/views/README.md)
-  on the supported WebAssembly targets for qualification. The reference keeps
-  the 12-byte compact record and optional estimate. No further optimization
-  is planned for this proposal.
+- O3. The [view replay](reference/qualification/workloads/README.md) checks the
+  ten native inputs on WASIp2, WASIp3, Node.js, Chrome and Firefox. Repeat it
+  on the release candidate. The [browser comparison](reference/qualification/web/README.md)
+  measures application operations separately. The 12-byte compact record and
+  optional capacity estimate remain unchanged.

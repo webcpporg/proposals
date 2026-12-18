@@ -1,0 +1,264 @@
+<!--
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+WebCPP Bencode offline benchmark page.
+-->
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WebCPP Bencode · Browser and native benchmarks</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#142e3a;--slate:#4e6573;--blue:#375fa1;--green:#067768;--orange:#a13c14;--line:#d8e2e7;--border:#c4d1d9}
+body{font:15px/1.52 system-ui,sans-serif;color:var(--ink);background:#f4f7f8;margin:0;font-variant-numeric:tabular-nums}
+header{background:#0f3040;border-top:5px solid #7dd6c9;color:white}
+header>div,main{width:min(calc(100% - 64px),1190px);margin:auto}
+header>div{padding:27px 0 32px}
+header small{color:#9ce5d7;letter-spacing:2px;font-size:12px;font-weight:750}
+h1{margin:10px 0;font-size:clamp(28px,4vw,43px);line-height:1.12;letter-spacing:-.035em}
+header p{margin:0;color:#dcf0f5;font-size:16px;max-width:79ch}
+main{padding:24px 0 50px}
+nav{display:grid;gap:15px;grid-template-columns:1fr 1.15fr 1fr 1fr}
+label{display:grid;gap:5px;min-width:0;font-weight:650;font-size:13px}
+select,button{font:inherit;border-radius:7px;cursor:pointer;padding:9px 11px;min-height:42px;background:white;color:inherit;border:1px solid var(--border)}
+select{min-width:0;width:100%;font-size:14px;font-weight:500}
+button{font-weight:650;font-size:13px;color:white;background:#155b58;border-color:#155b58}
+button:hover{background:#0a4242}
+:focus-visible{outline:3px solid #108cbe;outline-offset:3px}
+#meta{font-weight:650;font-size:14px;margin:19px 0 5px}
+#scope,#policy,.caption,footer p{color:var(--slate);font-size:14px;margin:5px 0}
+#policy strong{color:var(--ink)}
+section{border:1px solid var(--line);border-radius:12px;padding:20px 23px 16px;margin:20px 0;background:white}
+h2,h3,p{margin:0}
+h2{line-height:1.25;font-size:22px;letter-spacing:-.018em}
+.top{display:flex;gap:15px;align-items:center;justify-content:space-between}
+.scroll{overflow-x:auto;padding-bottom:5px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+td,th{text-align:right;white-space:nowrap;padding:11px 10px;vertical-align:middle}
+thead{color:var(--slate);font-size:12px}
+th{font-weight:650}
+thead th{vertical-align:bottom}
+td:first-child,th:first-child{text-align:left;padding-left:0}
+td:last-child,th:last-child{padding-right:0}
+tbody tr{border-top:1px solid var(--line)}
+tbody tr:hover{background:#f7fafb}
+#primary td{font-size:15px}
+#primary th[scope=row] span,#delta th[scope=row] span{font-weight:450;color:var(--slate);font-size:12px;display:block}
+#primary td.bar{min-width:110px}
+.bar b{font-weight:600}
+.bar i{display:block;height:4px;background:#eef2f6;margin-top:6px;border-radius:6px}
+.bar i:before{content:"";display:block;height:100%;width:var(--pc);border-radius:6px;background:var(--hue)}
+#primary th[scope=row]{border-left:3px solid var(--hue);padding-left:11px}
+#primary .ref{--hue:#667f8d}
+#primary .direct{--hue:var(--blue)}
+#primary .hint{--hue:var(--green)}
+#primary .peer{--hue:#b05b25}
+#delta td{font-weight:650}
+.down{color:var(--green)}
+.up{color:var(--orange)}
+.same{color:var(--slate);font-weight:400}
+aside{display:grid;grid-template-columns:1fr 1fr;gap:34px;padding:5px 3px}
+h3{font-size:16px}
+aside p{font-size:14px;color:var(--slate);margin-top:7px}
+code{font:13px ui-monospace,monospace;overflow-wrap:anywhere}
+footer{margin:24px 0 0;border-top:1px solid var(--line);padding-top:9px}
+.metric{display:none}
+@media(max-width:950px){nav{grid-template-columns:1fr 1fr}header>div,main{width:calc(100% - 34px)}}
+@media(max-width:800px){
+  .metric{display:grid;grid-column:1/-1}
+  .scroll tr>*:not(:first-child):not(.chosen),.caption .hint{display:none}
+  .scroll tr>*:first-child,.scroll tr>*:first-child span{white-space:normal}
+  .scroll tr>*.chosen{padding-right:0;width:38%}
+  table{table-layout:fixed}
+}
+@media(max-width:650px){
+  header>div{padding:22px 0 24px}header p{font-size:14px}
+  main{padding:16px 0 28px}section{padding:15px 13px;margin:16px 0}
+  nav{gap:11px}label{font-size:12px}select{font-size:13px;padding:6px}
+  .top{align-items:start;flex-direction:column;gap:9px}h2{font-size:20px}
+  aside{grid-template-columns:1fr;gap:18px}
+  #primary td,table{font-size:13px}td,th{padding:9px 6px}
+  #primary td.bar{min-width:96px}
+  .scroll{margin-right:0}
+  .scroll tr>*.chosen{width:42%}
+}
+@media(max-width:390px){nav{grid-template-columns:1fr}}
+@@STYLE@@
+</style></head>
+<body>
+<header><div>
+<small>WEBCPP &nbsp; / &nbsp; BENCODE</small>
+<h1>Bencode benchmarks</h1>
+<p id="subtitle">Compare WebTorrent in JavaScript with WebCPP in WebAssembly, including the cost of moving bytes across the runtime boundary.</p>
+<div class="modes" role="group" aria-label="Benchmark suite">
+<button type="button" aria-pressed="true" id="showBrowser" aria-controls="browser">Browser</button>
+<button type="button" aria-pressed="false" id="showNative" aria-controls="native">Native</button>
+</div></div></header>
+<main>
+@@BROWSER@@
+<div id="native" hidden>
+
+<nav aria-label="Experiment controls">
+<label>Compiler<select id="build"></select></label>
+<label>Input<select id="sample"></select></label>
+<label>Task<select id="phase">
+<option value="build">Build the index</option>
+<option value="walk">Walk a ready index</option>
+<option value="total">Build and walk</option>
+</select></label>
+<label>Validation profile<select id="profile">
+<option value="aligned">Signed · integrated test</option>
+<option value="signed">Signed · external guard</option>
+<option value="limited">Restricted domain</option>
+</select></label>
+<label class="metric">Metric<select id="metric">
+<option value="1">Median time · µs</option>
+<option value="2">p95 time · µs</option>
+<option value="3">Instructions · Ir</option>
+<option value="4">Peak heap · bytes</option>
+<option value="5">Retained heap · bytes</option>
+<option value="6">Allocation calls</option>
+</select></label>
+</nav>
+<div aria-live="polite">
+<p id="meta"></p>
+<p id="scope"></p>
+<p id="policy"></p>
+</div>
+<section>
+<div class="top"><h2>Cost per document</h2><button type="button" id="save">Download five rows · CSV</button></div>
+<p class="caption">Each column has its own scale. Shorter bars indicate lower values. <span class="hint">Scroll horizontally if needed.</span> The CSV includes all six metrics for the selected rows.</p>
+<div class="scroll" role="region" tabindex="0" aria-label="Time, instructions and memory">
+<table id="primary" aria-label="Native cost per document"></table></div>
+<p class="caption" id="memory"></p>
+</section>
+<section>
+<h2>How the variants compare</h2>
+<p class="caption">Each row compares its first implementation to the baseline named underneath. Negative values mean a reduction. Each percentage compares values from the first table, using the same metric for both rows.</p>
+<div class="scroll" role="region" tabindex="0" aria-label="Percent changes between comparable variants">
+<table id="delta" aria-label="Native changes relative to baseline"></table></div>
+<p class="caption">Automatic capacity and the fixed estimate use the same optimized reader. The natural inlining control leaves the inlining decision to the compiler.</p>
+</section>
+<aside>
+<div><h3>How the index works</h3>
+<p>All WebCPP variants use 12-byte records with an explicit end offset. The optimized reader can write a complete scalar directly once it knows its boundaries.</p>
+<p>The estimate sets <code>initial_index_capacity = 8192</code> for every input. The first allocation is capped by the input size, document and token limits and the container’s maximum size. The index can grow beyond the estimate. Excess capacity increases the retained heap.</p></div>
+<div><h3>How the work is counted</h3>
+<p>The common limits are 512 KiB of input, 64 levels and 20 digits per integer. The logical token count includes each value and dictionary key once.</p>
+<p>The native timer runs without instrumentation. Ir is the dynamic instruction count under Valgrind Callgrind, calibrated with an empty call. Hardware retirement, CPU cycles and micro-operations are different metrics. Valgrind can change execution of library routines.</p>
+<p>Memory measures requested C++ heap bytes. It excludes the source buffer, stack, allocator overhead and process memory outside the measured operation.</p></div>
+</aside>
+<footer><p>WebCPP Bencode Genesis and benchmark controls &nbsp; · &nbsp; libtorrent 2.1.3 &nbsp; · &nbsp; Linux x86-64</p></footer>
+</div></main>
+<script>
+const {samples,data,web}=@@DATA@@;
+const q=id=>document.getElementById(id);
+const fmt=(n,dp=0)=>Number(n).toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp});
+const names={
+  records:'1,024 objects',small:'Small object',binary:'Large binary payload',
+  integers:'5,120 integers',empty_lists:'3,072 empty arrays',boundary:'4,096-token boundary',v2_hybrid:'v2_hybrid.torrent',
+  v2_multiple_files:'v2_multiple_files.torrent',large:'large.torrent',arrays:'Nested arrays',
+  strings:'Short byte strings',dictionary:'Wide dictionary',empty:'Empty strings'
+};
+const ops={
+  base:['WebCPP original','Before optimization','ref'],
+  automatic:['WebCPP optimized','Automatic capacity','direct'],
+  hint:['WebCPP optimized','8,192-slot estimate','hint'],
+  natural:['WebCPP optimized','Natural inlining · automatic','ref'],
+  lt_matched:['libtorrent · experimental','8 B · integrated sign check','peer'],
+  lt_strict:['libtorrent + signed guard','8 B · soft checks and guard','peer'],
+  lt_soft:['libtorrent + soft checks','8 B · restricted domain','peer']
+};
+const metrics=[
+  ['median_us','Median<br>µs'],['p95_us','p95<br>µs'],['ir','Instructions<br>Ir'],
+  ['peak_bytes','Peak heap<br>bytes'],['retained_bytes','Retained<br>bytes'],['allocations','Allocation<br>calls']
+];
+function contrasts(peer){
+    return [
+      ['automatic','base','Optimized, automatic','vs. original WebCPP'],
+      ['hint','automatic','8,192-slot estimate','vs. automatic capacity'],
+      ['automatic','natural','Optimized, automatic','vs. natural inlining'],
+      ['automatic',peer,'Optimized, automatic','vs. '+ops[peer][0]]
+    ];
+}
+for(const [code,name] of Object.entries({'gcc-o2':'GCC 14.2 · -O2','gcc-o3':'GCC 14.2 · -O3',
+                                         'clang-o2':'Clang 19.1 · -O2','clang-o3':'Clang 19.1 · -O3'}))
+    q('build').add(new Option(name,code));
+q('build').value='gcc-o3';
+for(const s of samples)q('sample').add(new Option(names[s]||s.replaceAll('_',' '),s));
+function shown(){
+    const group=data[q('build').value][q('sample').value][q('phase').value];
+    const keys=['base','automatic','hint','natural',{aligned:'lt_matched',signed:'lt_strict',limited:'lt_soft'}[q('profile').value]];
+    return keys.map(k=>group[k]);
+}
+function percentage(x,base){
+    if(x===base)return '<td class="same">0%</td>';
+    if(base===0)return '<td class="same" title="Zero baseline">n/a</td>';
+    const pct=100*(x/base-1);
+    const val=Math.abs(pct)<0.005?'&lt;0.01':fmt(Math.abs(pct),2);
+    return '<td class="'+(pct<0?'down':'up')+'">'+(pct<0?'−':'+')+val+'%</td>';
+}
+function render(){
+    const rows=shown(), sample=rows[0], phase=q('phase').value, walk=phase==='walk';
+    const byop=Object.fromEntries(rows.map(r=>[r.op,r]));
+    q('meta').textContent=fmt(sample.bytes)+' input bytes   ·   '+fmt(sample.tokens)+' logical tokens   ·   All inputs in memory';
+    q('scope').textContent={
+        build:'Validate the entire frame, build a borrowed index and release it.',
+        walk:'Start with a ready index. Visit every type, source range, scalar extent, child count and key. Parsing and destruction are excluded.',
+        total:'Validate and build a fresh index, visit all values and keys once, then release the index.'
+    }[phase];
+    q('policy').innerHTML=(walk?'Validation was completed before the walk. ':'')+(q('profile').value==='aligned'
+      ? '<strong>Matched signed validation.</strong> The experimental libtorrent variant uses the original <code>bdecode</code> and a copy of its soft check with a negative-zero prefix test in the integer branch. This benchmark-only method avoids scanning binary payloads. Select the external guard or restricted domain to use the original public methods.'
+      : q('profile').value==='signed'
+      ? '<strong>Signed profile.</strong> The libtorrent path uses <code>bdecode</code>, <code>has_soft_error()</code> and an external check for noncanonical negative integers. The guard searches the input for <code>i-0</code> and checks actual integer tokens if a match is found.'
+      : '<strong>Restricted profile.</strong> The libtorrent path uses <code>bdecode</code> and <code>has_soft_error()</code>. Compare only within the shared domain. Negative zero and negative values with leading zeros fall outside this profile.');
+    q('metric').options[3].text=walk?'Extra peak heap · bytes':'Peak heap · bytes';
+    q('metric').options[5].text=walk?'Extra allocation calls':'Allocation calls';
+    q('memory').textContent=walk
+      ? 'Peak and allocation calls cover extra work during the walk only. Retained bytes belong to the prebuilt index, which stays live throughout the walk.'
+      : 'Peak includes transient allocations. Retained bytes measure the live index before destruction.';
+    const head='<thead><tr><th scope="col">Implementation</th>'+metrics.map(([key,label])=>{
+        if(walk && key==='peak_bytes')label='Extra peak<br>bytes';
+        if(walk && key==='allocations')label='Extra<br>allocations';
+        return '<th scope="col">'+label+'</th>';
+    }).join('')+'</tr></thead>';
+    const display=(id,v)=>{
+        if(id.endsWith('_us'))return fmt(v,v<1?4:3);
+        if(id==='ir' && !Number.isInteger(v))return fmt(v,2);
+        return fmt(v);
+    };
+    q('primary').innerHTML=head+'<tbody>'+rows.map(r=>{
+        const [title,sub,cls]=ops[r.op];
+        const cells=metrics.map(([id])=>{
+            const v=+r[id],max=Math.max(...rows.map(a=>+a[id]));
+            const label=display(id,v);
+            if(id==='p95_us'||id==='allocations')return '<td>'+label+'</td>';
+            return '<td class="bar"><b>'+label+'</b><i style="--pc:'+(max?100*v/max:0)+'%"></i></td>';
+        }).join('');
+        return '<tr class="'+cls+'"><th scope="row">'+title+'<span>'+sub+'</span></th>'+cells+'</tr>';
+    }).join('')+'</tbody>';
+    q('delta').innerHTML=head.replace('Implementation','Comparison')+'<tbody>'+contrasts(rows.at(-1).op).map(([op,base,title,sub])=>{
+        const cells=metrics.map(([id])=>percentage(+byop[op][id],+byop[base][id])).join('');
+        return '<tr><th scope="row">'+title+'<span>'+sub+'</span></th>'+cells+'</tr>';
+    }).join('')+'</tbody>';
+    document.querySelectorAll('.scroll tr').forEach(row=>row.cells[+q('metric').value].classList.add('chosen'));
+}
+document.querySelectorAll('#native select').forEach(s=>s.addEventListener('change',render));
+q('save').addEventListener('click',()=>{
+    const rows=shown(), cols=Object.keys(rows[0]);
+    const quote=x=>'"'+String(x).replaceAll('"','""')+'"';
+    const csv=[cols,...rows.map(r=>cols.map(c=>r[c]))].map(line=>line.map(quote).join(',')).join('\r\n')+'\r\n';
+    const link=document.createElement('a');
+    link.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+    link.download=['build','sample','phase','profile'].map(id=>q(id).value).join('-')+'.csv';
+    link.click();
+    setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+});
+render();
+@@SCRIPT@@
+</script></body></html>

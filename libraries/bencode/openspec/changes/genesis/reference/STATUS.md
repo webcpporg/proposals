@@ -17,7 +17,7 @@ The organization has not accepted or published this proposal.
 | 2.2 | Checked strict and inspection policies, fixed and PMR indexes, nested key order, ownership and exact encoded field selection. | Keep the boundary cases for every new storage policy. |
 | 2.3 | Checked both input paths, collisions in application indexes, push and pull output, and Codecs. | The built-in mapping covers flat described records and their sequences. |
 | 3.1 | The [B2 suite](source/test/Jamfile) and [six examples](source/example/Jamfile) run in an isolated superproject. | A standalone library repository, submodule registration and hosted CI need project approval. |
-| 3.2 | Local test results and native benchmark data are scoped to the identified runtimes and operations below. | Run the remaining host and browser configurations and qualify release candidates independently. |
+| 3.2 | Local GCC, Clang, WASI and browser results cover the optimized headers. The [browser measurements](qualification/web/README.md) include WebTorrent. | Check MSVC and Apple Clang and qualify release candidates independently. |
 | 3.3 | Compiled example transcripts, Asciidoctor, MrDocs and the source tour are checked locally. | Publish documentation and the public test matrix after acceptance. |
 
 Tasks 1 and 2 document local review and verification. Task 3 requires
@@ -36,12 +36,11 @@ seed inputs and deterministically checks prefixes and single-byte mutations.
 
 ## Optimized reader on Linux x86-64
 
-GCC 14.2 passed the native B2 suite with exceptions enabled (57/57) and
-disabled (58/58). All 25 headers compiled individually in both modes.
-Clang 19.1 passed the view tests in both modes. The view tests also passed
-with AddressSanitizer and UndefinedBehaviorSanitizer on GCC.
-The [benchmark chapter](source/doc/benchmarks.adoc) distinguishes strict
-view comparisons from the separate 43-operation native suite.
+The qualification used the optimized headers from proposals revision
+`239141fdcb7bda58b9a3a24da79c26a739df3a08`, WebCPP revision
+`9204ae599b5d64b62dc05633e0d7c7344831272a`, Boost 1.93.0 and C++23.
+Each B2 build started in a separate tree. The [benchmark chapter](source/doc/benchmarks.adoc)
+separates borrowed indexing, the native operation suite and browser workloads.
 
 The [comparison driver](qualification/views/experiments/README.md) reproduces
 the seven reader profiles. The [sample archive](qualification/views/README.md)
@@ -51,31 +50,42 @@ compared 51,187 inputs. Both strict controls agreed with WebCPP.
 The original soft check accepted 62 additional invalid integer spellings.
 These suites share inputs.
 
-## Earlier view reference on Linux x86-64
+## Local qualification matrix
 
-The following matrix and browser evidence predate the scalar and capacity
-changes. Repeat the complete target matrix on the release candidate.
+Each cell counts applicable B2 registrations with the indicated compiler and
+exception setting. The 569 results across the five rows include repeated runs
+of the same tests, examples and compile checks. There are 18 logical scenarios.
 
 | Toolchain and runner | Exceptions on | Exceptions off |
 |---|---:|---:|
 | GCC 14.2.0 | 57/57 | 58/58 |
 | Clang 19.1.7 | 57/57 | 58/58 |
-| Emscripten 6.0.11 with Node.js | 56/56 | 57/57 |
+| Emscripten 6.0.11 with Node.js 26.7.0 | 56/56 | 57/57 |
 | WASIp2 with Wasmtime 50.0.1 | 56/56 | 57/57 |
 | WASIp3 with Wasmtime 50.0.1 | 56/56 | 57/57 |
 
 The [GCC matrix](qualification/gcc.csv) and [Clang matrix](qualification/clang.csv)
 use different native runs and the same three WebAssembly reports. The WASI
 builds used Clang 23.1.0 from wasi-sdk. The [browser record](qualification/browser.json)
-covers the integration program in Chromium 156 and Firefox 153 with both
-exception settings. It records the original Emscripten objects and browser
-link flags. The [Wasm sizes](qualification/wasm.csv) are exact file sizes
-of the integration executable and any JavaScript loader. They include test
-code and runtime support. B2 used debug settings and the web links used
-`-O0 -g0`. These sizes cannot predict an optimized consumer's payload.
+covers all 16 portable test executables and six examples in both exception
+settings on Google Chrome for Testing 159.0.8154.112 and Firefox 153.0.
+All 88 executions passed. The browser links reused the B2 objects, with
+web-specific flags and the binary torrent fixture on standard input.
+The [Wasm sizes](qualification/wasm.csv) cover the integration executable,
+including test code and runtime support. B2 used debug settings and the
+web links used `-O0 -g0`. The separate optimized [browser benchmark](qualification/web/README.md)
+uses Emscripten at `-O3` with exceptions disabled. It compares the public
+WebTorrent codec with WebCPP on 13 operations per browser. The
+[offline page](qualification/dashboard/README.md) combines the browser and
+native summaries without mixing their metrics.
 
 The [sanitizer log](qualification/sanitizers.log) covers seven GCC programs
-with ASan and UBSan. The [trace](qualification/trace.log) covers scenario
+with ASan, UBSan and leak detection. An additional [seeded check](qualification/property.cpp)
+validated [250,000 canonical records](qualification/property.log) with binary
+payloads and signed 64-bit deltas using the same sanitizers.
+The [view replay](qualification/workloads/README.md) checks all ten native
+view inputs with automatic growth and a capacity estimate on WebAssembly.
+The [trace](qualification/trace.log) covers scenario
 bindings and the reporting tests. The separate native benchmark was refreshed at
 `f13b669`. See the [benchmark tables](qualification/native/tables.md),
 [environment and source digests](qualification/native/environment.txt) and
@@ -84,8 +94,7 @@ comparison applies to borrowed indexing on valid inputs only. Typed construction
 and output have their own measurements. Payload-skipping throughput does not
 measure memory bandwidth. The old editable reference has different semantics.
 
-MSVC, Apple Clang, branded Chrome, optimized browser comparisons against
-JavaScript and remote CI remain unverified for this revision.
+MSVC, Apple Clang and remote CI remain unverified for this revision.
 
 ## How to resume
 
