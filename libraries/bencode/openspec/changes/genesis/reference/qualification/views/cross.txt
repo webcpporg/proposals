@@ -1,0 +1,1 @@
+111 file fixtures, 17 seeds, 51187 input cases, 6338 accepted by the reference, 62 extra acceptances by the original soft check (negative zero prefix), 0 unexpected mismatches

@@ -3,8 +3,9 @@
 18 December 2026. The [local design](../design.md) has a working
 [reference](source/). The [previous editable implementation](baseline/) is
 retained for historical comparisons. The new implementation is under review
-on `proposal/bencode-genesis`. The local work is uncommitted and the
-organization has not accepted or published this proposal.
+on `proposal/bencode-genesis`. The borrowed-view reference was committed
+locally as `474d172`, followed by the optimized reader in `f13b669`.
+The organization has not accepted or published this proposal.
 
 ## Progress by task
 
@@ -19,7 +20,8 @@ organization has not accepted or published this proposal.
 | 3.2 | Local test results and native benchmark data are scoped to the identified runtimes and operations below. | Run the remaining host and browser configurations and qualify release candidates independently. |
 | 3.3 | Compiled example transcripts, Asciidoctor, MrDocs and the source tour are checked locally. | Publish documentation and the public test matrix after acceptance. |
 
-The task boxes remain open until work is committed. The [historical status](baseline/STATUS.md)
+Tasks 1 and 2 document local review and verification. Task 3 requires
+maintainer acceptance and integration. The [historical status](baseline/STATUS.md)
 records earlier commits under the owning design. Its counts and timings do not
 qualify the current reference.
 
@@ -32,7 +34,27 @@ probe is native only. Report each configuration separately, without adding
 repeated builds to the number of scenarios. The fuzz smoke driver uses six
 seed inputs and deterministically checks prefixes and single-byte mutations.
 
-## Local results on Linux x86-64
+## Optimized reader on Linux x86-64
+
+GCC 14.2 passed the native B2 suite with exceptions enabled (57/57) and
+disabled (58/58). All 25 headers compiled individually in both modes.
+Clang 19.1 passed the view tests in both modes. The view tests also passed
+with AddressSanitizer and UndefinedBehaviorSanitizer on GCC.
+The [benchmark chapter](source/doc/benchmarks.adoc) distinguishes strict
+view comparisons from the separate 43-operation native suite.
+
+The [comparison driver](qualification/views/experiments/README.md) reproduces
+the seven reader profiles. The [sample archive](qualification/views/README.md)
+retains timing, allocation and Callgrind evidence. The [WebCPP checks](qualification/views/verify.txt)
+compared 92,165 combinations of input and limits. The [interoperability checks](qualification/views/cross.txt)
+compared 51,187 inputs. Both strict controls agreed with WebCPP.
+The original soft check accepted 62 additional invalid integer spellings.
+These suites share inputs.
+
+## Earlier view reference on Linux x86-64
+
+The following matrix and browser evidence predate the scalar and capacity
+changes. Repeat the complete target matrix on the release candidate.
 
 | Toolchain and runner | Exceptions on | Exceptions off |
 |---|---:|---:|
@@ -54,7 +76,8 @@ code and runtime support. B2 used debug settings and the web links used
 
 The [sanitizer log](qualification/sanitizers.log) covers seven GCC programs
 with ASan and UBSan. The [trace](qualification/trace.log) covers scenario
-bindings and the reporting tests. See the [benchmark tables](qualification/native/tables.md),
+bindings and the reporting tests. The separate native benchmark was refreshed at
+`f13b669`. See the [benchmark tables](qualification/native/tables.md),
 [environment and source digests](qualification/native/environment.txt) and
 [method](source/bench/README.md) for synthetic native inputs. The libtorrent
 comparison applies to borrowed indexing on valid inputs only. Typed construction

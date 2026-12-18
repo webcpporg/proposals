@@ -41,7 +41,10 @@
    batches and the compiler and input metadata. Keep output generation separate from
    borrowed parsing. Browser testing uses the [browser runner](source/tools/browser.py)
    on the Emscripten integration program.
-3. Run `b2 libs/bencode/doc` with the WebCPP documentation toolchain. Check the six
+3. Run `python3 -B qualification/views/measurements.py check` to recompute the view
+   benchmark chapter from archived measurements. Follow the [comparison procedure](qualification/views/experiments/README.md)
+   to collect a new run or verify the reader policies without timing.
+4. Run `b2 libs/bencode/doc` with the WebCPP documentation toolchain. Check the six
    example transcripts, guide and MrDocs reference. Publish only after maintainer acceptance
    and independent CI verification. [Historical measurements](baseline/measurements/)
    have different ownership and validation profiles.

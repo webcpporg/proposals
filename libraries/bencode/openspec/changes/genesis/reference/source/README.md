@@ -40,8 +40,11 @@ It writes the modified metadata into a separate buffer in memory.
 The original file stays unchanged.
 
 B2 generates the API reference with MrDocs and combines it with the guide at
-`doc/html/index.html`. The [benchmark directory](bench/) contains the
-performance experiments for this implementation. Platform and performance
-results apply only to the builds they identify.
+`doc/html/index.html`. The [benchmark chapter](doc/benchmarks.adoc) compares
+strict borrowed reads and navigation with libtorrent. See the
+[view results](doc/view-results.adoc) for latency, instructions and heap use.
+The [native suite](bench/) also measures field selection, events,
+application records and canonical output. Results apply to the builds
+and workloads identified in each section.
 
 Distributed under the [Boost Software License 1.0](LICENSE_1_0.txt).

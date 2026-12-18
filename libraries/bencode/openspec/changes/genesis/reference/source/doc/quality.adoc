@@ -65,23 +65,3 @@ numeric and allocation checks, fragmented reads, a fuzz smoke test, binary
 interoperability and optional Codecs operations. The collection's published
 target matrix is at https://webcpporg.github.io/report/. Treat a missing
 result as unverified.
-
-[#bencode-performance]
-== Interpret benchmark results
-
-The benchmark in `bench/` separates validation and field selection, indexed
-reads, event delivery, application-owned records and canonical output.
-Use the instructions and generated tables in that directory. Compare
-equivalent work on the same input. A structural event counter skips schema
-construction and dictionary ordering. Projection from a prebuilt index
-excludes the cost of building the index. For a fresh input include both.
-
-A byte string can be skipped by its declared size. Throughput normalized
-by input length can therefore exceed the rate of copying its payload.
-The native allocation probe reports requested heap bytes and counts calls
-separately from timing. Preallocated input, caller-supplied slots, the stack
-and allocator overhead need separate accounting. Peak bytes do not measure
-retained document size or process memory. Results for a previous editable
-tree do not describe these operations.
-
-include::measurements.adoc[]

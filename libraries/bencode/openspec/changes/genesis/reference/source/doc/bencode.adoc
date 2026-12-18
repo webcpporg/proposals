@@ -16,6 +16,7 @@ include::guide.adoc[]
 include::streams.adoc[]
 include::records.adoc[]
 include::quality.adoc[]
+include::benchmarks.adoc[]
 
 [#reference]
 == Reference

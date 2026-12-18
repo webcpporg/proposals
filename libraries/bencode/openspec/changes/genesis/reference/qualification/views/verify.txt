@@ -1,0 +1,1 @@
+111 file fixtures, 92165 input/limit combinations, 8219 successful base parses, zero mismatches

@@ -1,13 +1,13 @@
 ## 1. Review the specification
 
-- [ ] 1.1 Review D1 to D9, including direct numeric access on borrowed nodes (plan Task 1).
-- [ ] 1.2 Check B01 to B18 against Gherkin and executable bindings, including the evidence policy (plan Task 1).
+- [x] 1.1 Review D1 to D9, including direct numeric access on borrowed nodes (plan Task 1).
+- [x] 1.2 Check B01 to B18 against Gherkin and executable bindings, including the evidence policy (plan Task 1).
 
 ## 2. Verify the reference
 
-- [ ] 2.1 Check exact integers, allocation-free checked conversion, malformed input, prefix consumption, fragmentation and handler failures (plan Task 2).
-- [ ] 2.2 Check views, PMR, fixed workspaces, original intervals and strict dictionary consumers (plan Task 2).
-- [ ] 2.3 Check described records, user indices, canonical order and optional Codecs parity (plan Task 2).
+- [x] 2.1 Check exact integers, allocation-free checked conversion, malformed input, prefix consumption, fragmentation and handler failures (plan Task 2).
+- [x] 2.2 Check views, PMR, fixed workspaces, original intervals and strict dictionary consumers (plan Task 2).
+- [x] 2.3 Check described records, user indices, canonical order and optional Codecs parity (plan Task 2).
 
 ## 3. After specification approval
 
