@@ -29,11 +29,11 @@
                 "include/webcpp/bencode/validate.hpp"
             ],
             "must-not-include": [
-                "webcpp/bencode/value.hpp",
-                "webcpp/bencode/parse.hpp",
-                "webcpp/bencode/serialize.hpp"
+                "webcpp/bencode/adapters.hpp",
+                "webcpp/bencode/serializer.hpp",
+                "webcpp/bencode/encoder.hpp"
             ],
-            "why": "The recognizer and borrowed index must be usable independently of the owning tree."
+            "why": "The recognizer and borrowed index must be usable independently of record adapters and writers."
         }
     ]
 }

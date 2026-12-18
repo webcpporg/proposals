@@ -1,0 +1,138 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#bencode-records]
+== Decode, edit and encode application records
+
+When you know the fields in advance, describe the public members once with
+https://www.boost.org/doc/libs/1_93_0/libs/describe/doc/html/describe.html#ref_boost_describe_struct[Boost.Describe].
+The same names and member pointers drive direct decoding, indexed projection
+and canonical writing. The example puts `name` before `length` in {cpp}.
+https://www.boost.org/doc/libs/1_93_0/libs/mp11/doc/html/mp11.html#mp_sortl_p[Boost.Mp11]
+orders the descriptors at compile time so `length` comes first on the wire.
+
+The example decodes into a
+https://www.boost.org/doc/libs/1_93_0/doc/html/doxygen/boost_container_header_reference/classboost_1_1container_1_1vector.html[Boost.Container vector].
+It projects the same records into a
+https://www.boost.org/doc/libs/1_93_0/libs/multi_index/doc/reference/seq_indices.html#seq_indices[Boost.MultiIndex container]
+and separately streams them one byte at a time. The first index preserves
+array order. Secondary indices support lookup by name or length. The final
+edit changes the length of `a.bin` in application memory.
+
+[source,cpp]
+----
+include::{examples}/records.cpp[tag=program,indent=0]
+----
+
+[listing]
+----
+include::{examples}/records.expected[]
+----
+
+[#bencode-schema]
+=== Record and destination requirements
+
+A described record must have a nonempty set of distinct required public
+members. Use `std::string` for arbitrary byte strings and supported signed
+or unsigned integer fields up to 64 bits. Make records default constructible,
+move constructible and move assignable. The adapter rejects unexpected and
+missing fields. Use views or an application handler for extension fields,
+nested structures or dynamic binary keys.
+
+A sequence source provides a const forward range of stable record references.
+A sequence destination also provides `clear()` and `push_back()`. The adapter
+checks insertion success when the container returns a boolean or an iterator
+and boolean pair. For a sized sequence it also checks that the size grows.
+An unsized destination whose `push_back()` returns void must append exactly
+one record whenever it returns normally. A unique name conflict in a secondary index yields
+`sink_error`. This differs from a duplicate dictionary key in a single record.
+
+Keep the destination alive and separate from the input. Direct parsing clears
+a sequence at document start and commits each complete record. A later error,
+even trailing data, can leave an accepted prefix or a completed single record.
+Use a temporary destination and publish on success if updates must be atomic.
+For a complete message use `parse_into`. For fragments use `parser_for<T>`
+and check both framing and completion. To reuse an existing index,
+`adapters::project` maps a selected canonical subtree.
+
+[#bencode-pull]
+=== Drain a serializer
+
+`serialize` returns an owning binary string. Use `serializer` for output in
+blocks. Calling `reset(&source)` binds a new traversal, abandons pending work
+and emits nothing. Keep the source and all referenced data alive and
+unchanged until the final read or another reset. Even a change to a string
+inside a record can invalidate a pending fragment. Each `read` returns a view into the supplied
+buffer. Consume or copy it before reusing the buffer. `done()` becomes true
+after the final byte. Source and output storage must be disjoint.
+
+A zero-sized pending read reports `insufficient_buffer` and can be retried.
+Discard the entire message after a fatal error. Cursor construction and
+retained key storage may allocate. Application or allocation exceptions can
+propagate even with an error-code overload. Reset after an adapter exception.
+
+[#bencode-codecs]
+== Use WebCPP Codecs
+
+Include `webcpp/bencode/codecs.hpp` and select the optional B2 target
+`/webcpp/bencode//codecs`. The adapter specializes the public `value_codec`
+extension for `bencode::format`. Its output is bytes. The embedded zero in
+the next example survives a complete conversion.
+
+[source,cpp]
+----
+include::{examples}/codecs.cpp[tag=program,indent=0]
+----
+
+[listing]
+----
+include::{examples}/codecs.expected[]
+----
+
+The encoder measures the exact size before writing into a supplied span.
+A short span is left unchanged. The measure and write passes require a
+repeatable, stable source. A complete decode builds a temporary target,
+rejects trailing bytes and returns the target only on success.
+
+[#bencode-boost-json]
+== For Boost.JSON and CBOR users
+
+Boost.JSON can also
+https://www.boost.org/doc/libs/1_93_0/libs/json/doc/html/conversion/direct_conversion.html[convert application types directly].
+Bencode follows these calling conventions and implements its own grammar.
+The code in the examples needs no JSON tree, JSON parser or textual JSON
+serialization.
+
+[cols="1,1,2",options="header"]
+|===
+|Boost.JSON |WebCPP Bencode |Contract
+|`basic_parser<Handler>` |`basic_parser<Handler>` |Pass `more`, a pointer, a byte count and an error code. Bencode has byte lengths and exact decimal fragments.
+|`parser_for<T>`, `parse_into` |`parser_for<T>`, `parse_into` |Read a supported application type. Bencode checks the complete described schema.
+|`serialize`, `serializer` |`serialize`, `serializer` |Use a complete string or caller buffers. The Bencode writer emits canonical binary bytes.
+|`value`, `parser`, `stream_parser` |`views::parse_view` for navigation |The index borrows immutable input. Application containers own edits.
+|`value_from`, `value_to` |`adapters::project` or direct decoding |A described schema maps wire fields to members. JSON DOM customization hooks are outside this path.
+|`storage_ptr` |A standard PMR resource for index storage |The caller controls the resource lifetime separately from the wire bytes.
+|===
+
+The reusable implementations include
+https://www.boost.org/doc/libs/1_93_0/libs/charconv/doc/html/charconv.html#api_ref_from_chars[Boost.Charconv]
+for numeric conversion and
+https://www.boost.org/doc/libs/1_93_0/libs/system/doc/html/system.html#ref_resultt_e[Boost.System]
+for results and error codes. The record adapter uses Boost.Describe and
+Boost.Mp11 directly. The pull writer stores a move-only cursor with
+https://github.com/boostorg/compat/blob/boost-1.93.0/include/boost/compat/move_only_function.hpp[Boost.Compat].
+Compare the public
+https://www.boost.org/doc/libs/1_93_0/libs/json/doc/html/ref/basic_parser.html[JSON event parser]
+and
+https://www.boost.org/doc/libs/1_93_0/libs/json/doc/html/ref/serializer/reset.html[JSON serializer reset]
+contracts when porting code.
+
+JSON has text, booleans, nulls and floating-point numbers. CBOR distinguishes
+byte strings from text, supports tags and can carry non-string map keys.
+Bencode has a single byte-string kind and exact decimal integers. A direct
+mapping into JSON would need explicit rules for arbitrary octets, binary keys
+and magnitudes outside its integer types. The application decides such mappings.
+There are no implicit Base64, boolean or missing-value conventions.

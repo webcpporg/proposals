@@ -14,23 +14,30 @@ import matrix
 
 class QualificationTest(unittest.TestCase):
     def test_native_only(self):
-        passed = {name: "pass" for name in matrix.expected("native")}
+        passed = {name: "pass" for name in matrix.expected("native", "on")}
         rows = matrix.summarize({("native", "on"): passed})
         self.assertEqual(len(rows), 8)
-        self.assertEqual(rows["native", "on"], ("pass", 83, 83))
+        self.assertIn("bencode/allocation", passed)
+        self.assertNotIn("bencode/config_no_exceptions", passed)
+        self.assertEqual(matrix.expected("native", "off") - passed.keys(),
+                         {"bencode/config_no_exceptions"})
+        self.assertIn("bencode/example/records", passed)
+        self.assertIn("bencode/alone-bencode", passed)
+        self.assertEqual(rows["native", "on"], ("pass", len(passed), len(passed)))
         for pair, (outcome, count, _) in rows.items():
             if pair != ("native", "on"):
                 self.assertEqual((outcome, count), ("unverified", 0))
 
     def test_partial_and_failing_builds(self):
-        passed = {name: "pass" for name in matrix.expected("wasip2")}
-        self.assertNotIn("bencode/unit_allocation", passed)
+        passed = {name: "pass" for name in matrix.expected("wasip2", "off")}
+        self.assertNotIn("bencode/allocation", passed)
+        size = len(passed)
         key = "wasip2", "off"
-        self.assertEqual(matrix.summarize({key: passed})[key], ("pass", 82, 82))
+        self.assertEqual(matrix.summarize({key: passed})[key], ("pass", size, size))
         del passed["bencode/contract"]
-        self.assertEqual(matrix.summarize({key: passed})[key], ("unverified", 81, 82))
+        self.assertEqual(matrix.summarize({key: passed})[key], ("unverified", size - 1, size))
         passed["bencode/interop"] = "failed to run"
-        self.assertEqual(matrix.summarize({key: passed})[key], ("fail", 80, 82))
+        self.assertEqual(matrix.summarize({key: passed})[key], ("fail", size - 2, size))
 
     def test_separate_builds(self):
         def inputs(target, file):

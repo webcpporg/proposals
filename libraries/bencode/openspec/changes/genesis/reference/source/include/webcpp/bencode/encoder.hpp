@@ -11,16 +11,38 @@
 
 #include <webcpp/bencode/detail/write_packet.hpp>
 
+#include <array>
+#include <concepts>
+#include <cstdint>
+#include <cstring>
+#include <limits>
 #include <memory_resource>
 #include <new>
+#include <optional>
+#include <span>
+#include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace webcpp::bencode {
 
-/** Exclusive storage for one previous key per open dictionary. */
+/** Incremental serializer bound to a cursor over a borrowed source. */
+class serializer;
+
+namespace detail {
+/** Suspends a pull cursor after one complete encoder operation. */
+struct pull_sink {
+    /** Whether the cursor has already submitted an operation this step. */
+    bool emitted{};
+    /** Keep a formatted number live across reads of a partial token. */
+    std::array<char, std::numeric_limits<std::uintmax_t>::digits10 + 2> digits;
+};
+}  // namespace detail
+
+/** Exclusive storage for one previous key per open object. */
 struct encoder_workspace {
-    /** Keys in nested dictionaries occupy adjacent segments. */
+    /** Keys in nested objects occupy adjacent segments. */
     buffer keys{};
 };
 
@@ -29,14 +51,19 @@ struct encoder_workspace {
  Submit exactly one root and call finish(). A refusal leaves earlier writes
  visible. The first failure remains sticky, so the caller can discard the
  incomplete output without repeating any write. Calls are synchronous and
- non-reentrant. Input spans may be reused as soon as each call returns.
+ non-reentrant. For a push sink, reuse input spans as soon as the call
+ returns. In a serializer cursor, keep borrowed bytes valid until the next
+ step, completion or reset. After a sink exception, reset before reuse.
  @tparam Sink An all-or-error destination.
  @tparam Capacity Physical count of simultaneously open containers.
 */
-template <byte_sink_for Sink, std::size_t Capacity = 64>
+template <class Sink, std::size_t Capacity = 64>
+    requires(byte_sink_for<Sink> || std::same_as<Sink, detail::pull_sink>)
 class encoder {
+    friend class serializer;
+
     struct frame {
-        bool dictionary{};
+        bool object{};
         bool awaiting_value{};
         std::size_t count{};
         std::size_t key_start{};
@@ -51,9 +78,15 @@ class encoder {
     std::pmr::vector<std::byte> owned_;
     std::size_t used_{};
 
+    void restart(serialize_options options) noexcept {
+        packet_.reset(options);
+        depth_ = used_ = 0;
+        started_ = false;
+    }
+
     buffer storage() noexcept { return fixed_ ? *fixed_ : buffer(owned_); }
 
-    result<void> retain(bytes_view key, std::size_t start) {
+    result<void> retain(byte_view key, std::size_t start) {
         if (key.size() > packet_.bounds.max_key_bytes - start) {
             return packet_.reject(errc::size_limit_exceeded);
         }
@@ -95,12 +128,12 @@ class encoder {
             return {};
         }
         auto& parent = frames_[depth_ - 1];
-        if (parent.dictionary) {
+        if (parent.object) {
             if (!parent.awaiting_value) {
                 return packet_.reject(errc::invalid_dictionary_key);
             }
             parent.awaiting_value = false;
-        } else if (parent.count >= packet_.bounds.max_list_elements) {
+        } else if (parent.count >= packet_.bounds.max_array_elements) {
             return packet_.reject(errc::element_limit_exceeded);
         }
         ++parent.count;
@@ -111,10 +144,16 @@ class encoder {
         if (!prepared) {
             return prepared.error();
         }
-        return packet_.send(sink_);
+        if constexpr (std::same_as<Sink, detail::pull_sink>) {
+            if (std::exchange(sink_.emitted, true))
+                return packet_.reject(errc::invalid_state);
+            return {};
+        } else {
+            return packet_.send(sink_);
+        }
     }
 
-    result<void> open(bool dictionary) {
+    result<void> open(bool object) {
         auto ready = start_value();
         if (!ready) {
             return ready.error();
@@ -125,15 +164,15 @@ class encoder {
         if (depth_ >= Capacity) {
             return packet_.reject(errc::workspace_exhausted);
         }
-        frames_[depth_++] = {dictionary, false, 0, used_};
-        return deliver(packet_.marker(dictionary ? 'd' : 'l'));
+        frames_[depth_++] = {object, false, 0, used_};
+        return deliver(packet_.marker(object ? 'd' : 'l'));
     }
 
-    result<void> close(bool dictionary) {
+    result<void> close(bool object) {
         if (packet_.failure()) {
             return *packet_.failure();
         }
-        if (depth_ == 0 || frames_[depth_ - 1].dictionary != dictionary ||
+        if (depth_ == 0 || frames_[depth_ - 1].object != object ||
             frames_[depth_ - 1].awaiting_value) {
             return packet_.reject(errc::invalid_state);
         }
@@ -142,10 +181,10 @@ class encoder {
     }
 
 public:
-    /** Uses the specified resource for saved dictionary keys.
+    /** Uses the specified resource for saved object keys.
      @param sink Destination for complete output segments.
      @param options Logical budgets for this root.
-     @param resource Allocator for the active dictionary keys.
+     @param resource Allocator for the active object keys.
      @pre The sink and the non-null resource outlive the encoder.
     */
     explicit encoder(Sink& sink, serialize_options options = {},
@@ -155,7 +194,7 @@ public:
     /** Binds exclusive workspace and never requests more key storage.
      @param sink Destination for complete output segments.
      @param options Logical budgets for this root.
-     @param workspace Fixed storage for active dictionary keys.
+     @param workspace Fixed storage for active object keys.
      @pre Sink and workspace outlive the encoder and do not overlap input.
     */
     encoder(Sink& sink, serialize_options options, encoder_workspace workspace)
@@ -164,35 +203,55 @@ public:
           fixed_(workspace.keys),
           owned_(std::pmr::null_memory_resource()) {}
 
-    /** Opens a list.
-     @return Success when the opening list marker is accepted, or a diagnostic.
-    */
-    [[nodiscard]] result<void> begin_list() { return open(false); }
+    /** Discards pending work and the first failure, keeping the current limits.
 
-    /** Closes the innermost list.
+     The accepted count starts again at zero. The sink retains its own state,
+     including any bytes already written. Retained key capacity can be reused.
+    */
+    void reset() noexcept
+        requires byte_sink_for<Sink>
+    {
+        restart({packet_.bounds});
+    }
+
+    /** Starts a new traversal with different limits, keeping the same sink.
+     @param options Budgets for the new root.
+    */
+    void reset(serialize_options options) noexcept
+        requires byte_sink_for<Sink>
+    {
+        restart(options);
+    }
+
+    /** Opens an array.
+     @return Success when the opening array marker is accepted, or a diagnostic.
+    */
+    [[nodiscard]] result<void> begin_array() { return open(false); }
+
+    /** Closes the innermost array.
      @return Success when the matching closing marker is accepted, or a diagnostic.
     */
-    [[nodiscard]] result<void> end_list() { return close(false); }
+    [[nodiscard]] result<void> end_array() { return close(false); }
 
-    /** Opens a dictionary requiring strictly increasing byte keys.
-     @return Success when the dictionary marker is accepted, or a diagnostic.
+    /** Opens an object requiring strictly increasing byte keys.
+     @return Success when the object marker is accepted, or a diagnostic.
     */
-    [[nodiscard]] result<void> begin_dictionary() { return open(true); }
+    [[nodiscard]] result<void> begin_object() { return open(true); }
 
-    /** Closes a dictionary between complete pairs.
-     @return Success on closing a complete dictionary, or a diagnostic.
+    /** Closes an object between complete pairs.
+     @return Success on closing a complete object, or a diagnostic.
     */
-    [[nodiscard]] result<void> end_dictionary() { return close(true); }
+    [[nodiscard]] result<void> end_object() { return close(true); }
 
     /** Checks order, saves the key before publishing it and expects one value.
      @param input Key payload without a length prefix.
      @return Success if the key was accepted, or a diagnostic.
     */
-    [[nodiscard]] result<void> key(bytes_view input) {
+    [[nodiscard]] result<void> key(byte_view input) {
         if (packet_.failure()) {
             return *packet_.failure();
         }
-        if (depth_ == 0 || !frames_[depth_ - 1].dictionary || frames_[depth_ - 1].awaiting_value) {
+        if (depth_ == 0 || !frames_[depth_ - 1].object || frames_[depth_ - 1].awaiting_value) {
             return packet_.reject(errc::invalid_state);
         }
         auto& parent = frames_[depth_ - 1];
@@ -216,7 +275,7 @@ public:
             return saved.error();
         }
         parent.awaiting_value = true;
-        return packet_.send(sink_);
+        return deliver({});
     }
 
     /** Accepts the raw octets of a sized character sequence as a key.
@@ -239,7 +298,7 @@ public:
      @param input Borrowed payload without a length prefix.
      @return Success after writing the length and payload, or a diagnostic.
     */
-    [[nodiscard]] result<void> bytes(bytes_view input) {
+    [[nodiscard]] result<void> bytes(byte_view input) {
         auto ready = start_value();
         if (!ready) {
             return ready.error();
@@ -270,20 +329,30 @@ public:
     }
 
     /** Formats a machine integer using bounded local storage.
-     @tparam I Signed or unsigned integral type excluding bool and text characters.
+     @tparam I Integer target no wider than std::uintmax_t.
      @param number Integral value to write.
      @return Success after writing the integer, or a diagnostic.
     */
-    template <std::integral I>
-        requires(!std::same_as<I, bool> && !std::same_as<I, char> && !std::same_as<I, wchar_t> &&
-                 !std::same_as<I, char8_t> && !std::same_as<I, char16_t> &&
-                 !std::same_as<I, char32_t>)
+    template <integer_target I>
+        requires(sizeof(I) <= sizeof(std::uintmax_t))
     [[nodiscard]] result<void> integer(I number) {
-        std::array<char, std::numeric_limits<I>::digits10 + 2> decimal;
+        std::array<char, std::numeric_limits<I>::digits10 + 2> local;
+        auto decimal = std::span<char>(local);
+        if constexpr (std::same_as<Sink, detail::pull_sink>) {
+            static_assert(local.size() <= std::tuple_size_v<decltype(sink_.digits)>);
+            decimal = sink_.digits;
+        }
         auto const end =
             boost::charconv::to_chars(decimal.data(), decimal.data() + decimal.size(), number);
         return integer(
             std::string_view(decimal.data(), static_cast<std::size_t>(end.ptr - decimal.data())));
+    }
+
+    /** Tests whether the encoder has delivered an entire root.
+     @return True after the last byte of a single complete root and before any error.
+    */
+    [[nodiscard]] bool done() const noexcept {
+        return started_ && depth_ == 0 && packet_.empty() && !packet_.failure();
     }
 
     /** Reports a missing root, unfinished container or the first prior failure.

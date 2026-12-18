@@ -1,90 +1,73 @@
-# Implementation plan
+# Verifying the Bencode reference
 
-Each step starts with an observable requirement. The source paths below
-point to concrete code in [the tree](source). Use [the reproduction
-instructions](source/README.md) from a clean working directory.
-A checked task requires committed work under the project's process.
+## Task 1. Review the public contract
 
-## Task 1. Establish the contract
+1. Compare [D1 to D9](../design.md) with the [umbrella header](source/include/webcpp/bencode.hpp).
+   Confirm that raw handlers receive keys in wire order. Only strict consumers and the writer
+   check key order. Application types own all edits.
+2. Run `python3 -B trace.py` here. It checks all 18 requirement scenarios against
+   [the feature](source/test/bencode.feature), resolves each executable in the
+   [test Jamfile](source/test/Jamfile), checks example registrations and runs
+   [the reporting tests](matrix_test.py). Execution of the C++ cases is separate.
 
-1. Read [the wire profile](spec.md) and B01-B18. Review empty keys, signed
-   decimals, strict uniqueness, framed prefixes, legacy lengths and resource
-   ceilings against the [BEP study](research/beps.md). Decide every policy before
-   applying micro-optimizations. Expected outcome is an unambiguous byte oracle.
-2. Review D9, [the optional header](source/include/webcpp/bencode/codecs.hpp)
-   and [the parity test](source/test/unit/conversion_codecs.cpp). Require
-   identical bytes on successful common cases and separate adapter errors.
-3. Check `python3 trace.py`. It compares the specification with the Given,
-   When and Then steps in [bencode.feature](source/test/acceptance/bencode.feature)
-   and checks the b2 bindings for B01-B17 by name. The C++ tests exercise
-   the semantics of those steps. For B18 the script runs
-   [the reporting tests](matrix_test.py). A native-only result must leave
-   all WebAssembly configurations unverified. A successful trace cannot
-   replace execution of the C++ suite.
+## Task 2. Run the tests
 
-## Task 2. Prove the foundations
+1. Use a C++23 WebCPP superproject with Config, Secure and Codecs and an extracted
+   Boost 1.93.0 release including B2. Point WEBCPP and BOOST to their absolute paths.
+   From this directory, choose a new directory for the isolated native build.
 
-1. Start from [foundation.cpp](source/test/unit/foundation.cpp) and
-   [negative](source/test/negative). Compile before supplying each header.
-   Observe the initial failure, then distinguish a missing dependency from
-   an intentional constraint error. Require each header to compile alone.
-2. Use [events.cpp](source/test/unit/events.cpp) to drive `basic_parser`,
-   `read_all` and `validate_canonical`. Include a pause at every event,
-   split signs and lengths and reuse the buffer. Require no duplicate effect.
-3. Exercise one-over and exactly-at limits. A short payload becomes terminal
-   only at finish. A missing frame reports capacity. No source bytes enter
-   diagnostics. Refer to [the transition table](source/doc/events.adoc).
+   ```sh
+   python3 -B verify.py "$WEBCPP" "$BOOST" /tmp/webcpp-bencode-build --jobs 2
+   ```
 
-## Task 3. Build the two consumers
+   Check numeric conversion, all partitions of the small event fixtures, truncations,
+   failure and reset. The [allocation test](source/test/allocation.cpp) isolates calls
+   to replaceable C++ allocation functions on one thread after the input and index exist.
+2. Check the strict grammar, inspection warnings, original offsets and budget boundaries.
+   [Protocol fixtures](source/test/interop.cpp) cover BEPs 3, 5, 9, 44 and 52. The
+   [fuzz entry](source/test/fuzz.cpp) is also linked into a deterministic mutation run.
+3. Check the [application adapters](source/test/adapters.cpp) against independent bytes,
+   a multi-index destination and bounded output. Verify Codecs size and write parity.
+   B2 compiles headers in isolation and requires each negative example to fail compilation.
 
-1. Run `unit_dom`, `unit_dom_allocator` and native `unit_allocation`.
-   Require structural equality after copying, sorted keyed edits and
-   unchanged invariants on allocation failure. Read [the DOM guide](source/doc/dom.adoc).
-2. Run [the contract](source/test/acceptance/contract.cpp) and `unit_parse`.
-   Root release must succeed exactly once after finish. Compare whole, single
-   pass, split and prefix reads. Vary key scratch and byte allocator.
-3. Use `unit_views` and `compile_views` to require precise half-open ranges,
-   parent warning propagation and forward iteration. Negative compiles
-   reject temporary owning buffers and temporary document access.
+## Task 3. Qualify a revision
 
-## Task 4. Emit and convert
+1. In a configured WebCPP tree with this [source](source/) under libs/bencode, run
+   `b2 -a --dump-tests --out-xml=native.xml exception-handling=on,off libs/bencode/test libs/bencode/example`.
+   Repeat with each configured toolset. Record each compiler in its own report.
+   `python3 -B matrix.py "$WEBCPP" --lane native native.xml` marks incomplete configurations
+   unverified. A targeted cross-platform check alone cannot qualify a complete lane.
+2. Run the [benchmark procedure](source/bench/README.md) on an idle host, retaining raw
+   batches and the compiler and input metadata. Keep output generation separate from
+   borrowed parsing. Browser testing uses the [browser runner](source/tools/browser.py)
+   on the Emscripten integration program.
+3. Run `b2 libs/bencode/doc` with the WebCPP documentation toolchain. Check the six
+   example transcripts, guide and MrDocs reference. Publish only after maintainer acceptance
+   and independent CI verification. [Historical measurements](baseline/measurements/)
+   have different ownership and validation profiles.
 
-1. Exercise [fixed and resumed output](source/test/unit/write.cpp),
-   [direct emission](source/test/unit/write_events.cpp) and indexed output.
-   Check exact-fit, unchanged short buffers, accepted prefixes and one-byte drains.
-2. Read [the adapter matrix](source/doc/conversion.adoc). Compile the
-   one-way specializations in `compile_conversion`. Run conversion checks for
-   numeric range, binary shape, order and temporary lifetimes.
-3. Run the Codecs parity program, then a consumer with only Config, STL and
-   Boost includes. Check [include boundaries](source/meta/include-boundaries.json).
-   The optional target must keep pulling its own dependencies.
+## Local tools
 
-## Task 5. Qualify release candidates
+Use `-a` with `--dump-tests` and `--out-xml` to include checks that would
+otherwise be cached. Use GCC for the isolated `verify.py` driver. An explicitly
+forced-off configuration test is counted only in the off row. The allocation
+probe applies only to native builds. A second compiler needs a separate XML
+and a separate report.
 
-1. Use `verify.py`, the examples and [the external comparison](source/test/external/README.md).
-   Verify captured expected output. Compare the strict shared subset and keep
-   errors, precision differences and duplicate policies visible separately.
-2. Run [properties](source/test/property.cpp) and [fuzz entry](source/test/fuzz.cpp)
-   with correctness checks and memory instrumentation. Repeat the
-   [seeded grammar campaign](measurements/qualification/README.md).
-   Vary allocation failure points. Keep longer campaigns in the integration
-   plan and archive any minimal reproducer.
-3. Repeat [benchmarks](source/bench/README.md) with pinned versions on
-   idle hosts and compare equivalent validation profiles. Include compiler,
-   target, flags, distributions, heap counters, sizes and startup costs.
-4. Use a clean superproject with the supported SDKs, both exception modes
-   and the full b2 lanes. Pass each XML file through `tools/report/report.py`.
-   Check [the matrix](matrix.py) against the XML. A partial run must be
-   labelled with its targets and exclusions. Browser execution is separate.
+The optional offline source tour requires Python 3 and Pygments. Generate it with
+`python3 -B source/tools/header_guide.py /tmp/headers.html`. It fails if any
+header in the include tree lacks a chapter. The manual is independent of this tour.
 
-## Task 6. Integrate after acceptance
+For a browser run, install Playwright for Python and its browsers. In an
+Emscripten build with both exception settings, let BUILD point at the isolated
+superproject root. Supply the same em++ used by B2 when the Node.js build uses
+NODERAWFS. The script relinks the existing C++ objects with web settings and
+records hashes and per-browser results.
 
-1. Resolve the open decisions and formal review. Assign maintainers in
-   `source/meta/libraries.json` only after confirmation. Import the reviewed
-   tree with the repository owner's authorized identity.
-2. Add the library submodule, support declarations, documentation pages,
-   generated API, CI, change history and release metadata. Run the project's
-   lint, documentation and target checks on the actual linked checkout.
-3. Confirm the library commit and the superproject commit pinning it, plus
-   both main-branch CI verdicts. Follow the organization rules for accepted,
-   implementing and implemented states. Release and archival stay with the owner.
+```sh
+python3 -B source/tools/browser.py "$BUILD/bin/libs/bencode/test/all.test" \
+    --emxx "$(command -v em++)" --web-dir "$BUILD/web" --output "$BUILD/browser.json"
+```
+
+Use `--chromium` or `--firefox` to override a browser path. A passing browser
+run covers the integration program only. It does not qualify the entire B2 suite.

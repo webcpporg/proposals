@@ -9,35 +9,31 @@
 
 #include <webcpp/bencode/config.hpp>
 
-#include <webcpp/bencode/detail/dom_decimal.hpp>
+#include <boost/assert.hpp>
+#include <boost/charconv/from_chars.hpp>
+#include <boost/system/result.hpp>
 #include <webcpp/bencode/diagnostic.hpp>
 
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
 #include <optional>
 #include <ranges>
 #include <string_view>
+#include <system_error>
 #include <type_traits>
 #include <utility>
 
 namespace webcpp::bencode::views {
 
 class document_view;
-class list_view;
-class dictionary_view;
-class integer_view;
-class byte_string_view;
+class array_view;
+class object_view;
 
 namespace detail {
 /** Offset reserved for the absence of an irregular source byte or a parent. */
 inline constexpr std::size_t absent = static_cast<std::size_t>(-1);
-
-/** Treats only a final NUL as an array terminator. */
-template <std::size_t N>
-std::string_view array_key(char const (&key)[N]) noexcept {
-    return {key, N - (key[N - 1] == '\0' ? 1U : 0U)};
-}
 
 template <class>
 struct index_builder;
@@ -57,7 +53,7 @@ class record {
     // Containers need a child count. Scalars need the payload offset instead.
     Word body_{};
     // Upper bits hold a one-based parent while open and the subtree size on close.
-    // Low bits hold the wire kind and a flag for dictionary keys.
+    // Low bits hold the wire kind and a flag for object keys.
     Word link_{};
     Word warning_{};
 
@@ -87,7 +83,7 @@ public:
     static constexpr std::uint32_t input_limit = 1u << 26;
     /** Greatest one-based parent or subtree jump. */
     static constexpr std::uint32_t token_limit = (1u << 21) - 1;
-    /** Greatest representable list length or pair count. */
+    /** Greatest representable array length or pair count. */
     static constexpr std::uint32_t count_limit = (1u << 19) - 1;
     /** Mask for the tagged link without the high count bits. */
     static constexpr std::uint32_t link_mask = (1u << 24) - 1;
@@ -99,7 +95,7 @@ static_assert(sizeof(strict_record) == 12);
 using small_record = record<std::uint32_t>;
 }  // namespace detail
 
-/** Caller storage for one value or dictionary key.
+/** Caller storage for one value or object key.
 
  One slot always covers
  the full native offset range. Reuse invalidates earlier descriptors.
@@ -111,7 +107,7 @@ namespace detail {
 /** Stable table shared by the document's handles. Exactly one pointer is active. */
 struct table {
     /** Validated, immutable input bytes. */
-    bytes_view source;
+    byte_view source;
     /** First strict record, if active. */
     strict_record const* packed{};
     /** First compact record, if active. */
@@ -181,7 +177,7 @@ struct position {
     }
 
     /** A byte string's payload or the signed decimal inside an integer. */
-    bytes_view payload() const noexcept {
+    byte_view payload() const noexcept {
         auto const k = type();
         if (k != kind::integer && k != kind::byte_string)
             return {};
@@ -227,7 +223,7 @@ public:
     /** Borrows the original encoding without rebuilding the item.
      @return A span that depends only on the source once extracted.
     */
-    [[nodiscard]] bytes_view encoded_bytes() const noexcept {
+    [[nodiscard]] byte_view encoded_bytes() const noexcept {
         return pos_.records->source.subspan(pos_.start(), encoded_size());
     }
 
@@ -248,11 +244,11 @@ public:
 
 /** Iteration policies over an index in preorder. */
 enum class traversal {
-    /** One value per direct child, skipping dictionary keys. */
+    /** One value per direct child, skipping object keys. */
     children,
     /** One key-value pair per member. */
     pairs,
-    /** Every descendant except dictionary keys. */
+    /** Every descendant except object keys. */
     descendants
 };
 template <traversal>
@@ -290,37 +286,84 @@ public:
     [[nodiscard]] bool is_byte_string() const noexcept { return kind() == kind::byte_string; }
 
     /** Checks for a sequence.
-     @return True for a list.
+     @return True for an array.
     */
-    [[nodiscard]] bool is_list() const noexcept { return kind() == kind::list; }
+    [[nodiscard]] bool is_array() const noexcept { return kind() == kind::array; }
 
     /** Checks for key-value pairs.
-     @return True for a dictionary.
+     @return True for an object.
     */
-    [[nodiscard]] bool is_dictionary() const noexcept { return kind() == kind::dictionary; }
+    [[nodiscard]] bool is_object() const noexcept { return kind() == kind::object; }
 
     /** Extracts scalar content.
      @return Signed decimal, raw bytes or an empty span for either container.
     */
-    [[nodiscard]] bytes_view payload_bytes() const noexcept { return pos_.payload(); }
+    [[nodiscard]] byte_view payload_bytes() const noexcept { return pos_.payload(); }
 
-    /** Borrows a validated integer.
-     @return The integer handle or type_mismatch.
+    /** Borrow the signed decimal in constant time without either wire marker.
+        @pre is_integer() is true.
+        @return A view of the original bytes. The text remains valid after
+        the index is destroyed if the input remains alive and unchanged.
     */
-    [[nodiscard]] result<integer_view> try_as_integer() const noexcept;
+    [[nodiscard]] std::string_view get_integer() const noexcept {
+        BOOST_ASSERT(is_integer());
+        return as_text(pos_.payload());
+    }
+
+    /** Convert the entire integer to T without allocating or changing the view.
+        @tparam T Target integer type.
+        @return The exact value, type_mismatch for a non-integer, or
+        integer_overflow if T cannot represent the sign or magnitude.
+        @par Complexity
+        At most linear in the number of digits, with constant extra space.
+    */
+    template <integer_target T>
+    [[nodiscard]] boost::system::result<T> try_to_number() const noexcept {
+        if (!is_integer())
+            return make_error_code(errc::type_mismatch);
+        auto const digits = get_integer();
+        if constexpr (std::unsigned_integral<T>) {
+            if (digits.front() == '-')
+                return make_error_code(errc::integer_overflow);
+        }
+        T value{};
+        auto const end = digits.data() + digits.size();
+        auto const r = boost::charconv::from_chars(digits.data(), end, value, 10);
+        if (r.ec == std::errc::result_out_of_range)
+            return make_error_code(errc::integer_overflow);
+        if (r.ec != std::errc{} || r.ptr != end)
+            return make_error_code(errc::type_mismatch);
+        return value;
+    }
+
+#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+    /** Convert the complete decimal spelling to an exact integer.
+        @tparam T Target integer type.
+        @return The original integer represented exactly as T.
+        @par Exceptions
+        Throws `boost::system::system_error` on a type mismatch or overflow.
+        @par Complexity
+        At most linear in the number of digits, with constant extra space.
+    */
+    template <integer_target T>
+    [[nodiscard]] T to_number() const {
+        return try_to_number<T>().value();
+    }
+#endif
+
     /** Borrows a validated byte string.
      @return The byte range or type_mismatch.
     */
-    [[nodiscard]] result<byte_string_view> try_as_byte_string() const noexcept;
+    [[nodiscard]] result<byte_view> try_as_byte_string() const noexcept;
     /** Borrows a validated sequence.
-     @return The list range or type_mismatch.
+     @return The array range or type_mismatch.
     */
-    [[nodiscard]] result<list_view> try_as_list() const noexcept;
-    /** Borrows validated dictionary entries.
-     @return The dictionary range or type_mismatch.
+    [[nodiscard]] result<array_view> try_as_array() const noexcept;
+    /** Borrows validated object entries.
+     @return The object range or type_mismatch.
     */
-    [[nodiscard]] result<dictionary_view> try_as_dictionary() const noexcept;
-    /** Looks up a list element in linear time in its position.
+    [[nodiscard]] result<object_view> try_as_object() const noexcept;
+    /** Looks up an array element in linear time in its position.
      @param index Zero-based sibling position.
      @return The child or a type or index error.
     */
@@ -329,7 +372,7 @@ public:
      @param key Key payload.
      @return The associated child or a type or lookup error.
     */
-    [[nodiscard]] result<value_view> at(bytes_view key) const noexcept;
+    [[nodiscard]] result<value_view> at(byte_view key) const noexcept;
 
     /** Looks up a key without decoding its contents.
      @param key Key bytes with an explicit length.
@@ -339,104 +382,21 @@ public:
         return at(as_bytes(key));
     }
 
-    /** Looks up an array key while retaining embedded NULs.
+    /** Looks up a character array key while retaining embedded NULs.
      @tparam N Array extent.
      @param key Binary bytes including an optional final terminator.
      @return The associated child or a lookup error.
     */
     template <std::size_t N>
     [[nodiscard]] result<value_view> at(char const (&key)[N]) const noexcept {
-        return at(detail::array_key(key));
+        return at(as_bytes(key));
     }
 };
 
-/** A decimal integer borrowed from the input without a machine-width limit. */
-class integer_view : public detail::node {
-    friend class value_view;
-
-    explicit integer_view(detail::position pos) noexcept : node(pos) {}
-
-public:
-    /** Borrows the original integer lexeme.
-     @return The sign if present and all decimal digits.
-    */
-    [[nodiscard]] std::string_view decimal() const noexcept { return as_text(pos_.payload()); }
-
-    /** Converts the complete numeric value, detecting range and sign errors.
-     @tparam T Destination integer type.
-     @return A representable value or a conversion diagnostic.
-    */
-    template <bencode::detail::dom_integer_type T>
-    [[nodiscard]] result<T> to() const noexcept {
-        auto converted = bencode::detail::dom_decimal_to<T>(decimal());
-        if (!converted)
-            return fail(converted.error().code, pos_.start(), stage::convert);
-        return converted;
-    }
-};
-
-/** A contiguous borrowed range containing the payload of a byte string or key. */
-class byte_string_view : public detail::node, public std::ranges::view_base {
-    friend class value_view;
-    template <detail::traversal>
-    friend class detail::cursor;
-
-    explicit byte_string_view(detail::position pos) noexcept : node(pos) {}
-
-public:
-    /** Element type of a key or binary payload. */
-    using value_type = std::byte;
-    /** Read-only contiguous iterator. */
-    using iterator = bytes_view::iterator;
-    /** Iterator over immutable bytes. */
-    using const_iterator = iterator;
-
-    /** Borrows the unmodified payload.
-     @return A span excluding the entire length prefix.
-    */
-    [[nodiscard]] bytes_view view() const noexcept { return pos_.payload(); }
-
-    /** Extracts the original payload.
-     @return The same bytes as view().
-    */
-    [[nodiscard]] bytes_view payload_bytes() const noexcept { return view(); }
-
-    /** Starts iteration.
-     @return The first payload position.
-    */
-    [[nodiscard]] iterator begin() const noexcept { return view().begin(); }
-
-    /** Ends iteration.
-     @return The position after the last payload byte.
-    */
-    [[nodiscard]] iterator end() const noexcept { return view().end(); }
-
-    /** Counts payload bytes.
-     @return The validated length.
-    */
-    [[nodiscard]] std::size_t size() const noexcept { return view().size(); }
-
-    /** Tests for a zero-length payload.
-     @return True for an empty string.
-    */
-    [[nodiscard]] bool empty() const noexcept { return view().empty(); }
-
-    /** Exposes contiguous bytes without a terminator.
-     @return The first position of the payload.
-    */
-    [[nodiscard]] std::byte const* data() const noexcept { return view().data(); }
-};
-
-inline result<integer_view> value_view::try_as_integer() const noexcept {
-    if (!is_integer())
-        return fail(errc::type_mismatch, pos_.start(), stage::index);
-    return integer_view{pos_};
-}
-
-inline result<byte_string_view> value_view::try_as_byte_string() const noexcept {
+inline result<byte_view> value_view::try_as_byte_string() const noexcept {
     if (!is_byte_string())
         return fail(errc::type_mismatch, pos_.start(), stage::index);
-    return byte_string_view{pos_};
+    return pos_.payload();
 }
 
 namespace detail {
@@ -457,15 +417,15 @@ class cursor {
     }
 
 public:
-    /** The C++20 iterator models forward iteration by value. */
+    /** The iterator models `std::forward_iterator` and yields values. */
     using iterator_concept = std::forward_iterator_tag;
     /** Legacy algorithms see a by-value input iterator. */
     using iterator_category = std::input_iterator_tag;
     /** Signed distance type. */
     using difference_type = std::ptrdiff_t;
-    /** Single values or typed dictionary entries. */
-    using value_type = std::conditional_t<mode == traversal::pairs,
-                                          std::pair<byte_string_view, value_view>, value_view>;
+    /** Single values or typed object entries. */
+    using value_type =
+        std::conditional_t<mode == traversal::pairs, std::pair<byte_view, value_view>, value_view>;
     /** Copies of lightweight descriptors. */
     using reference = value_type;
     /** No address of a temporary descriptor is exposed. */
@@ -477,10 +437,19 @@ public:
     /** Enters an already validated interval. */
     cursor(position pos, std::size_t end) noexcept : pos_(pos), end_(end) { skip_key(); }
 
+    /** Inspect the current key including its exact length prefix and offsets.
+        The iterator must point to an object member.
+    */
+    [[nodiscard]] value_view key_node() const noexcept
+        requires(mode == traversal::pairs)
+    {
+        return value_view{pos_};
+    }
+
     /** Returns the current descriptor without reading descendants. */
     [[nodiscard]] reference operator*() const noexcept {
         if constexpr (mode == traversal::pairs) {
-            return {byte_string_view{pos_}, value_view{pos_.step()}};
+            return {pos_.payload(), value_view{pos_.step()}};
         } else {
             return value_view{pos_};
         }
@@ -514,10 +483,10 @@ public:
 }  // namespace detail
 
 /** A forward range of direct children with constant-time size and advancement. */
-class list_view : public detail::node, public std::ranges::view_base {
+class array_view : public detail::node, public std::ranges::view_base {
     friend class value_view;
 
-    explicit list_view(detail::position pos) noexcept : node(pos) {}
+    explicit array_view(detail::position pos) noexcept : node(pos) {}
 
 public:
     /** Independent forward cursor over elements. */
@@ -528,22 +497,22 @@ public:
     using value_type = value_view;
 
     /** Returns a cursor to the first child.
-     @return Begin position, equal to end for an empty list.
+     @return Begin position, equal to end for an empty array.
     */
     [[nodiscard]] iterator begin() const noexcept { return {pos_.step(), pos_.next().current}; }
 
-    /** Returns the first position beyond the list.
+    /** Returns the first position beyond the array.
      @return Past-the-end cursor.
     */
     [[nodiscard]] iterator end() const noexcept { return {pos_.next(), pos_.next().current}; }
 
     /** Counts immediate children.
-     @return The parsed list length.
+     @return The parsed array length.
     */
     [[nodiscard]] std::size_t size() const noexcept { return pos_.count(); }
 
-    /** Checks whether the list has any elements.
-     @return True for an empty list.
+    /** Checks whether the array has any elements.
+     @return True for an empty array.
     */
     [[nodiscard]] bool empty() const noexcept { return size() == 0; }
 
@@ -562,14 +531,14 @@ public:
 };
 
 /** A forward range yielding key and child descriptors together. */
-class dictionary_view : public detail::node, public std::ranges::view_base {
+class object_view : public detail::node, public std::ranges::view_base {
     friend class value_view;
 
-    explicit dictionary_view(detail::position pos) noexcept : node(pos) {}
+    explicit object_view(detail::position pos) noexcept : node(pos) {}
 
 public:
     /** Non-owning binary key. */
-    using key_type = byte_string_view;
+    using key_type = byte_view;
     /** Non-owning member value. */
     using mapped_type = value_view;
     /** Independent forward cursor over pairs. */
@@ -594,8 +563,8 @@ public:
     */
     [[nodiscard]] std::size_t size() const noexcept { return pos_.count(); }
 
-    /** Checks whether the dictionary has members.
-     @return True for an empty dictionary.
+    /** Checks whether the object has members.
+     @return True for an empty object.
     */
     [[nodiscard]] bool empty() const noexcept { return size() == 0; }
 
@@ -603,9 +572,9 @@ public:
      @param key Arbitrary payload bytes, including embedded zeroes.
      @return The cursor to this key, or end if absent.
     */
-    [[nodiscard]] iterator find(bytes_view key) const noexcept {
+    [[nodiscard]] iterator find(byte_view key) const noexcept {
         for (auto it = begin(); it != end(); ++it) {
-            auto current = (*it).first.view();
+            auto current = (*it).first;
             if (byte_less{}(current, key))
                 continue;
             if (byte_less{}(key, current))
@@ -621,21 +590,21 @@ public:
     */
     [[nodiscard]] iterator find(std::string_view key) const noexcept { return find(as_bytes(key)); }
 
-    /** Finds an array key with an optional final terminator.
+    /** Finds a character array key with an optional final terminator.
      @tparam N Array extent.
      @param key Binary bytes with any embedded NULs preserved.
      @return A matching cursor or the end cursor.
     */
     template <std::size_t N>
     [[nodiscard]] iterator find(char const (&key)[N]) const noexcept {
-        return find(detail::array_key(key));
+        return find(as_bytes(key));
     }
 
     /** Looks up a binary key.
      @param key Unencoded key bytes.
      @return The associated value, or key_not_found.
     */
-    [[nodiscard]] result<value_view> at(bytes_view key) const noexcept {
+    [[nodiscard]] result<value_view> at(byte_view key) const noexcept {
         auto cursor = find(key);
         if (cursor == end())
             return fail(errc::key_not_found, pos_.start(), stage::index);
@@ -650,38 +619,38 @@ public:
         return at(as_bytes(key));
     }
 
-    /** Looks up an array key while retaining embedded NULs.
+    /** Looks up a character array key while retaining embedded NULs.
      @tparam N Array extent.
      @param key Binary bytes including an optional final terminator.
      @return The associated child or a lookup error.
     */
     template <std::size_t N>
     [[nodiscard]] result<value_view> at(char const (&key)[N]) const noexcept {
-        return at(detail::array_key(key));
+        return at(as_bytes(key));
     }
 };
 
-inline result<list_view> value_view::try_as_list() const noexcept {
-    if (!is_list())
+inline result<array_view> value_view::try_as_array() const noexcept {
+    if (!is_array())
         return fail(errc::type_mismatch, pos_.start(), stage::index);
-    return list_view{pos_};
+    return array_view{pos_};
 }
 
-inline result<dictionary_view> value_view::try_as_dictionary() const noexcept {
-    if (!is_dictionary())
+inline result<object_view> value_view::try_as_object() const noexcept {
+    if (!is_object())
         return fail(errc::type_mismatch, pos_.start(), stage::index);
-    return dictionary_view{pos_};
+    return object_view{pos_};
 }
 
 inline result<value_view> value_view::at(std::size_t index) const noexcept {
-    auto range = try_as_list();
+    auto range = try_as_array();
     if (!range)
         return range.error();
     return range->at(index);
 }
 
-inline result<value_view> value_view::at(bytes_view key) const noexcept {
-    auto range = try_as_dictionary();
+inline result<value_view> value_view::at(byte_view key) const noexcept {
+    auto range = try_as_object();
     if (!range)
         return range.error();
     return range->at(key);
@@ -691,11 +660,9 @@ inline result<value_view> value_view::at(bytes_view key) const noexcept {
 
 namespace std::ranges {
 template <>
-inline constexpr bool enable_borrowed_range<webcpp::bencode::views::byte_string_view> = true;
+inline constexpr bool enable_borrowed_range<webcpp::bencode::views::array_view> = true;
 template <>
-inline constexpr bool enable_borrowed_range<webcpp::bencode::views::list_view> = true;
-template <>
-inline constexpr bool enable_borrowed_range<webcpp::bencode::views::dictionary_view> = true;
+inline constexpr bool enable_borrowed_range<webcpp::bencode::views::object_view> = true;
 }  // namespace std::ranges
 
 #endif  // WEBCPP_BENCODE_VIEWS_VALUE_HPP

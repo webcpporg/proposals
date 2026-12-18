@@ -1,0 +1,204 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+#include <webcpp/bencode/adapters.hpp>
+#include <webcpp/bencode/codecs.hpp>
+
+#include <boost/circular_buffer.hpp>
+#include <boost/core/lightweight_test.hpp>
+#include <boost/describe.hpp>
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <string>
+#include <string_view>
+#include <system_error>
+#include <vector>
+
+namespace be = webcpp::bencode;
+namespace codecs = webcpp::codecs;
+using boost::system::error_code;
+using namespace std::string_view_literals;
+
+namespace model {
+struct item {
+    std::string b;
+    std::int16_t a{};
+    bool operator==(item const&) const = default;
+};
+BOOST_DESCRIBE_STRUCT(item, (), (b, a))
+
+// Described fields must not be silently omitted or treated as a range.
+struct derived : item {
+    int c;
+};
+BOOST_DESCRIBE_STRUCT(derived, (item), (c))
+
+struct ambiguous : std::vector<item> {
+    bool ignored;
+};
+BOOST_DESCRIBE_STRUCT(ambiguous, (), (ignored))
+
+struct hidden {
+    int a;
+
+private:
+    int b;
+    BOOST_DESCRIBE_CLASS(hidden, (), (a), (), (b))
+};
+
+struct odd_response : std::vector<item> {
+    int push_back(item&&) { return 1; }
+};
+
+struct loses_rows : std::vector<item> {
+    void push_back(item&&) {}
+};
+
+struct refusal : std::vector<item> {
+    bool push_back(item&&) { return false; }
+};
+
+struct encoded {
+    unsigned x{};
+};
+BOOST_DESCRIBE_STRUCT(encoded, (), (x))
+
+// ADL overrides the longer default object in both sizing and writing.
+auto bencode_cursor(encoded const& v) {
+    return [n = v.x](auto& writer) { return writer.integer(n); };
+}
+
+struct stuck {};
+
+auto bencode_cursor(stuck const&) {
+    return [](auto&) -> be::result<void> { return {}; };
+}
+
+struct invalid {};
+
+auto bencode_cursor(invalid const&) {
+    return 0;
+}
+}  // namespace model
+
+template <class T>
+concept readable = requires(T& dest, be::views::value_view v, error_code& ec) {
+    be::parse_into(dest, ""sv, ec);
+    be::adapters::project(v, dest, ec);
+};
+static_assert(!readable<model::derived> && !be::serializable<model::derived>);
+static_assert(!readable<model::ambiguous> && !be::serializable<model::ambiguous>);
+static_assert(!readable<model::hidden> && !be::serializable<model::hidden>);
+static_assert(!readable<model::odd_response>);
+static_assert(!be::serializable<model::invalid>);
+static_assert(!codecs::encodable<model::invalid, be::format>);
+static_assert(codecs::encodable<model::stuck, be::format>);
+using batch = std::vector<model::item>;
+
+void projection() {
+    constexpr char input[] = "d1:ai-1e1:b3:a\0be";
+    error_code ec;
+    model::item item;
+    be::parse_into(item, input, ec);
+    BOOST_TEST(!ec && item.b == "a\0b"sv && item.a == -1);
+    auto doc = be::views::parse_view(be::as_bytes(input));
+    if (!BOOST_TEST(doc.has_value()))
+        return;
+    std::error_code standard;
+    model::item copy;
+    be::adapters::project(doc->root(), copy, standard);
+    BOOST_TEST(!standard && copy == item);
+    be::parse_into(copy, be::as_bytes(input), standard);
+    BOOST_TEST(!standard && copy == item);
+    BOOST_TEST(be::serialize(copy, standard) == be::as_text(be::as_bytes(input)) && !standard);
+#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+    be::parse_into(copy, be::as_bytes(input));
+    be::adapters::project(doc->root(), copy);
+    BOOST_TEST(copy == item);
+    auto wrong = be::views::parse_view(be::as_bytes("de"));
+    if (!BOOST_TEST(wrong.has_value()))
+        return;
+    bool threw = false;
+    try {
+        be::adapters::project(wrong->root(), copy);
+    } catch (boost::system::system_error const& e) {
+        threw = e.code() == be::errc::conversion_failed;
+    }
+    BOOST_TEST(threw);
+#endif
+    for (auto wire : {"d1:ai32768e1:b0:e"sv, "d1:ai0e1:blee"sv, "d1:a0:1:b0:e"sv, "d1:ai1ee"sv,
+                      "d1:ai2e1:c0:e"sv}) {
+        auto invalid = be::views::parse_view(be::as_bytes(wire));
+        if (!BOOST_TEST(invalid.has_value()))
+            continue;
+        error_code projected;
+        be::parse_into(copy, wire, ec);
+        be::adapters::project(invalid->root(), copy, projected);
+        BOOST_TEST(ec && ec == projected && copy == item);
+    }
+}
+
+void restart() {
+    batch rows;
+    be::parse_options opts;
+    opts.policy = be::parsing_mode::inspect;
+    be::parser_for<batch> parser(opts, &rows);
+    error_code ec;
+    for (auto wire :
+         {"ld01:ai1e1:b0:ee"sv, "ld1:ai1e1:b00:ee"sv, "ld1:b0:1:ai1eee"sv, "ld1:ai1e1:ai2eee"sv}) {
+        parser.write_some(false, wire.data(), wire.size(), ec);
+        BOOST_TEST(ec && rows.empty() && !parser.done());
+        parser.reset();
+    }
+    constexpr auto truncated = "ld1:ai1e1:b8:abc"sv;
+    parser.write_some(true, truncated.data(), truncated.size(), ec);
+    BOOST_TEST(!ec && !parser.done());
+    parser.reset();
+    constexpr auto clean = "ld1:ai7e1:b0:ee"sv;
+    parser.write_some(false, clean.data(), clean.size(), ec);
+    BOOST_TEST(!ec && parser.done() && rows.size() == 1 && rows[0].a == 7 && rows[0].b.empty());
+}
+
+template <class T>
+void refuses(T& rows) {
+    constexpr auto wire = "ld1:ai1e1:b0:ed1:ai2e1:b0:ee"sv;
+    error_code ec;
+    be::parse_into(rows, wire, ec);
+    BOOST_TEST(ec == be::errc::sink_error);
+    auto doc = be::views::parse_view(be::as_bytes(wire));
+    if (!BOOST_TEST(doc.has_value()))
+        return;
+    be::adapters::project(doc->root(), rows, ec);
+    BOOST_TEST(ec == be::errc::sink_error);
+}
+
+void cursors() {
+    error_code ec;
+    model::encoded x{12};
+    BOOST_TEST(be::serialize(x, ec) == "i12e" && !ec);
+    BOOST_TEST_EQ(codecs::encoded_size(be::format{}, x), 4u);
+    auto bytes = codecs::encode(be::format{}, x);
+    BOOST_TEST(bytes && be::as_text(std::as_bytes(std::span(*bytes))) == "i12e");
+    auto failure = codecs::encode(be::format{}, model::stuck{});
+    BOOST_TEST(!failure && failure.error() == be::errc::invalid_state);
+    BOOST_TEST(be::serialize(model::stuck{}, ec).empty() && ec == be::errc::invalid_state);
+}
+
+int main() {
+    projection();
+    restart();
+    boost::circular_buffer<model::item> bounded(1);
+    refuses(bounded);
+    BOOST_TEST(bounded.size() == 1 && bounded.front().a == 1);
+    model::loses_rows lost;
+    refuses(lost);
+    model::refusal rejected;
+    refuses(rejected);
+    cursors();
+    return boost::report_errors();
+}

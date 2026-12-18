@@ -1,0 +1,119 @@
+{
+  "test": "all",
+  "playwright": "1.62.0",
+  "runs": [
+    {
+      "browser": "chromium",
+      "version": "156.0.8078.79",
+      "exceptions": "on",
+      "script": "on/all.js",
+      "sha256": {
+        "all.js": "c049dfc432cb4e88f43e7cd380479c3564ad4c5ccab445bdbee18101746958c1",
+        "all.wasm": "7a222399b0d8eb76f4f356d7e6b2811f856af6dd1e1685e4e800814e9858c31b"
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "chromium",
+      "version": "156.0.8078.79",
+      "exceptions": "off",
+      "script": "off/all.js",
+      "sha256": {
+        "all.js": "d9312f963bc3ab37002a9de5cd74a03ca332576d133c82ee35057af5f92ecc5b",
+        "all.wasm": "84f16d38e50f7e0ec350ab405416954a194f6396b7c0e4d39672ab7cbdd2ba95"
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "exceptions": "on",
+      "script": "on/all.js",
+      "sha256": {
+        "all.js": "c049dfc432cb4e88f43e7cd380479c3564ad4c5ccab445bdbee18101746958c1",
+        "all.wasm": "7a222399b0d8eb76f4f356d7e6b2811f856af6dd1e1685e4e800814e9858c31b"
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    },
+    {
+      "browser": "firefox",
+      "version": "153.0",
+      "exceptions": "off",
+      "script": "off/all.js",
+      "sha256": {
+        "all.js": "d9312f963bc3ab37002a9de5cd74a03ca332576d133c82ee35057af5f92ecc5b",
+        "all.wasm": "84f16d38e50f7e0ec350ab405416954a194f6396b7c0e4d39672ab7cbdd2ba95"
+      },
+      "stdout": [],
+      "stderr": [
+        "No errors detected."
+      ],
+      "exit": 0,
+      "error": null,
+      "finished": true,
+      "passed": true
+    }
+  ],
+  "b2_inputs": {
+    "off": {
+      "script": "emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/exception-handling-off/link-static/target-os-none/all.js",
+      "b2_sha256": {
+        "all.js": "363868b4f608776000854a6ae0be38bcc9715a97129280188ec6c7b831221386",
+        "all.wasm": "85a062bb33e49c06d9c2ae949713e74c3169c5d7c751b8014f7649427bc6eb39"
+      },
+      "objects_sha256": {
+        "all.o": "ee0c78c9de1068d0cb7775211fcc8f0b0109edcc15585967256fbe76286602cc",
+        "throw_exception.o": "d46c15f2160d6dffe3b7459135afd186f778a2555403e2405625bdaad56095c7"
+      },
+      "link_flags": [
+        "-fno-exceptions",
+        "-O0",
+        "-g0",
+        "-m32",
+        "-sENVIRONMENT=web",
+        "-sEXIT_RUNTIME=1"
+      ]
+    },
+    "on": {
+      "script": "emscripten-6.0.11/debug/address-model-32/cxxstd-23-iso/link-static/target-os-none/all.js",
+      "b2_sha256": {
+        "all.js": "09f586a53924cd39c369f7713810397ef4db3c0b9bc749fa624e074f1791cdcb",
+        "all.wasm": "3e99a0565d6c9cf5015020f4f9f52c0ec273dc4b246cf825e8d6e322033b8f2a"
+      },
+      "objects_sha256": {
+        "all.o": "c10f34b3ffad71d389424989fe41622b05a8c5c576bc69276215ff11e0497f49"
+      },
+      "link_flags": [
+        "-fwasm-exceptions",
+        "-O0",
+        "-g0",
+        "-m32",
+        "-sENVIRONMENT=web",
+        "-sEXIT_RUNTIME=1"
+      ]
+    }
+  },
+  "emxx": "emcc (Emscripten gcc/clang-like replacement + linker emulating GNU ld) 6.0.11 (a0014542110d6078c3a1a7941fa1ddb3a2281f16)",
+  "passed": true
+}

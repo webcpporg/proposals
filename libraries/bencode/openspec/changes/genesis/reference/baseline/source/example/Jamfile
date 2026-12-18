@@ -1,0 +1,27 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+import webcpp ;
+
+project : requirements <library>/webcpp/bencode//bencode ;
+webcpp.targets native emscripten wasip2 wasip3 ;
+
+webcpp.example 01_dom.cpp ;
+webcpp.example 02_torrent.cpp ;
+webcpp.example 03_info_hash.cpp ;
+webcpp.example 04_krpc.cpp ;
+webcpp.example 05_bep44.cpp ;
+webcpp.example 06_pkarr.cpp ;
+webcpp.example 07_stream.cpp ;
+webcpp.example 08_events.cpp ;
+webcpp.example 09_algorithms.cpp ;
+webcpp.example 10_views.cpp ;
+webcpp.example 11_custom.cpp ;
+webcpp.example 12_memory.cpp ;
+webcpp.example 13_binary.cpp ;
+webcpp.example 14_canonical.cpp ;
+webcpp.example 15_generic.cpp ;
+webcpp.example 16_serializer.cpp ;

@@ -1,181 +1,183 @@
 ## ADDED Requirements
 
-### Requirement: B01 Four native kinds
+### Requirement: B01 Four wire kinds
 
-A value SHALL represent exactly an integer, a byte string, a list or a dictionary. Default construction MUST yield integer zero.
+A reader SHALL distinguish integers, byte strings, lists and dictionaries without requiring an owning document. Array and object are the names used for container views. With `be` denoting `webcpp::bencode`, an indexed `be::views::value_view` SHALL report `is_integer()` exactly when `kind() == be::kind::integer`. A byte string containing digits SHALL retain its byte-string kind.
 
-#### Scenario: B01 Four native kinds
+#### Scenario: B01 Four wire kinds
 
-- **GIVEN** a default value
-- **WHEN** the writer emits it
-- **THEN** the complete encoding is i0e
+- **GIVEN** a list containing an integer, a byte string and an empty list
+- **WHEN** the application inspects the elements
+- **THEN** only the integer reports is_integer() as true
 
-### Requirement: B02 Exact decimals
+### Requirement: B02 Exact signed integers
 
-Integers MUST retain all decimal digits up to the configured budget and reject a plus sign, negative zero, missing digits and redundant zeroes. Narrowing MUST be checked.
+The reader SHALL accept canonical signed decimal integers subject to explicit digit budgets. It SHALL reject negative zero, leading zeros, fractions and missing digits. On an integer node, `get_integer() const noexcept` SHALL return a borrowed `std::string_view` containing the original optional minus and every digit, excluding the `i` and `e` delimiters. The caller MUST establish the integer kind before calling this accessor. It SHALL take constant time and allocate nothing. The returned text SHALL remain usable after index destruction while the original input stays alive and unchanged.
 
-#### Scenario: B02 Exact decimals
+#### Scenario: B02 Exact signed integers
 
-- **GIVEN** i18446744073709551616e
-- **WHEN** a client requests uint64_t
-- **THEN** conversion fails and the original digits remain available
+- **GIVEN** the integer i18446744073709551616e
+- **WHEN** a reader attempts conversion to uint64_t
+- **THEN** conversion fails and the exact decimal spelling remains accessible
 
-### Requirement: B03 Opaque octets
+### Requirement: B03 Octet strings
 
-Byte lengths SHALL count octets. The library MUST preserve NUL and high bytes without transcoding.
+Readers and writers SHALL preserve arbitrary octets including zero without applying a text encoding. The declared length counts payload bytes.
 
-#### Scenario: B03 Opaque octets
+#### Scenario: B03 Octet strings
 
-- **GIVEN** all 256 byte values
-- **WHEN** a byte string passes through the writer and parser
-- **THEN** the payload is byte identical
+- **GIVEN** a record contains an embedded zero
+- **WHEN** a consumer encodes and decodes the record
+- **THEN** all bytes and the original payload size are preserved
 
-### Requirement: B04 Dictionary identity
+### Requirement: B04 Dictionary order
 
-The reader MUST require distinct, strictly increasing keys compared as unsigned byte sequences in every mode. Iteration SHALL protect keys.
+Strict view and typed consumers SHALL require strictly increasing keys in unsigned byte order. The structural event reader SHALL leave ordering to the handler.
 
-#### Scenario: B04 Dictionary identity
+#### Scenario: B04 Dictionary order
 
-- **GIVEN** d1:ai1e1:ai2ee
-- **WHEN** either reader policy runs
-- **THEN** the duplicate is rejected before publishing a tree or index
+- **GIVEN** a dictionary repeats a key or decreases in byte order
+- **WHEN** a caller requests strict navigation or length inspection
+- **THEN** the operation rejects the dictionary
 
-### Requirement: B05 Canonical profile
+### Requirement: B05 Length inspection
 
-The default reader MUST reject nonminimal lengths. Explicit inspection SHALL preserve source and report nonminimal lengths while still validating the entire root.
+Strict consumers SHALL reject redundant length digits. Explicit inspection SHALL preserve that spelling and flag it as noncanonical without relaxing integer or dictionary rules.
 
-#### Scenario: B05 Canonical profile
+#### Scenario: B05 Length inspection
 
-- **GIVEN** 03:abc
-- **WHEN** the caller inspects and explicitly materializes the root
-- **THEN** the original contains six bytes and the new canonical output is 3:abc
+- **GIVEN** the input 03:abc
+- **WHEN** the caller selects inspection
+- **THEN** the view retains the input and marks the value noncanonical
 
-### Requirement: B06 Framing
+### Requirement: B06 Frame boundaries
 
-Complete reads MUST reject trailing data. Prefix reads SHALL consume exactly one root, including its terminator.
+A complete parse SHALL require exactly one value. A partial write SHALL stop at its first complete frame and report bytes consumed in this call.
 
-#### Scenario: B06 Framing
+#### Scenario: B06 Frame boundaries
 
-- **GIVEN** i0eX
-- **WHEN** a caller reads the prefix
-- **THEN** three bytes are consumed and X stays with the caller
+- **GIVEN** the input leX
+- **WHEN** the typed parser reads one frame
+- **THEN** two bytes are consumed and a complete parse would reject the suffix
 
-### Requirement: B07 Incremental equivalence
+### Requirement: B07 Partial input
 
-Arbitrary partitions and empty writes MUST preserve the accepted tree or first terminal error. Only explicit end of input SHALL diagnose truncation.
+The incremental reader SHALL account for the remaining length without scanning byte string payloads for delimiters. Empty nonfinal writes SHALL leave an incomplete string pending.
 
-#### Scenario: B07 Incremental equivalence
+#### Scenario: B07 Partial input
 
-- **GIVEN** a length followed by a partial payload
-- **WHEN** the caller sends an empty fragment then finishes
-- **THEN** the empty write leaves the parser live and finish reports incomplete_string
+- **GIVEN** a prefix containing one of three promised payload bytes
+- **WHEN** empty nonfinal and final writes follow
+- **THEN** only the final write reports an incomplete string
 
-### Requirement: B08 Event control
+### Requirement: B08 Terminal failure
 
-Parsing SHALL support typed handlers with bounded fragment lifetimes. A pause MUST accept exactly one callback and preserve pending work. Errors SHALL persist until reset.
+After failure subsequent writes SHALL report the stored error and consume no bytes until reset. An explicit fail(ec) SHALL replace the stored error.
 
-#### Scenario: B08 Event control
+#### Scenario: B08 Terminal failure
 
-- **GIVEN** a handler pausing at a payload fragment
-- **WHEN** processing resumes with the unconsumed suffix
-- **THEN** no accepted fragment is repeated
+- **GIVEN** an explicit failure has been set
+- **WHEN** the caller writes a valid frame before and after reset
+- **THEN** the first write consumes nothing and the second completes
 
-### Requirement: B09 Indexed source
+### Requirement: B09 Original intervals
 
-Views MUST validate the requested root before publication, retain exact half-open byte ranges and borrow immutable input. Borrowing functions SHALL reject temporary owning ranges.
+Borrowed values SHALL expose exact bytes and half-open offsets into caller-owned input. Top-level selection SHALL work without a complete navigation index.
 
-#### Scenario: B09 Indexed source
+#### Scenario: B09 Original intervals
 
-- **GIVEN** d4:infod4:name1:xee
-- **WHEN** a caller asks for the encoding of info
-- **THEN** the span aliases input bytes seven through seventeen inclusive
+- **GIVEN** the input d4:infod4:name1:xee
+- **WHEN** the caller selects info
+- **THEN** the interval [7,18) contains d4:name1:xe
 
-### Requirement: B10 Ownership and allocation
+### Requirement: B10 Caller storage
 
-An owning value SHALL have independent copy semantics, valid moved-from state, and allocator-aware children. External resources MUST remain live.
+The growable navigation index SHALL use the selected standard memory resource. The caller MUST keep its backing store and input alive. Fixed storage SHALL allow recoverable exhaustion.
 
-#### Scenario: B10 Ownership and allocation
+#### Scenario: B10 Caller storage
 
-- **GIVEN** a nested value allocated in a local arena
-- **WHEN** a copy is made with an independent allocator and the source expires
-- **THEN** the copy remains usable without the original buffer or arena
+- **GIVEN** a tracked resource and an immutable input
+- **WHEN** the caller moves and destroys an indexed document
+- **THEN** the payload is borrowed and all index allocations are returned to the resource
 
-### Requirement: B11 Bounded processing
+### Requirement: B11 Budgets
 
-Readers and writers SHALL check arithmetic, depth, byte and count budgets before exceeding them. Supplied workspace exhaustion MUST be distinguishable from malformed input.
+The consumer SHALL distinguish a configured structural limit from malformed input and check lengths before advancing past available bytes.
 
-#### Scenario: B11 Bounded processing
+#### Scenario: B11 Budgets
 
-- **GIVEN** the permitted depth is one
-- **WHEN** a second list opens inside a list
-- **THEN** the reader fails at that opening byte
+- **GIVEN** a depth budget of one
+- **WHEN** the consumer reads llee
+- **THEN** it reports depth_limit_exceeded
 
-### Requirement: B12 Container ranges
+### Requirement: B12 Read-only traversal
 
-Lists MUST support sized random access and dictionaries sorted read-only iteration with keyed mutation. Indexed child iterators SHALL support independent forward traversal.
+Array and object views SHALL support read-only forward traversal. Object keys SHALL be borrowed octets. Node handles require a live unmoved index.
 
-#### Scenario: B12 Container ranges
+#### Scenario: B12 Read-only traversal
 
-- **GIVEN** a dictionary built in reverse order
-- **WHEN** a ranges algorithm reads its keys
-- **THEN** the sequence is strictly increasing and no key is assignable through iteration
+- **GIVEN** two binary keys starting with 0x7f and 0x80
+- **WHEN** the reader advances a copied iterator
+- **THEN** the original iterator still observes the first key and the copy observes the second
 
 ### Requirement: B13 Canonical output
 
-A canonical writer MUST emit one minimal representation for equal supported values. Buffer, iterator, sink and incremental destinations SHALL agree on success.
+A repeatable record writer SHALL order described field names once at compile time. Incremental writes SHALL resume at the next byte. An encoder SHALL preserve its first failure until reset.
 
 #### Scenario: B13 Canonical output
 
-- **GIVEN** a nested value and a single-byte output span
-- **WHEN** the serializer is drained to completion
-- **THEN** concatenating its chunks gives the complete canonical encoding
+- **GIVEN** a record declares name before length
+- **WHEN** the serializer drains one byte at a time
+- **THEN** the output equals complete serialization with length before name
 
-### Requirement: B14 Delivery and failure
+### Requirement: B14 Fixed output
 
-A fixed buffer too small for a repeatable DOM MUST stay unchanged. A failing sink SHALL preserve the count of bytes already accepted.
+The Codecs span operation SHALL check the required size before changing a short destination.
 
-#### Scenario: B14 Delivery and failure
+#### Scenario: B14 Fixed output
 
-- **GIVEN** a two-byte destination
-- **WHEN** the caller tries to serialize integer zero
-- **THEN** insufficient_buffer is reported and both bytes remain intact
+- **GIVEN** a destination that is too small
+- **WHEN** the caller requests a complete encode
+- **THEN** the call fails and leaves the destination unchanged
 
-### Requirement: B15 Customization
+### Requirement: B15 Application ownership
 
-Conversion SHALL support independent read and write directions, reject ambiguous implicit mappings and preserve byte lengths and integer ranges.
+The typed event and view adapters SHALL agree on accepted records. Failed insertion into a unique application index SHALL be observable. Direct targets may retain a committed prefix.
 
-#### Scenario: B15 Customization
+#### Scenario: B15 Application ownership
 
-- **GIVEN** a type providing only a write direction
-- **WHEN** a consumer requests reading that type
-- **THEN** the unsupported expression is excluded by constraints
+- **GIVEN** a described file record
+- **WHEN** the application projects an indexed value and parses the same bytes directly
+- **THEN** both routes deliver the same application fields
 
-### Requirement: B16 Diagnostics
+### Requirement: B16 Conversion errors
 
-Recoverable failures MUST identify stage, stable code and applicable offset and progress without echoing payload data.
+The concept `be::integer_target<T>` SHALL accept cv-unqualified integral types except `bool`, `char`, `wchar_t`, `char8_t`, `char16_t` and `char32_t`. Signed and unsigned byte-sized integers SHALL be supported.
 
-#### Scenario: B16 Diagnostics
+For such a destination, `be::views::value_view::try_to_number<T>() const noexcept` SHALL return `boost::system::result<T>` with the exact value, `be::errc::type_mismatch` for a non-integer node or `be::errc::integer_overflow` for a minus sign on an unsigned destination or an out-of-range magnitude. Checked conversion SHALL use no dynamic allocation, preserve the input on failure and work with exceptions disabled. Only when `WEBCPP_BENCODE_NO_EXCEPTIONS` is absent, `to_number<T>() const` SHALL return the same successful value or throw `boost::system::system_error` carrying the same error code.
 
-- **GIVEN** a complete reader sees i0eX
-- **WHEN** the diagnostic is inspected
-- **THEN** the code is trailing_data and the absolute offset is three
+#### Scenario: B16 Conversion errors
 
-### Requirement: B17 Facades and boundaries
+- **GIVEN** the integer i-42e and the string 3:-42
+- **WHEN** both are converted to unsigned integers
+- **THEN** the first reports integer_overflow and the second reports type_mismatch
 
-DOM facades and the optional Codecs bridge MUST agree in their common domain. Core headers SHALL be independent of Codecs, I/O, cryptography and protocols.
+### Requirement: B17 Optional Codecs integration
 
-#### Scenario: B17 Facades and boundaries
+The optional value_codec specialization SHALL deliver the same canonical bytes as the native serializer. Decoding SHALL reject suffixes and keep partial results private.
 
-- **GIVEN** the same DOM and compatible limits
-- **WHEN** both whole-value paths succeed
-- **THEN** their canonical bytes agree
+#### Scenario: B17 Optional Codecs integration
 
-### Requirement: B18 Qualification
+- **GIVEN** a record with a large binary field
+- **WHEN** the user invokes both complete writers
+- **THEN** the byte sequences are identical
 
-The project MUST record separate results for each tested platform and configuration. Unknown outcomes SHALL stay open.
+### Requirement: B18 Evidence identity
 
-#### Scenario: B18 Qualification
+A qualification report MUST identify its source, target and exception mode. Missing or incomplete lanes SHALL remain unverified.
 
-- **GIVEN** only native evidence is available
-- **WHEN** a reviewer checks the target matrix
-- **THEN** Wasm targets remain unverified
+#### Scenario: B18 Evidence identity
+
+- **GIVEN** a known target with a required result missing
+- **WHEN** the matrix is summarized
+- **THEN** the lane stays unverified

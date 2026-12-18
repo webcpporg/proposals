@@ -9,6 +9,6 @@
         "Serialization"
     ],
     "maintainers": [],
-    "cxxstd": "20",
+    "cxxstd": "23",
     "port-of": null
 }

@@ -1,0 +1,22 @@
+g++ (Debian 14.2.0-19) 14.2.0
+g++ -std=c++23 -I/workspace/proposals/libraries/bencode/openspec/changes/genesis/reference/source/include -I/workspace/webcpp/libs/config/include -I/workspace/webcpp/libs/codecs/include -I/workspace/webcpp/libs/secure/include -isystem /workspace/scratch/boost_1_93_0 -O0 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie
+Running contract.cpp
+No errors detected.
+contract passed
+Running all.cpp
+No errors detected.
+all passed
+Running fuzz_smoke.cpp fuzz.cpp
+fuzz_smoke passed
+Running adapters.cpp
+No errors detected.
+adapters passed
+Running output.cpp
+No errors detected.
+output passed
+Running events.cpp
+No errors detected.
+events passed
+Running views.cpp
+No errors detected.
+views passed

@@ -1,0 +1,38 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+#include <boost/core/lightweight_test.hpp>
+#include <webcpp/bencode/value.hpp>
+
+#include <concepts>
+#include <ranges>
+#include <type_traits>
+
+namespace bc = webcpp::bencode;
+
+static_assert(std::regular<bc::value>);
+static_assert(std::regular<bc::integer>);
+static_assert(!std::constructible_from<bc::value, bool>);
+static_assert(!std::constructible_from<bc::value, double>);
+static_assert(!std::constructible_from<bc::value, std::nullptr_t>);
+static_assert(!std::ranges::range<bc::value>);
+static_assert(std::ranges::random_access_range<bc::byte_string>);
+static_assert(std::ranges::sized_range<bc::byte_string>);
+static_assert(std::ranges::random_access_range<bc::array const>);
+static_assert(std::ranges::common_range<bc::array>);
+static_assert(!std::ranges::borrowed_range<bc::array>);
+static_assert(std::same_as<std::ranges::range_reference_t<bc::array>, bc::value const&>);
+static_assert(std::ranges::bidirectional_range<bc::object>);
+static_assert(std::ranges::sized_range<bc::object>);
+static_assert(std::ranges::common_range<bc::object const>);
+static_assert(!std::ranges::borrowed_range<bc::object>);
+static_assert(std::same_as<std::ranges::range_reference_t<bc::object>,
+                           bc::object::value_type const&>);
+
+int main() {
+    BOOST_TEST(bc::value{}.is_integer());
+    return boost::report_errors();
+}

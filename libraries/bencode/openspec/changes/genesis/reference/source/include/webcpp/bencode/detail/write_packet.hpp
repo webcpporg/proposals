@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstring>
 #include <limits>
 #include <optional>
 #include <string_view>
@@ -25,25 +26,25 @@ namespace webcpp::bencode::detail {
 /** Stages one wire token for either push or pull traversal.
 
  Only punctuation and the decimal length need internal storage. The body
- points into the source or into caller storage until the synchronous send.
+ stays borrowed until the synchronous send or the last pull of this token.
 */
 class write_packet {
     std::array<char, std::numeric_limits<std::size_t>::digits10 + 2> header_{};
     std::string_view prefix_{};
-    bytes_view body_{};
+    byte_view body_{};
     bool integer_end_{};
     std::size_t total_{};
     std::size_t tokens_{};
     std::optional<diagnostic> failure_{};
 
-    [[nodiscard]] bytes_view next_part() const noexcept {
+    [[nodiscard]] byte_view next_part() const noexcept {
         if (!prefix_.empty()) {
             return as_bytes(prefix_);
         }
         if (!body_.empty()) {
             return body_;
         }
-        return integer_end_ ? as_bytes("e") : bytes_view{};
+        return integer_end_ ? as_bytes("e") : byte_view{};
     }
 
     void advance(std::size_t n) noexcept {
@@ -57,7 +58,7 @@ class write_packet {
         }
     }
 
-    result<void> prepare(std::string_view prefix, bytes_view body, bool integer_end,
+    result<void> prepare(std::string_view prefix, byte_view body, bool integer_end,
                          bool closing = false) {
         if (!closing) {
             if (tokens_ >= bounds.max_tokens) {
@@ -113,7 +114,6 @@ public:
     diagnostic reject(errc code) noexcept {
         if (!failure_) {
             failure_ = fail(code, total_, stage::serialize);
-            failure_->total = total_;
         }
         return *failure_;
     }
@@ -125,7 +125,7 @@ public:
     }
 
     /** Stages a minimal length prefix and borrows the payload. */
-    result<void> string(bytes_view value) {
+    result<void> string(byte_view value) {
         if (value.size() > bounds.max_string_size) {
             return reject(errc::size_limit_exceeded);
         }
@@ -167,7 +167,9 @@ public:
             auto accepted = sink.write(part);
             if (!accepted) {
                 failure_ = accepted.error();
-                failure_->total = total_;
+                if (failure_->code == errc::success) {
+                    failure_->code = errc::sink_error;
+                }
                 return *failure_;
             }
             advance(part.size());

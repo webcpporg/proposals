@@ -24,7 +24,7 @@ namespace webcpp::bencode {
  @tparam Sink Destination with a synchronous write operation.
 */
 template <class Sink>
-concept byte_sink_for = requires(Sink& sink, bytes_view input) {
+concept byte_sink_for = requires(Sink& sink, byte_view input) {
     { sink.write(input) } -> std::same_as<result<void>>;
 };
 
@@ -44,7 +44,7 @@ public:
      @pre The input does not overlap the output.
      @return Success or insufficient_buffer, leaving the target intact on failure.
     */
-    [[nodiscard]] result<void> write(bytes_view input) noexcept {
+    [[nodiscard]] result<void> write(byte_view input) noexcept {
         if (input.size() > target_.size() - written_) {
             return fail(errc::insufficient_buffer, written_, stage::serialize);
         }
@@ -70,7 +70,7 @@ public:
      @param input Segment whose length contributes to the total.
      @return Success, or output_limit_exceeded if the sum would overflow.
     */
-    [[nodiscard]] result<void> write(bytes_view input) noexcept {
+    [[nodiscard]] result<void> write(byte_view input) noexcept {
         if (input.size() > (std::numeric_limits<std::size_t>::max)() - written_) {
             return fail(errc::output_limit_exceeded, written_, stage::serialize);
         }

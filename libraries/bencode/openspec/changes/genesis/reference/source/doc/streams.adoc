@@ -1,0 +1,111 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#bencode-events]
+== Process a fragmented value
+
+`basic_parser<Handler>` owns a handler and reads one root. It knows the length
+of a byte string or key as soon as it accepts the colon. It can pass the
+available payload directly to the handler, remember how many bytes remain
+and resume in a later buffer. Only the length prefix needs a delimiter scan.
+
+The receiver below accepts one byte string. The last buffer also contains
+three bytes belonging to the next message. The input buffers may be discarded
+after each write. The handler uses each slice before its callback returns.
+
+[source,cpp]
+----
+include::{examples}/events.cpp[tag=program,indent=0]
+----
+
+[listing]
+----
+include::{examples}/events.expected[]
+----
+
+The first argument to `write_some` indicates whether further input may
+arrive. Pass false at end of input, including on a final empty write if needed.
+The return value counts only bytes consumed in this call. Preserve any suffix.
+A nonfinal empty write can leave a partial root pending. A final incomplete
+root reports an error. For a single-document protocol require both
+`done()` and consumption of the entire message.
+
+[#bencode-callbacks]
+=== Handler contract
+
+All callbacks return `bool` and take a final `boost::system::error_code&`.
+Return true with a clear code to continue. A false return or an error code
+terminates the parse. A false return with a clear code yields `handler_error`.
+Callback effects may already be visible. Callbacks must never reenter or reset
+the parser. A failed parser consumes no further bytes until `reset()`.
+An explicit `fail(ec)` replaces the stored failure. Reset retains the handler
+and reusable frame capacity. Clear application counters at document begin.
+
+[cols="2,3",options="header"]
+|===
+|Callbacks |Arguments before the error code
+|`on_document_begin`, `on_document_end` |None
+|`on_array_begin`, `on_dictionary_begin` |None
+|`on_array_end`, `on_dictionary_end` |Completed element count or pair count
+|`on_bytes_size`, `on_key_size` |Declared byte count. These callbacks are optional.
+|`on_bytes_part`, `on_bytes`, `on_key_part`, `on_key` |A `byte_view` fragment and cumulative payload byte count
+|`on_integer_part`, `on_big_integer` |A decimal `std::string_view` fragment and cumulative character count
+|`on_int64`, `on_uint64` |Converted integer followed by the last decimal fragment and cumulative count
+|===
+
+A final callback carries only the remaining fragment. A zero-length byte
+string still completes. An integer's final fragment may be empty if the
+terminator arrives alone. The count includes a minus sign and excludes the
+wire markers. A representable signed value uses `on_int64`, a larger
+representable unsigned value uses `on_uint64`, and other magnitudes use
+`on_big_integer`. To preserve the spelling, retain every part and the final
+fragment. A machine-width projection is optional for the consumer.
+
+The five static limits in the example combine with the caller's runtime
+budgets. The digit limit excludes the sign. For fixed nesting storage pass
+a `parser_workspace` before the options and retain its frames across resets.
+A handler owns any additional storage it requires.
+
+The structural parser reports keys in wire order. A custom handler accepting
+objects must check their order and uniqueness if canonical input is required.
+A successful structural parse alone cannot establish that property.
+Strict indexed reads and complete typed reads perform those checks.
+For a stable buffer, `read_all` accepts a callable receiving an `event` with
+byte positions. It checks key ordering as it reads. The callable returns
+`result<flow>` to continue or stop. Its borrowed data expires on return.
+
+[#bencode-write]
+== Write a DHT query into a caller buffer
+
+A BEP 5 ping has a nested argument dictionary, a binary node identifier, a
+method, a transaction identifier and a message type. This example uses a
+synthetic 20-byte identifier and performs no network operation. It supplies
+enough key space to retain `a` in the outer object and `id` in the inner one.
+
+[source,cpp]
+----
+include::{examples}/dht.cpp[tag=program,indent=0]
+----
+
+[listing]
+----
+include::{examples}/dht.expected[]
+----
+
+Submit keys in ascending byte order. The encoder checks their order, balanced
+containers and the transition from each key to its value. Use `integer` for
+machine integers or validated decimal spellings, and `bytes` for raw octets.
+Call `finish()` to check completeness even if no earlier operation failed.
+
+A sink accepts a complete span or reports failure. A `span_sink` fills the
+caller buffer. A `count_sink` measures an encoding without storing its payload.
+A custom sink's synchronous `write(byte_view)` returns `result<void>`.
+Consume the borrowed span before returning. A transport that can accept a
+partial write needs separate buffering.
+
+The encoder retains its first failure until reset. Resetting an encoder
+does not undo bytes already accepted by the sink. Discard a partial message
+and arrange fresh sink storage before retrying.

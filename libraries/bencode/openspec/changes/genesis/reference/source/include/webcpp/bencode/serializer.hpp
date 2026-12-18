@@ -9,226 +9,203 @@
 
 #include <webcpp/bencode/config.hpp>
 
-#include <webcpp/bencode/detail/write_packet.hpp>
-#include <webcpp/bencode/value.hpp>
+#include <webcpp/bencode/adapters/emit.hpp>
+#include <webcpp/bencode/encoder.hpp>
 
-#include <boost/variant2/variant.hpp>
+#include <boost/compat/move_only_function.hpp>
 
+#include <concepts>
+#include <cstddef>
+#include <exception>
+#include <span>
+#include <string_view>
 #include <utility>
 
 namespace webcpp::bencode {
 
-namespace views {
-class value_view;
-}
-
 namespace detail {
-
-/** Identifies indexed roots that can be traversed without materializing a tree. */
-template <class Value>
-inline constexpr bool write_source = std::same_as<Value, views::value_view>;
-
-/** Allows an owning root with any supported byte allocator. */
-template <class A>
-inline constexpr bool write_source<basic_value<A>> = true;
-
+/** A cursor emits a single encoder operation on each successful call. */
+template <class Cursor>
+concept output_cursor =
+    std::move_constructible<Cursor> && requires(Cursor& cursor, encoder<pull_sink>& writer) {
+        { cursor(writer) } -> std::same_as<result<void>>;
+    };
 }  // namespace detail
 
-/** A resumable canonical traversal of one DOM or indexed value.
+/** A stable source with a described adapter or an ADL bencode_cursor overload.
 
- The traversal borrows the source and uses only its own fixed stack. Keys are
- already strictly ordered by the DOM and index contracts. Indexed strings
- always receive a fresh minimal length. Use encoded_bytes() to obtain the
- original spelling. Work is linear in the encoded size plus the number of calls.
- @tparam Value A basic_value specialization or views::value_view.
- @tparam Capacity Physical capacity in simultaneously open containers.
+ The cursor must describe exactly one root. On success each call submits one
+ encoder operation. Any borrowed bytes, including signed decimal spellings,
+ must survive until the next call, completion or reset. Machine integers are
+ formatted into serializer storage. A cursor can own move-only traversal state.
+ @tparam T Application source type.
 */
-template <class Value, std::size_t Capacity = 64>
-    requires detail::write_source<Value>
-class basic_serializer {
-    using list_iterator = decltype(std::declval<Value const&>().try_as_list()->begin());
-    using pair_iterator = decltype(std::declval<Value const&>().try_as_dictionary()->begin());
+template <class T>
+concept serializable = requires(T const& source) {
+    { bencode_cursor(source) } -> detail::output_cursor;
+};
 
-    struct elements {
-        list_iterator current, last;
-    };
+/** Incrementally writes canonical Bencode from a borrowed application source.
 
-    struct members {
-        pair_iterator current, last;
-        bool value_pending{};
-    };
+ A read can stop inside a length, payload, decimal or delimiter sequence.
+ Only the pending operation, traversal state and previous keys are retained.
+ The cursor can allocate at binding and object keys can allocate during reads.
+ Operations on a single serializer are synchronous and non-reentrant.
+*/
+class serializer {
+    using writer = encoder<detail::pull_sink>;
+    using code = boost::system::error_code;
 
-    using frame = boost::variant2::variant<boost::variant2::monostate, elements, members>;
+    detail::pull_sink sink_{};
+    writer writer_{sink_};
+    boost::compat::move_only_function<result<void>(writer&) &> next_;
+    code failure_;
+    bool done_{};
 
-    // Reading a child may push another frame. Fixed storage keeps the
-    // parent's iterators valid throughout that step.
-    std::array<frame, Capacity> stack_{};
-    std::size_t depth_{};
-    Value const* pending_{};
-    bool started_{};
-    detail::write_packet packet_;
-
-    result<void> enter(Value const& item) {
-        if (item.is_integer()) {
-            return packet_.integer(item.try_as_integer()->decimal());
-        }
-        if (item.is_byte_string()) {
-            return packet_.string(item.try_as_byte_string()->view());
-        }
-        if (depth_ >= packet_.bounds.max_depth) {
-            return packet_.reject(errc::depth_limit_exceeded);
-        }
-        if (depth_ >= Capacity) {
-            return packet_.reject(errc::workspace_exhausted);
-        }
-        if (item.is_list()) {
-            auto list = item.try_as_list();
-            if (list->size() > packet_.bounds.max_list_elements) {
-                return packet_.reject(errc::element_limit_exceeded);
+    void advance() {
+        sink_.emitted = false;
+#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+        try {
+#endif
+            auto r = next_(writer_);
+            if (auto const& failure = writer_.packet_.failure()) {
+                failure_ = failure->code;
+            } else if (!r && r.error().code != errc::success) {
+                failure_ = r.error().code;
+            } else if (!r || !sink_.emitted) {
+                failure_ = errc::invalid_state;
             }
-            stack_[depth_++] = elements{list->begin(), list->end()};
-            return packet_.marker('l');
+#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+        } catch (...) {
+            failure_ = errc::invalid_state;
+            next_ = nullptr;
+            std::rethrow_exception(std::current_exception());
         }
-        auto dictionary = item.try_as_dictionary();
-        if (dictionary->size() > packet_.bounds.max_dictionary_entries) {
-            return packet_.reject(errc::element_limit_exceeded);
-        }
-        stack_[depth_++] = members{dictionary->begin(), dictionary->end()};
-        return packet_.marker('d');
-    }
-
-    result<void> prepare() {
-        if (!packet_.empty()) {
-            return {};
-        }
-        if (pending_) {
-            return enter(*std::exchange(pending_, nullptr));
-        }
-        auto& top = stack_[depth_ - 1];
-        if (auto* list = boost::variant2::get_if<elements>(&top)) {
-            if (list->current != list->last) {
-                auto ready = enter(*list->current);
-                ++list->current;
-                return ready;
-            }
-        } else if (auto* dict = boost::variant2::get_if<members>(&top)) {
-            if (dict->current != dict->last) {
-                auto const& pair = *dict->current;
-                if (!dict->value_pending) {
-                    dict->value_pending = true;
-                    return packet_.string(pair.first.view());
-                }
-                dict->value_pending = false;
-                auto ready = enter(pair.second);
-                ++dict->current;
-                return ready;
-            }
-        }
-        top = boost::variant2::monostate{};
-        --depth_;
-        return packet_.marker('e');
+#endif
     }
 
 public:
-    /** Creates an unbound cursor. */
-    basic_serializer() = default;
+    /** Constructs an unbound serializer. */
+    serializer() = default;
+    /** A traversal cannot be copied. */
+    serializer(serializer const&) = delete;
+    /** A traversal cannot be assigned. */
+    serializer& operator=(serializer const&) = delete;
 
-    /** Starts a traversal, discarding a previous traversal and its diagnostic.
-     @param source Root borrowed for the traversal.
-     @param options Logical budgets for the new encoding.
-     @pre The value, any backing index and all storage remain alive and
-       unchanged until completion or reset. The cursor never owns these data.
-     @return Success. Resource checks occur as values are visited.
+    /** Borrows a stable source and abandons any previous traversal.
+
+     No bytes are emitted. A null pointer unbinds the serializer. Failure to
+     construct the new cursor leaves the previous traversal intact.
+     @tparam T Source with an associated Bencode cursor.
+     @param source Source to traverse, or a null pointer.
+     @param options Limits for the new root.
+     @pre Keep the source and its referenced data alive and unchanged until
+     completion, failure or another reset.
     */
-    [[nodiscard]] result<void> reset(Value const& source, serialize_options options = {}) {
-        while (depth_ != 0) {
-            stack_[--depth_] = boost::variant2::monostate{};
+    template <serializable T>
+    void reset(T const* source, serialize_options options = {}) {
+        decltype(next_) cursor;
+        if (source) {
+            cursor = bencode_cursor(*source);
         }
-        packet_.reset(options);
-        pending_ = std::addressof(source);
-        started_ = true;
-        return {};
+        next_ = std::move(cursor);
+        writer_.restart(options);
+        failure_.clear();
+        done_ = false;
     }
 
-    /** A retained cursor cannot borrow a temporary root. */
-    result<void> reset(Value const&&, serialize_options = {}) = delete;
-
-    /** Reports whether the last byte has been accepted.
-     @return True after successful traversal and delivery of the complete root.
+    /** Tests whether the current root has been fully delivered.
+     @return True only after the final byte, until the next reset.
     */
-    [[nodiscard]] bool done() const noexcept {
-        return started_ && !pending_ && depth_ == 0 && packet_.empty() && !packet_.failure();
-    }
+    [[nodiscard]] bool done() const noexcept { return done_; }
 
-    /** Counts accepted bytes across read and write_to calls.
-     @return Length of the accepted prefix since the last reset.
-    */
-    [[nodiscard]] std::size_t bytes_written() const noexcept { return packet_.total(); }
+    /** Writes up to the requested capacity and borrows the filled prefix.
 
-    /** Fills the supplied buffer or reaches the end of one canonical root.
-     @param output Writable storage that does not overlap the source or cursor.
-     @return Bytes produced, zero after completion. An empty output with bytes
-       pending reports insufficient_buffer without changing the cursor. For a
-       traversal error, total includes the emitted prefix and consumed is the
-       portion in this call. Discard the incomplete output.
+     Zero capacity while pending reports insufficient_buffer without advancing.
+     After completion, reads succeed with an empty result. A cursor or encoding
+     failure persists until reset and invalidates all output, even bytes from
+     earlier reads. Cursor exceptions propagate and require a reset.
+     @param data Writable storage disjoint from the source and cursor.
+     @param n Capacity in bytes.
+     @param ec Receives the error, or is cleared on success.
+     @return A view valid until the caller reuses or destroys the buffer,
+     or an empty view on error.
     */
-    [[nodiscard]] result<std::size_t> read(buffer output) {
-        if (!started_) {
-            return fail(errc::invalid_state, 0, stage::serialize);
+    [[nodiscard]] std::string_view read(char* data, std::size_t n, code& ec) {
+        ec = failure_;
+        if (ec || done_) {
+            return {};
         }
-        if (packet_.failure()) {
-            return *packet_.failure();
+        if (!next_) {
+            ec = errc::invalid_state;
+            return {};
         }
-        if (!done() && output.empty()) {
-            auto d = fail(errc::insufficient_buffer, bytes_written(), stage::serialize);
-            d.total = bytes_written();
-            return d;
+        if (!n || !data) {
+            ec = n ? errc::invalid_argument : errc::insufficient_buffer;
+            return {};
         }
-        std::size_t n{};
-        while (n < output.size() && !done()) {
-            auto ready = prepare();
-            if (!ready) {
-                auto d = ready.error();
-                d.consumed = n;
-                return d;
+        auto output = std::as_writable_bytes(std::span(data, n));
+        auto& packet = writer_.packet_;
+        std::size_t count{};
+        while (count < n && !done_) {
+            if (packet.empty()) {
+                advance();
+                if (failure_) {
+                    ec = failure_;
+                    next_ = nullptr;
+                    return {};
+                }
             }
-            n += packet_.copy_into(output.subspan(n));
-        }
-        return n;
-    }
-
-    /** Drains remaining segments to a synchronous sink without staging a copy.
-     @tparam Sink Destination accepting whole segments synchronously.
-     @param sink Destination for the unconsumed part of the encoding.
-     @pre The sink does not re-enter the cursor or write over its source.
-     @return Bytes accepted during this call or a sticky failure with the
-       total accepted prefix length. A sink exception propagates to its caller.
-    */
-    template <byte_sink_for Sink>
-    [[nodiscard]] result<std::size_t> write_to(Sink& sink) {
-        if (!started_) {
-            return fail(errc::invalid_state, 0, stage::serialize);
-        }
-        if (packet_.failure()) {
-            return *packet_.failure();
-        }
-        auto const start = bytes_written();
-        while (!done()) {
-            auto ready = prepare();
-            if (!ready) {
-                return ready.error();
-            }
-            auto sent = packet_.send(sink);
-            if (!sent) {
-                return sent.error();
+            count += packet.copy_into(output.subspan(count));
+            if (writer_.done()) {
+                done_ = true;
+                next_ = nullptr;
             }
         }
-        return bytes_written() - start;
+        return {data, count};
     }
+
+    /** Writes into an array using its complete extent.
+     @tparam N Capacity in bytes.
+     @param buf Writable array disjoint from the source and cursor.
+     @param ec Receives the error, or is cleared on success.
+     @return The filled prefix of the array, or an empty view on error.
+    */
+    template <std::size_t N>
+    [[nodiscard]] std::string_view read(char (&buf)[N], code& ec) {
+        return read(buf, N, ec);
+    }
+
+#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+    /** Writes a chunk.
+
+     Throws `boost::system::system_error` on a serialization or buffer error.
+     @param data Writable storage disjoint from the source and cursor.
+     @param n Capacity in bytes.
+     @return The filled prefix, empty on completion.
+    */
+    [[nodiscard]] std::string_view read(char* data, std::size_t n) {
+        code ec;
+        auto chunk = read(data, n, ec);
+        if (ec) {
+            boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+        }
+        return chunk;
+    }
+
+    /** Writes into an array.
+
+     Throws `boost::system::system_error` on a serialization or buffer error.
+     @tparam N Capacity in bytes.
+     @param buf Writable array disjoint from the source and cursor.
+     @return The filled prefix, empty on completion.
+    */
+    template <std::size_t N>
+    [[nodiscard]] std::string_view read(char (&buf)[N]) {
+        return read(buf, N);
+    }
+#endif
 };
-
-/** Default-allocator DOM cursor with 64 container slots. */
-using serializer = basic_serializer<value>;
 
 }  // namespace webcpp::bencode
 

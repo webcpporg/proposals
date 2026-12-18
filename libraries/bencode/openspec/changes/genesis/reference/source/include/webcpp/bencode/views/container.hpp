@@ -29,7 +29,7 @@ public:
 };
 }  // namespace detail
 
-/** Iterates list elements or dictionary values and excludes dictionary keys.
+/** Iterates array elements or object values and excludes object keys.
  @param parent The indexed item, possibly a scalar.
  @return A borrowed forward range, empty for a scalar.
 */
@@ -45,11 +45,11 @@ public:
     return detail::traversal_range::from<detail::traversal::descendants>(parent);
 }
 
-/** Exposes a dictionary's entries as its original range. */
+/** Exposes an object's entries as its original range. */
 inline constexpr auto entries = std::views::all;
-/** Projects dictionary keys with the standard pair projection. */
+/** Projects object keys with the standard pair projection. */
 inline constexpr auto keys = std::views::keys;
-/** Projects dictionary values with the standard pair projection. */
+/** Projects object values with the standard pair projection. */
 inline constexpr auto values = std::views::values;
 /** Lazily retains only integers from a range of owning or borrowed values. */
 inline constexpr auto integers =
@@ -57,11 +57,11 @@ inline constexpr auto integers =
 /** Lazily retains only byte strings. */
 inline constexpr auto byte_strings =
     std::views::filter([](auto const& item) { return item.is_byte_string(); });
-/** Lazily retains only list nodes. */
-inline constexpr auto lists = std::views::filter([](auto const& item) { return item.is_list(); });
-/** Lazily retains only dictionary nodes. */
-inline constexpr auto dictionaries =
-    std::views::filter([](auto const& item) { return item.is_dictionary(); });
+/** Lazily retains only array nodes. */
+inline constexpr auto arrays = std::views::filter([](auto const& item) { return item.is_array(); });
+/** Lazily retains only object nodes. */
+inline constexpr auto objects =
+    std::views::filter([](auto const& item) { return item.is_object(); });
 /** Projects indexed nodes onto byte spans without changing their spelling. */
 inline constexpr auto encoded_values =
     std::views::transform([](auto const& item) { return item.encoded_bytes(); });

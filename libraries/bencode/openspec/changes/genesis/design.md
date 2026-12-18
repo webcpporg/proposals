@@ -1,295 +1,154 @@
 ## Context
 
-A signature or a content address binds a byte sequence. An indexed field can
-supply that sequence without assembling a second dictionary. An editable value
-has a different lifetime and a different duty when writing. The example
-`d4:infod4:name1:xee` locates `d4:name1:xe` at [7,18). It excludes the key and
-the outer terminator. A program that hashes the root, the payload of the name,
-or an edited reconstruction has answered another question.
+[BEP 3](https://www.bittorrent.org/beps/bep_0003.html#bencoding) defines four
+wire kinds. Its dictionaries can contain lists and arbitrary other values. Its
+integers have no machine-width restriction. A correct `info` lookup in
+`d4:infod4:name1:xee` borrows the interval [7,18). Reconstructing those bytes
+after converting to a closed application schema risks losing unknown fields.
 
-The [normative delta](specs/bencode/spec.md) names 18 requirements. The
-[wire contract and protocol matrix](reference/spec.md) give their vocabulary,
-exact profiles and sources. The [verification record](reference/STATUS.md)
-describes the evidence for this submission. The maintainers decide whether
-to accept the proposed library and the exception in D9.
+## Goals and non-goals
 
-## Goals / Non-Goals
-
-Support exact scalars, canonical output, byte identity, controlled memory,
-C++20 ranges, error results and streaming, from small datagrams to metadata.
-Allow a caller to buy only event recognition, add an index, or own an editable
-tree. Keep user-defined conversions independent of the transport.
-
-Out of scope are validating torrent paths or DNS, issuing DHT requests,
-hashing, signing, scheduling, storage, text transcoding, application limits,
-a generic arithmetic package, and treating a native memory image as a
-cross-platform interchange format.
-
-## Architecture
-
-```text
-stable span / disposable fragments / input range
-                    |
-           grammar + explicit stack
-                    | provisional events
-         +----------+---------------+---------------+
-         |                          |               |
-   validation / handler        DOM builder       index builder
-                                  |              stable input only
-                           basic_value<A>           |
-                                  |            document_view
-                                  |                 |--> encoded_bytes()
-                                  |                 |--> payload_bytes()
-                                  +-------+---------+
-                                          |
-                              canonical traversal cursor
-                                   /       |       \
-                                count    iterator    sinks / read(buffer)
-```
-
-The [state table](reference/source/doc/events.adoc) specifies transitions,
-workspaces, event lifetimes, pauses and terminal failures. An owned read
-copies each completed scalar directly from a stable source. For disposable
-fragments it accumulates the scalar before the source expires. The builder
-holds one pending key per open dictionary.
-A scalar is appended only on completion. A child container is attached
-after its close. The builder transfers the root only after framing succeeds.
-The index builder records the absolute start and end, scalar payload offset
-or container count, kind, key flag, subtree jump and first nonminimal length.
-It reuses the link to the parent as a subtree jump when a node closes.
-A failed build never exposes its table.
-
-```text
-application type --value_traits::from--> DOM --value_traits::read--> application type
-        |
-        +--value_traits::write--> direct encoder --> checked sink
-        |
-        +--optional Codecs format --> the same conversion and wire contracts
-```
-
-The direct encoder accepts an already ordered stream of fields. It shares
-packet formatting and admission rules with traversal. A supplied write function
-cannot be suspended midway without a cursor of its own. The writer therefore
-offers incremental pull for the repeatable tree and indexed forms.
+One grammar serves incremental processing, strict validation and navigation.
+Readers preserve octets. Applications select storage, retain original input
+when needed and own any mutable data. Files, networks, cryptography, UTF-8
+validation and application protocols stay outside the format. There is no
+universal document, editable Bencode tree or implicit JSON representation.
 
 ## Decisions
 
-### D1. Use four owning alternatives and default to zero
+### D1. Share the grammar
 
-`basic_value<A>` uses Boost.Variant2 with a decimal integer, a byte sequence,
-a list and a dictionary. `value{}` has precisely the meaning of `i0e`.
-Absence stays in the result or in the surrounding application. A fifth
-sentinel would require rules for ordering, equality and impossible output.
-A document arena with child indices would couple every extracted node to
-the document. The selected type supports owning a small subtree after the
-original document dies. Store recursive children out of line. A handwritten
-tagged union incurs extra lifetime and rollback obligations.
+The [reader](reference/source/include/webcpp/bencode/detail/reader.hpp)
+has specialized consumers for indexed reads and incremental events. A structural
+parser checks grammar, integer spelling and budgets. It stops after one
+root, even with document mode in the options. A complete operation such as
+`parse_into` separately rejects trailing bytes. Strict consumers
+check ordering and uniqueness of keys. A custom handler can observe wire order
+without retaining the previous key in the parser. An event parse alone is
+insufficient to certify a canonical dictionary.
 
-### D2. Keep decimal integers exact
+### D2. Bound callbacks and input lifetimes
 
-Use one signed decimal spelling without markers for every magnitude. A
-checked conversion scans the digits on request. For example a 20-digit
-integer can be valid, exceed uint64_t, and still re-encode exactly. A machine
-integer cache could speed repeated conversion at the expense of a second
-representation, invalidation and a new formatting path. A fixed 64-bit
-ceiling conflicts with the unbounded grammar. Limits remain resource choices.
+Use `write_some(more, data, size, ec)`, per-call consumption, `done()`,
+`fail(ec)` and `reset()`. A handler returns a boolean and can set an error.
+Subsequent writes return the stored failure until reset. As in Boost.JSON,
+an explicit `fail(ec)` installs a new error, even after a previous failure. No resumable voluntary
+pause is required. Document begin and end have no payload. Dictionary events
+keep protocol spelling, while typed nodes are objects and arrays.
 
-### D3. Count bytes and make text explicit
+Only strings and keys carry a byte count up front. Optional size callbacks
+precede data callbacks. Consume each available slice at once. Cumulative lengths
+exclude prefixes. A final callback carries only the last fragment. Empty byte
+strings still complete. Integer fragments include the sign in their cumulative
+count and exclude both delimiters. Digit budgets exclude the sign. Checked
+machine projections use signed or unsigned 64-bit callbacks and fall back to
+decimal fragments for larger integers. No callback slice survives by contract.
 
-A byte string owns octets. A span lends them. A sized character view is an
-explicit interpretation and never validates UTF-8. Character arrays exclude
-only a final terminator. Callers use a length when the last zero is data.
-A bare string interface would make it easy to lose a NUL or mistake a binary
-key for printable text. There is no Base64, hexadecimal or Unicode policy.
+### D3. Read exact integers directly on a Bencode node
 
-### D4. Keep the dictionary ordered at rest
+A [`views::value_view`](reference/source/include/webcpp/bencode/views/value.hpp)
+already knows the wire kind and payload interval. With `namespace be = webcpp::bencode`,
+`v.kind() == be::kind::integer` and `v.is_integer()` test the same condition.
+Only then may the caller use `v.get_integer()`. It returns a borrowed
+`std::string_view` in constant time. For `i-42e` it spans `-42`, including the
+minus and excluding both delimiters. For `3:-42` the kind remains a byte string.
+The node needs its live, unmoved index. A string view obtained earlier needs
+only the original input, kept alive and unchanged.
 
-A private Boost.Container vector of real pairs allows the const iteration
-contract and an end fast path on ordered input. Lookup uses binary search
-with unsigned lexicographic comparison. Random edits can shift the suffix
-and invalidate every position. A tree pays for links and allocations but
-can suit random edits. A hash table needs a second ordering step before
-canonical output. The [storage study](reference/research/maps.md) used
-fixed-size surrogate entries. The [codec study](reference/source/bench/README.md)
-measures different operations. Neither establishes a universal winner.
-The public contract allows a future flat_map implementation subject to
-allocator, reference and failure tests.
+The parser checks canonical spelling once. The node needs no extra field or
+numeric wrapper. The [example and access guide](reference/source/doc/guide.adoc) and [numeric tests](reference/source/test/numeric.cpp)
+exercise `v.try_to_number<T>()`, which returns `boost::system::result<T>`.
+The kind check precedes conversion. A wrong kind reports `be::errc::type_mismatch`.
+A minus sign for an unsigned target or an unrepresentable magnitude reports
+`be::errc::integer_overflow`. Use the [Boost.Charconv integral overloads](https://github.com/boostorg/charconv/blob/boost-1.93.0/include/boost/charconv/from_chars.hpp#L20-L77)
+in base ten and check full consumption. Checked conversion is allocation-free,
+uses constant auxiliary space and takes at most linear time in the digit count.
+The original text remains available after failure. When
+`WEBCPP_BENCODE_NO_EXCEPTIONS` is absent, `v.to_number<T>()` delegates to the
+checked result and throws `boost::system::system_error` with the same code on failure.
 
-### D5. Separate strict parsing, inspection and output
+### D4. Borrow bytes and control the index
 
-The strict profile rejects ambiguous dictionaries, out-of-order keys,
-redundant lengths, malformed integers and extra roots. Inspection relaxes
-only leading zeroes in lengths, including key lengths. It keeps the input
-and marks each affected subtree. An explicit serialization always chooses
-the shortest representation. Recover received bytes through the view.
-Accepting duplicated keys is especially risky because first-match lookup
-and last-write materialization can disagree on one document.
+`byte_view` is `std::span<std::byte const>`. Use `encoded_bytes()` for the
+whole spelling. `payload_bytes()` returns signed decimal text or raw string
+bytes and an empty span for containers. Keys retain original offsets
+through the object iterator's `key_node()`. Prefer `views::parse_view(input,
+resource)` with a borrowed `std::pmr::memory_resource*`. It controls only
+the index. Retain the input, unmoved document and resource for navigation.
+Reacquire handles after moving a document. See the [PMR contract](reference/source/doc/guide.adoc).
+Fixed records and frames permit checked exhaustion without relying on throwing
+allocation. One top-level field can be selected with `find_view` without a token
+table. Generic allocation and thread safety remain the caller's responsibility.
 
-### D6. Propagate a byte allocator and expose storage
+### D5. Give both read paths equal standing
 
-Select the allocator on copy construction and honor explicit allocator
-destinations. Keep resource lifetime separate from object ownership.
-Use PMR for local memory and explicit spans for recoverable fixed capacity.
-A resource pointer with shared ownership as in Boost.JSON does not by itself
-support remapping. Relative-pointer allocators may allow relocation in the
-same ABI. No cross-ABI or cross-width promise follows from that observation.
-The reference imposes an additional 256-container ceiling for owning trees
-to size the explicit traversal arrays used for copying, structural equality
-and teardown. Manual insertion checks the same ceiling. An initial recursive
-destructor exhausted the default wasm32 stack on a 256-deep tree in a debug
-build. The revised postorder traversal removes descendants from the back
-before destroying an empty child. It requires no heap allocation. The
-regression case retains all 256 levels and checks mixed dictionaries and
-lists, copy, replacement and equality.
+The typed parser is a `basic_parser` alias binding the record handler.
+`parse_into` enforces a strict single frame. A view supports repeated navigation
+and optional `adapters::project` into a destination. It can also be processed
+directly with iterators. An incremental consumer can discard each input fragment.
+A persistent view over disposable buffers would dangle. This removes the case
+for `parser`, `stream_parser`, a public stack and DOM release operations.
 
-### D7. One incremental machine and two framing contracts
+### D6. Use application ownership
 
-A direct state switch, explicit frames, counters and callbacks keep the next
-action observable. A second parser invites grammar drift. Boost.MSM could
-express transitions but still needs state for lengths, partial digits, open
-containers and event resumption. There is no timing claim about MSM.
-A prefix consumer can leave raw metadata untouched. A complete consumer
-must observe end of input. For streamed keys, comparison requires the
-previous key until the new one has arrived, even across nested dictionaries.
+Mutable records and indices live in the application. Arrays retain traversal
+order. A unique index that refuses an insertion must surface an error. The
+reference clears the destination sequence at document start and commits each
+complete record. Projection rejects noncanonical input before clearing. A
+single record is assigned at completion, before any suffix check. Errors can leave a prefix. Use staging and swap or a transaction when
+atomicity matters. The optional Codecs decoder discards its temporary target
+on error. There are no native owning `value`, `array`, `object`, `integer`,
+`byte_string`, `storage_ptr`, `value_from` or `value_to` interfaces.
 
-### D8. Validate once before lending positions
+### D7. Describe once
 
-Construct a preorder table with forward subtree jumps. This pays O(T) for
-T tokens and permits constant-time encoded byte access and sibling advances.
-The stable index path runs adjacent transitions of the same reader together
-and skips scalar fragment callbacks. It retains the structural events, key
-checks, resource limits and byte offsets. The pausable event path remains
-available to applications.
+Boost.Describe exposes the listed member names and pointers. Boost.Mp11 sorts
+their byte names at compile time and dispatches each typed access. All three
+traversals share that order. The reference supports flat records with required
+`std::string` and signed or unsigned integer fields up to 64 bits. Output
+sequences require a const forward range with stable record references.
+Sequence destinations additionally require `clear()` and `push_back()`. Reject unknown fields, missing fields and ambiguous mappings.
+Dynamic binary keys need a runtime ordering policy. Consumers can supply a
+handler or directly visit an arbitrary subtree. There is no implicit mapping
+for booleans, floats, nulls or absent values.
 
-The common strict format uses three 32-bit words. At most 64 MiB of input
-needs 26 bits for the first byte and 27 for the exclusive end. A 21-bit
-link and three tags leave 19 bits for a container count. For a scalar,
-the high bits of the first word instead hold its short header length.
-The builder selects the format before reading, using the input size,
-token budget and per-container limits. Inspection retains a warning per
-subtree in the five-word format. Larger budgets also select this format,
-using native offsets where 32 bits would be insufficient. Fixed tables
-always use native words. The initial allocation is bounded by the input
-size and the token limit.
+### D8. Emit canonical bytes
 
-`views::find_view` uses the same non-pausing reader without building a
-table. It tracks the start and end of one top-level dictionary value,
-validates the remaining document and then publishes the borrowed encoding.
-This keeps a constant number of offsets in addition to the parser frames.
+The encoder checks ordering, completeness and budgets. A cursor submits one
+operation at a time. `serializer::reset(&source)` borrows a stable source,
+abandons prior work and emits no bytes. Consume the output view before
+reusing the destination buffer. `done()` requires the final byte. Discard
+a partial message after failure. For an existing top-level byte string, a
+[consumer example](reference/source/test/preserve.cpp) preserves
+unknown fields by sending the original prefix, a freshly encoded replacement
+and the original suffix. It supports replacement only.
 
-Searching a dictionary view may still scan its siblings. A secondary child
-index would spend extra memory for random access. Fully lazy validation
-would allow an apparent successful lookup before a malformed tail. Events
-serve consumers that never need a second pass. Explicit materialization
-performs another checked read of the selected span under its own budget.
+### D9. Complete operations
 
-### D9. Adapt types by direction and request a narrow one-verb exception
+Retain `parse_into` and `serialize` as the familiar typed Boost.JSON-style
+operations, with `views::parse_view` and `find_view` for borrowing.
+The old naming exception for an owning `parse` has no remaining use.
+Request review under Codecs decision 31 for the format-local names that
+remain. Use [the optional Codecs adapter](reference/source/doc/records.adoc)
+for `webcpp::codecs::encode(format, input)` and `decode<T>`. The format
+specializes the public `value_codec` hook. A counting sink checks size before
+the serializer writes the final span. Both consume the same repeatable cursor.
+No dependency on private Boost.JSON code or intermediate textual encoding
+is required.
 
-Use `value_traits<T>` with independent `from`, `read` and `write` abilities.
-A specialization owns its mapping, including keys and treatment of missing
-fields. ADL and tag_invoke are alternatives but supporting both along with
-traits would need ordering and ambiguity rules. Reflection is outside
-C++20. A future Boost.Describe adapter would need explicit wire names.
+## Risks and migration
 
-[Decision 31](https://github.com/webcpporg/proposals/blob/9c981c476576d7836634c1f07045cd80649f94dc/libraries/codecs/openspec/changes/one-verb/proposal.md)
-assigns complete conversions to Codecs. This proposal retains that route
-and requests the two DOM names `bc::parse` and `bc::serialize`. They give
-the owning representation an idiom familiar to Boost.JSON users, with
-native diagnostics and allocator selection without importing Codecs.
-The price is two discoverable entry paths. There is no competing generic
-`bc::encode<T>` or `bc::decode<T>`. The optional format delegates to the
-same engines and has parity tests. Codecs can reject a destination before
-the adapter runs. That remains a Codecs failure. The exception is proposed
-for Bencode only and needs review.
+The reference implements the approved local design for evaluation. Historical
+sources and measurements remain available, with their original scope. Existing
+applications that require independent data must keep the original bytes or
+decode into their own type. A typed round trip can preserve only the fields
+covered by its schema. Deep documents, output cursor allocations and target
+performance require independent qualification.
 
-### D10. Use actual iterator guarantees
+## Open questions
 
-Lists expose random access. Dictionaries expose constant pairs and keyed
-edits. A writable nested reference could bypass depth checks or allow
-a changed key. Indexed containers return forward multipass handles. Their
-iterators keep a position independent of the short-lived range descriptor.
-The source and index must still live. Reuse standard projections and filters.
-There is no contiguous-range promise for recursive nodes or arbitrary
-allocator pointers. See the [concept matrix](reference/contracts.md).
-
-### D11. Group headers by use
-
-`<webcpp/bencode.hpp>` includes the main facilities. The header for Codecs
-is opt-in. `views` contains borrowed types, factories and traversal,
-`adapters` the optional bridge helpers, and `detail` private machinery.
-Separate the event-only path from the DOM and views. Keep `materialize.hpp`
-as an explicit join. A header for every parser state would make private
-decisions part of the installed surface. Adding a second alias for every
-factory would obscure the canonical namespace.
-
-### D12. Keep production dependencies small
-
-Use `webcpp::config`, Boost.Config and System, Container, Variant2 and headers
-for integral conversion and allocation support, and C++20. The checked
-allocation path recognizes Boost.Interprocess allocation failure. The
-optional adapter depends on Codecs and Secure through its target.
-Boost.JSON, libtorrent, fbdtemme and WebTorrent supply design or comparison
-evidence only. Hash2 occurs in an external example. No socket, filesystem,
-database, digest or event loop is necessary to parse or write bytes.
-
-### D13. Keep a single index in the initial release
-
-The first version uses the preorder table for navigation and a linear
-search among dictionary entries. A secondary child index adds another
-allocation or a larger fixed workspace to each document. For a single
-query on an input buffer, `views::find_view` can return an encoded field
-with no table. The [lookup study](reference/source/bench/README.md)
-compares single queries. It does not measure the break-even point for
-repeated random lookups. Defer a secondary index until an application
-trace shows that the saved comparisons cover its construction and memory.
-
-### D14. Retain bounded, configurable defaults
-
-Adopt the [document, token and workspace budgets](reference/spec.md#security-and-operational-model)
-in the reference for the initial profile. The [metadata study](reference/measurements/qualification/corpus/README.md)
-includes 40 published documents and ten test fixtures. All 40 documents
-and nine fixtures fit. The deliberately deep fixture hits the configured
-limit of 64 open containers. A larger default stack would penalize small
-messages even when the caller never uses the extra depth.
-
-These are application limits. They do not restrict the wire grammar.
-The sample has few large directory trees. Revisit the limits with such
-workloads before increasing them. Applications with tighter budgets can
-lower them now. Increasing depth can also require caller-supplied frames.
-
-## Risks / Trade-offs
-
-- A caller can create a dangling span before entry or lose a named result
-  holding the index. Guard temporary owning ranges where the type system
-  permits it. Document the remaining obligations explicitly.
-- A bounded wire size may still expand to many tokens or many allocations.
-  Gate tokens, depth, children and lengths independently. Test exact bounds,
-  exhaustion and error recovery. See the [security model](reference/spec.md).
-- A two-pass writer needs a stable source. Count and emission must agree.
-  Side effects of user callbacks and iterators cannot be undone.
-- Repeatedly inserting into the front of a flat sequence can be quadratic.
-  Prefer ordered construction and batch adaptation. Revisit on measured
-  edit-heavy workloads before adding a second storage strategy.
-- A byte string may span many fragments. Transfer the builder's owned
-  string directly into the DOM. Avoid reserving an unbounded declared
-  length before bytes arrive. Integer fragments still need a temporary
-  decimal sequence and growth can keep two blocks live during a move.
-- A successful syntax or example run on one target leaves others open.
-  Allocation failure with exceptions disabled can terminate the program.
-
-## Migration Plan
-
-This is a new library. Review the naming exception and safety contracts first.
-After acceptance, import a reviewed source tree into its own repository,
-register its submodule and targets, and run the matrix against those commits.
-Existing code needs no change. Reverting the proposal removes the new proposal
-and its index entry without affecting other libraries.
-
-## Open Questions
-
-- O1. Will maintainers approve the two DOM names alongside Codecs decision 31?
-- O4. Which maintainer will own the new repository, its support matrix and
-  release? The proposed location is `webcpporg/bencode`.
-
-D13 resolves O2 for this submission. D14 resolves O3. Keep the original
-question numbers so that review comments continue to identify each decision.
+- O1. Should the first published adapter support nested described records,
+  key renaming or maps, beyond the closed schema verified here?
+- O2. Review the complete-operation names in D9 with maintainers.
+- O3. Compare representative traffic on native and WebAssembly targets
+  before choosing any additional index or growth-policy optimization.

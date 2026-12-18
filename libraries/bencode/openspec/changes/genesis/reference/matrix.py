@@ -17,12 +17,15 @@ SOURCE = Path(__file__).resolve().parent / "source"
 PAIRS = tuple(product(("native", "wasip2", "wasip3", "emscripten"), ("on", "off")))
 
 
-def expected(target):
+def expected(target, exceptions):
     # Follow the declared program names, examples and standalone include checks.
     test = (SOURCE / "test/Jamfile").read_text()
     example = (SOURCE / "example/Jamfile").read_text()
     headers = SOURCE / "include/webcpp"
     names = set(re.findall(r"^webcpp\.(?:compile-fail|compile|run) (\w+) :", test, re.M))
+    if exceptions == "on":
+        # B2 emits this forced-off variant only once, even with both modes selected.
+        names.discard("config_no_exceptions")
     if target != "native":
         names.difference_update(re.findall(r"^webcpp\.run (\w+) : .* : : native ;", test, re.M))
     examples = re.findall(r"^webcpp\.example (\w+)\.cpp", example, re.M)
@@ -38,7 +41,7 @@ def summarize(results):
     rows = {}
     for pair in PAIRS:
         actual = results.get(pair, {})
-        wanted = expected(pair[0])
+        wanted = expected(*pair)
         if extra := actual.keys() - wanted:
             raise ValueError(f"Unexpected tests for {pair}: {sorted(extra)}")
         passed = sum(value == "pass" for value in actual.values())

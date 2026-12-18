@@ -1,0 +1,145 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+== Owning values
+
+Include `<webcpp/bencode/value.hpp>` for the recursive tree. The
+`array.hpp` and `object.hpp` entry points complete the same mutually
+dependent types. The integer and byte string headers also stand alone.
+
+`value{}` is the integer zero. The other three alternatives in the private
+Boost.Variant2 storage are a byte string, an array and an object. Use
+`kind()` or the four `is_*` predicates, `if_*` for a pointer that can be null,
+and `try_as_*` for a checked constant reference. No fifth kind represents a
+failed read. A borrowed child expires when its owner is destroyed or when
+the enclosing operation invalidates its position. Copy the child before
+discarding the owner.
+
+An integer owns a minimal signed decimal. `integer::from_decimal` validates
+the spelling without the wire delimiters. `decimal()` borrows it and
+`to<T>()` checks sign and range in linear time without changing the value.
+The reference uses standard integral charconv to avoid a separate link unit.
+Booleans, plain char and wide or Unicode character types do not participate.
+A zero-length internal digit buffer denotes zero, including after a move.
+
+Byte strings own arbitrary octets. `view()` borrows their contiguous span.
+A character array constructor or object lookup excludes only a final
+NUL and retains embedded NULs. Use an explicitly sized string view or byte
+span for pointer input, especially when the last zero is data.
+`as_text` changes the view without validating the encoding.
+
+With the default allocator or the standard polymorphic byte allocator,
+short keys and byte strings can fit inside the object. The stored length
+counts the payload exactly, including trailing zeros. The inline capacity
+depends on the platform and Boost version. For example, the measured
+native build stored up to 22 bytes inline. Other allocators retain octet
+storage so their pointer types and construction hooks apply.
+
+=== From input to an independent tree
+
+When `parse` receives a complete contiguous buffer, the reader checks
+each scalar and reports its exact extent. The builder copies the payload
+directly from that extent into the owned byte string or decimal. It
+preserves a decimal's minus sign and every binary byte, including a final
+zero. The same rule applies to the first item consumed by `parse_prefix`.
+The returned tree holds no references to the input. The original buffer
+can be reused as soon as the call returns.
+
+`stream_parser` and single-pass input ranges can split a scalar across
+many fragments. Consumed input may be overwritten immediately. For a byte
+string, the builder appends to a private string and moves it into the tree
+only after receiving the last byte. For an integer it collects the digits
+and sign until the terminator, then constructs the exact decimal value.
+
+A length prefix alone never requests the declared payload allocation.
+After enough bytes arrive to exceed inline capacity, the standard and PMR
+implementations can reserve the declared length if at most 256 KiB remains
+unseen. Larger fields grow as fragments arrive. The limit bounds extra
+lookahead for this reservation. It leaves allocator growth, the document
+budget and any memory retained by a monotonic resource separate. A failed
+parse publishes no partial value. Use `reset()` to discard the partial
+tree before starting a new document.
+
+=== Ranges and mutation
+
+[cols="1,2,3",options="header"]
+|===
+|Type |Read access |Invalidation and cost
+|`value`, `integer`
+|Scalars with structural equality. The default types model the syntax of `regular`.
+|Equality visits the participating data. Assignment and movement end existing borrows.
+|`byte_string`
+|Sized common read-only random access. The byte span is contiguous.
+|Indexing is constant time. Replacing the sequence ends all borrows.
+|`array`
+|Sized common read-only random access with reverse iteration.
+|Indexing is constant time. Growth invalidates all positions. Without growth,
+insert and erase invalidate positions at and after the edit.
+|`object`
+|Sized common, at least bidirectional, with constant pair references.
+Structured bindings, `std::views::keys` and `std::views::values` preserve read-only access.
+|Allow all positions to expire on structural edits. Replacing a mapped value
+invalidates references into that value.
+|===
+
+These owning ranges do not opt into `borrowed_range`. The default-allocator
+compile checks cover the declared categories. The facade makes no claim of
+mutable standard-container conformance. Mutate a detached array or object
+and then replace the containing value. A read cannot implicitly insert a key.
+`insert` and `try_emplace` reject duplicates. `insert_or_assign` explicitly
+permits replacement. A private Boost.Container vector stores real pairs,
+supporting a checked insertion position and read-only iteration without
+exposing a writable key. Unsigned lexicographic lookup uses O(log n) key
+comparisons. Each can inspect the full common prefix. Strictly increasing
+keys have an end fast path. Appending is amortized constant in entry moves.
+Insertion and erasure can shift a linear suffix. Removing a deepest child
+or replacing it with a shallower one can scan all immediate children to
+update cached depth.
+
+=== Resource limits and storage
+
+Scalar depth is zero. An empty container has depth one. Inserting a child
+of depth 256 would exceed `dom_max_depth` and fails before changing the
+destination. This hard ceiling applies independently of smaller parse and
+serialization budgets. Manually creating a decimal or byte string does
+not apply a parser's size budget. Copy, equality and teardown traverse trees iteratively.
+A local array holds at most 256 traversal positions. Teardown visits the last
+child first and releases descendants before removing a parent, with no
+heap allocation. Copies reserve the destination entries before descending.
+The traversal takes linear work in the visited nodes and their data.
+The workspace size is fixed for this reference and depends on the target ABI.
+
+The `basic_*` forms take a byte allocator. Default construction of a value,
+byte string, integer, array or object requires a default-initializable
+allocator. For storage tied to a segment manager, construct the allocator
+first and pass it explicitly. This lets generic code check
+`std::default_initializable` before attempting to create an empty object.
+The ordinary `value{}` still represents integer zero.
+
+Rebinding reaches the backing vectors and decimal characters. Copies use
+allocator selection or an explicit destination, then clone the subtree.
+Assignment follows propagation traits.
+Moving compatible storage transfers it. Between unequal non-propagating
+allocators a move can visit the whole subtree. Checked container and value
+member `swap` operations reject incompatible non-propagating allocators.
+Use a resource whose lifetime covers every dependent object. A local PMR
+resource does not make a relocatable graph.
+
+Checked allocating edits translate standard and Boost.Interprocess allocation
+exceptions when exception support is enabled. Direct constructors, ordinary
+copy operations and allocations in argument expressions can fail outside
+these boundaries. With exceptions disabled, an exhausted allocator can
+terminate the process. An arena backed by a monotonic resource can request
+additional blocks upstream. Use explicit bounded reader or writer workspaces
+for recoverable capacity failures. This reference does not provide a fixed
+capacity owning allocator or a guarantee for arbitrary throwing element
+construction hooks.
+
+The native, exception-enabled allocator test mirrors a complete
+Boost.Interprocess external segment, discards the original and reads the
+nested tree at another address. This exercise covers one allocator, process
+and ABI. It does not establish cross-process synchronization, persistent
+layout compatibility or a wire representation. Serialize for interchange.

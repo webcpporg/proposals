@@ -29,11 +29,11 @@ struct limits {
     std::size_t max_length_digits = 20;
     /** Maximum number of values and keys, excluding closing markers. */
     std::size_t max_tokens = 1048576;
-    /** Maximum number of immediate children in each list. */
-    std::size_t max_list_elements = 262144;
+    /** Maximum number of immediate children in each array. */
+    std::size_t max_array_elements = 262144;
     /** Maximum number of key and value pairs in each dictionary. */
     std::size_t max_dictionary_entries = 262144;
-    /** Maximum bytes held at once for key comparisons across open dictionaries. */
+    /** Maximum bytes the encoder retains for key comparisons across open dictionaries. */
     std::size_t max_key_bytes = 1024 * 1024;
 };
 

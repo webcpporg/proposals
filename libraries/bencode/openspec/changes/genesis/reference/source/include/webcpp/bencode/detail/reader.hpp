@@ -11,7 +11,7 @@
 
 #include <algorithm>
 #include <boost/config.hpp>
-#include <cstring>
+#include <cstdint>
 #include <limits>
 #include <new>
 #include <optional>
@@ -19,21 +19,41 @@
 
 namespace webcpp::bencode::detail {
 
+/** A grammar position shared by all reader specializations. */
+enum class parser_state : std::uint8_t {
+    /** Notify the receiver before reading the root. */
+    document_begin,
+    /** Read a value, a dictionary key or a closing delimiter. */
+    value,
+    /** Read the signed decimal and its terminator. */
+    integer,
+    /** Accumulate the byte count up to the colon. */
+    length,
+    /** Consume the declared payload in available fragments. */
+    payload,
+    /** Complete a key or byte string, including an empty payload. */
+    bytes_end,
+    /** Deliver the final event for the root. */
+    document_end,
+    /** Enforce the selected framing policy after the root. */
+    complete
+};
+
 /** One input machine for stable buffers and disposable fragments.
 
- Only a stable reader may retain input. A streaming reader keeps the previous
- key of each active dictionary in a contiguous, stack-shaped scratch buffer.
- The index builder never pauses or consumes scalar fragments. It can run the
- same transitions back to back inside the current bounded input span.
+ Structural readers forward key fragments directly to the receiver.
+ Strict readers borrow keys from a stable input and compare consecutive keys
+ in each active dictionary. The index builder can skip scalar callbacks and
+ run the same transitions back to back inside the current bounded input span.
 */
-template <class H, bool Index = false>
+template <class H, bool Index = false, bool Structural = false>
 class reader {
     using state = parser_state;
 
     H& handler_;
     parse_options options_;
     parser_workspace work_;
-    std::optional<bytes_view> source_;
+    byte_view source_;
 
     state state_ = state::document_begin;
     std::optional<diagnostic> error_;
@@ -41,7 +61,6 @@ class reader {
     std::size_t total_{};
     std::size_t call_start_{};
     std::size_t tokens_{};
-    std::size_t key_used_{};
     std::size_t start_{};
     std::size_t payload_{};
     std::size_t digits_{};
@@ -50,29 +69,19 @@ class reader {
     bool zero_{};
     bool negative_{};
     bool nonminimal_{};
-    bool paused_{};
     bool active_{};
     bool final_{};
 
     [[nodiscard]] parser_frame& top() noexcept { return work_.frames[depth_ - 1]; }
 
-    BOOST_NOINLINE void reject(diagnostic d, std::size_t item) noexcept {
+    BOOST_NOINLINE void reject(diagnostic d) noexcept {
         if (error_)
             return;
         d.consumed = total_ - call_start_;
-        d.total = total_;
-        d.item = byte_offset{item};
-        d.state = static_cast<std::uint8_t>(state_);
-        d.path_size = (std::min)(depth_, d.path.size());
-        d.path_truncated = depth_ > d.path.size();
-        for (std::size_t i = 0; i < d.path_size; ++i)
-            d.path[i] = work_.frames[i].count;
         error_ = d;
     }
 
-    BOOST_NOINLINE void reject(errc code, std::size_t at) noexcept {
-        reject(fail(code, at), start_);
-    }
+    BOOST_NOINLINE void reject(errc code, std::size_t at) noexcept { reject(fail(code, at)); }
 
     void emit(event const& e) {
 #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
@@ -80,22 +89,20 @@ class reader {
 #endif
             auto action = handler_(e);
             if (!action) {
-                reject(action.error(), e.begin);
+                reject(action.error());
             } else if (*action == flow::stop) {
-                reject(fail(errc::handler_error, e.begin, stage::handler), e.begin);
-            } else {
-                paused_ = *action == flow::pause;
+                reject(fail(errc::handler_error, e.begin, stage::handler));
             }
 #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
         } catch (std::bad_alloc const&) {
-            reject(fail(errc::allocation_failure, e.begin, stage::handler), e.begin);
+            reject(fail(errc::allocation_failure, e.begin, stage::handler));
         } catch (...) {
-            reject(fail(errc::handler_error, e.begin, stage::handler), e.begin);
+            reject(fail(errc::handler_error, e.begin, stage::handler));
         }
 #endif
     }
 
-    // An index never pauses or rejects a document boundary. Keep its hot
+    // An index never rejects a document boundary. Keep its hot
     // operations free of the general callback switch and result object.
     void open_item(event const& e, kind type) {
         if constexpr (!Index) {
@@ -106,12 +113,12 @@ class reader {
 #endif
                 auto const code = handler_.open(e, type);
                 if (code != errc::success) [[unlikely]]
-                    reject(fail(code, e.begin, stage::index), e.begin);
+                    reject(fail(code, e.begin, stage::index));
 #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
             } catch (std::bad_alloc const&) {
-                reject(fail(errc::allocation_failure, e.begin, stage::index), e.begin);
+                reject(fail(errc::allocation_failure, e.begin, stage::index));
             } catch (...) {
-                reject(fail(errc::handler_error, e.begin, stage::handler), e.begin);
+                reject(fail(errc::handler_error, e.begin, stage::handler));
             }
 #endif
         }
@@ -136,21 +143,20 @@ class reader {
 
     static constexpr bool digit(std::uint8_t c) noexcept { return c >= '0' && c <= '9'; }
 
-    void begin_value(bytes_view part) {
+    void begin_value(byte_view part) {
         auto const c = std::to_integer<std::uint8_t>(part.front());
         start_ = total_;
         auto const& lim = options_.limits;
-        bool const dictionary = depth_ && top().type == kind::dictionary;
+        bool const dictionary = depth_ && top().type == kind::object;
         key_ = dictionary && !top().pending;
         if (c == 'e' && depth_) {
             if (dictionary && top().pending)
                 return reject(errc::invalid_dictionary_key, total_);
             auto const closed = top();
             --depth_;
-            key_used_ = closed.base;
             ++total_;
             complete_value();
-            close_item({dictionary ? event_kind::dictionary_end : event_kind::list_end,
+            close_item({dictionary ? event_kind::dictionary_end : event_kind::array_end,
                         {},
                         closed.begin,
                         total_,
@@ -163,7 +169,7 @@ class reader {
         if (!digit(c) && c != 'l' && c != 'd' && c != 'i')
             return reject(errc::invalid_token, total_);
         if (depth_ && !top().pending &&
-            top().count >= (dictionary ? lim.max_dictionary_entries : lim.max_list_elements))
+            top().count >= (dictionary ? lim.max_dictionary_entries : lim.max_array_elements))
             return reject(errc::element_limit_exceeded, total_);
         if (tokens_ >= lim.max_tokens)
             return reject(errc::token_limit_exceeded, total_);
@@ -190,26 +196,32 @@ class reader {
         if (depth_ >= lim.max_depth)
             return reject(errc::depth_limit_exceeded, total_);
         if (depth_ >= work_.frames.size()) {
-            state_ = state::frame_storage;
-            return reject(errc::workspace_exhausted, total_);
+            if constexpr (Structural && requires { handler_.grow_frames(depth_ + 1); }) {
+                auto more = handler_.grow_frames(depth_ + 1);
+                if (!more)
+                    return reject(more.error().code, total_);
+                work_.frames = *more;
+            } else {
+                return reject(errc::workspace_exhausted, total_);
+            }
         }
-        auto const type = c == 'l' ? kind::list : kind::dictionary;
-        work_.frames[depth_++] = parser_frame{type, start_, 0, key_used_, 0, 0, false};
+        auto const type = c == 'l' ? kind::array : kind::object;
+        work_.frames[depth_++] = parser_frame{type, start_, 0, 0, 0, false};
         ++total_;
         open_item(
-            {c == 'l' ? event_kind::list_begin : event_kind::dictionary_begin, {}, start_, total_},
+            {c == 'l' ? event_kind::array_begin : event_kind::dictionary_begin, {}, start_, total_},
             type);
     }
 
-    void finish_integer() {
+    void finish_integer(byte_view last = {}) {
         if (!digits_)
             return reject(errc::invalid_integer, total_);
         ++total_;
         complete_value();
-        close_item({event_kind::integer_end, {}, start_, total_, payload_, digits_});
+        close_item({event_kind::integer_end, last, start_, total_, payload_, digits_});
     }
 
-    void integer(bytes_view part) {
+    void integer(byte_view part) {
         auto const c = std::to_integer<std::uint8_t>(part.front());
         if (c == 'e')
             return finish_integer();
@@ -245,12 +257,14 @@ class reader {
             return reject(errc::digit_limit_exceeded, total_);
         }
         total_ += n;
-        if constexpr (Index) {
+        // Only the current bounded span can supply a terminator. A named
+        // callback receives the last fragment and its projection together.
+        if constexpr (Index || Structural) {
             if (n < part.size() && part[n] == std::byte{'e'})
-                finish_integer();
-        } else {
-            emit({event_kind::integer_part, part.first(n), start_, total_, payload_});
+                return finish_integer(part.first(n));
         }
+        if constexpr (!Index)
+            emit({event_kind::integer_part, part.first(n), start_, total_, payload_});
     }
 
     void length(std::uint8_t c) {
@@ -277,36 +291,45 @@ class reader {
         }
         if (c != ':')
             return reject(errc::invalid_string_length, total_);
-        if (!Index && key_ && !source_) {
-            if (length_ > lim.max_key_bytes - key_used_)
-                return reject(errc::size_limit_exceeded, total_);
-            if (length_ > work_.keys.size() - key_used_) {
-                state_ = state::key_storage;
-                return reject(errc::workspace_exhausted, total_);
-            }
-        }
         begin_bytes();
     }
 
     void begin_bytes() {
         payload_ = ++total_;
         state_ = length_ ? state::payload : state::bytes_end;
+        if constexpr (Structural && requires { handler_.start_key(length_, start_); }) {
+            if (key_) {
+#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+                try {
+#endif
+                    auto outcome = handler_.start_key(length_, start_);
+                    if (!outcome)
+                        return reject(outcome.error());
+#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+                } catch (std::bad_alloc const&) {
+                    return reject(errc::allocation_failure, start_);
+                } catch (...) {
+                    return reject(errc::handler_error, start_);
+                }
+#endif
+            }
+        }
         if (!key_)
             open_item({event_kind::bytes_begin, {}, start_, total_, payload_, length_, nonminimal_},
                       kind::byte_string);
     }
 
-    void payload(bytes_view part) {
+    void payload(byte_view part) {
         auto const used = total_ - payload_;
         auto const left = length_ - used;
         auto const bytes = part.first((std::min)(left, part.size()));
-        if (!Index && key_ && !source_)
-            std::memcpy(work_.keys.data() + key_used_ + used, bytes.data(), bytes.size());
         total_ += bytes.size();
         if (bytes.size() == left)
             state_ = state::bytes_end;
         if constexpr (!Index) {
-            if (!key_)
+            if (Structural && key_)
+                emit({event_kind::key, bytes, start_, total_, payload_, length_, nonminimal_});
+            else if (!key_)
                 emit({event_kind::bytes_part, bytes, start_, total_, payload_, length_,
                       nonminimal_});
         }
@@ -318,25 +341,20 @@ class reader {
             close_item({event_kind::bytes_end, {}, start_, total_, payload_, length_, nonminimal_});
             return;
         }
+        if constexpr (Structural) {
+            top().pending = true;
+            state_ = state::value;
+            if (!length_)
+                emit({event_kind::key, {}, start_, total_, payload_, 0, nonminimal_});
+            return;
+        }
         auto& frame = top();
-        bytes_view current = (Index || source_)
-                                 ? source_->subspan(payload_, length_)
-                                 : bytes_view(work_.keys).subspan(key_used_, length_);
-        auto const previous = (Index || source_)
-                                  ? source_->subspan(frame.previous_offset, frame.previous_size)
-                                  : bytes_view(work_.keys).subspan(frame.base, frame.previous_size);
+        auto const current = source_.subspan(payload_, length_);
+        auto const previous = source_.subspan(frame.previous_offset, frame.previous_size);
         if (frame.count && !byte_less{}(previous, current)) {
             auto const code = byte_less{}(current, previous) ? errc::unordered_dictionary_keys
                                                              : errc::duplicate_dictionary_key;
             return reject(code, start_);
-        }
-        if (!Index && !source_) {
-            // The outgoing key is at the top of the stack and is no longer
-            // needed. Sliding over it can overlap when the new key is longer.
-            if (length_)
-                std::memmove(work_.keys.data() + frame.base, current.data(), length_);
-            key_used_ = frame.base + length_;
-            current = work_.keys.subspan(frame.base, length_);
         }
         frame.previous_offset = payload_;
         frame.previous_size = length_;
@@ -348,7 +366,7 @@ class reader {
 
     // The caller has already capped part at the document budget. A partial
     // length or payload falls back to the common budget and end-of-input checks.
-    void index_string(bytes_view part) {
+    void index_string(byte_view part) {
         // The short canonical forms need no overflow arithmetic. Slow or
         // malformed prefixes still use length() for exact failure positions.
         auto const& lim = options_.limits;
@@ -385,7 +403,7 @@ class reader {
     }
 
     // Drain pending zero-byte transitions before testing for more input.
-    void step(bytes_view part) {
+    void step(byte_view part) {
         if (state_ == state::document_begin) {
             state_ = state::value;
             if constexpr (!Index)
@@ -421,12 +439,11 @@ class reader {
         }
     }
 
-    void consume_steps(bytes_view input) {
-        while (!error_ && !paused_) {
+    void consume_steps(byte_view input) {
+        while (!error_) {
             auto const part = input.subspan(total_ - call_start_);
             if (state_ == state::complete) {
                 if (!part.empty() && options_.mode == framing::document) {
-                    start_ = 0;
                     reject(errc::trailing_data, total_);
                 }
                 break;
@@ -438,8 +455,6 @@ class reader {
             }
             if (part.empty()) {
                 if (final_) {
-                    if (state_ == state::value)
-                        start_ = depth_ ? top().begin : 0;
                     reject(state_ == state::payload ? errc::incomplete_string
                                                     : errc::incomplete_document,
                            total_);
@@ -448,8 +463,6 @@ class reader {
             }
             auto const room = options_.limits.max_document_size - total_;
             if (!room) {
-                if (state_ == state::value)
-                    start_ = total_;
                 reject(errc::size_limit_exceeded, total_);
                 break;
             }
@@ -458,9 +471,14 @@ class reader {
     }
 
 public:
-    /** Binds the handler, limits, workspace and optional stable input. */
-    reader(H& h, parse_options opt, parser_workspace work,
-           std::optional<bytes_view> source = {}) noexcept
+    /** A structural reader never retains a pointer into an input fragment. */
+    reader(H& h, parse_options opt, parser_workspace work) noexcept
+        requires Structural
+        : handler_(h), options_(opt), work_(work) {}
+
+    /** Stable readers borrow the complete source to compare dictionary keys. */
+    reader(H& h, parse_options opt, parser_workspace work, byte_view source) noexcept
+        requires(!Structural)
         : handler_(h), options_(opt), work_(work), source_(source) {}
 
     /** Resets progress and diagnostics between documents. */
@@ -469,12 +487,12 @@ public:
             return reject(errc::invalid_state, total_);
         state_ = state::document_begin;
         error_.reset();
-        depth_ = total_ = call_start_ = tokens_ = key_used_ = start_ = 0;
-        paused_ = final_ = false;
+        depth_ = total_ = call_start_ = tokens_ = start_ = 0;
+        final_ = false;
     }
 
-    /** Drives the state machine until completion, pause, error or input exhaustion. */
-    [[nodiscard]] result<progress> consume(bytes_view input, bool final) {
+    /** Drives the state machine until completion, error or input exhaustion. */
+    [[nodiscard]] result<progress> consume(byte_view input, bool final) {
         if (error_)
             return *error_;
         if (active_) {
@@ -487,10 +505,9 @@ public:
             return *error_;
         }
         active_ = true;
-        paused_ = false;
         final_ = final_ || final;
         // A fragment wholly inside one string cannot end a value. Preserve
-        // the normal callback, pause, error and budget checks on this path.
+        // the normal callback, error and budget checks on this path.
         if (!Index && !final_ && state_ == state::payload && !input.empty() &&
             input.size() < length_ - (total_ - payload_) &&
             input.size() <= options_.limits.max_document_size - total_) {
@@ -501,9 +518,8 @@ public:
         active_ = false;
         if (error_)
             return *error_;
-        auto const status = paused_                     ? parse_status::paused
-                            : state_ == state::complete ? parse_status::item_complete
-                                                        : parse_status::need_input;
+        auto const status =
+            state_ == state::complete ? parse_status::item_complete : parse_status::need_input;
         return progress{total_ - call_start_, status};
     }
 };

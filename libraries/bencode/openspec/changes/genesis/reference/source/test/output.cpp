@@ -1,0 +1,360 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+#include <webcpp/bencode/serializer.hpp>
+
+#include <boost/core/lightweight_test.hpp>
+#include <boost/system/system_error.hpp>
+
+#include <array>
+#include <cstdint>
+#include <limits>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <type_traits>
+
+namespace be = webcpp::bencode;
+using boost::system::error_code;
+using namespace std::literals;
+
+namespace application {
+
+struct message {
+    std::string payload;
+    std::size_t* calls;
+};
+
+// A move-only cursor mixes borrowed bytes, formatted integers and exact decimals.
+auto bencode_cursor(message const& data) {
+    return [&data, step = std::make_unique<unsigned>()](auto& out) mutable -> be::result<void> {
+        ++*data.calls;
+        switch ((*step)++) {
+            case 0: return out.begin_object();
+            case 1: return out.key("a");
+            case 2: return out.begin_array();
+            case 3: return out.integer((std::numeric_limits<std::int64_t>::min)());
+            case 4: return out.integer((std::numeric_limits<std::uint64_t>::max)());
+            case 5: return out.integer("-1844674407370955161600000000");
+            case 6: return out.end_array();
+            case 7: return out.key("z");
+            case 8: return out.bytes(be::as_bytes(data.payload));
+            default: return out.end_object();
+        }
+    };
+}
+
+enum class fault { idle, twice, rejected, swallowed, interrupted };
+
+auto bencode_cursor(fault problem) {
+    return [problem, step = 0](auto& writer) mutable -> be::result<void> {
+        if (step++ == 0) {
+            return writer.begin_array();
+        }
+        switch (problem) {
+            case fault::idle: return {};
+            case fault::twice:
+                if (auto r = writer.integer(1); !r) {
+                    return r;
+                }
+                return writer.integer(2);
+            case fault::rejected: return be::fail(be::errc::sink_error);
+            case fault::swallowed: (void)writer.integer("01"); return {};
+            case fault::interrupted: return writer.finish();
+        }
+        return be::fail(be::errc::invalid_state);
+    };
+}
+
+struct bad_cursor {};
+
+auto bencode_cursor(bad_cursor const&) {
+    return [](auto&) {};
+}
+
+struct bad_sink {
+    std::size_t write(be::byte_view part) { return part.size(); }
+};
+
+#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+struct exception_source {
+    bool bind;
+};
+
+auto bencode_cursor(exception_source const& in) {
+    if (in.bind) {
+        throw 42;
+    }
+    return [](auto& out) -> be::result<void> {
+        (void)out.bytes(be::as_bytes("discard"));
+        throw 43;
+    };
+}
+#endif
+
+}  // namespace application
+
+static_assert(be::serializable<application::message>);
+static_assert(!be::serializable<application::bad_cursor>);
+static_assert(!be::serializable<bool>);
+static_assert(!be::byte_sink_for<application::bad_sink>);
+static_assert(!std::is_move_constructible_v<be::serializer>);
+static_assert(!std::is_copy_constructible_v<be::serializer>);
+
+namespace {
+
+bool failed(be::result<void> const& r, be::errc reason) {
+    return !r && r.error().code == reason;
+}
+
+void sequence() {
+    be::count_sink sink;
+    be::encoder out(sink);
+    BOOST_TEST(failed(out.finish(), be::errc::incomplete_document));
+    BOOST_TEST(failed(out.begin_array(), be::errc::incomplete_document));
+    out.reset();
+    BOOST_TEST(failed(out.end_object(), be::errc::invalid_state));
+    out.reset();
+    BOOST_TEST(failed(out.key("k"), be::errc::invalid_state));
+    out.reset();
+    BOOST_TEST(out.begin_object().has_value());
+    BOOST_TEST(failed(out.integer(1), be::errc::invalid_dictionary_key));
+    out.reset();
+    BOOST_TEST(out.begin_object().has_value());
+    BOOST_TEST(out.key("k").has_value());
+    BOOST_TEST(failed(out.end_object(), be::errc::invalid_state));
+    out.reset();
+    BOOST_TEST(out.begin_object().has_value());
+    BOOST_TEST(out.key("k").has_value());
+    BOOST_TEST(failed(out.key("m"), be::errc::invalid_state));
+    out.reset();
+    BOOST_TEST(out.begin_array().has_value());
+    BOOST_TEST(failed(out.end_object(), be::errc::invalid_state));
+    out.reset();
+    BOOST_TEST(out.begin_array().has_value());
+    BOOST_TEST(failed(out.finish(), be::errc::incomplete_document));
+    out.reset();
+    BOOST_TEST(out.integer(0).has_value());
+    BOOST_TEST(out.finish().has_value() && out.finish().has_value() && out.done());
+    BOOST_TEST(failed(out.bytes({}), be::errc::trailing_data));
+    BOOST_TEST(!out.done() && out.bytes_written() == 3);
+    for (auto invalid : {""sv, "-"sv, "-0"sv, "+1"sv, "00"sv, "-01"sv, "1\0"sv, "1e"sv}) {
+        out.reset();
+        BOOST_TEST(failed(out.integer(invalid), be::errc::invalid_integer));
+        BOOST_TEST(failed(out.integer(0), be::errc::invalid_integer));
+        BOOST_TEST(out.bytes_written() == 0);
+    }
+}
+
+void ordered_keys() {
+    std::array<std::byte, 2> workspace{};
+    std::array<std::byte, 64> target{};
+    be::span_sink sink(target);
+    be::encoder out(sink, {}, be::encoder_workspace{workspace});
+    BOOST_TEST(out.begin_object().has_value());
+    BOOST_TEST(out.key("").has_value());
+    BOOST_TEST(out.bytes({}).has_value());
+    char key[] = "\x7f";
+    BOOST_TEST(out.key(key).has_value());
+    key[0] = '\xff';  // A push call must already have saved the key.
+    BOOST_TEST(out.begin_object().has_value());
+    BOOST_TEST(out.key("a").has_value());
+    BOOST_TEST(out.integer(-7).has_value());
+    BOOST_TEST(out.end_object().has_value());
+    BOOST_TEST(out.key("\x80").has_value());
+    BOOST_TEST(out.begin_array().has_value());
+    BOOST_TEST(out.end_array().has_value());
+    BOOST_TEST(out.end_object().has_value());
+    BOOST_TEST(out.finish().has_value());
+    auto expected =
+        "d0:0:1:\x7f"
+        "d1:ai-7ee1:\x80"
+        "lee"sv;
+    BOOST_TEST(std::string_view(reinterpret_cast<char*>(target.data()), sink.bytes_written()) ==
+               expected);
+    out.reset();
+    BOOST_TEST(out.begin_object().has_value());
+    BOOST_TEST(out.key("k").has_value());
+    BOOST_TEST(out.integer(0).has_value());
+    BOOST_TEST(failed(out.key("k"), be::errc::duplicate_dictionary_key));
+    BOOST_TEST(failed(out.finish(), be::errc::duplicate_dictionary_key));
+    out.reset();
+    BOOST_TEST(out.begin_object().has_value());
+    BOOST_TEST(out.key("k").has_value());
+    BOOST_TEST(out.integer(0).has_value());
+    BOOST_TEST(failed(out.key("j"), be::errc::unordered_dictionary_keys));
+    out.reset();
+    BOOST_TEST(out.begin_object().has_value());
+    BOOST_TEST(out.key("ab").has_value());
+    BOOST_TEST(out.begin_object().has_value());
+    BOOST_TEST(failed(out.key("c"), be::errc::workspace_exhausted));
+    BOOST_TEST(out.bytes_written() == 6);
+}
+
+void limits_and_sinks() {
+    // The prefix fits, but the all-or-error sink cannot accept the payload.
+    std::array target{std::byte{0}, std::byte{0}, std::byte{42}};
+    be::span_sink sink(target);
+    be::encoder out(sink);
+    auto r = out.bytes(be::as_bytes("abc"));
+    if (!BOOST_TEST(failed(r, be::errc::insufficient_buffer))) {
+        return;
+    }
+    BOOST_TEST(r.error().offset.value == 2);
+    BOOST_TEST(target[0] == std::byte{'3'} && target[1] == std::byte{':'} &&
+               target[2] == std::byte{42});
+    BOOST_TEST(failed(out.end_object(), be::errc::insufficient_buffer));
+    BOOST_TEST(failed(out.finish(), be::errc::insufficient_buffer));
+    BOOST_TEST(out.bytes_written() == 2 && sink.bytes_written() == 2);
+    out.reset();
+    BOOST_TEST(out.bytes_written() == 0 && sink.bytes_written() == 2);
+
+    be::count_sink counter;
+    be::encoder<be::count_sink, 1> writer(counter);
+    be::serialize_options options;
+    options.limits.max_output_size = 4;
+    writer.reset(options);
+    BOOST_TEST(failed(writer.bytes(be::as_bytes("abc")), be::errc::output_limit_exceeded));
+    writer.reset();
+    BOOST_TEST(failed(writer.integer(100), be::errc::output_limit_exceeded));
+    BOOST_TEST(counter.bytes_written() == 0);
+    writer.reset({});
+    BOOST_TEST(writer.begin_array().has_value());
+    BOOST_TEST(failed(writer.begin_array(), be::errc::workspace_exhausted));
+    options.limits.max_depth = 1;
+    writer.reset(options);
+    BOOST_TEST(writer.begin_array().has_value());
+    BOOST_TEST(failed(writer.begin_object(), be::errc::depth_limit_exceeded));
+    options.limits.max_array_elements = 0;
+    writer.reset(options);
+    BOOST_TEST(writer.begin_array().has_value());
+    BOOST_TEST(failed(writer.integer(1), be::errc::element_limit_exceeded));
+    options.limits.max_dictionary_entries = 0;
+    writer.reset(options);
+    BOOST_TEST(writer.begin_object().has_value());
+    BOOST_TEST(failed(writer.key(""), be::errc::element_limit_exceeded));
+    options = {};
+    options.limits.max_integer_digits = 1;
+    options.limits.max_length_digits = 1;
+    options.limits.max_key_bytes = 1;
+    writer.reset(options);
+    BOOST_TEST(writer.integer(-9).has_value());
+    writer.reset();
+    BOOST_TEST(failed(writer.integer(-10), be::errc::digit_limit_exceeded));
+    writer.reset();
+    BOOST_TEST(failed(writer.bytes(be::as_bytes("0123456789")), be::errc::digit_limit_exceeded));
+    writer.reset();
+    BOOST_TEST(writer.begin_object().has_value());
+    BOOST_TEST(failed(writer.key("zz"), be::errc::size_limit_exceeded));
+    options.limits.max_string_size = 1;
+    options.limits.max_tokens = 1;
+    writer.reset(options);
+    BOOST_TEST(failed(writer.bytes(be::as_bytes("12")), be::errc::size_limit_exceeded));
+    writer.reset();
+    BOOST_TEST(writer.begin_array().has_value());
+    BOOST_TEST(writer.end_array().has_value());
+    writer.reset();
+    BOOST_TEST(writer.begin_array().has_value());
+    BOOST_TEST(failed(writer.integer(1), be::errc::token_limit_exceeded));
+}
+
+void pull() {
+    constexpr auto expected =
+        "d1:ali-9223372036854775808ei18446744073709551615e"
+        "i-1844674407370955161600000000ee1:z12:abcdefghij\0\xff"
+        "e"sv;
+    std::size_t calls{};
+    application::message source{"abcdefghij\0\xff"s, &calls};
+    be::serializer sr;
+    error_code ec;
+    char buf[128];
+    BOOST_TEST(sr.read(buf, ec).empty() && ec == be::errc::invalid_state);
+    sr.reset(&source);
+    BOOST_TEST(sr.read(buf, 0, ec).empty() && ec == be::errc::insufficient_buffer);
+    BOOST_TEST(sr.read(nullptr, 1, ec).empty() && ec == be::errc::invalid_argument);
+    BOOST_TEST(calls == 0 && !sr.done());
+    for (std::size_t capacity = 1; capacity <= sizeof(buf); ++capacity) {
+        calls = 0;
+        sr.reset(&source);
+        std::string bytes;
+        while (!sr.done()) {
+            auto chunk = sr.read(buf, capacity, ec);
+            if (!BOOST_TEST(!ec && !chunk.empty() && chunk.size() <= capacity &&
+                            chunk.data() == buf &&
+                            bytes.size() + chunk.size() <= expected.size())) {
+                return;
+            }
+            bytes.append(chunk);
+            BOOST_TEST(sr.done() == (bytes.size() == expected.size()));
+        }
+        BOOST_TEST(bytes == expected && calls == 10);
+        BOOST_TEST(sr.read(buf, ec).empty() && !ec && calls == 10);
+    }
+    // Rebinding discards a partially delivered payload without touching it again.
+    {
+        auto discarded = source;
+        sr.reset(&discarded);
+        auto n = expected.size() - 2;
+        BOOST_TEST(sr.read(buf, n, ec) == expected.substr(0, n) && !ec && !sr.done());
+        sr.reset(&source);
+    }
+    BOOST_TEST(sr.read(buf, ec) == expected && !ec && sr.done());
+    sr.reset(static_cast<application::message const*>(nullptr));
+    BOOST_TEST(!sr.done() && sr.read(buf, ec).empty() && ec == be::errc::invalid_state);
+    be::serialize_options options;
+    options.limits.max_output_size = expected.size() - 1;
+    sr.reset(&source, options);
+    BOOST_TEST(sr.read(buf, ec).empty() && ec == be::errc::output_limit_exceeded);
+    BOOST_TEST(sr.read(buf, ec).empty() && ec == be::errc::output_limit_exceeded);
+    sr.reset(&source);
+    BOOST_TEST(sr.read(buf, ec) == expected && !ec);
+}
+
+void faulty_cursors() {
+    using application::fault;
+    error_code ec;
+    be::serializer sr;
+    char one[1];
+    auto check = [&](fault scenario, be::errc expected) {
+        sr.reset(&scenario);
+        BOOST_TEST(sr.read(one, ec) == "l" && !ec);
+        BOOST_TEST(sr.read(one, ec).empty() && ec == expected && !sr.done());
+        BOOST_TEST(sr.read(one, ec).empty() && ec == expected && !sr.done());
+    };
+    check(fault::idle, be::errc::invalid_state);
+    check(fault::twice, be::errc::invalid_state);
+    check(fault::rejected, be::errc::sink_error);
+    check(fault::swallowed, be::errc::invalid_integer);
+    check(fault::interrupted, be::errc::incomplete_document);
+#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+    try {
+        (void)sr.read(one);
+        BOOST_ERROR("expected a throwing read to preserve the first error");
+    } catch (boost::system::system_error const& e) {
+        BOOST_TEST(e.code() == be::errc::incomplete_document);
+    }
+    const auto live = fault::rejected;
+    sr.reset(&live);
+    application::exception_source bad{true};
+    BOOST_TEST_THROWS(sr.reset(&bad), int);
+    BOOST_TEST(sr.read(one) == "l");
+    bad.bind = false;
+    sr.reset(&bad);
+    BOOST_TEST_THROWS((void)sr.read(one, ec), int);
+    BOOST_TEST(sr.read(one, ec).empty() && ec == be::errc::invalid_state);
+#endif
+}
+
+}  // namespace
+
+int main() {
+    sequence();
+    ordered_keys();
+    limits_and_sinks();
+    pull();
+    faulty_cursors();
+    return boost::report_errors();
+}

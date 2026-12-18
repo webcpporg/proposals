@@ -37,10 +37,10 @@ enum class event_kind {
     bytes_end,
     /** A whole dictionary key, after checking its order. */
     key,
-    /** An opening list marker. */
-    list_begin,
-    /** A closing list marker with its element count. */
-    list_end,
+    /** An opening array marker. */
+    array_begin,
+    /** A closing array marker with its element count. */
+    array_end,
     /** An opening dictionary marker. */
     dictionary_begin,
     /** A closing dictionary marker with its pair count. */
@@ -54,7 +54,7 @@ struct event {
     /** Key bytes or a scalar fragment, valid only through the callback.
 
         Integer parts together preserve the sign and every digit. */
-    bytes_view data{};
+    byte_view data{};
     /** Absolute byte offset of the opening marker or first length digit. */
     std::size_t begin{};
     /** Exclusive physical input position reached by this event. */
@@ -67,12 +67,10 @@ struct event {
     bool nonminimal{};
 };
 
-/** Handler action after accepting an event, permitting continuation, pause or termination. */
+/** Handler action after accepting an event. */
 enum class flow {
     /** Accept the event and continue. */
     next,
-    /** Accept the event and yield, resuming after this event. */
-    pause,
     /** Stop processing with a terminal handler failure. */
     stop
 };
@@ -81,17 +79,15 @@ enum class flow {
 enum class parse_status {
     /** Supply more bytes or signal the end of input. */
     need_input,
-    /** Resume with the unconsumed suffix after an accepted event. */
-    paused,
-    /** One root is complete, subject to finish() in document mode. */
+    /** One root is complete and the selected framing policy was satisfied. */
     item_complete
 };
 
-/** Progress on one call, with end of input confirmed by finish() in document mode. */
+/** Progress on one call. */
 struct progress {
     /** Bytes accepted from this argument, leaving any suffix to the caller. */
     std::size_t consumed{};
-    /** Paused means that the event was accepted exactly once. */
+    /** Whether the root has completed. */
     parse_status status{};
 };
 
@@ -106,42 +102,16 @@ concept event_handler_for = requires(H& h, event const& e) {
     { h(e) } -> std::same_as<result<flow>>;
 };
 
-/** Parser states recorded in diagnostic::state, including the two workspace failures. */
-enum class parser_state : std::uint8_t {
-    /** Prepare the first document event. */
-    document_begin,
-    /** Expect a value, a key or the closing marker of an open container. */
-    value,
-    /** Read an integer spelling and its terminator. */
-    integer,
-    /** Read a string or key length and the separator. */
-    length,
-    /** Read the declared number of payload bytes. */
-    payload,
-    /** Complete a key or deliver the end of a byte string. */
-    bytes_end,
-    /** Deliver the final event for the root. */
-    document_end,
-    /** Enforce the selected boundary after completing the root. */
-    complete,
-    /** The reader needs another container frame. */
-    frame_storage,
-    /** The reader needs more key scratch space. */
-    key_storage
-};
-
 /** One slot of caller-supplied storage per simultaneously open container.
 
     The parser initializes every slot before use. Its contents are private. */
 struct parser_frame {
-    /** List or dictionary. */
+    /** Array or dictionary. */
     kind type;
     /** Opening delimiter position. */
     std::size_t begin;
     /** Completed elements or pairs. */
     std::size_t count;
-    /** Base of the active key in streaming scratch. */
-    std::size_t base;
     /** Previous key's payload offset in the stable source, if any. */
     std::size_t previous_offset;
     /** Previous key length in the corresponding storage. */
@@ -150,17 +120,15 @@ struct parser_frame {
     bool pending;
 };
 
-/** Exclusive storage for one reader.
+/** Exclusive frame storage disjoint from the input.
 
-    Buffers must be disjoint from each
-    other and the input and remain available until reset or destruction. */
+    Keep it alive through the entire single-buffer read or for the lifetime
+    of a basic_parser, including resets.
+    Stable readers borrow keys. A structural parser forwards their fragments.
+*/
 struct parser_workspace {
-    /** One slot per open list or dictionary. */
+    /** One slot per open array or dictionary. */
     std::span<parser_frame> frames{};
-    /** Active outer keys plus the current dictionary's previous and next key.
-
-        Reading a single stable buffer borrows its keys and skips this buffer. */
-    buffer keys{};
 };
 
 }  // namespace webcpp::bencode

@@ -15,10 +15,13 @@
 #include <algorithm>
 #include <concepts>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <memory_resource>
 #include <optional>
+#include <ranges>
 #include <span>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -29,7 +32,9 @@ namespace webcpp::bencode::views {
 
  The immutable input bytes and any caller-provided memory must outlive use of
  this document. Moving or destroying the document invalidates child handles and
- iterators. Spans extracted earlier still refer directly to the original bytes.
+ iterators. Keep the result of parse_view or inspect_view alive when borrowing
+ a root through its arrow operator. Spans extracted earlier still refer directly
+ to the original bytes.
 */
 class document_view {
     template <class>
@@ -42,7 +47,7 @@ class document_view {
                      std::pmr::vector<detail::small_record>, std::pmr::vector<index_record>>;
     storage owned_;
 
-    document_view(bytes_view input, index_record const* fixed, std::size_t used)
+    document_view(byte_view input, index_record const* fixed, std::size_t used)
         : table_{input, nullptr, nullptr, fixed}, used_(used) {}
 
     // The last two alternatives may coincide on a 32-bit platform.
@@ -52,7 +57,7 @@ class document_view {
                                                                                             : 3;
 
     template <class Slot>
-    document_view(bytes_view input, std::pmr::vector<Slot>&& records)
+    document_view(byte_view input, std::pmr::vector<Slot>&& records)
         : table_{input},
           used_(records.size()),
           owned_(std::in_place_index<storage_index<Slot>>, std::move(records)) {
@@ -98,6 +103,11 @@ template <class I>
 concept index_buffer =
     std::constructible_from<std::span<index_record>, I> && std::ranges::borrowed_range<I>;
 
+/** Deduction leaves an untyped {} to the parse_options overload. */
+template <class P>
+concept index_resource = (std::is_pointer_v<P> || std::is_null_pointer_v<P>) &&
+                         std::convertible_to<P, std::pmr::memory_resource*>;
+
 /** Shared event consumer for both owning and fixed-capacity index storage.
  @tparam Slot Record format selected before parsing the first byte.
 */
@@ -115,6 +125,8 @@ struct index_builder {
     std::size_t top{};
     /** Bounded first allocation for a container. */
     std::size_t initial{};
+    /** Upper bound on requested capacity, including partially parsed tokens. */
+    std::size_t max_slots{};
 
     /** Replaces a temporary parent link with a forward jump at completion. */
     void close(event const& e) noexcept {
@@ -122,7 +134,7 @@ struct index_builder {
         auto const parent = r.link_ >> 3;
         r.link_ = static_cast<Word>(((used - (top - 1)) << 3) | (r.link_ & 7));
         r.end_ = static_cast<Word>(e.end);
-        bool container = e.type == event_kind::list_end || e.type == event_kind::dictionary_end;
+        bool container = e.type == event_kind::array_end || e.type == event_kind::dictionary_end;
         if constexpr (std::same_as<Slot, strict_record>) {
             if (container) {
                 auto const count = static_cast<Word>(e.count);
@@ -143,12 +155,15 @@ struct index_builder {
     /** Acquires a slot before consuming a new value or key. */
     errc open(event const& e, bencode::kind type) {
         if (owned) {
-            if (used == owned->max_size())
-                return errc::size_limit_exceeded;
-            // Reserve only a small, bounded number on the first container.
-            // Stay inside the reader's exception boundary and never trust a wire count.
-            if (!used && (type == kind::list || type == kind::dictionary))
-                owned->reserve(initial);
+            if (used == owned->capacity()) {
+                if (used >= max_slots)
+                    return errc::size_limit_exceeded;
+                // Keep geometric growth inside the slot budget, even when the
+                // last increment is smaller than a doubling. Scalar roots need
+                // exactly one record regardless of their payload length.
+                auto const first = type == kind::array || type == kind::object ? initial : 1;
+                owned->reserve(used ? used + (std::min)(used, max_slots - used) : first);
+            }
             owned->emplace_back();
             slots = *owned;
         } else if (used == slots.size()) {
@@ -174,11 +189,17 @@ struct index_builder {
     }
 
     /** Publishes only a complete index for one entire document. */
-    result<document_view> build(bytes_view input, parse_options options,
+    result<document_view> build(byte_view input, parse_options options,
                                 std::optional<parser_workspace> work) {
-        // A valid token occupies at least two wire bytes. Initial capacity is
-        // bounded even if the semantic limits allow an enormous document.
-        initial = (std::min)({std::size_t{16}, input.size() / 2, options.limits.max_tokens});
+        if (owned) {
+            // A complete token costs at least two bytes, but a truncated
+            // container can open one slot per byte before the reader fails.
+            auto const bytes = (std::min)(input.size(), options.limits.max_document_size);
+            max_slots = (std::min)({bytes, options.limits.max_tokens, owned->max_size()});
+            initial = (std::min)({std::size_t{16}, bytes / 2, max_slots});
+            if (initial == 0 && max_slots)
+                initial = 1;
+        }
         auto status = bencode::detail::read_index(*this, input, options, work);
         if (!status) {
             auto error = status.error();
@@ -198,18 +219,22 @@ struct index_builder {
 };
 
 /** Selects the word width once, without narrowing any byte or token offset. */
-inline result<document_view> build_index(bytes_view input, limits bounds, parsing_mode policy,
+inline result<document_view> build_index(byte_view input, limits bounds, parsing_mode policy,
                                          std::span<index_record> fixed,
                                          std::pmr::memory_resource* resource,
                                          std::optional<parser_workspace> work) {
-    static_assert(static_cast<unsigned>(kind::dictionary) <= 3);
+    static_assert(static_cast<unsigned>(kind::object) <= 3);
     // Full-width tables cannot have more slots than SIZE_MAX / sizeof(record).
     static_assert(sizeof(index_record) >= 8);
     parse_options options{bounds, framing::document, policy};
-    if (resource && policy == parsing_mode::strict && input.size() <= strict_record::input_limit &&
-        (std::min)(input.size(), bounds.max_tokens) <= strict_record::token_limit &&
-        bounds.max_list_elements <= strict_record::count_limit &&
-        bounds.max_dictionary_entries <= strict_record::count_limit) {
+    // An element or member occupies at least one token. A loose limit on
+    // container size cannot force a wide table for a small document.
+    auto const bytes = (std::min)(input.size(), bounds.max_document_size);
+    auto const tokens = (std::min)(bytes, bounds.max_tokens);
+    auto const count =
+        (std::min)(tokens, (std::max)(bounds.max_array_elements, bounds.max_dictionary_entries));
+    if (resource && policy == parsing_mode::strict && bytes <= strict_record::input_limit &&
+        tokens <= strict_record::token_limit && count <= strict_record::count_limit) {
         index_builder<strict_record> builder;
         builder.owned.emplace(resource);
         return builder.build(input, options, work);
@@ -217,8 +242,7 @@ inline result<document_view> build_index(bytes_view input, limits bounds, parsin
     if constexpr (sizeof(std::size_t) > sizeof(std::uint32_t)) {
         // Each token consumes at least one byte, even on a truncated input.
         // The all-ones warning sentinel cannot be a first byte of an item.
-        if (resource && input.size() <= UINT32_MAX &&
-            (std::min)(input.size(), bounds.max_tokens) <= (UINT32_MAX >> 3)) {
+        if (resource && bytes <= UINT32_MAX && tokens <= (UINT32_MAX >> 3)) {
             index_builder<small_record> builder;
             builder.owned.emplace(resource);
             return builder.build(input, options, work);
@@ -235,10 +259,13 @@ inline result<document_view> build_index(bytes_view input, limits bounds, parsin
 
 /** Indexes one complete strict document while borrowing its immutable bytes.
 
+ Logical limits bound the requested index capacity. Growth may temporarily
+ retain an older allocation. For an exact storage budget use the overload
+ taking a caller-owned span of records.
  @tparam R Contiguous, sized range of bytes with a stable lifetime.
  @param input Original buffer, kept alive by the caller.
  @param options Logical limits with strict whole-document settings required.
- @param resource Resource for the growable index, retained by the document.
+ @param resource Borrowed resource that must outlive the growable index.
  @param work Optional parser frames, otherwise 64 local frames.
  @return The complete index or a located diagnostic.
 */
@@ -251,8 +278,20 @@ template <stable_byte_range R>
         return fail(errc::invalid_argument, 0, stage::index);
     if (options.mode != framing::document || options.policy != parsing_mode::strict)
         return fail(errc::invalid_argument, 0, stage::index);
-    return detail::build_index(bytes_view{input}, options.limits, parsing_mode::strict, {},
-                               resource, work);
+    return detail::build_index(byte_view{input}, options.limits, parsing_mode::strict, {}, resource,
+                               work);
+}
+
+/** Indexes a strict document with default limits and a borrowed PMR resource.
+ @tparam R Stable, contiguous range of bytes.
+ @tparam P Pointer convertible to a mutable standard memory resource or nullptr.
+ @param input Original immutable bytes kept alive by the caller.
+ @param resource Resource kept alive through destruction of the returned document.
+ @return A complete index or a diagnostic. A null pointer yields invalid_argument.
+*/
+template <stable_byte_range R, detail::index_resource P>
+[[nodiscard]] result<document_view> parse_view(R&& input, P resource) {
+    return parse_view(std::forward<R>(input), parse_options{}, resource);
 }
 
 /** Checks and indexes one strict document using only caller and local storage.
@@ -271,7 +310,7 @@ template <stable_byte_range R, detail::index_buffer I>
                                                std::optional<parser_workspace> work = {}) {
     if (options.mode != framing::document || options.policy != parsing_mode::strict)
         return fail(errc::invalid_argument, 0, stage::index);
-    return detail::build_index(bytes_view{input}, options.limits, parsing_mode::strict,
+    return detail::build_index(byte_view{input}, options.limits, parsing_mode::strict,
                                std::span<index_record>{index}, nullptr, work);
 }
 
@@ -294,8 +333,20 @@ template <stable_byte_range R>
         return fail(errc::invalid_argument, 0, stage::index);
     if (options.mode != framing::document)
         return fail(errc::invalid_argument, 0, stage::index);
-    return detail::build_index(bytes_view{input}, options.limits, parsing_mode::inspect, {},
+    return detail::build_index(byte_view{input}, options.limits, parsing_mode::inspect, {},
                                resource, work);
+}
+
+/** Inspects a document with default limits and a borrowed PMR resource.
+ @tparam R Stable, contiguous range of bytes.
+ @tparam P Pointer convertible to a mutable standard memory resource or nullptr.
+ @param input Original immutable bytes kept alive by the caller.
+ @param resource Resource kept alive through destruction of the returned document.
+ @return A checked index or a diagnostic. A null pointer yields invalid_argument.
+*/
+template <stable_byte_range R, detail::index_resource P>
+[[nodiscard]] result<document_view> inspect_view(R&& input, P resource) {
+    return inspect_view(std::forward<R>(input), parse_options{}, resource);
 }
 
 /** Inspects a whole document with caller-provided index storage.
@@ -313,7 +364,7 @@ template <stable_byte_range R, detail::index_buffer I>
                                                  std::optional<parser_workspace> work = {}) {
     if (options.mode != framing::document)
         return fail(errc::invalid_argument, 0, stage::index);
-    return detail::build_index(bytes_view{input}, options.limits, parsing_mode::inspect,
+    return detail::build_index(byte_view{input}, options.limits, parsing_mode::inspect,
                                std::span<index_record>{index}, nullptr, work);
 }
 

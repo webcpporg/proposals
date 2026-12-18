@@ -1,0 +1,273 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+#include <boost/container/vector.hpp>
+#include <webcpp/bencode/adapters.hpp>
+#include <webcpp/bencode/codecs.hpp>
+#include <webcpp/bencode/views.hpp>
+#ifdef BENCH_LIBTORRENT
+#include <libtorrent/bdecode.hpp>
+#endif
+#include <cstdint>
+#include <limits>
+#include <span>
+#include <type_traits>
+#include <vector>
+#include "cases.hpp"
+
+namespace be = webcpp::bencode;
+namespace codecs = webcpp::codecs;
+using code = boost::system::error_code;
+using sample::observe;
+using sample::require;
+
+struct record {
+    std::string payload;
+    std::uint64_t id;
+    bool operator==(record const&) const = default;
+};
+BOOST_DESCRIBE_STRUCT(record, (), (payload, id))
+using records = boost::container::vector<record>;
+
+// Independent fixture encoder. No production parsing or serialization here.
+std::string wire_for(record const& r) {
+    return "d2:idi" + std::to_string(r.id) + "e7:payload" + std::to_string(r.payload.size()) + ":" +
+           r.payload + "e";
+}
+
+struct counter {
+    static constexpr auto max_array_size = (std::numeric_limits<std::size_t>::max)();
+    static constexpr auto max_dictionary_size = max_array_size;
+    static constexpr auto max_integer_digits = max_array_size;
+    static constexpr auto max_bytes_size = max_array_size;
+    static constexpr auto max_key_size = max_array_size;
+    std::size_t tokens{}, payload{}, documents{};
+
+    bool on_document_begin(code&) { return true; }
+
+    bool on_document_end(code&) {
+        ++documents;
+        return true;
+    }
+
+    bool on_array_begin(code&) {
+        ++tokens;
+        return true;
+    }
+
+    bool on_array_end(std::size_t, code&) { return true; }
+
+    bool on_dictionary_begin(code&) {
+        ++tokens;
+        return true;
+    }
+
+    bool on_dictionary_end(std::size_t, code&) { return true; }
+
+    bool on_key_part(be::byte_view, std::size_t, code&) { return true; }
+
+    bool on_key(be::byte_view, std::size_t, code&) {
+        ++tokens;
+        return true;
+    }
+
+    bool on_bytes_part(be::byte_view b, std::size_t, code&) {
+        payload += b.size();
+        return true;
+    }
+
+    bool on_bytes(be::byte_view b, std::size_t, code&) {
+        payload += b.size();
+        ++tokens;
+        return true;
+    }
+
+    bool on_integer_part(std::string_view, std::size_t, code&) { return true; }
+
+    bool on_big_integer(std::string_view, std::size_t, code&) {
+        ++tokens;
+        return true;
+    }
+
+    bool on_int64(std::int64_t, std::string_view, std::size_t, code&) {
+        ++tokens;
+        return true;
+    }
+
+    bool on_uint64(std::uint64_t, std::string_view, std::size_t, code&) {
+        ++tokens;
+        return true;
+    }
+};
+
+template <class Parser>
+void feed(Parser& parser, std::string_view input, std::size_t chunk) {
+    code ec;
+    while (!input.empty()) {
+        auto n = (std::min)(chunk, input.size());
+        auto consumed = parser.write_some(n != input.size(), input.data(), n, ec);
+        require(!ec && consumed == n, "write_some");
+        input.remove_prefix(n);
+    }
+    require(parser.done(), "end of input");
+}
+
+template <class T>
+void run(sample::fixture const& f, T const& expected, std::size_t payload_bytes) {
+    auto bytes = be::as_bytes(f.wire);
+    std::vector<std::uint8_t> octets(f.wire.begin(), f.wire.end());
+    auto index = be::views::parse_view(bytes);
+    require(index && index->root().encoded_size() == bytes.size(), "fixture");
+    auto tokens = index->token_count();
+    std::vector<be::views::index_record> slots(tokens);
+    auto check_index = [&](auto const& doc, bool verify) {
+        require(doc && doc->token_count() == tokens, "index");
+        if (verify)
+            require(be::as_text(doc->root().encoded_bytes()) == f.wire, "original bytes");
+        observe(*doc);
+    };
+    f.measure("view", [&](bool verify) { check_index(be::views::parse_view(bytes), verify); });
+    f.measure("view_fixed",
+              [&](bool verify) { check_index(be::views::parse_view(bytes, slots), verify); });
+#ifdef BENCH_LIBTORRENT
+    f.measure("lt_view", [&](bool verify) {
+        libtorrent::error_code ec;
+        auto root = libtorrent::bdecode({f.wire.data(), std::ssize(f.wire)}, ec);
+        require(!ec && root.data_section().size() == std::ssize(f.wire), "lt_view");
+        if (verify) {
+            auto data = root.data_section();
+            require(data.data() == f.wire.data() &&
+                        std::string_view(data.data(), f.wire.size()) == f.wire,
+                    "lt source");
+        }
+        observe(root);
+    });
+#endif
+    if constexpr (std::same_as<T, record>) {
+        auto selected = std::to_string(expected.payload.size()) + ":" + expected.payload;
+        f.measure("find_view", [&](bool verify) {
+            auto field = be::views::find_view(bytes, "payload");
+            require(field && field->encoded_bytes().size() == selected.size(), "find_view");
+            if (verify)
+                require(be::as_text(field->encoded_bytes()) == selected, "selected bytes");
+            observe(*field);
+        });
+        f.measure("view_and_find", [&](bool verify) {
+            auto root = be::views::parse_view(bytes);
+            require(root.has_value(), "view_and_find");
+            auto field = root->root().at("payload");
+            require(field && field->encoded_size() == selected.size(), "indexed field");
+            if (verify)
+                require(be::as_text(field->encoded_bytes()) == selected, "indexed bytes");
+            observe(*field);
+        });
+    }
+    for (auto chunk : {bytes.size(), std::size_t(64)}) {
+        bool whole = chunk == bytes.size();
+        f.measure(whole ? "events" : "events_64", [&](bool) {
+            be::basic_parser<counter> p(be::parse_options{});
+            feed(p, f.wire, chunk);
+            auto const& h = p.handler();
+            require(h.tokens == tokens && h.payload == payload_bytes && h.documents == 1, "events");
+            observe(h);
+        });
+    }
+    auto check_typed = [&](T const& value, bool verify) {
+        if (verify)
+            require(value == expected, "typed result");
+        observe(value);
+    };
+    f.measure("parse_into", [&](bool verify) {
+        code ec;
+        T value{};
+        be::parse_into(value, std::string_view(f.wire), ec);
+        require(!ec, "parse_into");
+        check_typed(value, verify);
+    });
+    f.measure("parser_for_64", [&](bool verify) {
+        T value{};
+        be::parser_for<T> p({}, &value);
+        feed(p, f.wire, 64);
+        check_typed(value, verify);
+    });
+    auto project = [&](auto const& doc, bool verify) {
+        code ec;
+        T value{};
+        require(doc.has_value(), "project index");
+        be::adapters::project(doc->root(), value, ec);
+        require(!ec, "project");
+        check_typed(value, verify);
+    };
+    f.measure("project_only", [&](bool verify) { project(index, verify); });
+    f.measure("view_and_project",
+              [&](bool verify) { project(be::views::parse_view(bytes), verify); });
+    f.measure("serialize", [&](bool verify) {
+        code ec;
+        auto wire = be::serialize(expected, ec);
+        require(!ec && wire.size() == bytes.size(), "serialize");
+        if (verify)
+            require(wire == f.wire, "serialized bytes");
+        observe(wire);
+    });
+    f.measure("serializer_64", [&](bool verify) {
+        code ec;
+        be::serializer sr;
+        sr.reset(&expected);
+        char data[64];
+        std::size_t offset = 0;
+        while (!sr.done()) {
+            auto part = sr.read(data, ec);
+            require(!ec && !part.empty() && part.size() <= sizeof(data), "serializer");
+            if (verify)
+                require(part == std::string_view(f.wire).substr(offset, part.size()),
+                        "output chunk");
+            offset += part.size();
+            observe(data);
+        }
+        require(offset == bytes.size(), "output size");
+    });
+    f.measure("codecs_decode", [&](bool verify) {
+        auto value = codecs::decode<T>(be::format{}, octets);
+        require(value.has_value(), "codecs_decode");
+        check_typed(*value, verify);
+    });
+    f.measure("codecs_encode", [&](bool verify) {
+        auto wire = codecs::encode(be::format{}, expected);
+        require(wire && wire->size() == bytes.size(), "codecs_encode");
+        if (verify)
+            require(be::as_text(std::as_bytes(std::span(*wire))) == f.wire, "Codecs bytes");
+        observe(*wire);
+    });
+}
+
+int main(int argc, char** argv) {
+    bool check = argc == 2 && std::string_view(argv[1]) == "--check";
+    require(argc == 1 || check, "arguments");
+    if (!check) {
+#ifdef COUNT_HEAP
+        std::cout << "case,operation,bytes,new_calls,peak_requested_bytes\n";
+#else
+        std::cout << "case,operation,bytes,sample,iterations,batch_ns\n";
+#endif
+    }
+    record first{std::string("A\0\xff", 3), 42};
+    run({"small", wire_for(first), 300, check}, first, first.payload.size());
+    record binary{std::string(262140, ' '), 2147483648ULL};
+    for (std::size_t i = 0; i != binary.payload.size(); ++i)
+        binary.payload[i] = static_cast<char>(i & 255);
+    run({"binary", wire_for(binary), 4, check}, binary, binary.payload.size());
+    records batch;
+    std::string wire = "l";
+    std::size_t total = 0;
+    for (std::size_t i = 0; i != 1024; ++i) {
+        batch.push_back(record{"record-payload-" + std::to_string(i), i});
+        wire += wire_for(batch.back());
+        total += batch.back().payload.size();
+    }
+    run({"records", wire + "e", 3, check}, batch, total);
+    if (check)
+        std::cout << "All fixture and operation checks passed.\n";
+}

@@ -30,18 +30,28 @@ enum class kind {
     /** An arbitrary sequence of octets. */
     byte_string,
     /** An ordered sequence of values. */
-    list,
+    array,
     /** Unique byte keys in ascending order, each paired with one value. */
-    dictionary
+    object
 };
+
+/** Integral destination for a Bencode number.
+
+    @tparam T The exact integer type requested by the caller.
+
+    Signed and unsigned byte-sized integers are allowed. Booleans and
+    character code units require an explicit application mapping.
+*/
+template <class T>
+concept integer_target =
+    std::integral<T> && std::same_as<T, std::remove_cv_t<T>> && !std::same_as<T, bool> &&
+    !std::same_as<T, char> && !std::same_as<T, wchar_t> && !std::same_as<T, char8_t> &&
+    !std::same_as<T, char16_t> && !std::same_as<T, char32_t>;
+
 /** Read-only span of borrowed octets. */
-using bytes_view = std::span<std::byte const>;
+using byte_view = std::span<std::byte const>;
 /** Writable span over caller-supplied storage. */
 using buffer = std::span<std::byte>;
-/** Dynamically sized owned byte sequence. */
-using bytes = std::vector<std::byte>;
-/** Default allocator used for owning values. */
-using default_allocator = std::allocator<std::byte>;
 
 /** Position from the beginning of a source, in octets. */
 struct byte_offset {
@@ -77,7 +87,7 @@ struct source_range {
  @param text Characters kept alive by the caller.
  @return A byte span over the same storage.
 */
-inline bytes_view as_bytes(std::string_view text) noexcept {
+inline byte_view as_bytes(std::string_view text) noexcept {
     return std::as_bytes(std::span{text.data(), text.size()});
 }
 
@@ -87,7 +97,7 @@ inline bytes_view as_bytes(std::string_view text) noexcept {
  @return A byte span over the original array.
 */
 template <std::size_t N>
-inline bytes_view as_bytes(char const (&data)[N]) noexcept {
+inline byte_view as_bytes(char const (&data)[N]) noexcept {
     return as_bytes(std::string_view(data, N - (data[N - 1] == 0)));
 }
 
@@ -95,7 +105,7 @@ inline bytes_view as_bytes(char const (&data)[N]) noexcept {
  @param input Payload bytes.
  @return An explicitly sized character view of the same bytes.
 */
-inline std::string_view as_text(bytes_view input) noexcept {
+inline std::string_view as_text(byte_view input) noexcept {
     if (input.empty())
         return {};
     return {reinterpret_cast<char const*>(input.data()), input.size()};
@@ -116,7 +126,7 @@ concept byte_input_range =
 template <class R>
 concept stable_byte_range =
     byte_input_range<R> && std::ranges::contiguous_range<R> && std::ranges::sized_range<R> &&
-    std::ranges::borrowed_range<R> && std::constructible_from<bytes_view, R>;
+    std::ranges::borrowed_range<R> && std::constructible_from<byte_view, R>;
 
 /** Lexicographic order of unsigned octets with the shorter equal prefix first. */
 struct byte_less {
@@ -128,7 +138,7 @@ struct byte_less {
      @param rhs Second key.
      @return True when the first payload precedes the second.
     */
-    constexpr bool operator()(bytes_view lhs, bytes_view rhs) const noexcept {
+    constexpr bool operator()(byte_view lhs, byte_view rhs) const noexcept {
         if (std::is_constant_evaluated())
             return std::lexicographical_compare(lhs.begin(), lhs.end(), rhs.begin(), rhs.end());
         auto const n = (std::min)(lhs.size(), rhs.size());

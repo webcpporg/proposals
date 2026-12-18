@@ -9,7 +9,6 @@
 
 #include <webcpp/bencode/config.hpp>
 
-#include <array>
 #include <boost/system/result.hpp>
 #include <exception>
 #include <webcpp/bencode/error.hpp>
@@ -26,8 +25,6 @@ enum class stage {
     serialize,
     /** Map a value to or from an application type. */
     convert,
-    /** Construct, inspect or edit an owning value. */
-    dom,
     /** Deliver an event to a receiver. */
     handler
 };
@@ -40,20 +37,10 @@ struct diagnostic {
     byte_offset offset{};
     /** Operation that detected the error. */
     stage where{};
-    /** The byte count is `consumed` for this call and `total` across calls. */
-    std::size_t consumed{}, total{};
-    /** Byte position at which the current item began, if known. */
-    byte_offset item{};
-    /** Numeric parser state for a reader failure. */
-    std::uint8_t state{};
+    /** Bytes consumed by the current call before failure. */
+    std::size_t consumed{};
     /** Original downstream error, when available. */
     boost::system::error_code cause{};
-    /** Outermost item or member positions at the time of failure. */
-    std::array<std::size_t, 8> path{};
-    /** Number of valid entries in the stored path. */
-    std::size_t path_size{};
-    /** Whether the full path exceeded the stored positions. */
-    bool path_truncated{};
 };
 
 /** Make a diagnostic at an absolute position.

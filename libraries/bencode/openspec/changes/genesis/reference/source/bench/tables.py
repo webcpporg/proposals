@@ -1,156 +1,106 @@
+#!/usr/bin/env python3
 # Copyright (c) 2026 WebCpp.org
 #
 # Distributed under the Boost Software License, Version 1.0. (See
 # accompanying file LICENSE_1_0.txt or copy at
 # https://www.boost.org/LICENSE_1_0.txt)
 
-"""Generate the reader tables from the checked-in measurement files."""
-
+"""Validate complete sample batches and render the native Bencode tables."""
 import argparse
 import csv
-from decimal import Decimal, ROUND_HALF_UP
+from collections import defaultdict
 from pathlib import Path
-from statistics import median
 
-BENCH = Path(__file__).resolve().parent
-DATA = BENCH.parents[1] / "measurements"
-CASES = {"datagram": ("Ping", 11), "metadata": ("Metadata", 11),
-         "depth48": ("48 lists", 49), "keys256": ("256 keys", 513)}
-PEERS = [("WebCPP", "webcpp_index", "webcpp_dom"),
-         ("libtorrent", "lt_index", "lt_index_to_dom"),
-         ("fbdtemme", "temme_index", "temme_dom")]
-
-
-def read(name, *keys):
-    with (DATA / name).open(encoding="utf-8", newline="") as stream:
-        rows = list(csv.DictReader(stream))
-    result = {tuple(row[k] for k in keys): row for row in rows}
-    if len(result) != len(rows):
-        raise ValueError(f"Duplicate key in {name}")
-    return result
+GROUPS = {
+    "Read the wire": ["view", "lt_view", "view_fixed", "events", "events_64"],
+    "Borrow one encoded field": ["find_view", "view_and_find"],
+    "Build typed records": ["parse_into", "parser_for_64", "codecs_decode", "view_and_project"],
+    "Project an existing index": ["project_only"],
+    "Write from typed records": ["serialize", "codecs_encode", "serializer_64"],
+}
+CASES = {"small": 300, "binary": 4, "records": 3}
 
 
-def us(row, key="median_ns"):
-    return str((Decimal(row[key]) / 1000).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP))
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
 
 
-def tables():
-    native = read("native.csv", "case", "operation")
-    node = read("webtorrent-timing.csv", "case")
-    heap = read("webtorrent-retention.csv", "case")
-    record = int(read("sizes.csv", "type")["index_record",]["bytes"])
-    columns = ["Input", "Library", "Time (µs)", "Docs/s", "Peak (B)", "Calls"]
-    result = {"views": [columns], "dom": [columns],
-              "fixed": [["Input", "Records", "Workspace (B)", "Time (µs)", "Peak (B)", "Calls"]],
-              "node": [["Input", "Bytes", "Median (µs)", "p95 (µs)", "Retained B/tree"]]}
-    for case, (label, tokens) in CASES.items():
-        fixed = native[case, "webcpp_index_fixed"]
-        size = int(fixed["bytes"])
-        name = f"{label} ({size:,} B)"
-        for peer, index, dom in PEERS:
-            for section, op in (("views", index), ("dom", dom)):
-                row = native[case, op]
-                if int(row["bytes"]) != size:
-                    raise ValueError(f"Inconsistent input sizes for {case}")
-                result[section].append([name, peer, us(row), f"{Decimal(row['ops_s']):,.0f}",
-                                        f"{int(row['peak_requested_bytes']):,}", row["new_calls"]])
-        result["fixed"].append([name, str(tokens), f"{tokens * record:,}", us(fixed),
-                                fixed["peak_requested_bytes"], fixed["new_calls"]])
-        timing, retention = node[case,], heap[case,]
-        if int(timing["bytes"]) != size or int(retention["bytes"]) != size:
-            raise ValueError(f"Node input size differs for {case}")
-        result["node"].append([
-            {"datagram": "KRPC ping", "depth48": "48 nested lists"}.get(case, label),
-            f"{size:,}", us(timing), us(timing, "p95_ns"),
-            f"{Decimal(retention['retained_B']):,.1f}"])
-    changes = read("optimization.csv", "case", "operation")
-    result["changes"] = [["Input", "Reader", "Before (µs)", "After (µs)",
-                          "Peak before (B)", "Peak after (B)", "Calls before", "Calls after"]]
-    repeat = read("repeat.csv", "case", "operation")
-    if changes.keys() != repeat.keys():
-        raise ValueError("The repeat must cover the same cases and operations")
-    for (case, op), row in changes.items():
-        current = native[case, op]
-        if (current["new_calls"], current["peak_requested_bytes"],
-                current["bytes"], current["batch"]) != (
-                row["after_calls"], row["after_peak_B"], row["bytes"], row["batch"]):
-            raise ValueError(f"Different fixtures or heap measurements for {case}, {op}")
-        second = repeat[case, op]
-        fields = ("bytes", "batch", "before_calls", "before_peak_B", "after_calls", "after_peak_B")
-        if any(row[key] != second[key] for key in fields):
-            raise ValueError(f"Repeat differs in fixtures or heap measurements for {case}, {op}")
-        for run, count in ((row, 10), (second, 30)):
-            for version in ("before", "after"):
-                times = [Decimal(run[f"{version}_{i}_ns"]) for i in range(1, count + 1)]
-                if median(times) != Decimal(run[f"{version}_ns"]):
-                    raise ValueError(f"Wrong {version} median for {case}, {op} in {count} rounds")
-    for op, reader in [("webcpp_dom", "DOM"), ("webcpp_index", "View"),
-                       ("webcpp_index_fixed", "Fixed view"), ("webcpp_stream_dom", "Stream 64 B")]:
-        for case, (label, _) in CASES.items():
-            row = changes[case, op]
-            result["changes"].append([label, reader, us(row, "before_ns"), us(row, "after_ns"),
-                                      f"{int(row['before_peak_B']):,}",
-                                      f"{int(row['after_peak_B']):,}",
-                                      row["before_calls"], row["after_calls"]])
-    workloads = read("workloads/native.csv", "case", "operation")
-    result["chunks"] = [["Fragment (B)", "Writes", "Time (µs)", "p95 (µs)", "Peak (B)", "Calls"]]
-    for chunk in (16, 64, 256, 1024, 4096, 16384, 65536):
-        row = workloads["metadata", f"stream_{chunk}"]
-        size = int(row["bytes"])
-        if size != int(native["metadata", "webcpp_stream_dom"]["bytes"]):
-            raise ValueError("Unexpected streaming input size")
-        result["chunks"].append([f"{chunk:,}", f"{(size + chunk - 1) // chunk:,}", us(row),
-                                 us(row, "p95_ns"),
-                                 f"{int(row['peak_requested_bytes']):,}", row["new_calls"]])
-    result["select"] = [["Input", "Reader", "Time (µs)", "p95 (µs)", "Peak (B)", "Calls"]]
-    for case in ("datagram", "metadata", "keys256"):
-        for op, label in (("parse_view_at", "Index + lookup"), ("find_view", "Find field")):
-            row = workloads[case, op]
-            if row["bytes"] != native[case, "webcpp_index"]["bytes"]:
-                raise ValueError("Unexpected lookup input size")
-            result["select"].append([CASES[case][0], label, us(row), us(row, "p95_ns"),
-                                     f"{int(row['peak_requested_bytes']):,}", row["new_calls"]])
-    return result
+def read_csv(path, fields):
+    with path.open(encoding="utf-8", newline="") as f:
+        reader = csv.DictReader(f)
+        require(reader.fieldnames == fields.split(), f"Unexpected columns in {path}")
+        for row in reader:
+            require(None not in row, f"Extra column in {path}")
+            yield (row.pop("case"), row.pop("operation")), {k: int(v) for k, v in row.items()}
 
 
-def render(rows, adoc):
-    labels, *body = rows
-    text_cols = 2 if labels[1] in ("Library", "Reader") else 1
-    numbers = len(labels) - text_cols
-    if adoc:
-        widths = ["28"] + (["19"] if text_cols == 2 else []) + [">15"] * numbers
-        lines = [f'[cols="{",".join(widths)}",options="header"]', "|==="]
-        lines += ["|" + " |".join(row) for row in rows]
-        lines += ["|==="]
-    else:
-        rule = ["---"] * text_cols + ["---:"] * numbers
-        lines = ["| " + " | ".join(row) + " |" for row in [labels, rule, *body]]
-    return "\n".join(lines)
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true")
-    args = parser.parse_args()
-    data = tables()
-    for path, names in [(BENCH.parent / "doc/benchmarks.adoc",
-                         ("views", "dom", "fixed", "chunks", "select", "node")),
-                        (BENCH / "OPTIMIZATION.md", ("changes",)),
-                        (BENCH / "README.md", ("views", "dom", "fixed", "chunks", "select")),
-                        (BENCH / "WEBTORRENT.md", ("node",))]:
-        old = text = path.read_text(encoding="utf-8")
-        adoc = path.suffix == ".adoc"
-        for name in names:
-            start, stop = (f"// {s} {name}" if adoc else f"<!-- {s} {name} -->"
-                           for s in ["begin", "end"])
-            before, tail = text.split(start)
-            _, after = tail.split(stop)
-            text = before + start + "\n" + render(data[name], adoc) + "\n" + stop + after
-        if text != old:
-            if args.check:
-                raise SystemExit(f"Stale table in {path.name}")
-            path.write_text(text, encoding="utf-8")
+def render(root):
+    samples = defaultdict(dict)
+    sizes, memory = {}, {}
+    extra = [root / f"timing-{n}.csv" for n in range(2, 6)]
+    inputs = [root / "timing.csv"]
+    if list(root.glob("timing-*.csv")):
+        require(set(root.glob("timing-*.csv")) == set(extra), "Expected five complete runs")
+        inputs.extend(extra)
+    total = len(inputs) * 31
+    fields = "case operation bytes sample iterations batch_ns"
+    for i, path in enumerate(inputs):
+        for key, r in read_csv(path, fields):
+            require(1 <= r["sample"] <= 31, f"Invalid sample number {key}")
+            n = i * 31 + r["sample"]
+            case, _ = key
+            require(n not in samples[key], f"Duplicate trial {key} {n}")
+            require(case in CASES and r["iterations"] == CASES[case], f"Invalid repetitions {key}")
+            require(r["batch_ns"] > 0 and r["bytes"] > 0, f"Invalid measurement {key}")
+            require(sizes.setdefault(case, r["bytes"]) == r["bytes"], f"Different inputs {key}")
+            samples[key][n] = r["batch_ns"] / r["iterations"]
+    fields = "case operation bytes new_calls peak_requested_bytes"
+    for key, r in read_csv(root / "allocations.csv", fields):
+        require(key not in memory and sizes.get(key[0]) == r["bytes"], f"Invalid heap row {key}")
+        require(min(r.values()) >= 0, f"Negative measurement {key}")
+        memory[key] = r
+    peer = any(op == "lt_view" for _, op in samples)
+    keys = {(case, op) for case in CASES for group in GROUPS.values() for op in group
+            if (op != "lt_view" or peer)
+            and (case != "records" or op not in ("find_view", "view_and_find"))}
+    require(samples.keys() == memory.keys() == keys, "Incomplete or unknown operation set")
+    summary = [["case", "operation", "bytes", "median_ns", "p95_ns", "MiB_per_s",
+                "new_calls", "peak_requested_bytes"]]
+    lines = ["# Native Bencode measurements", "",
+             f"Each row uses {total} batch averages. The p95 uses the nearest rank. "
+             "MiB/s counts wire bytes, including borrowed payloads. The projection-only row "
+             "starts with an existing index. Heap figures count requested bytes in a separate "
+             "instrumented process. See the benchmark README for scope and limitations.", ""]
+    for title, group in GROUPS.items():
+        lines += ["## " + title, "",
+                  "| Input | Operation | Bytes | Median µs | p95 µs | MiB/s | New calls | Peak B |",
+                  "|---|---|---:|---:|---:|---:|---:|---:|"]
+        for case in CASES:
+            for op in group:
+                key = case, op
+                if key not in keys:
+                    continue
+                require(samples[key].keys() == set(range(1, total + 1)),
+                        f"Incomplete trials {key}")
+                values = sorted(samples[key].values())
+                med, p95 = values[total // 2], values[(95 * total + 99) // 100 - 1]
+                size = sizes[case]
+                rate = size * 1e9 / med / (1024 * 1024)
+                calls, peak = memory[key]["new_calls"], memory[key]["peak_requested_bytes"]
+                summary.append([case, op, size, f"{med:.3f}", f"{p95:.3f}", f"{rate:.2f}",
+                                calls, peak])
+                lines.append(f"| {case} | `{op}` | {size:,} | {med / 1000:.3f} | "
+                             f"{p95 / 1000:.3f} | {rate:,.1f} | {calls:,} | {peak:,} |")
+        lines.append("")
+    with (root / "summary.csv").open("w", encoding="utf-8", newline="") as f:
+        csv.writer(f, lineterminator="\n").writerows(summary)
+    (root / "tables.md").write_text("\n".join(lines), encoding="utf-8")
+    print(f"{len(keys)} workloads validated, {total * len(keys)} batch samples")
+    return total
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("results", type=Path)
+    render(parser.parse_args().results)

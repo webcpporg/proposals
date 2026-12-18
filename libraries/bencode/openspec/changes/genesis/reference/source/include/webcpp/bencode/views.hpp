@@ -31,16 +31,16 @@ struct field_selector;
 */
 class encoded_view {
     friend struct detail::field_selector;
-    bytes_view bytes_;
+    byte_view bytes_;
     std::size_t begin_;
 
-    encoded_view(bytes_view bytes, std::size_t begin) noexcept : bytes_(bytes), begin_(begin) {}
+    encoded_view(byte_view bytes, std::size_t begin) noexcept : bytes_(bytes), begin_(begin) {}
 
 public:
-    /** Return the original value, excluding the dictionary key.
+    /** Return the original value, excluding the object key.
      @return Borrowed bytes including the length prefix or delimiters.
     */
-    [[nodiscard]] bytes_view encoded_bytes() const noexcept { return bytes_; }
+    [[nodiscard]] byte_view encoded_bytes() const noexcept { return bytes_; }
 
     /** Locate the encoded field in its original document.
      @return Half-open byte interval relative to the input.
@@ -55,7 +55,7 @@ namespace detail {
 /** Retain only the selected field's boundaries while validating the full input. */
 struct field_selector {
     /** Requested key borrowed for the duration of the lookup. */
-    bytes_view wanted;
+    byte_view wanted;
     /** Number of open containers including the root. */
     std::size_t depth{};
     /** Start of the selected value, or zero while looking for the key. */
@@ -65,7 +65,7 @@ struct field_selector {
 
     /** Observe keys at the root and count open containers. */
     errc open(event const& e, kind type) noexcept {
-        if (type == kind::dictionary || type == kind::list) {
+        if (type == kind::object || type == kind::array) {
             ++depth;
         } else if (e.type == event_kind::key && depth == 1 && !begin &&
                    std::ranges::equal(e.data, wanted)) {
@@ -78,18 +78,21 @@ struct field_selector {
 
     /** Retain only the end of the selected value. */
     void close(event const& e) noexcept {
-        if (e.type == event_kind::dictionary_end || e.type == event_kind::list_end)
+        if (e.type == event_kind::dictionary_end || e.type == event_kind::array_end)
             --depth;
         if (depth == 1 && e.begin == begin)
             end = e.end;
     }
 
     /** Publish the borrowed span only after complete validation succeeds. */
-    result<encoded_view> find(bytes_view input, limits bounds,
+    result<encoded_view> find(byte_view input, limits bounds,
                               std::optional<parser_workspace> work) {
         auto status = bencode::detail::read_index(*this, input, parse_options{bounds}, work);
         if (!status)
             return status.error();
+        if (status->status != parse_status::item_complete || status->consumed != input.size() ||
+            depth != 0 || input.empty())
+            return fail(errc::invalid_state, status->consumed, stage::index);
         if (input.front() != std::byte{'d'})
             return fail(errc::type_mismatch, 0, stage::index);
         if (!end)
@@ -106,16 +109,16 @@ struct field_selector {
     Uses one parser frame per open container and no dynamic storage.
     @tparam R Stable, contiguous range of bytes.
     @param input Complete document kept alive and unchanged by the caller.
-    @param key Exact dictionary key bytes, borrowed for this call.
+    @param key Exact object key bytes, borrowed for this call.
     @param bounds Logical budgets applied to the complete input.
     @param work Optional frames disjoint from input and key, otherwise 64 local frames.
     @return Borrowed encoded field, a parse diagnostic, type_mismatch for a
-    non-dictionary root or key_not_found for an absent key.
+    non-object root or key_not_found for an absent key.
 */
 template <stable_byte_range R>
-[[nodiscard]] result<encoded_view> find_view(R&& input, bytes_view key, limits bounds = {},
+[[nodiscard]] result<encoded_view> find_view(R&& input, byte_view key, limits bounds = {},
                                              std::optional<parser_workspace> work = {}) {
-    return detail::field_selector{key}.find(bytes_view{input}, bounds, work);
+    return detail::field_selector{key}.find(byte_view{input}, bounds, work);
 }
 
 /** Find one field by a sized character key, preserving embedded zeroes.
@@ -136,7 +139,7 @@ template <stable_byte_range R>
     @tparam R Stable, contiguous range of bytes.
     @tparam N Number of characters including any terminator.
     @param input Complete strict document kept alive and unchanged by the caller.
-    @param key Dictionary key, borrowed for this call.
+    @param key Object key, borrowed for this call.
     @param bounds Logical budgets applied to the complete input.
     @param work Optional frames disjoint from input and key, otherwise 64 local frames.
     @return Borrowed encoded field or a diagnostic.
