@@ -271,42 +271,43 @@ struct rebuilding_handler {
         return true;
     }
 
-    bool on_str_part(std::string_view s, std::size_t n, error_code& /*unused*/) {
-        text.append(s);
+    bool append(std::string_view part, std::size_t n) {
+        text.append(part);
         return text.size() == n;
     }
 
+    bool on_str_part(std::string_view s, std::size_t n, error_code& /*unused*/) {
+        return append(s, n);
+    }
+
     bool on_str(std::string_view s, std::size_t n, error_code& /*unused*/) {
-        text.append(s);
-        bool const whole = text.size() == n;
+        bool const whole = append(s, n);
         auto const r = writer.str(text);
         text.clear();
         return whole && ok(r);
     }
 
-    bool on_bin_part(mp::byte_view b, std::size_t /*unused*/, error_code& /*unused*/) {
-        text.append(mp::as_text(b));
-        return true;
+    bool on_bin_part(mp::byte_view b, std::size_t n, error_code& /*unused*/) {
+        return append(mp::as_text(b), n);
     }
 
-    bool on_bin(mp::byte_view b, std::size_t /*unused*/, error_code& /*unused*/) {
-        text.append(mp::as_text(b));
+    bool on_bin(mp::byte_view b, std::size_t n, error_code& /*unused*/) {
+        bool const whole = append(mp::as_text(b), n);
         auto const r = writer.bin(mp::as_bytes(text));
         text.clear();
-        return ok(r);
+        return whole && ok(r);
     }
 
-    bool on_ext_part(std::int8_t /*unused*/, mp::byte_view b, std::size_t /*unused*/,
+    bool on_ext_part(std::int8_t /*unused*/, mp::byte_view b, std::size_t n,
                      error_code& /*unused*/) {
-        text.append(mp::as_text(b));
-        return true;
+        return append(mp::as_text(b), n);
     }
 
-    bool on_ext(std::int8_t type, mp::byte_view b, std::size_t /*unused*/, error_code& /*unused*/) {
-        text.append(mp::as_text(b));
+    bool on_ext(std::int8_t type, mp::byte_view b, std::size_t n, error_code& /*unused*/) {
+        bool const whole = append(mp::as_text(b), n);
         auto const r = writer.ext(type, mp::as_bytes(text));
         text.clear();
-        return ok(r);
+        return whole && ok(r);
     }
 
     bool on_array_begin(std::uint32_t n, error_code& /*unused*/) {
@@ -330,6 +331,7 @@ void named_callbacks() {
              "81 a1 61 2a",
              "82 a4 6e 61 6d 65 a4 64 65 6d 6f a6 6c 65 6e 67 74 68 2a",
              "82 91 c0 81 01 02 c4 02 aa bb 93 90 80 a0",
+             "92 c4 06 01 02 03 04 05 06 c7 06 07 11 12 13 14 15 16",
              "94 cf ff ff ff ff ff ff ff ff d3 80 00 00 00 00 00 00 00 ca 7f 80 00 01 "
              "cb 7f f0 00 00 00 00 00 01",
              "92 d9 20 "
@@ -349,8 +351,8 @@ void named_callbacks() {
             BOOST_TEST_EQ(joined(p.handler().log), "begin end");
         }
     }
-    // The size callback runs once per str, before its first fragment.
-    auto const input = hex("92 a3 61 62 63 a0");
+    // Each str gets one size callback. Bin and ext counts accumulate across byte writes.
+    auto const input = hex("94 a3 61 62 63 a0 c4 03 01 02 03 c7 03 07 11 12 13");
     mp::basic_parser<rebuilding_handler> p(mp::parse_options{});
     error_code ec;
     for (std::size_t i = 0; i < input.size(); ++i) {
@@ -358,6 +360,7 @@ void named_callbacks() {
     }
     BOOST_TEST(!ec && p.done());
     BOOST_TEST_EQ(p.handler().sizes, 2u);
+    BOOST_TEST_EQ(hex_of(p.handler().out), hex_of(input));
 }
 
 void fragments() {

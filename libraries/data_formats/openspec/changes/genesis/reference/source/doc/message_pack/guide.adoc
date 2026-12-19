@@ -92,8 +92,13 @@ and stops at the end of one root, leaving any suffix to the caller. Its handler
 declares named callbacks such as `on_uint64`, `on_str_part` and `on_str`, or a
 single `on_event` that receives native events with full information. A str,
 bin or ext payload cut by a fragment boundary arrives in parts whose sizes add
-up to the declared length. The first failure is sticky until `reset()`, and
-`fail(ec)` stops the parser on the caller's behalf.
+up to the declared length. Each named payload callback sees only the current
+fragment. Its byte count `n` includes that fragment and all earlier fragments
+of the same payload. The final callback receives the total payload length,
+even when its view contains only the last byte.
+
+The first failure is sticky until `reset()`, and `fail(ec)` stops the parser
+on the caller's behalf.
 
 A write whose `more` argument is false tells the recognizer that no byte
 follows: a declared length or count that the remaining bytes cannot satisfy

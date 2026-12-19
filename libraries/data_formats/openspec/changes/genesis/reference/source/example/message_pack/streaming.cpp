@@ -59,13 +59,13 @@ struct printer {
         return line("  last \"{}\" ({} in all)", s, n);
     }
 
-    // A bin or an ext is printed whole, from its last fragment.
+    // Each view covers one fragment. The final callback receives the total payload size in n.
     static bool on_bin_part(mp::byte_view /*unused*/, std::size_t /*unused*/, code& /*unused*/) {
         return true;
     }
 
-    bool on_bin(mp::byte_view b, std::size_t /*unused*/, code& /*unused*/) {
-        return line("bin {}", b.size());
+    bool on_bin(mp::byte_view /*unused*/, std::size_t n, code& /*unused*/) {
+        return line("bin {} bytes", n);
     }
 
     static bool on_ext_part(std::int8_t /*unused*/, mp::byte_view /*unused*/,
@@ -73,8 +73,8 @@ struct printer {
         return true;
     }
 
-    bool on_ext(std::int8_t t, mp::byte_view /*unused*/, std::size_t /*unused*/, code& /*unused*/) {
-        return line("ext {}", t);
+    bool on_ext(std::int8_t t, mp::byte_view /*unused*/, std::size_t n, code& /*unused*/) {
+        return line("ext {} with {} bytes", t, n);
     }
 
     bool on_array_begin(std::uint32_t n, code& /*unused*/) { return line("array of {}", n); }
@@ -89,10 +89,13 @@ struct printer {
 }  // namespace
 
 int main() {
-    // ["streamed text", -1, true] followed by a second root, nil.
-    constexpr std::array<unsigned char, 18> input = {
-        0x93, 0xad, 's', 't', 'r', 'e', 'a',  'm',  'e',
-        'd',  ' ',  't', 'e', 'x', 't', 0xff, 0xc3, 0xc0,
+    // Five items followed by a second root, nil. Four-byte reads split all three payloads.
+    constexpr std::array<unsigned char, 35> input = {
+        0x95, 0xad, 's',  't',  'r',  'e',  'a',  'm',  'e',
+        'd',  ' ',  't',  'e',  'x',  't',  0xff, 0xc3,        // -1, true
+        0xc4, 0x06, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06,        // bin, 6 bytes
+        0xc7, 0x06, 0x07, 0x11, 0x12, 0x13, 0x14, 0x15, 0x16,  // ext, type 7, 6 bytes
+        0xc0,
     };
     auto const bytes = mp::byte_view(std::as_bytes(std::span(input)));
 
