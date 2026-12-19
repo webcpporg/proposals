@@ -207,7 +207,8 @@ def run(browser, program, payload, timeout):
         actual = "".join(line + "\n" for line in report["stdout"])
         if actual != expected or report["stderr"]:
             report["error"] = report["error"] or "Example transcript mismatch"
-    elif program.name == "fuzz_smoke":
+    elif program.name in {"fuzz_smoke", "fuzz_forward_smoke"}:
+        # The deterministic fuzz replays print nothing when every input passes.
         if report["stdout"] or report["stderr"]:
             report["error"] = report["error"] or "Unexpected fuzz smoke output"
     elif report["stderr"] != ["No errors detected."]:
