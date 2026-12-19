@@ -399,6 +399,35 @@ void wire_presentation() {
     BOOST_TEST_EQ(broken.native().location().offset, 3u);
 }
 
+void wire_scratch_on_demand() {
+    // The Wire cursor constructs its scratch with the first value with
+    // doubled quotes: before one, nothing is allocated for it.
+    test::counting_resource every;
+    error_code ec;
+    {
+        csv::wire_cursor w("a,\"b,b\"\r\n1,2"sv, ec, csv::parse_options(), csv::framing::table,
+                           &every);
+        printer p;
+        BOOST_TEST(wire::drive(w, p, ec) == wire::drive_status::completed);
+        BOOST_TEST_EQ(p.out, "0r[ 1e[ 2e'a' 2e'b,b' 1e] 1e[ 2e'1' 2e'2' 1e] 0r] ");
+    }
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(every.all_allocations, 0u);
+    csv::wire_cursor refused("a,b\r\n1,2"sv, ec, csv::parse_options(), csv::framing::rows,
+                             std::pmr::null_memory_resource());
+    printer r;
+    BOOST_TEST(wire::drive(refused, r, ec) == wire::drive_status::completed);
+    BOOST_TEST_EQ(r.out, "0r[ 1e'a' 1e'b' 0r] 0r[ 1e'1' 1e'2' 0r] ");
+    // A value with doubled quotes is unescaped into the scratch, from the
+    // resource; one too long for any short string buffer allocates.
+    csv::wire_cursor escaped(R"("a value too long for a short string ""buffer""")"sv, ec,
+                             csv::parse_options(), csv::framing::rows, &every);
+    printer q;
+    BOOST_TEST(wire::drive(escaped, q, ec) == wire::drive_status::completed);
+    BOOST_TEST_EQ(q.out, "0r[ 1e'a value too long for a short string \"buffer\"' 0r] ");
+    BOOST_TEST(every.allocations > 0u);
+}
+
 }  // namespace
 
 int main() {
@@ -412,5 +441,6 @@ int main() {
     wide_header();
     no_header_allocates_nothing();
     wire_presentation();
+    wire_scratch_on_demand();
     return boost::report_errors();
 }

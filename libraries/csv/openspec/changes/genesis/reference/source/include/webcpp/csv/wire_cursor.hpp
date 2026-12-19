@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory_resource>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -43,7 +44,12 @@ namespace webcpp::csv {
 */
 class wire_cursor {
     cursor in_;
-    std::pmr::string scratch_;
+    std::pmr::memory_resource* resource_;
+    // Constructed by the first value with doubled quotes, so that a table
+    // without one allocates nothing for it: a standard library may allocate
+    // when it constructs a string (the MSVC STL's checked iterators allocate
+    // a proxy through its allocator).
+    std::optional<std::pmr::string> scratch_;
     wire::event current_{};
 
     [[nodiscard]] std::uint32_t base_depth() const noexcept {
@@ -88,9 +94,12 @@ class wire_cursor {
                 if (auto c = f.contiguous()) {
                     value = *c;
                 } else {
-                    scratch_.clear();
-                    f.append_to(scratch_);
-                    value = scratch_;
+                    if (!scratch_) {
+                        scratch_.emplace(resource_);
+                    }
+                    scratch_->clear();
+                    f.append_to(*scratch_);
+                    value = *scratch_;
                 }
                 current_ = wire::make_text(value);
                 current_.offset = f.offset();
@@ -114,7 +123,7 @@ public:
     wire_cursor(R&& input, boost::system::error_code& ec,
                 parse_options const& options = parse_options(), framing frame = framing::table,
                 std::pmr::memory_resource* resource = std::pmr::get_default_resource())
-        : in_(std::forward<R>(input), ec, options, frame, resource), scratch_(resource) {
+        : in_(std::forward<R>(input), ec, options, frame, resource), resource_(resource) {
         if (!ec) {
             load(ec);
         }

@@ -104,7 +104,12 @@ logarithmic number of allocations and at most a small multiple of its size
 even from a resource that never frees. The index allocates one slot per record and per field
 from a memory resource, or none with caller storage. The Wire cursor owns
 one scratch value, bounded by the field budget, for values with doubled
-quotes. The typed reader keeps one column index per header field, a name
+quotes. Each storage is constructed when it is first needed, because a
+standard library may allocate when it constructs a container (MSVC's
+checked iterators do): without a header, the push parser, the cursor, the
+encoder and an index in caller storage allocate nothing at all, nor does the
+Wire cursor before a value with doubled quotes, and
+`std::pmr::null_memory_resource()` serves them. The typed reader keeps one column index per header field, a name
 buffer as long as the longest member name, and a scratch text for a
 non-text leaf that arrives in pieces; the destination allocates what it
 allocates. The serializer's packet holds one encoder operation. With
