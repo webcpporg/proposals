@@ -12,5 +12,6 @@
 === Unreleased
 
 // tag::unreleased[]
+* Fixed failure reporting for growable indexes with MSVC checked iterators.
 * Added UBJSON Draft 12 parsing, cursors, views, a validating encoder and the Wire mapping with Codecs.
 // end::unreleased[]

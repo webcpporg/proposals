@@ -308,6 +308,11 @@ void pmr() {
     auto const bad = hex("7b 55 01 61 5b 55 01 41");
     BOOST_TEST(ub::parse_view(bad, &memory).error().code == ub::errc::invalid_marker);
     BOOST_TEST_EQ(memory.live, 0u);
+#ifndef WEBCPP_UBJSON_NO_EXCEPTIONS
+    auto const refused = ub::parse_view(in, std::pmr::null_memory_resource());
+    BOOST_TEST(!refused && refused.error().code == ub::errc::allocation_failure);
+    BOOST_TEST(!refused && refused.error().offset == 0);
+#endif
     // A null resource is refused.
     std::pmr::memory_resource* none = nullptr;
     BOOST_TEST(ub::parse_view(in, none).error().code == ub::errc::invalid_argument);

@@ -73,6 +73,17 @@ Searched for further instances in the headers, tests, examples and benchmark:
 Behaviour, public API, error codes and registrations are unchanged. The MSVC rerun of 14.3 and
 14.5 on this head is pending.
 
+## Second MSVC fix
+
+A targeted Windows 11 run of `19a79c2` with an added refusing-resource
+case in `views` exited with status 3 on MSVC 14.3 x64 debug, exceptions on.
+The vector constructor allocates a checked iterator proxy inside a
+`noexcept` operation. The growable path now checks the resource before
+that constructor and the two moves into the result. Refusing a proxy
+after the check or during a later move can still terminate a checked
+MSVC build. Fixed slots construct no vector. Supply a parser workspace
+as well to bound frame storage beyond 16 levels.
+
 ## Further checks
 
 - libFuzzer with AddressSanitizer, UndefinedBehaviorSanitizer and stack-use-after-return

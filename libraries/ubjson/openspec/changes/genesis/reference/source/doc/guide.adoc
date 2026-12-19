@@ -157,10 +157,21 @@ optimized array of a fixed-size type (`Z T F i U I l L d D C`), which are
 addressed arithmetically: a binary payload or a large array of nulls costs
 one slot. Every other slot covers at least one input byte, so an index never
 has more slots than its input has bytes. Slots come from a
-`std::pmr::memory_resource` or from caller storage
-(`parse_view(input, slots)`, which never allocates and reports
-`workspace_exhausted`); nesting frames come from a small inline buffer or
-from a caller `parser_workspace`.
+`std::pmr::memory_resource` or from caller storage. The overload
+`parse_view(input, slots)` allocates no index records and reports
+`workspace_exhausted` if the slots run out. Without a `parser_workspace`,
+the first 16 nesting frames fit inline. Deeper input can make the
+`boost::container::small_vector` of frames allocate. Supply both slots
+and a frame workspace for a bounded parse.
+
+With exceptions enabled, a resource that refuses every request gives
+`allocation_failure` on a growable index. Only MSVC with checked iterators
+requires a proxy block for vector construction and moves. The index checks
+the resource by requesting and releasing one such block before construction
+and each move into the result. Monotonic resources retain those blocks.
+Refusing the actual proxy after a successful check or during a later
+`noexcept` move can still terminate the program.
+
 The input and the index must outlive every view: `root()` is deleted on an
 rvalue document, and a temporary owning input is refused at compile time.
 
