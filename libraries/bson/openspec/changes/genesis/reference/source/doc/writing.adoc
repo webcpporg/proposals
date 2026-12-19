@@ -103,4 +103,13 @@ an explicit stack, 16 levels inline and the rest from the caller's
 `std::pmr::memory_resource`, so depth never costs native stack frames. The
 parser and the cursor allocate nothing for documents up to 16 levels deep;
 the views allocate their records from the given resource or use caller
-storage; the encoder allocates nothing beyond its sink and 16 levels.
+storage. The encoder allocates nothing beyond its sink and 16 levels.
+
+With exceptions enabled, `parse_view` reports `allocation_failure` if the
+resource refuses memory for index records or nesting frames. Insufficient
+caller slots give `workspace_exhausted`. Only MSVC with checked iterators
+requires the growable vector to allocate a proxy inside each `noexcept`
+constructor and move. The index requests and releases one proxy block
+before construction and before each move into the result. A monotonic
+resource retains the released blocks. Refusing the actual proxy after
+accepting the check or during a later move can still terminate the program.

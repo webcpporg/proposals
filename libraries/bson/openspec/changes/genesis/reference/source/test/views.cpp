@@ -222,6 +222,20 @@ void pmr() {
     // A null resource is an argument error, not a crash.
     auto const null = views::parse_view(input, nullptr);
     BOOST_TEST(!null && null.error().code == errc::invalid_argument);
+#ifndef WEBCPP_BSON_NO_EXCEPTIONS
+    auto* const refuse = std::pmr::null_memory_resource();
+    auto const rejected = views::parse_view(input, refuse);
+    BOOST_TEST(!rejected && rejected.error().code == errc::allocation_failure);
+    BOOST_TEST(!rejected && rejected.error().offset == 0);
+    auto deep = doc({});
+    for (std::size_t i = 0; i < 16; ++i) {
+        deep = doc({elem(0x03, "a", deep)});
+    }
+    std::array<views::index_record, 17> slots{};
+    auto const exhausted = views::parse_view(deep, slots, bson::parse_options(), refuse);
+    BOOST_TEST(!exhausted && exhausted.error().code == errc::allocation_failure);
+    BOOST_TEST(!exhausted && exhausted.error().offset > 0);
+#endif
     // An estimate reserves once for a document that fits it.
     tracked hinted;
     bson::parse_options o;

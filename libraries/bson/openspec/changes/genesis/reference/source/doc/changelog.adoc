@@ -12,6 +12,7 @@
 === Unreleased
 
 // tag::unreleased[]
+* Added an allocation failure diagnostic for index records and nesting frames.
 * Added strict BSON 1.1 reading through one resumable recognizer shared by every reader.
 * Added an incremental push parser, a pull cursor and borrowed document views with exact intervals.
 * Added a validating push encoder that backpatches lengths into seekable sinks.

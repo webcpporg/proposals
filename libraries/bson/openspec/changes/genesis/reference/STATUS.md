@@ -36,6 +36,18 @@ this library's files. With Config and Secure taken from their lint branches (whi
 single-macro conditions with `#elifdef`) and the Wire reference of the same date, clang-tidy
 reports no finding in their headers either.
 
+## Second MSVC fix
+
+On Windows 11 with MSVC 14.3 x64 debug and exceptions on, a refusing-resource
+test added to `7bdc05a` ended with status 3. The checked vector's proxy now
+has a probe before construction and both moves into the result. Refusal
+after a successful probe can still terminate in these MSVC builds.
+The new `allocation_failure` code is appended at 40. It covers the
+growable index and deep nesting with fixed records. No earlier code changed
+number. The seekable encoder backpatches in place. The sizing plan and
+nesting stacks request raw storage and construct no PMR container.
+The generic bridge test checks that an int64 holding 1 keeps its width.
+
 ## MSVC
 
 The first MSVC 14.3 and 14.5 lanes (x64 debug, Boost 1.93, `/W4 /WX`, both exception modes) ran an

@@ -65,6 +65,13 @@ choice); decimal128 text conversion without a complete, corpus-tested implementa
 `root() &&` is deleted and temporary owning inputs are refused. Rejected: lazy views that
 validate on access (errors would surface during application logic).
 
+A caller with too few fixed slots needs more records. A refusing allocator
+requires a different remedy, so `allocation_failure` is distinct from
+`workspace_exhausted`. Checked MSVC iterators allocate a proxy inside a
+`noexcept` constructor or move. The growable path checks one proxy block
+before each such operation. A surrounding handler alone cannot intercept
+a refusal inside that operation. The check does not reserve the next block.
+
 ### D7. A seekable push encoder
 
 `encoder<Sink>` requires `wire::seekable_sink`: lengths and key type bytes are patched, so names
