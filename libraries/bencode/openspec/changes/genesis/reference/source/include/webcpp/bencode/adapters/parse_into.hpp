@@ -475,7 +475,6 @@ void parse_into(T& out, byte_view input, boost::system::error_code& ec,
 template <adapters::detail::destination T, std::size_t N>
 // NOLINTNEXTLINE(modernize-avoid-c-arrays): a string literal keeps its length in its type
 void parse_into(T& out, char const (&input)[N], boost::system::error_code& ec,
-
                 parse_options const& opts = {}) {
     bencode::parse_into(out, bencode::as_bytes(input), ec, opts);
 }

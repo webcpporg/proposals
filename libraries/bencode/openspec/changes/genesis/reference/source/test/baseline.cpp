@@ -10,7 +10,6 @@
 // parameter names, spelled default arguments, static callbacks that use no
 // state); what they call and what they print stayed the same. Their own
 // registrations also run them against their .expected transcripts.
-
 //
 // Each program's main becomes an ordinary function whose original body is a
 // nested block, followed here by an explicit return: the programs stay

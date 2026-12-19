@@ -177,7 +177,6 @@ void partitions(text input) {
         p.reset();
         auto const head = input.substr(0, cut);
         BOOST_TEST(p.write_some(true, head.data(), head.size(), ec) == cut && !ec);
-
         BOOST_TEST(p.write_some(true, nullptr, 0, ec) == 0 && !ec && !p.done());
         BOOST_TEST(p.write_some(false, nullptr, 0, ec) == 0 && !p.done());
         BOOST_TEST(ec == be::errc::incomplete_document || ec == be::errc::incomplete_string);
@@ -258,7 +257,6 @@ void rejected(text input, std::size_t consumed, be::errc why, be::limits limits 
         if (!ec) {
             used += p.write_some(false, tail.data(), tail.size(), ec);
         }
-
         BOOST_TEST(!p.done() && ec == why && used == consumed);
         BOOST_TEST(p.write_some(false, "le", 2, ec) == 0 && ec == why);
     }

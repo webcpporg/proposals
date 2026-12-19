@@ -40,7 +40,6 @@ auto bencode_cursor(message const& data) {
             case 2: return out.begin_array();
             case 3: return out.integer(std::numeric_limits<std::int64_t>::min());
             case 4: return out.integer(std::numeric_limits<std::uint64_t>::max());
-
             case 5: return out.integer("-1844674407370955161600000000");
             case 6: return out.end_array();
             case 7: return out.key("z");
@@ -332,7 +331,6 @@ void faulty_cursors() {
     be::serializer sr;
     // NOLINTNEXTLINE(modernize-avoid-c-arrays): read() takes the array's capacity from its type
     char one[1];
-
     auto const check = [&](fault scenario, be::errc expected) {
         sr.reset(&scenario);
         BOOST_TEST(sr.read(one, ec) == "l" && !ec);

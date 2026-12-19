@@ -185,7 +185,6 @@ void incremental() {
     // NOLINTNEXTLINE(modernize-avoid-c-arrays): read() takes the array's capacity from its type
     char buffer[1];
     std::string output;
-
     while (!writer.done() && output.size() <= wire.size()) {
         auto const part = writer.read(buffer, ec);
         if (!BOOST_TEST(!ec && part.size() == 1)) {
@@ -269,7 +268,6 @@ int main() {
         model::limits{
             .low = std::numeric_limits<std::int64_t>::min(),
             .high = std::numeric_limits<std::uint64_t>::max(),
-
         },
         "d0:i18446744073709551615e3:k\0\xff"
         "i-9223372036854775808ee"sv);

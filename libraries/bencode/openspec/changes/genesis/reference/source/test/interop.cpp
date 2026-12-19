@@ -172,7 +172,6 @@ void binary_key_order() {
     auto const rejected = bc::validate_canonical(bc::as_bytes(reversed));
     BOOST_TEST(!rejected && rejected.error().code == bc::errc::unordered_dictionary_keys);
     std::array<std::byte, wire.size()> out{};
-
     bc::span_sink sink(out);
     bc::encoder encoder(sink);
     BOOST_TEST(encoder.begin_object().has_value());

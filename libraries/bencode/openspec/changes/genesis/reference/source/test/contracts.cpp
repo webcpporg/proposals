@@ -168,7 +168,6 @@ void check_insert_and_reset() {
     // NOLINTNEXTLINE(modernize-avoid-c-arrays): read() takes the array's capacity from its type
     char buf[1];
     sr.reset(&vector);
-
     BOOST_TEST(sr.read(buf, ec) == "l" && !ec);
     sr.reset(&out);
     BOOST_TEST(sr.read(buf, ec) == "l" && !ec);

@@ -71,7 +71,6 @@ void lifetime() {
         BOOST_TEST(memory.allocations == requests);
         auto const root = doc.root();
         BOOST_TEST(root.encoded_bytes().data() == wire.data());
-
         BOOST_TEST(doc.token_count() == 4);
     }
     BOOST_TEST(memory.live == 0);

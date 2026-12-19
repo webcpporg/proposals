@@ -156,7 +156,6 @@ template <stable_byte_range R, std::size_t N>
 // NOLINTNEXTLINE(modernize-avoid-c-arrays): a string literal keeps its length in its type
 [[nodiscard]] result<encoded_view> find_view(R&& input, char const (&key)[N],
                                              limits bounds = limits(),
-
                                              std::optional<parser_workspace> work = {}) {
     return find_view(input, as_bytes(key), bounds, work);
 }

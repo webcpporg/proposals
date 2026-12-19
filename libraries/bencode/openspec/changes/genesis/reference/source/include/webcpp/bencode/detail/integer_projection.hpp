@@ -12,7 +12,6 @@
 #include <algorithm>
 #include <array>
 #include <boost/charconv/from_chars.hpp>
-
 #include <cstddef>
 #include <cstdint>
 #include <limits>

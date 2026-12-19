@@ -90,7 +90,6 @@ void check_output() {
     // NOLINTNEXTLINE(modernize-avoid-c-arrays): read() takes the array's capacity from its type
     char buf[1];
     error_code ec;
-
     while (!s.done()) {
         auto const chunk = s.read(buf, ec);
         if (!BOOST_TEST(!ec && chunk.size() == 1)) {

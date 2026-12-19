@@ -381,7 +381,6 @@ void budgets() {
     meter wide;
     options = {};
     options.limits.max_array_elements = std::numeric_limits<std::size_t>::max();
-
     auto tiny = v::parse_view(be::as_bytes("li1ee"), options, &wide);
     BOOST_TEST(tiny && tiny->token_count() == 2 && wide.peak_request <= 2 * slot);
 

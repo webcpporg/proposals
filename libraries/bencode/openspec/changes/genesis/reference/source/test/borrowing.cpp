@@ -14,7 +14,6 @@
 #include <cstdint>
 #include <memory_resource>
 #include <print>
-
 #include <span>
 #include <string>
 #include <string_view>
@@ -92,7 +91,6 @@ void check_views() {
     input += "4:info";
     input += info;
     input += 'e';
-
     auto const wire = be::as_bytes(input);
     std::array<be::parser_frame, 2> frames{};
     be::parser_workspace scratch{frames};

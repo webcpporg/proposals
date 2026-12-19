@@ -31,7 +31,6 @@
 #error "WEBCPP_NO_EXCEPTIONS does not define WEBCPP_BENCODE_NO_EXCEPTIONS"
 #endif
 #elifdef WEBCPP_TEST_BENCODE_DEVELOPER_DEFINED
-
 #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
 #error "config.hpp drops WEBCPP_BENCODE_NO_EXCEPTIONS, which the developer defined"
 #endif

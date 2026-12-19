@@ -109,7 +109,6 @@ template <event_handler_for H>
     // target, would cost every document.
     // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
     std::array<parser_frame, 64> frames;
-
     return validate_canonical(input, bounds, {frames});
 }
 

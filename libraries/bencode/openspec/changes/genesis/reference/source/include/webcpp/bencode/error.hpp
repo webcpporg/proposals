@@ -12,7 +12,6 @@
 #include <array>
 #include <boost/system/error_code.hpp>
 #include <string>
-
 #include <type_traits>
 #include <webcpp/bencode/types.hpp>
 

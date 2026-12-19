@@ -19,7 +19,6 @@ highlight = import_module('pygments').highlight
 HtmlFormatter = import_module('pygments.formatters').HtmlFormatter
 CppLexer = import_module('pygments.lexers').CppLexer
 
-
 # Each entry gives one responsibility and a concrete condition to check in the code.
 CHAPTERS = {
     'Foundations': [

@@ -242,7 +242,6 @@ void generate() {
             .flags = 0,
             .offset = INT32_MAX,
         },
-
     };
     BOOST_TEST_EQ(reference_bytes(edges).size(), std::size_t{514});
     check(edges);
@@ -254,7 +253,6 @@ void generate() {
     std::mt19937_64 rng(0x0bd30ec05bULL);
     for (unsigned trial = 0; trial < 64; ++trial) {
         batch records(1 + (rng() % 5));
-
         for (auto& r : records) {
             r.ticks = rng();
             r.channel = static_cast<std::int16_t>(rng());

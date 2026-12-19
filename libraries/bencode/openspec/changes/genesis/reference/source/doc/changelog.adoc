@@ -19,5 +19,4 @@
 * Added application record adapters, canonical encoders and optional WebCPP Codecs support.
 * Added view benchmarks for time, instructions and memory across two compilers.
 * Added a comparison of WebAssembly with the WebTorrent JavaScript codec in Chrome and Firefox.
-
 // end::unreleased[]

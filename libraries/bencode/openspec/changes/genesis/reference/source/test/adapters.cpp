@@ -106,7 +106,6 @@ using batch = std::vector<model::item>;
 void projection() {
     // NOLINTNEXTLINE(modernize-avoid-c-arrays): the overload that keeps the array's length
     constexpr char input[] = "d1:ai-1e1:b3:a\0be";
-
     error_code ec;
     model::item item;
     be::parse_into(item, input, ec);

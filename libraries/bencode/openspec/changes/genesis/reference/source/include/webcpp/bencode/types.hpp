@@ -79,7 +79,6 @@ struct source_range {
     byte_offset begin{};
     /** Position just past the range: the range stops before this byte. */
     byte_offset end{};
-
     /** Compare both boundaries.
      @return True if the two ranges have identical offsets.
     */

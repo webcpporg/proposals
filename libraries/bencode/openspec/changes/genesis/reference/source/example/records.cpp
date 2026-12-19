@@ -99,7 +99,6 @@ int main() {
     sr.reset(&streamed);
     // NOLINTNEXTLINE(modernize-avoid-c-arrays): read() takes the array's capacity from its type
     char buffer[3];
-
     std::string result;
     while (!sr.done()) {
         auto const chunk = sr.read(buffer, ec);
