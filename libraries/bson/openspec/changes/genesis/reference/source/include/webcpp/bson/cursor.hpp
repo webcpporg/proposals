@@ -114,7 +114,8 @@ public:
         @param options Limits and policies.
         @param mode Root framing.
         @param resource Non-null resource for nesting beyond 16 levels.
-        @throws boost::system::system_error When the input fails before the first event.
+        @par Exceptions
+        Throws `boost::system::system_error` when the input fails before the first event.
     */
     explicit cursor(byte_view input, parse_options const& options = {},
                     bson::framing mode = framing::single,
@@ -126,13 +127,17 @@ public:
     }
 #endif
 
-    /** Refuse a temporary owning range, which would leave the cursor dangling. */
+    /** Refuse a temporary owning range, which would leave the cursor dangling.
+        @tparam R An owning contiguous range.
+    */
     template <class R>
         requires(std::ranges::contiguous_range<R> && !std::ranges::borrowed_range<R>)
     cursor(R&&, code&, parse_options const& = {}, bson::framing = framing::single,
            std::pmr::memory_resource* = std::pmr::get_default_resource()) = delete;
 
-    /** Refuse a temporary owning range, which would leave the cursor dangling. */
+    /** Refuse a temporary owning range, which would leave the cursor dangling.
+        @tparam R An owning contiguous range.
+    */
     template <class R>
         requires(std::ranges::contiguous_range<R> && !std::ranges::borrowed_range<R>)
     explicit cursor(R&&, parse_options const& = {}, bson::framing = framing::single,

@@ -30,6 +30,7 @@ namespace webcpp::bson {
 */
 enum class event_kind : std::uint8_t {
     /** Opens the root, an embedded document or a code-with-scope scope.
+
         `type` is `document`, or `javascript_with_scope` for a scope. */
     document_begin,
     /** Closes the innermost document. */

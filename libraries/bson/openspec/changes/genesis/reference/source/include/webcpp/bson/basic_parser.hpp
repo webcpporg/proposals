@@ -161,7 +161,9 @@ public:
     basic_parser(std::pmr::memory_resource* resource, parse_options const& options, Args&&... args)
         : handler_(std::forward<Args>(args)...), machine_(options, resource) {}
 
+    /** A parser owns its handler and state and is not copyable. */
     basic_parser(basic_parser const&) = delete;
+    /** A parser owns its handler and state and is not assignable. */
     basic_parser& operator=(basic_parser const&) = delete;
 
     /** The handler.

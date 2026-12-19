@@ -279,10 +279,13 @@ public:
                      std::pmr::memory_resource* resource = std::pmr::get_default_resource())
         : sink_(sink), options_(options), frames_(resource) {}
 
+    /** An encoder writes one sink and is not copyable. */
     encoder(encoder const&) = delete;
+    /** An encoder writes one sink and is not assignable. */
     encoder& operator=(encoder const&) = delete;
 
     /** Forget the document in progress and the failure; keep the sink and options.
+
         The next root starts at the sink's current position.
     */
     void reset() noexcept {

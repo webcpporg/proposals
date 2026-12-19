@@ -120,7 +120,9 @@ class serializer {
 public:
     /** An unbound serializer. */
     serializer() = default;
+    /** A serializer holds one traversal and is not copyable. */
     serializer(serializer const&) = delete;
+    /** A serializer holds one traversal and is not assignable. */
     serializer& operator=(serializer const&) = delete;
 
     /** Bind a stable source and abandon any previous output; nothing is written.

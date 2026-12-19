@@ -57,7 +57,9 @@ public:
     */
     explicit small_stack(std::pmr::memory_resource* resource) noexcept : resource_(resource) {}
 
+    /** A stack owns its storage and is not copyable. */
     small_stack(small_stack const&) = delete;
+    /** A stack owns its storage and is not assignable. */
     small_stack& operator=(small_stack const&) = delete;
 
     /** Take the entries and any storage of another stack. */
@@ -68,8 +70,10 @@ public:
           capacity_(std::exchange(other.capacity_, Inline)),
           size_(std::exchange(other.size_, 0)) {}
 
+    /** A stack owns its storage and is not assignable. */
     small_stack& operator=(small_stack&&) = delete;
 
+    /** Return any storage to the resource. */
     ~small_stack() { release(); }
 
     /** Append an entry, growing up to limit entries.

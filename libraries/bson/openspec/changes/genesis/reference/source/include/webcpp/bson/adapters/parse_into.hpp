@@ -394,8 +394,12 @@ void parse_into(T& out, std::string_view input, boost::system::error_code& ec,
     bson::parse_into(out, as_bytes(input), ec, options, mapping);
 }
 
-/** A character array would be measured up to its first zero, which BSON
-    lengths always contain: pass a counted view instead. */
+/** A character array is refused because it would end at its first zero byte.
+
+    Every BSON length holds zero bytes: pass a counted view instead.
+    @tparam T Destination type.
+    @tparam N Array extent.
+*/
 template <class T, std::size_t N>
 void parse_into(T&, char const (&)[N], boost::system::error_code&, parse_options const& = {},
                 wire::project_options = {}) = delete;

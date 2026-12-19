@@ -65,8 +65,11 @@ public:
     */
     document_view(document_view&& other) noexcept = default;
 
+    /** A document owns its index and is not copyable. */
     document_view(document_view const&) = delete;
+    /** A document owns its index and is not assignable. */
     document_view& operator=(document_view const&) = delete;
+    /** A document owns its index and is not assignable. */
     document_view& operator=(document_view&&) = delete;
 
     /** Borrow the root document.
@@ -104,10 +107,14 @@ concept index_resource = (std::is_pointer_v<P> || std::is_null_pointer_v<P>) &&
 
 /** Builds the record table from the recognizer's events. */
 struct index_builder {
+    /** Growable records, when the index owns them. */
     std::optional<std::pmr::vector<index_record>> owned;
+    /** Caller records, when the index does not own them. */
     std::span<index_record> fixed;
+    /** Records in use. */
     std::size_t used{};
 
+    /** Append a record, or return null when caller storage is full. */
     index_record* add(index_record const& r) {
         if (owned) {
             owned->push_back(r);
@@ -120,8 +127,10 @@ struct index_builder {
         return &fixed[used++];
     }
 
+    /** The record at a position. */
     index_record& at(std::uint32_t i) noexcept { return owned ? (*owned)[i] : fixed[i]; }
 
+    /** Check and index one document. */
     result<document_view> build(byte_view input, parse_options const& options,
                                 std::pmr::memory_resource* frames) {
         if (input.size() > format_max_size)

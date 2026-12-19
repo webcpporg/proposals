@@ -149,28 +149,47 @@ struct event_writer {
     /** The borrowed encoder. */
     encoder<Sink>& out;
 
-    /** Open an array. */
+    /** Open an array; a declared count is not needed.
+        @return Success or the encoder's failure.
+    */
     result_type begin_array(std::optional<std::uint64_t>) { return out.begin_array(); }
 
-    /** Close an array. */
+    /** Close an array.
+        @return Success or the encoder's failure.
+    */
     result_type end_array() { return out.end_array(); }
 
-    /** Open a document. */
+    /** Open a document; a declared count is not needed.
+        @return Success or the encoder's failure.
+    */
     result_type begin_map(std::optional<std::uint64_t>) { return out.begin_document(); }
 
-    /** Close a document. */
+    /** Close a document.
+        @return Success or the encoder's failure.
+    */
     result_type end_map() { return out.end_document(); }
 
-    /** Write null. */
+    /** Write null.
+        @return Success or the encoder's failure.
+    */
     result_type null() { return out.null(); }
 
-    /** Write undefined. */
+    /** Write undefined.
+        @return Success or the encoder's failure.
+    */
     result_type undefined() { return out.undefined(); }
 
-    /** Write a boolean. */
+    /** Write a boolean.
+        @param value The boolean.
+        @return Success or the encoder's failure.
+    */
     result_type boolean(bool value) { return out.boolean(value); }
 
-    /** Write an integer without a BSON type byte: int32 when it fits, else int64. */
+    /** Write an integer without a BSON type byte: int32 when it fits, else int64.
+        @param negative The value is -1 - argument when true.
+        @param argument Magnitude as in wire::event.
+        @return Success, unsupported_value outside int64, or the encoder's failure.
+    */
     result_type integer(bool negative, std::uint64_t argument) {
         return integer(negative, argument, 0);
     }
@@ -196,22 +215,36 @@ struct event_writer {
         return fits32 ? out.int32(static_cast<std::int32_t>(v)) : out.int64(v);
     }
 
-    /** Write a 64-bit float with its raw bits; other widths are refused. */
+    /** Write a 64-bit float with its raw bits; other widths are refused.
+        @param width IEEE width in bits.
+        @param bits Raw bits.
+        @return Success, unsupported_value, or the encoder's failure.
+    */
     result_type floating(std::uint8_t width, std::uint64_t bits) {
         if (width != 64)
             return refuse();
         return out.float64(std::bit_cast<double>(bits));
     }
 
-    /** Write an element name where a key is expected, otherwise a string. */
+    /** Write an element name where a key is expected, otherwise a string.
+        @param value Complete UTF-8 text.
+        @return Success or the encoder's failure.
+    */
     result_type text(std::string_view value) {
         return out.expects_key() ? out.key(value) : out.string(value);
     }
 
-    /** Write generic binary data. */
+    /** Write generic binary data, subtype 0x00.
+        @param value Complete data.
+        @return Success or the encoder's failure.
+    */
     result_type bytes(wire::byte_view value) { return out.binary(value); }
 
-    /** Write binary data of a subtype from 1 to 255. */
+    /** Write binary data of a subtype from 1 to 255.
+        @param subtype The extension's type code.
+        @param data Complete data; for subtype 0x02 the inner payload.
+        @return Success, unsupported_value, or the encoder's failure.
+    */
     result_type extension(std::int64_t subtype, wire::byte_view data) {
         if (subtype < 1 || subtype > 255)
             return refuse();

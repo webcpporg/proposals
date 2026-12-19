@@ -159,12 +159,17 @@ inline constexpr std::uint8_t vector = 0x09;
 inline constexpr std::uint8_t user_defined = 0x80;
 }  // namespace binary_subtype
 
-/** A 12-byte ObjectId, kept exactly as encoded. Generation is not provided. */
+/** A 12-byte ObjectId, kept exactly as encoded.
+
+    Generation is not provided.
+*/
 struct object_id {
     /** The bytes in wire order. */
     std::array<std::byte, 12> bytes{};
 
-    /** Compare the bytes. */
+    /** Compare the bytes.
+        @return True when all twelve bytes are equal.
+    */
     friend constexpr bool operator==(object_id const&, object_id const&) = default;
 };
 
@@ -187,7 +192,9 @@ struct decimal128 {
     */
     [[nodiscard]] constexpr std::uint64_t high() const noexcept { return load(8); }
 
-    /** Compare the bytes. */
+    /** Compare the bytes, not the decimal values.
+        @return True when all sixteen bytes are equal.
+    */
     friend constexpr bool operator==(decimal128 const&, decimal128 const&) = default;
 
 private:
@@ -206,7 +213,9 @@ struct timestamp {
     /** Seconds since the Unix epoch, written second. */
     std::uint32_t seconds{};
 
-    /** Compare both fields. */
+    /** Compare both fields.
+        @return True when the increments and the seconds are equal.
+    */
     friend constexpr bool operator==(timestamp const&, timestamp const&) = default;
 };
 
@@ -215,7 +224,9 @@ struct utc_datetime {
     /** Milliseconds since 1970-01-01T00:00:00Z, negative before it. */
     std::int64_t milliseconds{};
 
-    /** Compare the instants. */
+    /** Compare the instants.
+        @return True when the milliseconds are equal.
+    */
     friend constexpr bool operator==(utc_datetime const&, utc_datetime const&) = default;
 };
 
@@ -239,7 +250,7 @@ struct db_pointer_view {
 struct binary_view {
     /** The subtype byte. */
     std::uint8_t subtype{};
-    /** The data. For subtype 0x02 this is the inner payload, without its inner length. */
+    /** The data: for subtype 0x02 the inner payload, without its inner length. */
     byte_view data;
 };
 
@@ -256,6 +267,7 @@ concept stable_byte_range = std::ranges::contiguous_range<R> && std::ranges::siz
                              std::same_as<std::ranges::range_value_t<R>, unsigned char>);
 
 /** Borrow the bytes of a stable range.
+    @tparam R Stable contiguous byte range.
     @param r Range kept alive by the caller.
     @return The same storage as bytes.
 */

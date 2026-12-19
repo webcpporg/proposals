@@ -59,18 +59,24 @@ namespace detail {
 
 /** A borrowed position in a live index. */
 struct node {
+    /** The indexed input. */
     std::byte const* source{};
+    /** The index records. */
     index_record const* records{};
+    /** The position of this value's record. */
     std::uint32_t at{};
 
+    /** The record of this value. */
     [[nodiscard]] index_record const& record() const noexcept { return records[at]; }
 
+    /** Another position in the same index. */
     [[nodiscard]] node child(std::uint32_t i) const noexcept { return {source, records, i}; }
 };
 
 template <bool Pairs>
 class child_iterator;
 
+/** The type_mismatch result of an accessor. */
 template <class T>
 [[nodiscard]] boost::system::result<T> mismatch() noexcept {
     return make_error_code(errc::type_mismatch);
@@ -133,25 +139,39 @@ public:
     */
     [[nodiscard]] bool is(element_type t) const noexcept { return kind() == t; }
 
-    /** True for an embedded document or a root. */
+    /** Check for an embedded document or a root.
+        @return True when the value is an embedded document or a root.
+    */
     [[nodiscard]] bool is_document() const noexcept { return is(element_type::document); }
 
-    /** True for an array. */
+    /** Check for an array.
+        @return True when the value is an array.
+    */
     [[nodiscard]] bool is_array() const noexcept { return is(element_type::array); }
 
-    /** True for a string. */
+    /** Check for a string.
+        @return True when the value is a string.
+    */
     [[nodiscard]] bool is_string() const noexcept { return is(element_type::string); }
 
-    /** True for null. */
+    /** Check for null.
+        @return True when the value is null.
+    */
     [[nodiscard]] bool is_null() const noexcept { return is(element_type::null); }
 
-    /** True for undefined. */
+    /** Check for undefined.
+        @return True when the value is undefined.
+    */
     [[nodiscard]] bool is_undefined() const noexcept { return is(element_type::undefined); }
 
-    /** True for min key. */
+    /** Check for min key.
+        @return True when the value is min key.
+    */
     [[nodiscard]] bool is_min_key() const noexcept { return is(element_type::min_key); }
 
-    /** True for max key. */
+    /** Check for max key.
+        @return True when the value is max key.
+    */
     [[nodiscard]] bool is_max_key() const noexcept { return is(element_type::max_key); }
 
     /** The offset of the value's first byte in the input.
@@ -520,7 +540,10 @@ public:
     }
 };
 
-/** The elements of an array, in order. A forward, sized, borrowed range of values. */
+/** The elements of an array, in order.
+
+    A forward, sized, borrowed range of values.
+*/
 class array_view : public std::ranges::view_base {
     friend class value_view;
 

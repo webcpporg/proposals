@@ -52,12 +52,13 @@ struct limits {
 
 /** How readers treat array keys. */
 enum class array_key_policy : unsigned char {
-    /** Require the keys "0", "1", ... in sequence, as the specification
+    /** Require the keys "0", "1" and so on in sequence, as the specification
         requires; anything else is errc::invalid_array_key. */
     strict,
-    /** Accept any valid key in an array and ignore it: the elements keep
-        their order and the encoder writes canonical keys again. This is the
-        MongoDB corpus's "degenerate BSON" reading. */
+    /** Accept any valid key in an array and ignore it.
+
+        The elements keep their order and the encoder writes canonical keys
+        again: the MongoDB corpus's "degenerate BSON" reading. */
     accept,
 };
 

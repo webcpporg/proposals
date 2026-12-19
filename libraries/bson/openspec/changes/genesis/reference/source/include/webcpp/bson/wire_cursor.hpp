@@ -172,16 +172,22 @@ public:
             load(ec);
     }
 
-    /** Refuse a temporary owning range, which would leave the cursor dangling. */
+    /** Refuse a temporary owning range, which would leave the cursor dangling.
+        @tparam R An owning contiguous range.
+    */
     template <class R>
         requires(std::ranges::contiguous_range<R> && !std::ranges::borrowed_range<R>)
     wire_cursor(R&&, code&, parse_options const& = {}, bson::framing = framing::single,
                 std::pmr::memory_resource* = std::pmr::get_default_resource()) = delete;
 
-    /** Whether the cursor is exhausted or failed. */
+    /** Whether the cursor is exhausted or failed.
+        @return True after normal exhaustion or a failure.
+    */
     [[nodiscard]] bool done() const noexcept { return native_.done(); }
 
-    /** The current generic event, valid until next() or skip(). */
+    /** The current generic event, valid until next() or skip().
+        @return A reference to the event.
+    */
     [[nodiscard]] wire::event const& current() const noexcept { return current_; }
 
     /** Advance by one generic event.
@@ -212,7 +218,9 @@ public:
         load(ec);
     }
 
-    /** The native cursor, positioned on the last native event of the current value. */
+    /** The native cursor, positioned on the last native event of the current value.
+        @return A reference valid while this cursor lives.
+    */
     [[nodiscard]] bson::cursor const& native() const noexcept { return native_; }
 };
 

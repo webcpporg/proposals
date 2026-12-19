@@ -255,8 +255,11 @@ public:
     */
     pull_encoder(pull_encoder&& other) noexcept = default;
 
+    /** An encoder owns its plan and is not copyable. */
     pull_encoder(pull_encoder const&) = delete;
+    /** An encoder owns its plan and is not assignable. */
     pull_encoder& operator=(pull_encoder const&) = delete;
+    /** An encoder owns its plan and is not assignable. */
     pull_encoder& operator=(pull_encoder&&) = delete;
 
     /** Start the planning pass: operations count bytes and record lengths. */

@@ -33,62 +33,96 @@ namespace webcpp::bson {
 enum class errc : int {
     /** No failure. */
     success = 0,
-    /** An int32 length field (document, string, binary, code with scope) is
-        negative. Offset: the first byte of the length field. */
+    /** An int32 length field (document, string, binary, code with scope) is negative.
+
+        Offset: the first byte of the length field. */
     negative_length = 1,
-    /** A document or array declares fewer than 5 bytes. Offset: its length field. */
+    /** A document or array declares fewer than 5 bytes.
+
+        Offset: its length field. */
     document_too_short = 2,
-    /** A document or array extends beyond its bound: the parent's terminator,
-        its code-with-scope value, or the end of the input. Offset: its length field. */
+    /** A document or array extends beyond its bound: the parent's terminator, its code-with-scope
+       value, or the end of the input.
+
+        Offset: its length field. */
     document_overrun = 3,
-    /** The last byte of a document or array is not 0x00. Offset: that byte. */
+    /** The last byte of a document or array is not 0x00.
+
+        Offset: that byte. */
     invalid_terminator = 4,
-    /** A 0x00 type byte appears before the last byte of a document. Offset: that byte. */
+    /** A 0x00 type byte appears before the last byte of a document.
+
+        Offset: that byte. */
     unexpected_terminator = 5,
-    /** A type byte outside 0x01-0x13, 0x7F and 0xFF. Offset: that byte. */
+    /** A type byte outside 0x01-0x13, 0x7F and 0xFF.
+
+        Offset: that byte. */
     unknown_element_type = 6,
-    /** A key, regex pattern or regex options string has no 0x00 before the
-        document's terminator. Offset: the first byte of that string. */
+    /** A key, regex pattern or regex options string has no 0x00 before the document's terminator.
+
+        Offset: the first byte of that string. */
     unterminated_cstring = 7,
-    /** A value extends into its document's terminator, beyond its parent, or
-        beyond its code-with-scope value. Offset: the first byte of the value. */
+    /** A value extends into its document's terminator, beyond its parent, or beyond its
+       code-with-scope value.
+
+        Offset: the first byte of the value. */
     element_overrun = 8,
-    /** A string, code, symbol or namespace declares length 0. Offset: its length field. */
+    /** A string, code, symbol or namespace declares length 0.
+
+        Offset: its length field. */
     invalid_string_length = 9,
-    /** The byte after the declared string content is not 0x00. Offset: that byte. */
+    /** The byte after the declared string content is not 0x00.
+
+        Offset: that byte. */
     unterminated_string = 10,
-    /** Text is not well-formed UTF-8. Offset: the first byte of the bad sequence
-        (for the encoder, the bad sequence's index in the argument). */
+    /** Text is not well-formed UTF-8.
+
+        Offset: the first byte of the bad sequence (for the encoder, the bad sequence's index in the
+       argument). */
     invalid_utf8 = 11,
-    /** A boolean byte other than 0x00 and 0x01. Offset: that byte. */
+    /** A boolean byte other than 0x00 and 0x01.
+
+        Offset: that byte. */
     invalid_boolean = 12,
-    /** A binary of subtype 0x02 is shorter than 4 bytes or its inner length is
-        not the outer length minus 4. Offset: the inner length field. */
+    /** A binary of subtype 0x02 is shorter than 4 bytes or its inner length is not the outer length
+       minus 4.
+
+        Offset: the inner length field. */
     invalid_old_binary_length = 13,
-    /** A code-with-scope length below 14, or a scope that does not end exactly
-        at that length. Offset: the code-with-scope length field. */
+    /** A code-with-scope length below 14, or a scope that does not end exactly at that length.
+
+        Offset: the code-with-scope length field. */
     invalid_code_with_scope_length = 14,
-    /** Strict array keys: a key other than the next decimal index. Offset: the key. */
+    /** Strict array keys: a key other than the next decimal index.
+
+        Offset: the key. */
     invalid_array_key = 15,
     /** Regex options are not in strictly ascending byte order, where required.
+
         Offset: the first byte of the options. */
     unsorted_regex_options = 16,
-    /** Bytes follow a single document. Offset: the first such byte. */
+    /** Bytes follow a single document.
+
+        Offset: the first such byte. */
     trailing_data = 17,
     /** The input ended inside a root length field (offset: that field), or
         the encoder finished before its root document closed. */
     incomplete_document = 18,
     /** More nested documents, arrays and code-with-scope values than the limit.
+
         Offset: the value that would exceed it. */
     depth_limit_exceeded = 19,
     /** A root document larger than the configured or the format limit.
+
         Offset: its length field. */
     document_too_large = 20,
     /** A key, string or binary payload larger than its configured limit.
+
         Offset: the key, or the value's first byte. */
     size_limit_exceeded = 21,
-    /** A document or array, or the whole root, holds more elements than the
-        limit. Offset: the type byte of the element that would exceed it. */
+    /** A document or array, or the whole root, holds more elements than the limit.
+
+        Offset: the type byte of the element that would exceed it. */
     element_limit_exceeded = 22,
     /** The encoder received a value inside a document without a key. */
     missing_key = 23,
