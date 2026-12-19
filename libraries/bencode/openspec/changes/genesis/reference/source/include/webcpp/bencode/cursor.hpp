@@ -120,8 +120,8 @@ class basic_cursor {
 
     static constexpr bool opening(event_kind k) noexcept {
         using enum event_kind;
-        return k == document_begin || k == integer_begin || k == bytes_begin ||
-               k == array_begin || k == dictionary_begin;
+        return k == document_begin || k == integer_begin || k == bytes_begin || k == array_begin ||
+               k == dictionary_begin;
     }
 
     static constexpr bool closing(event_kind k) noexcept {
@@ -230,7 +230,8 @@ public:
 
     /** Use caller frames for nesting instead of the inline slots.
         @tparam R Contiguous, sized and borrowed range of std::byte.
-        @param work Exclusive frame storage that outlives the cursor; an empty span selects the inline slots.
+        @param work Exclusive frame storage that outlives the cursor; an empty span selects the
+       inline slots.
         @param input Bytes kept alive and unchanged while the cursor and its spans are used.
         @param options Budgets, length policy and, in single mode, root framing.
         @param mode One root or a sequence of roots.
@@ -244,15 +245,16 @@ public:
 
     /** Use caller frames and report a priming failure.
         @tparam R Contiguous, sized and borrowed range of std::byte.
-        @param work Exclusive frame storage that outlives the cursor; an empty span selects the inline slots.
+        @param work Exclusive frame storage that outlives the cursor; an empty span selects the
+       inline slots.
         @param input Bytes kept alive and unchanged while the cursor and its spans are used.
         @param options Budgets, length policy and, in single mode, root framing.
         @param mode One root or a sequence of roots.
         @param ec Cleared on success, otherwise the priming failure.
     */
     template <stable_byte_range R>
-    basic_cursor(parser_workspace work, R&& input, parse_options const& options,
-                 cursor_mode mode, code& ec) noexcept
+    basic_cursor(parser_workspace work, R&& input, parse_options const& options, cursor_mode mode,
+                 code& ec) noexcept
         : input_(input), options_(options), mode_(mode), work_(work) {
         prime(&ec);
     }

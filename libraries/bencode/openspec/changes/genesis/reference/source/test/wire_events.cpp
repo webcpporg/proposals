@@ -38,9 +38,9 @@ constexpr auto i64max = static_cast<std::uint64_t>((std::numeric_limits<std::int
 
 /** Render the observable fields of a generic event. */
 std::string show(wire::event const& e) {
-    static constexpr std::array kinds{"[",   "]",    "{",     "}",       "null",   "undefined",
-                                      "bool", "int", "dec",   "float",   "text",   "bytes",
-                                      "tag",  "ext", "native"};
+    static constexpr std::array kinds{"[",         "]",     "{",   "}",   "null",
+                                      "undefined", "bool",  "int", "dec", "float",
+                                      "text",      "bytes", "tag", "ext", "native"};
     static constexpr std::array places{"root", "element", "key", "value"};
     std::string s = kinds[static_cast<std::size_t>(e.kind)];
     s += ' ';
@@ -56,7 +56,8 @@ std::string show(wire::event const& e) {
     return s;
 }
 
-std::vector<std::string> generic(std::string_view bytes, be::cursor_mode mode = be::cursor_mode::single) {
+std::vector<std::string> generic(std::string_view bytes,
+                                 be::cursor_mode mode = be::cursor_mode::single) {
     std::vector<std::string> out;
     be::cursor native(be::as_bytes(bytes), {}, mode);
     code ec;
@@ -125,9 +126,9 @@ void mapping() {
     BOOST_TEST(generic("3:abc") == std::vector<std::string>{"bytes root@0 abc#3"});
     BOOST_TEST(generic("0:") == std::vector<std::string>{"bytes root@0 #0"});
     // Each root of a sequence is a root value.
-    BOOST_TEST(generic("i1e0:le", be::cursor_mode::sequence) ==
-               (std::vector<std::string>{"int root@0 +1", "bytes root@0 #0", "[ root@0 ",
-                                         "] root@0 "}));
+    BOOST_TEST(
+        generic("i1e0:le", be::cursor_mode::sequence) ==
+        (std::vector<std::string>{"int root@0 +1", "bytes root@0 #0", "[ root@0 ", "] root@0 "}));
     BOOST_TEST(generic("", be::cursor_mode::sequence).empty());
 }
 
@@ -153,7 +154,9 @@ struct target {
     be::encoder<be::span_sink> encoder{sink};
     be::adapters::event_writer<be::span_sink> writer{encoder};
 
-    std::string bytes() const { return std::string(be::as_text(be::byte_view(storage).first(sink.bytes_written()))); }
+    std::string bytes() const {
+        return std::string(be::as_text(be::byte_view(storage).first(sink.bytes_written())));
+    }
 };
 
 constexpr std::array fixtures{
@@ -188,8 +191,8 @@ void lossless_forward() {
             auto first = wire::drive(in, stopping, ec);
             BOOST_TEST(!ec);
             // The stop consumes event k, even the last one; k == 0 never stops.
-            BOOST_TEST(first == (k == 0 ? wire::drive_status::completed
-                                        : wire::drive_status::stopped));
+            BOOST_TEST(first ==
+                       (k == 0 ? wire::drive_status::completed : wire::drive_status::stopped));
             wire::encoder_visitor<decltype(out.writer)> rest{out.writer};
             BOOST_TEST(wire::drive(in, rest, ec) == wire::drive_status::completed && !ec);
             BOOST_TEST(out.encoder.finish().has_value() && out.encoder.done());
@@ -251,9 +254,9 @@ void stop_skip_and_handoff() {
             for (; !skipping.done(); skipping.next(ec))
                 rest.push_back(show(skipping.current()));
             BOOST_TEST(!ec);
-            BOOST_TEST(rest == std::vector<std::string>(
-                                   events.begin() + static_cast<std::ptrdiff_t>(match) + 1,
-                                   events.end()));
+            BOOST_TEST(rest ==
+                       std::vector<std::string>(
+                           events.begin() + static_cast<std::ptrdiff_t>(match) + 1, events.end()));
         }
     }
     // Start inside a document: the adapter resumes at the native position.
@@ -326,22 +329,13 @@ void writer() {
     {
         target out;
         // Counts are accepted and ignored; text is written as octets, keys included.
-        auto ec = forward_all({begin(begin_array, 9),
-                               wire::make_integer(-5),
-                               wire::make_unsigned(u64max),
-                               negative(i64max),
-                               negative(i64max + 1),
-                               negative(u64max - 1),
-                               negative(u64max),
-                               big,
-                               begin(begin_map, 1),
-                               wire::make_text("k"),
-                               wire::make_text("v"),
-                               wire::make_bytes(be::as_bytes("l")),
-                               wire::make_bytes(be::as_bytes("\0"sv)),
-                               begin(end_map),
-                               begin(end_array)},
-                              out);
+        auto ec =
+            forward_all({begin(begin_array, 9), wire::make_integer(-5), wire::make_unsigned(u64max),
+                         negative(i64max), negative(i64max + 1), negative(u64max - 1),
+                         negative(u64max), big, begin(begin_map, 1), wire::make_text("k"),
+                         wire::make_text("v"), wire::make_bytes(be::as_bytes("l")),
+                         wire::make_bytes(be::as_bytes("\0"sv)), begin(end_map), begin(end_array)},
+                        out);
         BOOST_TEST(!ec);
         BOOST_TEST(out.bytes() ==
                    "li-5ei18446744073709551615ei-9223372036854775808ei-9223372036854775809e"

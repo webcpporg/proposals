@@ -39,8 +39,8 @@ static_assert(std::constructible_from<be::cursor, be::byte_view>);
 static_assert(std::constructible_from<be::cursor, std::vector<std::byte> const&>);
 static_assert(!std::constructible_from<be::cursor, std::vector<std::byte>>);
 static_assert(!std::constructible_from<be::cursor, std::string_view>);
-static_assert(std::same_as<decltype(std::declval<be::cursor const&>().current()),
-                           be::event const&>);
+static_assert(
+    std::same_as<decltype(std::declval<be::cursor const&>().current()), be::event const&>);
 
 /** One native event with its borrowed payload address. */
 struct seen {
@@ -52,8 +52,10 @@ struct seen {
 };
 
 seen record(be::event const& e) {
-    return {e.type, e.data.empty() ? nullptr : e.data.data(), e.data.size(), e.begin, e.end,
-            e.payload, e.count, e.nonminimal};
+    return {e.type,        e.data.empty() ? nullptr : e.data.data(),
+            e.data.size(), e.begin,
+            e.end,         e.payload,
+            e.count,       e.nonminimal};
 }
 
 /** The events and the outcome of read_all(). */
@@ -146,47 +148,62 @@ struct normalizer {
         scalar.clear();
         return true;
     }
+
     bool on_document_end(code&) { return true; }
+
     bool on_array_begin(code&) {
         out.push_back("l");
         return true;
     }
+
     bool on_array_end(std::size_t, code&) {
         out.push_back("e");
         return true;
     }
+
     bool on_dictionary_begin(code&) {
         out.push_back("d");
         return true;
     }
+
     bool on_dictionary_end(std::size_t, code&) {
         out.push_back("e");
         return true;
     }
+
     bool part(be::byte_view b) {
         scalar.append(be::as_text(b));
         return true;
     }
+
     bool finish(std::string_view prefix, std::string_view last) {
         scalar.append(last);
         out.push_back(std::string(prefix) + scalar);
         scalar.clear();
         return true;
     }
+
     bool on_key_part(be::byte_view b, std::size_t, code&) { return part(b); }
+
     bool on_key(be::byte_view b, std::size_t, code&) { return finish("k:", be::as_text(b)); }
+
     bool on_bytes_part(be::byte_view b, std::size_t, code&) { return part(b); }
+
     bool on_bytes(be::byte_view b, std::size_t, code&) { return finish("s:", be::as_text(b)); }
+
     bool on_integer_part(std::string_view p, std::size_t, code&) {
         scalar.append(p);
         return true;
     }
+
     bool on_int64(std::int64_t, std::string_view last, std::size_t, code&) {
         return finish("i:", last);
     }
+
     bool on_uint64(std::uint64_t, std::string_view last, std::size_t, code&) {
         return finish("i:", last);
     }
+
     bool on_big_integer(std::string_view last, std::size_t, code&) { return finish("i:", last); }
 };
 
@@ -495,8 +512,8 @@ void skipping_and_resuming() {
             };
             auto closing = [](be::event_kind t) {
                 using enum be::event_kind;
-                return t == document_end || t == integer_end || t == bytes_end ||
-                       t == array_end || t == dictionary_end;
+                return t == document_end || t == integer_end || t == bytes_end || t == array_end ||
+                       t == dictionary_end;
             };
             if (opening(events[k].type)) {
                 for (; match < events.size(); ++match) {

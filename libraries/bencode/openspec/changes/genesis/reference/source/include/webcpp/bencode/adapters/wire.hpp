@@ -266,16 +266,19 @@ public:
     [[nodiscard]] result<void> begin_array(std::optional<std::uint64_t>) {
         return out_->begin_array();
     }
+
     /** Close a list.
         @return The encoder's result.
     */
     [[nodiscard]] result<void> end_array() { return out_->end_array(); }
+
     /** Open a dictionary; Bencode needs no count.
         @return The encoder's result.
     */
     [[nodiscard]] result<void> begin_map(std::optional<std::uint64_t>) {
         return out_->begin_object();
     }
+
     /** Close a dictionary.
         @return The encoder's result.
     */
@@ -297,11 +300,10 @@ public:
         if (argument == (std::numeric_limits<std::uint64_t>::max)()) {
             spelling = "-18446744073709551616";
         } else {
-            auto const end =
-                boost::charconv::to_chars(digits.data() + 1, digits.data() + digits.size(),
-                                          argument + 1);
-            spelling = std::string_view(digits.data(),
-                                        static_cast<std::size_t>(end.ptr - digits.data()));
+            auto const end = boost::charconv::to_chars(digits.data() + 1,
+                                                       digits.data() + digits.size(), argument + 1);
+            spelling =
+                std::string_view(digits.data(), static_cast<std::size_t>(end.ptr - digits.data()));
         }
         return out_->integer(spelling);
     }
@@ -324,7 +326,9 @@ public:
         @param text Characters, written without validation or transcoding.
         @return The encoder's result.
     */
-    [[nodiscard]] result<void> text(std::string_view text) { return bytes(bencode::as_bytes(text)); }
+    [[nodiscard]] result<void> text(std::string_view text) {
+        return bytes(bencode::as_bytes(text));
+    }
 
     /** Report a refused operation in the Bencode domain.
         @param r A failed result of this writer.
