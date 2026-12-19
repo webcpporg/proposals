@@ -128,7 +128,8 @@ constexpr std::uint16_t vocabularies_of(std::span<const keyword_rule> table) noe
     for (const keyword_rule& rule : table) {
         bits = static_cast<std::uint16_t>(bits | rule.vocabulary);
     }
-    return static_cast<std::uint16_t>(bits & ~ir::vocabulary_bit::format_assertion);
+    return static_cast<std::uint16_t>(static_cast<unsigned>(bits) &
+                                      ~static_cast<unsigned>(ir::vocabulary_bit::format_assertion));
 }
 
 }  // namespace webcpp::json_schema::detail
