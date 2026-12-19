@@ -1,0 +1,199 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+#ifndef WEBCPP_WIRE_PROJECT_HPP
+#define WEBCPP_WIRE_PROJECT_HPP
+
+#include <webcpp/wire/config.hpp>
+
+#include <webcpp/wire/destination.hpp>
+#include <webcpp/wire/error.hpp>
+#include <webcpp/wire/schema.hpp>
+
+#include <boost/system/error_code.hpp>
+
+#include <bitset>
+#include <cstddef>
+#include <optional>
+#include <ranges>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+
+namespace webcpp::wire {
+
+/** Policy for keys a closed record does not describe. */
+enum class unknown_keys : unsigned char {
+    /** Report unknown_field. Nothing is dropped silently. */
+    reject,
+    /** Skip the entry after checking that its key is admissible. */
+    ignore,
+};
+
+/** Options of a projection. */
+struct project_options {
+    /** What to do with keys a record does not describe. */
+    unknown_keys unknown = unknown_keys::reject;
+};
+
+namespace detail {
+
+template <class B>
+consteval std::optional<key_order> canonical_record_order() {
+    if constexpr (requires { B::canonical_record_order; })
+        return B::canonical_record_order;
+    else
+        return std::nullopt;
+}
+
+template <class B, class Node, class T>
+void project_node(Node const& v, T& out, project_options const& opt,
+                  boost::system::error_code& ec);
+
+/** Read one record from a map node, matching keys by name or by position. */
+template <class B, class Node, class T>
+void project_record(Node const& v, T& out, project_options const& opt,
+                    boost::system::error_code& ec) {
+    using S = record_schema<T, B>;
+    auto members = B::as_map(v);
+    if (!members) {
+        ec = failure<B>(errc::type_mismatch);
+        return;
+    }
+    constexpr auto canonical = canonical_record_order<B>();
+    if constexpr (canonical.has_value()) {
+        // A strict view guarantees unique keys in the canonical order, so a
+        // closed record is matched position by position with no lookups.
+        if (std::ranges::size(*members) != S::count) {
+            ec = failure<B>(std::ranges::size(*members) < S::count ? errc::missing_field
+                                                                   : errc::unknown_field);
+            return;
+        }
+        auto const& order = S::permutation(*canonical);
+        std::size_t i{};
+        for (auto&& [key, field] : *members) {
+            auto const member = order[i++];
+            auto const name = B::record_key(key);
+            if (!name || *name != S::declared[member]) {
+                ec = failure<B>(errc::unknown_field);
+                return;
+            }
+            S::visit(out, member, [&](auto& m) { detail::project_node<B>(field, m, opt, ec); });
+            if (ec)
+                return;
+        }
+    } else {
+        std::bitset<S::count == 0 ? 1 : S::count> seen;
+        std::size_t matched{};
+        for (auto&& [key, field] : *members) {
+            auto const name = B::record_key(key);
+            if (!name) {
+                ec = failure<B>(errc::type_mismatch);
+                return;
+            }
+            auto const member = S::find(*name);
+            if (member == S::npos) {
+                if (opt.unknown == unknown_keys::ignore)
+                    continue;
+                ec = failure<B>(errc::unknown_field);
+                return;
+            }
+            if (seen.test(member)) {
+                ec = failure<B>(errc::duplicate_key);
+                return;
+            }
+            seen.set(member);
+            ++matched;
+            S::visit(out, member, [&](auto& m) { detail::project_node<B>(field, m, opt, ec); });
+            if (ec)
+                return;
+        }
+        if (matched != S::count)
+            ec = failure<B>(errc::missing_field);
+    }
+}
+
+/** Fill a staged value or append complete entries to a collection. */
+template <class B, class Node, class T>
+void project_node(Node const& v, T& out, project_options const& opt,
+                  boost::system::error_code& ec) {
+    wire::start<B>(out);
+    if constexpr (leaf_for<T, B>) {
+        B::read_leaf(v, out, ec);
+    } else if constexpr (sequence_for<T, B>) {
+        auto items = B::as_sequence(v);
+        if (!items) {
+            ec = failure<B>(errc::type_mismatch);
+            return;
+        }
+        if constexpr (std::ranges::sized_range<decltype(*items)> &&
+                      requires { out.reserve(std::size_t{}); out.max_size(); }) {
+            auto const n = static_cast<std::size_t>(std::ranges::size(*items));
+            if (n <= out.max_size())
+                out.reserve(n);
+        }
+        for (auto&& item : *items) {
+            std::ranges::range_value_t<T const> element{};
+            detail::project_node<B>(item, element, opt, ec);
+            if (ec || !wire::commit<B>(out, std::move(element), ec))
+                return;
+        }
+    } else if constexpr (map_for<T, B>) {
+        auto entries = B::as_map(v);
+        if (!entries) {
+            ec = failure<B>(errc::type_mismatch);
+            return;
+        }
+        for (auto&& [key, field] : *entries) {
+            typename T::key_type k{};
+            B::read_key(key, k, ec);
+            if (ec)
+                return;
+            typename T::mapped_type value{};
+            detail::project_node<B>(field, value, opt, ec);
+            if (ec || !wire::insert_entry<B>(out, std::move(k), std::move(value), ec))
+                return;
+        }
+    } else {
+        static_assert(record_for<T, B>);
+        detail::project_record<B>(v, out, opt, ec);
+    }
+}
+
+}  // namespace detail
+
+/** Project a borrowed view node into an application destination.
+
+    The algorithm only navigates the view, so it never reparses or
+    re-encodes. A binding supplies `as_map`, `as_sequence`, `record_key`,
+    `read_key` and `read_leaf` for its node type, and may declare
+    `canonical_record_order` when its strict views guarantee unique keys in
+    that order. A sequence or map destination is cleared and receives
+    complete entries one at a time, so a failure can leave a prefix. A record
+    or scalar is assigned only after the whole value converted.
+    @tparam B Format binding.
+    @param v Node of a live view, kept stable and disjoint from out.
+    @param out Destination.
+    @param ec Cleared on success, otherwise the first failure.
+    @param opt Projection policy.
+*/
+template <class B, class Node, class T>
+    requires destination_for<T, B>
+void project(Node const& v, T& out, boost::system::error_code& ec, project_options opt = {}) {
+    ec.clear();
+    if constexpr (sequence_for<T, B> || map_for<T, B>) {
+        detail::project_node<B>(v, out, opt, ec);
+    } else {
+        T value{};
+        detail::project_node<B>(v, value, opt, ec);
+        if (!ec)
+            wire::commit<B>(out, std::move(value), ec);
+    }
+}
+
+}  // namespace webcpp::wire
+
+#endif  // WEBCPP_WIRE_PROJECT_HPP
