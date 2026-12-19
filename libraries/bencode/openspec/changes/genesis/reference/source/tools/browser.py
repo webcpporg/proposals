@@ -119,7 +119,6 @@ def suite(xml, root):
         dependencies = target.findall("dependencies/dependency")
         edges = [edge for edge in (required(d.text, "dependency") for d in dependencies)
                  if edge.endswith(".o")]
-
         targets[mode, name] = path, edges
     for mode in MODES:
         for group, stems in names.items():
