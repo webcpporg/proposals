@@ -174,8 +174,11 @@ private:
         return ::operator new(n, std::align_val_t{a});
     }
 
-    void do_deallocate(void* p, std::size_t n, std::size_t a) override {
-        ::operator delete(p, n, std::align_val_t{a});
+    // The unsized form: under Clang before 19, which enables sized
+    // deallocation only with -fsized-deallocation, the standard library
+    // declares no sized form.
+    void do_deallocate(void* p, std::size_t /*unused*/, std::size_t a) override {
+        ::operator delete(p, std::align_val_t{a});
     }
 
     [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& o) const noexcept override {
