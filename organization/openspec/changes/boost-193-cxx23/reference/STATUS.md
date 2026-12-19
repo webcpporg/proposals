@@ -2,10 +2,10 @@
 
 The organization change is a draft. Its starting point is the superproject at
 [385c873](https://github.com/webcpporg/webcpp/commit/385c873).
-The probe and the baseline changes are local. No integration, release or remote CI result is
-claimed. Local superproject commit `9204ae599b5d64b62dc05633e0d7c7344831272a`
+No integration, release or remote CI result is claimed.
+Superproject commit `16a373ab9ceb012fd4167529ba007802ad18da2e`
 on `feature/boost-193-cxx23` pins the candidate revisions of the 18 libraries
-and site. These local pins still require review and integration upstream.
+and site. These pins still require review and integration upstream.
 
 ## Reproduce the allocator check
 

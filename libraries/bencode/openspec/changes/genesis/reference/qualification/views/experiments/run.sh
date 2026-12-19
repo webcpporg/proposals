@@ -13,7 +13,7 @@ export LC_ALL=C PYTHONOPTIMIZE=0
 export CPU=${CPU:-2} JOBS=${JOBS:-4} C=${C:-clang++}
 export L="$(realpath ../../../source)"
 export BASE_INCLUDE="$S/before/include"
-export BASE_REVISION=474d1727d7c09926747466c8484ba4d8043f920e
+export BASE_REVISION=e40d2224e9a7139fb2e6fba7342773e46b71f9e7
 builds=(gcc-o2 clang-o3 gcc-o3 clang-o2)
 case "${1:-}" in
     --check) builds=(gcc-o2) ;;

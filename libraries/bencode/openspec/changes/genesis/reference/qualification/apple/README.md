@@ -39,11 +39,11 @@ The suite does not run benchmarks.
 
 ## Source manifest
 
-- WebCPP Bencode reference in proposals at 53ff55e577408e2a392e604ebb5fd589d4e68696
-- WebCPP build tooling at 9204ae599b5d64b62dc05633e0d7c7344831272a
-- WebCPP Config at 1bde9a73c71ef16abbafe0bd7ed86c3dba2bee9c
-- WebCPP Codecs at 1c813b77793de355fa9a7c0b191a9718c18763f6
-- WebCPP Secure at de64db475eb6e19d68dc3d5d09235797eb6ce5c3
+- WebCPP Bencode reference in proposals at 4afc773dd1b14ae17624462a0b760f1946592f43
+- WebCPP build tooling at 16a373ab9ceb012fd4167529ba007802ad18da2e
+- WebCPP Config at 9c1e5fdaef895f885fc06f8ae1f209caa579fe2d
+- WebCPP Codecs at 9b98b9f1f0c97661f8cf8ff72c9808b5ec97cc3b
+- WebCPP Secure at 317ff017bd500b60a46ba947db253089faa50321
 - Boost 1.93.0 headers and Boost.Build 5.6.2 sources
 
 The included sources are the subset used for native validation. The
@@ -63,8 +63,8 @@ locally. The kit includes no Git metadata or previously built B2 executable.
 set -euo pipefail
 proposals=$(git rev-parse --show-toplevel)
 reference=libraries/bencode/openspec/changes/genesis/reference
-revision=53ff55e577408e2a392e604ebb5fd589d4e68696
-super=9204ae599b5d64b62dc05633e0d7c7344831272a
+revision=4afc773dd1b14ae17624462a0b760f1946592f43
+super=16a373ab9ceb012fd4167529ba007802ad18da2e
 work=$(mktemp -d)
 kit="$work/WebCPP-Bencode-Mac"
 tree="$work/tree"

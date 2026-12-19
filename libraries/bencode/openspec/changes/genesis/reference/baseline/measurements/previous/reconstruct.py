@@ -16,7 +16,7 @@ import subprocess
 
 HERE = Path(__file__).resolve().parent
 TREE = "libraries/bencode/openspec/changes/genesis/reference/source"
-REVISION = "34c7d63317c6de93e1f90373719d874d18e9c6a9"
+REVISION = "3cd86ca83873f682b399167d09c3b384bfca519c"
 DRIVERS = {
     "bench/build.sh": "a68899319f615d7afd24300618b5a3f735d2b3c5bbb418361741e9f665beb5d1",
     "bench/webcpp.cpp": "27005d6a6b39f28a699c3921012c86c110cdb051b4343949b157e09982b77e62",

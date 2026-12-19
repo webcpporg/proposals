@@ -29,8 +29,8 @@ Review the chapter's discussion against the new measurements.
 | [verify.txt](verify.txt), [cross.txt](cross.txt), [edge-automatic.txt](edge-automatic.txt) | Differential checks, peer acceptance and index boundaries. |
 | [pmu.txt](pmu.txt) | Hardware counter availability. The study used instrumented guest instructions. |
 
-The baseline is the read-only index at `474d172`. The optimized comparison
-used the code committed as `f13b669` with an earlier line wrap in
+The baseline is the read-only index at `e40d222`. The optimized comparison
+used the code committed as `dc10f00` with an earlier line wrap in
 `views/index.hpp`. The later API documentation change in `options.hpp`
 separates the brief from the description. These formatting differences
 affect file digests. The [native operation archive](../native/tables.md)

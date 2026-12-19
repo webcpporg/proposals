@@ -11,9 +11,9 @@ times plain `bdecode` on valid inputs with different validation policies.
 
 Run from this directory in a proposals checkout containing the baseline
 commit. [run.sh](run.sh) extracts the original headers from
-`474d1727d7c09926747466c8484ba4d8043f920e` with `git archive` into scratch
+`e40d2224e9a7139fb2e6fba7342773e46b71f9e7` with `git archive` into scratch
 storage. It reads the new headers from [reference/source](../../../source/).
-The optimized snapshot is `f13b6697cd6046097db969f99ce1febc956b6c7d`.
+The optimized snapshot is `dc10f001a2edeeee56a06a0b40839debbe6c2db7`.
 The script leaves both checkouts intact and records source digests for the
 actual build, including any local edits.
 

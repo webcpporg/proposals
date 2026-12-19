@@ -4,8 +4,14 @@
 [reference](source/). The [previous editable implementation](baseline/) is
 retained for historical comparisons. The new implementation is under review
 on `proposal/bencode-genesis`. The borrowed-view reference was committed
-locally as `474d172`, followed by the optimized reader in `f13b669`.
+as `e40d222`, followed by the optimized reader in `dc10f00`.
 The organization has not accepted or published this proposal.
+
+[Revision mapping](qualification/revisions.csv) links the original local
+measurements to the corresponding commits on GitHub. Commit metadata and
+the superproject's submodule references changed for publication. Each
+library and proposal commit retained its original file tree. The archived
+logs retain the identifiers used when the measurements were taken.
 
 ## Progress by task
 
@@ -45,11 +51,11 @@ of a nested document and application functions with names also used inside
 the adapter. The [verification plan](plan.md) explains how to repeat the checks.
 
 The [mapping checks](qualification/mapping/summary.csv) used C++23,
-Boost 1.93.0 and WebCPP revision `9204ae599b5d64b62dc05633e0d7c7344831272a`
+Boost 1.93.0 and WebCPP revision `16a373ab9ceb012fd4167529ba007802ad18da2e`
 on Linux x86-64. The [source manifest](qualification/mapping/sources.sha256)
 identifies the reference under test. Each column counts executions of
 applicable registrations. The [full Clang results](qualification/mapping/clang-linux.csv)
-cover the Linux build of `53ff55e`. Both WASI runs cover only the new test
+cover the Linux build of `4afc773`. Both WASI runs cover only the new test
 and example. The [offline Apple Clang kit](qualification/apple/README.md)
 uses the same reference revision. Apple Clang and MSVC remain unverified.
 
@@ -74,8 +80,8 @@ encoder. Direct input and projection agreed. Canonical output reproduced all
 ## Earlier optimized reader on Linux x86-64
 
 The qualification used the optimized headers from proposals revision
-`239141fdcb7bda58b9a3a24da79c26a739df3a08`, WebCPP revision
-`9204ae599b5d64b62dc05633e0d7c7344831272a`, Boost 1.93.0 and C++23.
+`5bcd7a625e14443dd0831228ed77d7f34c4a2ebd`, WebCPP revision
+`16a373ab9ceb012fd4167529ba007802ad18da2e`, Boost 1.93.0 and C++23.
 Each B2 build started in a separate tree. The [benchmark chapter](source/doc/benchmarks.adoc)
 separates borrowed indexing, the native operation suite and browser workloads.
 
@@ -125,7 +131,7 @@ The [view replay](qualification/workloads/README.md) checks all ten native
 view inputs with automatic growth and a capacity estimate on WebAssembly.
 The [trace](qualification/trace.log) covers scenario
 bindings and the reporting tests. The separate native benchmark was refreshed at
-`f13b669`. See the [benchmark tables](qualification/native/tables.md),
+`dc10f00`. See the [benchmark tables](qualification/native/tables.md),
 [environment and source digests](qualification/native/environment.txt) and
 [method](source/bench/README.md) for synthetic native inputs. The libtorrent
 comparison applies to borrowed indexing on valid inputs only. Typed construction

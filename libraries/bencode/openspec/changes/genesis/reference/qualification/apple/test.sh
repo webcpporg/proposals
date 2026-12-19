@@ -50,8 +50,8 @@ finish() {
 trap finish EXIT
 
 {
-    echo "Bencode proposal 53ff55e577408e2a392e604ebb5fd589d4e68696"
-    echo "WebCPP 9204ae599b5d64b62dc05633e0d7c7344831272a"
+    echo "Bencode proposal 4afc773dd1b14ae17624462a0b760f1946592f43"
+    echo "WebCPP 16a373ab9ceb012fd4167529ba007802ad18da2e"
     echo "Boost 1.93.0 and C++23"
     date -u
     sw_vers
