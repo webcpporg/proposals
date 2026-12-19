@@ -46,18 +46,21 @@ class document_view {
     friend struct detail::index_builder;
 
     byte_view source_;
-    std::pmr::vector<index_record> owned_;
+    // The records the index owns; none over caller storage, where no container
+    // is constructed at all: a debug MSVC container allocates a block through
+    // its allocator whenever it is constructed or moved, even when empty.
+    std::optional<std::pmr::vector<index_record>> owned_;
     index_record const* records_{};
     std::size_t used_{};
 
     document_view(byte_view source, std::pmr::vector<index_record>&& owned) noexcept
         : source_(source),
           owned_(std::move(owned)),
-          records_(owned_.data()),
-          used_(owned_.size()) {}
+          records_(owned_->data()),
+          used_(owned_->size()) {}
 
     document_view(byte_view source, index_record const* fixed, std::size_t used) noexcept
-        : source_(source), owned_(std::pmr::null_memory_resource()), records_(fixed), used_(used) {}
+        : source_(source), records_(fixed), used_(used) {}
 
 public:
     /** Take the index without copying it.
@@ -254,7 +257,8 @@ template <stable_byte_range R, detail::index_resource P>
 
 /** Index into caller storage without allocating records.
 
-    Nesting beyond 16 levels takes frames from `frames`; pass
+    A document nested 16 levels deep or less allocates nothing at all, from
+    any resource; deeper nesting takes frames from `frames`. Pass
     std::pmr::null_memory_resource() with a max_depth of 16 or less to
     forbid every allocation.
     @tparam R Stable contiguous byte range.

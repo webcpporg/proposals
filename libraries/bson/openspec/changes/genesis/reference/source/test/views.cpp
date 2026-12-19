@@ -7,6 +7,7 @@
 // Borrowed views: complete indexes over every fixture, exact intervals,
 // payloads, repeated names, PMR and fixed storage, limits and lifetime.
 
+#include "bookkeeping.hpp"
 #include "fixtures.hpp"
 #include "support.hpp"
 
@@ -165,15 +166,21 @@ void integers() {
     BOOST_TEST(root.at("d")->to_integer<int>().error() == errc::type_mismatch);
 }
 
-/** Track live bytes and allocations of one resource. */
+/** Track live bytes and allocations of one resource. A standard container's
+    own block (bookkeeping.hpp) is live while it is held, and counted by
+    all_allocations only: it is no record of the index. */
 struct tracked final : std::pmr::memory_resource {
     std::size_t live{};
     std::size_t allocations{};
+    std::size_t all_allocations{};
 
 private:
     void* do_allocate(std::size_t n, std::size_t a) override {
         live += n;
-        ++allocations;
+        ++all_allocations;
+        if (!is_bookkeeping(n, a)) {
+            ++allocations;
+        }
         return std::pmr::new_delete_resource()->allocate(n, a);
     }
 
@@ -189,6 +196,7 @@ private:
 };
 
 // Records come from the caller's resource, moves keep handles, nothing leaks.
+// The counts leave out a standard container's own block (bookkeeping.hpp).
 void pmr() {
     auto const input = valid_fixtures()[3];
     tracked memory;
@@ -199,6 +207,7 @@ void pmr() {
         auto const allocations = memory.allocations;
         auto const root = parsed->root();
         auto const moved = std::move(*parsed);
+        // A move allocates no record.
         BOOST_TEST_EQ(memory.allocations, allocations);
         // The records did not move: earlier handles still read them.
         BOOST_TEST_EQ(*root.at("after")->as_int32(), 7);
@@ -241,6 +250,40 @@ void fixed_storage() {
     std::vector<views::index_record> spare(100);
     auto const in_vector = views::parse_view(input, spare);
     BOOST_TEST(in_vector.has_value());
+}
+
+// Over caller storage nothing at all is allocated, from any resource, not even
+// the block a debug MSVC container takes from its allocator whenever it is
+// constructed or moved: no container is built, so a document over the null
+// resource neither throws nor ends the program, when it is built or moved.
+void fixed_storage_allocates_nothing() {
+    auto const input = valid_fixtures()[3];
+    std::array<views::index_record, 6> first;
+    std::array<views::index_record, 6> second;
+    std::array<views::index_record, 6> third;
+    tracked frames;
+    tracked fallback;
+    auto const build = [&] {
+        auto parsed = views::parse_view(input, first, bson::parse_options(), &frames);
+        if (BOOST_TEST(parsed.has_value())) {
+            auto const moved = std::move(*parsed);
+            BOOST_TEST_EQ(moved.record_count(), 6u);
+            BOOST_TEST_EQ(*moved.root().at("after")->as_int32(), 7);
+        }
+        // Frames from the default resource, which is fallback here.
+        auto const by_default = views::parse_view(input, second);
+        BOOST_TEST(by_default.has_value());
+        auto const forbidden = views::parse_view(input, third, bson::parse_options(),
+                                                 std::pmr::null_memory_resource());
+        if (BOOST_TEST(forbidden.has_value())) {
+            BOOST_TEST_EQ(*forbidden->root().at("o")->at("a")->at(std::size_t{1})->as_bool(), true);
+        }
+    };
+    auto* const previous = std::pmr::set_default_resource(&fallback);
+    BOOST_TEST_NO_THROW(build());
+    static_cast<void>(std::pmr::set_default_resource(previous));
+    BOOST_TEST_EQ(frames.all_allocations, 0u);
+    BOOST_TEST_EQ(fallback.all_allocations, 0u);
 }
 
 // Limits apply to views exactly as to the other readers.
@@ -298,6 +341,7 @@ int main() {
     integers();
     pmr();
     fixed_storage();
+    fixed_storage_allocates_nothing();
     limits();
     ranges();
     return boost::report_errors();
