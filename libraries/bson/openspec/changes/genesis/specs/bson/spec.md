@@ -261,16 +261,27 @@ root as a fresh parser would, whatever ended the previous root.
 
 ### Requirement: B18 Generic events and the bridge
 
-Each BSON value SHALL be one Wire event; integers SHALL carry their type byte. The event writer
-SHALL declare only what BSON represents and SHALL refuse every other event with
-`unsupported_value` without writing. Forwarding a `wire_cursor` through `adapters::forward` into
-the encoder SHALL reproduce canonical input exactly.
+Each BSON value SHALL be one Wire event; integers SHALL carry their type byte in `subtype`. The
+event writer SHALL declare only what BSON represents and SHALL refuse every other event with
+`unsupported_value` without writing. It SHALL declare `integer(negative, argument, subtype)`, so
+that forwarding a `wire_cursor` into the encoder through `adapters::forward` or plain
+`wire::forward` keeps int32 and int64 apart and reproduces canonical input exactly. An integer
+whose subtype is not a BSON integer type byte SHALL take the smallest of int32 and int64 that
+holds it.
 
 #### Scenario: B18 Lossless copy
 
 - **GIVEN** a document of every native type, deprecated ones included
 - **WHEN** its generic events are forwarded into the encoder
 - **THEN** the output equals the input
+
+#### Scenario: B18 Integer widths through wire::forward
+
+- **GIVEN** a document of int32 and int64 values at the limits of both ranges, at the root and
+  nested, including an int64 holding 1
+- **WHEN** its `wire_cursor` events go through plain `wire::forward` into the encoder
+- **THEN** the output equals the input, and an integer event of subtype 0x10 whose value needs
+  int64 is refused with `unsupported_value`
 
 #### Scenario: B18 Lossy events
 

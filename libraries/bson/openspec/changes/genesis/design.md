@@ -109,12 +109,20 @@ event).
 
 ### D11. The bridge keeps BSON integer types
 
-The event writer declares exactly what BSON represents. Because `wire::forward` does not pass an
-integer's subtype, `adapters::forward` passes the BSON type byte so canonical input copies exactly;
-without it an integer takes the smallest of int32 and int64. Native events carry no format
-identity, so a native event is accepted only when its code is a BSON type byte and its data a
-valid encoding of that type. Rejected: refusing all integers through `wire::forward` (no
-cross-format bridging).
+The event writer declares exactly what BSON represents. `wire_cursor` puts the type byte of an
+int32 or int64 (0x10 or 0x12) in the integer event's `subtype`, and since Wire commit 5d8dcf8
+`wire::forward` passes `subtype` to a writer that declares `integer(negative, argument, subtype)`.
+The event writer declares that overload: subtype 0x10 writes int32 (a value outside int32 is
+refused), 0x12 writes int64, and any other subtype, as from another format, takes the smallest of
+int32 and int64 that holds the value. So forwarding BSON to BSON through plain `wire::forward`,
+`adapters::forward` or either `encoder_visitor` keeps int32 and int64 apart and copies canonical
+input exactly (test `bridge`). `adapters::forward` is `wire::forward` with the refusals Wire
+reports in its own category reported as `bson::errc::unsupported_value`. Native events carry no
+format identity, so a native event is accepted only when its code is a BSON type byte and its data
+a valid encoding of that type. Rejected: refusing all integers through `wire::forward` (no
+cross-format bridging); writing every integer as int64 (int32 input would not copy exactly); a
+BSON-specific integer path in `adapters::forward` beside Wire's (two copies of one rule, needed
+only while `wire::forward` did not pass the subtype).
 
 ### D12. The MongoDB corpus is committed as an external oracle
 
@@ -148,8 +156,9 @@ to maintain); deriving fixtures from its byte strings.
   caller resource, bounded by `max_document_size / 5`.
 - [Typed parsing in fragments cannot look ahead] -> `parser_for` stops at the first refusal;
   `parse_into` on complete input reports malformations first.
-- [Plain `wire::forward` cannot keep int64 for small values] -> documented; `adapters::forward`
-  keeps it; reported as a Wire gap.
+- [A foreign integer event whose `subtype` happens to be 0x10 or 0x12 is written as that BSON
+  type] -> a value outside int32 under 0x10 is refused, never truncated; events carry no format
+  identity (O2).
 - [The corpus's licence (non-commercial, share-alike) differs from the library's] -> it stays in
   `test/external/bson-corpus` with its licence and record, no header includes or installs it, and
   no BSL-1.0 file is derived from it; a distribution that leaves the directory out makes the test
@@ -163,7 +172,8 @@ precedent for operation names until Codecs decision 31 rules on verbs.
 ## Open Questions
 
 - O1. Should Wire's `forward` pass the event's `subtype` to `integer()` (or the whole event), so
-  every format keeps integer widths through the generic bridge?
+  every format keeps integer widths through the generic bridge? Resolved by Wire commit 5d8dcf8,
+  which passes it to `integer(negative, argument, subtype)` (D11).
 - O2. Should Wire's native events carry a format identity, so a writer can refuse foreign native
   events whose codes collide with its own?
 - O3. Should `wire::basic_serializer` expose a size hint from the plan? BSON reports it through its

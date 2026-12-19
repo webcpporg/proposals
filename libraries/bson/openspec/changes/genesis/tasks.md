@@ -13,7 +13,7 @@
 ## 3. Wire binding
 
 - [x] 3.1 Binding, structural writer, typed parsing through the parser, projection and serialize; parser_for reusable after any failure; compile-time exclusions (tests mapping, concepts, negative tests).
-- [x] 3.2 Event writer, adapters::forward and lossless copies of canonical input (test bridge).
+- [x] 3.2 Event writer with integer(negative, argument, subtype), adapters::forward and lossless copies of canonical input through adapters::forward and plain wire::forward (test bridge).
 - [x] 3.3 Typed properties over random values with recorded seeds (tests property, differential).
 - [x] 3.4 Optional Codecs adapter and target `//codecs` (test codecs).
 
@@ -27,4 +27,4 @@
 - [ ] 4.6 Lane: Clang 18 on Linux passes only with a one-line Wire fix for a compiler crash (see status).
 - [ ] 4.7 Lanes: MSVC, Chrome and Firefox; the clang-tidy lint.
 - [ ] 4.8 Cross-format conformance suite with the other Wire formats (owned by the Wire lead).
-- [ ] 4.9 Owner rulings on the open questions O1 to O6.
+- [ ] 4.9 Owner rulings on the open questions O2 to O6 (Wire resolved O1).

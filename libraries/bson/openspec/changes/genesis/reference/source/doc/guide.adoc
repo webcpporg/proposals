@@ -30,7 +30,7 @@ WebCPP Wire for the parts every data format shares: application records, events,
 |Pull events from a complete buffer, or several documents in a row |`cursor`, `wire_cursor` |<<bson-streaming,Streaming>>
 |Write a document into caller storage or a container |`encoder<Sink>` |<<bson-native-types,Native types>>
 |Read or write application records, sequences and maps |`parse_into`, `adapters::project`, `serialize`, `serializer` |<<bson-mapping,Mapping>>
-|Copy events from any Wire cursor into BSON |`adapters::event_writer`, `adapters::forward` |<<bson-native-types,Native types>>
+|Copy events from any Wire cursor into BSON |`adapters::event_writer` with `wire::forward` or `adapters::forward` |<<bson-native-types,Native types>>
 |Integrate with WebCPP Codecs |`codecs::encode`, `codecs::decode<T>` |<<bson-codecs,Codecs>>
 |===
 

@@ -137,10 +137,13 @@ boost::system::result<void> replay(cursor& in, encoder<Sink>& out) {
     identity, so a foreign native event whose code is also a BSON type byte
     is accepted only when its data is a valid encoding of that type.
 
-    An integer goes to int32 when its event's `subtype` is 0x10 and to int64
-    when it is 0x12 (refused when it does not fit int32), so forwarding a
-    wire_cursor through adapters::forward or wire::forward, which both pass
-    the subtype, reproduces canonical input exactly. With any other subtype
+    Its integer(negative, argument, subtype) receives the `subtype` of each
+    integer event, which wire::forward passes to a writer that declares it:
+    an integer goes to int32 when the subtype is 0x10 (refused when it does
+    not fit) and to int64 when it is 0x12, the type bytes wire_cursor puts
+    there, so forwarding BSON to BSON through wire::forward, adapters::forward
+    or either encoder_visitor keeps int32 and int64 apart and reproduces
+    canonical input exactly. With any other subtype, as from another format,
     an integer takes the smallest of int32 and int64 that holds it. The
     encoder checks the sequence: a misplaced event is refused with the
     encoder's own error.
@@ -191,6 +194,9 @@ struct event_writer {
     result_type boolean(bool value) { return out.boolean(value); }
 
     /** Write an integer without a BSON type byte: int32 when it fits, else int64.
+
+        wire::forward calls the three-argument overload; this one serves
+        direct callers that have no type byte.
         @param negative The value is -1 - argument when true.
         @param argument Magnitude as in wire::event.
         @return Success, unsupported_value outside int64, or the encoder's failure.
@@ -199,13 +205,15 @@ struct event_writer {
         return integer(negative, argument, 0);
     }
 
-    /** Write an integer with the type byte of its source event.
+    /** Write an integer with the subtype of its event, which wire::forward passes.
         @param negative The value is -1 - argument when true.
         @param argument Magnitude as in wire::event.
-        @param type 0x10 for int32, 0x12 for int64, anything else for the smallest.
+        @param subtype The event's `subtype`: 0x10 for int32 (unsupported_value
+        when the value does not fit), 0x12 for int64, anything else for the
+        smallest of int32 and int64 that holds the value.
         @return Success, unsupported_value, or the encoder's failure.
     */
-    result_type integer(bool negative, std::uint64_t argument, std::int64_t type) {
+    result_type integer(bool negative, std::uint64_t argument, std::int64_t subtype) {
         constexpr auto max64 = static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
         if (argument > max64) {
             return refuse();
@@ -213,10 +221,10 @@ struct event_writer {
         auto const v = negative ? -static_cast<std::int64_t>(argument) - 1
                                 : static_cast<std::int64_t>(argument);
         bool const fits32 = std::in_range<std::int32_t>(v);
-        if (type == static_cast<std::int64_t>(element_type::int64)) {
+        if (subtype == static_cast<std::int64_t>(element_type::int64)) {
             return out.int64(v);
         }
-        if (type == static_cast<std::int64_t>(element_type::int32) && !fits32) {
+        if (subtype == static_cast<std::int64_t>(element_type::int32) && !fits32) {
             return refuse();
         }
         return fits32 ? out.int32(static_cast<std::int32_t>(v)) : out.int64(v);
@@ -410,12 +418,13 @@ private:
     }
 };
 
-/** Forward one generic event to a BSON event writer, keeping int32 and int64 apart.
+/** Forward one generic event to a BSON event writer, reporting refusals in BSON's category.
 
-    An integer event goes to the writer's three-argument integer() with its
-    `subtype`, so a BSON type byte from wire_cursor survives; every other
-    event goes through wire::forward. A refusal is reported as
-    bson::errc::unsupported_value.
+    It is wire::forward, which passes an integer's `subtype` to the writer's
+    three-argument integer() and so keeps int32 and int64 apart, except that
+    an event the writer lacks or a fragment, which wire::forward reports as
+    wire::errc::unsupported_value, is reported as
+    bson::errc::unsupported_value, the code the writer's own refusals carry.
     @tparam W An event writer.
     @param e Event to forward.
     @param w Event writer.
@@ -424,15 +433,6 @@ private:
 */
 template <class W>
 wire::flow forward(wire::event const& e, W& w, boost::system::error_code& ec) {
-    if constexpr (requires { w.integer(e.negative, e.argument, e.subtype); }) {
-        if (e.kind == wire::event_kind::integer && !e.partial) {
-            auto const r = w.integer(e.negative, e.argument, e.subtype);
-            if (!r) {
-                ec = w.error_of(r);
-            }
-            return wire::flow::next;
-        }
-    }
     auto const flow = wire::forward(e, w, ec);
     if (ec == wire::errc::unsupported_value) {
         ec = make_error_code(errc::unsupported_value);
@@ -440,9 +440,11 @@ wire::flow forward(wire::event const& e, W& w, boost::system::error_code& ec) {
     return flow;
 }
 
-/** Present an event writer as a visitor that keeps BSON integer types.
+/** Present an event writer as a visitor that forwards through adapters::forward.
 
-    Use it with wire::drive to copy a cursor into an encoder.
+    Use it with wire::drive to copy a cursor into an encoder; refusals carry
+    bson::errc::unsupported_value. wire::encoder_visitor copies alike and
+    reports wire::errc::unsupported_value for an event the writer lacks.
     @tparam W An event writer.
 */
 template <class W>
