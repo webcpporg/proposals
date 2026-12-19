@@ -223,10 +223,15 @@ include::{examples}/message_pack/manifest.cpp[tag=serializer,indent=0]
 [#message_pack-errors]
 == Errors
 
-Every failure is a `boost::system::error_code` in the category
+Native MessagePack errors use `boost::system::error_code` in the category
 `webcpp.message_pack`, whose fixed 64-bit identity spells "message_" in ASCII.
 Readers also give the absolute byte offset of the token that failed, or of the
 end of the input when a value was expected there. The values are stable.
+
+Codecs reports `codecs::error::input_too_long` for a saturated encoded size,
+including a refusal of the output budget. For a valid size that exceeds
+the caller's span, it reports `codecs::error::output_too_small`.
+Neither refusal writes to the span.
 
 [cols="1,2,4",options="header"]
 |===

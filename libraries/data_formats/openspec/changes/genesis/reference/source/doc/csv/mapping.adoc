@@ -93,8 +93,10 @@ specializes `codecs::value_codec` for `csv::format`, whose `read` and
 `write` members select decoding and encoding options.
 `encoded_size` counts the exact number of characters with a counting
 sink. `encode` writes into the span Codecs prepared. `decode<T>` reads a
-complete table into a fresh value. A budget refusal saturates the size.
-A short output span gives `codecs::error::output_too_small`.
+complete table into a fresh value. A budget refusal saturates the size
+and gives `codecs::error::input_too_long` even with an empty output span.
+A short span for a valid size gives `codecs::error::output_too_small`.
+Neither refusal writes to the span.
 
 [source,cpp]
 ----

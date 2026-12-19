@@ -31,6 +31,7 @@ struct contract {
     using format_type = Format;
     static constexpr auto root = Root;
     std::string_view name;
+    Format limited;
     std::string_view bytes;
     std::string_view invalid;
     std::string_view nested_exclusion{};
@@ -44,11 +45,13 @@ void each(Visit&& visit) {
     namespace df = webcpp::data_formats;
     visit(contract<df::bencode::format, root_kind::value>{
         .name = "bencode",
+        .limited = {.limits = {.max_output_size = 4}},
         .bytes = "d6:lengthi42e4:name4:demoe"sv,
         .invalid = "d6:lengthi42e4:name4:dem"sv,
     });
     visit(contract<df::cbor::format, root_kind::value>{
         .name = "cbor",
+        .limited = {.encoding = {.max_output_bytes = 4}},
         .bytes = "\xa2\x64name\x64"
                  "demo\x66length\x18\x2a"sv,
         .invalid = "\xa2\x64name\x64"
@@ -56,6 +59,7 @@ void each(Visit&& visit) {
     });
     visit(contract<df::message_pack::formats::message_pack_t, root_kind::value>{
         .name = "message_pack",
+        .limited = {.writing = {.max_output_bytes = 4}},
         .bytes = "\x82\xa4name\xa4"
                  "demo\xa6length\x2a"sv,
         .invalid = "\x82\xa4name\xa4"
@@ -63,11 +67,13 @@ void each(Visit&& visit) {
     });
     visit(contract<df::bson::format, root_kind::document>{
         .name = "bson",
+        .limited = {.limits = {.max_document_size = 10}},
         .bytes = "\x24\0\0\0\x02name\0\x05\0\0\0demo\0\x12length\0\x2a\0\0\0\0\0\0\0\0"sv,
         .invalid = "\x24\0\0\0\x02name\0\x05\0\0\0demo\0\x12length\0\x2a\0\0\0\0\0\0\0!"sv,
     });
     visit(contract<df::ubjson::format, root_kind::value>{
         .name = "ubjson",
+        .limited = {.output = {.max_output_size = 4}},
         .bytes = "{#U\x02U\x04nameSU\x04"
                  "demoU\x06lengthU\x2a"sv,
         .invalid = "{#U\x02U\x04nameSU\x04"
@@ -75,6 +81,7 @@ void each(Visit&& visit) {
     });
     visit(contract<df::csv::format, root_kind::table>{
         .name = "csv",
+        .limited = {.write = {.encoding = {.limits = {.max_input_bytes = 4}}}},
         .bytes = "name,length\r\ndemo,42\r\n"sv,
         .invalid = "name,length\r\ndemo,x\r\n"sv,
         .nested_exclusion = "CSV rows have scalar columns. A nested record or map is not a cell.",

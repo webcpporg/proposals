@@ -80,9 +80,9 @@ namespace webcpp::codecs {
     encode counts the exact size with a counting sink, then writes into the
     span Codecs preflighted, through the same structural writer as
     the pull serializer. Both readers use the same grammar without an index.
-    decode_into can update the supplied table before detecting a failure. The source must stay
-   unchanged through sizing and writing. Errors keep their webcpp.csv codes, except an output span
-   that is too short, which is codecs' output_too_small.
+    decode_into may leave a partial table. Keep the source stable during encoding.
+    Codecs reports input_too_long for a saturated size and output_too_small for
+    a short span. Native CSV errors retain their original codes.
     @tparam T A data_formats::csv::table_source.
 */
 template <data_formats::csv::table_source T>

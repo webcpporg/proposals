@@ -13,6 +13,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory_resource>
 #include <optional>
 #include <span>
@@ -139,6 +140,18 @@ void reference_bytes(Case const& fixture) {
     std::array<unit<Case>, 64> buffer{};
     if (!BOOST_TEST(n > 0 && n + 2 <= buffer.size())) {
         return;
+    }
+    // Saturation means the format rejected the size. Even a larger span cannot help.
+    BOOST_TEST_EQ(codecs::encoded_size(fixture.limited, expected),
+                  (std::numeric_limits<std::size_t>::max)());
+    auto const budget = codecs::encode(fixture.limited, expected);
+    BOOST_TEST(!budget && budget.error() == codecs::error::input_too_long);
+    buffer.fill(guard);
+    for (auto const capacity : {std::size_t{0}, n, buffer.size() - 2}) {
+        auto const blocked =
+            codecs::encode(fixture.limited, expected, std::span(buffer).subspan(1, capacity));
+        BOOST_TEST(!blocked && blocked.error() == codecs::error::input_too_long);
+        BOOST_TEST(std::ranges::all_of(buffer, [](auto byte) { return byte == guard; }));
     }
     for (std::size_t capacity = 0; capacity < n; ++capacity) {
         buffer.fill(guard);

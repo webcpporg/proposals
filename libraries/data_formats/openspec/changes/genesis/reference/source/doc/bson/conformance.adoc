@@ -10,12 +10,15 @@
 [#bson-errors]
 === Errors
 
-Every failure is a `bson::errc` in the category `webcpp.bson` (identity
-`0x62736f6e00000000`, the ASCII name), except the two conditions BSON shares
-with every Wire format and does not rename: a full `span_sink` and a zero
-capacity read are `wire::errc::insufficient_buffer`. Values are stable and
-never reused. A reading failure carries the absolute offset named below,
-counted from the first byte given to the reader.
+Native BSON errors use `bson::errc` in the category `webcpp.bson` (identity
+`0x62736f6e00000000`, the ASCII name). Values are stable and never reused.
+A reading failure carries the absolute offset named below, counted from the
+first byte given to the reader. A full `span_sink` and a zero-capacity
+serializer read report `wire::errc::insufficient_buffer`.
+
+Codecs reports `codecs::error::input_too_long` when the document size
+exceeds its configured budget. If the size is valid but the caller's
+span is too short, Codecs reports `codecs::error::output_too_small`.
 
 [cols="1,3,3",options="header"]
 |===

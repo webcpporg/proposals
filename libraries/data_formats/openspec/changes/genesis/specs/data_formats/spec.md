@@ -62,6 +62,13 @@ during Codecs preflight SHALL report `codecs::error::input_too_long`. A fixed in
 construct a dynamic index container. Checked MSVC builds SHALL probe a caller's resource
 before construction where a refused proxy in a nonthrowing constructor would terminate.
 
+#### Scenario: Saturated size and caller storage
+
+- **GIVEN** a format whose output budget makes the encoded size of the reference record `SIZE_MAX`
+- **WHEN** the caller tries owning output and spans of zero, exact and larger capacity
+- **THEN** each operation reports `codecs::error::input_too_long`
+- **AND** every byte of caller storage retains its original value
+
 #### Scenario: Refusing memory resource
 
 - **GIVEN** an exception-enabled build and a caller resource that refuses every allocation
@@ -686,10 +693,12 @@ represent SHALL be refused with unsupported_value and SHALL write nothing.
 
 ### Requirement: MessagePack M29 Errors
 
-Every failure SHALL be an error code in the category webcpp.message_pack with a stable value, a
-sink's own code, or one of these codes of the category webcpp.wire: unsupported_value when
-`wire::forward` or the event writer refuses an event, and stopped, which has no MessagePack
-counterpart. Every other shared Wire condition SHALL use the MessagePack code of the same name.
+Native MessagePack failures SHALL use stable codes in the category `webcpp.message_pack`.
+A sink MAY return its own error. A refused event in `wire::forward` or the event writer
+SHALL retain `wire::errc::unsupported_value`. The Wire condition `stopped` has no
+MessagePack counterpart. The binding SHALL translate `invalid_text` to `invalid_utf8`
+and use the matching native code for other shared conditions with a native counterpart.
+Complete conversions SHALL preserve Codecs preflight errors.
 
 #### Scenario: MessagePack M29 Shared condition
 
@@ -1675,9 +1684,10 @@ an out-of-range single position, a zero position or an inverse range, and clip r
 
 ### Requirement: CSV C22 Errors and exception modes
 
-Every failure SHALL be a stable `webcpp.csv` code whose message is its name; readers SHALL locate
-failures by offset, record and field. Every operation SHALL work without exceptions, and the
-throwing overloads SHALL exist only when exceptions are enabled.
+Native CSV failures SHALL use stable `webcpp.csv` codes whose messages are their names.
+Readers SHALL locate failures by offset, record and field. Complete conversions SHALL
+preserve Codecs preflight errors. Every operation SHALL work without exceptions.
+Throwing overloads SHALL exist only when exceptions are enabled.
 
 #### Scenario: CSV C22 Both modes
 

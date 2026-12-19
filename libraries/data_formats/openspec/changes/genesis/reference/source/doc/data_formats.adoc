@@ -63,6 +63,12 @@ produce bytes. CSV produces text.
 |`decode_into(format, input, out)` |Fill an existing destination using a codec that supports direct input. Keep the input and destination disjoint.
 |===
 
+When `encoded_size` returns `SIZE_MAX`, the format has refused the size.
+Both owning and span forms of `encode` report `codecs::error::input_too_long`.
+Check the format's limits before retrying. For a valid size larger than
+the available span, `encode` reports `codecs::error::output_too_small`.
+A larger span can resolve that case. Both checks leave the buffer untouched.
+
 Check the result before using the value. Configuration and input bound
 checks in Codecs precede any update. Once decoding starts, a failure may
 leave updated fields or a prefix of complete elements. The destination

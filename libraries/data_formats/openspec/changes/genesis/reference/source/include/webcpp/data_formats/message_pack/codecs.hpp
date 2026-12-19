@@ -88,13 +88,14 @@ namespace webcpp::codecs {
 
 /** Convert a Wire source or destination through its MessagePack mapping.
 
-    encoded_size counts with an encoder over a counting sink; encode writes
-    through the pull serializer into the span Codecs preflighted; decode
+    encoded_size counts with an encoder over a counting sink. The pull
+    serializer writes into the span Codecs preflighted. The decoder
     parses the single root directly into a fresh value without an index,
     with the format's budgets and mapping policy, so trailing bytes fail.
     A destination may be insertable without knowing its size. Only
     encoding requires every sequence and map to supply a count.
-    Every failure keeps its MessagePack code.
+    Codecs reports input_too_long for a saturated size and output_too_small for
+    a short span. Native MessagePack errors retain their original codes.
     @tparam Text How std::string treats the bytes of a str.
     @tparam T The application type.
 */

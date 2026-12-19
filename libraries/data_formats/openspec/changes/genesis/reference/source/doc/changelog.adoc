@@ -17,4 +17,5 @@
 * Added Wire bindings for described records and optional Codecs adapters for complete value conversions.
 * Added MongoDB Extended JSON input and Decimal128 text conversion for BSON.
 * Added six practical examples and tests for recognizer state, memory ownership, numeric conversions and fragmented input.
+* Added shared tests for output budget refusals and unchanged caller buffers across all six formats.
 // end::unreleased[]
