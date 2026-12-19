@@ -13,6 +13,7 @@
 #include <boost/describe.hpp>
 
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <map>
@@ -273,6 +274,45 @@ void allocator_first_construction() {
     error_code ec;
     BOOST_TEST(sequence.publish(out, ec));
     BOOST_TEST(!ec && out.size() == 1 && out.front().origin == &pool);
+}
+
+void stage_nested_vectors() {
+    // An empty row must be constructible even when its cells need an argument.
+    struct cell {
+        explicit cell(int /*value*/) {}
+    };
+
+    static_assert(!std::default_initializable<cell>);
+    auto const check = []<class Row, class Allocator>(std::vector<Row, Allocator> const& out) {
+        std::optional<Row> pending;
+        auto& row = wire::stage_element(pending, out);
+        BOOST_TEST(pending && &row == &*pending);
+        BOOST_TEST(row.empty());
+        BOOST_TEST(row.get_allocator() == out.get_allocator());
+        row.emplace_back(42);
+        BOOST_TEST_EQ(row.size(), 1u);
+        BOOST_TEST(out.empty());
+    };
+    std::pmr::monotonic_buffer_resource pool;
+    check(std::pmr::vector<std::pmr::vector<int>>(&pool));
+    check(std::pmr::vector<std::pmr::vector<cell>>(&pool));
+    check(std::vector<std::vector<cell>>{});
+
+    // The count overload would instantiate an unavailable allocator-only constructor.
+    struct allocator_cell {
+        using allocator_type = std::pmr::polymorphic_allocator<int>;
+        allocator_cell() = default;
+
+        allocator_cell(int /*value*/, allocator_type /*allocator*/) {}
+    };
+
+    using row_type = std::pmr::vector<allocator_cell>;
+    static_assert(std::default_initializable<allocator_cell>);
+    static_assert(std::uses_allocator_v<allocator_cell, row_type::allocator_type>);
+    std::pmr::vector<row_type> const out(&pool);
+    std::optional<row_type> pending;
+    auto const& row = wire::stage_element(pending, out);
+    BOOST_TEST(row.empty() && row.get_allocator().resource() == &pool);
 }
 
 template <bool Reuse>
@@ -652,6 +692,7 @@ int main() {
     record_key_storage();
     invalid_key_blocks_publication();
     allocator_first_construction();
+    stage_nested_vectors();
     publish_requires_an_element<false>();
     publish_requires_an_element<true>();
     interrupted_sequence();

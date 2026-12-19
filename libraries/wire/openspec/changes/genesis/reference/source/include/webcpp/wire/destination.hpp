@@ -17,6 +17,9 @@
 #include <concepts>
 #include <cstddef>
 #include <memory>
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+#include <memory_resource>
+#endif
 #include <optional>
 #include <ranges>
 #include <tuple>
@@ -70,6 +73,48 @@ concept allocator_input =
     std::uses_allocator_v<V, A> && (std::constructible_from<V, std::allocator_arg_t, A const&> ||
                                     std::constructible_from<V, A const&>);
 
+/** Construct an allocator-aware element using its selected protocol.
+    @tparam V Element type.
+    @tparam A Allocator selected by the destination.
+    @param pending Storage for the element.
+    @param allocator Destination allocator.
+    @return The newly constructed element.
+*/
+template <class V, class A>
+V& emplace_element(std::optional<V>& pending, A const& allocator) {
+    return std::apply([&](auto const&... args) -> V& { return pending.emplace(args...); },
+                      std::uses_allocator_construction_args<V>(allocator));
+}
+
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+/** Keep a refused iterator proxy in the caller's allocation error path.
+    @tparam E Value type of the pending vector.
+    @tparam U Value type of the destination allocator.
+    @param pending Storage for the vector.
+    @param allocator Destination allocator.
+    @return The newly constructed vector.
+*/
+template <class E, class U>
+std::pmr::vector<E>& emplace_element(std::optional<std::pmr::vector<E>>& pending,
+                                     std::pmr::polymorphic_allocator<U> const& allocator) {
+    // The allocator-only constructor allocates a proxy inside noexcept.
+    // Probe first, then use the zero-count constructor when available so
+    // the actual proxy allocation can also report a refusal.
+    using proxy = std::_Container_proxy;
+    auto* const resource = allocator.resource();
+    auto* const block = resource->allocate(sizeof(proxy), alignof(proxy));
+    resource->deallocate(block, sizeof(proxy), alignof(proxy));
+    // A zero count still instantiates allocator-aware element construction.
+    using cell_allocator = std::pmr::polymorphic_allocator<E>;
+    if constexpr (std::default_initializable<E> && (!std::uses_allocator_v<E, cell_allocator> ||
+                                                    allocator_input<E, cell_allocator>)) {
+        return pending.emplace(std::size_t{}, allocator);
+    } else {
+        return pending.emplace(allocator);
+    }
+}
+#endif
+
 }  // namespace detail
 
 /** Construct a pending key, value or sequence element in its destination's allocator.
@@ -89,8 +134,7 @@ V& stage_element(std::optional<V>& pending, T const& out) {
                       requires detail::allocator_input<V, decltype(out.get_allocator())>;
                   }) {
         auto const allocator = out.get_allocator();
-        return std::apply([&](auto const&... args) -> V& { return pending.emplace(args...); },
-                          std::uses_allocator_construction_args<V>(allocator));
+        return detail::emplace_element(pending, allocator);
     } else {
         return pending.emplace();
     }

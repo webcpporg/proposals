@@ -63,11 +63,19 @@ sees an event or a node.
 
 When a destination supplies an allocator, Wire uses it to construct compatible
 pending elements. A new element can still allocate even if the outer vector
-has capacity. With checked iterators, the MSVC standard library may request
-a bookkeeping proxy inside a `noexcept` constructor or move of a nested PMR
-container. Refusing that allocation terminates the process. Provision the
-destination resource for new elements and their bookkeeping. A format's
-allocation checks cover only storage controlled by that format.
+has capacity. With checked MSVC iterators, Wire first requests and releases
+one proxy-sized block before staging a PMR vector with a polymorphic
+allocator. For elements that support default construction
+with the selected allocator it constructs a vector of size zero using
+the count overload. A refusal of the probe or of the actual
+proxy can then reach the caller's allocation error handler on MSVC 14.5.
+Reusing an existing row skips construction and the probe.
+
+A monotonic resource may retain the probe bytes. Other nested containers
+and vectors with elements that cannot be default-initialized can still use
+a `noexcept` constructor. Refusal inside that constructor or a `noexcept`
+move can terminate the process. Without exceptions, provide enough storage
+for every element and its bookkeeping.
 
 [#wire-guarantees]
 == Guarantees
