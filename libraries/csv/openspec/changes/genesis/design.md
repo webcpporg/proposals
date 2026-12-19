@@ -34,9 +34,13 @@ acceptance); sniffing a delimiter or a header.
 
 ### D2. Delimiter and quote are ASCII punctuation, escapes are doubled quotes
 
-The delimiter is TAB or ASCII punctuation, the quote ASCII punctuation, and they differ, so
-neither can occur inside a UTF-8 sequence and the grammar runs on bytes. Rejected: a free byte
-(a delimiter equal to LF or to a letter); backslash escapes (no registered dialect has them).
+The delimiter is TAB or ASCII punctuation, the quote ASCII punctuation other than `+`, `-` and
+`.`, and they differ, so neither can occur inside a UTF-8 sequence and the grammar runs on
+bytes. No number text holds the quote, so a number is never escaped and every typed reader, the
+index included, converts the same contiguous bytes. Rejected: a free byte (a delimiter equal to
+LF or to a letter); backslash escapes (no registered dialect has them); a quote that numbers
+use, with an unescaping conversion in the views (a correctly rounded float can need an
+arbitrarily long text, so the views would need an unbounded buffer).
 
 ### D3. One resumable recognizer
 

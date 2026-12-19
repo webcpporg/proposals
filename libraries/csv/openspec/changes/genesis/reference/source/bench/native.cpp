@@ -106,12 +106,12 @@ struct counter {
         return true;
     }
 
-    bool on_field_part(std::string_view s, std::size_t /*n*/, code& /*ec*/) {
+    bool on_field_part(std::string_view s, std::uint64_t /*n*/, code& /*ec*/) {
         bytes += s.size();
         return true;
     }
 
-    bool on_field(std::string_view s, std::size_t /*n*/, code& /*ec*/) {
+    bool on_field(std::string_view s, std::uint64_t /*n*/, code& /*ec*/) {
         bytes += s.size();
         ++fields;
         return true;

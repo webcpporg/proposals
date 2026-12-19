@@ -255,11 +255,29 @@ void dialects() {
         reject("a", csv::errc::invalid_dialect, 0, o);
         BOOST_TEST(csv::validate(o.dialect) == csv::errc::invalid_dialect);
     }
-    for (char const bad : {',', 'x', '\t', ' '}) {
+    // The quote is never a character of number texts, so numbers are never escaped.
+    for (char const bad : {',', 'x', '\t', ' ', '+', '-', '.', '0', 'e'}) {
         auto o = csv::parse_options{};
         o.dialect.quote = bad;
         BOOST_TEST(csv::validate(o.dialect) == csv::errc::invalid_dialect);
+        if (bad != ',') {
+            reject("a", csv::errc::invalid_dialect, 0, o);
+        }
     }
+    // Every other punctuation character can quote, even where it delimits elsewhere.
+    std::size_t quotes = 0;
+    for (int c = 0x21; c <= 0x7E; ++c) {
+        auto const q = static_cast<char>(c);
+        bool const alnum =
+            (q >= '0' && q <= '9') || (q >= 'A' && q <= 'Z') || (q >= 'a' && q <= 'z');
+        bool const number = q == '+' || q == '-' || q == '.';
+        if (alnum || number || q == ',') {
+            continue;
+        }
+        BOOST_TEST(csv::validate(csv::dialect{.quote = q}) == csv::errc::success);
+        ++quotes;
+    }
+    BOOST_TEST_EQ(quotes, 28u);
     BOOST_TEST(csv::validate(csv::dialect{}) == csv::errc::success);
 
     // Line breaks.

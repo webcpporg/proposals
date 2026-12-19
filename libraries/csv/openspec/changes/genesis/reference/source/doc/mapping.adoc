@@ -63,7 +63,10 @@ destination rules directly, see <<csv-conformance>>). A sequence
 destination is cleared and receives each record at its line break, so a
 failure can leave a prefix of complete records; a one-record destination is
 assigned only when the table holds exactly one data record, otherwise
-`record_count_mismatch`. `parser_for<T>` does the same from chunks.
+`record_count_mismatch`. `parser_for<T>` does the same from chunks; it
+takes the parsing options and the mapping options, and refuses with
+`invalid_argument` a pair that disagrees about the header. Its
+`location()` places a field that does not convert at the field's raw slice.
 `adapters::project(document, out, ec, options)` reads an index instead,
 with the same header checks, grammars and errors; it also projects one
 record node of a table. `serialize`, the `serializer` and `adapters::write`

@@ -105,12 +105,13 @@ enum class text_validation : std::uint8_t {
     The defaults read exactly the RFC 4180 grammar with UTF-8 text, refuse
     every ambiguity, and never become looser. A dialect is validated by
     `validate`: the delimiter is TAB or ASCII punctuation, the quote is ASCII
-    punctuation, and they differ.
+    punctuation other than `+`, `-` and `.`, and they differ.
 */
 struct dialect {
     /** Field separator: TAB or one ASCII punctuation character. */
     char delimiter = ',';
-    /** Quote character: one ASCII punctuation character; doubled inside quotes. */
+    /** Quote character: one ASCII punctuation character other than `+`, `-` and `.`, which
+        number texts use; doubled inside quotes. */
     char quote = '"';
     /** Record terminators accepted by readers. */
     line_breaks breaks = line_breaks::crlf;
@@ -143,6 +144,18 @@ constexpr bool punctuation(char c) noexcept {
            (b >= 0x7B && b <= 0x7E);
 }
 
+/** Whether a character can quote fields: ASCII punctuation that no number text holds.
+
+    Integers and floats are written with digits, letters, `+`, `-` and `.`
+    only, so a number never holds the quote and is never escaped: every
+    typed reader converts it from one contiguous slice.
+    @param c Candidate quote.
+    @return True when c may be the quote of a dialect.
+*/
+constexpr bool quote_character(char c) noexcept {
+    return punctuation(c) && c != '+' && c != '-' && c != '.';
+}
+
 }  // namespace detail
 
 /** Check that a dialect is consistent.
@@ -152,7 +165,7 @@ constexpr bool punctuation(char c) noexcept {
 */
 [[nodiscard]] constexpr errc validate(dialect const& d) noexcept {
     bool const delimiter_ok = d.delimiter == '\t' || detail::punctuation(d.delimiter);
-    if (!delimiter_ok || !detail::punctuation(d.quote) || d.delimiter == d.quote) {
+    if (!delimiter_ok || !detail::quote_character(d.quote) || d.delimiter == d.quote) {
         return errc::invalid_dialect;
     }
     return errc::success;

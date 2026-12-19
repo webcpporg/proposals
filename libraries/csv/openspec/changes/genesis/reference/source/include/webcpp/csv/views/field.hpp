@@ -291,7 +291,8 @@ public:
     */
     template <integer_target T>
     [[nodiscard]] boost::system::result<T> try_to_integer() const noexcept {
-        // A digit or a sign is never a quote, so a doubled quote is no integer.
+        // validate() keeps every character of a number out of the quote, so
+        // a doubled quote is never part of an integer.
         if (escapes_ != 0) {
             return make_error_code(errc::type_mismatch);
         }
@@ -312,6 +313,7 @@ public:
     */
     template <floating_target T>
     [[nodiscard]] boost::system::result<T> try_to_floating() const noexcept {
+        // As for integers: no quote character occurs in a floating text.
         if (escapes_ != 0) {
             return make_error_code(errc::type_mismatch);
         }

@@ -37,13 +37,13 @@ struct printer {
         return true;
     }
 
-    static bool on_field_part(std::string_view piece, std::size_t /*size*/,
+    static bool on_field_part(std::string_view piece, std::uint64_t /*size*/,
                               boost::system::error_code& /*ec*/) {
         std::cout << " [" << piece << "...";
         return true;
     }
 
-    static bool on_field(std::string_view piece, std::size_t size,
+    static bool on_field(std::string_view piece, std::uint64_t size,
                          boost::system::error_code& /*ec*/) {
         std::cout << " [" << piece << "] " << size << 'B';
         return true;

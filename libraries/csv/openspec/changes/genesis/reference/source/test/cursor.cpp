@@ -15,6 +15,8 @@
 
 #include <boost/system/system_error.hpp>
 
+#include <cstddef>
+#include <memory_resource>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -185,6 +187,89 @@ void header_names() {
     BOOST_TEST(!c.current().header);
 }
 
+void move_assignment() {
+    // Cursors on different resources: the target releases its names and
+    // takes the source's position and names with their resource, so nothing
+    // is copied or allocated and a name taken from the source stays valid.
+    test::counting_resource first;
+    test::counting_resource second;
+    csv::parse_options o;
+    o.dialect.header = csv::header_row::present;
+    error_code ec;
+    auto const to_data = [&](csv::cursor& c) {
+        while (!c.done() && c.current().row == 0) {
+            c.next(ec);
+        }
+    };
+    csv::cursor target("p,q\r\n1,2\r\n"sv, ec, o, csv::framing::table, &first);
+    to_data(target);
+    BOOST_TEST(first.live > 0u);
+    std::string_view name;
+    {
+        csv::cursor source("name,length\r\nx,\"y\"\"\"\r\n"sv, ec, o, csv::framing::table, &second);
+        to_data(source);
+        source.next(ec);  // the field x
+        name = source.header_name(1);
+        auto const allocations = second.allocations;
+        auto const live = second.live;
+        target = std::move(source);
+        BOOST_TEST_EQ(first.live, 0u);
+        BOOST_TEST_EQ(second.allocations, allocations);
+        BOOST_TEST_EQ(second.live, live);
+    }
+    BOOST_TEST_EQ(name, "length");
+    BOOST_TEST(target.header_name(1).data() == name.data());
+    BOOST_TEST(target.current().kind == csv::event_kind::field_end);
+    BOOST_TEST_EQ(target.current().data, "x");
+    target.next(ec);
+    while (target.current().kind == csv::event_kind::field_part) {
+        target.next(ec);
+    }
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(target.field().encoded_bytes(), "\"y\"\"\"");
+    BOOST_TEST_EQ(target.field().escapes(), 1u);
+    target.next(ec);
+    BOOST_TEST(target.current().kind == csv::event_kind::row_end);
+    target.next(ec);
+    BOOST_TEST(target.current().kind == csv::event_kind::table_end);
+    target.next(ec);
+    BOOST_TEST(target.done());
+    BOOST_TEST(!ec);
+}
+
+void wide_header() {
+    // 4,096 names within the default budgets: the names grow geometrically,
+    // so they cost a logarithmic number of allocations and a small multiple
+    // of their size, even in an arena that never frees.
+    std::string in;
+    for (int i = 0; i < 4096; ++i) {
+        in += (i == 0 ? "" : ",") + std::string("c") + std::to_string(i);
+    }
+    in += "\r\n";
+    csv::parse_options o;
+    o.dialect.header = csv::header_row::present;
+    test::counting_resource names;
+    error_code ec;
+    csv::cursor c(in, ec, o, csv::framing::table, &names);
+    while (!c.done()) {
+        c.next(ec);
+    }
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(c.header_size(), 4096u);
+    BOOST_TEST_EQ(c.header_name(4095), "c4095");
+    BOOST_TEST_LT(names.allocations, 64u);
+    BOOST_TEST_LT(names.total, std::size_t{512} * 1024);
+    std::vector<std::byte> buffer(std::size_t{1} << 20U);
+    std::pmr::monotonic_buffer_resource arena(buffer.data(), buffer.size(),
+                                              std::pmr::null_memory_resource());
+    csv::cursor bounded(in, ec, o, csv::framing::table, &arena);
+    while (!bounded.done()) {
+        bounded.next(ec);
+    }
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(bounded.header_size(), 4096u);
+}
+
 /** The key-printing visitor of the shared conformance tests: prints positions,
     containers, keys and scalars. CSV has no keys: rows are sequences. */
 struct printer {
@@ -297,6 +382,8 @@ int main() {
     failures();
     framing();
     header_names();
+    move_assignment();
+    wide_header();
     wire_presentation();
     return boost::report_errors();
 }

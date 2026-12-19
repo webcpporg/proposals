@@ -17,6 +17,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory_resource>
 #include <ostream>
 #include <span>
 #include <string>
@@ -27,6 +28,37 @@ namespace test {
 
 namespace csv = webcpp::csv;
 using boost::system::error_code;
+
+/** Counts allocations through the default resource, which really frees, and
+    compares equal only to itself, so two instances are different resources. */
+class counting_resource : public std::pmr::memory_resource {
+    std::pmr::memory_resource* upstream_ = std::pmr::new_delete_resource();
+
+public:
+    /** Calls of allocate. */
+    std::size_t allocations{};
+    /** Bytes currently allocated. */
+    std::size_t live{};
+    /** Bytes allocated in total, freed ones included. */
+    std::size_t total{};
+
+private:
+    void* do_allocate(std::size_t n, std::size_t a) override {
+        ++allocations;
+        live += n;
+        total += n;
+        return upstream_->allocate(n, a);
+    }
+
+    void do_deallocate(void* p, std::size_t n, std::size_t a) override {
+        live -= n;
+        upstream_->deallocate(p, n, a);
+    }
+
+    [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& o) const noexcept override {
+        return this == &o;
+    }
+};
 
 /** One complete field as every reader can report it. */
 struct field_out {
@@ -100,7 +132,7 @@ struct collector {
         return true;
     }
 
-    bool on_field_part(std::string_view s, std::size_t n, error_code& /*unused*/) {
+    bool on_field_part(std::string_view s, std::uint64_t n, error_code& /*unused*/) {
         consistent = consistent && !s.empty();
         pending.append(s);
         consistent = consistent && n == pending.size();
@@ -108,7 +140,7 @@ struct collector {
         return true;
     }
 
-    bool on_field(std::string_view s, std::size_t n, error_code& /*unused*/) {
+    bool on_field(std::string_view s, std::uint64_t n, error_code& /*unused*/) {
         pending.append(s);
         consistent = consistent && n == pending.size();
         out.rows.back().fields.push_back(

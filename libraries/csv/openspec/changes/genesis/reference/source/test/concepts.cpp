@@ -35,8 +35,8 @@ struct handler {
     bool on_table_end(std::uint64_t, boost::system::error_code&);
     bool on_row_begin(std::uint64_t, boost::system::error_code&);
     bool on_row_end(std::uint64_t, std::uint64_t, boost::system::error_code&);
-    bool on_field_part(std::string_view, std::size_t, boost::system::error_code&);
-    bool on_field(std::string_view, std::size_t, boost::system::error_code&);
+    bool on_field_part(std::string_view, std::uint64_t, boost::system::error_code&);
+    bool on_field(std::string_view, std::uint64_t, boost::system::error_code&);
 };
 
 struct native {

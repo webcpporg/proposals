@@ -32,6 +32,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace csv = webcpp::csv;
@@ -161,6 +162,23 @@ void agree(std::string_view text, csv::read_options const& o, error_code want,
     }
 }
 
+/** Feed a typed parser in two chunks split at k. */
+template <class T>
+error_code split_parse(T& out, std::string_view text, std::size_t k, csv::read_options const& o) {
+    csv::parser_for<T> p(o.parsing, &out, o);
+    error_code ec;
+    auto const n = p.write_some(true, text.substr(0, k), ec);
+    if (ec) {
+        return ec;
+    }
+    BOOST_TEST_EQ(n, k);
+    static_cast<void>(p.write_some(false, text.substr(k), ec));
+    if (!ec && !p.done()) {
+        ec = csv::errc::invalid_state;
+    }
+    return ec;
+}
+
 /** Read text with the default options of the typed readers. */
 template <class T>
 void agree(std::string_view text, error_code want, T const* expected = nullptr) {
@@ -230,11 +248,23 @@ void closed_records() {
     agree<files>("name,length,x\r\n", errc::unknown_field);
     // An empty name is a column no member has.
     agree<files>("name,length,\r\ndemo,42,\r\n", errc::unknown_field);
+    // A name longer than every member name, in pieces split at a doubled quote
+    // and at every chunk boundary, matches no member.
+    constexpr auto long_name = "\"aaaaaaaaaaaaaaaa\"\"b\",length,name\r\nz,1,n\r\n"sv;
+    agree<files>(long_name, errc::unknown_field);
+    files const named{{.name = "n", .size = 1}};
+    for (std::size_t k = 0; k <= long_name.size(); ++k) {
+        files out;
+        BOOST_TEST(split_parse(out, long_name, k, {}) == errc::unknown_field);
+    }
     // Repeated names: the dialect refuses them, or the mapping does.
     agree<files>("name,name\r\na,b\r\n", errc::duplicate_header);
     auto dup = csv::read_options{};
     dup.parsing.dialect.duplicates = csv::duplicate_headers::allow;
     agree<files>("name,length,name\r\na,1,b\r\n", dup, errc::duplicate_key);
+    auto skip_unknown = csv::read_options{};
+    skip_unknown.unknown_columns = wire::unknown_keys::ignore;
+    agree<files>(long_name, skip_unknown, {}, &named);
     // Positional rows without a header.
     agree<files>("demo,42\r\n", positional(), {}, &one);
     agree<files>("demo,42,x\r\n", positional(), errc::unknown_field);
@@ -481,21 +511,51 @@ void row_tables() {
     agree<rows>("a\r\nb,c\r\n", loose, {}, &ragged);
 }
 
-/** Feed a typed parser in two chunks split at k. */
-template <class T>
-error_code split_parse(T& out, std::string_view text, std::size_t k, csv::read_options const& o) {
-    csv::parser_for<T> p(o.parsing, &out, o);
-    error_code ec;
-    auto const n = p.write_some(true, text.substr(0, k), ec);
-    if (ec) {
-        return ec;
+void dialects() {
+    // Delimiters that numbers use force quotes; every valid quote reads back.
+    using table = std::vector<model::measure>;
+    table const rows{
+        {.value = -1.5, .rough = 2.25F, .small = -5, .wide = 7},
+        {.value = 1e-300, .rough = -0.5F, .small = 0, .wide = -9223372036854775807 - 1},
+    };
+    auto const pairs = std::to_array<std::pair<char, char>>(
+        {{'-', '\''}, {'.', '#'}, {'+', '"'}, {';', '~'}, {'e', '!'}, {'\t', ','}});
+    for (auto const& [delimiter, quote] : pairs) {
+        csv::write_options w;
+        w.encoding.dialect.delimiter = delimiter;
+        w.encoding.dialect.quote = quote;
+        error_code ec;
+        auto const text = csv::serialize(rows, ec, w);
+        if (delimiter == 'e') {
+            // A letter never delimits.
+            BOOST_TEST(ec == csv::errc::invalid_dialect);
+            continue;
+        }
+        BOOST_TEST(!ec);
+        csv::read_options r;
+        r.parsing.dialect = w.encoding.dialect;
+        agree<table>(text, r, {}, &rows);
     }
-    BOOST_TEST_EQ(n, k);
-    static_cast<void>(p.write_some(false, text.substr(k), ec));
-    if (!ec && !p.done()) {
-        ec = csv::errc::invalid_state;
+    {
+        csv::write_options w;
+        w.encoding.dialect.delimiter = '-';
+        w.encoding.dialect.quote = '\'';
+        error_code ec;
+        BOOST_TEST_EQ(csv::serialize(rows, ec, w),
+                      "value-rough-small-wide\r\n'-1.5'-2.25-'-5'-7\r\n"
+                      "'1e-300'-'-0.5'-0-'-9223372036854775808'\r\n");
     }
-    return ec;
+    // The characters of number texts never quote: refused before any byte.
+    for (char const quote : {'-', '.', '+'}) {
+        csv::write_options w;
+        w.encoding.dialect.quote = quote;
+        error_code ec;
+        BOOST_TEST(csv::serialize(rows, ec, w).empty());
+        BOOST_TEST(ec == csv::errc::invalid_dialect);
+        csv::read_options r;
+        r.parsing.dialect.quote = quote;
+        agree<table>("value,rough,small,wide\r\n1,2,3,4\r\n", r, csv::errc::invalid_dialect);
+    }
 }
 
 void streaming_typed_input() {
@@ -534,8 +594,64 @@ void streaming_typed_input() {
     error_code ec;
     p.write_some(false, "name,length\r\na,1\r\nb,x\r\n"sv, ec);
     BOOST_TEST(ec == csv::errc::type_mismatch);
-    BOOST_TEST_EQ(p.location().row, 2U);
+    // The field that does not convert: record 2, field 1, its raw slice at 20.
+    BOOST_TEST((p.location() == csv::position{.offset = 20, .row = 2, .field = 1}));
     BOOST_TEST(out == (files{{.name = "a", .size = 1}}));
+    // Every split of the input gives the same failure at the same position.
+    auto const located = [&](std::string_view text, csv::errc want, csv::position where) {
+        for (std::size_t k = 0; k <= text.size(); ++k) {
+            files any;
+            csv::parser_for<files> q(o.parsing, &any, o);
+            error_code e;
+            static_cast<void>(q.write_some(true, text.substr(0, k), e));
+            if (!e) {
+                static_cast<void>(q.write_some(false, text.substr(k), e));
+            }
+            BOOST_TEST(e == want);
+            BOOST_TEST((q.location() == where));
+        }
+    };
+    // A quoted field is located at its opening quote.
+    located("length,name\r\n\"x\",b\r\n"sv, csv::errc::type_mismatch,
+            {.offset = 13, .row = 1, .field = 0});
+    located("name,length\r\nb,18446744073709551616\r\n"sv, csv::errc::integer_overflow,
+            {.offset = 15, .row = 1, .field = 1});
+    // Header checks fail as a record, at the end of the header's data.
+    located("name,length,x\r\nb,1,2\r\n"sv, csv::errc::unknown_field,
+            {.offset = 13, .row = 0, .field = 3});
+    located("name\r\n"sv, csv::errc::missing_field, {.offset = 4, .row = 0, .field = 1});
+    // A one-record destination that meets a second record fails at that record.
+    {
+        file_entry one_entry{};
+        csv::parser_for<file_entry> q(o.parsing, &one_entry, o);
+        error_code e;
+        q.write_some(false, "name,length\r\na,1\r\nb,2\r\n"sv, e);
+        BOOST_TEST(e == csv::errc::record_count_mismatch);
+        BOOST_TEST((q.location() == csv::position{.offset = 18, .row = 2, .field = 0}));
+    }
+    // A parser whose dialect disagrees with the mapping about the header is refused.
+    for (auto const text : {"a,b\r\nx,y\r\n"sv, ""sv}) {
+        files any;
+        csv::parse_options const headless;
+        csv::parser_for<files> q(headless, &any, o);
+        error_code e;
+        q.write_some(false, text, e);
+        BOOST_TEST(e == csv::errc::invalid_argument);
+        BOOST_TEST(any.empty());
+    }
+    {
+        files any;
+        auto const by_position = positional();
+        csv::parse_options const with_header{
+            .dialect = csv::table_dialect,
+            .limits = csv::limits(),
+        };
+        csv::parser_for<files> q(with_header, &any, by_position);
+        error_code e;
+        q.write_some(false, "name,length\r\nx,1\r\n"sv, e);
+        BOOST_TEST(e == csv::errc::invalid_argument);
+        BOOST_TEST((q.location() == csv::position{.offset = 0, .row = 0, .field = 0}));
+    }
 }
 
 void typed_truncations() {
@@ -628,6 +744,7 @@ int main() {
     one_record();
     row_tables();
     streaming_typed_input();
+    dialects();
     typed_truncations();
     error_category();
 #ifndef WEBCPP_CSV_NO_EXCEPTIONS

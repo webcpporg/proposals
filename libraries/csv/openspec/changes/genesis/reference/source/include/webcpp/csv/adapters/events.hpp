@@ -19,8 +19,10 @@
 
 #include <boost/system/error_code.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <type_traits>
 #include <utility>
 
@@ -37,6 +39,9 @@ namespace webcpp::csv::adapters {
     a stream does not know them in advance. With framing::rows each row is a
     root. `offset` is the native offset: of the first data byte for the
     table, of the record, of the piece, or of the raw field for field_end.
+    wire::event holds a std::size_t offset, so on a target whose std::size_t
+    is narrower than 64 bits an offset past its range, which only a streamed
+    table reaches, saturates at its maximum instead of wrapping.
     @param e Native event; the result borrows its piece.
     @param frame Root framing: table or rows.
     @return The generic event, with its position and depth.
@@ -44,7 +49,8 @@ namespace webcpp::csv::adapters {
 [[nodiscard]] inline wire::event to_wire(event const& e, framing frame = framing::table) noexcept {
     wire::event out{};
     std::uint32_t const rows = frame == framing::table ? 1 : 0;
-    out.offset = static_cast<std::size_t>(e.offset);
+    out.offset = static_cast<std::size_t>(
+        (std::min)(e.offset, std::uint64_t{std::numeric_limits<std::size_t>::max()}));
     switch (e.kind) {
         case event_kind::table_begin:
         case event_kind::table_end:

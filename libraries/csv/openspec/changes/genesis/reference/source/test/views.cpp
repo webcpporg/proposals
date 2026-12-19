@@ -17,6 +17,7 @@
 #include <limits>
 #include <memory_resource>
 #include <new>
+#include <optional>
 #include <ranges>
 #include <string>
 #include <string_view>
@@ -28,30 +29,7 @@ using namespace std::string_view_literals;
 
 namespace {
 
-/** Counts allocations and refuses past a budget. */
-class counting_resource : public std::pmr::memory_resource {
-    std::pmr::memory_resource* upstream_ = std::pmr::new_delete_resource();
-
-public:
-    std::size_t allocations{};
-    std::size_t live{};
-
-private:
-    void* do_allocate(std::size_t n, std::size_t a) override {
-        ++allocations;
-        live += n;
-        return upstream_->allocate(n, a);
-    }
-
-    void do_deallocate(void* p, std::size_t n, std::size_t a) override {
-        live -= n;
-        upstream_->deallocate(p, n, a);
-    }
-
-    [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& o) const noexcept override {
-        return this == &o;
-    }
-};
+using test::counting_resource;
 
 /** Refuses every allocation, to prove a path allocates through another resource. */
 class refusing_resource : public std::pmr::memory_resource {
@@ -308,8 +286,39 @@ void lifetime_across_moves() {
     BOOST_TEST(row[1].equals("d"));
     BOOST_TEST(range[0][0].equals("a"));
     BOOST_TEST(moved.rows()[0][1].equals("b"));
-    views::document_view const assigned = std::move(moved);
-    BOOST_TEST(assigned.rows()[1][0].equals("c"));
+    views::document_view const constructed = std::move(moved);
+    BOOST_TEST(constructed.rows()[1][0].equals("c"));
+
+    // Move assignment between documents on different resources: the target
+    // releases its own index and takes the source's storage with its
+    // resource, so nothing is copied and rows taken from the source outlive
+    // the source object.
+    counting_resource first;
+    counting_resource second;
+    {
+        auto target = csv::parse_view("x,y,z\r\n1,2,3\r\n"sv, csv::parse_options(), &first);
+        BOOST_TEST(first.live > 0u);
+        std::optional<views::row_view> kept;
+        std::optional<views::row_range> kept_range;
+        {
+            auto source = csv::parse_view(in, csv::parse_options(), &second);
+            kept = source->rows()[1];
+            kept_range = source->rows();
+            auto const live = second.live;
+            auto const allocations = second.allocations;
+            *target = std::move(*source);
+            BOOST_TEST_EQ(first.live, 0u);
+            BOOST_TEST_EQ(second.live, live);
+            BOOST_TEST_EQ(second.allocations, allocations);
+            BOOST_TEST_EQ(source->record_count(), 0u);
+        }
+        BOOST_TEST(kept->at(0)->equals("c"));
+        BOOST_TEST((*kept_range)[0][1].equals("b"));
+        BOOST_TEST(target->rows()[1][1].equals("d"));
+        BOOST_TEST(target->rows()[1][1].encoded_bytes().data() == in.data() + 7);
+        BOOST_TEST_EQ(target->record_count(), 2u);
+    }
+    BOOST_TEST_EQ(second.live, 0u);
 }
 
 void failures_are_located() {

@@ -163,12 +163,12 @@ struct pieces {
         return true;
     }
 
-    bool on_field_part(std::string_view s, std::size_t /*unused*/, error_code& /*unused*/) {
+    bool on_field_part(std::string_view s, std::uint64_t /*unused*/, error_code& /*unused*/) {
         parts.emplace_back(s);
         return true;
     }
 
-    bool on_field(std::string_view s, std::size_t /*unused*/, error_code& /*unused*/) {
+    bool on_field(std::string_view s, std::uint64_t /*unused*/, error_code& /*unused*/) {
         parts.emplace_back(s);
         parts.emplace_back("|");
         return true;
@@ -212,12 +212,12 @@ struct counting {
         return ++events, true;
     }
 
-    bool on_field_part(std::string_view /*unused*/, std::size_t /*unused*/,
+    bool on_field_part(std::string_view /*unused*/, std::uint64_t /*unused*/,
                        error_code& /*unused*/) {
         return ++events, true;
     }
 
-    bool on_field(std::string_view s, std::size_t /*unused*/, error_code& ec) {
+    bool on_field(std::string_view s, std::uint64_t /*unused*/, error_code& ec) {
         ++events;
         if (s == "stop") {
             if (fail_with_code) {
@@ -323,12 +323,12 @@ struct names {
         return true;
     }
 
-    static bool on_field_part(std::string_view /*unused*/, std::size_t /*unused*/,
+    static bool on_field_part(std::string_view /*unused*/, std::uint64_t /*unused*/,
                               error_code& /*unused*/) {
         return true;
     }
 
-    static bool on_field(std::string_view /*unused*/, std::size_t /*unused*/,
+    static bool on_field(std::string_view /*unused*/, std::uint64_t /*unused*/,
                          error_code& /*unused*/) {
         return true;
     }

@@ -9,11 +9,15 @@
 // push parser (whole and split), the cursor and the views must agree on
 // acceptance, values, raw slices and failure positions, every slice must lie
 // inside the input, an accepted table must survive a round trip through the
-// encoder, and the typed reader of a row table must agree with the parser.
+// encoder, the typed reader of a row table must agree with the parser, and
+// the typed readers of the parser and of the index must convert numbers alike.
 // Any disagreement aborts.
 
 #include <webcpp/csv.hpp>
 
+#include <array>
+#include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
@@ -67,14 +71,14 @@ struct recorder {
         return true;
     }
 
-    bool on_field_part(std::string_view s, std::size_t n, error_code& /*unused*/) {
+    bool on_field_part(std::string_view s, std::uint64_t n, error_code& /*unused*/) {
         require(!s.empty());
         pending += s;
         require(n == pending.size());
         return true;
     }
 
-    bool on_field(std::string_view s, std::size_t n, error_code& /*unused*/) {
+    bool on_field(std::string_view s, std::uint64_t n, error_code& /*unused*/) {
         pending += s;
         require(n == pending.size());
         return true;
@@ -229,12 +233,46 @@ void round_trip(table const& values, csv::parse_options const& read, bool lf) {
     require(back == values);
 }
 
+// The typed readers of the parser and of the index convert numbers alike: on
+// a table the index accepts, both give the same rows or the same error; a
+// table the index refuses, the parser refuses too (possibly earlier, at a
+// field that does not convert).
+template <class T>
+void numbers(std::string_view in, csv::read_options const& r) {
+    using rows = std::vector<std::vector<T>>;
+    rows direct;
+    error_code a;
+    csv::parse_into(direct, in, a, r);
+    auto doc = csv::parse_view(in, r.parsing);
+    if (!doc) {
+        require(static_cast<bool>(a));
+        return;
+    }
+    rows projected;
+    error_code b;
+    csv::adapters::project(*doc, projected, b, r);
+    require(a == b);
+    if (a) {
+        return;
+    }
+    require(direct.size() == projected.size());
+    for (std::size_t i = 0; i < direct.size(); ++i) {
+        require(direct[i].size() == projected[i].size());
+        for (std::size_t j = 0; j < direct[i].size(); ++j) {
+            require(std::bit_cast<std::array<char, sizeof(T)>>(direct[i][j]) ==
+                    std::bit_cast<std::array<char, sizeof(T)>>(projected[i][j]));
+        }
+    }
+}
+
 // The typed reader of a row table agrees with the parser on acceptance and
 // values, and a row table written through the Wire traversal reads back.
 void typed_rows(std::string_view in, csv::parse_options const& o, bool accepted,
                 table const& values) {
     csv::read_options r;
     r.parsing = o;
+    numbers<std::int64_t>(in, r);
+    numbers<double>(in, r);
     table typed;
     error_code ec;
     csv::parse_into(typed, in, ec, r);

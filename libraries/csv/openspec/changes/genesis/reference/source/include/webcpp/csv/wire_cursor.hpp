@@ -62,6 +62,7 @@ class wire_cursor {
             }
         }
         auto const& e = in_.current();
+        // The input is one buffer in memory, so every offset fits std::size_t.
         current_.offset = static_cast<std::size_t>(e.offset);
         switch (e.kind) {
             case event_kind::table_begin:

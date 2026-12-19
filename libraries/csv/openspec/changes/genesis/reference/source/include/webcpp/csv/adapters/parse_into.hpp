@@ -106,6 +106,7 @@ class into_handler {
     std::size_t member_{};
     bool by_name_{};
     bool header_row_{};
+    bool header_seen_{};
     bool field_open_{};
 
     static bool fail(boost::system::error_code& ec, errc why) {
@@ -151,12 +152,15 @@ class into_handler {
     }
 
     // Keep the bounded prefix of a header name; longer names match no member.
+    // name_size_ saturates at the buffer size, one past the longest member
+    // name, so it never indexes past the buffer and never wraps.
     void name_piece(std::string_view piece) noexcept {
-        auto const room = name_.size() - (std::min)(name_size_, name_.size());
-        auto const n = (std::min)(room, piece.size());
-        std::ranges::copy_n(piece.begin(), static_cast<std::ptrdiff_t>(n),
-                            name_.begin() + static_cast<std::ptrdiff_t>(name_size_));
-        name_size_ += piece.size();
+        auto const n = (std::min)(name_.size() - name_size_, piece.size());
+        if (n != 0) {
+            std::ranges::copy_n(piece.begin(), static_cast<std::ptrdiff_t>(n),
+                                name_.begin() + static_cast<std::ptrdiff_t>(name_size_));
+        }
+        name_size_ = piece.size() > n ? name_.size() : name_size_ + n;
     }
 
     [[nodiscard]] std::size_t resolve_name() const noexcept {
@@ -237,6 +241,7 @@ class into_handler {
         scratch_.clear();
         name_size_ = 0;
         header_row_ = false;
+        header_seen_ = false;
         field_open_ = false;
         if constexpr (kind != shape::record) {
             return offer_kind(wire::event_kind::begin_array, ec);
@@ -247,7 +252,12 @@ class into_handler {
     bool begin_row(event const& e, boost::system::error_code& ec) {
         column_ = 0;
         field_open_ = false;
-        if (by_name_ && e.header) {
+        // The parser's dialect marks the header; the mapping options must expect it.
+        if (e.header != (by_name_ && !header_seen_)) {
+            return fail(ec, errc::invalid_argument);
+        }
+        if (e.header) {
+            header_seen_ = true;
             header_row_ = true;
             columns_.clear();
             return true;
@@ -277,6 +287,10 @@ class into_handler {
     }
 
     bool end_table(boost::system::error_code& ec) {
+        // Mapping by name needs a header, which only a parser without one omits.
+        if (by_name_ && !header_seen_) {
+            return fail(ec, errc::invalid_argument);
+        }
         if constexpr (kind == shape::record) {
             if (records_ != 1 || !reader_->done()) {
                 return fail(ec, errc::record_count_mismatch);
@@ -291,7 +305,8 @@ class into_handler {
 public:
     /** Borrow the destination across parser resets.
         @param out Destination kept alive and disjoint from the input.
-        @param options Mapping options; the dialect must equal the parser's.
+        @param options Mapping options; the dialect must equal the parser's. A
+        parser that disagrees about the header fails with invalid_argument.
     */
     into_handler(T* out, read_options const& options)
         : out_(out),
@@ -452,11 +467,14 @@ namespace webcpp::csv {
 /** An incremental parser that fills a typed destination, one table per reset.
 
     Construct it with the read options, a pointer to the destination and the
-    same read options again: `parser_for<T> p(o.parsing, &out, o)`. Each
-    write may be any chunk; the table ends with the last write. A sequence
-    destination is cleared when the table starts and receives each record
-    once it is complete, so a failure can leave a prefix of complete
-    records. location() tells where a failure was detected.
+    same read options again: `parser_for<T> p(o.parsing, &out, o)`. A
+    parser whose dialect disagrees with the mapping options about the header
+    fails with invalid_argument at the first record, or at the end of a
+    table without records. Each write may be any chunk; the table ends with
+    the last write. A sequence destination is cleared when the table starts
+    and receives each record once it is complete, so a failure can leave a
+    prefix of complete records. location() tells where a failure was
+    detected: a field that does not convert is located at its raw slice.
     @tparam T Table destination.
 */
 template <table_destination T>

@@ -26,13 +26,21 @@ namespace webcpp::csv::detail {
 /** Owned, unescaped header names, filled piece by piece and checked for duplicates.
 
     Readers keep the names for the whole table, so they are bounded by
-    `limits::max_header_bytes`. The structure holds no pointer to itself and
-    stays valid when moved.
+    `limits::max_header_bytes` and `limits::max_fields`. Both vectors grow
+    geometrically, so a header of n names costs O(log n) allocations and at
+    most a small multiple of its final size, even from a resource that never
+    frees. The structure holds no pointer to itself and stays valid when
+    moved.
 */
 class header_names {
+    // Where a complete name ends in bytes_, and the offset of its raw field.
+    struct entry {
+        std::size_t end;
+        std::uint64_t offset;
+    };
+
     std::pmr::vector<char> bytes_;
-    std::pmr::vector<std::size_t> ends_;
-    std::pmr::vector<std::uint64_t> offsets_;
+    std::pmr::vector<entry> names_;
 
     template <class F>
     static errc guarded(F&& f) noexcept {
@@ -55,13 +63,12 @@ public:
         @param resource Resource that outlives the names.
     */
     explicit header_names(std::pmr::memory_resource* resource) noexcept
-        : bytes_(resource), ends_(resource), offsets_(resource) {}
+        : bytes_(resource), names_(resource) {}
 
     /** Forget every name, keeping capacity. */
     void clear() noexcept {
         bytes_.clear();
-        ends_.clear();
-        offsets_.clear();
+        names_.clear();
     }
 
     /** Bytes that still fit under a limit.
@@ -89,33 +96,28 @@ public:
         @return allocation_failure or success.
     */
     errc finish(std::uint64_t offset) noexcept {
-        return guarded([&] {
-            ends_.reserve(ends_.size() + 1);
-            offsets_.reserve(offsets_.size() + 1);
-            ends_.push_back(bytes_.size());
-            offsets_.push_back(offset);
-        });
+        return guarded([&] { names_.push_back({.end = bytes_.size(), .offset = offset}); });
     }
 
     /** Number of complete names.
         @return The count.
     */
-    [[nodiscard]] std::size_t size() const noexcept { return ends_.size(); }
+    [[nodiscard]] std::size_t size() const noexcept { return names_.size(); }
 
     /** A complete name.
         @param i Index below size().
         @return Its bytes, valid until the next change.
     */
     [[nodiscard]] std::string_view operator[](std::size_t i) const noexcept {
-        auto const begin = i == 0 ? 0 : ends_[i - 1];
-        return {bytes_.data() + begin, ends_[i] - begin};
+        auto const begin = i == 0 ? 0 : names_[i - 1].end;
+        return {bytes_.data() + begin, names_[i].end - begin};
     }
 
     /** Absolute offset of the raw field of a name.
         @param i Index below size().
         @return The offset.
     */
-    [[nodiscard]] std::uint64_t offset(std::size_t i) const noexcept { return offsets_[i]; }
+    [[nodiscard]] std::uint64_t offset(std::size_t i) const noexcept { return names_[i].offset; }
 
     /** Find the first name, in input order, equal to an earlier one.
 

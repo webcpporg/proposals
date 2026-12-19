@@ -15,7 +15,10 @@ category (identity `0x6373760000000000`, "csv" in ASCII), whose message is
 the symbolic name. The values never change once published. A reader that
 fails stores a located `diagnostic`: the absolute byte offset, the record
 and the field where it detected the failure (`location()` of the parser
-and the cursor, the `diagnostic` of `parse_view`). Shared Wire conditions
+and the cursor, the `diagnostic` of `parse_view`). A handler that refuses
+an event, the typed parser included, locates its failure at that event: a
+field that does not convert at its raw slice, a record that fails as a
+whole at the end of its data. Shared Wire conditions
 keep these codes (`wire::errc::sink_rejected` is `sink_rejected`,
 `invalid_text` is `invalid_utf8`), except the sink's own failures, which
 keep the sink's code, and the refusals of `wire::forward`, which are
@@ -96,7 +99,9 @@ it.
 The recognizer carries across chunks only its state, up to two bytes of a
 byte order mark and an unfinished UTF-8 sequence; pieces never span chunks.
 It allocates only the header names, from a `std::pmr::memory_resource` the
-caller may choose. The index allocates one slot per record and per field
+caller may choose; their storage grows geometrically, so a header costs a
+logarithmic number of allocations and at most a small multiple of its size
+even from a resource that never frees. The index allocates one slot per record and per field
 from a memory resource, or none with caller storage. The Wire cursor owns
 one scratch value, bounded by the field budget, for values with doubled
 quotes. The typed reader keeps one column index per header field, a name

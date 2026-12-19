@@ -6,8 +6,9 @@
 
 // Differential and property tests from a deterministic generator.
 // Seed: 0x6373762D77697265 ("csv-wire"), splitmix64.
-// 1. Random tables under random dialects: encode, then every reader returns
-//    the same table, also under random chunking.
+// 1. Random tables under random dialects (any valid delimiter and quote):
+//    encode, then every reader returns the same table, also under random
+//    chunking.
 // 2. Random byte strings from a CSV-heavy alphabet under random dialects:
 //    the push parser (whole, byte by byte, random splits), the cursor and
 //    the views agree on acceptance, values, raw slices and failure positions.
@@ -75,12 +76,26 @@ struct generator {
     bool coin() { return (next() & 1U) != 0; }
 };
 
+char random_punctuation(generator& g) {
+    static constexpr std::string_view all = "!\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
+    return all[g.below(all.size())];
+}
+
 csv::encode_options random_writer(generator& g) {
     csv::encode_options o;
     static constexpr std::array delimiters{',', ';', '\t', '|'};
     static constexpr std::array quotes{'"', '\''};
-    o.dialect.delimiter = delimiters[g.below(4)];
-    o.dialect.quote = quotes[g.below(2)];
+    if (g.coin()) {
+        o.dialect.delimiter = delimiters[g.below(4)];
+        o.dialect.quote = quotes[g.below(2)];
+    } else {
+        // Any valid pair: TAB or punctuation delimits, and punctuation other
+        // than the characters of number texts quotes.
+        do {
+            o.dialect.delimiter = g.below(8) == 0 ? '\t' : random_punctuation(g);
+            o.dialect.quote = random_punctuation(g);
+        } while (csv::validate(o.dialect) != csv::errc::success);
+    }
     if (g.coin()) {
         o.dialect.breaks = csv::line_breaks::crlf_or_lf;
         o.terminator = g.coin() ? csv::line_break::lf : csv::line_break::crlf;

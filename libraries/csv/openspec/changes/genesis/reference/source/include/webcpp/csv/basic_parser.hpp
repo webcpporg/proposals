@@ -21,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory_resource>
+#include <optional>
 #include <string_view>
 #include <system_error>
 #include <utility>
@@ -57,15 +58,15 @@ struct field_info {
     @tparam H Handler type.
 */
 template <class H>
-concept named_handler = requires(H& h, std::string_view s, std::size_t n, std::uint64_t i,
-                                 boost::system::error_code& ec) {
-    { h.on_table_begin(ec) } -> std::convertible_to<bool>;
-    { h.on_table_end(i, ec) } -> std::convertible_to<bool>;
-    { h.on_row_begin(i, ec) } -> std::convertible_to<bool>;
-    { h.on_row_end(i, i, ec) } -> std::convertible_to<bool>;
-    { h.on_field_part(s, n, ec) } -> std::convertible_to<bool>;
-    { h.on_field(s, n, ec) } -> std::convertible_to<bool>;
-};
+concept named_handler =
+    requires(H& h, std::string_view s, std::uint64_t i, boost::system::error_code& ec) {
+        { h.on_table_begin(ec) } -> std::convertible_to<bool>;
+        { h.on_table_end(i, ec) } -> std::convertible_to<bool>;
+        { h.on_row_begin(i, ec) } -> std::convertible_to<bool>;
+        { h.on_row_end(i, i, ec) } -> std::convertible_to<bool>;
+        { h.on_field_part(s, i, ec) } -> std::convertible_to<bool>;
+        { h.on_field(s, i, ec) } -> std::convertible_to<bool>;
+    };
 
 /** A receiver of the native events of basic_parser, each with all its coordinates.
 
@@ -102,8 +103,13 @@ concept parser_handler = named_handler<H> || event_handler<H>;
     `on_field_part(piece, n, ec)` and one `on_field(piece, n, ec)` where `n`
     counts the unescaped bytes of the field so far, this piece included,
     then `on_row_end(row, fields, ec)`; finally `on_table_end(records, ec)`.
-    A handler with `on_event` receives the same events as native event
-    structures instead, offsets and indices included.
+    Every count and index is a std::uint64_t on every target, because a
+    streamed table is not bounded by the address space. A handler with
+    `on_event` receives the same events as native event structures instead,
+    offsets and indices included. A failure of the handler is located at the
+    event it refused: the offset of the piece, of the raw field, of the
+    record or of the end of input, and for row_end the end of the record's
+    data, where the recognizer also locates a record that fails as a whole.
     @tparam Handler Receiver satisfying parser_handler.
 */
 template <parser_handler Handler>
@@ -113,7 +119,16 @@ class basic_parser {
     Handler handler_;
     detail::machine machine_;
     code error_;
+    // Where the handler refused an event, when it did.
+    std::optional<position> refused_;
     bool done_{};
+
+    // The position of an event a handler refuses.
+    static position where(event const& e) noexcept {
+        auto const offset =
+            e.kind == event_kind::row_end ? e.end - csv::length(e.terminator) : e.offset;
+        return {.offset = offset, .row = e.row, .field = e.field};
+    }
 
     bool deliver(event const& e, code& ec) {
         if constexpr (event_handler<Handler>) {
@@ -127,10 +142,9 @@ class basic_parser {
         switch (e.kind) {
             case event_kind::table_begin: return handler_.on_table_begin(ec);
             case event_kind::row_begin: return handler_.on_row_begin(e.row, ec);
-            case event_kind::field_part:
-                return handler_.on_field_part(e.data, static_cast<std::size_t>(e.size), ec);
+            case event_kind::field_part: return handler_.on_field_part(e.data, e.size, ec);
             case event_kind::field_end: {
-                if (!handler_.on_field(e.data, static_cast<std::size_t>(e.size), ec) || ec) {
+                if (!handler_.on_field(e.data, e.size, ec) || ec) {
                     return false;
                 }
                 if constexpr (requires {
@@ -202,9 +216,15 @@ public:
     [[nodiscard]] code last_error() const noexcept { return error_; }
 
     /** Where the parser stands, or where the stored failure was detected.
+
+        A failure of the recognizer is located where it found the input
+        malformed; a failure of the handler at the event it refused, so a
+        field that does not convert is located at its raw slice.
         @return Absolute offset, record and field.
     */
-    [[nodiscard]] position location() const noexcept { return machine_.location(); }
+    [[nodiscard]] position location() const noexcept {
+        return refused_ ? *refused_ : machine_.location();
+    }
 
     /** Header names read so far, owned by the parser.
 
@@ -225,14 +245,18 @@ public:
     void reset() noexcept {
         machine_.reset();
         error_.clear();
+        refused_.reset();
         done_ = false;
     }
 
     /** Store a failure, preventing further consumption until reset.
+
+        location() then tells where the parser stands.
         @param ec Reason; an empty code selects handler_error.
     */
     void fail(code ec) noexcept {
         error_ = ec ? ec : make_error_code(errc::handler_error);
+        refused_.reset();
         done_ = false;
     }
 
@@ -275,6 +299,7 @@ public:
             bool const ok = deliver(machine_.current(), h);
             if (!ok || h) {
                 fail(h);
+                refused_ = where(machine_.current());
                 ec = error_;
                 return total;
             }

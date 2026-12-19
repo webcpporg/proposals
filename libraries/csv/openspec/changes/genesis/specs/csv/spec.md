@@ -5,8 +5,9 @@
 Every choice RFC 4180 leaves open SHALL be a field of `csv::dialect`: delimiter, quote, line
 breaks, final line break, header, byte order mark, blank lines, empty input, trailing
 delimiter, ragged rows, repeated header names and text validation. The default dialect SHALL
-read the RFC 4180 grammar with UTF-8 text and SHALL NOT sniff a delimiter or a header. An
-invalid dialect SHALL be `invalid_dialect`.
+read the RFC 4180 grammar with UTF-8 text and SHALL NOT sniff a delimiter or a header. The
+quote SHALL NOT be `+`, `-` or `.`, which number texts use. An invalid dialect SHALL be
+`invalid_dialect`.
 
 #### Scenario: C01 Default dialect
 
@@ -18,6 +19,12 @@ invalid dialect SHALL be `invalid_dialect`.
 #### Scenario: C01 Inconsistent dialect
 
 - **GIVEN** a dialect whose delimiter equals its quote
+- **WHEN** it is validated or used
+- **THEN** the result is `invalid_dialect`
+
+#### Scenario: C01 Quote of number texts
+
+- **GIVEN** a dialect whose quote is `-`, `+` or `.`
 - **WHEN** it is validated or used
 - **THEN** the result is `invalid_dialect`
 

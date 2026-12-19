@@ -36,7 +36,10 @@ that receives the native events with all their coordinates. An optional
 `on_field_end(field_info const&, ec)` adds the raw coordinates to the named
 callbacks, and an optional `take_pause()` lets a handler stop a write right
 after an event: the write returns the bytes consumed through it and the
-next write resumes. Header names are owned by the parser, bounded by
+next write resumes. Sizes, records and indices in the callbacks are
+`std::uint64_t` on every target, because a stream is not bounded by the
+address space. A failure of the handler is located at the event it refused.
+Header names are owned by the parser, bounded by
 `limits::max_header_bytes`.
 
 The chunks below end between the two quotes of a pair, inside a number and

@@ -67,7 +67,7 @@ operations use `csv::table_dialect`, the same dialect with a header.
 |===
 |Choice |Default |Alternatives
 |`delimiter` |`,` |TAB or any ASCII punctuation other than the quote
-|`quote` |`"` |any ASCII punctuation other than the delimiter; quotes are always escaped by doubling
+|`quote` |`"` |any ASCII punctuation other than the delimiter, `+`, `-` and `.`; quotes are always escaped by doubling
 |`breaks` |`line_breaks::crlf`: a lone CR or LF outside quotes is an error |`crlf_or_lf` accepts a lone LF; inside quotes CR and LF are always data
 |`last` |`final_break::optional` |`required`: the last record needs its line break
 |`header` |`header_row::absent` (`present` in `table_dialect`) |`present`: record 0 is the header, an empty input is `missing_header`
