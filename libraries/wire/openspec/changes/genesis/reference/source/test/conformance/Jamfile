@@ -12,4 +12,5 @@ import webcpp ;
 project : requirements <library>/webcpp/wire//wire ;
 webcpp.targets native emscripten wasip2 wasip3 ;
 webcpp.run milestone : milestone.cpp
-    : <library>/webcpp/bencode//bencode <library>/webcpp/cbor//wire ;
+    : <library>/webcpp/bencode//bencode <library>/webcpp/cbor//wire
+      <library>/webcpp/cbor//codecs ;

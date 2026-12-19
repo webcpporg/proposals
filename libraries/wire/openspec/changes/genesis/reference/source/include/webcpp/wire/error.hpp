@@ -73,14 +73,16 @@ public:
     /** Returns the symbolic identifier of a code, or a fallback. */
     std::string message(int n) const override {
         static constexpr char const* names[] = {
-            "success",          "type_mismatch",       "integer_overflow",
-            "missing_field",    "unknown_field",       "duplicate_key",
-            "sink_rejected",    "unsupported_value",   "invalid_text",
-            "invalid_state",    "insufficient_buffer", "output_limit_exceeded",
-            "unordered_keys",   "incomplete",          "stopped",
-            "unsupported_shape"};
-        if (n < 0 || n >= static_cast<int>(std::size(names)))
+            "success",           "type_mismatch",       "integer_overflow",
+            "missing_field",     "unknown_field",       "duplicate_key",
+            "sink_rejected",     "unsupported_value",   "invalid_text",
+            "invalid_state",     "insufficient_buffer", "output_limit_exceeded",
+            "unordered_keys",    "incomplete",          "stopped",
+            "unsupported_shape",
+        };
+        if (n < 0 || n >= static_cast<int>(std::size(names))) {
             return "unknown wire error";
+        }
         return names[n];
     }
 };

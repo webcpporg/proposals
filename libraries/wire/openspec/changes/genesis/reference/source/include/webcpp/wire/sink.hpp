@@ -69,8 +69,9 @@ public:
             ec = make_error_code(errc::insufficient_buffer);
             return;
         }
-        if (!input.empty())
+        if (!input.empty()) {
             std::memcpy(target_.data() + written_, input.data(), input.size());
+        }
         written_ += input.size();
     }
 
@@ -83,8 +84,9 @@ public:
             ec = make_error_code(errc::invalid_state);
             return;
         }
-        if (!input.empty())
+        if (!input.empty()) {
             std::memcpy(target_.data() + at, input.data(), input.size());
+        }
     }
 
     /** The filled prefix. */
@@ -98,7 +100,7 @@ class count_sink {
 public:
     /** Add a span length, reporting output_limit_exceeded on overflow. */
     void write(byte_view input, boost::system::error_code& ec) noexcept {
-        if (input.size() > (std::numeric_limits<std::size_t>::max)() - written_) {
+        if (input.size() > std::numeric_limits<std::size_t>::max() - written_) {
             ec = make_error_code(errc::output_limit_exceeded);
             return;
         }
@@ -139,8 +141,9 @@ public:
             ec = make_error_code(errc::invalid_state);
             return;
         }
-        if (!input.empty())
+        if (!input.empty()) {
             std::memcpy(std::data(*out_) + at, input.data(), input.size());
+        }
     }
 };
 
@@ -170,7 +173,7 @@ class packet {
     std::size_t consumed_{};
     std::size_t total_{};
 
-    std::byte const* base(segment const& s) const noexcept {
+    [[nodiscard]] std::byte const* base(segment const& s) const noexcept {
         switch (s.kind) {
             case where::inline_bytes: return inline_.data() + s.offset;
             case where::overflow: return overflow_.data() + s.offset;
@@ -182,25 +185,32 @@ class packet {
 public:
     /** Copy a span into the packet. */
     void write(byte_view input, boost::system::error_code&) {
-        if (input.empty())
+        if (input.empty()) {
             return;
+        }
         if (input.size() <= inline_capacity - inline_used_) {
             std::memcpy(inline_.data() + inline_used_, input.data(), input.size());
-            segments_.push_back({where::inline_bytes, inline_used_, input.size(), nullptr});
+            segments_.push_back({.kind = where::inline_bytes,
+                                 .offset = inline_used_,
+                                 .size = input.size(),
+                                 .data = nullptr});
             inline_used_ += input.size();
         } else {
             auto const at = overflow_.size();
             overflow_.insert(overflow_.end(), input.begin(), input.end());
-            segments_.push_back({where::overflow, at, input.size(), nullptr});
+            segments_.push_back(
+                {.kind = where::overflow, .offset = at, .size = input.size(), .data = nullptr});
         }
         total_ += input.size();
     }
 
     /** Reference stable payload until it is delivered. */
     void write_borrowed(byte_view input, boost::system::error_code&) {
-        if (input.empty())
+        if (input.empty()) {
             return;
-        segments_.push_back({where::borrowed, 0, input.size(), input.data()});
+        }
+        segments_.push_back(
+            {.kind = where::borrowed, .offset = 0, .size = input.size(), .data = input.data()});
         total_ += input.size();
     }
 
@@ -227,8 +237,9 @@ public:
                 consumed_ = 0;
             }
         }
-        if (empty())
+        if (empty()) {
             recycle();
+        }
         return copied;
     }
 

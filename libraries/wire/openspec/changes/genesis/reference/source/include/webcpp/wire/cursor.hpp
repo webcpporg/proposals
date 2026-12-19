@@ -57,10 +57,11 @@ void skip_value(C& c, boost::system::error_code& ec) {
         std::size_t depth = 0;
         do {
             event const e = c.current();
-            if (e.kind == event_kind::begin_array || e.kind == event_kind::begin_map)
+            if (e.kind == event_kind::begin_array || e.kind == event_kind::begin_map) {
                 ++depth;
-            else if (e.kind == event_kind::end_array || e.kind == event_kind::end_map)
+            } else if (e.kind == event_kind::end_array || e.kind == event_kind::end_map) {
                 --depth;
+            }
             c.next(ec);
         } while (!ec && depth != 0 && !c.done());
     }
@@ -93,16 +94,18 @@ drive_status drive(C& in, V& out, boost::system::error_code& ec) {
     while (!ec && !in.done()) {
         event const e = in.current();
         auto const action = out(e, ec);
-        if (ec)
+        if (ec) {
             return drive_status::failed;
+        }
         if (action == flow::skip &&
             (e.kind == event_kind::begin_array || e.kind == event_kind::begin_map)) {
             skip_value(in, ec);
             continue;
         }
         in.next(ec);
-        if (action == flow::stop)
+        if (action == flow::stop) {
             return ec ? drive_status::failed : drive_status::stopped;
+        }
     }
     return ec ? drive_status::failed : drive_status::completed;
 }
@@ -132,22 +135,25 @@ public:
     void annotate(event& e) {
         bool const opening = e.kind == event_kind::begin_array || e.kind == event_kind::begin_map;
         bool const closing = e.kind == event_kind::end_array || e.kind == event_kind::end_map;
-        if (closing && !stack_.empty())
+        if (closing && !stack_.empty()) {
             stack_.pop_back();
+        }
         e.depth = static_cast<std::uint32_t>(stack_.size());
-        if (stack_.empty())
+        if (stack_.empty()) {
             e.where = position::root;
-        else if (!stack_.back().map)
+        } else if (!stack_.back().map) {
             e.where = position::element;
-        else
+        } else {
             e.where = stack_.back().expect_value ? position::value : position::key;
+        }
         if (opening) {
-            stack_.push_back({e.kind == event_kind::begin_map, false});
+            stack_.push_back({.map = e.kind == event_kind::begin_map, .expect_value = false});
             return;
         }
         bool const completes = closing || !(e.kind == event_kind::tag || e.partial);
-        if (completes && !stack_.empty() && stack_.back().map)
+        if (completes && !stack_.empty() && stack_.back().map) {
             stack_.back().expect_value = !stack_.back().expect_value;
+        }
     }
 
     /** Forget all state. */

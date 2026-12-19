@@ -26,7 +26,8 @@ namespace webcpp::wire {
     An event writer is a thin adapter over a push encoder. It declares only
     the operations its format can represent exactly:
     `begin_array(count)`, `end_array()`, `begin_map(count)`, `end_map()`,
-    `null()`, `undefined()`, `boolean(b)`, `integer(negative, argument)`,
+    `null()`, `undefined()`, `boolean(b)`, `integer(negative, argument)` (or
+    `integer(negative, argument, subtype)` to receive the producer's width code),
     `decimal(text)`, `floating(width, bits)`, `text(s)`, `bytes(b)`, `tag(n)`,
     `extension(type, payload)` and `native(type, encoding)`, each returning a
     result contextually convertible to bool, plus `error_of(result)`. A count
@@ -81,8 +82,13 @@ flow forward(event const& e, W& w, boost::system::error_code& ec) {
                 return finish(w.boolean(e.argument != 0));
             break;
         case event_kind::integer:
-            if constexpr (requires { w.integer(e.negative, e.argument); })
+            // A writer that distinguishes integer widths (BSON int32 and int64) receives
+            // the producer's subtype; others receive the value alone.
+            if constexpr (requires { w.integer(e.negative, e.argument, e.subtype); }) {
+                return finish(w.integer(e.negative, e.argument, e.subtype));
+            } else if constexpr (requires { w.integer(e.negative, e.argument); }) {
                 return finish(w.integer(e.negative, e.argument));
+            }
             break;
         case event_kind::decimal:
             if constexpr (requires { w.decimal(std::string_view{}); })

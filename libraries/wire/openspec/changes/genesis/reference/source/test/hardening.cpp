@@ -13,6 +13,7 @@
 #include <boost/describe.hpp>
 
 #include <cstdint>
+#include <initializer_list>
 #include <map>
 #include <optional>
 #include <stdexcept>
@@ -94,7 +95,8 @@ static_assert(wire::destination_for<model::empty, binding>);
 struct node {
     enum class kind { integer, map, array } type{};
     int value{};
-    std::vector<std::pair<std::string, node>> entries;
+    std::vector<std::string> keys;
+    std::vector<node> values;
     std::vector<node> elements;
     std::optional<std::size_t> declared;
 };
@@ -106,8 +108,7 @@ struct view_binding : binding {
         Canonical ? std::optional<wire::key_order>(wire::key_order::bytewise) : std::nullopt;
 
     static std::optional<std::size_t> entry_count(node const& v) {
-        return v.type == node::kind::map ? std::optional<std::size_t>(v.entries.size())
-                                         : std::nullopt;
+        return v.type == node::kind::map ? std::optional<std::size_t>(v.keys.size()) : std::nullopt;
     }
 
     static std::optional<std::size_t> element_count(node const& v) { return v.declared; }
@@ -118,8 +119,8 @@ struct view_binding : binding {
             ec = wire::errc::type_mismatch;
             return;
         }
-        for (auto const& [k, x] : v.entries)
-            if (!f(k, x))
+        for (std::size_t i = 0; i < v.keys.size(); ++i)
+            if (!f(v.keys[i], v.values[i]))
                 return;
     }
 
@@ -152,12 +153,24 @@ struct view_binding : binding {
 };
 
 node integer(int v) {
-    return {node::kind::integer, v, {}, {}, {}};
+    node n{};
+    n.type = node::kind::integer;
+    n.value = v;
+    return n;
+}
+
+node map_of(std::initializer_list<std::pair<char const*, int>> items) {
+    node n{};
+    n.type = node::kind::map;
+    for (auto const& [key, value] : items) {
+        n.keys.emplace_back(key);
+        n.values.push_back(integer(value));
+    }
+    return n;
 }
 
 void unknown_keys_on_canonical_views() {
-    node const map{
-        node::kind::map, 0, {{"a", integer(1)}, {"b", integer(2)}, {"c", integer(3)}}, {}, {}};
+    node const map = map_of({{"a", 1}, {"b", 2}, {"c", 3}});
     model::pair out{};
     error_code ec;
     wire::project<view_binding<true>>(map, out, ec);
@@ -165,15 +178,15 @@ void unknown_keys_on_canonical_views() {
     wire::project<view_binding<true>>(map, out, ec, {.unknown = wire::unknown_keys::ignore});
     BOOST_TEST(!ec);
     BOOST_TEST(out == (model::pair{1, 2}));
-    node const exact{node::kind::map, 0, {{"a", integer(4)}, {"b", integer(5)}}, {}, {}};
+    node const exact = map_of({{"a", 4}, {"b", 5}});
     wire::project<view_binding<true>>(exact, out, ec);
     BOOST_TEST(!ec);
     BOOST_TEST(out == (model::pair{4, 5}));
 }
 
 void empty_records() {
-    node const none{node::kind::map, 0, {}, {}, {}};
-    node const one{node::kind::map, 0, {{"x", integer(1)}}, {}, {}};
+    node const none = map_of({});
+    node const one = map_of({{"x", 1}});
     model::empty out{};
     error_code ec;
     wire::project<view_binding<false>>(none, out, ec);
@@ -195,7 +208,10 @@ void empty_records() {
 
 void hostile_size_hint() {
     // A declared count of 2^40 elements must not be reserved before the elements exist.
-    node array{node::kind::array, 0, {}, {integer(1), integer(2)}, std::size_t{1} << 40};
+    node array{};
+    array.type = node::kind::array;
+    array.elements = {integer(1), integer(2)};
+    array.declared = std::size_t{1} << 40;
     std::vector<int> out;
     error_code ec;
     wire::project<view_binding<false>>(array, out, ec);

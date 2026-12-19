@@ -167,11 +167,13 @@ struct event {
 template <class T>
     requires std::integral<T> && (!std::same_as<T, bool>)
 [[nodiscard]] boost::system::result<T> to_integer(event const& e) noexcept {
-    if (e.kind != event_kind::integer)
+    if (e.kind != event_kind::integer) {
         return make_error_code(errc::type_mismatch);
+    }
     if (!e.negative) {
-        if (!std::in_range<T>(e.argument))
+        if (!std::in_range<T>(e.argument)) {
             return make_error_code(errc::integer_overflow);
+        }
         return static_cast<T>(e.argument);
     }
     if constexpr (std::is_unsigned_v<T>) {
@@ -179,8 +181,9 @@ template <class T>
     } else {
         // value = -1 - argument; representable iff argument <= -(min + 1).
         auto const limit = static_cast<std::uint64_t>(-((std::numeric_limits<T>::min)() + 1));
-        if (e.argument > limit)
+        if (e.argument > limit) {
             return make_error_code(errc::integer_overflow);
+        }
         return static_cast<T>(-static_cast<T>(e.argument) - 1);
     }
 }

@@ -48,8 +48,9 @@ using byte_view = std::span<std::byte const>;
     for (std::size_t i = 0; i < n; ++i) {
         auto const x = static_cast<unsigned char>(a[i]);
         auto const y = static_cast<unsigned char>(b[i]);
-        if (x != y)
+        if (x != y) {
             return x <=> y;
+        }
     }
     return a.size() <=> b.size();
 }

@@ -9,6 +9,7 @@
 
 #include <webcpp/bencode.hpp>
 #include <webcpp/cbor/adapters/wire.hpp>
+#include <webcpp/cbor/adapters/wire/codecs.hpp>
 #include <webcpp/cbor/views/item.hpp>
 
 #include <boost/core/lightweight_test.hpp>
@@ -50,11 +51,14 @@ int main() {
     BOOST_TEST(from_bencode == entry);
 
     // Deterministic CBOR compares complete encodings: 0x64 "name" precedes 0x66 "length".
+    // CBOR converts whole values only through webcpp::codecs (Codecs decision 31).
     std::array<std::uint8_t, 256> keys{};
-    auto const cbored = cb::adapters::encode(
-        entry, ec, {.profile = cb::encoding_profile::rfc8949_core_deterministic},
-        {.key_bytes = cb::writable_bytes(keys)});
-    BOOST_TEST(!ec);
+    cb::format format;
+    format.encoding.profile = cb::encoding_profile::rfc8949_core_deterministic;
+    format.workspace.key_bytes = cb::writable_bytes(keys);
+    auto const encoded = webcpp::codecs::encode(format, entry);
+    BOOST_TEST(encoded.has_value());
+    auto const cbored = encoded ? *encoded : std::vector<std::uint8_t>{};
     std::vector<std::uint8_t> const expected{0xa2, 0x64, 0x6e, 0x61, 0x6d, 0x65, 0x64,
                                              0x64, 0x65, 0x6d, 0x6f, 0x66, 0x6c, 0x65,
                                              0x6e, 0x67, 0x74, 0x68, 0x18, 0x2a};

@@ -97,8 +97,8 @@ struct decimal_buffer {
 /** Convert a complete leaf. A binding may replace the generic conversion. */
 template <class B, class T>
 struct input_state {
-    [[no_unique_address]] std::conditional_t<std::integral<T>, decimal_buffer, std::monostate>
-        decimal{};
+    // No [[no_unique_address]]: Clang 18.1 on arm64 crashes in GlobalISel at -O0 with it.
+    std::conditional_t<std::integral<T>, decimal_buffer, std::monostate> decimal{};
     bool started{};
 
     accept operator()(T& out, event const& e, boost::system::error_code& ec,
@@ -136,8 +136,16 @@ struct input_state {
                 auto const* first = decimal.digits.data();
                 auto const* last = first + decimal.size;
                 if constexpr (std::is_unsigned_v<T>) {
-                    if (first != last && *first == '-')
-                        return fail(ec, errc::integer_overflow);
+                    // A minus sign is an overflow unless every digit is zero ("-0" is zero).
+                    if (first != last && *first == '-') {
+                        bool const zero =
+                            std::all_of(first + 1, last, [](char c) { return c == '0'; });
+                        if (!zero || first + 1 == last) {
+                            return fail(ec, errc::integer_overflow);
+                        }
+                        out = 0;
+                        return accept::complete;
+                    }
                 }
                 auto const r = boost::charconv::from_chars(first, last, value, 10);
                 if (r.ec == std::errc::result_out_of_range)
