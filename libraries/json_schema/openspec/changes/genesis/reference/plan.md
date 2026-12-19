@@ -88,6 +88,8 @@ official JSON-Schema-Test-Suite on native, wasip2, wasip3 and emscripten.
 - **E5** starts with a serial base (every dialect's machinery), then:
   - the dialects, formats, user vocabularies, fuzzing and Bowtie, in
     parallel;
+  - verdicts compared with two JavaScript implementations over generated
+    schemas;
   - then content, the optimizations, the benchmark and the conformance
     documentation.
 
@@ -105,7 +107,8 @@ official JSON-Schema-Test-Suite on native, wasip2, wasip3 and emscripten.
 - wasi-sdk 34, wasmtime 47.0.3, Emscripten 6.0.11, MrDocs 2026.9.29,
   Asciidoctor.js, Python 3.9 or newer.
 - E5's own lanes: libFuzzer (Linux clang 18), Docker with Bowtie,
-  sourcemeta-research/jsonschema-benchmark.
+  sourcemeta-research/jsonschema-benchmark, and Node with
+  `@hyperjump/json-schema` and `@corvus-dotnet/json-schema` (E5.8b).
 
 **Spec:** `spec.md` beside this file (originally `~/.buzz/PLANS/WEBCPP_JSON_SCHEMA_SPEC.md`) (approved
 2026-10-09, with its section 10 edits of the same day). The plan never edits
@@ -577,6 +580,8 @@ them where its rule says (spec 19).
   test/openapi/*.json                                               E5.0b
   test/fuzz/  Jamfile bodies.hpp seed.hpp loader_fuzz.cpp validator_fuzz.cpp regressions/  E5.7
   test/bowtie/  Jamfile                                             E5.8
+  test/differential/  generate.py cases/ expected/ divergent.json
+                      oracle/Jamfile package.json package-lock.json verdicts.mjs  E5.8b
   example/  Jamfile json_schema_*.cpp .expected, bowtie_webcpp.cpp .input .expected
   bowtie/  Dockerfile README.md run.sh compare.py                   E5.8
   benchmark/  Jamfile implementation/runner.cpp implementation/micro.cpp run.py report.py
@@ -616,7 +621,7 @@ E5 (after E2, E3 and E4 are merged):
        -> { E5.1 2019-09 | E5.2 drafts 7, 6 | E5.3 draft 4 | E5.4 OpenAPI | E5.5 formats
             | E5.6 vocabularies | E5.7 fuzz | E5.8 Bowtie }
           merged in that order, each merge followed by record_known of every list
-       -> E5.9 content -> E5.10 allocation -> E5.11 round trips -> E5.12 -> E5.13 -> E5.14
+       -> E5.8b differential -> E5.9 content -> E5.10 allocation -> E5.11 round trips -> E5.12 -> E5.13 -> E5.14
        -> E5.15 -> E5.17 Steps 1-2 -> E5.18 -> E5.19 -> E5.20 (merge)
        E5.16 (owner's decisions 2, 3) -> E5.17 Steps 3-4 (owner's run): a later fast-forward
 Task P (controller, the owner's go)
@@ -13106,6 +13111,187 @@ done
   `record_all: ... gained` line. A conflict in a shared file is resolved
   by keeping both sides, then `merge_e5` is run again for that slug.
 
+### Task E5.8b: Verdicts compared with Hyperjump and Corvus
+
+Runs after the merges of the parallel group, before E5.9 (slug
+`differential`), so that every dialect is whole and a disagreement is never
+an `E5:` reason. Added by the owner on 2026-12-19 (decision 6).
+
+**Why.** The suite is written by hand and checks each keyword with a few
+cases. This task asks two other implementations about thousands of small
+schemas the suite never wrote, and compares their verdicts with ours.
+Neither is an authority: json_schema is webcpp's own (`"port-of": null`),
+so this is no chapter 12 oracle of an original; it uses that chapter's
+rules as the regex conformance test does for V8. Two references make a
+disagreement cheap to settle: where both agree against us, we are probably
+wrong; where only one disagrees, it probably is.
+
+- **Hyperjump**, `@hyperjump/json-schema`, MIT, by a member of the JSON
+  Schema team. Bowtie's report of 2026-12-19 (Bowtie 2026.11.4, version
+  1.18.0): 3 failures of 1,362 on 2020-12, all three `multipleOf` on tiny
+  numbers, which it computes in doubles; 4 skipped, schemas that name
+  themselves with `file:` URIs, which it refuses on purpose. The same on
+  2019-09, 7, 6 and 4. It also reads OpenAPI 3.0.
+- **Corvus**, `@corvus-dotnet/json-schema`, Apache-2.0, a port of
+  Corvus.Text.Json's .NET evaluator, from the authors of the
+  `ecma262-regex-test-data` E1.4 reads. No failure on any draft in the
+  same report; first released on 2026-09-30, so young. No OpenAPI 3.0.
+
+**Files:**
+- Create:
+  - `test/differential/generate.py`, which writes
+    `test/differential/cases/<dialect>.json`;
+  - `test/differential/oracle/Jamfile`, `package.json`,
+    `package-lock.json`, `verdicts.mjs`;
+  - `test/differential/expected/<dialect>.jsonl` (written by
+    `update-expected` alone);
+  - `test/differential/divergent.json`;
+  - `test/differential_test.cpp`.
+- Modify: `test/Jamfile`, `doc/conformance.adoc` (the section E5.18
+  writes).
+
+**Interfaces:**
+- `<dialect>` is one of `draft2020-12`, `draft2019-09`, `draft7`, `draft6`,
+  `draft4` and `openapi3-0`; OpenAPI 3.0 has Hyperjump's verdicts alone.
+- A case file is a JSON array of
+  `{"id": N, "schema": S, "registry": {URI: S, ...}, "instances": [I, ...]}`;
+  the root's URI is `https://webcpp.test/differential/<dialect>/<id>`, and
+  every URI of a registry starts with `https://webcpp.test/`.
+- An expected file has one line per case:
+  `{"id": N, "hyperjump": [V, ...], "corvus": [V, ...]}`, each `V` `true`
+  or `false`, one per instance.
+- `divergent.json` is a JSON array of
+  `{"dialect", "id", "instance", "right", "reason"}`: `right` is `webcpp`,
+  `hyperjump` or `corvus`, which the specification proves right, and
+  `reason` names the section of the specification that decides it. An
+  entry whose `right` is not `webcpp` is a bug of ours, kept until fixed,
+  with a reason as a known failure has.
+- The own lane `differential`: `cases-verdicts`, which needs Node and npm,
+  as `regex-oracle` does. The check that `generate.py` still writes the
+  committed cases is `generated-differential`, in the lane `oracle`.
+- `differential_test` is a `webcpp.run` on the four targets, reading the
+  cases, the expected files and `divergent.json` through `webcpp.data`.
+
+**What the generator writes, and what it leaves out.** `generate.py` draws
+from `random.Random(<seed>)`, a fixed seed, 1,000 schemas a dialect, each
+with 6 instances, so the output is the same on every run:
+- a schema is at most 3 levels deep, each node with 1 to 3 keywords of its
+  dialect: `type`, `enum`, `const`, the length, size and count bounds,
+  `required`, `properties`, `patternProperties`, `additionalProperties`,
+  the dialect's forms of `items` (`prefixItems`, `items`,
+  `additionalItems`), `contains` with `minContains` and `maxContains`,
+  `allOf`, `anyOf`, `oneOf`, `not`, `if`, `then`, `else`,
+  `dependentRequired`, `dependentSchemas` or `dependencies`,
+  `propertyNames`, `uniqueItems`, `unevaluatedProperties`,
+  `unevaluatedItems`, `$ref` to the schema's own `$defs` or `definitions`
+  or to its registry, `$dynamicRef` with `$dynamicAnchor` (2020-12) and
+  `$recursiveRef` with `$recursiveAnchor` (2019-09);
+- an instance is drawn from the schema: the property names it mentions,
+  lengths and counts at each bound and one past it, the values of its
+  `enum` and `const`, and one value of each type;
+- **numbers** are integers below 2^31 in magnitude and decimals of at most
+  15 significant digits, which a double holds as written; `multipleOf`
+  takes integers alone; no instance is written `1.0`, which JavaScript's
+  `JSON.parse` reads as `1` (draft 4's `integer`, PD7). Exact arithmetic
+  is the numbers oracle's (E1.2), where Hyperjump is known wrong;
+- **patterns** are taken from a fixed list of 40 in `generate.py`, each one
+  that the regex suite's queries already answer with V8, so both
+  references run JavaScript's engine on patterns whose answer is known;
+- no `format`, `contentEncoding`, `contentMediaType` or `contentSchema`:
+  they annotate by default, and the references differ on what drafts 4 to
+  7 assert;
+- no `$id` with a `file:` URI and no reference outside the registry.
+
+- [ ] **Step 1: The licences and the pins.** Record in the ledger, with the
+  date: both packages' licences (`npm view <package>@<version> license`:
+  `MIT`, `Apache-2.0`), their dependencies' licences, and the versions the
+  owner pinned (decision 6; 1.18.2 and 0.1.2 on 2026-12-19). Nothing of
+  either package is committed: `package.json` names the two exact
+  versions, `package-lock.json` pins the rest, and `npm ci` installs them
+  under `.node-modules/`, as chapter 12's `webcpp.original` does.
+- [ ] **Step 2: The generator, and its check first.** Write `generate.py`
+  and its `webcpp.generated` line, then run it:
+
+```bash
+$B2 libs/json_schema/test//update-generated 2>&1 | tail -1
+$B2 libs/json_schema/test//generated-differential 2>&1 | tail -1
+python3 -c 'import json; print(sum(len(c["instances"]) for c in json.load(open("libs/json_schema/test/differential/cases/draft2020-12.json"))))'
+```
+
+  Expected: the update succeeds, the check passes, and `6000`.
+- [ ] **Step 3: `verdicts.mjs`.** Reads each `<dialect>.json` of the cases
+  directory and writes `<dialect>.jsonl` into the output directory. For
+  each case it asks both references, in turn, each instance:
+  - Hyperjump: `import { registerSchema, unregisterSchema, validate } from
+    "@hyperjump/json-schema/draft-2020-12"`, with the dialect's own entry
+    imported too (`draft-2019-09`, `draft-07`, `draft-06`, `draft-04`,
+    `openapi-3-0`); `registerSchema(schema, uri)` for the root and each
+    registry entry, `const check = await validate(rootUri)`,
+    `check(instance).valid`, then `unregisterSchema` of each URI;
+  - Corvus: `import { compile, Dialect } from "@corvus-dotnet/json-schema"`,
+    `compile(schema, { defaultDialect, resolveDocument: (uri) =>
+    registry[uri] })`, and the returned function on each instance.
+  - `globalThis.fetch` is replaced first by a function that throws, since
+    Hyperjump fetches a URI it does not hold: a case that reaches the
+    network is a bug of the generator, and the oracle stops naming it.
+  - A reference that throws on a case stops the oracle with the case's
+    dialect and id: the generator writes only schemas both accept.
+
+  `test/differential/oracle/Jamfile`:
+
+```
+import webcpp ;
+
+webcpp.original node ;
+webcpp.cases verdicts : verdicts.mjs : ../cases : ../expected ;
+webcpp.lane differential : cases-verdicts ;
+```
+
+```bash
+$B2 libs/json_schema/test/differential/oracle//update-expected 2>&1 | tail -1
+$B2 -a libs/json_schema/test/differential/oracle//differential 2>&1 | tail -1
+```
+
+  Expected: six expected files, then the lane passes.
+- [ ] **Step 4: `differential_test`.** For each case and instance:
+  - where the two references agree, our verdict must equal theirs;
+  - where they disagree, the instance must be in `divergent.json`, and our
+    verdict must be the one its `right` names;
+  - where our verdict differs from what both say, the instance must be in
+    `divergent.json`;
+  - an entry of `divergent.json` that no longer differs fails the test as
+    stale, as `record_known` finds a list that shrank.
+
+  Each failure prints the dialect, the id, the instance's index, the three
+  verdicts and the schema. Run it with an empty `divergent.json`; every
+  line it prints is settled by reading the specification: a bug of ours
+  is fixed in this task when small, else entered with `right` naming the
+  reference and a reason; a reference's error is entered with `right`
+  `webcpp`.
+
+```bash
+lanes libs/json_schema/test
+lint_clean
+```
+
+  Expected: `lanes: green`, `lint: clean` (the Python lint reads
+  `generate.py`).
+- [ ] **Step 5: The page.** The conformance chapter gains "Compared with
+  other implementations": the two references and their pinned versions,
+  the number of cases and verdicts a dialect, what the generator leaves
+  out and why, and each entry of `divergent.json` with its reason.
+- [ ] **Step 6: Commit.**
+
+```bash
+cd libs/json_schema
+F="test/Jamfile test/differential_test.cpp test/differential/generate.py test/differential/cases \
+test/differential/expected test/differential/divergent.json test/differential/oracle/Jamfile \
+test/differential/oracle/package.json test/differential/oracle/package-lock.json \
+test/differential/oracle/verdicts.mjs doc/conformance.adoc"
+git add $F
+$G commit -m "json_schema: verdicts compared with Hyperjump and Corvus over generated schemas, in the own lane differential" -- $F
+```
+
 ### Task E5.9: Content
 
 After the merges of the parallel group.
@@ -15171,6 +15357,13 @@ is never mutated.
 **PD17. The URL policy links `/webcpp//boost_url`** (S4), replacing spec
 3's `/boost//url`, by the owner's decision of 2026-10-09.
 
+**PD18. Verdicts compared with two implementations (E5.8b).** An own lane
+the spec does not list, added by the owner on 2026-12-19: Hyperjump and
+Corvus, pinned through npm, answer generated schemas, and
+`differential_test` compares our verdicts with theirs. It adds evidence
+beside the suite and changes no requirement; the conformance chapter
+states it with every recorded difference.
+
 ## What the owner must decide
 
 1. **Third-party text inside a BSL-1.0 repository.** The bundled
@@ -15200,6 +15393,10 @@ is never mutated.
    waits; its harness does not.
 5. **Amendment A2** (`format_entry::check_in`), and the reading of
    amendment A1, which the controller may settle as the ruling's intent.
+6. **E5.8b's references and pins.** Added on 2026-12-19 with Hyperjump as
+   the main reference. Open: whether Corvus is the second reference (young,
+   no OpenAPI 3.0) or Hyperjump stands alone, and the versions pinned when
+   E5.8b starts (1.18.2 and 0.1.2 on 2026-12-19). E5.8b waits for the pins.
 
 ## Review disposition
 
