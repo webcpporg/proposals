@@ -61,3 +61,18 @@ the entry through a native serializer and projects it from a view.
 `.clang-tidy` switches off `bugprone-exception-escape.CheckMain` only, as the
 format test directories do: a failing case may end `main` with an uncaught
 exception, which fails the test.
+
+## Extending the contract suite
+
+The shared fixtures live in Data Formats at `test/support/formats.hpp`.
+Add a format there once to run `family_contracts` and `reuse`. Select a
+value root, document root or table root. A table needs an explicit reason
+to exclude nested records and maps. Supply literal bytes, including any
+embedded zeroes, and a second input that fails after a valid prefix.
+
+A format also supplies its own program here for exact bytes, typed recovery,
+events and views, pull serialization, ordering and numeric limits. The
+family checker verifies coverage against the headers and Codecs adapters.
+`pause_at_every_event` in `cursors.cpp` compares a stopping visitor with
+an independent cursor advanced by hand. It checks each operation and the
+final call on an exhausted source, including the tabular CSV case.

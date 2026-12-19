@@ -32,6 +32,7 @@
 
 #include <boost/core/lightweight_test.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -39,6 +40,7 @@
 #include <map>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -270,6 +272,77 @@ void wide_offset() {
     window_offsets(boundary + 17);
 }
 
+/** Compare each delivery with an independent cursor stepped by hand. */
+template <class Cursor>
+void compare_resume(Cursor& paused, Cursor& direct) {
+    std::size_t calls = 0;
+    error_code ec;
+    auto const visitor = [&](wire::event const& e, error_code& error) {
+        ++calls;
+        if (direct.done()) {
+            error = wire::errc::invalid_state;
+            return wire::flow::stop;
+        }
+        wire::event const expected = direct.current();
+        BOOST_TEST(e.kind == expected.kind);
+        BOOST_TEST(e.where == expected.where);
+        BOOST_TEST(e.count == expected.count);
+        BOOST_TEST(e.negative == expected.negative);
+        BOOST_TEST(e.partial == expected.partial);
+        BOOST_TEST(e.non_preferred == expected.non_preferred);
+        BOOST_TEST_EQ(e.width, expected.width);
+        BOOST_TEST_EQ(e.depth, expected.depth);
+        BOOST_TEST_EQ(e.subtype, expected.subtype);
+        BOOST_TEST_EQ(e.argument, expected.argument);
+        BOOST_TEST_EQ(e.offset, expected.offset);
+        BOOST_TEST(std::ranges::equal(e.data, expected.data));
+        direct.next(error);
+        return wire::flow::stop;
+    };
+    while (!direct.done() && calls < 64) {
+        auto const before = calls;
+        auto const status = wire::drive(paused, visitor, ec);
+        if (!BOOST_TEST(!ec && status == wire::drive_status::stopped && calls == before + 1)) {
+            return;
+        }
+    }
+    BOOST_TEST(calls > 1 && direct.done() && paused.done());
+    auto const before = calls;
+    BOOST_TEST(wire::drive(paused, visitor, ec) == wire::drive_status::completed);
+    BOOST_TEST(!ec && calls == before);
+}
+
+void pause_at_every_event() {
+    error_code ec;
+    auto const bencode = be::as_bytes("li1ei2ee");
+    be::cursor first(bencode);
+    be::cursor second(bencode);
+    be::adapters::wire_cursor paused(first, ec);
+    be::adapters::wire_cursor direct(second, ec);
+    BOOST_TEST(!ec);
+    compare_resume(paused, direct);
+
+    auto const compare = [&]<class Cursor>(std::type_identity<Cursor>, auto input) {
+        error_code error;
+        Cursor pump(input, error);
+        BOOST_TEST(!error);
+        Cursor baseline(input, error);
+        BOOST_TEST(!error);
+        compare_resume(pump, baseline);
+    };
+    constexpr std::array<std::uint8_t, 3> cbor_data{0x82, 1, 2};
+    compare(std::type_identity<cbor::adapters::wire_cursor>(), cbor::bytes_view(cbor_data));
+    constexpr std::array mp_data{std::byte{0x92}, std::byte{1}, std::byte{2}};
+    compare(std::type_identity<mp::cursor>(), mp::byte_view(mp_data));
+    compare(std::type_identity<ub::cursor>(), ub::as_bytes("[U1U2]"));
+    constexpr std::array<std::byte, 12> document{
+        std::byte{12}, std::byte{0}, std::byte{0}, std::byte{0}, std::byte{0x10}, std::byte{'n'},
+        std::byte{0},  std::byte{1}, std::byte{0}, std::byte{0}, std::byte{0},    std::byte{0},
+    };
+    compare(std::type_identity<bson::wire_cursor>(), bson::byte_view(document));
+    compare(std::type_identity<csv::wire_cursor>(), std::string_view("one,two\r\n"));
+}
+
 void key_printing() {
     auto const all = encode_all(conformance::demo_manifest());
     // Bencode sorts keys as bytes, deterministic CBOR by encoded length first,
@@ -423,6 +496,7 @@ void row_visiting() {
 int main() {
     failed_priming();
     wide_offset();
+    pause_at_every_event();
     key_printing();
     integer_keys();
     materializing();

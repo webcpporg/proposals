@@ -262,22 +262,25 @@ public:
         @return The retained slot or a staged element, valid until publication.
     */
     V& current(sequence& out) {
-        active_ = true;
         if (count_ < out.size()) {
+            active_ = true;
             return out[count_];
         }
-        if (!pending_) {
-            return wire::stage_element(pending_, out);
-        }
-        return *pending_;
+        auto& element = pending_ ? *pending_ : wire::stage_element(pending_, out);
+        active_ = true;
+        return element;
     }
 
     /** Grow the sequence only when the new element is complete.
         @param out Vector receiving the element.
-        @param ec Set if the vector refuses the element.
+        @param ec Set on an inactive slot or a refused insertion.
         @return True after updating or appending the element.
     */
     bool publish(sequence& out, boost::system::error_code& ec) {
+        if (!active_) {
+            ec = failure<B>(errc::invalid_state);
+            return false;
+        }
         if (pending_) {
             if (!wire::commit<B>(out, std::move(*pending_), ec)) {
                 return false;

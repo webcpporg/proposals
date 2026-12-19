@@ -15,6 +15,8 @@
 #include <array>
 #include <cstdint>
 #include <map>
+#include <memory>
+#include <memory_resource>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -161,6 +163,84 @@ void typed_input_at_every_split() {
         BOOST_TEST(reader.done());
         BOOST_TEST(out == expected);
     }
+}
+
+struct allocator_probe {
+    std::pmr::memory_resource* resource{};
+    unsigned* constructed{};
+};
+
+struct leading_element {
+    using allocator_type = allocator_probe;
+    std::pmr::memory_resource* origin;
+
+    leading_element(std::allocator_arg_t /*tag*/, allocator_type const& allocator)
+        : origin(allocator.resource) {
+        ++*allocator.constructed;
+    }
+};
+
+struct leading_binding : toy_binding {
+    template <class T>
+    static constexpr bool leaf = std::same_as<T, leading_element>;
+};
+
+struct leading_destination : std::vector<leading_element> {
+    allocator_probe probe;
+
+    [[nodiscard]] allocator_probe get_allocator() const noexcept { return probe; }
+};
+
+void allocator_first_construction() {
+    std::pmr::monotonic_buffer_resource pool;
+    unsigned constructed = 0;
+    leading_destination out;
+    out.probe = {.resource = &pool, .constructed = &constructed};
+    std::optional<leading_element> pending;
+    auto const& element = wire::stage_element(pending, out);
+    BOOST_TEST(element.origin == &pool);
+    BOOST_TEST_EQ(constructed, 1u);
+    pending.reset();
+    wire::sequence_input<leading_destination, leading_binding, false> sequence;
+    sequence.begin(out);
+    auto const* first = &sequence.current(out);
+    BOOST_TEST(first->origin == &pool);
+    BOOST_TEST(&sequence.current(out) == first);
+    BOOST_TEST_EQ(constructed, 2u);
+    sequence.begin(out);
+    BOOST_TEST(!sequence.active());
+    BOOST_TEST(sequence.current(out).origin == &pool);
+    BOOST_TEST_EQ(constructed, 3u);
+    error_code ec;
+    BOOST_TEST(sequence.publish(out, ec));
+    BOOST_TEST(!ec && out.size() == 1 && out.front().origin == &pool);
+}
+
+template <bool Reuse>
+void publish_requires_an_element() {
+    std::vector<std::string> out{"previous", "stale"};
+    wire::sequence_input<decltype(out), toy_binding, Reuse> input;
+    input.begin(out);
+    error_code ec;
+    BOOST_TEST(!input.publish(out, ec));
+    BOOST_TEST(ec == wire::errc::invalid_state);
+    BOOST_TEST(!input.active());
+    ec.clear();
+    auto* const value = &input.current(out);
+    *value = "committed";
+    BOOST_TEST(&input.current(out) == value);
+    BOOST_TEST(input.publish(out, ec));
+    BOOST_TEST(!ec);
+    BOOST_TEST(!input.publish(out, ec));
+    BOOST_TEST(ec == wire::errc::invalid_state);
+    input.finish(out);
+    BOOST_TEST(out == (std::vector<std::string>{"committed"}));
+    input.begin(out);
+    input.current(out) = "discarded";
+    input.begin(out);
+    BOOST_TEST(!input.publish(out, ec));
+    input.finish(out);
+    BOOST_TEST(out.empty());
 }
 
 void interrupted_sequence() {
@@ -510,6 +590,9 @@ void bridge() {
 
 int main() {
     typed_input_at_every_split();
+    allocator_first_construction();
+    publish_requires_an_element<false>();
+    publish_requires_an_element<true>();
     interrupted_sequence();
     insertion_only_elements();
     per_value_state();
