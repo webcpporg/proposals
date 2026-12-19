@@ -52,5 +52,55 @@ reverting each fix):
   and generic event offsets saturate instead of wrapping on 32-bit targets (a new Wire gap).
 - The interoperability text now says which U+FEFF the encoder quotes: the first field's.
 
-Pending: MSVC (14.5 x64 and arm64), Chrome and Firefox lanes; the MrDocs reference;
-Linux and WebAssembly timings; the owner decisions O1 to O8 of the design.
+## MSVC
+
+The first MSVC lane (MSVC 14.3, cl 19.44, and 14.5, cl 19.52; x64 debug, `/W4 /WX`,
+`/std:c++23preview`, `/MDd`, `_ITERATOR_DEBUG_LEVEL=2`, no `/utf-8`; Boost 1.93; both exception
+modes) failed csv. What it found, and the fix of each:
+
+- C4127 (14.3): the typed reader's one-record check tested the record shape, a constant, with
+  a plain `if` (`adapters/parse_into.hpp`). It is now an `if constexpr`.
+- C4702 (14.5; 14.3 stopped at the C4127 first): a `return` after an `if constexpr` branch
+  that returns, in the typed reader's `begin_table` and in the parser's optional
+  `on_field_end` callback (`basic_parser.hpp`). Each now returns from an `else`.
+- A library defect: in a debug build the MSVC STL allocates a proxy through a standard
+  container's allocator whenever it constructs or moves the container, in noexcept constructors
+  where a refusal ends the program. `parse_view` into caller storage still constructed the two
+  growable slot vectors, and every recognizer and encoder constructed the two header name
+  vectors without a header, so caller storage over `std::pmr::null_memory_resource()` ended
+  the program (`test/views` exited with status 3), although no slot or name is ever
+  allocated there. The growable slots are now constructed with the first slot, the header
+  names with the first name, and the Wire cursor's scratch (eager too) with the first value
+  with doubled quotes. New tests pin that caller storage, the parser, the cursor and the
+  encoder without a header, and the Wire cursor before such a value, allocate nothing at all,
+  container bookkeeping included, and run over the null resource; the resources section of the
+  guide and the reference of `parse_view` say so.
+- `test/cursor`'s move assignment counted the two proxies of the moved header vectors (10
+  allocations for 8, 106 live bytes for 74); `test/views`' move assignment, which the abort
+  kept from running, counts the same way. The tests' counting resource now leaves a standard
+  container's own block out of `allocations`, `live` and `total`, measured once on an empty
+  `std::pmr::vector` as the tests of Codecs do (`libs/codecs/test/support/bookkeeping.hpp`);
+  `all_allocations` counts every block. The counts on the other standard libraries are those
+  asserted before.
+- `test/views` spelled U+00E9 as raw UTF-8 in a `u8` literal, which MSVC reads as two code
+  page 1252 characters without `/utf-8`. It is `u8"\u00e9,z"`; every source is ASCII.
+
+A search of the library for further instances found no other plain `if` on a constant, no
+other `return` after a returning `if constexpr` branch, no signed and unsigned comparison or
+oversized shift, no shadowing, no GNU attribute, no `getenv`, no `std::aligned_alloc`, no
+replaced `operator new` and no other non-ASCII byte. The eager containers over a caller's
+resource were the three above.
+
+After the fixes, every lane of the table above passed again, with the same counts (64/64 and
+65/65 test registrations, 6/6 examples per mode): Apple Clang, GCC 14.2 and Clang 18.1.3 on
+Linux arm64, WASIp2, Emscripten, WASIp3 and the sanitizer lane. So did two approximations of
+MSVC's checked iterators: Apple Clang with libc++'s debug hardening mode and GCC 14 with
+libstdc++'s debug mode. Each intermediate commit passed Apple Clang. The lint stays clean as it
+was measured (wasi-sdk 34 clang-tidy for the macOS and the Linux host, both exception modes;
+clang-format; the rules); the documentation check passes and the guide renders with
+Asciidoctor at failure level INFO (with a stub in place of the reference). The MrDocs
+reference step reports the 49 findings it reported before the change and no other. The MSVC
+rerun is pending: the lead reruns 14.3 and 14.5 after merging.
+
+Pending: the MSVC rerun (above) and the 14.5 arm64, Chrome and Firefox lanes; the MrDocs
+reference; Linux and WebAssembly timings; the owner decisions O1 to O8 of the design.
