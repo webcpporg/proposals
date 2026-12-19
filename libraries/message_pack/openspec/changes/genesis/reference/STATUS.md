@@ -9,31 +9,89 @@ not accepted or published this proposal.
 ## Lanes
 
 Each lane built and ran `libs/message_pack/test` and `libs/message_pack/example` in a fresh
-isolated overlay of the pinned superproject with Boost 1.93.0, debug variant, both exception
-modes. Counts are passed over applicable test registrations per mode; the allocation test is
-native only. The five examples run and compare their transcripts in both modes.
+isolated overlay of the pinned superproject with Boost 1.93.0, the Wire core of `9fd6ce9` and the
+Config and Secure headers of their `#elifdef` lint patches, debug variant, both exception modes,
+on the sources of `c6bbee0`. Counts are passed over applicable test registrations per mode; the
+allocation test is native only. The five examples run and compare their transcripts in both
+modes.
 
 | Lane | Exceptions on | Exceptions off | Examples |
 |---|---:|---:|---:|
 | Apple Clang 21.0.0, Xcode SDK 27.3, arm64 | 63/63 | 64/64 | 10/10 |
 | GCC 14.2, Linux arm64 (Docker) | 63/63 | 64/64 | 10/10 |
+| Clang 18.1, Linux arm64 (Docker) | 63/63 | 64/64 | 10/10 |
 | WASIp2, wasi-sdk 34.0 (Clang 23.1.0), Wasmtime 47.0.3 | 62/62 | 63/63 | 10/10 |
 | Emscripten 6.0.11, Node 26.13.0 | 62/62 | 63/63 | 10/10 |
-| Clang 18.1, Linux arm64 (Docker) | 57/63 | 58/64 | 6/10 |
-| Clang 18.1, Linux arm64, Wire with the one-line change of design O8 | 63/63 | 64/64 | 10/10 |
 
 Every negative compile test fails for the reason its first comment states, on Apple Clang and
 GCC 14 alike (checked in the build logs).
 
-On Clang 18 with the unchanged Wire reference, the compiler crashes in code generation for
-`wire::detail::input_state` (its `[[no_unique_address]] std::monostate` member) in every target
-that reads typed values: the tests `mapping`, `serializer`, `property`, `codecs`, `fuzz_mapping`
-and `fuzz_mapping_smoke`, and the examples `manifest` and `codecs`. Removing that one attribute in
-Wire, in a copy outside this tree, makes the whole suite pass. The library does not specialize
-Wire's internals to avoid the crash.
+Clang 18 passes now that the Wire core carries the one-line change of design O8: it no longer
+declares `wire::detail::input_state`'s member with `[[no_unique_address]]`, whose code generation
+crashed in every target that reads typed values.
 
 The documentation (Asciidoctor pages, compiled example includes and the strict MrDocs reference)
-builds with Apple Clang and passes its rendered check.
+builds with Apple Clang at `c6bbee0` and passes its documentation and rendered checks.
+
+## MSVC
+
+The organization's MSVC lane (MSVC 14.3 and 14.5, x64 debug, `/W4 /WX`, `/std:c++23preview`,
+`/MDd` with the default `_ITERATOR_DEBUG_LEVEL=2`, source code page 1252, Boost 1.93.0, both
+exception modes) ran this reference at `15916e6`, before the lint qualification. It reported four
+findings, fixed here:
+
+- `test/allocation.cpp` did not compile: MSVC has no `std::aligned_alloc`. The replaced aligned
+  operators take memory from `_aligned_malloc` and return it with `_aligned_free` on Windows, as
+  Bencode's test does.
+- A library defect: a document over caller records and an encoder over an `encoder_workspace`
+  constructed `std::pmr` vectors over `null_memory_resource()`. A debug MSVC STL allocates
+  bookkeeping through the allocator of every standard container it constructs or moves, so both
+  threw `std::bad_alloc` from their constructors: the `views` and `encoder` tests ended with
+  status 3 and `quick_start` exited 3 at its caller-storage `parse_view`. A document now keeps
+  owned records in a variant that holds no container for caller storage; the index builder
+  creates its vector with the first record and the encoder its key vector with the first key byte
+  it retains. The `views` and `encoder` tests install a counter of every block as the default
+  resource and find none for caller records, a workspace or the general profile, moves included.
+- `test/views.cpp` (a moved document raised the requests from 5 to 6) and `test/mapping.cpp` (the
+  largest request of a direct parse was 16 instead of 0) counted that bookkeeping.
+  [`test/support/bookkeeping.hpp`](source/test/support/bookkeeping.hpp) measures it as the tests
+  of Codecs, Document and Trystero do, and both resources leave it out; other standard libraries
+  allocate no such block, so their counts are unchanged.
+- `example/extensions.cpp` failed on C4456: the time point of the last timestamp was named like
+  the extension payload. It is now `instant`.
+
+Further instances of the same patterns, found by searching the library:
+
+- The eager vectors had two more effects: a view build refused before its first record (a hostile
+  claim) and an encoder that retains no key each constructed a container over their resource.
+  Neither does now, and `views` checks that a refused claim takes no block from its resource.
+- `test/allocation.cpp` saw the default resource only through the replaced operator new, which a
+  `/MDd` program does not reach (the resource lives in the runtime DLL), so the encoder's and
+  `parse_view`'s default resource went uncounted. Each measured operation now also runs with a
+  counter of every block installed as the default resource. Its hostile claim was traced through
+  `by_cursor`, whose standard containers the replaced operator new does count under MSVC (3
+  blocks with cl 19.44); the test steps the cursor itself.
+- The new checks that a refusing resource is reported as `allocation_failure` (`views`,
+  `encoder`) run only where containers keep no bookkeeping: a debug MSVC STL asks for it in the
+  container's noexcept constructor, where a refusal ends the program.
+- No other instance of the warnings (C4127, C4702, C4018, C4333, C4456 to C4459, C5030, C4996),
+  of `std::aligned_alloc` or of a non-ASCII byte: every source is ASCII and has no `u8` literal.
+  At `c6bbee0`, in both exception modes, GCC 14's `-Wshadow` reports only the two shadowings it
+  reported at `15916e6` without an MSVC warning, and Clang's `-Wshadow-all -Wconversion
+  -Wunreachable-code-aggressive` reports nothing; at `15916e6` both reported the C4456 above.
+  Every local named like a declaration of a test's global or anonymous namespace had such a name
+  at `15916e6` too, apart from the parameter `payload` of the encoder's new `write_token`, named
+  like the parameters of `emit` and `put_sized` beside it.
+
+Microsoft's own compilers, cl 19.44.35230 (toolset 14.44.35207) and 19.52.37029 (toolset
+14.52.37025), ran locally under Wine 10.0 in a Docker image with the lane's compile options. At
+`c6bbee0` they compiled every test, example, header-alone unit and configuration unit warning-free
+in both modes, `#elifdef` included, except `test/mapping.cpp`, whose compilation the x86 emulator
+aborts before cl writes an object; every negative test failed for its stated reason. Linked
+with each toolset, every test but `mapping` passed under Wine in both modes and the five examples
+printed their transcripts. At `15916e6` the same harness reproduced the lane's C4456 and its
+`views`, `encoder` and `quick_start` failures, with the lane's messages and exit statuses. Wine is
+not Windows: the rerun of the organization's MSVC lane is pending, after the merge.
 
 ## Other checks
 
@@ -51,13 +109,15 @@ builds with Apple Clang and passes its rendered check.
   record names unchecked as UTF-8, an error-domain statement broader than the code, and text
   fragments from another producer truncated silently. Each is fixed and tested; design D5, D11,
   D12, D15 and the Risks section record the decisions.
-- Every C++ file is formatted with the pinned wasi-sdk clang-format 23.1.0; the em dash, the
-  banned word, absolute paths, licence notices, bare `throw` in headers, Jam comment widths and
-  the include boundaries were checked with local scripts, not with the superproject's lint.
+- The lint as the lint qualification ran it, at `c6bbee0`: clang-tidy of wasi-sdk 34 with the
+  arguments of `tools/lint/lint.sh` and the nearest `.clang-tidy`, over every test and example
+  and the aggregate of the public headers, with and without exceptions, reports nothing in this
+  library (one finding remains in the Wire core, `serializer.hpp:244`, a `misc-const-correctness`
+  on `chunk`, which `test/serializer.cpp` instantiates); the pinned clang-format 23.1.0, the
+  pattern rules of `lint.sh` and every rule of `tools/lint/rules.py` pass.
 - `openspec validate --all --strict --no-interactive` with the pinned OpenSpec 1.10.0 passes.
-- The repository README lists this proposal as `tools/proposals.py readme` writes it.
-  `tools/proposals.py check` still reports two problems that belong to the Wire proposal of the
-  same branch: its `.openspec.yaml` has no `webcpp` metadata and the README has no row for it.
+- The repository README lists this proposal as `tools/proposals.py readme` writes it, and
+  `tools/proposals.py check` reports no problem in the 59 proposals of the branch.
 
 ## Benchmark
 
@@ -65,10 +125,9 @@ builds with Apple Clang and passes its rendered check.
 Mac, 2026-12-19). A second release run after the review fixes, on a loaded machine (load average
 about 9), agreed with them within 4 % for every operation the fixes touch (projection, the
 serializer, typed parsing) and within 8 % elsewhere, so the published figures stand. Linux and
-WebAssembly timings were not measured.
+WebAssembly timings were not measured. The benchmark was not rerun after the MSVC fixes.
 
 ## Not run
 
-WASIp3, MSVC, browsers, the superproject's lint (it needs the library checked out in a
-superproject work tree), hosted CI. The Wire changes proposed in design O1 to O3 and O8 wait for
-the Wire owner.
+WASIp3, the organization's MSVC lane on this revision, browsers, the sanitizers and libFuzzer on
+this revision, hosted CI. The Wire changes proposed in design O1 to O3 wait for the Wire owner.
