@@ -1,0 +1,154 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+#ifndef WEBCPP_CSV_WIRE_CURSOR_HPP
+#define WEBCPP_CSV_WIRE_CURSOR_HPP
+
+#include <webcpp/csv/config.hpp>
+
+#include <webcpp/csv/cursor.hpp>
+#include <webcpp/csv/events.hpp>
+#include <webcpp/csv/options.hpp>
+#include <webcpp/csv/source.hpp>
+
+#include <webcpp/wire/cursor.hpp>
+#include <webcpp/wire/event.hpp>
+
+#include <boost/system/error_code.hpp>
+
+#include <cstddef>
+#include <cstdint>
+#include <memory_resource>
+#include <string>
+#include <utility>
+
+namespace webcpp::csv {
+
+/** Present a CSV cursor as a Wire event cursor.
+
+    The generic model of a table is a sequence of rows, each a sequence of
+    text fields: `begin_array` for the table and for each row, one complete
+    `text` per field, `end_array` for each row and for the table. Columns
+    are never presented as keys; a header is the first row. Counts are not
+    announced, because a stream does not know them in advance. With
+    framing::rows each row is a root.
+
+    Every field is one event: a contiguous value borrows the input, a value
+    with doubled quotes is unescaped into scratch storage owned by the
+    adapter, bounded by `limits::max_field_bytes`, and valid until the next
+    step. The adapter satisfies webcpp::wire::event_cursor and provides skip.
+*/
+class wire_cursor {
+    cursor in_;
+    std::pmr::string scratch_;
+    wire::event current_{};
+
+    std::uint32_t base_depth() const noexcept { return in_.frame() == framing::table ? 1 : 0; }
+
+    void load(boost::system::error_code& ec) {
+        current_ = {};
+        if (in_.done())
+            return;
+        while (in_.current().kind == event_kind::field_part) {
+            in_.next(ec);
+            if (ec)
+                return;
+        }
+        auto const& e = in_.current();
+        current_.offset = static_cast<std::size_t>(e.offset);
+        switch (e.kind) {
+            case event_kind::table_begin:
+                current_.kind = wire::event_kind::begin_array;
+                current_.where = wire::position::root;
+                break;
+            case event_kind::table_end:
+                current_.kind = wire::event_kind::end_array;
+                current_.where = wire::position::root;
+                break;
+            case event_kind::row_begin:
+            case event_kind::row_end:
+                current_.kind = e.kind == event_kind::row_begin ? wire::event_kind::begin_array
+                                                                : wire::event_kind::end_array;
+                current_.depth = base_depth();
+                current_.where = current_.depth ? wire::position::element : wire::position::root;
+                break;
+            case event_kind::field_part:
+            case event_kind::field_end: {
+                auto const f = in_.field();
+                std::string_view value;
+                if (auto c = f.contiguous()) {
+                    value = *c;
+                } else {
+                    scratch_.clear();
+                    f.append_to(scratch_);
+                    value = scratch_;
+                }
+                current_ = wire::make_text(value);
+                current_.offset = f.offset();
+                current_.depth = base_depth() + 1;
+                current_.where = wire::position::element;
+                break;
+            }
+        }
+    }
+
+public:
+    /** Prime an adapter over a whole table.
+        @tparam R Stable input.
+        @param input Whole table, kept alive and unchanged.
+        @param ec Set when the first event cannot be produced.
+        @param options Dialect and budgets.
+        @param frame Root framing.
+        @param resource Resource for the header names and the unescaping scratch.
+    */
+    template <stable_input R>
+    wire_cursor(R&& input, boost::system::error_code& ec, parse_options const& options = {},
+                framing frame = framing::table,
+                std::pmr::memory_resource* resource = std::pmr::get_default_resource())
+        : in_(std::forward<R>(input), ec, options, frame, resource), scratch_(resource) {
+        if (!ec)
+            load(ec);
+    }
+
+    /** Whether no event is left.
+        @return True after the last event or a failure.
+    */
+    [[nodiscard]] bool done() const noexcept { return in_.done(); }
+
+    /** The current generic event.
+        @return Valid until next() or skip().
+    */
+    [[nodiscard]] wire::event current() const noexcept { return current_; }
+
+    /** Advance by one generic event.
+        @param ec Cleared on success, else the sticky failure.
+    */
+    void next(boost::system::error_code& ec) {
+        in_.next(ec);
+        if (!ec)
+            load(ec);
+    }
+
+    /** Consume the current row or table with its end, or the current field.
+        @param ec Cleared on success, else the sticky failure.
+    */
+    void skip(boost::system::error_code& ec) {
+        in_.skip(ec);
+        if (!ec)
+            load(ec);
+    }
+
+    /** The native cursor underneath, positioned on the current event.
+        @return The cursor.
+    */
+    [[nodiscard]] cursor const& native() const noexcept { return in_; }
+};
+
+static_assert(wire::event_cursor<wire_cursor>);
+
+}  // namespace webcpp::csv
+
+#endif  // WEBCPP_CSV_WIRE_CURSOR_HPP

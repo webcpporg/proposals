@@ -1,0 +1,14 @@
+{
+    "key": "csv",
+    "name": "csv",
+    "authors": [
+        "WebCpp.org"
+    ],
+    "description": "RFC 4180 tables with explicit dialects: a resumable recognizer, push parser, row cursor, borrowed views and a validating encoder.",
+    "category": [
+        "Serialization"
+    ],
+    "maintainers": [],
+    "cxxstd": "23",
+    "port-of": null
+}

@@ -1,0 +1,46 @@
+{
+    "boundaries": [
+        {
+            "headers": [
+                "include/webcpp/csv.hpp",
+                "include/webcpp/csv/*.hpp",
+                "include/webcpp/csv/*/*.hpp"
+            ],
+            "must-not-include": [
+                "boost/json",
+                "webcpp/codecs",
+                "webcpp/bencode",
+                "webcpp/cbor",
+                "webcpp/message_pack",
+                "webcpp/bson",
+                "webcpp/ubjson",
+                "webcpp/document",
+                "webcpp/crypto",
+                "webcpp/hash",
+                "boost/asio",
+                "boost/beast",
+                "boost/cobalt",
+                "filesystem",
+                "locale",
+                "iostream",
+                "sstream"
+            ],
+            "why": "Only the optional Codecs adapter imports Codecs. Transports, files, other formats and locale-dependent streams belong to applications."
+        },
+        {
+            "headers": [
+                "include/webcpp/csv/detail/machine.hpp",
+                "include/webcpp/csv/basic_parser.hpp",
+                "include/webcpp/csv/cursor.hpp",
+                "include/webcpp/csv/views.hpp",
+                "include/webcpp/csv/views/*.hpp"
+            ],
+            "must-not-include": [
+                "webcpp/csv/encoder.hpp",
+                "webcpp/csv/serializer.hpp",
+                "webcpp/csv/adapters.hpp"
+            ],
+            "why": "The recognizer, the parser, the cursor and the borrowed index are usable without writers or typed adapters."
+        }
+    ]
+}

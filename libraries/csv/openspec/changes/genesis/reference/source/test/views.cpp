@@ -1,0 +1,350 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+// The borrowed index: exact raw intervals, values (contiguous, chunks and
+// scratch), ranges, header lookup, integer accessors, PMR and fixed storage,
+// budgets, and lifetime across moves.
+
+#include "harness.hpp"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <limits>
+#include <memory_resource>
+#include <new>
+#include <ranges>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace csv = webcpp::csv;
+namespace views = webcpp::csv::views;
+using namespace std::string_view_literals;
+
+namespace {
+
+/** Counts allocations and refuses past a budget. */
+class counting_resource : public std::pmr::memory_resource {
+    std::pmr::memory_resource* upstream_ = std::pmr::new_delete_resource();
+
+public:
+    std::size_t allocations{};
+    std::size_t live{};
+
+    void* do_allocate(std::size_t n, std::size_t a) override {
+        ++allocations;
+        live += n;
+        return upstream_->allocate(n, a);
+    }
+
+    void do_deallocate(void* p, std::size_t n, std::size_t a) override {
+        live -= n;
+        upstream_->deallocate(p, n, a);
+    }
+
+    bool do_is_equal(std::pmr::memory_resource const& o) const noexcept override {
+        return this == &o;
+    }
+};
+
+/** Refuses every allocation, to prove a path allocates through another resource. */
+class refusing_resource : public std::pmr::memory_resource {
+    void* do_allocate(std::size_t, std::size_t) override {
+        BOOST_ERROR("unexpected allocation from the default resource");
+        return std::pmr::new_delete_resource()->allocate(1);
+    }
+
+    void do_deallocate(void* p, std::size_t, std::size_t) override {
+        std::pmr::new_delete_resource()->deallocate(p, 1);
+    }
+
+    bool do_is_equal(std::pmr::memory_resource const& o) const noexcept override {
+        return this == &o;
+    }
+};
+
+void exact_intervals() {
+    std::string_view const inputs[] = {
+        "a,\"b,b\",\"c\"\"d\"\r\n",
+        "name,length\r\ndemo,42\r\n",
+        "\"aaa\",\"b\r\nbb\",\"ccc\"\r\nzzz,yyy,xxx",
+        ",\r\n\"\",\"\"\"\"\r\n\"x\"\"\"\"y\",",
+        "\xE2\x82\xAC,\"\xC3\xA9\"\r\n",
+    };
+    for (auto in : inputs) {
+        auto doc = csv::parse_view(in);
+        BOOST_TEST(doc.has_value());
+        if (!doc)
+            continue;
+        BOOST_TEST_EQ(doc->encoded_bytes().data(), in.data());
+        std::size_t covered = 0;
+        for (auto row : doc->records()) {
+            BOOST_TEST_EQ(row.offset(), covered);
+            BOOST_TEST_EQ(row.encoded_bytes().data(), in.data() + row.offset());
+            covered += row.terminated_bytes().size();
+            std::size_t at = row.offset();
+            for (auto f : row) {
+                BOOST_TEST_EQ(f.offset(), at);
+                BOOST_TEST_EQ(f.encoded_bytes(), in.substr(f.offset(), f.encoded_bytes().size()));
+                BOOST_TEST_EQ(f.encoded_bytes().data(), in.data() + f.offset());
+                at = f.offset() + f.encoded_bytes().size() + 1;
+            }
+        }
+        BOOST_TEST_EQ(covered, in.size());
+    }
+}
+
+void values_and_chunks() {
+    auto const in = "plain,\"quoted\",\"x\"\"y\"\"\",\"\"\"\",\"\",\r\n"sv;
+    auto doc = csv::parse_view(in);
+    BOOST_TEST(doc.has_value());
+    auto const row = doc->rows()[0];
+    BOOST_TEST_EQ(row.size(), 6u);
+    BOOST_TEST(!row[0].is_quoted());
+    BOOST_TEST(row[1].is_quoted());
+    BOOST_TEST_EQ(row[1].content(), "quoted");
+    BOOST_TEST_EQ(row[2].content(), "x\"\"y\"\"");
+    BOOST_TEST_EQ(row[2].escapes(), 2u);
+    BOOST_TEST_EQ(row[2].size(), 4u);
+    BOOST_TEST(!row[2].contiguous());
+    std::vector<std::string_view> pieces;
+    for (auto p : row[2].chunks())
+        pieces.push_back(p);
+    BOOST_TEST((pieces == std::vector<std::string_view>{"x", "\"y", "\""}));
+    std::array<char, 8> scratch{};
+    BOOST_TEST_EQ(*row[2].value(scratch), "x\"y\"");
+    std::array<char, 3> small{};
+    BOOST_TEST(row[2].value(small).error() == csv::errc::insufficient_buffer);
+    // A contiguous value never touches the scratch, even an empty one.
+    BOOST_TEST_EQ((*row[1].value({})).data(), in.data() + 7);
+    BOOST_TEST_EQ(row[3].size(), 1u);
+    BOOST_TEST(row[3].equals("\""));
+    BOOST_TEST(row[4].is_quoted());
+    BOOST_TEST(row[4].empty());
+    BOOST_TEST(row[5].empty());
+    BOOST_TEST(!row[5].is_quoted());
+    BOOST_TEST(row[4].chunks().begin() == row[4].chunks().end());
+    BOOST_TEST(row[2].equals("x\"y\""));
+    BOOST_TEST(!row[2].equals("x\"y\"!"));
+    BOOST_TEST(!row[2].equals("x\"z\""));
+    std::string joined;
+    row[2].append_to(joined);
+    BOOST_TEST_EQ(joined, "x\"y\"");
+    views::field_view none;
+    BOOST_TEST(none.empty());
+    BOOST_TEST(!none.is_quoted());
+}
+
+void ranges_and_access() {
+    auto const in = "k,v\r\na,1\r\nb,2\r\nc,3\r\n"sv;
+    csv::parse_options o;
+    o.dialect.header = csv::header_row::present;
+    auto doc = csv::parse_view(in, o);
+    BOOST_TEST(doc.has_value());
+    auto rows = doc->rows();
+    static_assert(std::ranges::random_access_range<decltype(rows)>);
+    static_assert(std::ranges::sized_range<decltype(rows)>);
+    BOOST_TEST_EQ(rows.size(), 3u);
+    BOOST_TEST_EQ(doc->records().size(), 4u);
+    BOOST_TEST(doc->header()->is_header());
+    BOOST_TEST(!rows[0].is_header());
+    BOOST_TEST_EQ(rows[0].index(), 1u);
+    BOOST_TEST_EQ(rows.end() - rows.begin(), 3);
+    BOOST_TEST((*(rows.begin() + 2))[0].equals("c"));
+    BOOST_TEST(rows.at(3).error() == csv::errc::index_out_of_range);
+    BOOST_TEST(rows[0].at(2).error() == csv::errc::index_out_of_range);
+    BOOST_TEST(rows[0].at(1)->equals("1"));
+    auto const column = *doc->column("v");
+    std::int64_t sum = 0;
+    for (auto r : rows)
+        sum += *r[column].try_to_integer<std::int64_t>();
+    BOOST_TEST_EQ(sum, 6);
+    auto const big = std::ranges::count_if(
+        rows, [&](views::row_view r) { return *r[column].try_to_integer<int>() >= 2; });
+    BOOST_TEST_EQ(big, 2);
+    auto names = rows | std::views::transform([](views::row_view r) {
+                     std::string s;
+                     r[0].append_to(s);
+                     return s;
+                 });
+    BOOST_TEST((std::vector<std::string>(names.begin(), names.end()) ==
+                std::vector<std::string>{"a", "b", "c"}));
+    auto fields = rows[1];
+    BOOST_TEST_EQ(std::ranges::distance(fields), 2);
+    BOOST_TEST((*(fields.end() - 1)).equals("2"));
+    // Without a header there is no header and rows() is every record.
+    auto plain = csv::parse_view(in);
+    BOOST_TEST(!plain->header());
+    BOOST_TEST(!plain->column("k"));
+    BOOST_TEST_EQ(plain->rows().size(), 4u);
+    auto empty = csv::parse_view(""sv);
+    BOOST_TEST_EQ(empty->rows().size(), 0u);
+    BOOST_TEST(empty->rows().empty());
+}
+
+void integers() {
+    auto parse = [](std::string_view text) {
+        static std::string storage;
+        storage = text;
+        auto doc = csv::parse_view(storage);
+        BOOST_TEST(doc.has_value());
+        auto row = doc->rows()[0];
+        return row[0];
+    };
+    // The document dies, the field view only borrows the input.
+    BOOST_TEST_EQ(*parse("42").try_to_integer<std::uint64_t>(), 42u);
+    BOOST_TEST_EQ(*parse("\"42\"").try_to_integer<std::uint64_t>(), 42u);
+    BOOST_TEST_EQ(*parse("-42").try_to_integer<std::int32_t>(), -42);
+    BOOST_TEST_EQ(*parse("007").try_to_integer<int>(), 7);
+    BOOST_TEST_EQ(*parse("-0").try_to_integer<std::uint8_t>(), 0u);
+    BOOST_TEST_EQ(*parse("18446744073709551615").try_to_integer<std::uint64_t>(),
+                  (std::numeric_limits<std::uint64_t>::max)());
+    BOOST_TEST_EQ(*parse("-9223372036854775808").try_to_integer<std::int64_t>(),
+                  (std::numeric_limits<std::int64_t>::min)());
+    BOOST_TEST_EQ(*parse("127").try_to_integer<std::int8_t>(), 127);
+    BOOST_TEST_EQ(*parse("-128").try_to_integer<std::int8_t>(), -128);
+    auto overflow = [&](std::string_view t, auto zero) {
+        auto r = parse(t).try_to_integer<decltype(zero)>();
+        return !r && r.error() == csv::errc::integer_overflow;
+    };
+    auto mismatch = [&](std::string_view t, auto zero) {
+        auto r = parse(t).try_to_integer<decltype(zero)>();
+        return !r && r.error() == csv::errc::type_mismatch;
+    };
+    BOOST_TEST(overflow("18446744073709551616", std::uint64_t{}));
+    BOOST_TEST(overflow("128", std::int8_t{}));
+    BOOST_TEST(overflow("-129", std::int8_t{}));
+    BOOST_TEST(overflow("-1", std::uint32_t{}));
+    BOOST_TEST(overflow("256", std::uint8_t{}));
+    BOOST_TEST(mismatch("\r\n", int{}));
+    BOOST_TEST(mismatch("\"\"", int{}));
+    BOOST_TEST(mismatch("+1", int{}));
+    BOOST_TEST(mismatch(" 1", int{}));
+    BOOST_TEST(mismatch("1 ", int{}));
+    BOOST_TEST(mismatch("-", int{}));
+    BOOST_TEST(mismatch("1.0", int{}));
+    BOOST_TEST(mismatch("0x10", int{}));
+    BOOST_TEST(mismatch("1e3", int{}));
+    BOOST_TEST(mismatch("\"1\"\"\"", int{}));
+    BOOST_TEST(mismatch("--1", int{}));
+    BOOST_TEST(mismatch("abc", std::uint64_t{}));
+    BOOST_TEST(mismatch("-x", std::uint64_t{}));
+#ifndef WEBCPP_CSV_NO_EXCEPTIONS
+    BOOST_TEST_EQ(parse("5").to_integer<short>(), 5);
+    BOOST_TEST_THROWS((void)parse("x").to_integer<short>(), boost::system::system_error);
+#endif
+}
+
+void memory_resources() {
+    auto const in = "h1,h2\r\na,\"b\"\"c\"\r\nd,e\r\n"sv;
+    csv::parse_options o;
+    o.dialect.header = csv::header_row::present;
+    refusing_resource refuse;
+    auto* const previous = std::pmr::set_default_resource(&refuse);
+    {
+        counting_resource counter;
+        auto doc = csv::parse_view(in, o, &counter);
+        BOOST_TEST(doc.has_value());
+        BOOST_TEST(counter.allocations > 0u);
+        BOOST_TEST(doc->rows()[0][1].equals("b\"c"));
+        // A monotonic buffer with no upstream: the index fits in caller memory.
+        std::array<std::byte, 4096> buffer{};
+        std::pmr::monotonic_buffer_resource arena(buffer.data(), buffer.size(),
+                                                  std::pmr::null_memory_resource());
+        auto bounded = csv::parse_view(in, o, &arena);
+        BOOST_TEST(bounded.has_value());
+        BOOST_TEST_EQ(bounded->record_count(), 3u);
+        // Fixed storage: no slot allocation; header names use the given resource.
+        std::array<views::row_record, 3> rows;
+        std::array<views::field_record, 6> fields;
+        counting_resource names;
+        auto fixed = csv::parse_view(in, rows, fields, o, &names);
+        BOOST_TEST(fixed.has_value());
+        BOOST_TEST_EQ(fixed->field_count(), 6u);
+        BOOST_TEST(fixed->rows()[1][1].equals("e"));
+        BOOST_TEST(names.allocations > 0u);
+        // No header, no allocation at all.
+        auto fixed_plain = csv::parse_view(in, rows, fields, {}, std::pmr::null_memory_resource());
+        BOOST_TEST(fixed_plain.has_value());
+        BOOST_TEST_EQ(fixed_plain->rows().size(), 3u);
+        // Exhausted caller storage.
+        auto few_rows = csv::parse_view(in, std::span(rows).first(2), fields, o, &names);
+        BOOST_TEST(few_rows.error().code == csv::errc::workspace_exhausted);
+        BOOST_TEST_EQ(few_rows.error().where.offset, 17u);
+        BOOST_TEST_EQ(few_rows.error().where.row, 2u);
+        auto few_fields = csv::parse_view(in, rows, std::span(fields).first(5), o, &names);
+        BOOST_TEST(few_fields.error().code == csv::errc::workspace_exhausted);
+        BOOST_TEST_EQ(few_fields.error().where.offset, 19u);
+#ifndef WEBCPP_CSV_NO_EXCEPTIONS
+        // A resource that runs out is an allocation failure, not a crash.
+        std::array<std::byte, 64> tiny{};
+        std::pmr::monotonic_buffer_resource starved(tiny.data(), tiny.size(),
+                                                    std::pmr::null_memory_resource());
+        auto none = csv::parse_view(in, o, &starved);
+        BOOST_TEST(none.error().code == csv::errc::allocation_failure);
+#endif
+    }
+    std::pmr::set_default_resource(previous);
+    BOOST_TEST(csv::parse_view(in, o, nullptr).error().code == csv::errc::invalid_argument);
+    BOOST_TEST(csv::parse_view(in, nullptr).error().code == csv::errc::invalid_argument);
+}
+
+void lifetime_across_moves() {
+    auto const in = "a,b\r\nc,d"sv;
+    auto doc = csv::parse_view(in);
+    auto const row = doc->rows()[1];
+    auto const range = doc->rows();
+    views::document_view moved = std::move(*doc);
+    BOOST_TEST(row[1].equals("d"));
+    BOOST_TEST(range[0][0].equals("a"));
+    BOOST_TEST(moved.rows()[0][1].equals("b"));
+    views::document_view assigned = std::move(moved);
+    BOOST_TEST(assigned.rows()[1][0].equals("c"));
+}
+
+void failures_are_located() {
+    auto r = csv::parse_view("a,b\r\nc,d\r\n\"e"sv);
+    BOOST_TEST(!r);
+    BOOST_TEST(r.error().code == csv::errc::unterminated_quote);
+    BOOST_TEST((r.error().where == csv::position{10, 2, 0}));
+#ifndef WEBCPP_CSV_NO_EXCEPTIONS
+    BOOST_TEST_THROWS((void)r.value(), boost::system::system_error);
+#endif
+    csv::parse_options o;
+    o.limits.max_records = 1;
+    BOOST_TEST(csv::parse_view("a\r\nb"sv, o).error().code == csv::errc::too_many_records);
+}
+
+void byte_inputs() {
+    std::vector<std::byte> bytes;
+    for (char c : "x,y\r\n"sv)
+        bytes.push_back(static_cast<std::byte>(c));
+    auto doc = csv::parse_view(bytes);
+    BOOST_TEST(doc && doc->rows()[0][1].equals("y"));
+    std::span<std::byte const> span(bytes);
+    BOOST_TEST(csv::parse_view(span).has_value());
+    // A string literal means its characters, without the final zero.
+    auto literal = csv::parse_view("p,q");
+    BOOST_TEST(literal && literal->rows()[0][1].encoded_bytes() == "q");
+    std::u8string u8 = u8"é,z";
+    BOOST_TEST(csv::parse_view(u8)->rows()[0][0].equals("\xC3\xA9"));
+}
+
+}  // namespace
+
+int main() {
+    exact_intervals();
+    values_and_chunks();
+    ranges_and_access();
+    integers();
+    memory_resources();
+    lifetime_across_moves();
+    failures_are_located();
+    byte_inputs();
+    return boost::report_errors();
+}

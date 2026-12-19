@@ -1,0 +1,116 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+// Positive compile checks: the concepts each public type claims to model,
+// the lifetime rules that hold by construction, and the Wire contracts.
+
+#include <webcpp/csv.hpp>
+
+#include <webcpp/wire/cursor.hpp>
+#include <webcpp/wire/sink.hpp>
+
+#include <cstddef>
+#include <ranges>
+#include <span>
+#include <string>
+#include <string_view>
+#include <type_traits>
+#include <utility>
+#include <vector>
+
+namespace csv = webcpp::csv;
+namespace views = webcpp::csv::views;
+namespace wire = webcpp::wire;
+
+struct handler {
+    bool on_table_begin(boost::system::error_code&);
+    bool on_table_end(std::uint64_t, boost::system::error_code&);
+    bool on_row_begin(std::uint64_t, boost::system::error_code&);
+    bool on_row_end(std::uint64_t, std::uint64_t, boost::system::error_code&);
+    bool on_field_part(std::string_view, std::size_t, boost::system::error_code&);
+    bool on_field(std::string_view, std::size_t, boost::system::error_code&);
+};
+
+// Readers.
+static_assert(csv::parser_handler<handler>);
+static_assert(!std::is_copy_constructible_v<csv::basic_parser<handler>>);
+static_assert(wire::event_cursor<csv::wire_cursor>);
+static_assert(!std::is_copy_constructible_v<csv::cursor>);
+static_assert(std::is_move_constructible_v<csv::cursor>);
+static_assert(std::is_trivially_copyable_v<csv::event>);
+
+// Stable input: borrowed contiguous bytes only.
+static_assert(csv::stable_input<std::string&>);
+static_assert(csv::stable_input<std::string const&>);
+static_assert(csv::stable_input<std::string_view>);
+static_assert(csv::stable_input<std::span<std::byte const>>);
+static_assert(csv::stable_input<std::vector<unsigned char>&>);
+static_assert(csv::stable_input<char const (&)[4]>);
+static_assert(!csv::stable_input<std::string>);
+static_assert(!csv::stable_input<std::vector<char>>);
+static_assert(!csv::stable_input<std::vector<int>&>);
+
+// Views: random access, sized, borrowing ranges of values.
+static_assert(std::ranges::random_access_range<views::row_range>);
+static_assert(std::ranges::sized_range<views::row_range>);
+static_assert(std::ranges::borrowed_range<views::row_range>);
+static_assert(std::ranges::random_access_range<views::row_view>);
+static_assert(std::ranges::sized_range<views::row_view>);
+static_assert(std::ranges::borrowed_range<views::row_view>);
+static_assert(std::ranges::forward_range<views::chunk_range>);
+static_assert(std::ranges::borrowed_range<views::chunk_range>);
+static_assert(std::same_as<std::ranges::range_value_t<views::row_range>, views::row_view>);
+static_assert(std::same_as<std::ranges::range_value_t<views::row_view>, views::field_view>);
+static_assert(std::is_trivially_copyable_v<views::field_view>);
+static_assert(std::is_trivially_copyable_v<views::row_view>);
+static_assert(std::is_nothrow_move_constructible_v<views::document_view>);
+static_assert(!std::is_copy_constructible_v<views::document_view>);
+static_assert(std::is_default_constructible_v<views::row_record>);
+static_assert(std::is_default_constructible_v<views::field_record>);
+static_assert(csv::integer_target<int> && csv::integer_target<std::uint64_t>);
+static_assert(csv::integer_target<signed char> && csv::integer_target<unsigned char>);
+static_assert(!csv::integer_target<bool> && !csv::integer_target<char>);
+static_assert(!csv::integer_target<char8_t> && !csv::integer_target<double>);
+// A temporary document cannot lend its rows; an lvalue can.
+template <class D>
+concept lends = requires(D&& d) {
+    std::forward<D>(d).rows();
+    std::forward<D>(d).records();
+    std::forward<D>(d).header();
+};
+static_assert(lends<views::document_view const&>);
+static_assert(lends<views::document_view&>);
+static_assert(!lends<views::document_view>);
+static_assert(!lends<views::document_view const>);
+// The views and the cursor refuse temporary owning input.
+template <class S>
+concept indexable = requires(S&& s) { csv::parse_view(std::forward<S>(s)); };
+static_assert(indexable<std::string&>);
+static_assert(indexable<std::string_view>);
+static_assert(!indexable<std::string>);
+static_assert(!indexable<std::vector<std::byte>>);
+static_assert(std::is_constructible_v<csv::cursor, std::string&, boost::system::error_code&>);
+static_assert(!std::is_constructible_v<csv::cursor, std::string, boost::system::error_code&>);
+
+// Writers.
+static_assert(csv::byte_sink<csv::string_sink>);
+static_assert(csv::byte_sink<csv::span_sink>);
+static_assert(csv::byte_sink<csv::count_sink>);
+static_assert(csv::byte_sink<wire::packet_sink>);
+static_assert(wire::borrowing_sink<wire::packet_sink>);
+static_assert(!csv::byte_sink<int>);
+
+// Options are aggregates with designated initializers and validate at compile time.
+static_assert(csv::validate(csv::dialect{}) == csv::errc::success);
+static_assert(csv::validate(csv::dialect{.delimiter = ';', .quote = '\''}) == csv::errc::success);
+static_assert(csv::validate(csv::dialect{.delimiter = '"'}) == csv::errc::invalid_dialect);
+static_assert(csv::validate(csv::encode_options{.terminator = csv::line_break::lf}) ==
+              csv::errc::invalid_dialect);
+static_assert(csv::length(csv::terminator::crlf) == 2);
+
+int main() {
+    return 0;
+}

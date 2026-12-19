@@ -1,0 +1,267 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+#ifndef WEBCPP_CSV_BASIC_PARSER_HPP
+#define WEBCPP_CSV_BASIC_PARSER_HPP
+
+#include <webcpp/csv/config.hpp>
+
+#include <webcpp/csv/detail/machine.hpp>
+#include <webcpp/csv/diagnostic.hpp>
+#include <webcpp/csv/error.hpp>
+#include <webcpp/csv/events.hpp>
+#include <webcpp/csv/options.hpp>
+
+#include <boost/system/error_code.hpp>
+
+#include <concepts>
+#include <cstddef>
+#include <cstdint>
+#include <memory_resource>
+#include <string_view>
+#include <system_error>
+#include <utility>
+
+namespace webcpp::csv {
+
+/** The raw coordinates of a complete field, for handlers that want them. */
+struct field_info {
+    /** Absolute offset of the opening quote or of the first byte. */
+    std::uint64_t begin{};
+    /** Exclusive absolute end of the raw field, after its closing quote. */
+    std::uint64_t end{};
+    /** Zero-based record index, the header included. */
+    std::uint64_t row{};
+    /** Zero-based field index. */
+    std::uint64_t field{};
+    /** Doubled quotes in the field. */
+    std::uint64_t escapes{};
+    /** Whether the field is enclosed in quotes. */
+    bool quoted{};
+    /** Whether the record is the header. */
+    bool header{};
+};
+
+/** A receiver of the named callbacks of basic_parser.
+
+    Every callback returns false or sets the error code to stop the parse
+    with a sticky failure. A piece expires when its callback returns. The
+    optional `on_field_end(field_info const&, error_code&)` follows each
+    `on_field` with the raw coordinates of the field.
+    @tparam H Handler type.
+*/
+template <class H>
+concept parser_handler = requires(H& h, std::string_view s, std::size_t n, std::uint64_t i,
+                                  boost::system::error_code& ec) {
+    { h.on_table_begin(ec) } -> std::convertible_to<bool>;
+    { h.on_table_end(i, ec) } -> std::convertible_to<bool>;
+    { h.on_row_begin(i, ec) } -> std::convertible_to<bool>;
+    { h.on_row_end(i, i, ec) } -> std::convertible_to<bool>;
+    { h.on_field_part(s, n, ec) } -> std::convertible_to<bool>;
+    { h.on_field(s, n, ec) } -> std::convertible_to<bool>;
+};
+
+/** Deliver incremental CSV events to named callbacks without building a value.
+
+    The parser owns its handler and steps the shared recognizer: any split
+    of the input gives the same callbacks up to piece boundaries, and the
+    same failure at the same position. Callback spans expire when the
+    callback returns. A table ends only with the last write (`more` false);
+    once done, a write consumes nothing and leaves any suffix to the caller.
+    The first failure persists until reset() or fail().
+
+    Callbacks, in order: `on_table_begin(ec)`; per record
+    `on_row_begin(row, ec)`, per field zero or more
+    `on_field_part(piece, n, ec)` and one `on_field(piece, n, ec)` where `n`
+    counts the unescaped bytes of the field so far, this piece included,
+    then `on_row_end(row, fields, ec)`; finally `on_table_end(records, ec)`.
+    @tparam Handler Receiver satisfying parser_handler.
+*/
+template <parser_handler Handler>
+class basic_parser {
+    using code = boost::system::error_code;
+
+    Handler handler_;
+    detail::machine machine_;
+    code error_;
+    bool done_{};
+
+    bool deliver(event const& e, code& ec) {
+        switch (e.kind) {
+            case event_kind::table_begin: return handler_.on_table_begin(ec);
+            case event_kind::row_begin: return handler_.on_row_begin(e.row, ec);
+            case event_kind::field_part:
+                return handler_.on_field_part(e.data, static_cast<std::size_t>(e.size), ec);
+            case event_kind::field_end: {
+                if (!handler_.on_field(e.data, static_cast<std::size_t>(e.size), ec) || ec)
+                    return false;
+                if constexpr (requires { handler_.on_field_end(field_info{}, ec); }) {
+                    return handler_.on_field_end(
+                        field_info{e.offset, e.end, e.row, e.field, e.escapes, e.quoted, e.header},
+                        ec);
+                }
+                return true;
+            }
+            case event_kind::row_end: return handler_.on_row_end(e.row, e.field, ec);
+            case event_kind::table_end: return handler_.on_table_end(e.size, ec);
+        }
+        return true;
+    }
+
+public:
+    /** Construct a parser and its handler.
+        @tparam Args Types of the handler constructor arguments.
+        @param options Dialect and budgets; an invalid dialect fails the first write.
+        @param args Arguments forwarded to the handler constructor.
+    */
+    template <class... Args>
+    explicit basic_parser(parse_options const& options, Args&&... args)
+        : handler_(std::forward<Args>(args)...), machine_(options) {}
+
+    /** Construct a parser whose header names use a memory resource.
+        @tparam Args Types of the handler constructor arguments.
+        @param options Dialect and budgets.
+        @param resource Resource for the header names, kept alive by the caller.
+        @param args Arguments forwarded to the handler constructor.
+    */
+    template <class... Args>
+    basic_parser(parse_options const& options, std::pmr::memory_resource* resource, Args&&... args)
+        : handler_(std::forward<Args>(args)...), machine_(options, resource) {}
+
+    /** A parser bound to its handler cannot be copied. */
+    basic_parser(basic_parser const&) = delete;
+    /** A parser bound to its handler cannot be copy-assigned. */
+    basic_parser& operator=(basic_parser const&) = delete;
+
+    /** Access the handler.
+        @return A reference valid across resets until destruction.
+    */
+    Handler& handler() noexcept { return handler_; }
+
+    /** Inspect the handler.
+        @return A reference valid across resets until destruction.
+    */
+    Handler const& handler() const noexcept { return handler_; }
+
+    /** Whether the table is complete: the last write succeeded and table_end was delivered.
+        @return True until reset.
+    */
+    [[nodiscard]] bool done() const noexcept { return done_; }
+
+    /** The stored failure.
+        @return The sticky error, or success.
+    */
+    [[nodiscard]] code last_error() const noexcept { return error_; }
+
+    /** Where the parser stands, or where the stored failure was detected.
+        @return Absolute offset, record and field.
+    */
+    [[nodiscard]] position location() const noexcept { return machine_.location(); }
+
+    /** Header names read so far, owned by the parser.
+
+        Complete after the header record's on_row_end; empty without a header.
+        @return The number of names.
+    */
+    [[nodiscard]] std::size_t header_size() const noexcept { return machine_.header().size(); }
+
+    /** One header name.
+        @param i Index below header_size().
+        @return Its unescaped bytes, valid until the next write or reset.
+    */
+    [[nodiscard]] std::string_view header_name(std::size_t i) const noexcept {
+        return machine_.header()[i];
+    }
+
+    /** Start a new table, keeping the handler, the options and capacity. */
+    void reset() noexcept {
+        machine_.reset();
+        error_.clear();
+        done_ = false;
+    }
+
+    /** Store a failure, preventing further consumption until reset.
+        @param ec Reason; an empty code selects handler_error.
+    */
+    void fail(code ec) noexcept {
+        error_ = ec ? ec : make_error_code(errc::handler_error);
+        done_ = false;
+    }
+
+    /** Consume a chunk of the table.
+
+        Every byte of a chunk is consumed unless a failure occurs. A chunk may
+        be empty. Bytes the recognizer holds across chunks are copied.
+        @param more False if this is the last chunk.
+        @param data Chunk borrowed only during this call.
+        @param size Byte count, embedded zeroes included.
+        @param ec The first failure of this write or the stored one, cleared on success.
+        @return Bytes consumed, including bytes delivered to a rejecting callback.
+        @pre data points to at least size bytes when size is nonzero; a callback
+        neither reenters nor resets the parser.
+    */
+    std::size_t write_some(bool more, char const* data, std::size_t size, code& ec) {
+        if (error_) {
+            ec = error_;
+            return 0;
+        }
+        ec.clear();
+        if (done_)
+            return 0;
+        auto const input = size ? std::string_view(data, size) : std::string_view{};
+        std::size_t total = 0;
+        for (;;) {
+            auto const s = machine_.next(input.substr(total), !more);
+            total += s.consumed;
+            if (s.what == detail::signal::need_input)
+                return total;
+            if (s.what == detail::signal::error) {
+                error_ = machine_.failure().code;
+                ec = error_;
+                return total;
+            }
+            code h;
+            bool const ok = deliver(machine_.current(), h);
+            if (!ok || h) {
+                fail(h);
+                ec = error_;
+                return total;
+            }
+            if (machine_.finished()) {
+                done_ = true;
+                return total;
+            }
+        }
+    }
+
+    /** Consume a chunk given as characters.
+        @param more False if this is the last chunk.
+        @param chunk Bytes borrowed only during this call.
+        @param ec The first failure or the stored one, cleared on success.
+        @return Bytes consumed.
+    */
+    std::size_t write_some(bool more, std::string_view chunk, code& ec) {
+        return write_some(more, chunk.data(), chunk.size(), ec);
+    }
+
+    /** Consume a chunk and report through a standard error code.
+        @param more False if this is the last chunk.
+        @param data Chunk borrowed only during this call.
+        @param size Byte count.
+        @param ec The first failure or the stored one, cleared on success.
+        @return Bytes consumed.
+    */
+    std::size_t write_some(bool more, char const* data, std::size_t size, std::error_code& ec) {
+        code tmp;
+        auto const n = write_some(more, data, size, tmp);
+        ec = tmp;
+        return n;
+    }
+};
+
+}  // namespace webcpp::csv
+
+#endif  // WEBCPP_CSV_BASIC_PARSER_HPP
