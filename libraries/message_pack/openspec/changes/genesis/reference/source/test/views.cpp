@@ -262,15 +262,9 @@ void pmr() {
     BOOST_TEST(!views::parse_view(huge, unlimited(), &untouched));
     BOOST_TEST_EQ(untouched.blocks(), 0u);
 #ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
-    // A resource that refuses is reported, never thrown through. A debug MSVC STL asks the
-    // resource for a container's own bookkeeping in the container's noexcept constructor, where
-    // a refusal ends the program, so the case runs where containers keep none.
-    if (bookkeeping().bytes == 0) {
-        auto const refused =
-            views::parse_view(input, mp::parse_options(), std::pmr::null_memory_resource());
-        BOOST_TEST(refused.error().code == mp::errc::allocation_failure);
-        BOOST_TEST_EQ(refused.error().offset, 0u);
-    }
+    auto const refused = views::parse_view(input, std::pmr::null_memory_resource());
+    BOOST_TEST(refused.error().code == mp::errc::allocation_failure);
+    BOOST_TEST_EQ(refused.error().offset, 0u);
 #endif
     // The initial capacity is a hint, never a limit.
     mp::parse_options hinted;

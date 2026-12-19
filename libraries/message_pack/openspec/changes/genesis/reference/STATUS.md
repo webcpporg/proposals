@@ -45,8 +45,8 @@ findings, fixed here:
   Bencode's test does.
 - A library defect: a document over caller records and an encoder over an `encoder_workspace`
   constructed `std::pmr` vectors over `null_memory_resource()`. A debug MSVC STL allocates
-  bookkeeping through the allocator of every standard container it constructs or moves, so both
-  threw `std::bad_alloc` from their constructors: the `views` and `encoder` tests ended with
+  bookkeeping through the allocator of every standard container it constructs or moves, so the refusal
+  inside each `noexcept` constructor called `std::terminate`. The `views` and `encoder` tests ended with
   status 3 and `quick_start` exited 3 at its caller-storage `parse_view`. A document now keeps
   owned records in a variant that holds no container for caller storage; the index builder
   creates its vector with the first record and the encoder its key vector with the first key byte
@@ -71,9 +71,13 @@ Further instances of the same patterns, found by searching the library:
   counter of every block installed as the default resource. Its hostile claim was traced through
   `by_cursor`, whose standard containers the replaced operator new does count under MSVC (3
   blocks with cl 19.44); the test steps the cursor itself.
-- The new checks that a refusing resource is reported as `allocation_failure` (`views`,
-  `encoder`) run only where containers keep no bookkeeping: a debug MSVC STL asks for it in the
-  container's noexcept constructor, where a refusal ends the program.
+- With MSVC 14.3 in x64 debug mode and exceptions enabled, enabling the refusing-resource
+  cases on the first revision made both `views` and `encoder` exit with status 3. The growable
+  index and the deterministic encoder now probe the resource before constructing a checked
+  vector. Publishing an owning view also probes before each move. The tests exercise a
+  resource that refuses every request on every platform with exceptions enabled. A refusal
+  inside a `noexcept` move or after a successful probe can still terminate the program with
+  MSVC debug iterators.
 - No other instance of the warnings (C4127, C4702, C4018, C4333, C4456 to C4459, C5030, C4996),
   of `std::aligned_alloc` or of a non-ASCII byte: every source is ASCII and has no `u8` literal.
   At `c6bbee0`, in both exception modes, GCC 14's `-Wshadow` reports only the two shadowings it

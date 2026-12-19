@@ -709,14 +709,10 @@ void deterministic() {
     (void)bounded.nil();
     BOOST_TEST(bounded.str("abcd").error() == mp::errc::workspace_exhausted);
 #ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
-    // A resource that refuses the first key byte is reported, never thrown through. A debug
-    // MSVC STL asks the resource for a container's own bookkeeping in the container's noexcept
-    // constructor, where a refusal ends the program, so the case runs where containers keep none.
-    if (bookkeeping().bytes == 0) {
-        enc refused(sink, det, std::pmr::null_memory_resource());
-        (void)refused.begin_map(1);
-        BOOST_TEST(refused.str("a").error() == mp::errc::allocation_failure);
-    }
+    enc refused(sink, det, std::pmr::null_memory_resource());
+    BOOST_TEST(refused.begin_map(1).has_value());
+    BOOST_TEST(refused.str("a").error() == mp::errc::allocation_failure);
+    BOOST_TEST(refused.nil().error() == mp::errc::allocation_failure);
 #endif
     mp::encode_options tiny = det;
     tiny.max_key_bytes = 2;

@@ -280,6 +280,9 @@ class encoder {
             try {
 #endif
                 if (!owned_keys_) {
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+                    detail::probe_proxy(resource_);
+#endif
                     owned_keys_.emplace(resource_);
                 }
                 owned_keys_->resize(key_size_ + n);

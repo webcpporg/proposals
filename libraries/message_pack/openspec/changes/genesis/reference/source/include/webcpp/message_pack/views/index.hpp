@@ -210,6 +210,9 @@ struct index_builder {
         try {
 #endif
             if (!owned) {
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+                message_pack::detail::probe_proxy(resource);
+#endif
                 owned.emplace(resource);
             }
             if (used == owned->capacity()) {
@@ -293,7 +296,14 @@ struct index_builder {
             return diagnostic{.code = make_error_code(errc::trailing_data), .offset = position};
         }
         if (owned) {
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+            message_pack::detail::probe_proxy(resource);
+            document_view document(input, std::move(*owned));
+            message_pack::detail::probe_proxy(resource);
+            return document;
+#else
             return document_view(input, std::move(*owned));
+#endif
         }
         if constexpr (std::same_as<Slot, index_record>) {
             return document_view(input, fixed.data(), used);
@@ -347,7 +357,28 @@ template <stable_byte_range R>
         return result<document_view>(
             diagnostic{.code = make_error_code(errc::invalid_argument), .offset = 0});
     }
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+    byte_view const bytes(input);
+#ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
+    try {
+#endif
+        auto outcome = detail::build_index(bytes, options, {}, resource, work);
+        if (outcome) {
+            // Converting the base result to parse_result moves the document once more.
+            message_pack::detail::probe_proxy(resource);
+        }
+        return outcome;
+#ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
+    } catch (std::bad_alloc const&) {
+        return result<document_view>(diagnostic{
+            .code = make_error_code(errc::allocation_failure),
+            .offset = bytes.size(),
+        });
+    }
+#endif
+#else
     return detail::build_index(byte_view(input), options, {}, resource, work);
+#endif
 }
 
 /** Index a document with default options and a borrowed memory resource.
