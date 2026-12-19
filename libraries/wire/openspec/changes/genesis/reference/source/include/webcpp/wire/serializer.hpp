@@ -9,6 +9,7 @@
 
 #include <webcpp/wire/config.hpp>
 
+#include <webcpp/wire/destination.hpp>
 #include <webcpp/wire/error.hpp>
 #include <webcpp/wire/output.hpp>
 #include <webcpp/wire/schema.hpp>
@@ -17,10 +18,11 @@
 #include <boost/assert/source_location.hpp>
 #include <boost/compat/move_only_function.hpp>
 #include <boost/system/error_code.hpp>
-#include <boost/system/system_error.hpp>
 #include <boost/system/result.hpp>
+#include <boost/system/system_error.hpp>
 
 #include <cstddef>
+#include <exception>
 #include <memory>
 #include <optional>
 #include <span>
@@ -72,6 +74,22 @@ class basic_serializer {
     boost::compat::move_only_function<code(encoder_type&)> plan_;
     code failure_;
     bool done_{};
+
+    // A step that throws leaves the output unusable: record the failure,
+    // unbind, and let the exception propagate, as Bencode's serializer does.
+    code step(encoder_type& e) {
+#ifndef WEBCPP_WIRE_NO_EXCEPTIONS
+        try {
+#endif
+            return step_(e);
+#ifndef WEBCPP_WIRE_NO_EXCEPTIONS
+        } catch (...) {
+            failure_ = failure<typename F::binding>(errc::invalid_state);
+            step_ = nullptr;
+            std::rethrow_exception(std::current_exception());
+        }
+#endif
+    }
 
 public:
     /** An unbound serializer. */
@@ -133,11 +151,11 @@ public:
         if (ec || done_)
             return {};
         if (!step_) {
-            ec = make_error_code(errc::invalid_state);
+            ec = failure<typename F::binding>(errc::invalid_state);
             return {};
         }
         if (buffer.empty()) {
-            ec = make_error_code(errc::insufficient_buffer);
+            ec = failure<typename F::binding>(errc::insufficient_buffer);
             return {};
         }
         if (plan_) {
@@ -154,7 +172,7 @@ public:
                     step_ = nullptr;
                     break;
                 }
-                failure_ = step_(*encoder_);
+                failure_ = step(*encoder_);
                 if (failure_) {
                     ec = failure_;
                     step_ = nullptr;
@@ -180,7 +198,7 @@ public:
     std::string_view read(char* data, std::size_t n, code& ec) {
         auto out = read(std::as_writable_bytes(std::span<char>(data, data ? n : 0)), ec);
         if (!data && n && !ec)
-            ec = make_error_code(errc::invalid_state);
+            ec = failure<typename F::binding>(errc::invalid_state);
         return {data, out.size()};
     }
 

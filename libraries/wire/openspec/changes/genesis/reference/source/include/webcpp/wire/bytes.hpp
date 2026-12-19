@@ -60,6 +60,7 @@ struct byte_less {
     [[nodiscard]] constexpr bool operator()(std::string_view a, std::string_view b) const noexcept {
         return compare_bytes(a, b) < 0;
     }
+
     /** Compare two byte spans as unsigned octets. */
     [[nodiscard]] bool operator()(byte_view a, byte_view b) const noexcept {
         return compare_bytes(as_text(a), as_text(b)) < 0;

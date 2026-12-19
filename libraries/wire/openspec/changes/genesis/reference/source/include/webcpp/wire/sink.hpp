@@ -41,17 +41,16 @@ concept byte_sink = requires(S& s, byte_view b, boost::system::error_code& ec) {
 */
 template <class S>
 concept borrowing_sink =
-    byte_sink<S> && requires(S& s, byte_view b, boost::system::error_code& ec) {
-        s.write_borrowed(b, ec);
-    };
+    byte_sink<S> &&
+    requires(S& s, byte_view b, boost::system::error_code& ec) { s.write_borrowed(b, ec); };
 
 /** A sink that can overwrite bytes it already accepted (length backpatching). */
 template <class S>
-concept seekable_sink = byte_sink<S> && requires(S& s, std::size_t at, byte_view b,
-                                                 boost::system::error_code& ec) {
-    { s.position() } -> std::convertible_to<std::size_t>;
-    s.patch(at, b, ec);
-};
+concept seekable_sink =
+    byte_sink<S> && requires(S& s, std::size_t at, byte_view b, boost::system::error_code& ec) {
+        { s.position() } -> std::convertible_to<std::size_t>;
+        s.patch(at, b, ec);
+    };
 
 /** Fill caller-owned storage from the beginning. */
 class span_sink {
@@ -89,9 +88,7 @@ public:
     }
 
     /** The filled prefix. */
-    [[nodiscard]] std::span<std::byte> written() const noexcept {
-        return target_.first(written_);
-    }
+    [[nodiscard]] std::span<std::byte> written() const noexcept { return target_.first(written_); }
 };
 
 /** Count accepted bytes without reading them. */
@@ -155,12 +152,14 @@ public:
 */
 class packet {
     enum class where : unsigned char { inline_bytes, overflow, borrowed };
+
     struct segment {
         where kind;
         std::size_t offset;
         std::size_t size;
         std::byte const* data;
     };
+
     static constexpr std::size_t inline_capacity = 64;
 
     std::array<std::byte, inline_capacity> inline_{};
@@ -250,10 +249,12 @@ struct packet_sink {
 
     /** Copy a span. */
     void write(byte_view input, boost::system::error_code& ec) { target->write(input, ec); }
+
     /** Borrow stable payload. */
     void write_borrowed(byte_view input, boost::system::error_code& ec) {
         target->write_borrowed(input, ec);
     }
+
     /** Bytes accepted so far. */
     [[nodiscard]] std::size_t position() const noexcept { return target->position(); }
 };

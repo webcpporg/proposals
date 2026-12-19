@@ -32,7 +32,9 @@ namespace webcpp::wire {
 */
 template <class W>
 [[nodiscard]] key_order record_order_of(W const& w) noexcept {
-    if constexpr (requires { { w.record_order() } -> std::convertible_to<key_order>; })
+    if constexpr (requires {
+                      { w.record_order() } -> std::convertible_to<key_order>;
+                  })
         return w.record_order();
     else
         return key_order::declaration;
@@ -50,7 +52,9 @@ template <class W, class K>
 bool sorts_map_keys(W const& w) {
     if constexpr (!sorting_writer<W, K>)
         return false;
-    else if constexpr (requires { { w.sort_map_keys() } -> std::convertible_to<bool>; })
+    else if constexpr (requires {
+                           { w.sort_map_keys() } -> std::convertible_to<bool>;
+                       })
         return w.sort_map_keys();
     else
         return true;
@@ -219,24 +223,28 @@ struct output_state<T, B> {
                 state = step::start;
             return status;
         }
-        auto const member = (*order)[index];
-        if (state == step::key) {
-            auto status = w.field(layout::declared[member]);
-            if (status)
-                state = step::value;
-            return status;
-        }
-        return layout::visit(item, member, [&](auto const& field) {
-            using M = std::remove_cvref_t<decltype(field)>;
-            auto& cursor = child.template get<M>();
-            auto status = cursor(field, w);
-            if (status && !cursor.active()) {
-                child.finish();
-                ++index;
-                state = step::key;
+        if constexpr (layout::count == 0) {
+            std::unreachable();  // index == count was handled above
+        } else {
+            auto const member = (*order)[index];
+            if (state == step::key) {
+                auto status = w.field(layout::declared[member]);
+                if (status)
+                    state = step::value;
+                return status;
             }
-            return status;
-        });
+            return layout::visit(item, member, [&](auto const& field) {
+                using M = std::remove_cvref_t<decltype(field)>;
+                auto& cursor = child.template get<M>();
+                auto status = cursor(field, w);
+                if (status && !cursor.active()) {
+                    child.finish();
+                    ++index;
+                    state = step::key;
+                }
+                return status;
+            });
+        }
     }
 };
 

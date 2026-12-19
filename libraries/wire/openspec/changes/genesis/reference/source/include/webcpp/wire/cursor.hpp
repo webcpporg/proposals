@@ -118,6 +118,7 @@ class position_tracker {
         bool map;
         bool expect_value;
     };
+
     boost::container::small_vector<frame, 16> stack_;
 
 public:

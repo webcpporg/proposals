@@ -31,7 +31,9 @@ namespace webcpp::wire {
 */
 template <class B>
 [[nodiscard]] boost::system::error_code failure(errc code) {
-    if constexpr (requires { { B::error(code) } -> std::convertible_to<boost::system::error_code>; })
+    if constexpr (requires {
+                      { B::error(code) } -> std::convertible_to<boost::system::error_code>;
+                  })
         return B::error(code);
     else
         return make_error_code(code);

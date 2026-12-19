@@ -61,8 +61,11 @@ class vector_cursor {
 
 public:
     explicit vector_cursor(std::vector<wire::event> events) : events_(std::move(events)) {}
+
     bool done() const { return at_ == events_.size(); }
+
     wire::event current() const { return events_[at_]; }
+
     void next(error_code&) { ++at_; }
 };
 
@@ -82,11 +85,21 @@ wire::event end(wire::event_kind kind) {
 /** Events of the manifest {"files":[{"name":"demo","length":42}],"tags":{"k":"v"}}. */
 std::vector<wire::event> manifest_events() {
     using enum wire::event_kind;
-    return {begin(begin_map),         wire::make_text("files"), begin(begin_array),
-            begin(begin_map),         wire::make_text("length"), wire::make_unsigned(42),
-            wire::make_text("name"),  wire::make_text("demo"),   end(end_map),
-            end(end_array),           wire::make_text("tags"),   begin(begin_map),
-            wire::make_text("k"),     wire::make_text("v"),      end(end_map),
+    return {begin(begin_map),
+            wire::make_text("files"),
+            begin(begin_array),
+            begin(begin_map),
+            wire::make_text("length"),
+            wire::make_unsigned(42),
+            wire::make_text("name"),
+            wire::make_text("demo"),
+            end(end_map),
+            end(end_array),
+            wire::make_text("tags"),
+            begin(begin_map),
+            wire::make_text("k"),
+            wire::make_text("v"),
+            end(end_map),
             end(end_map)};
 }
 
@@ -134,21 +147,21 @@ void closed_records() {
         wire::drive(in, reader, ec);
         return std::pair{ec, out};
     };
-    auto [missing, untouched] = run({begin(begin_map), wire::make_text("name"),
-                                     wire::make_text("x"), end(end_map)});
+    auto [missing, untouched] =
+        run({begin(begin_map), wire::make_text("name"), wire::make_text("x"), end(end_map)});
     BOOST_TEST(missing == wire::errc::missing_field);
     // A record root is staged: the destination is unchanged after a failure.
     BOOST_TEST(untouched == (model::file_entry{"keep", 7}));
-    auto [unknown, _1] = run({begin(begin_map), wire::make_text("other"), wire::make_unsigned(1),
-                              end(end_map)});
+    auto [unknown, _1] =
+        run({begin(begin_map), wire::make_text("other"), wire::make_unsigned(1), end(end_map)});
     BOOST_TEST(unknown == wire::errc::unknown_field);
     auto [dup, _2] = run({begin(begin_map), wire::make_text("name"), wire::make_text("a"),
                           wire::make_text("name"), wire::make_text("b"), end(end_map)});
     BOOST_TEST(dup == wire::errc::duplicate_key);
     auto [ignored, value] =
-        run({begin(begin_map), wire::make_text("extra"), begin(begin_array),
-             wire::make_unsigned(1), end(end_array), wire::make_text("name"),
-             wire::make_text("a"), wire::make_text("length"), wire::make_unsigned(3), end(end_map)},
+        run({begin(begin_map), wire::make_text("extra"), begin(begin_array), wire::make_unsigned(1),
+             end(end_array), wire::make_text("name"), wire::make_text("a"),
+             wire::make_text("length"), wire::make_unsigned(3), end(end_map)},
             {.unknown = wire::unknown_keys::ignore});
     BOOST_TEST(!ignored);
     BOOST_TEST(value == (model::file_entry{"a", 3}));
@@ -217,9 +230,8 @@ void positions() {
         where.push_back(e.where);
     }
     using enum wire::position;
-    std::vector<wire::position> const want{root,  key,   value, element, key,   value,
-                                           key,   value, element, value, key,   value,
-                                           key,   value, value, root};
+    std::vector<wire::position> const want{root,    key,   value, element, key, value, key,   value,
+                                           element, value, key,   value,   key, value, value, root};
     BOOST_TEST(where == want);
 }
 
@@ -228,12 +240,15 @@ struct toy_encoder {
     wire::packet_sink sink;
     std::size_t open{};
     bool started{};
+
     bool done() const { return started && open == 0; }
+
     bool put(std::string_view s) {
         error_code ec;
         sink.write(wire::as_bytes(s), ec);
         return !ec;
     }
+
     bool borrow(std::string_view s) {
         error_code ec;
         sink.write_borrowed(wire::as_bytes(s), ec);
@@ -243,23 +258,34 @@ struct toy_encoder {
 
 struct toy_writer {
     toy_encoder& e;
+
     bool begin(char c) {
         e.started = true;
         ++e.open;
         return e.put(std::string_view(&c, 1));
     }
+
     bool end(char c) {
         --e.open;
         return e.put(std::string_view(&c, 1));
     }
+
     bool begin_record(std::size_t) { return begin('{'); }
+
     bool field(std::string_view k) { return e.put("\"") && e.borrow(k) && e.put("\":"); }
+
     bool end_record() { return end('}'); }
+
     bool begin_sequence(std::optional<std::size_t>) { return begin('['); }
+
     bool end_sequence() { return end(']'); }
+
     bool begin_map(std::optional<std::size_t>) { return begin('{'); }
+
     bool end_map() { return end('}'); }
+
     bool map_key(std::string const& k) { return field(k); }
+
     template <class T>
     bool leaf(T const& v) {
         e.started = true;
@@ -272,11 +298,15 @@ struct toy_writer {
 
 struct toy_format {
     using binding = toy_binding;
+
     struct options_type {};
+
     using pull_encoder = toy_encoder;
+
     static toy_encoder make_encoder(wire::packet& p, options_type) { return {{&p}}; }
     template <class E>
     using writer = toy_writer;
+
     static error_code error_of(bool) { return wire::errc::invalid_state; }
 };
 
@@ -320,20 +350,24 @@ void serializer_engine() {
 
 struct strict_writer {
     std::vector<std::string> log;
+
     bool begin_array(std::optional<std::uint64_t> n) {
         if (!n)
             return false;
         log.push_back("[" + std::to_string(*n));
         return true;
     }
+
     bool end_array() {
         log.push_back("]");
         return true;
     }
+
     bool integer(bool negative, std::uint64_t a) {
         log.push_back(negative ? "-" + std::to_string(a) : std::to_string(a));
         return true;
     }
+
     error_code error_of(bool) const { return wire::errc::unsupported_shape; }
 };
 

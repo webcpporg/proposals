@@ -49,46 +49,68 @@ consteval std::optional<key_order> canonical_record_order() {
         return std::nullopt;
 }
 
+template <class B>
+consteval bool validated_counts() {
+    if constexpr (requires { B::validated_counts; })
+        return B::validated_counts;
+    else
+        return false;
+}
+
 template <class B, class Node, class T>
-void project_node(Node const& v, T& out, project_options const& opt,
-                  boost::system::error_code& ec);
+void project_node(Node const& v, T& out, project_options const& opt, boost::system::error_code& ec);
 
 /** Read one record from a map node, matching keys by name or by position. */
 template <class B, class Node, class T>
 void project_record(Node const& v, T& out, project_options const& opt,
                     boost::system::error_code& ec) {
     using S = record_schema<T, B>;
-    constexpr auto canonical = canonical_record_order<B>();
-    if constexpr (canonical.has_value()) {
-        // A strict view guarantees unique keys in the canonical order, so a
-        // closed record is matched position by position with no lookups.
-        auto const size = B::entry_count(v);
-        if (!size) {
-            ec = failure<B>(errc::type_mismatch);
-            return;
-        }
-        if (*size != S::count) {
-            ec = failure<B>(*size < S::count ? errc::missing_field : errc::unknown_field);
-            return;
-        }
-        auto const& order = S::permutation(*canonical);
-        std::size_t i{};
+    if constexpr (S::count == 0) {
+        // An empty record matches an empty map; any key is unknown.
         B::each_entry(
             v,
-            [&](auto const& key, Node const& field) {
-                auto const member = order[i++];
-                auto const name = B::record_key(key);
-                if (!name || *name != S::declared[member]) {
-                    ec = failure<B>(errc::unknown_field);
-                    return false;
-                }
-                S::visit(out, member,
-                         [&](auto& m) { detail::project_node<B>(field, m, opt, ec); });
-                return !ec;
+            [&](auto const&, Node const&) {
+                if (opt.unknown == unknown_keys::ignore)
+                    return true;
+                ec = failure<B>(errc::unknown_field);
+                return false;
             },
             ec);
     } else {
-        std::bitset<S::count == 0 ? 1 : S::count> seen;
+        constexpr auto canonical = canonical_record_order<B>();
+        if constexpr (canonical.has_value()) {
+            if (opt.unknown == unknown_keys::reject) {
+                // A strict view guarantees unique keys in the canonical order, so
+                // a closed record is matched position by position with no lookups.
+                auto const size = B::entry_count(v);
+                if (!size) {
+                    ec = failure<B>(errc::type_mismatch);
+                    return;
+                }
+                if (*size != S::count) {
+                    ec = failure<B>(*size < S::count ? errc::missing_field : errc::unknown_field);
+                    return;
+                }
+                auto const& order = S::permutation(*canonical);
+                std::size_t i{};
+                B::each_entry(
+                    v,
+                    [&](auto const& key, Node const& field) {
+                        auto const member = order[i++];
+                        auto const name = B::record_key(key);
+                        if (!name || *name != S::declared[member]) {
+                            ec = failure<B>(errc::unknown_field);
+                            return false;
+                        }
+                        S::visit(out, member,
+                                 [&](auto& m) { detail::project_node<B>(field, m, opt, ec); });
+                        return !ec;
+                    },
+                    ec);
+                return;
+            }
+        }
+        std::bitset<S::count> seen;
         std::size_t matched{};
         B::each_entry(
             v,
@@ -111,8 +133,7 @@ void project_record(Node const& v, T& out, project_options const& opt,
                 }
                 seen.set(member);
                 ++matched;
-                S::visit(out, member,
-                         [&](auto& m) { detail::project_node<B>(field, m, opt, ec); });
+                S::visit(out, member, [&](auto& m) { detail::project_node<B>(field, m, opt, ec); });
                 return !ec;
             },
             ec);
@@ -129,9 +150,23 @@ void project_node(Node const& v, T& out, project_options const& opt,
     if constexpr (leaf_for<T, B>) {
         B::read_leaf(v, out, ec);
     } else if constexpr (sequence_for<T, B>) {
-        if constexpr (requires { B::element_count(v); out.reserve(std::size_t{}); out.max_size(); }) {
-            if (auto const n = B::element_count(v); n && *n <= out.max_size())
-                out.reserve(*n);
+        if constexpr (requires {
+                          B::element_count(v);
+                          out.reserve(std::size_t{});
+                          out.max_size();
+                      }) {
+            if (auto n = B::element_count(v)) {
+                // A count read from the input is only a hint unless the binding
+                // validated it against the input; cap it like Serde's size hints.
+                if constexpr (!validated_counts<B>()) {
+                    using V = std::ranges::range_value_t<T const>;
+                    constexpr std::size_t cap =
+                        (std::max)(std::size_t{1}, (std::size_t{1} << 20) / sizeof(V));
+                    *n = (std::min)(*n, cap);
+                }
+                if (*n <= out.max_size())
+                    out.reserve(*n);
+            }
         }
         B::each_element(
             v,
@@ -170,9 +205,11 @@ void project_node(Node const& v, T& out, project_options const& opt,
     lazily detected malformation, and stop when f returns false),
     `record_key(key)`, `read_key(key, out, ec)` and `read_leaf(node, out, ec)`.
     It may declare `canonical_record_order` with `entry_count(node)` when its
-    strict views guarantee unique keys in that order, and `element_count`. A sequence or map destination is cleared and receives
-    complete entries one at a time, so a failure can leave a prefix. A record
-    or scalar is assigned only after the whole value converted.
+    strict views guarantee unique keys in that order, and `element_count`,
+    which reserves at most 1 MiB of elements unless the binding declares
+    `validated_counts` because its counts were checked against the input. A sequence or map
+   destination is cleared and receives complete entries one at a time, so a failure can leave a
+   prefix. A record or scalar is assigned only after the whole value converted.
     @tparam B Format binding.
     @param v Node of a live view, kept stable and disjoint from out.
     @param out Destination.

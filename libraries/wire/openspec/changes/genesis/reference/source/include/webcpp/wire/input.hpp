@@ -83,6 +83,7 @@ struct decimal_buffer {
         size = 0;
         overflow = false;
     }
+
     void append(byte_view part) noexcept {
         if (part.size() > digits.size() - size) {
             overflow = true;
@@ -282,8 +283,7 @@ struct input_state<B, T> {
             return r;
         value_state = {};
         in_value = false;
-        bool const stored =
-            wire::insert_entry<B>(out, std::move(*key), std::move(*value), ec);
+        bool const stored = wire::insert_entry<B>(out, std::move(*key), std::move(*value), ec);
         key.reset();
         value.reset();
         return stored ? accept::pending : accept::failed;
@@ -371,9 +371,8 @@ private:
         if (e.partial)
             return accept::pending;
         key_started = false;
-        member = key_size <= longest
-                     ? schema::find(std::string_view(key_bytes.data(), key_size))
-                     : schema::npos;
+        member = key_size <= longest ? schema::find(std::string_view(key_bytes.data(), key_size))
+                                     : schema::npos;
         if (member == schema::npos) {
             if (opt.unknown == unknown_keys::reject)
                 return fail_input<B>(ec, errc::unknown_field);
@@ -390,17 +389,21 @@ private:
 
     accept value(T& out, event const& e, boost::system::error_code& ec,
                  project_options const& opt) {
-        return schema::visit(out, member, [&](auto& field) {
-            using M = std::remove_cvref_t<decltype(field)>;
-            auto& current = child.template get<M>();
-            auto const r = current(field, e, ec, opt);
-            if (r == accept::complete) {
-                child.finish();
-                state = phase::key;
-                return accept::pending;
-            }
-            return r;
-        });
+        if constexpr (schema::count == 0) {
+            std::unreachable();  // no key of an empty record is found
+        } else {
+            return schema::visit(out, member, [&](auto& field) {
+                using M = std::remove_cvref_t<decltype(field)>;
+                auto& current = child.template get<M>();
+                auto const r = current(field, e, ec, opt);
+                if (r == accept::complete) {
+                    child.finish();
+                    state = phase::key;
+                    return accept::pending;
+                }
+                return r;
+            });
+        }
     }
 
     accept skipping(event const& e) {

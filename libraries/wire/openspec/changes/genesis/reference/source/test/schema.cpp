@@ -70,8 +70,8 @@ namespace {
 /** A binding with integer and string leaves and no format override. */
 struct plain {
     template <class T>
-    static constexpr bool leaf = std::same_as<T, std::string> || std::same_as<T, std::uint64_t> ||
-                                 std::same_as<T, int>;
+    static constexpr bool leaf =
+        std::same_as<T, std::string> || std::same_as<T, std::uint64_t> || std::same_as<T, int>;
     template <class K>
     static constexpr bool map_key = std::same_as<K, std::string>;
 };

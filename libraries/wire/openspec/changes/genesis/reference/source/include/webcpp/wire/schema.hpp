@@ -119,12 +119,15 @@ public:
     }
 
     /** Apply a callable to the member at a declaration index.
+
+        Only records with at least one member can be visited; algorithms reach
+        no member of an empty record.
         @param record Object holding the member.
         @param index Declaration index below count.
         @param f Callable receiving the member by reference.
     */
     template <class U, class F>
-        requires std::same_as<std::remove_cvref_t<U>, T>
+        requires std::same_as<std::remove_cvref_t<U>, T> && (count > 0)
     static decltype(auto) visit(U& record, std::size_t index, F&& f) {
         return boost::mp11::mp_with_index<count>(index, [&](auto i) -> decltype(auto) {
             using D = boost::mp11::mp_at<members, decltype(i)>;
@@ -179,22 +182,25 @@ consteval bool supported() {
     } else if constexpr (detail::is_leaf<B, T>()) {
         return !Read || (std::default_initializable<T> && std::is_move_assignable_v<T>);
     } else if constexpr (described<T>) {
+        // The same rules for output and input, as the Bencode reference had them,
+        // so adding Wire never changes which overloads a type selects.
         if constexpr (!bd::has_describe_bases<T>::value || std::is_union_v<T> ||
-                      !std::is_move_constructible_v<T> ||
-                      (Read && (!std::default_initializable<T> || !std::is_move_assignable_v<T>))) {
+                      !std::default_initializable<T> || !std::is_move_assignable_v<T> ||
+                      !std::is_move_constructible_v<T>) {
             return false;
         } else {
             using all = bd::describe_members<T, bd::mod_any_access | bd::mod_any_member>;
             using bases = bd::describe_bases<T, bd::mod_any_access>;
             using schema = record_schema<T, B>;
-            if constexpr (!mp::mp_empty<bases>::value ||
-                          mp::mp_size<all>::value != schema::count || !schema::unique ||
+            if constexpr (!mp::mp_empty<bases>::value || mp::mp_size<all>::value != schema::count ||
+                          !schema::unique ||
                           (schema::count == 0 && !detail::allows_empty_records<B>())) {
                 return false;
             } else {
                 bool ok = true;
+                // Keep cv-qualification: const and volatile members are rejected.
                 mp::mp_for_each<public_members<T>>([&](auto d) {
-                    using M = std::remove_cvref_t<decltype(std::declval<T&>().*d.pointer)>;
+                    using M = std::remove_reference_t<decltype(std::declval<T&>().*d.pointer)>;
                     ok = ok && supported<M, B, Read, path>();
                 });
                 return ok;
@@ -206,7 +212,7 @@ consteval bool supported() {
         if constexpr (!unique_map<T> || !detail::is_map_key<B, K>()) {
             return false;
         } else if constexpr (Read) {
-            return fillable_map<T> && std::default_initializable<K> && std::move_constructible<K> &&
+            return std::default_initializable<K> && std::move_constructible<K> &&
                    std::default_initializable<M> && std::move_constructible<M> &&
                    supported<M, B, Read, path>();
         } else {
@@ -241,8 +247,8 @@ concept map_for = !detail::is_leaf<B, T>() && dynamic_map<T> && source_for<T, B>
 
 /** A sequence eligible for a binding, distinct from leaves, records and maps. */
 template <class T, class B>
-concept sequence_for = !detail::is_leaf<B, T>() && !dynamic_map<T> && sequence_range<T> &&
-                       source_for<T, B>;
+concept sequence_for =
+    !detail::is_leaf<B, T>() && !dynamic_map<T> && sequence_range<T> && source_for<T, B>;
 
 /** A scalar the binding converts directly. */
 template <class T, class B>

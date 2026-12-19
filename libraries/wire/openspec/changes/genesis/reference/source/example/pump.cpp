@@ -39,8 +39,11 @@ class recorded {
 
 public:
     explicit recorded(std::vector<wire::event> events) : events_(std::move(events)) {}
+
     bool done() const { return at_ == events_.size(); }
+
     wire::event current() const { return events_[at_]; }
+
     void next(boost::system::error_code&) { ++at_; }
 };
 
@@ -48,8 +51,12 @@ std::vector<wire::event> entry_events() {
     wire::event open{}, close{};
     open.kind = wire::event_kind::begin_map;
     close.kind = wire::event_kind::end_map;
-    return {open, wire::make_text("name"), wire::make_text("demo"), wire::make_text("length"),
-            wire::make_unsigned(42), close};
+    return {open,
+            wire::make_text("name"),
+            wire::make_text("demo"),
+            wire::make_text("length"),
+            wire::make_unsigned(42),
+            close};
 }
 
 int main() {

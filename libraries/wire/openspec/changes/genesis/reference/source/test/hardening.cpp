@@ -1,0 +1,276 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+// Eligibility rules kept from the Bencode reference, empty records, unknown
+// keys on canonical views, hostile size hints and throwing serializer steps.
+
+#include <webcpp/wire.hpp>
+
+#include <boost/core/lightweight_test.hpp>
+#include <boost/describe.hpp>
+
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <stdexcept>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace wire = webcpp::wire;
+using boost::system::error_code;
+
+namespace model {
+struct no_default {
+    explicit no_default(int v) : value(v) {}
+
+    int value;
+};
+BOOST_DESCRIBE_STRUCT(no_default, (), (value))
+
+struct with_volatile {
+    volatile int value{};
+};
+BOOST_DESCRIBE_STRUCT(with_volatile, (), (value))
+
+struct with_const {
+    int const value{};
+};
+BOOST_DESCRIBE_STRUCT(with_const, (), (value))
+
+struct empty {
+    bool operator==(empty const&) const = default;
+};
+BOOST_DESCRIBE_STRUCT(empty, (), ())
+
+struct pair {
+    int a{};
+    int b{};
+    bool operator==(pair const&) const = default;
+};
+BOOST_DESCRIBE_STRUCT(pair, (), (a, b))
+}  // namespace model
+
+namespace {
+
+/** A map that cannot be cleared. */
+struct frozen_map : std::map<std::string, int> {
+    void clear() = delete;
+};
+
+/** A sequence whose push_back reports success through an int, not a bool. */
+struct proxy_sequence : std::vector<int> {
+    struct response {
+        int second;
+    };
+
+    response push_back(int v) {
+        std::vector<int>::push_back(v);
+        return {true};
+    }
+};
+
+struct binding {
+    template <class T>
+    static constexpr bool leaf = std::same_as<T, int> || std::same_as<T, std::string>;
+    template <class K>
+    static constexpr bool map_key = std::same_as<K, std::string>;
+};
+
+// Eligibility is the same for output and input, as in the Bencode reference.
+static_assert(!wire::source_for<model::no_default, binding>);
+static_assert(!wire::source_for<model::with_volatile, binding>);
+static_assert(!wire::source_for<model::with_const, binding>);
+static_assert(!wire::source_for<frozen_map, binding>);
+static_assert(wire::source_for<proxy_sequence, binding>);
+static_assert(!wire::destination_for<proxy_sequence, binding>);
+static_assert(wire::source_for<model::empty, binding>);
+static_assert(wire::destination_for<model::empty, binding>);
+
+/** A view node over a recorded tree, with a configurable declared size. */
+struct node {
+    enum class kind { integer, map, array } type{};
+    int value{};
+    std::vector<std::pair<std::string, node>> entries;
+    std::vector<node> elements;
+    std::optional<std::size_t> declared;
+};
+
+/** A binding over recorded nodes whose maps are strictly sorted (like Bencode). */
+template <bool Canonical>
+struct view_binding : binding {
+    static constexpr std::optional<wire::key_order> canonical_record_order =
+        Canonical ? std::optional<wire::key_order>(wire::key_order::bytewise) : std::nullopt;
+
+    static std::optional<std::size_t> entry_count(node const& v) {
+        return v.type == node::kind::map ? std::optional<std::size_t>(v.entries.size())
+                                         : std::nullopt;
+    }
+
+    static std::optional<std::size_t> element_count(node const& v) { return v.declared; }
+
+    template <class F>
+    static void each_entry(node const& v, F&& f, error_code& ec) {
+        if (v.type != node::kind::map) {
+            ec = wire::errc::type_mismatch;
+            return;
+        }
+        for (auto const& [k, x] : v.entries)
+            if (!f(k, x))
+                return;
+    }
+
+    template <class F>
+    static void each_element(node const& v, F&& f, error_code& ec) {
+        if (v.type != node::kind::array) {
+            ec = wire::errc::type_mismatch;
+            return;
+        }
+        for (auto const& x : v.elements)
+            if (!f(x))
+                return;
+    }
+
+    static std::optional<std::string_view> record_key(std::string const& k) { return k; }
+
+    static void read_key(std::string const& k, std::string& out, error_code&) { out = k; }
+
+    template <class T>
+    static void read_leaf(node const& v, T& out, error_code& ec) {
+        if constexpr (std::same_as<T, int>) {
+            if (v.type != node::kind::integer)
+                ec = wire::errc::type_mismatch;
+            else
+                out = v.value;
+        } else {
+            ec = wire::errc::type_mismatch;
+        }
+    }
+};
+
+node integer(int v) {
+    return {node::kind::integer, v, {}, {}, {}};
+}
+
+void unknown_keys_on_canonical_views() {
+    node const map{
+        node::kind::map, 0, {{"a", integer(1)}, {"b", integer(2)}, {"c", integer(3)}}, {}, {}};
+    model::pair out{};
+    error_code ec;
+    wire::project<view_binding<true>>(map, out, ec);
+    BOOST_TEST(ec == wire::errc::unknown_field);
+    wire::project<view_binding<true>>(map, out, ec, {.unknown = wire::unknown_keys::ignore});
+    BOOST_TEST(!ec);
+    BOOST_TEST(out == (model::pair{1, 2}));
+    node const exact{node::kind::map, 0, {{"a", integer(4)}, {"b", integer(5)}}, {}, {}};
+    wire::project<view_binding<true>>(exact, out, ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST(out == (model::pair{4, 5}));
+}
+
+void empty_records() {
+    node const none{node::kind::map, 0, {}, {}, {}};
+    node const one{node::kind::map, 0, {{"x", integer(1)}}, {}, {}};
+    model::empty out{};
+    error_code ec;
+    wire::project<view_binding<false>>(none, out, ec);
+    BOOST_TEST(!ec);
+    wire::project<view_binding<false>>(one, out, ec);
+    BOOST_TEST(ec == wire::errc::unknown_field);
+    wire::project<view_binding<false>>(one, out, ec, {.unknown = wire::unknown_keys::ignore});
+    BOOST_TEST(!ec);
+    // Typed input and output of an empty record.
+    wire::event open{}, close{};
+    open.kind = wire::event_kind::begin_map;
+    close.kind = wire::event_kind::end_map;
+    wire::typed_reader<model::empty, binding> reader(out);
+    reader(open, ec);
+    reader(close, ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST(reader.done());
+}
+
+void hostile_size_hint() {
+    // A declared count of 2^40 elements must not be reserved before the elements exist.
+    node array{node::kind::array, 0, {}, {integer(1), integer(2)}, std::size_t{1} << 40};
+    std::vector<int> out;
+    error_code ec;
+    wire::project<view_binding<false>>(array, out, ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST(out == (std::vector<int>{1, 2}));
+    BOOST_TEST_LE(out.capacity(), (std::size_t{1} << 20) / sizeof(int));
+}
+
+#ifndef WEBCPP_WIRE_NO_EXCEPTIONS
+struct throwing_encoder {
+    bool done() const { return false; }
+};
+
+struct throwing_writer {
+    throwing_encoder& e;
+
+    template <class... A>
+    bool begin_record(A&&...) {
+        throw std::runtime_error("application failure");
+    }
+
+    bool field(std::string_view) { return true; }
+
+    bool end_record() { return true; }
+
+    bool begin_sequence(std::optional<std::size_t>) { return true; }
+
+    bool end_sequence() { return true; }
+
+    bool begin_map(std::optional<std::size_t>) { return true; }
+
+    bool end_map() { return true; }
+
+    bool map_key(std::string const&) { return true; }
+
+    template <class T>
+    bool leaf(T const&) {
+        return true;
+    }
+};
+
+struct throwing_format {
+    using binding = ::binding;
+
+    struct options_type {};
+
+    using pull_encoder = throwing_encoder;
+
+    static throwing_encoder make_encoder(wire::packet&, options_type) { return {}; }
+    template <class E>
+    using writer = throwing_writer;
+
+    static error_code error_of(bool) { return wire::errc::invalid_state; }
+};
+
+void throwing_step_unbinds() {
+    model::pair const value{1, 2};
+    wire::basic_serializer<throwing_format> sr;
+    sr.reset(&value);
+    char buffer[8];
+    error_code ec;
+    BOOST_TEST_THROWS(sr.read(buffer, ec), std::runtime_error);
+    BOOST_TEST(sr.read(buffer, ec).empty());
+    BOOST_TEST(ec == wire::errc::invalid_state);
+}
+#endif
+
+}  // namespace
+
+int main() {
+    unknown_keys_on_canonical_views();
+    empty_records();
+    hostile_size_hint();
+#ifndef WEBCPP_WIRE_NO_EXCEPTIONS
+    throwing_step_unbinds();
+#endif
+    return boost::report_errors();
+}

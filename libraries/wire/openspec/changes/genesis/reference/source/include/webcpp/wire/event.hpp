@@ -178,8 +178,7 @@ template <class T>
         return make_error_code(errc::integer_overflow);
     } else {
         // value = -1 - argument; representable iff argument <= -(min + 1).
-        auto const limit =
-            static_cast<std::uint64_t>(-((std::numeric_limits<T>::min)() + 1));
+        auto const limit = static_cast<std::uint64_t>(-((std::numeric_limits<T>::min)() + 1));
         if (e.argument > limit)
             return make_error_code(errc::integer_overflow);
         return static_cast<T>(-static_cast<T>(e.argument) - 1);

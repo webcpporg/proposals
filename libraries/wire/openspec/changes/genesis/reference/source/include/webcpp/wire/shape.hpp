@@ -30,13 +30,13 @@ concept described = boost::describe::has_describe_members<T>::value;
 */
 template <class T>
 concept stable_range =
-    std::ranges::forward_range<T const> &&
-    std::same_as<std::ranges::range_reference_t<T const>, std::ranges::range_value_t<T const> const&>;
+    std::ranges::forward_range<T const> && std::same_as<std::ranges::range_reference_t<T const>,
+                                                        std::ranges::range_value_t<T const> const&>;
 
 /** Insertion responses whose success convention the algorithms understand. */
 template <class R>
 concept insertion_result = std::same_as<R, void> || std::same_as<R, bool> || requires(R&& r) {
-    { r.second } -> std::convertible_to<bool>;
+    { r.second } -> std::same_as<bool&>;
 };
 
 /** An associative container whose entries expose a key and a mapped value.
@@ -46,40 +46,40 @@ concept insertion_result = std::same_as<R, void> || std::same_as<R, bool> || req
     index never discards an equivalent key silently.
 */
 template <class T>
-concept dynamic_map =
-    !described<T> && stable_range<T> && requires { typename T::key_type; typename T::mapped_type; } &&
-    requires(std::ranges::range_reference_t<T const> entry) {
-        { entry.first } -> std::same_as<typename T::key_type const&>;
-        { entry.second } -> std::same_as<typename T::mapped_type const&>;
-    };
+concept dynamic_map = !described<T> && stable_range<T> && requires {
+    typename T::key_type;
+    typename T::mapped_type;
+} && requires(std::ranges::range_reference_t<T const> entry) {
+    { entry.first } -> std::same_as<typename T::key_type const&>;
+    { entry.second } -> std::same_as<typename T::mapped_type const&>;
+};
 
 /** A dynamic map whose insertion reports equivalent keys, so keys are unique.
 
-    Multimaps are excluded in both directions: their output could repeat a
-    key, and their input could not report a duplicate.
+    The same requirements hold for output and input, so a type's eligibility
+    never depends on the direction. Multimaps are excluded in both
+    directions: their output could repeat a key, and their input could not
+    report a duplicate.
 */
 template <class T>
-concept unique_map = dynamic_map<T> && requires(T& out, typename T::key_type k,
-                                                typename T::mapped_type v) {
-    { out.emplace(std::move(k), std::move(v)).second } -> std::convertible_to<bool>;
-};
+concept unique_map =
+    dynamic_map<T> && requires(T& out, typename T::key_type k, typename T::mapped_type v) {
+        { out.clear() } -> std::same_as<void>;
+        { out.emplace(std::move(k), std::move(v)).second } -> std::convertible_to<bool>;
+    };
 
-/** A dynamic map that input can fill. */
+/** A dynamic map that input can fill: every unique map can. */
 template <class T>
-concept fillable_map = unique_map<T> && requires(T& out) {
-    { out.clear() } -> std::same_as<void>;
-};
+concept fillable_map = unique_map<T>;
 
 /** A range denoting an encoded sequence, excluding records and maps. */
 template <class T>
-concept sequence_range =
-    !described<T> && !requires { typename T::mapped_type; } && stable_range<T>;
+concept sequence_range = !described<T> && !requires { typename T::mapped_type; } && stable_range<T>;
 
 /** A sequence that input can fill in traversal order. */
 template <class T>
 concept fillable_sequence =
-    sequence_range<T> &&
-    std::default_initializable<std::ranges::range_value_t<T const>> &&
+    sequence_range<T> && std::default_initializable<std::ranges::range_value_t<T const>> &&
     std::move_constructible<std::ranges::range_value_t<T const>> &&
     requires(T& out, std::ranges::range_value_t<T const> value) {
         { out.clear() } -> std::same_as<void>;
