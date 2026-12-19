@@ -75,6 +75,12 @@ concept event_handler = requires(H& h, event const& e, boost::system::error_code
     fragment of a value. An exception that escapes a callback leaves the
     parser unusable until reset(): the next write reports invalid_state.
 
+    A write with `more` false tells the recognizer that no byte follows, so
+    a declared length or count that the remaining bytes cannot satisfy fails
+    at its header, as with the cursor and the views. A fragment that is not
+    final cannot be judged that way, so malformed input that arrives in
+    fragments may report a later first error; acceptance never differs.
+
     @tparam Handler Receiver of the callbacks.
 */
 template <class Handler>
