@@ -22,7 +22,6 @@
 #include <boost/system/error_code.hpp>
 #include <boost/system/system_error.hpp>
 
-#include <array>
 #include <cstddef>
 #include <memory>
 #include <span>
@@ -33,8 +32,8 @@ namespace webcpp::bson {
 /** Encode one application value as a complete BSON document.
 
     The pull serializer produces the bytes: one sizing pass validates the
-    source and records every length, one writing pass emits the bytes. The
-    result owns them. Allocation and application exceptions propagate.
+    source and records every length, one writing pass emits the bytes
+    straight into the result, which owns them. Allocation and application exceptions propagate.
     @tparam T A described record or a dynamic map.
     @param value Source kept unchanged during the call.
     @param ec Cleared on success, otherwise the first failure.
@@ -46,14 +45,17 @@ template <adapters::document_source T>
                                                serialize_options const& options = {}) {
     serializer sr;
     sr.reset(std::addressof(value), options);
-    std::vector<std::byte> out;
-    std::array<std::byte, 4096> buffer;
+    // Read straight into the result, doubling its size when it is full.
+    std::vector<std::byte> out(256);
+    std::size_t used = 0;
     while (!sr.done()) {
-        auto const chunk = sr.read(buffer, ec);
+        if (used == out.size())
+            out.resize(out.size() * 2);
+        used += sr.read(std::span<std::byte>(out).subspan(used), ec).size();
         if (ec)
             return {};
-        out.insert(out.end(), chunk.begin(), chunk.end());
     }
+    out.resize(used);
     ec.clear();
     return out;
 }

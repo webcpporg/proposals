@@ -26,6 +26,7 @@
 #include <bit>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory_resource>
 #include <string_view>
 
@@ -48,9 +49,9 @@ namespace webcpp::bson {
     keys, strings and binary data are borrowed until the packet delivers
     them. A key is only remembered by key(); its type byte, its bytes and its
     terminator are written when its value arrives. The table holds one 32-bit
-    entry per document or array: at most max_document_size / 5 entries,
-    because every document takes at least 5 bytes and the plan stops at the
-    size limit.
+    entry per document or array, the first 16 inline and the rest from the
+    options' resource: at most max_document_size / 5 entries, because every
+    document takes at least 5 bytes and the plan stops at the size limit.
 */
 class pull_encoder {
 public:
@@ -73,7 +74,7 @@ private:
 
     wire::packet* packet_;
     serialize_options options_;
-    std::pmr::vector<std::uint32_t> lengths_;
+    detail::small_stack<std::uint32_t, 16> lengths_;
     detail::small_stack<frame, 16> frames_;
     std::string_view key_{};
     code failure_;
@@ -183,7 +184,7 @@ private:
         std::size_t slot = 0;
         if (planning_) {
             slot = lengths_.size();
-            lengths_.push_back(0);
+            lengths_.push(0, (std::numeric_limits<std::size_t>::max)());
         } else {
             if (next_length_ >= lengths_.size())
                 return reject(errc::invalid_state);
@@ -292,7 +293,7 @@ public:
         @return The root document's length in bytes, or zero before a plan.
     */
     [[nodiscard]] std::size_t planned_size() const noexcept {
-        return planned_ && !lengths_.empty() ? lengths_.front() : 0;
+        return planned_ && !lengths_.empty() ? lengths_[0] : 0;
     }
 
     /** Whether the writing pass completed the root without a failure.

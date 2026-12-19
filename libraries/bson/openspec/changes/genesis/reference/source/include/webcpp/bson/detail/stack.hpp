@@ -104,6 +104,9 @@ public:
     /** The entry at a position from the bottom. */
     [[nodiscard]] T const& operator[](std::size_t i) const noexcept { return data()[i]; }
 
+    /** The entry at a position from the bottom. */
+    [[nodiscard]] T& operator[](std::size_t i) noexcept { return data()[i]; }
+
     /** Number of entries. */
     [[nodiscard]] std::size_t size() const noexcept { return size_; }
 
