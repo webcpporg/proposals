@@ -8808,6 +8808,26 @@ merge_task 2 annotations
 
 ### Task E2.10: The measured instance depth
 
+> **Done 2026-12-19.** `source/` supersedes the steps below in these points:
+> - `default_max_depth` is 512, not about 1024: the peak of the validation's memory, with
+>   `collect::errors`, on wasip2 at `-O0` (wasip3 and Emscripten the same; native, 64-bit, beside):
+>
+>   | Depth | 32-bit | native |
+>   | --- | --- | --- |
+>   | 256 | 303,480 bytes | 467,496 bytes |
+>   | 512 | 522,664 bytes | 847,544 bytes |
+>   | 1,024 | 1,234,744 bytes | 1,892,424 bytes |
+>   | 2,048 | 2,120,128 bytes | 3,424,096 bytes |
+>   | 4,096 | 5,011,128 bytes | 7,652,968 bytes |
+>   | 8,192 | 8,587,616 bytes | not measured |
+>
+>   Each level of `{"properties": ...}` runs the meta-schema's `$dynamicRef`, its `allOf` and the
+>   applicator vocabulary's loops, some frames of about 100 bytes each; the steps are the stacks
+>   doubling;
+> - the probe counts the validation's memory alone: the meta-schema is compiled on the default
+>   resource, through `{"$ref": "https://json-schema.org/draft/2020-12/schema"}`;
+> - `test/options_test.cpp`, which asserts the value, and `doc/limits.adoc` follow it.
+
 After E2.7 and E2.9 are both in `e2`.
 
 **Files:**

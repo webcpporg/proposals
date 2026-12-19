@@ -1413,7 +1413,8 @@ reaches its step budget or the engine's own cap (`../specs/json_schema/spec.md`,
 rejects the instance"). `default_max_depth` is measured, not chosen: the largest power of two
 at which validating the 2020-12 meta-schema against an instance nested to that
 depth uses at most 1 MiB of validation memory on wasip2 at `-O0`. The
-expectation is about 1024. `default_max_schema_depth` is measured the same way
+expectation was about 1024; measured, it is 512 (522,664 bytes at 512,
+1,234,744 at 1,024). `default_max_schema_depth` is measured the same way
 on the loader and the compiler.
 
 ## 8. References and the registry
