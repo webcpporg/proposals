@@ -301,9 +301,15 @@ template <class T>
 template <class T>
 inline void store_le(std::byte* p, T v) noexcept {
     static_assert(std::is_unsigned_v<T>);
-    for (std::size_t i = 0; i < sizeof(T); ++i) {
-        p[i] = static_cast<std::byte>(v & 0xffU);
-        v = static_cast<T>(v >> 8U);
+    if constexpr (sizeof(T) == 1) {
+        // One byte needs no shift: MSVC reports v >> 8 on a 1-byte type as a
+        // shift by too large an amount (C4333) whatever the promotion.
+        p[0] = static_cast<std::byte>(v);
+    } else {
+        for (std::size_t i = 0; i < sizeof(T); ++i) {
+            p[i] = static_cast<std::byte>(v & 0xffU);
+            v = static_cast<T>(v >> 8U);
+        }
     }
 }
 
