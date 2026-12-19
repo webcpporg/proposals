@@ -10,7 +10,7 @@ HERE = Path(__file__).resolve().parent
 LINKS = {
     "B01": "numeric profile contract",
     "B02": "numeric allocation borrowing events",
-    "B03": "codecs borrowing interop",
+    "B03": "codecs borrowing interop wire_events",
     "B04": "profile differential output",
     "B05": "pmr views contracts",
     "B06": "profile events cursor",

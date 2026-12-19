@@ -231,7 +231,25 @@ reference's instructions. At `e20f986` no row is slower beyond noise,
 the fixed index is 13 to 16 percent faster on the small and binary
 inputs, and heap calls and peak bytes are identical.
 
-The full Windows matrix for the corrected sources remains pending.
+### Second MSVC fix at `e917382`
+
+With x64 debug and Boost 1.93.0 on Windows 11, `output`, `pmr` and
+`views` passed on both MSVC 14.3 and 14.5, three of three per exception
+mode on each. The full Windows matrix remains pending.
+
+| Fresh B2 build | Exceptions on | Exceptions off |
+| --- | ---: | ---: |
+| Apple Clang 21 | 71/71 | 72/72 |
+| Linux GCC 14 | 71/71 | 72/72 |
+| Linux Clang 18 | 71/71 | 72/72 |
+| WASIp2, WASIp3 and Emscripten, each | 70/70 | 71/71 |
+
+The scenario trace, four matrix tests, strict OpenSpec, proposal checks,
+formatting, lint rules and 41 clang-tidy units passed. The guide and
+strict reference passed all four documentation checks. The Apple Clang
+release executables for timing and heap accounting matched the respective
+`fadc7c4` executables byte for byte with `-O3 -DNDEBUG`. Both pairs passed
+fixture checks. Idle-host timings are pending.
 
 ## Progress by task
 
