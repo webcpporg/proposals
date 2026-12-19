@@ -48,14 +48,16 @@ The [mapping checks](qualification/mapping/summary.csv) used C++23,
 Boost 1.93.0 and WebCPP revision `9204ae599b5d64b62dc05633e0d7c7344831272a`
 on Linux x86-64. The [source manifest](qualification/mapping/sources.sha256)
 identifies the reference under test. Each column counts executions of
-applicable registrations. Clang and both WASI runs cover only the new test
-and example. Apple Clang and MSVC remain unverified.
+applicable registrations. The [full Clang results](qualification/mapping/clang-linux.csv)
+cover the Linux build of `53ff55e`. Both WASI runs cover only the new test
+and example. The [offline Apple Clang kit](qualification/apple/README.md)
+uses the same reference revision. Apple Clang and MSVC remain unverified.
 
 | Tool or runner | Scope | Exceptions on | Exceptions off |
 |---|---|---:|---:|
 | GCC 14.2.0 | full suite | 59/59 | 60/60 |
 | Emscripten 6.0.11 / Node.js 26.7.0 | full suite | 58/58 | 59/59 |
-| Clang 19.1.7 | mapping test and example | 2/2 | 2/2 |
+| Clang 19.1.7 | full suite | 59/59 | 60/60 |
 | WASIp2 / Clang 23.1.0 / Wasmtime 50.0.1 | mapping test and example | 2/2 | 2/2 |
 | WASIp3 / Clang 23.1.0 / Wasmtime 50.0.1 | mapping test and example | 2/2 | 2/2 |
 | Google Chrome for Testing 159.0.8154.112 | portable programs and examples | 24/24 | 24/24 |
