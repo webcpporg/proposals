@@ -12,235 +12,375 @@
 #include <webcpp/bencode/adapters/record.hpp>
 #include <webcpp/bencode/basic_parser.hpp>
 
-#include <algorithm>
 #include <cstdint>
 #include <limits>
+#include <optional>
+#include <ranges>
+#include <string>
 #include <string_view>
 #include <system_error>
+#include <type_traits>
 #include <utility>
 
 namespace webcpp::bencode::adapters::detail {
 
-/** Decode a strict flat record or an array of records.
+/** Borrow one callback argument while dispatching it down the active schema. */
+struct input_step {
+    /** Kind of argument delivered to the current destination. */
+    enum operation {
+        /** Start a sequence. */
+        array_begin,
+        /** Finish a sequence. */
+        array_end,
+        /** Start a record or map. */
+        object_begin,
+        /** Finish a record or map. */
+        object_end,
+        /** Announce a complete key length. */
+        key_size,
+        /** Continue a fragmented key. */
+        key_part,
+        /** Deliver the final key bytes. */
+        key,
+        /** Prepare a byte string. */
+        bytes_begin,
+        /** Continue a fragmented byte string. */
+        bytes_part,
+        /** Deliver the final payload bytes. */
+        bytes,
+        /** Supply a signed integer. */
+        signed_number,
+        /** Supply an integer above the signed maximum. */
+        unsigned_number,
+        /** Report a valid integer outside machine range. */
+        overflow
+    };
 
-    Keys are compared against the next required field as fragments
-    arrive, without buffering a key.
-    The application lends the destination for the lifetime of the parser.
-*/
-template <destination T>
-class into_handler {
-    using R = row<T>;
-    using S = schema<R>;
-    enum class phase { start, rows, key, value, done };
-    T* out_;
-    R row_{};
-    phase state_{};
-    std::size_t index_{};
+    /** Current callback operation. */
+    operation op;
 
-    static bool reject(code& ec, errc why = errc::conversion_failed) {
-        ec = why;
+    /** Current fragment, valid only during this dispatch. */
+    std::string_view text{};
+    /** Key length, cumulative key bytes or integer bits, according to op. */
+    std::uint64_t count{};
+};
+
+/** Record a failed conversion and stop advancing the destination. */
+inline bool reject(code& ec, errc why = errc::conversion_failed) {
+    ec = why;
+    return false;
+}
+
+// Each state returns true for a complete value, false for a pending value
+// or an error. The grammar and the budgets belong to basic_parser.
+/** Assign one scalar, retaining only string fragments in the typed destination. */
+template <class T>
+struct read_state {
+    /** Range-check an integer or accumulate bytes until the last fragment. */
+    bool accept(T& out, input_step step, code& ec) {
+        using enum input_step::operation;
+        if constexpr (number<T>) {
+            auto assign = [&](auto value) {
+                if (!std::in_range<T>(value))
+                    return reject(ec, errc::integer_overflow);
+                out = static_cast<T>(value);
+                return true;
+            };
+            if (step.op == signed_number)
+                return assign(static_cast<std::int64_t>(step.count));
+            if (step.op == unsigned_number)
+                return assign(step.count);
+            if (step.op == overflow)
+                return reject(ec, errc::integer_overflow);
+        } else {
+            if (step.op == bytes_begin) {
+                out.clear();
+                return false;
+            }
+            if (step.op == bytes_part || step.op == bytes) {
+                if (!step.text.empty())
+                    out.append(step.text);
+                return step.op == bytes;
+            }
+        }
+        return reject(ec, errc::type_mismatch);
+    }
+};
+
+/** Match each field name incrementally, without allocating storage for it. */
+template <record T>
+struct read_state<T> {
+    /** Effective dictionary names and their member pointers. */
+    using layout = schema<T>;
+    /** Typed state of the active field. */
+    field_state<T, read_state> child;
+    /** Expected member in canonical order. */
+    std::size_t index{};
+    /** Expected position in a described record. */
+    enum class phase {
+        /** Expect the dictionary opener. */
+        open,
+        /** Check the next key or closing marker. */
+        name,
+        /** Route events to the active member. */
+        value
+    };
+    /** Current record position. */
+    phase state{};
+
+    /** Check the next key fragment or advance its mapped member. */
+    bool accept(T& out, input_step step, code& ec) {
+        using enum input_step::operation;
+        if (state == phase::open) {
+            if (step.op != object_begin)
+                return reject(ec, errc::type_mismatch);
+            state = phase::name;
+        } else if (state == phase::value) {
+            layout::visit(out, index, [&](auto& member) {
+                using M = std::remove_reference_t<decltype(member)>;
+                if (child.template get<M>().accept(member, step, ec)) {
+                    child.finish();
+                    ++index;
+                    state = phase::name;
+                }
+            });
+        } else if (step.op == object_end) {
+            return index == layout::count || reject(ec);
+        } else {
+            if (index == layout::count)
+                return reject(ec);
+            auto name = layout::names[index];
+            if (step.op == key_size) {
+                if (step.count != name.size())
+                    return reject(ec);
+            } else {
+                if (step.count > name.size() || step.text.size() > step.count ||
+                    name.substr(step.count - step.text.size(), step.text.size()) != step.text)
+                    return reject(ec);
+                if (step.op == key)
+                    state = phase::value;
+            }
+        }
         return false;
     }
+};
 
-    bool field() const { return state_ == phase::value && index_ < S::count; }
+/** An unfinished element stays private until its last callback succeeds. */
+template <class T>
+struct pending_value {
+    /** Partially decoded application value. */
+    T value{};
+    /** Pending conversion of that value. */
+    [[no_unique_address]] read_state<T> reader{};
+};
 
-    bool next() {
-        ++index_;
-        state_ = phase::key;
-        return true;
-    }
+/** Append one complete element at a time, even for nested sequences. */
+template <sequence T>
+struct read_state<T> {
+    /** Type staged for the next append. */
+    using element = std::ranges::range_value_t<T const>;
+    /** Incomplete element, absent between array values. */
+    std::optional<pending_value<element>> item;
+    /** Whether the opening marker has arrived. */
+    bool open{};
 
-    template <class I>
-    bool integer(I input, code& ec) {
-        if (!field())
-            return reject(ec);
-        return S::visit(row_, index_, [&](auto& x) {
-            using M = std::remove_reference_t<decltype(x)>;
-            if constexpr (number<M>) {
-                if (!std::in_range<M>(input))
-                    return reject(ec, errc::integer_overflow);
-                x = static_cast<M>(input);
-                return next();
-            } else
+    /** Consume one array event and publish only a completed element. */
+    bool accept(T& out, input_step step, code& ec, bool prepared = false) {
+        if (!open) {
+            if (step.op != input_step::array_begin)
                 return reject(ec, errc::type_mismatch);
-        });
+            open = true;
+            if (!prepared)
+                out.clear();
+            return false;
+        }
+        if (!item) {
+            if (step.op == input_step::array_end)
+                return true;
+            item.emplace();
+        }
+        if (item->reader.accept(item->value, step, ec)) {
+            detail::commit(out, std::move(item->value), ec);
+            item.reset();
+        }
+        return false;
+    }
+};
+
+/** Check wire ordering independently of the destination's comparator. */
+template <mapping T>
+struct read_state<T> {
+    /** Value staged for the current dynamic key. */
+    std::optional<pending_value<typename T::mapped_type>> item;
+    /** Key assembled from the current fragments. */
+    std::string current;
+    /** Key of the last committed entry. */
+    std::string previous;
+    /** Whether the dictionary opener has arrived. */
+    bool open{};
+    /** Distinguish the first entry from a previous empty key. */
+    bool have_previous{};
+
+    /** Match a dictionary marker, collect key bytes or advance the mapped value. */
+    bool accept(T& out, input_step step, code& ec, bool prepared = false) {
+        using enum input_step::operation;
+        if (!open) {
+            if (step.op != object_begin)
+                return reject(ec, errc::type_mismatch);
+            open = true;
+            if (!prepared)
+                out.clear();
+        } else if (item) {
+            if (item->reader.accept(item->value, step, ec)) {
+                if (!detail::insert_entry(out, current, std::move(item->value), ec))
+                    return false;
+                previous.swap(current);
+                have_previous = true;
+                item.reset();
+            }
+        } else if (step.op == object_end) {
+            return true;
+        } else if (step.op == key_size) {
+            current.clear();
+        } else {
+            if (!step.text.empty())
+                current.append(step.text);
+            if (step.op == key) {
+                if (have_previous && current <= previous)
+                    return reject(ec, current == previous ? errc::duplicate_dictionary_key
+                                                          : errc::unordered_dictionary_keys);
+                item.emplace();
+            }
+        }
+        return false;
+    }
+};
+
+/** Drive a typed destination directly from named events, without building an index. */
+template <destination T>
+class into_handler {
+    static constexpr bool collection = mapping<T> || sequence<T>;
+    T* out_;
+    std::optional<std::conditional_t<collection, read_state<T>, pending_value<T>>> root_;
+    bool done_{};
+
+    bool receive(input_step step, code& ec) {
+        if constexpr (collection) {
+            done_ = root_->accept(*out_, step, ec, true);
+        } else if (root_->reader.accept(root_->value, step, ec)) {
+            done_ = detail::commit(*out_, std::move(root_->value), ec);
+        }
+        return !ec;
     }
 
 public:
     /** Require canonical lengths even in inspection mode. */
     static constexpr bool require_canonical_lengths = true;
-    /** Leave the record count to the runtime budget. */
+    /** The grammar enforces the configured budgets at every level. */
     static constexpr auto max_array_size = (std::numeric_limits<std::size_t>::max)();
-    /** Reject dictionaries larger than the schema. */
-    static constexpr auto max_dictionary_size = S::count;
-    /** Length of the longest required key in bytes. */
-    static constexpr auto max_key_size = [] {
-        std::size_t n{};
-        for (auto name : S::names)
-            n = (std::max)(n, name.size());
-        return n;
-    }();
-    /** Leave payload lengths to the runtime budget. */
+    /** Use the configured dictionary budget across different schemas. */
+    static constexpr auto max_dictionary_size = max_array_size;
+    /** Leave dynamic key sizes to the input budget. */
+    static constexpr auto max_key_size = max_array_size;
+    /** Leave byte string sizes to the input budget. */
     static constexpr auto max_bytes_size = max_array_size;
-    /** Leave integer digit limits to the runtime budget. */
+    /** Check the digit budget before narrowing to the target type. */
     static constexpr auto max_integer_digits = max_array_size;
 
-    /** Borrow the typed destination across parser resets. */
+    /** Borrow the destination across parser resets. */
     explicit into_handler(T* out) : out_(out) {}
 
-    /** Reset the mapping state and prepare the destination. */
+    /** Discard partial conversion state and prepare a fresh destination. */
     bool on_document_begin(code& ec) {
         if (!out_)
             return reject(ec, errc::invalid_argument);
-        start(*out_);
-        index_ = 0;
-        state_ = phase::start;
+        root_.emplace();
+        done_ = false;
+        detail::start(*out_);
         return true;
     }
 
-    /** Check that the requested root has been received. */
-    bool on_document_end(code& ec) { return state_ == phase::done || reject(ec); }
+    /** Require one fully decoded root. */
+    bool on_document_end(code& ec) { return done_ || reject(ec); }
 
-    /** Accept an array only at the root of a sequence. */
-    bool on_array_begin(code& ec) {
-        if (field())
-            return reject(ec, errc::type_mismatch);
-        if (!sequence<T> || state_ != phase::start)
-            return reject(ec);
-        state_ = phase::rows;
-        return true;
+    /** Begin the sequence at the active position. */
+    bool on_array_begin(code& ec) { return receive({input_step::array_begin}, ec); }
+
+    /** Finish a sequence after its final element. */
+    bool on_array_end(std::size_t, code& ec) { return receive({input_step::array_end}, ec); }
+
+    /** Begin a record or dynamic map. */
+    bool on_dictionary_begin(code& ec) { return receive({input_step::object_begin}, ec); }
+
+    /** Verify the closing dictionary before publication. */
+    bool on_dictionary_end(std::size_t, code& ec) { return receive({input_step::object_end}, ec); }
+
+    /** Check the expected field size or begin a dynamic key. */
+    bool on_key_size(std::size_t n, code& ec) { return receive({input_step::key_size, {}, n}, ec); }
+
+    /** Consume a nonfinal key fragment. */
+    bool on_key_part(byte_view b, std::size_t n, code& ec) {
+        return receive({input_step::key_part, as_text(b), n}, ec);
     }
 
-    /** Complete a sequence of records. */
-    bool on_array_end(std::size_t, code& ec) {
-        if (state_ != phase::rows)
-            return reject(ec);
-        state_ = phase::done;
-        return true;
+    /** Finish matching the key and select the destination. */
+    bool on_key(byte_view b, std::size_t n, code& ec) {
+        return receive({input_step::key, as_text(b), n}, ec);
     }
 
-    /** Prepare a fresh record for its first field. */
-    bool on_dictionary_begin(code& ec) {
-        if (field())
-            return reject(ec, errc::type_mismatch);
-        if (state_ != (sequence<T> ? phase::rows : phase::start))
-            return reject(ec);
-        row_ = R{};
-        index_ = 0;
-        state_ = phase::key;
-        return true;
-    }
+    /** Let the parser accumulate the decimal prefix for checked conversion. */
+    bool on_integer_part(std::string_view, std::size_t, code&) { return true; }
 
-    /** Commit a record only after every field has arrived. */
-    bool on_dictionary_end(std::size_t count, code& ec) {
-        if (state_ != phase::key || count != S::count || index_ != S::count)
-            return reject(ec);
-        if (!commit(*out_, std::move(row_), ec))
-            return false;
-        state_ = sequence<T> ? phase::rows : phase::done;
-        return true;
-    }
-
-    /** Check the announced length against the next required name. */
-    bool on_key_size(std::size_t n, code& ec) {
-        return (state_ == phase::key && index_ < S::count && n == S::names[index_].size()) ||
-               reject(ec);
-    }
-
-    /** Match a key fragment using its cumulative byte count. */
-    bool on_key_part(byte_view bytes, std::size_t n, code& ec) {
-        if (state_ != phase::key || index_ >= S::count)
-            return reject(ec);
-        auto name = S::names[index_];
-        return (bytes.size() <= n && n <= name.size() &&
-                name.substr(n - bytes.size(), bytes.size()) == as_text(bytes)) ||
-               reject(ec);
-    }
-
-    /** Finish matching a name and expect its value. */
-    bool on_key(byte_view bytes, std::size_t n, code& ec) {
-        if (!on_key_part(bytes, n, ec))
-            return false;
-        if (n != S::names[index_].size())
-            return reject(ec);
-        state_ = phase::value;
-        return true;
-    }
-
-    /** Check that an integer fragment occurs in a value position. */
-    bool on_integer_part(std::string_view, std::size_t, code& ec) { return field() || reject(ec); }
-
-    /** Assign a signed integer after checking the field range. */
+    /** Preserve signed bits for the destination range check. */
     bool on_int64(std::int64_t n, std::string_view, std::size_t, code& ec) {
-        return integer(n, ec);
+        return receive({input_step::signed_number, {}, static_cast<std::uint64_t>(n)}, ec);
     }
 
-    /** Assign an unsigned integer after checking the field range. */
+    /** Pass an unsigned value without narrowing. */
     bool on_uint64(std::uint64_t n, std::string_view, std::size_t, code& ec) {
-        return integer(n, ec);
+        return receive({input_step::unsigned_number, {}, n}, ec);
     }
 
-    /** Reject integers beyond the supported field widths. */
+    /** Distinguish integer overflow from a mismatched field kind. */
     bool on_big_integer(std::string_view, std::size_t, code& ec) {
-        if (!field())
-            return reject(ec);
-        return S::visit(row_, index_, [&](auto& x) {
-            using M = std::remove_reference_t<decltype(x)>;
-            return reject(ec, number<M> ? errc::integer_overflow : errc::type_mismatch);
-        });
+        return receive({input_step::overflow}, ec);
     }
 
-    /** Prepare a string field without reserving an untrusted size. */
-    bool on_bytes_size(std::size_t, code& ec) {
-        if (!field())
-            return reject(ec);
-        return S::visit(row_, index_, [&](auto& x) {
-            if constexpr (std::same_as<decltype(x), std::string&>) {
-                x.clear();
-                return true;
-            } else
-                return reject(ec, errc::type_mismatch);
-        });
-    }
+    /** Prepare the string without allocating the announced length. */
+    bool on_bytes_size(std::size_t, code& ec) { return receive({input_step::bytes_begin}, ec); }
 
-    /** Copy one fragment into the current string field. */
+    /** Copy a payload fragment before its input buffer expires. */
     bool on_bytes_part(byte_view b, std::size_t, code& ec) {
-        if (!field())
-            return reject(ec);
-        return S::visit(row_, index_, [&](auto& x) {
-            if constexpr (std::same_as<decltype(x), std::string&>) {
-                if (!b.empty())
-                    x.append(as_text(b));
-                return true;
-            } else
-                return reject(ec, errc::type_mismatch);
-        });
+        return receive({input_step::bytes_part, as_text(b)}, ec);
     }
 
-    /** Copy the last payload fragment and advance to the next field. */
-    bool on_bytes(byte_view b, std::size_t n, code& ec) {
-        return on_bytes_part(b, n, ec) && next();
+    /** Finish the byte string, including an empty string. */
+    bool on_bytes(byte_view b, std::size_t, code& ec) {
+        return receive({input_step::bytes, as_text(b)}, ec);
     }
 };
 }  // namespace webcpp::bencode::adapters::detail
 
 namespace webcpp::bencode {
-/** Incrementally read a flat record or a sequence of records.
+/** Incrementally map a Bencode document to an application type.
 
     Pass a non-null pointer to the destination after the parser options.
-    The parser borrows it through reset and clears sequences at each document
+    The parser borrows it through reset and clears root sequences and maps at each document
     start. A write ends at the first root and reports the consumed prefix.
-    Keys must match the next required field and lengths must be canonical.
+    Record keys must match the next required name. Maps accept strictly
+    increasing binary keys. All lengths must be canonical.
     A failed insertion returns sink_error. No callback retains input bytes.
-    @tparam T Destination record or sequence with clear and push_back.
+    @tparam T Writable scalar, described record, sequence or map.
 */
 template <adapters::detail::destination T>
 using parser_for = basic_parser<adapters::detail::into_handler<T>>;
 
-/** Decode one strict document into a described record or a sequence.
+/** Decode one strict document into a supported application type.
 
-    Required public members are unique integral fields up to 64 bits and
-    std::string payloads. Input must not alias the destination. A record is
+    A schema can nest described records, sequences and unique maps with
+    std::string keys. Its leaves are std::string or supported integers up
+    to 64 bits. Names can be overridden with adapters::field_name.
+    Input must not alias the destination. A record is
     committed when its final marker arrives, before checking for a suffix.
     The target can contain an accepted prefix on error. Destination operations
     can allocate or throw. A successful call clears the error code.
@@ -250,7 +390,7 @@ using parser_for = basic_parser<adapters::detail::into_handler<T>>;
     member of an insertion pair reports rejection. A sized destination must
     grow. Unsized destinations with a void insertion must guarantee success.
 
-    @tparam T Output record or sequence.
+    @tparam T Writable scalar, described record, sequence or map.
     @param out Destination kept disjoint from the input.
     @param input One complete Bencode document.
     @param ec Cleared on success, otherwise set to the first error.
@@ -272,7 +412,7 @@ void parse_into(T& out, std::string_view input, boost::system::error_code& ec,
 }
 
 /** Decode a counted byte span with the same ownership and failure contract.
-    @tparam T Output record or sequence.
+    @tparam T Writable scalar, described record, sequence or map.
     @param out Destination kept disjoint from the input.
     @param input One complete Bencode document.
     @param ec Cleared on success, otherwise set to the first error.
@@ -281,11 +421,11 @@ void parse_into(T& out, std::string_view input, boost::system::error_code& ec,
 template <adapters::detail::destination T>
 void parse_into(T& out, byte_view input, boost::system::error_code& ec,
                 parse_options const& opts = {}) {
-    parse_into(out, as_text(input), ec, opts);
+    bencode::parse_into(out, as_text(input), ec, opts);
 }
 
 /** Keep interior zeros in an array, omitting only a final terminator.
-    @tparam T Output record or sequence.
+    @tparam T Writable scalar, described record, sequence or map.
     @tparam N Character array extent.
     @param out Destination kept disjoint from the input.
     @param input One complete Bencode document.
@@ -299,18 +439,19 @@ void parse_into(T& out, char const (&input)[N], boost::system::error_code& ec,
 }
 
 /** Translate the same parse outcome to a standard error code.
-    @tparam T Output record or sequence.
+    @tparam T Writable scalar, described record, sequence or map.
     @tparam Input Counted string, byte span or character array.
+    @tparam Error Standard error code, deduced to exclude implicit conversions.
     @param out Destination kept disjoint from the input.
     @param input One complete Bencode document.
     @param ec Cleared on success, otherwise set to the first error.
     @param opts Input budgets with strict document framing.
 */
-template <adapters::detail::destination T, class Input>
+template <adapters::detail::destination T, class Input, std::same_as<std::error_code> Error>
     requires requires(T& out, Input const& input, boost::system::error_code& ec) {
         bencode::parse_into(out, input, ec);
     }
-void parse_into(T& out, Input const& input, std::error_code& ec, parse_options const& opts = {}) {
+void parse_into(T& out, Input const& input, Error& ec, parse_options const& opts = {}) {
     boost::system::error_code tmp;
     bencode::parse_into(out, input, tmp, opts);
     ec = tmp;
@@ -318,7 +459,7 @@ void parse_into(T& out, Input const& input, std::error_code& ec, parse_options c
 
 #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
 /** Throw boost::system::system_error on a reported conversion failure.
-    @tparam T Output record or sequence.
+    @tparam T Writable scalar, described record, sequence or map.
     @tparam Input Counted string, byte span or character array.
     @param out Destination kept disjoint from the input.
     @param input One complete Bencode document.

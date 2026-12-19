@@ -1,0 +1,261 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+#include <webcpp/bencode/adapters.hpp>
+#include <webcpp/bencode/codecs.hpp>
+
+#include <boost/container/flat_map.hpp>
+#include <boost/core/lightweight_test.hpp>
+#include <boost/describe.hpp>
+
+#include <cstdint>
+#include <functional>
+#include <limits>
+#include <map>
+#include <span>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <vector>
+
+namespace be = webcpp::bencode;
+namespace codecs = webcpp::codecs;
+using boost::system::error_code;
+using namespace std::string_literals;
+using namespace std::string_view_literals;
+
+namespace model {
+struct file {
+    std::vector<std::string> path;
+    std::uint8_t size{};
+    bool operator==(file const&) const = default;
+};
+BOOST_DESCRIBE_STRUCT(file, (), (path, size))
+
+struct metadata {
+    std::vector<file> files;
+    unsigned piece_length{};
+    bool operator==(metadata const&) const = default;
+};
+BOOST_DESCRIBE_STRUCT(metadata, (), (files, piece_length))
+
+struct torrent {
+    std::unordered_map<std::string, std::string> layers;
+    metadata info;
+    bool operator==(torrent const&) const = default;
+};
+BOOST_DESCRIBE_STRUCT(torrent, (), (layers, info))
+
+// These unrelated application functions must never intercept the conversion.
+void start(torrent&) = delete;
+bool commit(torrent&, torrent&&, error_code&) = delete;
+bool commit(std::vector<file>&, file&&, error_code&) = delete;
+void parse_into(torrent&, std::string_view, error_code&, be::parse_options const&) = delete;
+
+struct limits {
+    std::int64_t low{};
+    std::uint64_t high{};
+    bool operator==(limits const&) const = default;
+};
+BOOST_DESCRIBE_STRUCT(limits, (), (low, high))
+
+struct conflict {
+    int first, second;
+};
+BOOST_DESCRIBE_STRUCT(conflict, (), (first, second))
+
+struct recursive {
+    std::vector<recursive> children;
+};
+BOOST_DESCRIBE_STRUCT(recursive, (), (children))
+
+struct by_length {
+    bool operator()(std::string const& x, std::string const& y) const {
+        return x.size() < y.size();
+    }
+};
+}  // namespace model
+
+template <>
+inline constexpr std::string_view be::adapters::field_name<&model::file::size> = "length"sv;
+template <>
+inline constexpr std::string_view be::adapters::field_name<&model::metadata::piece_length> =
+    "piece length"sv;
+template <>
+inline constexpr std::string_view be::adapters::field_name<&model::torrent::layers> =
+    "piece layers"sv;
+template <>
+inline constexpr std::string_view be::adapters::field_name<&model::conflict::first> = "second"sv;
+
+template <>
+inline constexpr std::string_view be::adapters::field_name<&model::limits::low> = "k\0\xff"sv;
+template <>
+inline constexpr std::string_view be::adapters::field_name<&model::limits::high> = ""sv;
+
+template <class T>
+concept unsupported =
+    !be::serializable<T> && !requires(T& out, error_code& ec) { be::parse_into(out, ""sv, ec); };
+
+static_assert(unsupported<model::conflict>);
+static_assert(unsupported<std::vector<model::conflict>>);
+static_assert(unsupported<std::map<int, std::string>>);
+static_assert(unsupported<std::unordered_map<std::string, bool>>);
+static_assert(unsupported<model::recursive>);
+static_assert(unsupported<std::multimap<std::string, int>>);
+
+// Independent bytes exercise a renamed field that changes key order, empty
+// containers, binary keys and a payload with both zero and high octets.
+constexpr auto wire =
+    "d4:infod5:filesl"
+    "d6:lengthi42e4:pathl1:a3:b\0\xff"
+    "ee"
+    "d6:lengthi0e4:pathlee"
+    "e12:piece lengthi16384ee"
+    "12:piece layersd0:0:2:\0\xff"
+    "1:x1:a1:y1:\xff"
+    "1:zee"sv;
+
+model::torrent sample() {
+    model::torrent value;
+    value.info.files = {{{"a", "b\0\xff"s}, 42}, {{}, 0}};
+    value.info.piece_length = 16384;
+    value.layers = {{"\xff", "z"}, {"a", "y"}, {"", ""}, {"\0\xff"s, "x"}};
+    return value;
+}
+
+template <class T>
+void round_trip(T const& expected, std::string_view bytes) {
+    error_code ec;
+    T direct{}, projected{};
+    be::parse_into(direct, bytes, ec);
+    BOOST_TEST(!ec && direct == expected);
+    auto doc = be::views::parse_view(be::as_bytes(bytes));
+    if (!BOOST_TEST(doc.has_value()))
+        return;
+    be::adapters::project(doc->root(), projected, ec);
+    BOOST_TEST(!ec && projected == expected);
+    BOOST_TEST(be::serialize(expected, ec) == bytes && !ec);
+}
+
+void incremental() {
+    auto expected = sample();
+    model::torrent value;
+    be::parser_for<model::torrent> parser({}, &value);
+    error_code ec;
+    for (std::size_t pos = 0; pos <= wire.size(); ++pos) {
+        parser.reset();
+        std::string first(wire.substr(0, pos));
+        auto n = parser.write_some(true, first.data(), first.size(), ec);
+        if (!BOOST_TEST(!ec && n == pos))
+            return;
+        first.assign(first.size(), '?');
+        auto rest = wire.substr(pos);
+        n = parser.write_some(false, rest.data(), rest.size(), ec);
+        if (!BOOST_TEST(!ec && n == rest.size() && parser.done() && value == expected))
+            return;
+    }
+
+    // Abandon a partial dynamic key, then reuse a single byte of input storage.
+    parser.reset();
+    auto cut = wire.find("\0\xff"sv, wire.find("piece layers")) + 1;
+    parser.write_some(true, wire.data(), cut, ec);
+    BOOST_TEST(!ec && !parser.done());
+    parser.reset();
+    for (char c : wire) {
+        auto n = parser.write_some(true, &c, 1, ec);
+        if (!BOOST_TEST(!ec && n == 1))
+            return;
+    }
+    BOOST_TEST(parser.done() && value == expected);
+
+    be::serializer writer;
+    writer.reset(&expected);
+    char buffer[1];
+    std::string output;
+    while (!writer.done() && output.size() <= wire.size()) {
+        auto part = writer.read(buffer, ec);
+        if (!BOOST_TEST(!ec && part.size() == 1))
+            return;
+        output.append(part);
+    }
+    BOOST_TEST(writer.done() && output == wire);
+}
+
+void codec() {
+    be::format fmt;
+    auto value = sample();
+    BOOST_TEST_EQ(codecs::encoded_size(fmt, value), wire.size());
+    auto bytes = codecs::encode(fmt, value);
+    if (!BOOST_TEST(bytes.has_value()))
+        return;
+    BOOST_TEST(be::as_text(std::as_bytes(std::span(*bytes))) == wire);
+    auto copy = codecs::decode<model::torrent>(fmt, *bytes);
+    BOOST_TEST(copy && *copy == value);
+
+    // Root, info, files and file fit. The path array needs one more frame.
+    fmt.limits.max_depth = 4;
+    auto denied = codecs::decode<model::torrent>(fmt, *bytes);
+    BOOST_TEST(!denied && denied.error() == be::errc::depth_limit_exceeded);
+    auto output = codecs::encode(fmt, value);
+    BOOST_TEST(!output && output.error() == be::errc::depth_limit_exceeded);
+}
+
+void errors() {
+    error_code ec;
+    auto value = sample();
+    auto const saved = value;
+    for (auto bad : {"d5:fileslee"sv, "d5:filesle12:piece_lengthi1ee"sv,
+                     "d5:filesld6:lengthi256e4:pathleee12:piece lengthi1ee"sv,
+                     "d5:filesld6:lengthi1e4:pathli1eeee12:piece lengthi1ee"sv}) {
+        auto bytes = "d4:info" + std::string(bad) + "12:piece layersdee";
+        auto doc = be::views::parse_view(be::as_bytes(bytes));
+        if (!BOOST_TEST(doc.has_value()))
+            return;
+        be::parse_into(value, bytes, ec);
+        BOOST_TEST(ec && value == saved);
+        error_code projected;
+        be::adapters::project(doc->root(), value, projected);
+        BOOST_TEST(projected == ec && value == saved);
+        if (bad.find("i256e") != std::string_view::npos)
+            BOOST_TEST(ec == be::errc::integer_overflow);
+    }
+
+    // Check the bytes on the wire independently of the map's own iteration order.
+    auto& layers = value.layers;
+    be::parse_into(layers, "d1:b0:1:a0:e", ec);
+    BOOST_TEST(ec == be::errc::unordered_dictionary_keys);
+    be::parse_into(layers, "d0:0:0:0:e", ec);
+    BOOST_TEST(ec == be::errc::duplicate_dictionary_key);
+
+    // Different wire keys can identify the same destination entry.
+    std::map<std::string, int, model::by_length> out;
+    constexpr auto collision = "d1:ai1e1:bi2ee"sv;
+    be::parse_into(out, collision, ec);
+    BOOST_TEST(ec == be::errc::sink_error);
+    auto doc = be::views::parse_view(be::as_bytes(collision));
+    if (!BOOST_TEST(doc.has_value()))
+        return;
+    be::adapters::project(doc->root(), out, ec);
+    BOOST_TEST(ec == be::errc::sink_error);
+}
+
+int main() {
+    round_trip(sample(), wire);
+    round_trip(model::limits{(std::numeric_limits<std::int64_t>::min)(),
+                             (std::numeric_limits<std::uint64_t>::max)()},
+               "d0:i18446744073709551615e3:k\0\xff"
+               "i-9223372036854775808ee"sv);
+    round_trip(std::string("a\0b", 3), "3:a\0b"sv);
+    round_trip(-42, "i-42e");
+    using table = std::map<std::string, std::vector<int>, std::greater<>>;
+    round_trip(table{{"a", {-1, 2}}, {"b", {}}}, "d1:ali-1ei2ee1:blee");
+    using index = boost::container::flat_map<std::string, model::file>;
+    round_trip(index{{"x", {{"z"}, 1}}}, "d1:xd6:lengthi1e4:pathl1:zeee");
+    incremental();
+    codec();
+    errors();
+    return boost::report_errors();
+}

@@ -92,20 +92,19 @@ CHAPTERS = {
     ],
     'Application data': [
         ('adapters/record.hpp', 'Shared field ordering',
-         'Boost.Describe supplies member descriptors and Boost.Mp11 sorts their names at '
-         'compile time. Every read and write uses the same field order. Unsupported member '
-         'types are constrained out.'),
+         'Boost.Describe supplies members. Boost.Mp11 sorts their effective names after '
+         'field_name overrides. The schema checks nested records, sequences and maps. '
+         'Boost.Variant2 stores the active field state.'),
         ('adapters/parse_into.hpp', 'Direct record construction',
          'parser_for binds the typed consumer to basic_parser. parse_into rejects trailing '
-         'bytes. A destination sequence may retain already completed records after a later '
+         'bytes. A sequence or map may retain completed entries after a later '
          'error.'),
         ('adapters/project.hpp', 'Project an existing subtree',
-         'Project a strict view directly into the destination. Compare the current key '
-         'against the expected field and convert numeric members without an intermediate '
-         'document.'),
+         'Project a canonical subtree into a typed destination. Check described keys, '
+         'insert dynamic entries and range-check integers without reparsing.'),
         ('adapters/emit.hpp', 'Application cursor',
          'A small state machine submits a single encoder operation at a time. Sequence '
-         'order follows iteration. A custom bencode_cursor can be found by '
+         'order follows iteration. Maps use sorted entry pointers. Root cursors support '
          'argument-dependent lookup.'),
         ('adapters.hpp', 'Complete serialization',
          'The free serialize operation drains the incremental writer. On a reported error '

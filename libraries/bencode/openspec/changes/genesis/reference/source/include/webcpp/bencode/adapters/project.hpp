@@ -11,57 +11,95 @@
 #include <webcpp/bencode/adapters/record.hpp>
 #include <webcpp/bencode/views.hpp>
 
+#include <concepts>
+#include <cstddef>
+#include <ranges>
+#include <string>
 #include <system_error>
+#include <utility>
 
 namespace webcpp::bencode::adapters {
 namespace detail {
-/** Validate the indexed dictionary and store one complete record. */
+/** Fill a private value or append complete entries to a root collection. */
 template <destination T>
-bool project_record(views::value_view v, T& out, code& ec) {
-    using R = row<T>;
-    using S = schema<R>;
-    auto obj = v.try_as_object();
-    if (!obj || obj->size() != S::count) {
-        ec = errc::conversion_failed;
-        return false;
-    }
-    R r{};
-    std::size_t i{};
-    for (auto [key, field] : *obj) {
-        if (as_text(key) != S::names[i]) {
-            ec = errc::conversion_failed;
-            return false;
+void project_node(views::value_view v, T& out, code& ec) {
+    detail::start(out);
+    if constexpr (number<T>) {
+        auto n = v.try_to_number<T>();
+        if (!n)
+            ec = n.error();
+        else
+            out = *n;
+    } else if constexpr (std::same_as<T, std::string>) {
+        auto bytes = v.try_as_byte_string();
+        if (!bytes)
+            ec = errc::type_mismatch;
+        else
+            out = as_text(*bytes);
+    } else if constexpr (sequence<T>) {
+        auto items = v.try_as_array();
+        if (!items) {
+            ec = errc::type_mismatch;
+            return;
         }
-        S::visit(r, i++, [&](auto& member) {
-            using M = std::remove_reference_t<decltype(member)>;
-            if constexpr (number<M>) {
-                auto n = field.template try_to_number<M>();
-                if (!n)
-                    ec = n.error();
-                else
-                    member = *n;
-            } else {
-                if (!field.is_byte_string())
-                    ec = errc::type_mismatch;
-                else
-                    member = as_text(field.payload_bytes());
+        if constexpr (requires {
+                          out.reserve(items->size());
+                          items->size() <= out.max_size();
+                      }) {
+            if (items->size() <= out.max_size())
+                out.reserve(items->size());
+        }
+        for (auto item : *items) {
+            std::ranges::range_value_t<T const> element{};
+            detail::project_node(item, element, ec);
+            if (ec || !detail::commit(out, std::move(element), ec))
+                return;
+        }
+    } else {
+        auto obj = v.try_as_object();
+        if (!obj) {
+            ec = errc::type_mismatch;
+            return;
+        }
+        if constexpr (mapping<T>) {
+            for (auto [key, field] : *obj) {
+                typename T::mapped_type value{};
+                detail::project_node(field, value, ec);
+                if (ec ||
+                    !detail::insert_entry(out, std::string(as_text(key)), std::move(value), ec))
+                    return;
             }
-        });
-        if (ec)
-            return false;
+        } else {
+            using S = schema<T>;
+            if (obj->size() != S::count) {
+                ec = errc::conversion_failed;
+                return;
+            }
+            std::size_t i{};
+            for (auto [key, field] : *obj) {
+                if (as_text(key) != S::names[i]) {
+                    ec = errc::conversion_failed;
+                    return;
+                }
+                S::visit(out, i++, [&](auto& member) { detail::project_node(field, member, ec); });
+                if (ec)
+                    return;
+            }
+        }
     }
-    return commit(out, std::move(r), ec);
 }
 }  // namespace detail
 
 /** Project an indexed subtree without reparsing it.
 
     The document and its input remain stable and disjoint from out. Each
-    mapped string is copied and each integer is checked before narrowing.
-    Noncanonical input is rejected before clearing a sequence. A failed
-    conversion can leave a prefix of complete records in out. Allocator and
-    application exceptions propagate. The result borrows no input bytes.
-    @tparam T Described record or writable sequence.
+    string and map key is copied. Integer conversions check the target range.
+    Record fields must match the complete set of configured wire names.
+    Noncanonical input is rejected before modifying out. A sequence or map
+    is cleared and can retain a prefix of complete entries on failure. A
+    record or scalar is assigned only after successful conversion. Allocator
+    and application exceptions propagate. The result borrows no input bytes.
+    @tparam T Supported scalar, described record, writable sequence or map.
     @param v A subtree of a live indexed document.
     @param out Destination kept disjoint from the document and its bytes.
     @param ec Cleared on success, otherwise set to the conversion error.
@@ -73,25 +111,18 @@ void project(views::value_view v, T& out, boost::system::error_code& ec) {
         ec = errc::non_canonical_encoding;
         return;
     }
-    detail::start(out);
-    if constexpr (detail::sequence<T>) {
-        auto items = v.try_as_array();
-        if (!items) {
-            ec = errc::conversion_failed;
-            return;
-        }
-        if constexpr (requires { out.reserve(items->size()); })
-            out.reserve(items->size());
-        for (auto item : *items)
-            if (!detail::project_record(item, out, ec))
-                return;
+    if constexpr (detail::sequence<T> || detail::mapping<T>) {
+        detail::project_node(v, out, ec);
     } else {
-        detail::project_record(v, out, ec);
+        T value{};
+        detail::project_node(v, value, ec);
+        if (!ec)
+            detail::commit(out, std::move(value), ec);
     }
 }
 
 /** Translate a projection failure to a standard error code.
-    @tparam T Described record or writable sequence.
+    @tparam T Supported scalar, described record, writable sequence or map.
     @param v A subtree of a live indexed document.
     @param out Destination kept disjoint from the document and its bytes.
     @param ec Cleared on success, otherwise set to the conversion error.
@@ -105,7 +136,7 @@ void project(views::value_view v, T& out, std::error_code& ec) {
 
 #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
 /** Project a typed value and raise any reported failure.
-    @tparam T Described record or writable sequence.
+    @tparam T Supported scalar, described record, writable sequence or map.
     @param v A subtree of a live indexed document.
     @param out Destination kept disjoint from the document and its bytes.
     @par Exceptions

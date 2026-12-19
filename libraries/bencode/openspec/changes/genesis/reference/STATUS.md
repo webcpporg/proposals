@@ -1,6 +1,6 @@
 # Bencode reference status
 
-18 December 2026. The [local design](../design.md) has a working
+19 December 2026. The [local design](../design.md) has a working
 [reference](source/). The [previous editable implementation](baseline/) is
 retained for historical comparisons. The new implementation is under review
 on `proposal/bencode-genesis`. The borrowed-view reference was committed
@@ -11,13 +11,13 @@ The organization has not accepted or published this proposal.
 
 | Task | Work in this reference | Remaining review |
 |---|---|---|
-| 1.1 | D1 through D9 use application ownership and a format-specific [value view](source/include/webcpp/bencode/views/value.hpp). | Maintainers review the complete-operation names and scope of the first adapter. |
-| 1.2 | [Bindings](trace.py) check the wording and registrations of all 18 [acceptance scenarios](source/test/bencode.feature). Four reporting tests cover B18. | Recheck after any specification change. |
+| 1.1 | D1 through D9 use application ownership and a format-specific [value view](source/include/webcpp/bencode/views/value.hpp). | Maintainers review the complete-operation names. |
+| 1.2 | [Bindings](trace.py) check the wording and registrations of all 21 [acceptance scenarios](source/test/bencode.feature). Four reporting tests cover B18. | Recheck after any specification change. |
 | 2.1 | Checked exact signed values, fragmented tokens, prefix consumption, handlers and terminal errors. | Repeat on other supported native hosts. |
 | 2.2 | Checked strict and inspection policies, fixed and PMR indexes, nested key order, ownership and exact encoded field selection. | Keep the boundary cases for every new storage policy. |
-| 2.3 | Checked both input paths, collisions in application indexes, push and pull output, and Codecs. | The built-in mapping covers flat described records and their sequences. |
-| 3.1 | The [B2 suite](source/test/Jamfile) and [six examples](source/example/Jamfile) run in an isolated superproject. | A standalone library repository, submodule registration and hosted CI need project approval. |
-| 3.2 | Local GCC, Clang, WASI and browser results cover the optimized headers. The [browser measurements](qualification/web/README.md) include WebTorrent. | Check MSVC and Apple Clang and qualify release candidates independently. |
+| 2.3 | Checked both input paths, collisions in application indexes, push and pull output, and Codecs. | The built-in mapping includes [nested records, field names and maps](source/doc/records.adoc#bencode-mapping). |
+| 3.1 | The [B2 suite](source/test/Jamfile) and [seven examples](source/example/Jamfile) run in an isolated superproject. | A standalone library repository, submodule registration and hosted CI need project approval. |
+| 3.2 | The two qualification sections distinguish the current mapping tests from the earlier reader measurements. The [browser measurements](qualification/web/README.md) include WebTorrent. | Check MSVC and Apple Clang and qualify release candidates independently. |
 | 3.3 | Compiled example transcripts, Asciidoctor, MrDocs and the source tour are checked locally. | Publish documentation and the public test matrix after acceptance. |
 
 Tasks 1 and 2 document local review and verification. Task 3 requires
@@ -27,14 +27,49 @@ qualify the current reference.
 
 ## Verification scope
 
-The B2 suite defines 17 native runtime programs, five compile checks, five
-negative compile checks, 25 standalone header checks and six example transcripts.
+The B2 suite defines 18 native runtime programs, five compile checks, five
+negative compile checks, 25 standalone header checks and seven example transcripts.
 The no-exceptions configuration probe is forced off. The replacement allocation
 probe is native only. Report each configuration separately, without adding
 repeated builds to the number of scenarios. The fuzz smoke driver uses six
 seed inputs and deterministically checks prefixes and single-byte mutations.
 
-## Optimized reader on Linux x86-64
+## Automatic application mapping
+
+The first release includes [automatic conversion](source/example/mapping.cpp).
+The [mapping test](source/test/mapping.cpp) checks one schema through events,
+projection, one-byte pull output and WebCPP Codecs. The input includes binary
+map keys and a field renamed to change its canonical position. Other cases
+cover empty names, integer limits, unsupported schemas, collisions, all cuts
+of a nested document and application functions with names also used inside
+the adapter. The [verification plan](plan.md) explains how to repeat the checks.
+
+The [mapping checks](qualification/mapping/summary.csv) used C++23,
+Boost 1.93.0 and WebCPP revision `9204ae599b5d64b62dc05633e0d7c7344831272a`
+on Linux x86-64. The [source manifest](qualification/mapping/sources.sha256)
+identifies the reference under test. Each column counts executions of
+applicable registrations. Clang and both WASI runs cover only the new test
+and example. Apple Clang and MSVC remain unverified.
+
+| Tool or runner | Scope | Exceptions on | Exceptions off |
+|---|---|---:|---:|
+| GCC 14.2.0 | full suite | 59/59 | 60/60 |
+| Emscripten 6.0.11 / Node.js 26.7.0 | full suite | 58/58 | 59/59 |
+| Clang 19.1.7 | mapping test and example | 2/2 | 2/2 |
+| WASIp2 / Clang 23.1.0 / Wasmtime 50.0.1 | mapping test and example | 2/2 | 2/2 |
+| WASIp3 / Clang 23.1.0 / Wasmtime 50.0.1 | mapping test and example | 2/2 | 2/2 |
+| Google Chrome for Testing 159.0.8154.112 | portable programs and examples | 24/24 | 24/24 |
+| Mozilla Firefox 153.0 | portable programs and examples | 24/24 | 24/24 |
+
+The [browser log](qualification/mapping/browser.json) covers 17 test
+programs and seven examples per mode per browser. The [scenario bindings](qualification/mapping/trace.log)
+and [sanitizer run](qualification/mapping/sanitizers.log) are separate
+checks. The [WebTorrent comparison](qualification/mapping/README.md) used
+1,024 deterministic nested documents from the JavaScript bencode 4.0.1
+encoder. Direct input and projection agreed. Canonical output reproduced all
+477,850 bytes. This comparison measured correctness only.
+
+## Earlier optimized reader on Linux x86-64
 
 The qualification used the optimized headers from proposals revision
 `239141fdcb7bda58b9a3a24da79c26a739df3a08`, WebCPP revision
@@ -50,11 +85,12 @@ compared 51,187 inputs. Both strict controls agreed with WebCPP.
 The original soft check accepted 62 additional invalid integer spellings.
 These suites share inputs.
 
-## Local qualification matrix
+## Earlier qualification matrix
 
 Each cell counts applicable B2 registrations with the indicated compiler and
 exception setting. The 569 results across the five rows include repeated runs
-of the same tests, examples and compile checks. There are 18 logical scenarios.
+of the same tests, examples and compile checks. That revision had 18 logical scenarios. The measurements below predate
+the nested mapping extension and apply to the earlier builds only.
 
 | Toolchain and runner | Exceptions on | Exceptions off |
 |---|---:|---:|

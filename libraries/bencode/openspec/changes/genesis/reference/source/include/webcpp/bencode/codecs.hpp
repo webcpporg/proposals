@@ -51,14 +51,14 @@ auto counting_cursor(T const& x) {
 
 namespace webcpp::codecs {
 
-/** Convert a described record or a forward range of stable records.
+/** Convert a scalar, described record, sequence or map.
 
     The source must remain unchanged through sizing and writing. Its storage
     must be disjoint from the output. Allocator and application exceptions
     propagate. A custom encoder cursor must be repeatable for both the counting
     and pull writers. Decoding additionally requires an owning, constructible
     target supported by parse_into. A failed decode exposes no partial target.
-    @tparam T A described type or an application type with a repeatable cursor.
+    @tparam T A supported application type or a source with a repeatable cursor.
 */
 template <class T>
     requires bencode::adapters::detail::countable<T>

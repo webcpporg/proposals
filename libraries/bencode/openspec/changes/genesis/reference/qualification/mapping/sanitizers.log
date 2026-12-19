@@ -1,0 +1,25 @@
+g++ (Debian 14.2.0-19) 14.2.0
+Running ../source/test/contract.cpp
+No errors detected.
+contract passed
+Running ../source/test/all.cpp
+No errors detected.
+all passed
+Running ../source/test/fuzz_smoke.cpp ../source/test/fuzz.cpp
+fuzz_smoke passed
+Running ../source/test/adapters.cpp
+No errors detected.
+adapters passed
+Running ../source/test/output.cpp
+No errors detected.
+output passed
+Running ../source/test/events.cpp
+No errors detected.
+events passed
+Running ../source/test/views.cpp
+No errors detected.
+views passed
+Running ../source/test/mapping.cpp
+No errors detected.
+mapping passed
+mt19937_64 seed 6459, 250000 canonical records, 124649 negative deltas, 45577734 input bytes, zero mismatches.

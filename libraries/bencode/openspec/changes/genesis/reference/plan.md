@@ -5,7 +5,7 @@
 1. Compare [D1 to D9](../design.md) with the [umbrella header](source/include/webcpp/bencode.hpp).
    Confirm that raw handlers receive keys in wire order. Only strict consumers and the writer
    check key order. Application types own all edits.
-2. Run `python3 -B trace.py` here. It checks all 18 requirement scenarios against
+2. Run `python3 -B trace.py` here. It checks all 21 requirement scenarios against
    [the feature](source/test/bencode.feature), resolves each executable in the
    [test Jamfile](source/test/Jamfile), checks example registrations and runs
    [the reporting tests](matrix_test.py). Execution of the C++ cases is separate.
@@ -28,6 +28,12 @@
    [fuzz entry](source/test/fuzz.cpp) is also linked into a deterministic mutation run.
 3. Check the [application adapters](source/test/adapters.cpp) against independent bytes,
    a multi-index destination and bounded output. Verify Codecs size and write parity.
+   Exercise [automatic mapping](source/test/mapping.cpp) at every input split
+   and with one-byte serializer reads. Compare nested records, dynamic binary
+   keys and renamed fields against independent wire bytes. Reject schema
+   collisions at compile time. Verify the same overflow, insertion and field
+   checks during projection and direct reading. Run the
+   [manifest example](source/example/mapping.cpp) in both exception modes.
    B2 compiles headers in isolation and requires each negative example to fail compilation.
 
 ## Task 3. Qualify a revision
@@ -51,7 +57,7 @@
    to collect a new run or verify the reader policies without timing. Run the
    [cross-platform replay](qualification/workloads/README.md) to compare
    complete view traces at `-O3` across native and Wasm builds.
-4. Run `b2 libs/bencode/doc` with the WebCPP documentation toolchain. Check the six
+4. Run `b2 libs/bencode/doc` with the WebCPP documentation toolchain. Check the seven
    example transcripts, guide and MrDocs reference. Publish only after maintainer acceptance
    and independent CI verification. [Historical measurements](baseline/measurements/)
    have different ownership and validation profiles.
@@ -69,7 +75,7 @@ The optional offline source tour requires Python 3 and Pygments. Generate it wit
 header in the include tree lacks a chapter. The manual is independent of this tour.
 
 On Linux, run `bash qualification/sanitize.sh "$(mktemp -d)"` with WEBCPP and
-BOOST exported. GCC checks seven programs and a seeded record generator under
+BOOST exported. GCC checks eight programs and a seeded record generator under
 AddressSanitizer, leak detection and UndefinedBehaviorSanitizer.
 
 For a browser run, install Python Playwright, Chrome for Testing and Playwright Firefox. In an

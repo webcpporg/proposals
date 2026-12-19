@@ -32,28 +32,84 @@ include::{examples}/records.cpp[tag=program,indent=0]
 include::{examples}/records.expected[]
 ----
 
+[#bencode-mapping]
+=== Nest records, rename a field and store dynamic keys
+
+An application manifest has two kinds of dictionary. Its `info` dictionary
+has a known set of members, so the application describes a `bundle`. Its
+`tags` dictionary can gain new keys at run time, so the application uses a
+map. The following example reads both, adds a file and a tag, then writes
+the updated manifest.
+
+[source,cpp]
+----
+include::{examples}/mapping.cpp[tag=program,indent=0]
+----
+
+[listing]
+----
+include::{examples}/mapping.expected[]
+----
+
+The specialization of `adapters::field_name` identifies one member by
+pointer. It replaces `paths` with the wire key `file list` for both reading
+and writing. Put the specialization next to the description, before the
+first use of that mapping in every translation unit. All other fields use
+their described names. The wire names determine canonical order, so
+`file list` precedes `name`, and the new map key `env` precedes `team`
+regardless of hash table iteration order.
+
 [#bencode-schema]
 === Record and destination requirements
 
-A described record must have a nonempty set of distinct required public
-members. Use `std::string` for arbitrary byte strings and supported signed
-or unsigned integer fields up to 64 bits. Make records default constructible,
-move constructible and move assignable. The adapter rejects unexpected and
-missing fields. Use views or an application handler for extension fields,
-nested structures or dynamic binary keys.
+Describe each record once. The member names can include arbitrary bytes.
+Use a counted string view for embedded zeroes. An explicit empty string literal
+selects a zero-length key. The default null view keeps the described name.
+The same mapping applies to `parse_into`,
+`parser_for<T>`, `adapters::project`, `serialize`, `serializer` and
+<<bencode-codecs,WebCPP Codecs>>. Combine the following types at any
+level of a finite schema.
 
-A sequence source provides a const forward range of stable record references.
+[cols="1,2,3",options="header"]
+|===
+|Wire kind |Application type |Conversion rule
+|Integer |Signed or unsigned integer up to 64 bits |Check the destination range before assignment. Booleans and character code units require an explicit application policy.
+|Byte string |`std::string` |Copy all octets, including embedded zeroes.
+|List |Sequence of supported values |Preserve element order, including in nested lists.
+|Dictionary |Boost.Describe record |Require each named member exactly once. Reject unknown and missing keys.
+|Dictionary |Map from `std::string` to a supported value |Accept dynamic binary keys and emit them in ascending unsigned byte order.
+|===
+
+A record must have a nonempty set of required public members. Use distinct
+wire names within each record. Name collisions make the mapping unavailable
+at compile time. Make records default constructible, move constructible and
+move assignable. Recursive types that refer back to themselves require an
+application handler or direct navigation with views.
+
+A sequence source provides a const forward range of stable references.
 A sequence destination also provides `clear()` and `push_back()`. The adapter
 checks insertion success when the container returns a boolean or an iterator
 and boolean pair. For a sized sequence it also checks that the size grows.
 An unsized destination whose `push_back()` returns void must append exactly
-one record whenever it returns normally. A unique name conflict in a secondary index yields
-`sink_error`. This differs from a duplicate dictionary key in a single record.
+one element whenever it returns normally. A unique name conflict in a
+secondary index yields `sink_error`.
+
+Use a unique-key map such as `std::map`, `std::unordered_map` or
+`boost::container::flat_map`. The wire requires strictly increasing keys
+even when the target container could reorder them. If the map considers
+two distinct wire keys equivalent, insertion fails with `sink_error`.
+The writer borrows one pointer per entry of each active map. It checks for
+existing byte order before sorting the pointers. This storage is separate
+from the wire size limits. The input handler retains the current and previous
+dynamic keys for each open map. Static field names need no fragment buffer.
+An application `bencode_cursor` overload selects a custom root traversal.
+Nested members of the automatic traversal follow their described schema.
 
 Keep the destination alive and separate from the input. Direct parsing clears
-a sequence at document start and commits each complete record. A later error,
-even trailing data, can leave an accepted prefix or a completed single record.
-Use a temporary destination and publish on success if updates must be atomic.
+a root collection at document start and commits each complete entry. A root
+record is committed when its last delimiter arrives. A later error, even
+trailing data, can leave an accepted prefix or a completed record. Use a
+temporary destination and publish on success if updates must be atomic.
 For a complete message use `parse_into`. For fragments use `parser_for<T>`
 and check both framing and completion. To reuse an existing index,
 `adapters::project` maps a selected canonical subtree.

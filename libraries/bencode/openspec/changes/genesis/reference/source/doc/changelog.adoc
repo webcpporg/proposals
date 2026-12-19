@@ -12,6 +12,7 @@
 === Unreleased
 
 // tag::unreleased[]
+* Added automatic conversion of nested records, renamed fields and binary-key maps.
 * Improved indexed reads and added an optional initial record count estimate.
 * Added strict Bencode validation, immutable indexed views and exact field selection.
 * Added incremental callbacks and checked conversion of signed decimal integers.

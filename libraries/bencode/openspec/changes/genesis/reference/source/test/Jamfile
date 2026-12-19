@@ -36,4 +36,5 @@ webcpp.run all : all.cpp ;
 webcpp.run events : events.cpp ;
 webcpp.run views : views.cpp ;
 webcpp.run adapters : adapters.cpp ;
+webcpp.run mapping : mapping.cpp ;
 webcpp.run output : output.cpp ;

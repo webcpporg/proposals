@@ -183,3 +183,33 @@ A qualification report MUST identify its source, target and exception mode. Miss
 - **GIVEN** a known target with a required result missing
 - **WHEN** the matrix is summarized
 - **THEN** the lane stays unverified
+
+### Requirement: B19 Nested application records
+
+The first version SHALL map a finite composition of described records, sequences, unique maps, supported integral values up to 64 bits and owning byte strings without an intermediate document. Described records SHALL require exactly their effective wire fields at every level. A nested element SHALL reach its parent collection only after successful completion. A conversion error SHALL keep an unfinished root record private. Direct parsing, incremental parsing, projection and optional Codecs SHALL use the same field mapping.
+
+#### Scenario: B19 Nested application records
+
+- **GIVEN** a described record containing a nested record with a sequence of files
+- **WHEN** the consumer decodes the canonical bytes directly, in fragments and from an indexed view
+- **THEN** the three results agree and both complete writers reproduce the original bytes
+
+### Requirement: B20 Field names
+
+The variable template `be::adapters::field_name<Member>` SHALL select the described name by default and allow a compile-time binary wire name for an individual data member. Ordering SHALL use the effective wire names. A collision in any described record SHALL exclude that schema from automatic conversion at compile time. A renamed member SHALL accept only its selected key.
+
+#### Scenario: B20 Field names
+
+- **GIVEN** a member named piece_length mapped to the key piece length
+- **WHEN** the application reads and writes its containing record
+- **THEN** the adapter requires the spaced key and emits it in canonical position
+
+### Requirement: B21 Dynamic maps
+
+The adapters SHALL map unique-key associative containers with owning std::string keys to dictionaries with binary keys. Input SHALL reject duplicate and descending wire keys independently of container iteration order. Distinct keys that collide under the destination comparator SHALL report sink_error. The writer SHALL emit keys in ascending unsigned byte order without modifying the source.
+
+#### Scenario: B21 Dynamic maps
+
+- **GIVEN** a map with empty, embedded-zero and high-octet keys
+- **WHEN** the application serializes it and reads it back
+- **THEN** the dictionary has strictly increasing byte keys and the decoded map preserves all key and value bytes

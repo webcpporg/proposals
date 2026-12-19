@@ -14,8 +14,12 @@ and allocator contracts. A typed publisher also needs reproducible output.
   standard memory resource and support explicit fixed storage. Preserve exact
   signed decimal text directly on `views::value_view`. Check the wire kind,
   borrow the spelling with `get_integer()` and request conversion only when needed.
-- Use one description of a record for incremental input, projection from an
-  existing subtree and canonical output. Permit custom event handlers independently.
+- Convert application types automatically in both directions. The first release
+  supports nested Boost.Describe records, member-specific wire names, sequences
+  and unique maps with binary string keys. Use the same schema for incremental
+  input, indexed projection, canonical output and Codecs. See the
+  [compiled manifest example](reference/source/example/mapping.cpp).
+  Applications may still consume events directly.
 - Expose canonical push and pull writers and a typed optional Codecs format.
   Ask maintainers to review the narrow naming choice in [D9](design.md#d9-complete-operations).
 
@@ -39,6 +43,7 @@ None. The optional Codecs adapter uses its existing public extension point.
 - **Status:** proposed. This local revision awaits review. See
   [status and qualification limits](reference/STATUS.md).
 - **Dependencies:** C++23, Boost 1.93 or newer and WebCPP Config. Numeric access
-  uses Boost.Charconv and Boost.System. Only the optional adapter needs WebCPP Codecs.
+  uses Boost.Charconv and Boost.System. The typed adapters use Boost.Describe,
+  Boost.Mp11, Boost.Variant2 and Boost.Container. Only the optional adapter needs WebCPP Codecs.
 - **Targets:** native, Emscripten, WASIp2 and WASIp3. The change neither
   registers a released submodule nor publishes a test matrix.

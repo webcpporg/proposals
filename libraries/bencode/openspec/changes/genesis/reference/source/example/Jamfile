@@ -13,4 +13,5 @@ webcpp.example torrent.cpp ;
 webcpp.example dht.cpp ;
 webcpp.example events.cpp ;
 webcpp.example records.cpp ;
+webcpp.example mapping.cpp ;
 webcpp.example codecs.cpp ;

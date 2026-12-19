@@ -110,8 +110,8 @@ for `parser`, `stream_parser`, a public stack and DOM release operations.
 
 Mutable records and indices live in the application. Arrays retain traversal
 order. A unique index that refuses an insertion must surface an error. The
-reference clears the destination sequence at document start and commits each
-complete record. Projection rejects noncanonical input before clearing. A
+reference clears a root sequence or map at document start and commits each
+complete entry. Projection rejects noncanonical input before clearing. A
 single record is assigned at completion, before any suffix check. Errors can leave a prefix. Use staging and swap or a transaction when
 atomicity matters. The optional Codecs decoder discards its temporary target
 on error. There are no native owning `value`, `array`, `object`, `integer`,
@@ -119,15 +119,38 @@ on error. There are no native owning `value`, `array`, `object`, `integer`,
 
 ### D7. Describe once
 
-Boost.Describe exposes the listed member names and pointers. Boost.Mp11 sorts
-their byte names at compile time and dispatches each typed access. All three
-traversals share that order. The reference supports flat records with required
-`std::string` and signed or unsigned integer fields up to 64 bits. Output
-sequences require a const forward range with stable record references.
-Sequence destinations additionally require `clear()` and `push_back()`. Reject unknown fields, missing fields and ambiguous mappings.
-Dynamic binary keys need a runtime ordering policy. Consumers can supply a
-handler or directly visit an arbitrary subtree. There is no implicit mapping
-for booleans, floats, nulls or absent values.
+The first version automatically maps finite schemas using Boost.Describe.
+Describe each application record once. Specialize
+`be::adapters::field_name<&T::member>` only for a member whose exact wire
+key differs from its C++ identifier. Boost.Mp11 sorts the resolved byte names
+at compile time. Duplicate effective names make the schema ineligible. The
+same names drive streaming, projection, counting and writing. No textual
+conversion or intermediate document is needed.
+
+A described record is a closed dictionary. Its nonempty set of listed
+public data members is required. A map is an open dictionary with arbitrary
+binary `std::string` keys and one mapped type. A sequence denotes an array.
+All three compose with one another and with `std::string` or checked signed
+and unsigned integer leaves up to 64 bits. The automatic schema excludes
+type cycles, described bases, inaccessible described fields and implicit
+mappings for booleans, floats, nulls and missing fields. Applications can
+inspect an open or recursive structure through events and views.
+
+The typed event handler matches static keys directly against fragments.
+Map keys have to survive discarded input buffers. The handler retains the
+current and preceding key per active map, checks unsigned byte order, then
+inserts the completed value. A container's equality relation can be coarser
+than wire equality. A refused insertion is an error even when the input is
+canonical. A stable forward range supplies sequence elements. Destinations
+also provide `clear()` and `push_back()`. A unique map must provide stable
+const entries and report the result of `emplace`.
+
+Boost.Variant2 holds only the current field's traversal state. A collection
+stages one pending element during input. Output retains pointers to the
+entries of each active map and sorts them only when needed. Traversal costs
+O(n) key comparisons for an ordered map and O(n log n) in the general case,
+with O(n) pointers per active map. The wire budgets do not bound this scratch
+memory. A custom root cursor may use a different source traversal.
 
 ### D8. Emit canonical bytes
 
@@ -166,8 +189,6 @@ performance require independent qualification.
 
 ## Open questions
 
-- O1. Should the first published adapter support nested described records,
-  key renaming or maps, beyond the closed schema verified here?
 - O2. Review the complete-operation names in D9 with maintainers.
 - O3. The [view replay](reference/qualification/workloads/README.md) checks the
   ten native inputs on WASIp2, WASIp3, Node.js, Chrome and Firefox. Repeat it

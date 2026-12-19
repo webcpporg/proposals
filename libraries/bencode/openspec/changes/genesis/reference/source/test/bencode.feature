@@ -107,3 +107,21 @@ Feature: Canonical Bencode and borrowed input
     Given a known target with a required result missing
     When the matrix is summarized
     Then the lane stays unverified
+
+  @B19
+  Scenario: Nested application records
+    Given a described record containing a nested record with a sequence of files
+    When the consumer decodes the canonical bytes directly, in fragments and from an indexed view
+    Then the three results agree and both complete writers reproduce the original bytes
+
+  @B20
+  Scenario: Field names
+    Given a member named piece_length mapped to the key piece length
+    When the application reads and writes its containing record
+    Then the adapter requires the spaced key and emits it in canonical position
+
+  @B21
+  Scenario: Dynamic maps
+    Given a map with empty, embedded-zero and high-octet keys
+    When the application serializes it and reads it back
+    Then the dictionary has strictly increasing byte keys and the decoded map preserves all key and value bytes

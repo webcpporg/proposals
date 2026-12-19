@@ -14,7 +14,7 @@ g++ --version | head -1
 flags=(-std=c++23 -I../source/include -I"$WEBCPP/libs/config/include" -isystem "$BOOST"
     -O0 -g0 -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie)
 export ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1
-for test in contract all fuzz_smoke adapters output events views; do
+for test in contract all fuzz_smoke adapters output events views mapping; do
     files=("../source/test/$test.cpp")
     if [[ $test == fuzz_smoke ]]; then files+=(../source/test/fuzz.cpp); fi
     echo "Running ${files[*]}"

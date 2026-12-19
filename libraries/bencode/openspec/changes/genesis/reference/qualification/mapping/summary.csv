@@ -1,0 +1,15 @@
+tool,version,target,exceptions,scope,passed,applicable
+GCC,14.2.0,native,on,full suite,59,59
+GCC,14.2.0,native,off,full suite,60,60
+Emscripten,6.0.11 / Node.js 26.7.0,emscripten,on,full suite,58,58
+Emscripten,6.0.11 / Node.js 26.7.0,emscripten,off,full suite,59,59
+Clang,19.1.7,native,on,mapping test and example,2,2
+Clang,19.1.7,native,off,mapping test and example,2,2
+WASI SDK,Clang 23.1.0 / Wasmtime 50.0.1,wasip2,on,mapping test and example,2,2
+WASI SDK,Clang 23.1.0 / Wasmtime 50.0.1,wasip2,off,mapping test and example,2,2
+WASI SDK,Clang 23.1.0 / Wasmtime 50.0.1,wasip3,on,mapping test and example,2,2
+WASI SDK,Clang 23.1.0 / Wasmtime 50.0.1,wasip3,off,mapping test and example,2,2
+Google Chrome for Testing,159.0.8154.112,browser,on,portable programs and examples,24,24
+Google Chrome for Testing,159.0.8154.112,browser,off,portable programs and examples,24,24
+Mozilla Firefox,153.0,browser,on,portable programs and examples,24,24
+Mozilla Firefox,153.0,browser,off,portable programs and examples,24,24

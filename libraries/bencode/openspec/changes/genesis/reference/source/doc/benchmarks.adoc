@@ -17,6 +17,11 @@ fragmented input and canonical output.
 The <<bencode-browser-benchmarks,browser tables>> include the cost of moving
 bytes between JavaScript and WebAssembly.
 
+The recorded application timings predate the
+<<bencode-mapping,nested record and map support>>. They describe the
+flat-record builds identified in the measurement archive. They do not
+measure the cost of sorting dynamic keys or converting nested records.
+
 [#bencode-browser-benchmarks]
 === WebTorrent and WebAssembly
 

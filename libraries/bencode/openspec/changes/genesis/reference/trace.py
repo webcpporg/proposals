@@ -26,6 +26,9 @@ LINKS = {
     "B16": "numeric",
     "B17": "codecs",
     "B18": "matrix_test.py",
+    "B19": "mapping",
+    "B20": "mapping",
+    "B21": "mapping",
 }
 spec = (HERE.parent / "specs/bencode/spec.md").read_text()
 feature = (HERE / "source/test/bencode.feature").read_text()

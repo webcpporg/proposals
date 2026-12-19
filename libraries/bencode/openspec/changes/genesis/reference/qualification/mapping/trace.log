@@ -1,0 +1,26 @@
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.061s
+
+OK
+B01 Four wire kinds -> numeric profile contract
+B02 Exact signed integers -> numeric allocation borrowing events
+B03 Octet strings -> codecs borrowing interop
+B04 Dictionary order -> profile differential output
+B05 Length inspection -> pmr views contracts
+B06 Frame boundaries -> profile events
+B07 Partial input -> profile differential output
+B08 Terminal failure -> profile events
+B09 Original intervals -> profile preserve interop
+B10 Caller storage -> pmr views
+B11 Budgets -> profile contracts views
+B12 Read-only traversal -> profile events
+B13 Canonical output -> profile differential output
+B14 Fixed output -> codecs
+B15 Application ownership -> all contracts adapters
+B16 Conversion errors -> numeric
+B17 Optional Codecs integration -> codecs
+B18 Evidence identity -> matrix_test.py
+B19 Nested application records -> mapping
+B20 Field names -> mapping
+B21 Dynamic maps -> mapping
