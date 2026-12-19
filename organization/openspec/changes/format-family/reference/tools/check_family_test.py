@@ -76,7 +76,8 @@ class FamilyTest(unittest.TestCase):
 
     def test_missing_shared_call(self):
         for call in ("preflight(fixture)", "direct_recovery(fixture)", "reference_bytes(fixture)",
-                     "check(format)", "check_nested(format)", "check_staged_allocators(format)"):
+                     "bounded_output(fixture)", "check(format)", "check_nested(format)",
+                     "check_staged_allocators(format)"):
             with self.subTest(call=call):
                 name = "family_contracts" if "fixture" in call else "reuse"
                 self.change(self.family / "test" / f"{name}.cpp", f"        {call};",

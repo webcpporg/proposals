@@ -247,7 +247,7 @@ def check_contracts(family, wire):
     jam = re.sub(r"#[^\n]*", "", (test / "Jamfile").read_text(encoding="utf-8"))
     visitors = {
         "family_contracts": ("preflight(fixture)", "reference_bytes(fixture)",
-                             "direct_recovery(fixture)"),
+                             "bounded_output(fixture)", "direct_recovery(fixture)"),
         "reuse": ("check(format)", "check_nested(format)", "check_staged_allocators(format)"),
     }
     for suite, calls in visitors.items():

@@ -134,7 +134,14 @@ void reference_bytes(Case const& fixture) {
         auto const round = codecs::encode(format, *decoded);
         BOOST_TEST(round && *round == input);
     }
+}
 
+template <class Case>
+void bounded_output(Case const& fixture) {
+    typename Case::format_type const format{};
+    entry const expected{.name = "demo", .length = 42};
+    auto const input = transport<Case>(fixture.bytes);
+    auto const n = input.size();
     // Protect both ends of the span. A size refusal must precede the first write.
     constexpr auto guard = static_cast<unit<Case>>(0x5a);
     std::array<unit<Case>, 64> buffer{};
@@ -218,6 +225,7 @@ int main() {
     formats::each([](auto const& fixture) {
         preflight(fixture);
         reference_bytes(fixture);
+        bounded_output(fixture);
         direct_recovery(fixture);
     });
     recover_partial_vector();

@@ -51,6 +51,8 @@ void each(Visit&& visit) {
     });
     visit(contract<df::cbor::format, root_kind::value>{
         .name = "cbor",
+        // Clang 23 mistakes the separator before .bytes for a trailing comma.
+        // NOLINTNEXTLINE(readability-trailing-comma)
         .limited = {.encoding = {.max_output_bytes = 4}},
         .bytes = "\xa2\x64name\x64"
                  "demo\x66length\x18\x2a"sv,
