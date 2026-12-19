@@ -13,8 +13,11 @@
 #include <boost/system/error_code.hpp>
 #include <boost/system/is_error_code_enum.hpp>
 
+#include <array>
+#include <cstddef>
 #include <string>
 #include <type_traits>
+#include <utility>
 
 namespace webcpp::wire {
 
@@ -72,18 +75,28 @@ public:
 
     /** Returns the symbolic identifier of a code, or a fallback. */
     std::string message(int n) const override {
-        static constexpr char const* names[] = {
-            "success",           "type_mismatch",       "integer_overflow",
-            "missing_field",     "unknown_field",       "duplicate_key",
-            "sink_rejected",     "unsupported_value",   "invalid_text",
-            "invalid_state",     "insufficient_buffer", "output_limit_exceeded",
-            "unordered_keys",    "incomplete",          "stopped",
+        static constexpr auto names = std::to_array<char const*>({
+            "success",
+            "type_mismatch",
+            "integer_overflow",
+            "missing_field",
+            "unknown_field",
+            "duplicate_key",
+            "sink_rejected",
+            "unsupported_value",
+            "invalid_text",
+            "invalid_state",
+            "insufficient_buffer",
+            "output_limit_exceeded",
+            "unordered_keys",
+            "incomplete",
+            "stopped",
             "unsupported_shape",
-        };
-        if (n < 0 || n >= static_cast<int>(std::size(names))) {
+        });
+        if (n < 0 || std::cmp_greater_equal(n, names.size())) {
             return "unknown wire error";
         }
-        return names[n];
+        return names[static_cast<std::size_t>(n)];
     }
 };
 

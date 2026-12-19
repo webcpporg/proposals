@@ -66,7 +66,7 @@ concept pull_format = requires {
 template <pull_format F>
 class basic_serializer {
     using code = boost::system::error_code;
-    using encoder_type = typename F::pull_encoder;
+    using encoder_type = F::pull_encoder;
 
     std::unique_ptr<packet> packet_ = std::make_unique<packet>();
     std::optional<encoder_type> encoder_;
@@ -106,14 +106,14 @@ public:
     */
     template <class T>
         requires source_for<T, typename F::binding>
-    void reset(T const* source, typename F::options_type options = {}) {
+    void reset(T const* source, F::options_type options = {}) {
         decltype(step_) step;
         decltype(plan_) plan;
         if (source) {
             step = [t = output_traversal<T, typename F::binding>(*source)](
                        encoder_type& e) mutable -> code {
                 typename F::template writer<encoder_type> w{e};
-                auto r = t(w);
+                auto const r = t(w);
                 return r ? code{} : F::error_of(r);
             };
             if constexpr (requires(encoder_type& e, code& ec) { F::plan(*source, e, ec); }) {
@@ -148,9 +148,11 @@ public:
     */
     std::span<std::byte> read(std::span<std::byte> buffer, code& ec) {
         ec = failure_;
-        if (ec || done_)
+        if (ec || done_) {
             return {};
-        if (!step_) {
+        }
+        // A bound step always has its encoder: reset builds the encoder before the step.
+        if (!step_ || !encoder_) {
             ec = failure<typename F::binding>(errc::invalid_state);
             return {};
         }
@@ -158,21 +160,24 @@ public:
             ec = failure<typename F::binding>(errc::insufficient_buffer);
             return {};
         }
+        auto& encoder = *encoder_;
         if (plan_) {
-            failure_ = plan_(*encoder_);
+            failure_ = plan_(encoder);
             plan_ = nullptr;
-            if ((ec = failure_))
+            ec = failure_;
+            if (ec) {
                 return {};
+            }
         }
         std::size_t count = 0;
         while (count < buffer.size()) {
             if (packet_->empty()) {
-                if (encoder_->done()) {
+                if (encoder.done()) {
                     done_ = true;
                     step_ = nullptr;
                     break;
                 }
-                failure_ = step(*encoder_);
+                failure_ = step(encoder);
                 if (failure_) {
                     ec = failure_;
                     step_ = nullptr;
@@ -182,7 +187,7 @@ public:
             }
             count += packet_->copy_into(buffer.subspan(count));
         }
-        if (!done_ && packet_->empty() && encoder_->done()) {
+        if (!done_ && packet_->empty() && encoder.done()) {
             done_ = true;
             step_ = nullptr;
         }
@@ -196,9 +201,11 @@ public:
         @return The filled prefix.
     */
     std::string_view read(char* data, std::size_t n, code& ec) {
-        auto out = read(std::as_writable_bytes(std::span<char>(data, data ? n : 0)), ec);
-        if (!data && n && !ec)
+        auto const out =
+            read(std::as_writable_bytes(std::span<char>(data, data != nullptr ? n : 0)), ec);
+        if (data == nullptr && n != 0 && !ec) {
             ec = failure<typename F::binding>(errc::invalid_state);
+        }
         return {data, out.size()};
     }
 
@@ -208,6 +215,7 @@ public:
         @return The filled prefix.
     */
     template <std::size_t N>
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): the overload exists to take a caller's array
     std::string_view read(char (&buf)[N], code& ec) {
         return read(buf, N, ec);
     }
@@ -221,8 +229,9 @@ public:
     std::string_view read(char* data, std::size_t n) {
         code ec;
         auto chunk = read(data, n, ec);
-        if (ec)
+        if (ec) {
             boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+        }
         return chunk;
     }
 
@@ -231,6 +240,7 @@ public:
         @return The filled prefix, empty after completion.
     */
     template <std::size_t N>
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): the overload exists to take a caller's array
     std::string_view read(char (&buf)[N]) {
         return read(buf, N);
     }

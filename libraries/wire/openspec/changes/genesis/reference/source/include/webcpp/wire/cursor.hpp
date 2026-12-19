@@ -150,7 +150,7 @@ public:
             stack_.push_back({.map = e.kind == event_kind::begin_map, .expect_value = false});
             return;
         }
-        bool const completes = closing || !(e.kind == event_kind::tag || e.partial);
+        bool const completes = closing || (e.kind != event_kind::tag && !e.partial);
         if (completes && !stack_.empty() && stack_.back().map) {
             stack_.back().expect_value = !stack_.back().expect_value;
         }

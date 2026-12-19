@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <array>
 #include <bitset>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -51,26 +52,29 @@ namespace detail {
 
 template <class B>
 consteval bool strings_accept_bytes() {
-    if constexpr (requires { B::strings_accept_bytes; })
+    if constexpr (requires { B::strings_accept_bytes; }) {
         return B::strings_accept_bytes;
-    else
+    } else {
         return false;
+    }
 }
 
 template <class B>
 consteval bool strings_accept_text() {
-    if constexpr (requires { B::strings_accept_text; })
+    if constexpr (requires { B::strings_accept_text; }) {
         return B::strings_accept_text;
-    else
+    } else {
         return true;
+    }
 }
 
 template <class B>
 consteval event_kind record_key_kind() {
-    if constexpr (requires { B::record_key_kind; })
+    if constexpr (requires { B::record_key_kind; }) {
         return B::record_key_kind;
-    else
+    } else {
         return event_kind::text;
+    }
 }
 
 /** Bounded storage for a decimal spelling of an integer. */
@@ -102,98 +106,19 @@ struct input_state {
     bool started{};
 
     accept operator()(T& out, event const& e, boost::system::error_code& ec,
-                      project_options const&) {
+                      project_options const& /*opt*/) {
         if constexpr (requires { B::accept_leaf(out, e, ec); }) {
             return B::accept_leaf(out, e, ec);
         } else if constexpr (std::same_as<T, bool>) {
-            if (e.kind != event_kind::boolean)
-                return fail(ec, errc::type_mismatch);
-            out = e.argument != 0;
-            return accept::complete;
+            return read_boolean(out, e, ec);
         } else if constexpr (std::integral<T>) {
-            if (e.kind == event_kind::integer) {
-                auto value = to_integer<T>(e);
-                if (!value)
-                    return fail(ec, value.error() == errc::integer_overflow ? errc::integer_overflow
-                                                                            : errc::type_mismatch);
-                out = *value;
-                return accept::complete;
-            }
-            if (e.kind == event_kind::decimal) {
-                if (!started) {
-                    decimal.clear();
-                    started = true;
-                }
-                decimal.append(e.data);
-                if (e.partial)
-                    return accept::pending;
-                started = false;
-                // A syntactically valid decimal that does not fit the target is
-                // an overflow, never a type mismatch.
-                if (decimal.overflow)
-                    return fail(ec, errc::integer_overflow);
-                T value{};
-                auto const* first = decimal.digits.data();
-                auto const* last = first + decimal.size;
-                if constexpr (std::is_unsigned_v<T>) {
-                    // A minus sign is an overflow unless every digit is zero ("-0" is zero).
-                    if (first != last && *first == '-') {
-                        bool const zero =
-                            std::all_of(first + 1, last, [](char c) { return c == '0'; });
-                        if (!zero || first + 1 == last) {
-                            return fail(ec, errc::integer_overflow);
-                        }
-                        out = 0;
-                        return accept::complete;
-                    }
-                }
-                auto const r = boost::charconv::from_chars(first, last, value, 10);
-                if (r.ec == std::errc::result_out_of_range)
-                    return fail(ec, errc::integer_overflow);
-                if (r.ec != std::errc{} || r.ptr != last)
-                    return fail(ec, errc::type_mismatch);
-                out = value;
-                return accept::complete;
-            }
-            return fail(ec, errc::type_mismatch);
+            return read_integer(out, e, ec);
         } else if constexpr (std::floating_point<T>) {
-            if (e.kind != event_kind::floating)
-                return fail(ec, errc::type_mismatch);
-            if constexpr (std::same_as<T, float>) {
-                auto const f = static_cast<float>(e.number);
-                if (static_cast<double>(f) != e.number && !(f != f && e.number != e.number))
-                    return fail(ec, errc::unsupported_value);
-                out = f;
-            } else {
-                out = static_cast<T>(e.number);
-            }
-            return accept::complete;
+            return read_floating(out, e, ec);
         } else if constexpr (std::same_as<T, std::string>) {
-            bool const ok = (e.kind == event_kind::text && strings_accept_text<B>()) ||
-                            (e.kind == event_kind::bytes && strings_accept_bytes<B>());
-            if (!ok)
-                return fail(ec, errc::type_mismatch);
-            if (!started) {
-                out.clear();
-                started = true;
-            }
-            out.append(as_text(e.data));
-            if (e.partial)
-                return accept::pending;
-            started = false;
-            return accept::complete;
+            return read_string(out, e, ec);
         } else if constexpr (std::same_as<T, std::vector<std::byte>>) {
-            if (e.kind != event_kind::bytes)
-                return fail(ec, errc::type_mismatch);
-            if (!started) {
-                out.clear();
-                started = true;
-            }
-            out.insert(out.end(), e.data.begin(), e.data.end());
-            if (e.partial)
-                return accept::pending;
-            started = false;
-            return accept::complete;
+            return read_octets(out, e, ec);
         } else {
             static_assert(sizeof(T) == 0, "the binding admits a leaf it cannot read from events");
         }
@@ -202,6 +127,123 @@ struct input_state {
     static accept fail(boost::system::error_code& ec, errc why) {
         ec = failure<B>(why);
         return accept::failed;
+    }
+
+private:
+    static accept read_boolean(T& out, event const& e, boost::system::error_code& ec) {
+        if (e.kind != event_kind::boolean) {
+            return fail(ec, errc::type_mismatch);
+        }
+        out = e.argument != 0;
+        return accept::complete;
+    }
+
+    accept read_integer(T& out, event const& e, boost::system::error_code& ec) {
+        if (e.kind == event_kind::integer) {
+            auto value = to_integer<T>(e);
+            if (!value) {
+                return fail(ec, value.error() == errc::integer_overflow ? errc::integer_overflow
+                                                                        : errc::type_mismatch);
+            }
+            out = *value;
+            return accept::complete;
+        }
+        if (e.kind == event_kind::decimal) {
+            return read_decimal(out, e, ec);
+        }
+        return fail(ec, errc::type_mismatch);
+    }
+
+    accept read_decimal(T& out, event const& e, boost::system::error_code& ec) {
+        if (!started) {
+            decimal.clear();
+            started = true;
+        }
+        decimal.append(e.data);
+        if (e.partial) {
+            return accept::pending;
+        }
+        started = false;
+        // A syntactically valid decimal that does not fit the target is
+        // an overflow, never a type mismatch.
+        if (decimal.overflow) {
+            return fail(ec, errc::integer_overflow);
+        }
+        T value{};
+        auto const* first = decimal.digits.data();
+        auto const* last = first + decimal.size;
+        if constexpr (std::is_unsigned_v<T>) {
+            // A minus sign is an overflow unless every digit is zero ("-0" is zero).
+            if (first != last && *first == '-') {
+                bool const zero = std::all_of(first + 1, last, [](char c) { return c == '0'; });
+                if (!zero || first + 1 == last) {
+                    return fail(ec, errc::integer_overflow);
+                }
+                out = 0;
+                return accept::complete;
+            }
+        }
+        auto const r = boost::charconv::from_chars(first, last, value, 10);
+        if (r.ec == std::errc::result_out_of_range) {
+            return fail(ec, errc::integer_overflow);
+        }
+        if (r.ec != std::errc{} || r.ptr != last) {
+            return fail(ec, errc::type_mismatch);
+        }
+        out = value;
+        return accept::complete;
+    }
+
+    static accept read_floating(T& out, event const& e, boost::system::error_code& ec) {
+        if (e.kind != event_kind::floating) {
+            return fail(ec, errc::type_mismatch);
+        }
+        if constexpr (std::same_as<T, float>) {
+            auto const f = static_cast<float>(e.number);
+            // A NaN keeps its meaning in a float; any other value must convert exactly.
+            bool const both_nan = std::isnan(f) && std::isnan(e.number);
+            if (static_cast<double>(f) != e.number && !both_nan) {
+                return fail(ec, errc::unsupported_value);
+            }
+            out = f;
+        } else {
+            out = static_cast<T>(e.number);
+        }
+        return accept::complete;
+    }
+
+    accept read_string(T& out, event const& e, boost::system::error_code& ec) {
+        bool const ok = (e.kind == event_kind::text && strings_accept_text<B>()) ||
+                        (e.kind == event_kind::bytes && strings_accept_bytes<B>());
+        if (!ok) {
+            return fail(ec, errc::type_mismatch);
+        }
+        if (!started) {
+            out.clear();
+            started = true;
+        }
+        out.append(as_text(e.data));
+        if (e.partial) {
+            return accept::pending;
+        }
+        started = false;
+        return accept::complete;
+    }
+
+    accept read_octets(T& out, event const& e, boost::system::error_code& ec) {
+        if (e.kind != event_kind::bytes) {
+            return fail(ec, errc::type_mismatch);
+        }
+        if (!started) {
+            out.clear();
+            started = true;
+        }
+        out.insert(out.end(), e.data.begin(), e.data.end());
+        if (e.partial) {
+            return accept::pending;
+        }
+        started = false;
+        return accept::complete;
     }
 };
 
@@ -223,8 +265,9 @@ struct input_state<B, T> {
     accept operator()(T& out, event const& e, boost::system::error_code& ec,
                       project_options const& opt) {
         if (!open) {
-            if (e.kind != event_kind::begin_array)
+            if (e.kind != event_kind::begin_array) {
                 return fail_input<B>(ec, errc::type_mismatch);
+            }
             open = true;
             return accept::pending;
         }
@@ -240,8 +283,9 @@ struct input_state<B, T> {
             child = {};
             bool const stored = wire::commit<B>(out, std::move(*element), ec);
             element.reset();
-            if (!stored)
+            if (!stored) {
                 return accept::failed;
+            }
             return accept::pending;
         }
         return r;
@@ -252,8 +296,8 @@ struct input_state<B, T> {
 template <class B, class T>
     requires map_for<T, B>
 struct input_state<B, T> {
-    using key_type = typename T::key_type;
-    using mapped_type = typename T::mapped_type;
+    using key_type = T::key_type;
+    using mapped_type = T::mapped_type;
     bool open{};
     bool in_value{};
     std::optional<key_type> key;
@@ -264,8 +308,9 @@ struct input_state<B, T> {
     accept operator()(T& out, event const& e, boost::system::error_code& ec,
                       project_options const& opt) {
         if (!open) {
-            if (e.kind != event_kind::begin_map)
+            if (e.kind != event_kind::begin_map) {
                 return fail_input<B>(ec, errc::type_mismatch);
+            }
             open = true;
             return accept::pending;
         }
@@ -286,9 +331,14 @@ struct input_state<B, T> {
             }
             return r;
         }
+        // Both are engaged here, unless constructing the value threw: that state is refused.
+        if (!key || !value) {
+            return fail_input<B>(ec, errc::invalid_state);
+        }
         auto const r = value_state(*value, e, ec, opt);
-        if (r != accept::complete)
+        if (r != accept::complete) {
             return r;
+        }
         value_state = {};
         in_value = false;
         bool const stored = wire::insert_entry<B>(out, std::move(*key), std::move(*value), ec);
@@ -311,8 +361,9 @@ class input_members {
 public:
     template <class M>
     input_state<B, M>& get() {
-        if (auto* current = boost::variant2::get_if<input_state<B, M>>(&active_))
+        if (auto* current = boost::variant2::get_if<input_state<B, M>>(&active_)) {
             return *current;
+        }
         return active_.template emplace<input_state<B, M>>();
     }
 
@@ -326,8 +377,9 @@ struct input_state<B, T> {
     using schema = record_schema<T, B>;
     static constexpr std::size_t longest = [] {
         std::size_t n = 0;
-        for (auto name : schema::declared)
+        for (auto const name : schema::declared) {
             n = (std::max)(n, name.size());
+        }
         return n;
     }();
 
@@ -344,8 +396,9 @@ struct input_state<B, T> {
                       project_options const& opt) {
         switch (state) {
             case phase::open:
-                if (e.kind != event_kind::begin_map)
+                if (e.kind != event_kind::begin_map) {
                     return fail_input<B>(ec, errc::type_mismatch);
+                }
                 state = phase::key;
                 seen.reset();
                 return accept::pending;
@@ -360,12 +413,14 @@ private:
     accept key(event const& e, boost::system::error_code& ec, project_options const& opt) {
         if (!key_started && e.kind == event_kind::end_map) {
             state = phase::open;
-            if (seen.count() != schema::count)
+            if (seen.count() != schema::count) {
                 return fail_input<B>(ec, errc::missing_field);
+            }
             return accept::complete;
         }
-        if (e.kind != record_key_kind<B>())
+        if (e.kind != record_key_kind<B>()) {
             return fail_input<B>(ec, errc::type_mismatch);
+        }
         if (!key_started) {
             key_size = 0;
             key_started = true;
@@ -373,23 +428,27 @@ private:
         // Keys longer than every described name can only be unknown.
         auto const room = key_bytes.size() - (std::min)(key_size, key_bytes.size());
         auto const n = (std::min)(room, e.data.size());
-        if (n)
+        if (n) {
             std::memcpy(key_bytes.data() + key_size, e.data.data(), n);
+        }
         key_size += e.data.size();
-        if (e.partial)
+        if (e.partial) {
             return accept::pending;
+        }
         key_started = false;
         member = key_size <= longest ? schema::find(std::string_view(key_bytes.data(), key_size))
                                      : schema::npos;
         if (member == schema::npos) {
-            if (opt.unknown == unknown_keys::reject)
+            if (opt.unknown == unknown_keys::reject) {
                 return fail_input<B>(ec, errc::unknown_field);
+            }
             state = phase::skip;
             skip_depth = 0;
             return accept::pending;
         }
-        if (seen.test(member))
+        if (seen.test(member)) {
             return fail_input<B>(ec, errc::duplicate_key);
+        }
         seen.set(member);
         state = phase::value;
         return accept::pending;
@@ -401,8 +460,8 @@ private:
             std::unreachable();  // no key of an empty record is found
         } else {
             return schema::visit(out, member, [&](auto& field) {
-                using M = std::remove_cvref_t<decltype(field)>;
-                auto& current = child.template get<M>();
+                using field_type = std::remove_cvref_t<decltype(field)>;
+                auto& current = child.template get<field_type>();
                 auto const r = current(field, e, ec, opt);
                 if (r == accept::complete) {
                     child.finish();
@@ -419,12 +478,14 @@ private:
             ++skip_depth;
             return accept::pending;
         }
-        if (e.kind == event_kind::end_array || e.kind == event_kind::end_map)
+        if (e.kind == event_kind::end_array || e.kind == event_kind::end_map) {
             --skip_depth;
-        else if (e.partial || e.kind == event_kind::tag)
+        } else if (e.partial || e.kind == event_kind::tag) {
             return accept::pending;
-        if (skip_depth == 0)
+        }
+        if (skip_depth == 0) {
             state = phase::key;
+        }
         return accept::pending;
     }
 };
@@ -475,16 +536,25 @@ public:
         }
         if (!started_) {
             started_ = true;
-            if constexpr (collection)
+            if constexpr (collection) {
                 wire::start<B>(*out_);
-            else
+            } else {
                 staged_.emplace();
+            }
         }
-        auto& target = [&]() -> T& {
-            if constexpr (collection)
+        if constexpr (!collection) {
+            // The staged root exists from the first event on, unless constructing it threw.
+            if (!staged_) {
+                ec = failure<B>(errc::invalid_state);
+                return flow::next;
+            }
+        }
+        auto& target = [&] -> T& {
+            if constexpr (collection) {
                 return *out_;
-            else
+            } else {
                 return *staged_;
+            }
         }();
         auto const r = state_(target, e, ec, options_);
         if (r == accept::complete) {

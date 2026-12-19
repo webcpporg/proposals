@@ -18,14 +18,20 @@
 
 namespace wire = webcpp::wire;
 
+namespace {
+
 struct file_entry {
     std::string name;
     std::uint64_t size{};
 };
 BOOST_DESCRIBE_STRUCT(file_entry, (), (name, size))
 
+}  // namespace
+
 template <>
 inline constexpr std::string_view wire::field_name<&file_entry::size> = "length";
+
+namespace {
 
 struct binding {
     template <class T>
@@ -40,24 +46,29 @@ class recorded {
 public:
     explicit recorded(std::vector<wire::event> events) : events_(std::move(events)) {}
 
-    bool done() const { return at_ == events_.size(); }
+    [[nodiscard]] bool done() const { return at_ == events_.size(); }
 
-    wire::event current() const { return events_[at_]; }
+    [[nodiscard]] wire::event current() const { return events_[at_]; }
 
-    void next(boost::system::error_code&) { ++at_; }
+    void next(boost::system::error_code& /*ec*/) { ++at_; }
 };
 
 std::vector<wire::event> entry_events() {
-    wire::event open{}, close{};
+    wire::event open{};
+    wire::event close{};
     open.kind = wire::event_kind::begin_map;
     close.kind = wire::event_kind::end_map;
-    return {open,
-            wire::make_text("name"),
-            wire::make_text("demo"),
-            wire::make_text("length"),
-            wire::make_unsigned(42),
-            close};
+    return {
+        open,
+        wire::make_text("name"),
+        wire::make_text("demo"),
+        wire::make_text("length"),
+        wire::make_unsigned(42),
+        close,
+    };
 }
+
+}  // namespace
 
 int main() {
     // 1. Stop after every key; each call of drive resumes after the consumed event.
@@ -66,14 +77,16 @@ int main() {
     auto stop_at_keys = [&](wire::event const& e, boost::system::error_code&) {
         auto annotated = e;
         where.annotate(annotated);
-        if (annotated.where != wire::position::key)
+        if (annotated.where != wire::position::key) {
             return wire::flow::next;
+        }
         std::cout << "key " << wire::as_text(e.data) << '\n';
         return wire::flow::stop;
     };
     boost::system::error_code ec;
-    while (wire::drive(keys, stop_at_keys, ec) == wire::drive_status::stopped)
+    while (wire::drive(keys, stop_at_keys, ec) == wire::drive_status::stopped) {
         std::cout << "resumed\n";
+    }
 
     // 2. Fill a record directly from events, without a document.
     recorded input(entry_events());

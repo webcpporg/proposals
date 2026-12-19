@@ -18,15 +18,21 @@
 
 namespace wire = webcpp::wire;
 
+namespace {
+
 struct file_entry {
     std::string name;
     std::uint64_t size{};
 };
 BOOST_DESCRIBE_STRUCT(file_entry, (), (name, size))
 
+}  // namespace
+
 // Every format writes and matches "length" for this member unless it has its own override.
 template <>
 inline constexpr std::string_view wire::field_name<&file_entry::size> = "length";
+
+namespace {
 
 // A binding states which leaves and keys a format admits.
 struct binding {
@@ -34,13 +40,17 @@ struct binding {
     static constexpr bool leaf = std::same_as<T, std::string> || std::same_as<T, std::uint64_t>;
 };
 
+}  // namespace
+
 int main() {
     using schema = wire::record_schema<file_entry, binding>;
     static_assert(schema::unique, "two members resolve to the same key");
-    auto print = [](char const* label, wire::key_order order) {
+    static_assert(wire::source_for<file_entry, binding>, "a member has no leaf in the binding");
+    auto const print = [](char const* label, wire::key_order order) {
         std::cout << label << ':';
-        for (auto i : schema::permutation(order))
+        for (auto const i : schema::permutation(order)) {
             std::cout << ' ' << schema::declared[i];
+        }
         std::cout << '\n';
     };
     print("declaration", wire::key_order::declaration);

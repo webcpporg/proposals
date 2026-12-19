@@ -62,11 +62,10 @@ concept dynamic_map = !described<T> && stable_range<T> && requires {
     report a duplicate.
 */
 template <class T>
-concept unique_map =
-    dynamic_map<T> && requires(T& out, typename T::key_type k, typename T::mapped_type v) {
-        { out.clear() } -> std::same_as<void>;
-        { out.emplace(std::move(k), std::move(v)).second } -> std::convertible_to<bool>;
-    };
+concept unique_map = dynamic_map<T> && requires(T& out, T::key_type k, T::mapped_type v) {
+    { out.clear() } -> std::same_as<void>;
+    { out.emplace(std::move(k), std::move(v)).second } -> std::convertible_to<bool>;
+};
 
 /** A dynamic map that input can fill: every unique map can. */
 template <class T>
