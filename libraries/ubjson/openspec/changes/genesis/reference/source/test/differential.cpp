@@ -36,6 +36,7 @@ class generator {
     bool noops_{};
 
     std::uint64_t pick(std::uint64_t n) { return rng_() % n; }
+
     bool chance(unsigned percent) { return pick(100) < percent; }
 
     void maybe_noop(encoder& e) {
@@ -90,11 +91,11 @@ class generator {
 
     ub::marker any_type(bool containers) {
         static constexpr std::array<ub::marker, 15> all{
-            ub::marker::null,     ub::marker::boolean_true, ub::marker::boolean_false,
-            ub::marker::int8,     ub::marker::uint8,        ub::marker::int16,
-            ub::marker::int32,    ub::marker::int64,        ub::marker::float32,
-            ub::marker::float64,  ub::marker::high_precision, ub::marker::character,
-            ub::marker::string,   ub::marker::array_begin,  ub::marker::object_begin};
+            ub::marker::null,    ub::marker::boolean_true,   ub::marker::boolean_false,
+            ub::marker::int8,    ub::marker::uint8,          ub::marker::int16,
+            ub::marker::int32,   ub::marker::int64,          ub::marker::float32,
+            ub::marker::float64, ub::marker::high_precision, ub::marker::character,
+            ub::marker::string,  ub::marker::array_begin,    ub::marker::object_begin};
         return all[pick(containers ? all.size() : all.size() - 2)];
     }
 
@@ -201,7 +202,8 @@ public:
         encoder e{sink(out), o};
         if (noops_ && chance(30))
             (void)e.noop();
-        value(e, t, static_cast<int>(2 + pick(4)), chance(80) ? ub::marker::object_begin : ub::marker::none);
+        value(e, t, static_cast<int>(2 + pick(4)),
+              chance(80) ? ub::marker::object_begin : ub::marker::none);
         if (noops_ && chance(30))
             (void)e.noop();
         BOOST_TEST(!e.error());
@@ -233,7 +235,9 @@ std::string copy(ub::byte_view in) {
                 break;
             case ub::event_kind::character: (void)e.character(static_cast<char>(ev.integer)); break;
             case ub::event_kind::string: (void)e.string(ub::as_text(ev.data)); break;
-            case ub::event_kind::high_precision: (void)e.high_precision(ub::as_text(ev.data)); break;
+            case ub::event_kind::high_precision:
+                (void)e.high_precision(ub::as_text(ev.data));
+                break;
             case ub::event_kind::key: (void)e.key(ub::as_text(ev.data)); break;
             case ub::event_kind::array_begin: (void)e.begin_array(header); break;
             case ub::event_kind::object_begin: (void)e.begin_object(header); break;

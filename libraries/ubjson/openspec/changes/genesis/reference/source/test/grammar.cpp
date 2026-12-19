@@ -94,9 +94,11 @@ void markers_outside_the_grammar() {
         auto const t = cursor_whole(typed);
         BOOST_TEST_EQ(!t.error, ub::is_value_marker(m));
         // The same byte as a length marker.
-        std::vector<std::byte> length{std::byte{0x53}, static_cast<std::byte>(b), std::byte{0},
-                                      std::byte{0}, std::byte{0}, std::byte{0},  std::byte{0},
-                                      std::byte{0}, std::byte{0}, std::byte{0}};
+        std::vector<std::byte> length{std::byte{0x53}, static_cast<std::byte>(b),
+                                      std::byte{0},    std::byte{0},
+                                      std::byte{0},    std::byte{0},
+                                      std::byte{0},    std::byte{0},
+                                      std::byte{0},    std::byte{0}};
         auto const l = cursor_whole(length);
         if (ub::is_integer_marker(m))
             BOOST_TEST(l.error == errc::trailing_data || !l.error);

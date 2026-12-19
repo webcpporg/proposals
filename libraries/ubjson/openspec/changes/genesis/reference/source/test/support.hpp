@@ -52,7 +52,9 @@ inline void expect(bool ok, char const* what) {
     }
 }
 
-inline bool support_ok() { return support_failures() == 0; }
+inline bool support_ok() {
+    return support_failures() == 0;
+}
 
 /** Parse "5b 24 55" into bytes. */
 inline bytes hex(std::string_view text) {
@@ -104,7 +106,9 @@ inline std::string quote(std::string_view text) {
     return out + "\"";
 }
 
-inline char marker_char(ub::marker m) { return static_cast<char>(m); }
+inline char marker_char(ub::marker m) {
+    return static_cast<char>(m);
+}
 
 inline std::string container(char open, std::optional<std::uint64_t> count, ub::marker type) {
     std::string s(1, open);
@@ -135,7 +139,9 @@ public:
             out_ += ' ';
         out_ += token;
     }
+
     std::string const& str() const { return out_; }
+
     void clear() { out_.clear(); }
 };
 
@@ -159,34 +165,42 @@ struct recorder {
         ++begins;
         return true;
     }
+
     bool on_document_end(code&) {
         ++ends;
         return true;
     }
+
     bool on_null(code&) {
         t.add("Z");
         return true;
     }
+
     bool on_bool(bool b, code&) {
         t.add(b ? "T" : "F");
         return true;
     }
+
     bool on_integer(std::int64_t v, ub::marker m, code&) {
         t.add(std::string(1, marker_char(m)) + std::to_string(v));
         return true;
     }
+
     bool on_float32(float f, code&) {
         t.add(bits_token(ub::marker::float32, std::bit_cast<std::uint32_t>(f)));
         return true;
     }
+
     bool on_float64(double d, code&) {
         t.add(bits_token(ub::marker::float64, std::bit_cast<std::uint64_t>(d)));
         return true;
     }
+
     bool on_char(char c, code&) {
         t.add("C" + std::to_string(static_cast<unsigned char>(c)));
         return true;
     }
+
     bool size(std::size_t n) {
         expect(!sized, "one size callback per value");
         sized = true;
@@ -194,6 +208,7 @@ struct recorder {
         text.clear();
         return true;
     }
+
     bool part(std::string_view s, std::size_t n) {
         expect(sized, "size callback before fragments");
         expect(!s.empty(), "nonempty partial fragment");
@@ -202,6 +217,7 @@ struct recorder {
         expect(n < declared, "partial fragment before the end");
         return true;
     }
+
     bool whole(char tag, std::string_view s, std::size_t n) {
         expect(sized, "size callback before fragments");
         text.append(s);
@@ -212,31 +228,45 @@ struct recorder {
         sized = false;
         return true;
     }
+
     bool on_string_size(std::size_t n, code&) { return size(n); }
+
     bool on_string_part(std::string_view s, std::size_t n, code&) { return part(s, n); }
+
     bool on_string(std::string_view s, std::size_t n, code&) { return whole('S', s, n); }
+
     bool on_key_size(std::size_t n, code&) { return size(n); }
+
     bool on_key_part(std::string_view s, std::size_t n, code&) { return part(s, n); }
+
     bool on_key(std::string_view s, std::size_t n, code&) { return whole('K', s, n); }
+
     bool on_high_precision_size(std::size_t n, code&) { return size(n); }
+
     bool on_high_precision_part(std::string_view s, std::size_t n, code&) { return part(s, n); }
+
     bool on_high_precision(std::string_view s, std::size_t n, code&) { return whole('H', s, n); }
+
     bool on_array_begin(ub::container_header h, code&) {
         t.add(container('[', h.count, h.type));
         return true;
     }
+
     bool on_array_end(std::size_t, code&) {
         t.add("]");
         return true;
     }
+
     bool on_object_begin(ub::container_header h, code&) {
         t.add(container('{', h.count, h.type));
         return true;
     }
+
     bool on_object_end(std::size_t, code&) {
         t.add("}");
         return true;
     }
+
     bool on_noop(code&) {
         ++noops;
         return true;
@@ -319,7 +349,8 @@ inline void walk(ub::views::value_view v, trace_builder& t) {
         case kind::high_precision: t.add("H" + quote(*v.as_high_precision())); return;
         case kind::array: {
             auto a = *v.as_array();
-            t.add(container('[', a.counted() ? std::optional<std::uint64_t>(a.size()) : std::nullopt,
+            t.add(container('[',
+                            a.counted() ? std::optional<std::uint64_t>(a.size()) : std::nullopt,
                             a.element_type()));
             for (auto e : a)
                 walk(e, t);
@@ -328,7 +359,8 @@ inline void walk(ub::views::value_view v, trace_builder& t) {
         }
         case kind::object: {
             auto o = *v.as_object();
-            t.add(container('{', o.counted() ? std::optional<std::uint64_t>(o.size()) : std::nullopt,
+            t.add(container('{',
+                            o.counted() ? std::optional<std::uint64_t>(o.size()) : std::nullopt,
                             o.element_type()));
             for (auto [k, e] : o) {
                 t.add("K" + quote(k));

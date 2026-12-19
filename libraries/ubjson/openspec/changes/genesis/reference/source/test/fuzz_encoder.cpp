@@ -33,12 +33,12 @@ class operations {
 
     ub::marker any_marker() {
         static constexpr std::array<ub::marker, 20> all{
-            ub::marker::none,          ub::marker::null,        ub::marker::boolean_true,
-            ub::marker::boolean_false, ub::marker::int8,        ub::marker::uint8,
-            ub::marker::int16,         ub::marker::int32,       ub::marker::int64,
-            ub::marker::float32,       ub::marker::float64,     ub::marker::high_precision,
-            ub::marker::character,     ub::marker::string,      ub::marker::array_begin,
-            ub::marker::object_begin,  ub::marker::noop,        ub::marker::array_end,
+            ub::marker::none,          ub::marker::null,    ub::marker::boolean_true,
+            ub::marker::boolean_false, ub::marker::int8,    ub::marker::uint8,
+            ub::marker::int16,         ub::marker::int32,   ub::marker::int64,
+            ub::marker::float32,       ub::marker::float64, ub::marker::high_precision,
+            ub::marker::character,     ub::marker::string,  ub::marker::array_begin,
+            ub::marker::object_begin,  ub::marker::noop,    ub::marker::array_end,
             ub::marker::type,          ub::marker::count};
         return all[pick(all.size())];
     }
@@ -56,10 +56,10 @@ public:
     explicit operations(std::uint64_t s) : rng_(s) {}
 
     encoder::result_type apply(encoder& e) {
-        static constexpr std::array<std::string_view, 6> texts{"", "a", "\xc3\xa9", "\xff",
-                                                               "\xed\xa0\x80", "N"};
-        static constexpr std::array<std::string_view, 6> numbers{"0", "-1.5e3", "01", "",
-                                                                 "1.", "123456789012345678901234"};
+        static constexpr std::array<std::string_view, 6> texts{
+            "", "a", "\xc3\xa9", "\xff", "\xed\xa0\x80", "N"};
+        static constexpr std::array<std::string_view, 6> numbers{
+            "0", "-1.5e3", "01", "", "1.", "123456789012345678901234"};
         static constexpr std::array<std::byte, 3> blob{std::byte{1}, std::byte{0x4e},
                                                        std::byte{0xff}};
         switch (pick(17)) {
@@ -112,8 +112,8 @@ void sequences() {
         if (e.done()) {
             ++complete;
             if (!BOOST_TEST(!back.error))
-                std::printf("seed %llu sequence %d: %s\n", static_cast<unsigned long long>(seed),
-                            i, to_hex(ub::as_bytes(out)).c_str());
+                std::printf("seed %llu sequence %d: %s\n", static_cast<unsigned long long>(seed), i,
+                            to_hex(ub::as_bytes(out)).c_str());
         } else {
             // Never an invalid byte: the output is a prefix of some document. It can
             // already be complete on the wire when the open containers are counted
@@ -122,9 +122,8 @@ void sequences() {
             code ec;
             prefix.write_some(true, ub::as_bytes(out), ec);
             if (!BOOST_TEST(!ec))
-                std::printf("seed %llu sequence %d: %s %s\n",
-                            static_cast<unsigned long long>(seed), i, ec.message().c_str(),
-                            to_hex(ub::as_bytes(out)).c_str());
+                std::printf("seed %llu sequence %d: %s %s\n", static_cast<unsigned long long>(seed),
+                            i, ec.message().c_str(), to_hex(ub::as_bytes(out)).c_str());
             if (prefix.done())
                 BOOST_TEST(e.depth() > 0);
             else

@@ -157,11 +157,15 @@ private:
     using outcome = std::optional<step>;
 
     parser_frame* frames() noexcept { return use_fixed_ ? fixed_.data() : owned_.data(); }
+
     parser_frame& top() noexcept { return frames()[depth_ - 1]; }
+
     [[nodiscard]] std::size_t avail() const noexcept { return size_ - pos_; }
+
     [[nodiscard]] marker peek() const noexcept {
         return static_cast<marker>(std::to_integer<std::uint8_t>(in_[pos_]));
     }
+
     void take(std::size_t n) noexcept {
         pos_ += n;
         total_ += n;
@@ -452,8 +456,8 @@ private:
         auto const n = static_cast<std::uint64_t>(v);
         if (purpose_ == purpose::count)
             return counted(n);
-        auto const limit = purpose_ == purpose::number ? limits_.max_number_size
-                                                       : limits_.max_string_size;
+        auto const limit =
+            purpose_ == purpose::number ? limits_.max_number_size : limits_.max_string_size;
         if (n > limit)
             return fail(errc::size_limit_exceeded, length_at_);
         length_ = remaining_ = n;
@@ -625,7 +629,7 @@ private:
         begin_ = f.begin;
         payload_at_ = total_;
         auto& e = prepare(f.kind == marker::array_begin ? event_kind::array_begin
-                                                       : event_kind::object_begin);
+                                                        : event_kind::object_begin);
         e.depth = static_cast<std::uint32_t>(depth_ - 1);
         e.element_type = f.type;
         e.counted = f.counted;
@@ -696,8 +700,7 @@ public:
         if (state_ == state::finished)
             return {0, status::complete};
         auto const used = total_ - root_;
-        auto const budget =
-            limits_.max_document_size > used ? limits_.max_document_size - used : 0;
+        auto const budget = limits_.max_document_size > used ? limits_.max_document_size - used : 0;
         clamped_ = input.size() > budget;
         in_ = input.data();
         size_ = clamped_ ? budget : input.size();

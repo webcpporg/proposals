@@ -27,8 +27,11 @@ using encoder = ub::encoder<sink>;
 struct session {
     std::string out;
     encoder e;
+
     explicit session(ub::encode_options const& o = {}) : e(sink(out), o) {}
+
     std::string bytes() const { return to_hex(ub::as_bytes(out)); }
+
     std::string trace() const { return cursor_whole(ub::as_bytes(out)).trace; }
 };
 
@@ -69,6 +72,7 @@ void minimal_integers() {
         std::int64_t value;
         char const* bytes;
     };
+
     for (auto const& r : std::vector<row>{
              {0, "55 00"},
              {127, "55 7f"},
@@ -316,18 +320,21 @@ void misuses() {
            [](encoder& e) { return e.end_array(); }, errc::count_mismatch);
     misuse([](encoder& e) { (void)e.begin_array({1}), (void)e.null(); },
            [](encoder& e) { return e.null(); }, errc::count_mismatch);
-    misuse([](encoder& e) { (void)e.begin_object({0}); },
-           [](encoder& e) { return e.key("a"); }, errc::count_mismatch);
+    misuse([](encoder& e) { (void)e.begin_object({0}); }, [](encoder& e) { return e.key("a"); },
+           errc::count_mismatch);
     misuse([](encoder& e) { (void)e.null(); }, [](encoder& e) { return e.null(); },
            errc::trailing_data);
     misuse([](encoder& e) { (void)e.begin_array(), (void)e.end_array(); },
            [](encoder& e) { return e.begin_array(); }, errc::trailing_data);
-    misuse(nothing, [](encoder& e) { return e.begin_array({std::nullopt, ub::marker::uint8}); },
-           errc::missing_count);
-    misuse(nothing, [](encoder& e) { return e.begin_array({1, ub::marker::noop}); },
-           errc::invalid_container_type);
-    misuse(nothing, [](encoder& e) { return e.begin_object({1, ub::marker::array_end}); },
-           errc::invalid_container_type);
+    misuse(
+        nothing, [](encoder& e) { return e.begin_array({std::nullopt, ub::marker::uint8}); },
+        errc::missing_count);
+    misuse(
+        nothing, [](encoder& e) { return e.begin_array({1, ub::marker::noop}); },
+        errc::invalid_container_type);
+    misuse(
+        nothing, [](encoder& e) { return e.begin_object({1, ub::marker::array_end}); },
+        errc::invalid_container_type);
     misuse([](encoder& e) { (void)e.begin_array({2, ub::marker::uint8}); },
            [](encoder& e) { return e.integer(256); }, errc::integer_overflow);
     misuse([](encoder& e) { (void)e.begin_array({2, ub::marker::uint8}); },
@@ -349,9 +356,9 @@ void misuses() {
     misuse(nothing, [](encoder& e) { return e.high_precision("NaN"); }, errc::invalid_number);
     misuse(nothing, [](encoder& e) { return e.character('\x80'); }, errc::invalid_char);
     misuse(nothing, [](encoder& e) { return e.floating(16, 0); }, errc::invalid_argument);
-    misuse(nothing,
-           [](encoder& e) { return e.float64(std::numeric_limits<double>::infinity()); },
-           errc::unsupported_value);
+    misuse(
+        nothing, [](encoder& e) { return e.float64(std::numeric_limits<double>::infinity()); },
+        errc::unsupported_value);
     misuse(nothing, [](encoder& e) { return e.float32(std::nanf("")); }, errc::unsupported_value);
 }
 
@@ -379,20 +386,21 @@ void unclosed() {
 void non_finite_policies() {
     ub::encode_options keep;
     keep.non_finite = ub::non_finite::preserve;
-    BOOST_TEST_EQ(encode([](auto& e) { (void)e.float32(std::numeric_limits<float>::infinity()); },
-                         keep),
-                  "64 7f 80 00 00");
+    BOOST_TEST_EQ(
+        encode([](auto& e) { (void)e.float32(std::numeric_limits<float>::infinity()); }, keep),
+        "64 7f 80 00 00");
     ub::encode_options as_null;
     as_null.non_finite = ub::non_finite::null;
     BOOST_TEST_EQ(
         encode([](auto& e) { (void)e.float64(-std::numeric_limits<double>::infinity()); }, as_null),
         "5a");
-    BOOST_TEST_EQ(encode([](auto& e) {
-                      (void)e.begin_array({1, ub::marker::null});
-                      (void)e.float64(std::nan(""));
-                      (void)e.end_array();
-                  },
-                         as_null),
+    BOOST_TEST_EQ(encode(
+                      [](auto& e) {
+                          (void)e.begin_array({1, ub::marker::null});
+                          (void)e.float64(std::nan(""));
+                          (void)e.end_array();
+                      },
+                      as_null),
                   "5b 24 5a 23 55 01");
     session s(as_null);
     (void)s.e.begin_array({1, ub::marker::float64});
@@ -476,9 +484,10 @@ void round_trip_of_every_construct() {
     (void)e.end_object();
     BOOST_TEST(s.e.done());
     BOOST_TEST(!s.e.error());
-    BOOST_TEST_EQ(s.trace(),
-                  "{ K\"n\" Z K\"b\" T K\"i\" I-300 K\"f\" d3f000000 K\"h\" H\"1.5e300\" K\"c\" "
-                  "C122 K\"s\" S\"\\xc3\\xa9\" K\"a\" [$[#2 [ ] [#1 H\"18446744073709551615\" ] ] }");
+    BOOST_TEST_EQ(
+        s.trace(),
+        "{ K\"n\" Z K\"b\" T K\"i\" I-300 K\"f\" d3f000000 K\"h\" H\"1.5e300\" K\"c\" "
+        "C122 K\"s\" S\"\\xc3\\xa9\" K\"a\" [$[#2 [ ] [#1 H\"18446744073709551615\" ] ] }");
 }
 
 /** Encoder rows of the jsoncons 1.10.0 comparison (spec-ubjson section 12). */

@@ -78,6 +78,7 @@ void offsets_and_positions() {
     auto const in = hex("4e 7b 55 01 61 5b 24 55 23 55 02 07 08 7d");
     ub::cursor c(in);
     code ec;
+
     struct row {
         ub::event_kind kind;
         std::size_t begin, payload, end;
@@ -85,6 +86,7 @@ void offsets_and_positions() {
         std::uint32_t depth;
         bool typed;
     };
+
     using k = ub::event_kind;
     using p = wire::position;
     std::vector<row> const want{
@@ -208,6 +210,7 @@ void framing() {
 /** Prints every key with its depth: the generic algorithm under test. */
 struct key_printer {
     std::string out;
+
     wire::flow operator()(wire::event const& e, code&) {
         if (e.where == wire::position::key) {
             out += std::string(wire::as_text(e.data)) + "@" + std::to_string(e.depth) + " ";
@@ -218,9 +221,9 @@ struct key_printer {
 
 void drive() {
     // {"a":[1,{"b":null}],"c":"x","d":[$U#2 7 8]}
-    auto const in = hex(
-        "7b 55 01 61 5b 55 01 7b 55 01 62 5a 7d 5d 55 01 63 53 55 01 78 "
-        "55 01 64 5b 24 55 23 55 02 07 08 7d");
+    auto const in =
+        hex("7b 55 01 61 5b 55 01 7b 55 01 62 5a 7d 5d 55 01 63 53 55 01 78 "
+            "55 01 64 5b 24 55 23 55 02 07 08 7d");
     ub::cursor c(in);
     key_printer v;
     code ec;
@@ -292,8 +295,9 @@ struct toy_binding {
 
 void typed_input() {
     // [{"name":"demo","length":42}] as a counted array of an unsized object.
-    auto const in = hex("5b 23 55 01 7b 55 04 6e 61 6d 65 53 55 04 64 65 6d 6f 55 06 6c 65 6e 67 "
-                        "74 68 55 2a 7d");
+    auto const in =
+        hex("5b 23 55 01 7b 55 04 6e 61 6d 65 53 55 04 64 65 6d 6f 55 06 6c 65 6e 67 "
+            "74 68 55 2a 7d");
     ub::cursor c(in);
     std::vector<model::file_entry> out;
     wire::typed_reader<std::vector<model::file_entry>, toy_binding> reader(out);

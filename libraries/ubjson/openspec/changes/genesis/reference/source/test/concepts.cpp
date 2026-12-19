@@ -103,9 +103,8 @@ static_assert(!std::constructible_from<ub::cursor, std::vector<std::byte>>);
 
 // Caller storage for indexes: mutable, borrowed spans of slots.
 template <class I>
-concept index_storage = requires(std::span<std::byte const> in, I&& i) {
-    ub::parse_view(in, static_cast<I&&>(i));
-};
+concept index_storage =
+    requires(std::span<std::byte const> in, I&& i) { ub::parse_view(in, static_cast<I&&>(i)); };
 static_assert(index_storage<std::span<bv::index_record>>);
 static_assert(index_storage<std::vector<bv::index_record>&>);
 static_assert(!index_storage<std::vector<bv::index_record>>);

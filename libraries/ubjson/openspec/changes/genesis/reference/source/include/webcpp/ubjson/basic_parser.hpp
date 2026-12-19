@@ -76,14 +76,16 @@ class basic_parser {
         switch (e.kind) {
             case event_kind::string:
                 if constexpr (requires { handler_.on_string_size(std::size_t{}, ec); }) {
-                    if (sized_first && !handler_.on_string_size(static_cast<std::size_t>(e.length), ec))
+                    if (sized_first &&
+                        !handler_.on_string_size(static_cast<std::size_t>(e.length), ec))
                         return false;
                 }
                 return e.partial ? handler_.on_string_part(text, so_far, ec)
                                  : handler_.on_string(text, so_far, ec);
             case event_kind::key:
                 if constexpr (requires { handler_.on_key_size(std::size_t{}, ec); }) {
-                    if (sized_first && !handler_.on_key_size(static_cast<std::size_t>(e.length), ec))
+                    if (sized_first &&
+                        !handler_.on_key_size(static_cast<std::size_t>(e.length), ec))
                         return false;
                 }
                 return e.partial ? handler_.on_key_part(text, so_far, ec)
@@ -115,17 +117,17 @@ class basic_parser {
             case event_kind::high_precision: return fragment(e, ec, e.first());
             case event_kind::array_begin:
                 return handler_.on_array_begin(
-                    container_header{e.counted ? std::optional<std::uint64_t>(e.length)
-                                               : std::nullopt,
-                                     e.element_type},
+                    container_header{
+                        e.counted ? std::optional<std::uint64_t>(e.length) : std::nullopt,
+                        e.element_type},
                     ec);
             case event_kind::array_end:
                 return handler_.on_array_end(static_cast<std::size_t>(e.length), ec);
             case event_kind::object_begin:
                 return handler_.on_object_begin(
-                    container_header{e.counted ? std::optional<std::uint64_t>(e.length)
-                                               : std::nullopt,
-                                     e.element_type},
+                    container_header{
+                        e.counted ? std::optional<std::uint64_t>(e.length) : std::nullopt,
+                        e.element_type},
                     ec);
             case event_kind::object_end:
                 return handler_.on_object_end(static_cast<std::size_t>(e.length), ec);

@@ -191,7 +191,9 @@ void explicit_fail() {
 struct refusing : recorder {
     int left;
     bool with_code;
+
     refusing(int n, bool c) : left(n), with_code(c) {}
+
     bool count(code& ec) {
         if (--left)
             return true;
@@ -199,6 +201,7 @@ struct refusing : recorder {
             ec = std::make_error_code(std::errc::operation_canceled);
         return false;
     }
+
     bool on_integer(std::int64_t v, ub::marker m, code& ec) {
         return recorder::on_integer(v, m, ec) && count(ec);
     }

@@ -253,8 +253,7 @@ template <stable_byte_range R>
     @return The document or a diagnostic.
 */
 template <stable_byte_range R, detail::index_resource P>
-[[nodiscard]] boost::system::result<document_view, diagnostic> parse_view(R&& input,
-                                                                         P resource) {
+[[nodiscard]] boost::system::result<document_view, diagnostic> parse_view(R&& input, P resource) {
     return parse_view(std::forward<R>(input), parse_options{}, resource);
 }
 

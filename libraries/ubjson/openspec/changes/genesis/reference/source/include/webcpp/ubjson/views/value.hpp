@@ -90,40 +90,51 @@ struct node {
     std::size_t element{no_element};
 
     [[nodiscard]] index_record const& record() const noexcept { return records[index]; }
+
     [[nodiscard]] bool synthesized() const noexcept { return element != no_element; }
 
     [[nodiscard]] marker type() const noexcept {
         return synthesized() ? record().element_type_ : record().type_;
     }
+
     [[nodiscard]] marker element_type() const noexcept {
         return synthesized() ? marker::none : record().element_type_;
     }
+
     [[nodiscard]] std::size_t begin() const noexcept {
         if (!synthesized())
             return record().begin_;
         return record().payload_ + element * payload_size(record().element_type_);
     }
+
     [[nodiscard]] std::size_t payload() const noexcept {
         return synthesized() ? begin() : record().payload_;
     }
+
     [[nodiscard]] std::size_t end() const noexcept {
         return synthesized() ? begin() + payload_size(record().element_type_) : record().end_;
     }
+
     [[nodiscard]] std::uint8_t flags() const noexcept {
         return synthesized() ? typed_flag : record().flags_;
     }
+
     [[nodiscard]] std::uint64_t count() const noexcept {
         return synthesized() ? 0 : record().count_;
     }
+
     [[nodiscard]] std::size_t subtree() const noexcept {
         return synthesized() ? 0 : record().next_;
     }
+
     [[nodiscard]] bool is_collapsed() const noexcept {
         return !synthesized() && collapsed(record().type_, record().element_type_);
     }
+
     [[nodiscard]] byte_view bytes(std::size_t from, std::size_t to) const noexcept {
         return source.subspan(from, to - from);
     }
+
     /** Slots in the subtree of another slot of the same index. */
     [[nodiscard]] std::size_t subtree_at(std::size_t slot) const noexcept {
         return records[slot].next_;
@@ -176,22 +187,28 @@ public:
 
     /** Check for null. @return True for Z. */
     [[nodiscard]] bool is_null() const noexcept { return kind() == kind::null; }
+
     /** Check for a boolean. @return True for T or F. */
     [[nodiscard]] bool is_bool() const noexcept { return kind() == kind::boolean; }
+
     /** Check for an integer. @return True for i U I l L. */
     [[nodiscard]] bool is_integer() const noexcept { return kind() == kind::integer; }
+
     /** Check for a floating value. @return True for d D. */
     [[nodiscard]] bool is_floating() const noexcept { return kind() == kind::floating; }
+
     /** Check for a high-precision number. @return True for H. */
-    [[nodiscard]] bool is_high_precision() const noexcept {
-        return kind() == kind::high_precision;
-    }
+    [[nodiscard]] bool is_high_precision() const noexcept { return kind() == kind::high_precision; }
+
     /** Check for a char. @return True for C. */
     [[nodiscard]] bool is_char() const noexcept { return kind() == kind::character; }
+
     /** Check for a string. @return True for S. */
     [[nodiscard]] bool is_string() const noexcept { return kind() == kind::string; }
+
     /** Check for an array. @return True for [. */
     [[nodiscard]] bool is_array() const noexcept { return kind() == kind::array; }
+
     /** Check for an object. @return True for {. */
     [[nodiscard]] bool is_object() const noexcept { return kind() == kind::object; }
 
@@ -206,7 +223,9 @@ public:
         unsized container, its closing marker. A typed element has no marker.
         @return Bytes borrowed from the input.
     */
-    [[nodiscard]] byte_view encoded_bytes() const noexcept { return n_.bytes(n_.begin(), n_.end()); }
+    [[nodiscard]] byte_view encoded_bytes() const noexcept {
+        return n_.bytes(n_.begin(), n_.end());
+    }
 
     /** The payload without marker, length or header.
 
@@ -481,7 +500,8 @@ public:
     */
     [[nodiscard]] iterator end() const noexcept {
         if (n_.is_collapsed())
-            return iterator({n_.source, n_.records, n_.index, static_cast<std::size_t>(n_.count())});
+            return iterator(
+                {n_.source, n_.records, n_.index, static_cast<std::size_t>(n_.count())});
         return iterator({n_.source, n_.records, n_.index + n_.subtree(), detail::no_element});
     }
 
@@ -503,9 +523,7 @@ public:
     /** Whether the array declared its count.
         @return True for a counted array.
     */
-    [[nodiscard]] bool counted() const noexcept {
-        return (n_.flags() & detail::counted_flag) != 0;
-    }
+    [[nodiscard]] bool counted() const noexcept { return (n_.flags() & detail::counted_flag) != 0; }
 
     /** Find an element.
         @param index Zero-based position.
@@ -570,9 +588,7 @@ public:
     /** Whether the object declared its count.
         @return True for a counted object.
     */
-    [[nodiscard]] bool counted() const noexcept {
-        return (n_.flags() & detail::counted_flag) != 0;
-    }
+    [[nodiscard]] bool counted() const noexcept { return (n_.flags() & detail::counted_flag) != 0; }
 
     /** Find the first member with a key, in one pass.
         @param key Exact key bytes.

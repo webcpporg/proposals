@@ -33,14 +33,19 @@ views::document_view index(bytes const& in) {
     return std::move(*doc);
 }
 
-std::string enc(views::value_view v) { return to_hex(v.encoded_bytes()); }
-std::string pay(views::value_view v) { return to_hex(v.payload_bytes()); }
+std::string enc(views::value_view v) {
+    return to_hex(v.encoded_bytes());
+}
+
+std::string pay(views::value_view v) {
+    return to_hex(v.payload_bytes());
+}
 
 void encoded_intervals() {
     // {"oc":[0,1],"t":[$I#2 256 -256],"s":"hi"} with no-op bytes around the root.
-    auto const in = hex(
-        "4e 7b 55 02 6f 63 5b 23 55 02 55 00 55 01 55 01 74 5b 24 49 23 55 02 01 00 ff 00 "
-        "55 01 73 53 55 02 68 69 7d 4e");
+    auto const in =
+        hex("4e 7b 55 02 6f 63 5b 23 55 02 55 00 55 01 55 01 74 5b 24 49 23 55 02 01 00 ff 00 "
+            "55 01 73 53 55 02 68 69 7d 4e");
     auto doc = index(in);
     auto root = doc.root();
     BOOST_TEST(root.source_range() == (ub::source_range{1, 36}));
@@ -127,12 +132,12 @@ void typed_arrays_without_slots() {
 }
 
 void accessors() {
-    auto const in = hex(
-        "5b 55 ff 69 80 4c 7f ff ff ff ff ff ff ff 64 3f 80 00 00 44 3f b9 99 99 99 99 99 9a "
-        "44 3f f0 00 00 00 00 00 00 43 61 54 5a "
-        "48 55 13 39 32 32 33 33 37 32 30 33 36 38 35 34 37 37 35 38 30 38 "
-        "48 55 03 31 2e 35 48 55 05 31 2e 30 65 31 48 55 02 2d 30 48 55 04 31 65 32 30 "
-        "44 7f f8 00 00 00 00 00 01 5d");
+    auto const in =
+        hex("5b 55 ff 69 80 4c 7f ff ff ff ff ff ff ff 64 3f 80 00 00 44 3f b9 99 99 99 99 99 9a "
+            "44 3f f0 00 00 00 00 00 00 43 61 54 5a "
+            "48 55 13 39 32 32 33 33 37 32 30 33 36 38 35 34 37 37 35 38 30 38 "
+            "48 55 03 31 2e 35 48 55 05 31 2e 30 65 31 48 55 02 2d 30 48 55 04 31 65 32 30 "
+            "44 7f f8 00 00 00 00 00 01 5d");
     auto doc = index(in);
     auto a = *doc.root().as_array();
     auto at = [&](std::size_t i) { return *a.at(i); };
@@ -187,8 +192,7 @@ void exact_number_conversion() {
                   (std::numeric_limits<std::uint64_t>::max)());
     BOOST_TEST(d::number_to_integer<std::uint64_t>("18446744073709551616").error() ==
                ub::errc::integer_overflow);
-    BOOST_TEST(d::number_to_integer<int>("1e-999999999999").error() ==
-               ub::errc::unsupported_value);
+    BOOST_TEST(d::number_to_integer<int>("1e-999999999999").error() == ub::errc::unsupported_value);
     BOOST_TEST(d::number_to_integer<int>("1e999999999999").error() == ub::errc::integer_overflow);
     BOOST_TEST_EQ(*d::number_to_integer<int>("0e999999999999"), 0);
     BOOST_TEST(d::number_to_integer<int>("01").error() == ub::errc::invalid_number);
@@ -245,15 +249,18 @@ void nested_optimized() {
 // Count only allocations through this resource.
 struct tracked final : std::pmr::memory_resource {
     std::size_t live{}, allocations{};
+
     void* do_allocate(std::size_t n, std::size_t a) override {
         ++allocations;
         live += n;
         return std::pmr::new_delete_resource()->allocate(n, a);
     }
+
     void do_deallocate(void* p, std::size_t n, std::size_t a) override {
         live -= n;
         std::pmr::new_delete_resource()->deallocate(p, n, a);
     }
+
     bool do_is_equal(std::pmr::memory_resource const& o) const noexcept override {
         return this == &o;
     }

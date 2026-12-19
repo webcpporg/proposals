@@ -58,8 +58,8 @@ struct token {
 
     /** A length or count with the smallest marker: U, I, l, then L. */
     void length(std::uint64_t n) noexcept {
-        auto const m = n <= 255         ? marker::uint8
-                       : n <= 32767     ? marker::int16
+        auto const m = n <= 255          ? marker::uint8
+                       : n <= 32767      ? marker::int16
                        : n <= 2147483647 ? marker::int32
                                          : marker::int64;
         put(m);
@@ -270,8 +270,8 @@ private:
             if (!is_value_marker(h.type))
                 return fail(errc::invalid_container_type);
         }
-        if (h.count && *h.count > static_cast<std::uint64_t>(
-                                      (std::numeric_limits<std::int64_t>::max)()))
+        if (h.count &&
+            *h.count > static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)()))
             return fail(errc::size_limit_exceeded);
         if (frames_.size() >= options_.max_depth)
             return fail(errc::depth_limit_exceeded);
@@ -465,7 +465,8 @@ public:
         the sticky failure.
     */
     result_type float32(float value) {
-        return write_float(std::isfinite(value), marker::float32, std::bit_cast<std::uint32_t>(value));
+        return write_float(std::isfinite(value), marker::float32,
+                           std::bit_cast<std::uint32_t>(value));
     }
 
     /** Write a binary64 value with D, keeping its bits.
@@ -474,7 +475,8 @@ public:
         the sticky failure.
     */
     result_type float64(double value) {
-        return write_float(std::isfinite(value), marker::float64, std::bit_cast<std::uint64_t>(value));
+        return write_float(std::isfinite(value), marker::float64,
+                           std::bit_cast<std::uint64_t>(value));
     }
 
     /** Write raw IEEE bits with d (width 32) or D (width 64).
@@ -605,9 +607,8 @@ public:
     result_type noop() {
         if (error_)
             return error_;
-        if (!frames_.empty() &&
-            (frames_.back().type != marker::none ||
-             (frames_.back().counted && frames_.back().remaining == 0)))
+        if (!frames_.empty() && (frames_.back().type != marker::none ||
+                                 (frames_.back().counted && frames_.back().remaining == 0)))
             return fail(errc::invalid_state);
         if (!budget(1))
             return error_;

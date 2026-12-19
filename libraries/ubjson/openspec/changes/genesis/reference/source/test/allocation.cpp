@@ -32,8 +32,13 @@ void* operator new(std::size_t n) {
     std::abort();
 }
 
-void operator delete(void* p) noexcept { std::free(p); }
-void operator delete(void* p, std::size_t) noexcept { std::free(p); }
+void operator delete(void* p) noexcept {
+    std::free(p);
+}
+
+void operator delete(void* p, std::size_t) noexcept {
+    std::free(p);
+}
 
 // Standard memory resources may use the aligned forms (libstdc++ always does).
 void* operator new(std::size_t n, std::align_val_t alignment) {
@@ -68,22 +73,39 @@ using namespace test;
 /** A handler that does nothing, so that only the parser could allocate. */
 struct quiet {
     bool on_document_begin(code&) { return true; }
+
     bool on_document_end(code&) { return true; }
+
     bool on_null(code&) { return true; }
+
     bool on_bool(bool, code&) { return true; }
+
     bool on_integer(std::int64_t, ub::marker, code&) { return true; }
+
     bool on_float32(float, code&) { return true; }
+
     bool on_float64(double, code&) { return true; }
+
     bool on_char(char, code&) { return true; }
+
     bool on_string_part(std::string_view, std::size_t, code&) { return true; }
+
     bool on_string(std::string_view, std::size_t, code&) { return true; }
+
     bool on_key_part(std::string_view, std::size_t, code&) { return true; }
+
     bool on_key(std::string_view, std::size_t, code&) { return true; }
+
     bool on_high_precision_part(std::string_view, std::size_t, code&) { return true; }
+
     bool on_high_precision(std::string_view, std::size_t, code&) { return true; }
+
     bool on_array_begin(ub::container_header, code&) { return true; }
+
     bool on_array_end(std::size_t, code&) { return true; }
+
     bool on_object_begin(ub::container_header, code&) { return true; }
+
     bool on_object_end(std::size_t, code&) { return true; }
 };
 

@@ -248,7 +248,8 @@ template <class T>
     } else {
         // -magnitude fits iff magnitude - 1 <= max.
         using U = std::make_unsigned_t<T>;
-        auto const limit = static_cast<std::uint64_t>(static_cast<U>((std::numeric_limits<T>::max)())) + 1;
+        auto const limit =
+            static_cast<std::uint64_t>(static_cast<U>((std::numeric_limits<T>::max)())) + 1;
         if (magnitude > limit)
             return make_error_code(errc::integer_overflow);
         return static_cast<T>(-static_cast<T>(magnitude - 1) - 1);
