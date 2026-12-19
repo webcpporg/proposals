@@ -141,6 +141,9 @@ The compact strict index uses 12 bytes per record when its offsets, jumps
 and counts fit. With room in the table, it can append a complete validated
 scalar or key in one step. Wider tables and inspection can use more memory.
 Allow for unused capacity and for both allocations during growth.
+In a debug build of the MSVC standard library, whose checked iterators are
+on by default, the vector that holds a growable index also requests a small
+block of the resource when it is built and each time the document moves.
 
 For a growable table, pass a pointer to a
 https://en.cppreference.com/w/cpp/memory/memory_resource.html[standard memory resource]
