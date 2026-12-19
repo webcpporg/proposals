@@ -481,6 +481,27 @@ void round_trip_of_every_construct() {
                   "C122 K\"s\" S\"\\xc3\\xa9\" K\"a\" [$[#2 [ ] [#1 H\"18446744073709551615\" ] ] }");
 }
 
+/** Encoder rows of the jsoncons 1.10.0 comparison (spec-ubjson section 12). */
+void jsoncons_differences() {
+    // J16: a string is validated before anything is written.
+    session bad;
+    BOOST_TEST(bad.e.string("\xff").error() == ub::errc::invalid_utf8);
+    BOOST_TEST(bad.out.empty());
+    // J17: an unsigned value above the int64 range is written as H, never dropped.
+    BOOST_TEST_EQ(encode([](auto& e) { (void)e.integer(std::uint64_t{1} << 63); }).substr(0, 8),
+                  "48 55 13");
+    // J18: infinity and NaN are refused by default, never written silently.
+    session inf;
+    BOOST_TEST(inf.e.float32(std::numeric_limits<float>::infinity()).error() ==
+               ub::errc::unsupported_value);
+    // J19: a double keeps D even when float32 would hold it; jsoncons narrows to d.
+    BOOST_TEST_EQ(encode([](auto& e) { (void)e.float64(1.0); }), "44 3f f0 00 00 00 00 00 00");
+    // J20: minimal integer markers, as jsoncons: U for 0 to 255, i for -128 to -1.
+    BOOST_TEST_EQ(encode([](auto& e) { (void)e.integer(200); }), "55 c8");
+    // J21: the container form is the caller's: unsized unless a count is declared.
+    BOOST_TEST_EQ(encode([](auto& e) { (void)e.begin_array(), (void)e.end_array(); }), "5b 5d");
+}
+
 }  // namespace
 
 int main() {
@@ -493,6 +514,7 @@ int main() {
     non_finite_policies();
     budgets_and_sinks();
     round_trip_of_every_construct();
+    jsoncons_differences();
     BOOST_TEST(test::support_ok());
     return boost::report_errors();
 }

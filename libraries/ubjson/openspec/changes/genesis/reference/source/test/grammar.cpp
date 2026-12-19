@@ -105,6 +105,49 @@ void markers_outside_the_grammar() {
     }
 }
 
+/** Decoder rows of the jsoncons 1.10.0 comparison (spec-ubjson section 12).
+    Each check pins this library's behavior where jsoncons differs. */
+void jsoncons_differences() {
+    using ub::errc;
+    auto error = [](std::string const& h) { return cursor_whole(hex(h)); };
+    // J2: no-op bytes before the root are skipped and the value is read.
+    BOOST_TEST_EQ(error("4e 4e 5a").trace, "Z");
+    // J3: a no-op in a counted array does not consume an element.
+    BOOST_TEST_EQ(error("5b 23 55 02 4e 55 01 55 02").trace, "[#2 U1 U2 ]");
+    // J4: a no-op between a key and its value is skipped; the value is still read.
+    BOOST_TEST_EQ(error("7b 55 01 61 4e 54 7d").trace, "{ K\"a\" T }");
+    // J5: a no-op at a key position is skipped.
+    BOOST_TEST_EQ(error("7b 4e 55 01 61 54 7d").trace, "{ K\"a\" T }");
+    // J6: the optimized type is validated when the header is read, even for count 0.
+    BOOST_TEST(error("5b 24 41 23 55 00").error == errc::invalid_container_type);
+    // J7: no-op is not a container type (Draft 12 repository text).
+    BOOST_TEST(error("5b 24 4e 23 55 02").error == errc::invalid_container_type);
+    // J11: H text must be a JSON number; jsoncons accepts any text.
+    BOOST_TEST(error("48 55 03 61 62 63").error == errc::invalid_number);
+    BOOST_TEST(error("48 55 00").error == errc::invalid_number);
+    BOOST_TEST(error("48 55 02 30 31").error == errc::invalid_number);
+    // J15: bytes after the root other than no-op are an error; jsoncons ignores them.
+    BOOST_TEST(error("5a 5a").error == errc::trailing_data);
+    // J22: a typed uint8 array is available as binary, and also as an array of integers.
+    auto const bin = hex("5b 24 55 23 55 02 01 02");
+    auto doc = ub::parse_view(bin);
+    BOOST_TEST(doc && doc->root().as_binary()->size() == 2u);
+    BOOST_TEST(doc && *doc->root().at(1)->as_integer<int>() == 2);
+}
+
+void errors() {
+    auto const& cat = ub::ubjson_category();
+    BOOST_TEST_EQ(std::string(cat.name()), "webcpp.ubjson");
+    BOOST_TEST_EQ(ub::make_error_code(ub::errc::invalid_marker).message(), "invalid_marker");
+    BOOST_TEST_EQ(ub::make_error_code(ub::errc::sink_rejected).message(), "sink_rejected");
+    BOOST_TEST_EQ(cat.message(36), "unknown ubjson error");
+    BOOST_TEST_EQ(cat.message(-1), "unknown ubjson error");
+    code ec = ub::errc::incomplete;
+    BOOST_TEST(&ec.category() == &cat);
+    BOOST_TEST(ec == ub::errc::incomplete);
+    BOOST_TEST(ec != webcpp::wire::errc::incomplete);
+}
+
 }  // namespace
 
 int main() {
@@ -114,6 +157,8 @@ int main() {
         check_invalid(c);
     depth_boundary();
     markers_outside_the_grammar();
+    jsoncons_differences();
+    errors();
     BOOST_TEST(test::support_ok());
     return boost::report_errors();
 }
