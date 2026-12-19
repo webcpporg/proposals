@@ -1,0 +1,14 @@
+{
+    "key": "bson",
+    "name": "bson",
+    "authors": [
+        "R"
+    ],
+    "description": "Strict BSON 1.1 reading, incremental parsing, borrowed document views and a validating encoder, built on WebCPP Wire.",
+    "category": [
+        "Serialization"
+    ],
+    "maintainers": [],
+    "cxxstd": "23",
+    "port-of": null
+}

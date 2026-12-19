@@ -1,0 +1,12 @@
+* text=auto
+*.hpp text eol=lf
+*.cpp text eol=lf
+*.py text eol=lf
+*.sh text eol=lf
+*.json text eol=lf
+*.adoc text eol=lf
+*.md text eol=lf
+*.csv text eol=lf
+*.expected text eol=lf
+Jamfile text eol=lf
+*.jam text eol=lf

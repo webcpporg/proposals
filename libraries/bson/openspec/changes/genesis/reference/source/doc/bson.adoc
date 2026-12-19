@@ -1,0 +1,27 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+= bson: BSON 1.1 documents for {cpp}
+:toc: left
+:toclevels: 2
+:idprefix:
+:sectanchors:
+:example-caption!:
+:attribute-missing: warn
+
+include::guide.adoc[]
+include::reading.adoc[]
+include::writing.adoc[]
+include::mapping.adoc[]
+include::conformance.adoc[]
+include::benchmarks.adoc[]
+
+[#reference]
+== Reference
+
+include::{reference}[leveloffset=+1]
+
+include::changelog.adoc[]

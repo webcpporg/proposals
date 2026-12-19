@@ -1,0 +1,44 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+// tag::program[]
+#include <webcpp/bson/codecs.hpp>
+
+#include <boost/describe.hpp>
+
+#include <cstdint>
+#include <cstdio>
+#include <string>
+
+struct entry {
+    std::string name;
+    std::int64_t length{};
+    bool operator==(entry const&) const = default;
+};
+BOOST_DESCRIBE_STRUCT(entry, (), (name, length))
+
+int main() {
+    namespace bson = webcpp::bson;
+    namespace codecs = webcpp::codecs;
+    entry const source{"demo", 42};
+    auto bytes = codecs::encode(bson::format{}, source);
+    if (!bytes || bytes->size() != codecs::encoded_size(bson::format{}, source))
+        return 1;
+    std::printf("%zu bytes:", bytes->size());
+    for (auto b : *bytes)
+        std::printf(" %02x", b);
+    std::printf("\n");
+    auto restored = codecs::decode<entry>(bson::format{}, *bytes);
+    if (!restored || *restored != source)
+        return 2;
+    std::printf("name %s, length %lld\n", restored->name.c_str(),
+                static_cast<long long>(restored->length));
+    bytes->push_back(0);
+    auto trailing = codecs::decode<entry>(bson::format{}, *bytes);
+    std::printf("with a trailing byte: %s\n", trailing.error().message().c_str());
+}
+
+// end::program[]
