@@ -13,6 +13,57 @@ the superproject's submodule references changed for publication. Each
 library and proposal commit retained its original file tree. The archived
 logs retain the identifiers used when the measurements were taken.
 
+## Wire integration
+
+Local revision on branch `wire/bencode`, 19 December 2026, on top of the
+Wire extraction `8c375a8`. Nothing is pushed. The approved reference stays
+whole: every public name, the handler contract of `basic_parser`, the
+`bencode_cursor` protocol, every error code, the 21 scenarios and the
+earlier 59 and 60 registrations, which still pass unchanged.
+
+- [`cursor`](source/include/webcpp/bencode/cursor.hpp) pulls the events of
+  `read_all` from a stable buffer, one root or a sequence, with `next`,
+  `skip`, a sticky failure and truncation reported as an error. It steps the
+  existing reader through a private resumable step, so the grammar exists
+  once. It is unrelated to the output function `bencode_cursor`.
+- [`adapters/wire.hpp`](source/include/webcpp/bencode/adapters/wire.hpp)
+  presents the cursor as a `wire::event_cursor` and writes `wire::forward`
+  events into the encoder, which gains `expects_key()`.
+  `adapters::wire_binding` names the binding for `wire::typed_reader`.
+- New tests compare the cursor with `read_all`, the structural parser and the
+  index at every split and mutation, check forwarding that stops and resumes
+  anywhere, compare Wire typed input with `parse_into`, and check name
+  precedence, two translation units and the unchanged examples. The guide,
+  the stream and record chapters, two examples and the benchmark document the
+  additions. [Trace](trace.py) binds the new tests to B06, B13, B15 and B19
+  to B21.
+
+| Lane, debug B2, C++23, Boost 1.93.0 | Exceptions on | Exceptions off |
+|---|---:|---:|
+| Apple Clang 21.0.0, macOS 27.0 arm64 | 70/70 | 71/71 |
+| GCC 14.2, Linux arm64 | 70/70 | 71/71 |
+| Clang 18.1.3, Linux arm64 | 69/70 | 70/71 |
+| Clang 18.1.3 with the Wire fix below | 70/70 | 71/71 |
+
+Each column adds 11 registrations to the earlier counts: five test programs,
+one compile check, one negative compile check, two standalone headers and two
+examples. The only failure is the `wire_mapping` test on Clang 18, where the
+compiler crashes on a member of the Wire core's typed reader, also with the
+core's own tests. The [reduced crash](qualification/wire/README.md#clang-18-crash)
+and the one-line fix are recorded. `trace.py` passes. B2 also built the
+manual with Asciidoctor and the strict MrDocs reference on macOS.
+
+The [release comparison](qualification/wire/README.md) uses Apple Clang at
+`-O3` on a shared machine. The existing readers stay within noise. View
+projection and output of many records are 8 to 26 percent slower than the
+approved reference. Both slowdowns already exist at `8c375a8` and disappear
+when only the earlier projection or output header is restored, so they come
+from the Wire projection and output traversal, not from the cursor.
+
+Not rerun for this revision: Emscripten, WASIp2, WASIp3, the browsers, the
+sanitizers, the property run, the Linux benchmark, the view study and MSVC.
+The changelog entry is left to the release process.
+
 ## Progress by task
 
 | Task | Work in this reference | Remaining review |
@@ -33,8 +84,10 @@ qualify the current reference.
 
 ## Verification scope
 
-The B2 suite defines 18 native runtime programs, five compile checks, five
-negative compile checks, 25 standalone header checks and seven example transcripts.
+The B2 suite defines 23 native runtime programs, six compile checks, six
+negative compile checks, 27 standalone header checks and nine example
+transcripts. The revision before the Wire integration had 18, five, five, 25
+and seven.
 The no-exceptions configuration probe is forced off. The replacement allocation
 probe is native only. Report each configuration separately, without adding
 repeated builds to the number of scenarios. The fuzz smoke driver uses six

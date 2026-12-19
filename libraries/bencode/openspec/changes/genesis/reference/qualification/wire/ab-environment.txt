@@ -1,0 +1,103 @@
+Apple clang version 21.0.0 (clang-2100.5.3.3)
+Target: arm64-apple-darwin27.0.0
+Thread model: posix
+InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+Darwin 27.0.0 arm64
+Apple M5 Max
+18
+6
+12
+Boost 1.93.0
+Flags -std=c++23 -O3 -DNDEBUG -ffunction-sections -fdata-sections -Wl\,-dead_strip -I$WIRE/webcpp-base/libs/config/include -I$WIRE/webcpp-base/libs/codecs/include -I$WIRE/webcpp-base/libs/secure/include -I$WIRE/pw/libraries/wire/openspec/changes/genesis/reference/source/include -isystem $WIRE/boost_1_93_0
+Runs 5, idle load below 8
+78f37346d50034e59ebf881e95bb8efb8be1812b735a9b9635ea91564b15a04e  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/bench/compare.sh
+2d88e8a961db8eaf4a51c8c252dbd13200265947b58755191588396f4df152d4  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/bench/compare.py
+baseline $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source
+f0b535dbe7dd1a7c96bdb977088e0b5f7ba752ffcc472c9c9533de71294230dc  native.cpp
+529efdeb7693b330658abcc1bb3dbff9441d6bd4912c3cc5a0433e94559d78cd  cases.hpp
+dd4dd363fb972bbd26ec701c1fe6352d7b1dfe1bb8b821f8b5bf2094a019d7de  heap.cpp
+608b89619168757750870f845c68a873a8ca21af069cfa11c5be00e2bcc07813  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode.hpp
+61e13e9b588ecc86e38e90fb0ffdca1b2d86fb58ccda175fa7c6e3568e7932bc  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/adapters.hpp
+36156f02410e00997f6578ae4b02560077a8710cf1a69e75db5dbe19cce95be8  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/adapters/emit.hpp
+bb494a86d52460f69d7e6cb276497633c012f9ed31270282644b0d783df61a25  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/adapters/parse_into.hpp
+ed3bc402f26e19e98bf99189ff7e893707cb998978deac68d67f6915d1c11ea4  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/adapters/project.hpp
+83ff324bb6463f2a931b3885781fbd9aea5a4dcb41cd8ce33610321613be0ce6  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/adapters/record.hpp
+4913e65301202760ad6d44daf4a2062491fb0505a49c982a2cef306696387648  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/basic_parser.hpp
+666932148d3eadb266896ce37d0dbb22212c7cdfa09311abcf06ce4779ee7135  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/codecs.hpp
+2739d3ff9ceff8d3585abb63c5f955445bae94bf07964cf8a8e0129148bbc86d  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/config.hpp
+cbd2724c63c94b28814b61d93cbfe7611a165749f770a285bc8cf41deb545d5b  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/detail/integer_projection.hpp
+c76218bfe5855739acf6f275c9ed088281ca9de7816c41bb2c0786f523809f69  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/detail/reader.hpp
+a446e6ed24f55e1bce79abdc04128d044ae8489307c7a545ac8020c505a8bcb3  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/detail/write_packet.hpp
+89bc1424683e108b5aee879205856a04f2ad4205d98a91e575288abfec86bf31  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/diagnostic.hpp
+ab6d932b1d67690942217a0133db210a8f6519c84ac686c7da155420e83baae8  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/encoder.hpp
+def8083559c471639255dd226f3d95855a06f473d0355c6bc99cf11276aeb811  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/error.hpp
+08c7e733667ba5fd38d3eb4fe9218c824268144c8663afb40a3e7dc3659286b9  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/events.hpp
+bd4a88aa77e632fc33cd69b0a99af653d27b9640455b8c6b8564f2280c794fd6  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/options.hpp
+939ed5469a074a3c172ee4dc88bb86b9f97d7d35a7172709e59685251b08ad07  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/serializer.hpp
+86937dc4338df9318a38e7329f2da40fa1e708e3f23a3a4f251962779b868bf4  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/sink.hpp
+2bcab1682177707c3b393633be429e24aa88c14077358592554c205d343d84f8  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/types.hpp
+e4936852735cdc32b7e3beb35e35a8462a95ca865df0e2761aef66f01e4f05e0  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/validate.hpp
+014e7a48aa77732d7c1f66fd292b99409130585d6fcccdb7023f8f1660e4acdb  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/views.hpp
+a204e6f0614b5a15ed65bd0129812c503359f7e92810bac2901abd1ecea1909e  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/views/container.hpp
+b1a8e6a29c0e42d9fce32cdd3a1d7059abbc5febd36d7dbf7a621d5283964016  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/views/index.hpp
+1c5450eb3343614a6d78af51f4b4cbce53c891fec3629fef7c99f206194bb598  $WIRE/proposals-base/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/views/value.hpp
+wire $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source
+f0b535dbe7dd1a7c96bdb977088e0b5f7ba752ffcc472c9c9533de71294230dc  native.cpp
+529efdeb7693b330658abcc1bb3dbff9441d6bd4912c3cc5a0433e94559d78cd  cases.hpp
+dd4dd363fb972bbd26ec701c1fe6352d7b1dfe1bb8b821f8b5bf2094a019d7de  heap.cpp
+608b89619168757750870f845c68a873a8ca21af069cfa11c5be00e2bcc07813  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode.hpp
+61e13e9b588ecc86e38e90fb0ffdca1b2d86fb58ccda175fa7c6e3568e7932bc  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/adapters.hpp
+29547427087f2227e49a01a2561d85f42b2e962ef031f32ab06edf097f38011a  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/adapters/emit.hpp
+bb494a86d52460f69d7e6cb276497633c012f9ed31270282644b0d783df61a25  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/adapters/parse_into.hpp
+99022a50cda4b9e229aa581c5806e94189e1eeca5e2b8d582c99914f1094ea5f  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/adapters/project.hpp
+ef27537d7763cae7ac2bdc004e5ee5f22e7b47c17cc862f216d19dd6444a49ef  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/adapters/record.hpp
+4913e65301202760ad6d44daf4a2062491fb0505a49c982a2cef306696387648  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/basic_parser.hpp
+666932148d3eadb266896ce37d0dbb22212c7cdfa09311abcf06ce4779ee7135  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/codecs.hpp
+2739d3ff9ceff8d3585abb63c5f955445bae94bf07964cf8a8e0129148bbc86d  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/config.hpp
+cbd2724c63c94b28814b61d93cbfe7611a165749f770a285bc8cf41deb545d5b  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/detail/integer_projection.hpp
+c76218bfe5855739acf6f275c9ed088281ca9de7816c41bb2c0786f523809f69  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/detail/reader.hpp
+a446e6ed24f55e1bce79abdc04128d044ae8489307c7a545ac8020c505a8bcb3  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/detail/write_packet.hpp
+89bc1424683e108b5aee879205856a04f2ad4205d98a91e575288abfec86bf31  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/diagnostic.hpp
+ab6d932b1d67690942217a0133db210a8f6519c84ac686c7da155420e83baae8  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/encoder.hpp
+def8083559c471639255dd226f3d95855a06f473d0355c6bc99cf11276aeb811  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/error.hpp
+08c7e733667ba5fd38d3eb4fe9218c824268144c8663afb40a3e7dc3659286b9  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/events.hpp
+bd4a88aa77e632fc33cd69b0a99af653d27b9640455b8c6b8564f2280c794fd6  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/options.hpp
+939ed5469a074a3c172ee4dc88bb86b9f97d7d35a7172709e59685251b08ad07  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/serializer.hpp
+86937dc4338df9318a38e7329f2da40fa1e708e3f23a3a4f251962779b868bf4  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/sink.hpp
+2bcab1682177707c3b393633be429e24aa88c14077358592554c205d343d84f8  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/types.hpp
+e4936852735cdc32b7e3beb35e35a8462a95ca865df0e2761aef66f01e4f05e0  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/validate.hpp
+014e7a48aa77732d7c1f66fd292b99409130585d6fcccdb7023f8f1660e4acdb  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/views.hpp
+a204e6f0614b5a15ed65bd0129812c503359f7e92810bac2901abd1ecea1909e  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/views/container.hpp
+b1a8e6a29c0e42d9fce32cdd3a1d7059abbc5febd36d7dbf7a621d5283964016  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/views/index.hpp
+1c5450eb3343614a6d78af51f4b4cbce53c891fec3629fef7c99f206194bb598  $WIRE/runs/bencode-wire-bench-trees/8c375a8/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/views/value.hpp
+unit $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source
+f7403acf8a7fedd3c8b12f0f0743a9a88c295c47f80eea532e07e67ddbe5d09d  native.cpp
+529efdeb7693b330658abcc1bb3dbff9441d6bd4912c3cc5a0433e94559d78cd  cases.hpp
+dd4dd363fb972bbd26ec701c1fe6352d7b1dfe1bb8b821f8b5bf2094a019d7de  heap.cpp
+d6ee89a5b7624d7e5e7d258b82db6680942bbf7cc4f985e8b1732a69dff04f39  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode.hpp
+249234ab4bb6385189c7421a781cb0ae95c7b4e82c20f874e5ebc96f18b31fb6  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/adapters.hpp
+65fa95b61ea96a03b019731921ee4c2cec5b148b54483dff33726969cceceaad  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/adapters/emit.hpp
+bb494a86d52460f69d7e6cb276497633c012f9ed31270282644b0d783df61a25  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/adapters/parse_into.hpp
+722d7f508248c89251c629422f267fbcd59aa4a57bf131314ac4cfb357c4d699  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/adapters/project.hpp
+87584a48fa446ca9747be0530a0787f8b0e552354dce63c68cc67dbe31f0620e  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/adapters/record.hpp
+da4d871e61712636f53c2a8d1a3fff3c434b71c8526d0a8ced26a222eef5f295  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/adapters/wire.hpp
+4913e65301202760ad6d44daf4a2062491fb0505a49c982a2cef306696387648  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/basic_parser.hpp
+666932148d3eadb266896ce37d0dbb22212c7cdfa09311abcf06ce4779ee7135  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/codecs.hpp
+2739d3ff9ceff8d3585abb63c5f955445bae94bf07964cf8a8e0129148bbc86d  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/config.hpp
+d67fe566f0629ebc305fca37c4aa66962faa00f6563780269184d48c2ca042ad  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/cursor.hpp
+cbd2724c63c94b28814b61d93cbfe7611a165749f770a285bc8cf41deb545d5b  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/detail/integer_projection.hpp
+3086ebb4d8e7cac26a1d4bcf7aa1cb234499c143a5ca6708ac8f24760900edf7  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/detail/reader.hpp
+a446e6ed24f55e1bce79abdc04128d044ae8489307c7a545ac8020c505a8bcb3  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/detail/write_packet.hpp
+89bc1424683e108b5aee879205856a04f2ad4205d98a91e575288abfec86bf31  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/diagnostic.hpp
+34c43c08e847e93ff01aabd13c318d1017d8c4c52cd934c8f0f8e3537abc002d  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/encoder.hpp
+def8083559c471639255dd226f3d95855a06f473d0355c6bc99cf11276aeb811  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/error.hpp
+08c7e733667ba5fd38d3eb4fe9218c824268144c8663afb40a3e7dc3659286b9  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/events.hpp
+bd4a88aa77e632fc33cd69b0a99af653d27b9640455b8c6b8564f2280c794fd6  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/options.hpp
+939ed5469a074a3c172ee4dc88bb86b9f97d7d35a7172709e59685251b08ad07  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/serializer.hpp
+86937dc4338df9318a38e7329f2da40fa1e708e3f23a3a4f251962779b868bf4  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/sink.hpp
+2bcab1682177707c3b393633be429e24aa88c14077358592554c205d343d84f8  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/types.hpp
+e4936852735cdc32b7e3beb35e35a8462a95ca865df0e2761aef66f01e4f05e0  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/validate.hpp
+014e7a48aa77732d7c1f66fd292b99409130585d6fcccdb7023f8f1660e4acdb  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/views.hpp
+a204e6f0614b5a15ed65bd0129812c503359f7e92810bac2901abd1ecea1909e  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/views/container.hpp
+b1a8e6a29c0e42d9fce32cdd3a1d7059abbc5febd36d7dbf7a621d5283964016  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/views/index.hpp
+1c5450eb3343614a6d78af51f4b4cbce53c891fec3629fef7c99f206194bb598  $WIRE/pw-bencode/libraries/bencode/openspec/changes/genesis/reference/source/include/webcpp/bencode/views/value.hpp
