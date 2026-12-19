@@ -212,10 +212,10 @@ void move_assignment() {
         name = source.header_name(1);
         auto const allocations = second.allocations;
         auto const live = second.live;
+        auto const matching = second.matching;
         target = std::move(source);
         BOOST_TEST_EQ(first.live, 0u);
-        BOOST_TEST_EQ(second.allocations, allocations);
-        BOOST_TEST_EQ(second.live, live);
+        BOOST_TEST(second.is_bookkeeping(allocations, live, matching, 2));
     }
     BOOST_TEST_EQ(name, "length");
     BOOST_TEST(target.header_name(1).data() == name.data());
@@ -287,7 +287,7 @@ void no_header_allocates_nothing() {
         BOOST_TEST(moved.done());
     }
     BOOST_TEST(!ec);
-    BOOST_TEST_EQ(every.all_allocations, 0u);
+    BOOST_TEST_EQ(every.allocations, 0u);
     csv::cursor refused(in, ec, csv::parse_options(), csv::framing::rows,
                         std::pmr::null_memory_resource());
     BOOST_TEST(!ec);
@@ -399,6 +399,29 @@ void wire_presentation() {
     BOOST_TEST_EQ(broken.native().location().offset, 3u);
 }
 
+void move_wire_scratch() {
+    test::counting_resource first;
+    test::counting_resource second;
+    error_code ec;
+    csv::wire_cursor target("x"sv, ec, {}, csv::framing::rows, &first);
+    auto const input = R"("a""b","a field too long for the short string ""buffer""")"sv;
+    csv::wire_cursor source(input, ec, {}, csv::framing::rows, &second);
+    source.next(ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(wire::as_text(source.current().data), "a\"b");
+    csv::wire_cursor moved(std::move(source));
+    BOOST_TEST_EQ(wire::as_text(moved.current().data), "a\"b");
+    target = std::move(moved);
+    BOOST_TEST_EQ(wire::as_text(target.current().data), "a\"b");
+    auto const before = second.allocations;
+    target.next(ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(wire::as_text(target.current().data),
+                  "a field too long for the short string \"buffer\"");
+    BOOST_TEST_EQ(second.allocations, before);
+    BOOST_TEST(first.live > 0u);
+}
+
 void wire_scratch_on_demand() {
     // The Wire cursor constructs its scratch with the first value with
     // doubled quotes: before one, nothing is allocated for it.
@@ -412,7 +435,7 @@ void wire_scratch_on_demand() {
         BOOST_TEST_EQ(p.out, "0r[ 1e[ 2e'a' 2e'b,b' 1e] 1e[ 2e'1' 2e'2' 1e] 0r] ");
     }
     BOOST_TEST(!ec);
-    BOOST_TEST_EQ(every.all_allocations, 0u);
+    BOOST_TEST_EQ(every.allocations, 0u);
     csv::wire_cursor refused("a,b\r\n1,2"sv, ec, csv::parse_options(), csv::framing::rows,
                              std::pmr::null_memory_resource());
     printer r;
@@ -441,6 +464,7 @@ int main() {
     wide_header();
     no_header_allocates_nothing();
     wire_presentation();
+    move_wire_scratch();
     wire_scratch_on_demand();
     return boost::report_errors();
 }

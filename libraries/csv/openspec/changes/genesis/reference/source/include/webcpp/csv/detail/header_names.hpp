@@ -19,9 +19,30 @@
 #include <optional>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace webcpp::csv::detail {
+
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+/** Detect a refusing resource before a checked iterator proxy is needed. */
+inline void probe_proxy(std::pmr::memory_resource* resource) {
+    // MSVC allocates this block inside noexcept vector constructors and moves.
+    // A refusal here still reaches the operation's allocation error handler.
+    using proxy = std::_Container_proxy;
+    auto* const block = resource->allocate(sizeof(proxy), alignof(proxy));
+    resource->deallocate(block, sizeof(proxy), alignof(proxy));
+}
+
+/** Probe immediately before each vector construction.
+    @param resource Allocator resource.
+    @return The same resource.
+*/
+inline std::pmr::memory_resource* checked_resource(std::pmr::memory_resource* resource) {
+    probe_proxy(resource);
+    return resource;
+}
+#endif
 
 /** Owned, unescaped header names, filled piece by piece and checked for duplicates.
 
@@ -51,8 +72,13 @@ class header_names {
         std::pmr::vector<char> bytes;
         std::pmr::vector<entry> names;
 
-        explicit storage(std::pmr::memory_resource* resource) noexcept
-            : bytes(resource), names(resource) {}
+        explicit storage(std::pmr::memory_resource* resource)
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+            : bytes(checked_resource(resource)), names(checked_resource(resource)){}
+#else
+            : bytes(resource), names(resource) {
+        }
+#endif
     };
 
     std::pmr::memory_resource* resource_;
@@ -91,6 +117,54 @@ public:
         @param resource Resource that outlives the names.
     */
     explicit header_names(std::pmr::memory_resource* resource) noexcept : resource_(resource) {}
+
+    /** Copy names into the default resource selected by a PMR copy constructor.
+        @param other Source of the names.
+    */
+    header_names(header_names const& other) : resource_(std::pmr::get_default_resource()) {
+        if (other.storage_) {
+            stored() = *other.storage_;
+        }
+    }
+
+    /** Transfer the names and their resource. */
+    header_names(header_names&&) noexcept = default;
+
+    /** Copy into the current resource, even before its first use.
+        @param other Names to copy.
+        @return This collection.
+    */
+    header_names& operator=(header_names const& other) {
+        if (this != &other) {
+            if (other.storage_) {
+                stored() = *other.storage_;
+            } else {
+                clear();
+            }
+        }
+        return *this;
+    }
+
+    /** Transfer storage only across equal resources.
+        @param other Names to transfer.
+        @return This collection with its original resource.
+    */
+    header_names& operator=(header_names&& other) {
+        if (this != &other) {
+            if (*resource_ != *other.resource_) {
+                return *this = static_cast<header_names const&>(other);
+            }
+            if (other.storage_) {
+                stored() = std::move(*other.storage_);
+            } else {
+                storage_.reset();
+            }
+        }
+        return *this;
+    }
+
+    /** Release the owned names. */
+    ~header_names() = default;
 
     /** Forget every name, keeping capacity. */
     void clear() noexcept {
@@ -174,6 +248,9 @@ public:
             if (!storage_) {
                 return;
             }
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+            probe_proxy(resource_);
+#endif
             std::pmr::vector<std::size_t> order(size(), storage_->bytes.get_allocator());
             for (std::size_t i = 0; i < order.size(); ++i) {
                 order[i] = i;

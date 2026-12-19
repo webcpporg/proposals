@@ -264,7 +264,13 @@ void memory_resources() {
         BOOST_TEST(few_fields.error().code == csv::errc::workspace_exhausted);
         BOOST_TEST_EQ(few_fields.error().where.offset, 19u);
 #ifndef WEBCPP_CSV_NO_EXCEPTIONS
-        // A resource that runs out is an allocation failure, not a crash.
+        auto* const empty = std::pmr::null_memory_resource();
+        auto const refused = csv::parse_view(in, empty);
+        BOOST_TEST(!refused && refused.error().code == csv::errc::allocation_failure);
+        BOOST_TEST(!refused && refused.error().where.offset == 0);
+        auto const no_names = csv::parse_view(in, rows, fields, o, empty);
+        BOOST_TEST(!no_names && no_names.error().code == csv::errc::allocation_failure);
+        // Exhaustion during normal growth is also reported.
         std::array<std::byte, 64> tiny{};
         std::pmr::monotonic_buffer_resource starved(tiny.data(), tiny.size(),
                                                     std::pmr::null_memory_resource());
@@ -302,7 +308,7 @@ void caller_storage_allocates_nothing() {
             csv::parse_view(in, std::span(rows).first(2), fields, csv::parse_options(), &every);
         BOOST_TEST(few.error().code == csv::errc::workspace_exhausted);
     }
-    BOOST_TEST_EQ(every.all_allocations, 0u);
+    BOOST_TEST_EQ(every.allocations, 0u);
     auto refused =
         csv::parse_view(in, rows, fields, csv::parse_options(), std::pmr::null_memory_resource());
     BOOST_TEST(refused.has_value());
@@ -346,10 +352,10 @@ void lifetime_across_moves() {
             kept_range = source->rows();
             auto const live = second.live;
             auto const allocations = second.allocations;
+            auto const matching = second.matching;
             *target = std::move(*source);
             BOOST_TEST_EQ(first.live, 0u);
-            BOOST_TEST_EQ(second.live, live);
-            BOOST_TEST_EQ(second.allocations, allocations);
+            BOOST_TEST(second.is_bookkeeping(allocations, live, matching, 2));
             BOOST_TEST_EQ(source->record_count(), 0u);
         }
         BOOST_TEST(kept->at(0)->equals("c"));

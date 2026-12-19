@@ -79,51 +79,53 @@ inline container_bookkeeping const& bookkeeping() {
     return measured;
 }
 
-/** Whether a block of `bytes` at `alignment` may be a standard container's
-    own, as bookkeeping() measures it; never on a standard library that
-    allocates none. */
-inline bool is_bookkeeping(std::size_t bytes, std::size_t alignment) {
-    container_bookkeeping const& own = bookkeeping();
-    return own.bytes != 0 && bytes == own.bytes && alignment == own.alignment;
-}
-
-/** Counts allocations through the default resource, which really frees, and
-    compares equal only to itself, so two instances are different resources.
-
-    A standard container's own block (is_bookkeeping()) is no state of what
-    a test measures: allocations, live and total leave it out, in its
-    allocation and in its deallocation alike, so their counts are those of
-    every standard library. all_allocations counts every block. */
+/** Count every block, including ordinary data the size of a proxy.
+    Only a move of a known number of containers can discount proxies.
+    A two-column permutation may have the same size and alignment.
+*/
 class counting_resource : public std::pmr::memory_resource {
     std::pmr::memory_resource* upstream_ = std::pmr::new_delete_resource();
 
 public:
-    /** Calls of allocate, a standard container's own blocks left out. */
+    /** All allocation calls. */
     std::size_t allocations{};
-    /** Bytes currently allocated, a standard container's own blocks left out. */
+    /** All live bytes. */
     std::size_t live{};
-    /** Bytes allocated in total, freed ones included, a standard container's own blocks left
-        out. */
+    /** All allocated bytes. */
     std::size_t total{};
-    /** Calls of allocate, a standard container's own blocks included: what an operation that
-        is to allocate nothing at all must leave at 0. */
-    std::size_t all_allocations{};
+    /** Blocks with the measured size and alignment, including possible data. */
+    std::size_t matching{};
+
+    /** Whether a move added exactly one measured block per container.
+        @param before_calls All calls before the move.
+        @param before_live Live bytes before the move.
+        @param before_matching Matching blocks before the move.
+        @param containers Number of transferred containers.
+        @return True if the move used only the expected bookkeeping.
+    */
+    [[nodiscard]] bool is_bookkeeping(std::size_t before_calls, std::size_t before_live,
+                                      std::size_t before_matching, std::size_t containers) const {
+        auto const& own = bookkeeping();
+        auto const count = own.bytes == 0 ? 0 : containers;
+        return allocations == before_calls + count && matching == before_matching + count &&
+               live == before_live + count * own.bytes;
+    }
 
 private:
     void* do_allocate(std::size_t n, std::size_t a) override {
-        ++all_allocations;
-        if (!is_bookkeeping(n, a)) {
-            ++allocations;
-            live += n;
-            total += n;
+        auto* const block = upstream_->allocate(n, a);
+        ++allocations;
+        live += n;
+        total += n;
+        auto const& own = bookkeeping();
+        if (own.bytes != 0 && n == own.bytes && a == own.alignment) {
+            ++matching;
         }
-        return upstream_->allocate(n, a);
+        return block;
     }
 
     void do_deallocate(void* p, std::size_t n, std::size_t a) override {
-        if (!is_bookkeeping(n, a)) {
-            live -= n;
-        }
+        live -= n;
         upstream_->deallocate(p, n, a);
     }
 

@@ -9,6 +9,7 @@
 
 #include <webcpp/csv/config.hpp>
 
+#include <webcpp/csv/detail/header_names.hpp>
 #include <webcpp/csv/detail/machine.hpp>
 #include <webcpp/csv/diagnostic.hpp>
 #include <webcpp/csv/error.hpp>
@@ -61,8 +62,14 @@ class document_view {
         std::pmr::vector<row_record> rows;
         std::pmr::vector<field_record> fields;
 
-        explicit owned_index(std::pmr::memory_resource* resource) noexcept
-            : rows(resource), fields(resource) {}
+        explicit owned_index(std::pmr::memory_resource* resource)
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+            : rows(csv::detail::checked_resource(resource)),
+              fields(csv::detail::checked_resource(resource)){}
+#else
+            : rows(resource), fields(resource) {
+        }
+#endif
     };
 
     detail::table_ref table_{};
@@ -353,6 +360,21 @@ struct index_builder {
             }
             if (e.kind == event_kind::table_end) {
                 finish(b);
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+                if (b.doc.owned_) {
+                    auto const code = guarded([&] {
+                        // Moving the document into the result transfers two vectors.
+                        csv::detail::probe_proxy(resource);
+                        csv::detail::probe_proxy(resource);
+                    });
+                    if (code != errc::success) {
+                        return diagnostic{
+                            .code = make_error_code(code),
+                            .where = {.offset = e.offset, .row = e.row, .field = e.field},
+                        };
+                    }
+                }
+#endif
                 return std::move(b.doc);
             }
         }

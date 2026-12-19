@@ -282,7 +282,7 @@ void no_header_allocates_nothing() {
         BOOST_TEST_EQ(p.write_some(false, "x", 1, ec), 1u);
         BOOST_TEST(p.done());
     }
-    BOOST_TEST_EQ(every.all_allocations, 0u);
+    BOOST_TEST_EQ(every.allocations, 0u);
     csv::basic_parser<counting> refused(csv::parse_options(), std::pmr::null_memory_resource());
     error_code ec;
     BOOST_TEST_EQ(refused.write_some(false, in.data(), in.size(), ec), in.size());

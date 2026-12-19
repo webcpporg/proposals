@@ -77,13 +77,19 @@ modes) failed csv. What it found, and the fix of each:
   guide and the reference of `parse_view` say so.
 - `test/cursor`'s move assignment counted the two proxies of the moved header vectors (10
   allocations for 8, 106 live bytes for 74); `test/views`' move assignment, which the abort
-  kept from running, counts the same way. The tests' counting resource now leaves a standard
-  container's own block out of `allocations`, `live` and `total`, measured once on an empty
-  `std::pmr::vector` as the tests of Codecs do (`libs/codecs/test/support/bookkeeping.hpp`);
-  `all_allocations` counts every block. The counts on the other standard libraries are those
-  asserted before.
+  kept from running, counts the same way. The counter records every block and measures an empty vector's
+  proxy once. Each move must account for exactly two such blocks in checked builds and zero
+  elsewhere. Data matching the proxy size and alignment remains visible.
 - `test/views` spelled U+00E9 as raw UTF-8 in a `u8` literal, which MSVC reads as two code
   page 1252 characters without `/utf-8`. It is `u8"\u00e9,z"`; every source is ASCII.
+
+Round two reproduced the first refusal on the MSVC 14.3 encoder and allocator drift in an
+Apple Clang consumer assigning encoders with unequal resources. Header storage now uses the
+default resource on copy construction, propagates the source resource on move construction
+and retains the target resource on assignment. The Wire cursor rebinds its unescaped text
+when moved, including short strings. Checked builds probe before guarded PMR construction
+and publication. A resource that fails after accepting a probe or in a noexcept move can
+still terminate the program. There is no failure sweep to exclude.
 
 A search of the library for further instances found no other plain `if` on a constant, no
 other `return` after a returning `if constexpr` branch, no signed and unsigned comparison or

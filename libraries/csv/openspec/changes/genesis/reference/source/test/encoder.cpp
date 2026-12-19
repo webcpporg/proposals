@@ -18,6 +18,7 @@
 #include <memory_resource>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace csv = webcpp::csv;
@@ -356,6 +357,78 @@ void pieces() {
     BOOST_TEST(n.end_row().error() == csv::errc::duplicate_header);
 }
 
+void assign_header(bool move_names, bool same, bool from_active, bool to_active) {
+    test::counting_resource first;
+    test::counting_resource second;
+    csv::encode_options h;
+    h.dialect.header = csv::header_row::present;
+    std::string out;
+    using writer = csv::encoder<csv::string_sink>;
+    writer target(csv::string_sink(out), h, &first);
+    if (to_active) {
+        BOOST_TEST(target.begin_table());
+        BOOST_TEST(target.begin_row());
+        BOOST_TEST(target.field("old"));
+    }
+    {
+        writer source(csv::string_sink(out), h, same ? &first : &second);
+        BOOST_TEST(source.begin_table());
+        BOOST_TEST(source.begin_row());
+        if (from_active) {
+            BOOST_TEST(source.field("first"));
+        }
+        if (move_names) {
+            target = std::move(source);
+        } else {
+            target = source;
+        }
+    }
+    BOOST_TEST_EQ(second.live, 0u);
+    if (!from_active) {
+        BOOST_TEST(target.field("first"));
+    }
+    BOOST_TEST(first.live > 0u);
+    BOOST_TEST(target.field("first"));
+    BOOST_TEST(target.end_row().error() == csv::errc::duplicate_header);
+    BOOST_TEST_EQ(second.live, 0u);
+}
+
+void header_resources() {
+    for (bool move_names : {false, true}) {
+        for (bool same : {false, true}) {
+            for (bool active : {false, true}) {
+                assign_header(move_names, same, active, false);
+                assign_header(move_names, same, active, true);
+            }
+        }
+    }
+    test::counting_resource original;
+    test::counting_resource selected;
+    csv::encode_options h;
+    h.dialect.header = csv::header_row::present;
+    std::string out;
+    auto* const previous = std::pmr::set_default_resource(&selected);
+    for (bool active : {false, true}) {
+        csv::encoder<csv::string_sink> source(csv::string_sink(out), h, &original);
+        BOOST_TEST(source.begin_table());
+        BOOST_TEST(source.begin_row());
+        if (active) {
+            BOOST_TEST(source.field("first"));
+        }
+        auto const before = original.allocations;
+        auto copy = source;
+        if (!active) {
+            BOOST_TEST(copy.field("first"));
+        }
+        BOOST_TEST_EQ(original.allocations, before);
+        BOOST_TEST(selected.live > 0u);
+        BOOST_TEST(copy.field("first"));
+        BOOST_TEST(copy.end_row().error() == csv::errc::duplicate_header);
+    }
+    std::pmr::set_default_resource(previous);
+    BOOST_TEST_EQ(selected.live, 0u);
+}
+
 void no_header_allocates_nothing() {
     // The encoder keeps header names alone, and constructs their storage with
     // the first one: without a header nothing is allocated from its resource,
@@ -376,7 +449,7 @@ void no_header_allocates_nothing() {
         BOOST_TEST(e.row({"d"}));
         BOOST_TEST(e.end_table());
     }
-    BOOST_TEST_EQ(every.all_allocations, 0u);
+    BOOST_TEST_EQ(every.allocations, 0u);
     BOOST_TEST_EQ(out, "a,\"b\"\"c\"\r\nd\r\n");
     out.clear();
     csv::encoder refused(sink, csv::encode_options(), std::pmr::null_memory_resource());
@@ -388,6 +461,12 @@ void no_header_allocates_nothing() {
     csv::encode_options h;
     h.dialect.header = csv::header_row::present;
     out.clear();
+#ifndef WEBCPP_CSV_NO_EXCEPTIONS
+    csv::encoder reject(sink, h, std::pmr::null_memory_resource());
+    BOOST_TEST(reject.begin_table());
+    BOOST_TEST(reject.row({"name", "length"}).error() == csv::errc::allocation_failure);
+    BOOST_TEST(reject.error() == csv::errc::allocation_failure);
+#endif
     csv::encoder named(sink, h, &every);
     BOOST_TEST(named.begin_table());
     BOOST_TEST(named.row({"name", "length"}));
@@ -405,6 +484,7 @@ int main() {
     budgets();
     sinks();
     pieces();
+    header_resources();
     no_header_allocates_nothing();
     return boost::report_errors();
 }
