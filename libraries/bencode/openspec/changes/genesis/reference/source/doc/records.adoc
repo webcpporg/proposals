@@ -188,7 +188,19 @@ include::{examples}/wire.expected[]
 No generic event is partial. Offsets and payloads are those of the native
 events, so they stay valid with the input. The adapter reports the native
 cursor's end, failure and Bencode error code. It can start at any native
-event, so an application may step the native cursor and then hand over.
+event, so an application may step the native cursor and then hand over to
+a new adapter. Once an adapter is in use, the native cursor must not be
+stepped directly: the adapter's next `next` or `skip` then fails with
+`invalid_state` instead of acting on a stale event.
+
+Generic events carry no length spelling, so the adapter accepts canonical
+lengths only. Over a cursor with `parsing_mode::inspect`, a key or byte
+string whose length has a redundant leading zero fails with
+`non_canonical_encoding` at the start of the string, where a strict reader
+fails. `parse_into` refuses the inspection policy and `adapters::project`
+refuses a flagged subtree, so no typed path accepts such input, and
+forwarding never rewrites it into a different encoding. The adapter keeps
+this failure, like the native one, and `failure()` reports its offset.
 
 `adapters::event_writer` wraps a push `encoder` for `wire::forward` and
 `wire::encoder_visitor`. It declares only what Bencode represents exactly:
@@ -219,6 +231,11 @@ mapping fixtures. The checked differences come from the two readers:
   first value leaves the destination untouched.
 * Only the typed reader can skip unknown record keys, with
   `wire::unknown_keys::ignore`. The skipped value is still checked.
+
+The differential test counts the first two differences over its fixtures,
+its seeded corpus and every single-byte replacement of a nested document:
+459 key-order cases and 39 truncation cases. It fails on any other
+difference and on a destination that either path changed.
 
 Choose `parse_into` for decoding, and the Wire path to combine Bencode with
 generic algorithms or other formats.
