@@ -1,0 +1,28 @@
+# ASan, UBSan (no recovery) and libc++ debug hardening, Apple Clang 21.0.0, -O1 -g.
+# Exceptions off: -fno-exceptions with the superproject's tools/throw_exception.cpp.
+# Leak detection was disabled with ASAN_OPTIONS=detect_leaks=0.
+# Programs: test/cursor, wire_events, wire_mapping, names, odr, fuzz_smoke,
+# fuzz_forward_smoke, example/cursor and example/wire (compared with .expected).
+on cursor rc=0 No errors detected.
+on wire_events rc=0 No errors detected.
+on wire_mapping rc=0 No errors detected.
+on names rc=0 No errors detected.
+on odr rc=0 No errors detected.
+on fuzz_smoke rc=0 
+on fuzz_forward_smoke rc=0 
+on ex_cursor rc=0 
+  matches cursor.expected
+on ex_wire rc=0 
+  matches wire.expected
+off cursor rc=0 No errors detected.
+off wire_events rc=0 No errors detected.
+off wire_mapping rc=0 No errors detected.
+off names rc=0 No errors detected.
+off odr rc=0 No errors detected.
+off fuzz_smoke rc=0 
+off fuzz_forward_smoke rc=0 
+off ex_cursor rc=0 
+  matches cursor.expected
+off ex_wire rc=0 
+  matches wire.expected
+exit 0

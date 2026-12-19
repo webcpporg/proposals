@@ -30,28 +30,44 @@ earlier 59 and 60 registrations, which still pass unchanged.
   presents the cursor as a `wire::event_cursor` and writes `wire::forward`
   events into the encoder, which gains `expects_key()`.
   `adapters::wire_binding` names the binding for `wire::typed_reader`.
+  The adapter refuses a redundant length zero, which only the inspection
+  policy lets through, with `non_canonical_encoding`, so no Wire path
+  accepts or rewrites noncanonical input. It refuses use after a direct
+  step of the native cursor with `invalid_state`.
 - New tests compare the cursor with `read_all`, the structural parser and the
   index at every split and mutation, check forwarding that stops and resumes
-  anywhere, compare Wire typed input with `parse_into`, and check name
-  precedence, two translation units and the unchanged examples. The guide,
-  the stream and record chapters, two examples and the benchmark document the
+  anywhere, compare Wire typed input with `parse_into` and count the two
+  documented differences, and check name precedence, two translation units
+  and the unchanged examples. The fuzz entry also runs the cursor in both
+  framings and the adapter under both policies, and a second fuzz entry
+  forwards generated event sequences into the encoder. The guide, the stream
+  and record chapters, two examples and the benchmark document the
   additions. [Trace](trace.py) binds the new tests to B06, B13, B15 and B19
   to B21.
 
 | Lane, debug B2, C++23, Boost 1.93.0 | Exceptions on | Exceptions off |
 |---|---:|---:|
-| Apple Clang 21.0.0, macOS 27.0 arm64 | 70/70 | 71/71 |
-| GCC 14.2, Linux arm64 | 70/70 | 71/71 |
-| Clang 18.1.3, Linux arm64 | 69/70 | 70/71 |
-| Clang 18.1.3 with the Wire fix below | 70/70 | 71/71 |
+| Apple Clang 21.0.0, macOS 27.0 arm64 | 71/71 | 72/72 |
+| GCC 14.2, Linux arm64 | 71/71 | 72/72 |
+| Clang 18.1.3, Linux arm64 | 70/71 | 71/72 |
+| Clang 18.1.3 with the Wire fix below | 71/71 | 72/72 |
+| WASIp2, wasi-sdk 34.0, Wasmtime 47.0.3 | 70/70 | 71/71 |
+| WASIp3, wasi-sdk 34.0, Wasmtime 47.0.3 | 70/70 | 71/71 |
+| Emscripten 6.0.11, Node.js 26.13.0 | 70/70 | 71/71 |
 
-Each column adds 11 registrations to the earlier counts: five test programs,
-one compile check, one negative compile check, two standalone headers and two
-examples. The only failure is the `wire_mapping` test on Clang 18, where the
+Each native column adds 12 registrations to the earlier counts: six test
+programs, one compile check, one negative compile check, two standalone
+headers and two examples. The allocation test is native only. All lanes
+used the Wire working tree of `e593baa` ([lanes](qualification/wire/lanes.csv)).
+The only failure is the `wire_mapping` test on Clang 18, where the
 compiler crashes on a member of the Wire core's typed reader, also with the
 core's own tests. The [reduced crash](qualification/wire/README.md#clang-18-crash)
-and the one-line fix are recorded. `trace.py` passes. B2 also built the
-manual with Asciidoctor and the strict MrDocs reference on macOS.
+and the one-line fix are recorded. `verify.py`, which now maps the Wire
+source, repeated the GCC result. AddressSanitizer, UndefinedBehavior
+Sanitizer and the libc++ debug hardening mode passed the
+[programs of this integration](qualification/wire/sanitizers.log) in both
+exception modes. `trace.py` passes. B2 also built the manual with
+Asciidoctor and the strict MrDocs reference on macOS.
 
 The [release comparison](qualification/wire/README.md) uses Apple Clang at
 `-O3` on a shared machine. The existing readers stay within noise. View
@@ -60,9 +76,16 @@ approved reference. Both slowdowns already exist at `8c375a8` and disappear
 when only the earlier projection or output header is restored, so they come
 from the Wire projection and output traversal, not from the cursor.
 
-Not rerun for this revision: Emscripten, WASIp2, WASIp3, the browsers, the
-sanitizers, the property run, the Linux benchmark, the view study and MSVC.
+Not rerun for this revision: the browsers, the sanitizers over the whole
+suite, the property run, the Linux benchmark, the view study and MSVC.
 The changelog entry is left to the release process.
+
+Open decision for the owner: `adapters::event_writer` writes a Wire text
+event as a Bencode byte string of the same octets, because Bencode has one
+string kind. A text value that crosses Bencode therefore returns as bytes,
+for example in a round trip from CBOR. The alternative is to refuse text
+with `unsupported_value` and leave the conversion to the application. The
+current behavior is documented and tested; it stays until the owner rules.
 
 ## Progress by task
 
@@ -84,14 +107,16 @@ qualify the current reference.
 
 ## Verification scope
 
-The B2 suite defines 23 native runtime programs, six compile checks, six
+The B2 suite defines 24 native runtime programs, six compile checks, six
 negative compile checks, 27 standalone header checks and nine example
 transcripts. The revision before the Wire integration had 18, five, five, 25
 and seven.
 The no-exceptions configuration probe is forced off. The replacement allocation
 probe is native only. Report each configuration separately, without adding
-repeated builds to the number of scenarios. The fuzz smoke driver uses six
+repeated builds to the number of scenarios. The fuzz smoke driver uses eight
 seed inputs and deterministically checks prefixes and single-byte mutations.
+The forwarding fuzz smoke runs 2,000 programs from seed `0xb0de5eed` and the
+prefixes and single-byte mutations of four document programs.
 
 ## Automatic application mapping
 

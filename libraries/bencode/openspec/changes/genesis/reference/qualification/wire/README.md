@@ -51,13 +51,35 @@ Findings, with ratios per round against the baseline:
 
 No code was tuned in response to these measurements.
 
+## Lanes after the review fixes
+
+[lanes.csv](lanes.csv) lists every B2 lane run on the final code of this
+integration, debug builds of the Bencode tests and examples against the Wire
+working tree of `e593baa`. Each count is passed over applicable
+registrations. The Wasm lanes have one registration less per mode because
+the allocation test is native only. The `verify.py` row repeats the GCC lane
+through the documented driver.
+
+[sanitizers.log](sanitizers.log) records AddressSanitizer, UndefinedBehavior
+Sanitizer without recovery and the libc++ debug hardening mode over the
+programs of this integration, in both exception modes. Every program passed
+and both examples printed their transcripts.
+
 ## Clang 18 crash
 
 [clang18-crash.cpp](clang18-crash.cpp) reduces a compiler crash of Ubuntu
 clang 18.1.3 on arm64 at `-O0`. The member `decimal` of
 `webcpp::wire::detail::input_state` has the same shape. Any
 `wire::typed_reader` whose schema holds a map or a sequence of strings
-reaches it, including the Wire core's own `test/events.cpp`. In this
-reference only the `wire_mapping` test is affected. Removing
-`[[no_unique_address]]` from that member lets the Linux Clang 18 lane pass
-every Bencode registration and the Wire tests.
+reaches it, including the Wire core's own `test/events.cpp` and
+`test/hardening.cpp`. In this reference only the `wire_mapping` test is
+affected, so the lane passes 70 of 71 and 71 of 72 registrations.
+
+Removing `[[no_unique_address]]` from that member, in a copy of the same
+Wire working tree, lets the lane pass all 71 and 72 Bencode registrations
+and 19 of the 20 Wire tests per mode. The remaining Wire test,
+`hardening.cpp`, then stops with a different error. Clang 18 with libstdc++
+14 rejects `std::vector<std::pair<std::string, node>>` as a member of the
+recursive test type `node`: instantiating the pair checks whether `node` is
+implicitly default constructible, which needs the pair to be complete
+already. That test belongs to the Wire core.
