@@ -8,6 +8,7 @@
 
 #include <boost/core/lightweight_test.hpp>
 #include <boost/describe.hpp>
+#include <boost/throw_exception.hpp>
 
 #include <algorithm>
 #include <array>
@@ -15,6 +16,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory_resource>
+#include <new>
 #include <optional>
 #include <span>
 #include <string>
@@ -200,6 +202,124 @@ void direct_recovery(Case const& fixture) {
     BOOST_TEST(small.name == "demo" && small.length == 42);
 }
 
+using table = std::pmr::vector<std::pmr::vector<int>>;
+
+struct row_document {
+    table rows;
+};
+BOOST_DESCRIBE_STRUCT(row_document, (), (rows))
+
+class row_resource final : public std::pmr::memory_resource {
+public:
+    std::size_t requests{};
+    std::size_t live{};
+#ifndef WEBCPP_DATA_FORMATS_NO_EXCEPTIONS
+    std::size_t refuse{};
+#endif
+
+private:
+    void* do_allocate(std::size_t bytes, std::size_t alignment) override {
+        ++requests;
+#ifndef WEBCPP_DATA_FORMATS_NO_EXCEPTIONS
+        if (requests == refuse) {
+            boost::throw_exception(std::bad_alloc{});
+        }
+#endif
+        auto* const block = std::pmr::new_delete_resource()->allocate(bytes, alignment);
+        live += bytes;
+        return block;
+    }
+
+    void do_deallocate(void* block, std::size_t bytes, std::size_t alignment) override {
+        live -= bytes;
+        std::pmr::new_delete_resource()->deallocate(block, bytes, alignment);
+    }
+
+    [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& other) const noexcept override {
+        return &other == this;
+    }
+};
+
+#ifndef WEBCPP_DATA_FORMATS_NO_EXCEPTIONS
+template <class Case, class Read>
+void refuse_row(row_resource& resource, table const& rows, Read const& read) {
+    auto const capacity = rows.capacity();
+    // Only the outer table has storage. On checked MSVC, also refuse
+    // the first real row proxy immediately after a successful probe.
+    auto const baseline = resource.live;
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+    constexpr unsigned last = 2;
+#else
+    constexpr unsigned last = 1;
+#endif
+    for (unsigned request = 1; request <= last; ++request) {
+        resource.refuse = resource.requests + request;
+        bool rejected = false;
+        if constexpr (std::is_same_v<typename Case::format_type,
+                                     webcpp::data_formats::bencode::format>) {
+            auto const result = read();
+            rejected = !result &&
+                       result.error() == webcpp::data_formats::bencode::errc::allocation_failure;
+        } else {
+            try {
+                (void)read();
+            } catch (std::bad_alloc const&) {
+                rejected = true;
+            }
+        }
+        BOOST_TEST(rejected);
+        BOOST_TEST_EQ(resource.requests, resource.refuse);
+        BOOST_TEST_EQ(resource.live, baseline);
+        BOOST_TEST(rows.empty() && rows.capacity() == capacity);
+        BOOST_TEST(rows.get_allocator().resource() == &resource);
+    }
+    resource.refuse = 0;
+}
+#endif
+
+template <class Case>
+void numeric_rows(Case const& fixture) {
+    typename Case::format_type const format{};
+    auto const input = transport<Case>(fixture.rows);
+    row_resource resource;
+    {
+        row_document out{.rows = table(&resource)};
+        auto& rows = out.rows;
+        rows.reserve(10);
+        auto const capacity = rows.capacity();
+        auto const read = [&] {
+            if constexpr (Case::root == formats::root_kind::document) {
+                return codecs::decode_into(format, input, out);
+            } else {
+                return codecs::decode_into(format, input, rows);
+            }
+        };
+#ifndef WEBCPP_DATA_FORMATS_NO_EXCEPTIONS
+        refuse_row<Case>(resource, rows, read);
+#endif
+        auto const valid = [&] {
+            return rows.size() == 2 && rows[0].size() == 2 && rows[1].size() == 2 &&
+                   rows[0][0] == 10 && rows[0][1] == 20 && rows[1][0] == 30 && rows[1][1] == 40;
+        };
+        if (BOOST_TEST(read().has_value() && valid())) {
+            auto const* const outer = rows.data();
+            auto const* const first = rows[0].data();
+            auto const* const second = rows[1].data();
+            auto const previous = resource.requests;
+            rows[0][0] = -1;
+            rows[1][1] = -1;
+            BOOST_TEST(read().has_value() && valid());
+            BOOST_TEST_EQ(resource.requests, previous);
+            BOOST_TEST(rows.capacity() == capacity && rows.data() == outer);
+            BOOST_TEST(rows.size() == 2 && rows[0].data() == first && rows[1].data() == second);
+            for (auto const& row : rows) {
+                BOOST_TEST(row.get_allocator().resource() == &resource);
+            }
+        }
+    }
+    BOOST_TEST_EQ(resource.live, 0u);
+}
+
 void recover_partial_vector() {
     namespace mp = webcpp::data_formats::message_pack;
     std::pmr::monotonic_buffer_resource resource;
@@ -227,6 +347,7 @@ int main() {
         reference_bytes(fixture);
         bounded_output(fixture);
         direct_recovery(fixture);
+        numeric_rows(fixture);
     });
     recover_partial_vector();
     return boost::report_errors();

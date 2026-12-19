@@ -75,7 +75,7 @@ class header_names {
 
         explicit storage(std::pmr::memory_resource* resource)
 #if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
-            : bytes(checked_resource(resource)), names(checked_resource(resource)){}
+            : bytes(0, checked_resource(resource)), names(0, checked_resource(resource)){}
 #else
             : bytes(resource), names(resource) {
         }

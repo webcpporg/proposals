@@ -10,6 +10,8 @@
 
 #include "harness.hpp"
 
+#include <boost/throw_exception.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -284,6 +286,69 @@ void memory_resources() {
     BOOST_TEST(csv::parse_view(in, nullptr).error().code == csv::errc::invalid_argument);
 }
 
+void header_allocation_failures() {
+    // Fixed index slots isolate the growing header and its duplicate check.
+    std::array<views::row_record, 2> rows;
+    std::array<views::field_record, 4> fields;
+    csv::parse_options options;
+    options.dialect.header = csv::header_row::present;
+    auto const parse = [&](std::pmr::memory_resource& names) {
+        return csv::parse_view("10,20\r\n30,40\r\n"sv, rows, fields, options, &names);
+    };
+    auto const verify = [&](std::pmr::memory_resource& names) {
+        auto const doc = parse(names);
+        BOOST_TEST(doc && doc->rows().size() == 1u && doc->rows()[0][1].equals("40"));
+    };
+    counting_resource baseline;
+    verify(baseline);
+    BOOST_TEST(baseline.allocations > 0u);
+    BOOST_TEST_EQ(baseline.live, 0u);
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+    BOOST_TEST(baseline.allocations >= 4u);
+#endif
+
+#ifndef WEBCPP_DATA_FORMATS_CSV_NO_EXCEPTIONS
+    class refuse_once final : public std::pmr::memory_resource {
+        std::size_t ordinal_;
+
+    public:
+        counting_resource accepted;
+
+        explicit refuse_once(std::size_t ordinal) : ordinal_(ordinal) {}
+
+    private:
+        void* do_allocate(std::size_t bytes, std::size_t alignment) override {
+            if (accepted.allocations + 1 == ordinal_) {
+                ordinal_ = 0;
+                boost::throw_exception(std::bad_alloc{});
+            }
+            return accepted.allocate(bytes, alignment);
+        }
+
+        void do_deallocate(void* p, std::size_t bytes, std::size_t alignment) override {
+            accepted.deallocate(p, bytes, alignment);
+        }
+
+        [[nodiscard]] bool do_is_equal(
+            std::pmr::memory_resource const& other) const noexcept override {
+            return this == &other;
+        }
+    };
+
+    // Checked MSVC iterators request a probe and then a real proxy for each
+    // vector. Include requests 2 and 4, even after a successful probe.
+    for (std::size_t n = 1; n <= baseline.allocations; ++n) {
+        refuse_once names(n);
+        auto const failed = parse(names);
+        BOOST_TEST(!failed && failed.error().code == csv::errc::allocation_failure);
+        BOOST_TEST_EQ(names.accepted.allocations, n - 1);
+        BOOST_TEST_EQ(names.accepted.live, 0u);
+        verify(names);
+        BOOST_TEST_EQ(names.accepted.live, 0u);
+    }
+#endif
+}
+
 void caller_storage_allocates_nothing() {
     // Without a header, an index in caller storage allocates nothing at all:
     // not even what a standard container allocates for itself when it is
@@ -464,6 +529,7 @@ int main() {
     ranges_and_access();
     integers();
     memory_resources();
+    header_allocation_failures();
     caller_storage_allocates_nothing();
     lifetime_across_moves();
     failures_are_located();

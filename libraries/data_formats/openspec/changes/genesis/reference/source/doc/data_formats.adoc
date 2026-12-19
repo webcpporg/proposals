@@ -149,12 +149,16 @@ the format probes a caller resource before construction. A resource
 that accepts the probe and refuses the proxy can still terminate the
 program, as can refusal during a `noexcept` move. A monotonic resource
 may retain the probe bytes. Without exceptions, ensure that a growable
-resource can satisfy every request. These checks cover the format's own
-storage. When decoding into nested application containers, allow space
-for the bookkeeping of every new element. Even if the outer container
-has spare capacity, constructing a nested container can request a proxy
-in a `noexcept` constructor. Reusing existing rows avoids that particular
-construction.
+resource can satisfy every request. CSV header storage uses the zero-count
+vector constructor so a second refusal can reach the allocation handler.
+
+When decoding into nested PMR vectors, Wire probes before staging a new
+row on checked MSVC builds. When the element supports default construction
+with the selected allocator, the zero-count constructor lets the actual
+proxy refusal propagate on MSVC 14.5. The format's existing allocation
+policy still applies. Reusing an existing row skips this construction.
+Outer capacity alone cannot supply
+storage for new rows or their bookkeeping.
 
 For GCC use Linux. Homebrew GCC on macOS can place a constant Boost.System
 error category containing mutable state in read-only storage. Access to

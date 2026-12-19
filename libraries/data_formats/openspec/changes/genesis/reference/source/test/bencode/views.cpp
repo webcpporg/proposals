@@ -116,7 +116,7 @@ void check_tree(v::document_view const& doc) {
     BOOST_TEST(number && number->is_integer() && number->get_integer() == "-7");
     auto last = root.at("\xff");
     BOOST_TEST(last && last->is_byte_string() && last->payload_bytes().empty());
-    auto names = *object | v::keys;
+    auto const names = *object | v::keys;
     constexpr std::array expected{""sv, "a\0b"sv, "info"sv, "\x80"sv, "\xff"sv};
     BOOST_TEST(std::ranges::equal(names, expected, {}, be::as_text));
     BOOST_TEST(std::ranges::equal(*object | v::values | v::encoded_values,
