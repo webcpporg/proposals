@@ -86,14 +86,17 @@ the same `file_entry{"demo", 42}`; both are recovered from their views by the sa
 [cols="1,2,2",options="header"]
 |===
 | You want | Use | Cost
-| Every event, no materialization | the format's `basic_parser` with your handler | No allocation; spans live for one callback
+| Every event, no materialization | the format's parser with your handler | Format-specific nesting storage. Treat each span as borrowed for one callback.
 | To step through events yourself | the format's cursor and `wire::drive` | Stable input; one event at a time
 | One top-level field | the format's selection (for example Bencode `views::find_view`) | No index
 | Repeated navigation | the format's views (an index over stable input) | Index storage from a memory resource or fixed storage
 | Lazy access with late errors | CBOR item views | Errors surface where you read
-| An application value directly from bytes | the format's `parse_into`, or `wire::typed_reader` driven by its cursor | No index; destination storage only
+| A new application value from bytes | `codecs::decode<T>(format, bytes)` with the optional adapter | Publishes the value on success
+| Reuse an existing value | `codecs::decode_into(format, bytes, destination)` | May retain storage. An error after reading starts can leave partial output.
+| Typed input from events | `wire::typed_reader` driven by the format's cursor | No index. The default reader stages a root record before assignment.
 | An application value from an existing view | the format's `adapters::project`, built on `wire::project` | No reparse; destination storage only
 | A container of your choice | any destination meeting the concepts, including Boost.MultiIndex | Refused insertions are errors
+| A complete encoding | `codecs::encode(format, value)` with the optional adapter | Owning result
 | Push output | the format's encoder, driven by `wire::output_traversal` | Caller sink
 | Output into caller buffers | the format's serializer, built on `wire::basic_serializer` | One encoder operation in flight
 | One format's events in another format | `wire::forward` or `wire::encoder_visitor` with the target's event writer | No intermediate document; lossy events refused

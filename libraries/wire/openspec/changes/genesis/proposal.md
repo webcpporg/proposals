@@ -23,7 +23,7 @@ format.
   serializer that holds one encoder operation at a time, byte sinks and a loss-checked bridge
   from events to an encoder.
 - Keep every grammar native: token recognition, framing, lengths, escaping, canonical rules,
-  native views, native events and exact error categories stay in each format library.
+  native views, native events and exact error categories stay in each format component.
 
 ## Capabilities
 
@@ -34,7 +34,8 @@ format.
 
 ### Modified Capabilities
 
-None. Bencode's genesis and a CBOR change adopt Wire separately.
+None in this root. The Data Formats genesis adopts Wire for six components. The CBOR change
+covers the migration of its published API and the Codecs change specifies direct decoding.
 
 ## Impact
 

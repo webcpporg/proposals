@@ -13,8 +13,8 @@ Study notes record the exact files and lines.
 
 Goals: describe an application type once; share every algorithm two formats need identically;
 keep native fidelity; no hidden tree, no textual round trip, no per-node allocation, no
-mandatory virtual dispatch or RTTI; independent includes and targets; preserve every observable
-Bencode and CBOR contract. Non-goals: a universal owning value, a universal grammar engine, a
+mandatory virtual dispatch or RTTI; independent includes and targets; preserve native encoding, lifetime and error
+contracts across the namespace migration. Non-goals: a universal owning value, a universal grammar engine, a
 JSON intermediate, a deserialize-any requirement, replacing native optimized loops.
 
 ## Decisions
@@ -66,9 +66,9 @@ O(log n) with a bit set for duplicates. Rejected: requiring every view to expose
 
 ### D6. A small generic event; native events stay native
 
-`wire::event` is a trivially copyable structure of about 80 bytes: kind, position, depth,
+`wire::event` is trivially copyable. It carries kind, position, depth,
 integer sign and argument (covering -2^64 to 2^64-1), floating width and bits, string or payload
-slice with a partial flag, counts, subtype and offset. A value without a generic model is a
+slice with a partial flag, counts, subtype, a non-preferred flag and a 64-bit offset. A value without a generic model is a
 `native` event with the format's type code and encoding. Rejected: a variant sized for the
 largest feature of every format; a virtual visitor interface (jsoncons); deserialize-any.
 
@@ -87,6 +87,13 @@ bounded storage without allocation, maps and sequences commit complete entries a
 roots that are records or scalars are staged and assigned at completion, unknown keys are
 rejected unless the caller selects `unknown_keys::ignore`. Direct parsing builds no index.
 
+An adapter can select the reuse policy of `typed_reader` for a direct read. This policy
+fills records in place, reuses addressable vector elements and preserves compatible
+allocators when constructing pending elements. Map nodes can be replaced. The reader
+reconstructs nested input state, so a staged element need not support assignment. A failure
+can leave completed fields, an incomplete element and unvisited older elements in the
+destination. The caller must check the result before publishing the object.
+
 ### D9. One pull serializer engine
 
 `basic_serializer<Format>` binds a borrowed source with `reset(&source)`, writes nothing until
@@ -98,9 +105,11 @@ the repeatable source. Rejected: rendering the document into a hidden string.
 ### D10. Bridges declare what they can represent
 
 `forward(event, writer, ec)` maps an event to the writer's operation only if the writer declares
-it; fragments, missing operations, counts a writer requires but the source lacks, and values
-outside the target domain are `unsupported_value`. Conversions that need staging are documented
-per pair.
+it. A fragment-aware writer can consume definite strings incrementally. The bridge
+checks continuation metadata and propagates container subtypes to capable writers.
+Unsupported fragments, missing operations, missing required counts and events marked
+non-preferred produce `unsupported_value`. A Bencode writer accepts text as octets
+under the explicit policy of that component.
 
 ### D11. Errors keep each format's domain
 
@@ -128,15 +137,13 @@ defect reproduced with Boost alone); GCC is qualified on Linux.
 
 ## Migration
 
-Bencode's typed adapters were rebuilt on Wire with unchanged public names, ADL protocol and error
-codes; its 59 and 60 registrations pass. CBOR adds an optional `/webcpp/cbor//wire` target.
+Wire remains a separate library. The six components of `webcpp::data_formats` share
+the schema and streaming algorithms. Select `/webcpp/data_formats//cbor_wire` to add
+the binding for CBOR. Native CBOR remains usable on its own. The migration replaces
+the earlier Bencode prototype and changes the CBOR namespace at the next incompatible
+release. Recompile consumers after changes to the event layout and reader templates.
 
-## Open questions
-
-- O1. Library name `wire`; the word also appears in format vocabulary (wire kind, wire name).
-- O2. Complete-operation names of the new formats follow Bencode's pending D9 under Codecs
-  decision 31.
-- O3. The organization change `format-family` places all six components in the
-  `data_formats` library. Wire stays independent. The optional Codecs adapters select
-  direct storage reuse for complete input. The default reader stages record publication.
-  A snapshot of the entire destination would prevent reuse of noncopyable storage.
+Codecs decision 31 places complete conversions in the optional adapters. Use
+`codecs::encode`, `codecs::decode<T>` and `codecs::decode_into`. Keep the native
+view, projection, parser, cursor, encoder and serializer interfaces for incremental
+work and format-specific operations. Wire itself never imports Codecs.

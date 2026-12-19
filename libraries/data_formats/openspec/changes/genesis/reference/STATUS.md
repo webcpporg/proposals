@@ -7,7 +7,9 @@ component trees are migration inputs. Results obtained on them do not qualify th
 | --- | --- |
 | Superproject | `16a373ab9ceb012fd4167529ba007802ad18da2e` |
 | Boost | 1.93.0 |
-| Combined format and Wire proposals | `bb3b58c` |
+| Input before consolidation | `bb3b58c` |
+| Combined Apple Clang and documentation snapshot | `88fa95b` |
+| Nested input state correction | `fbe22d8` |
 | CBOR Wire mapping | [wire/mapping](https://github.com/webcpporg/cbor/tree/wire/mapping) at `699f805` |
 | Codecs direct input | [wire/decode-into](https://github.com/webcpporg/codecs/tree/wire/decode-into) |
 
@@ -30,6 +32,27 @@ Decimal128 and 49 Extended JSON errors. These results concern the focused target
 The optional Extended JSON adapter builds a temporary Boost.JSON tree. It does not
 participate in direct record reads. Browser builds must embed the licensed BSON corpus
 at the path read by the test. The full release measurements remain pending.
+
+## Integrated development runs
+
+At `88fa95b`, Apple Clang 21 passed 399 registrations with exceptions and
+406 without. Each mode also passed all 35 example transcripts. This includes
+compile-only tests and expected failures. The guide passed doc-check, strict
+write-reference, conversion and rendered-check. An earlier development run
+passed WASIp2 with 392 registrations on and 398 off.
+
+The focused storage tests at `fbe22d8` passed with both exception settings on
+Apple Clang 21, GCC 14 and Clang 18 on Linux, WASIp2, WASIp3 and Emscripten.
+They exercise all six adapters after failed input. The binary components
+exercise nested containers with a caller resource. CSV additionally checks
+row and cell reuse and recovery from malformed input. Maps preserve their
+allocator and recreate nodes.
+
+Chrome for Testing 155.0.8059.39 and Firefox revision 1511 passed the two
+BSON corpus programs in both exception modes in a development build. Firefox
+warned about legacy Wasm exception encoding. The C++23 language probes passed
+on MSVC 14.3 and 14.5. Full browser, Windows, sanitizer and lint verdicts on
+the final revisions remain pending.
 
 ## Compatibility
 

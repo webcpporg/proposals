@@ -199,9 +199,12 @@ keys longer than every described key can only be unknown. A root sequence or map
 the first event and receives each element or entry once it is complete.
 
 With `typed_reader<T, Binding, true>` the destination can retain its allocator,
-member buffers and existing vector elements. Success discards any unused suffix.
-A failure can leave fields, elements or a prefix updated. Only inspect the value
-after success. The default reader retains staged record publication.
+member buffers and addressable vector elements. Success discards any unused suffix.
+Maps keep their allocator and rebuild their entries. Pending keys, mapped values and
+sequence elements use the destination allocator when their constructors support it.
+A failure can leave fields or elements partially updated alongside an old suffix.
+Check the result before using the decoded value. A failed destination remains valid
+for destruction or reuse. The default reader retains staged record publication.
 
 A stateful leaf supplies `leaf_state<T>` and `accept_leaf(state, out, event, ec)`.
 State spans the fragments of one value and is discarded on completion.
