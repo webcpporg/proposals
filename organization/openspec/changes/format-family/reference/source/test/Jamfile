@@ -1,0 +1,18 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+import webcpp ;
+
+project : requirements <library>/webcpp/grammars//grammars ;
+webcpp.targets native emscripten wasip2 wasip3 ;
+webcpp.run alias_bencode : alias_bencode.cpp : <library>/webcpp/grammars//bencode ;
+webcpp.run alias_cbor : alias_cbor.cpp : <library>/webcpp/grammars//cbor ;
+webcpp.run alias_message_pack : alias_message_pack.cpp : <library>/webcpp/grammars//message_pack ;
+webcpp.run alias_bson : alias_bson.cpp : <library>/webcpp/grammars//bson ;
+webcpp.run alias_ubson : alias_ubson.cpp : <library>/webcpp/grammars//ubson ;
+webcpp.run alias_csv : alias_csv.cpp : <library>/webcpp/grammars//csv ;
+webcpp.run bencode_units : bencode_units.cpp bencode_second_unit.cpp : <library>/webcpp/grammars//bencode ;
+webcpp.compile-fail negative_reopen_alias : negative/reopen_alias.cpp : <library>/webcpp/grammars//bencode ;

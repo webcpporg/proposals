@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-18
+webcpp:
+  library: organization
+  title: "organization: allow a format family facade of namespace aliases"
+  kind: organization
+  port_of: null
+  status: draft
+  release: null
+  implementation: organization/openspec/changes/format-family/reference/source
+  decided: null
