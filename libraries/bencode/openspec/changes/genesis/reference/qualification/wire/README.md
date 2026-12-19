@@ -51,6 +51,16 @@ Findings, with ratios per round against the baseline:
 
 No code was tuned in response to these measurements.
 
+`fix-*` compares the unit tree before the review fixes (`73a357f`, label
+`before`) with the tree after them (`31946fe`, label `fix`) over seven
+rounds with the same flags, Wire headers and host, at a one-minute load
+average of 6.35. The adapter now checks the length flag of every native
+event and whether the native cursor moved before each step. Every row,
+including `cursor` and `cursor_typed`, stays within noise: the overall
+`cursor_typed` ratios are 1.059 for one small record, 1.003 for the
+256 KiB payload and 1.035 for 1,024 records, with rounds on both sides of
+1. Heap calls and peak bytes are unchanged.
+
 ## Lanes after the review fixes
 
 [lanes.csv](lanes.csv) lists every B2 lane run on the final code of this
