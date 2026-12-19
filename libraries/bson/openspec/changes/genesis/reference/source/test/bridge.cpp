@@ -218,8 +218,8 @@ void type_bytes() {
     auto const input = doc({elem(0x12, "l", le(1, 8)), elem(0x10, "i", i32(1))});
     error_code ec;
     BOOST_TEST(copy(input, ec) == input);
-    // wire::forward has no subtype to pass: the writer then takes the smallest
-    // type that holds the value (documented gap of the generic bridge).
+    // wire::forward passes the integer's subtype too, so the generic bridge
+    // keeps the int64 as well.
     bytes out;
     sink_type sink(out);
     encoder_type enc(sink);
@@ -228,7 +228,7 @@ void type_bytes() {
     bson::wire_cursor in(input, ec);
     wire::drive(in, generic, ec);
     BOOST_TEST(!ec);
-    BOOST_TEST(out == doc({elem(0x10, "l", i32(1)), elem(0x10, "i", i32(1))}));
+    BOOST_TEST(out == input);
     // Values beyond int32 still take int64 without a type byte.
     BOOST_TEST(forward_value(wire::make_integer(static_cast<std::int64_t>(std::uint64_t{1} << 40U)),
                              true) == error_code{});

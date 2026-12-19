@@ -139,11 +139,11 @@ boost::system::result<void> replay(cursor& in, encoder<Sink>& out) {
 
     An integer goes to int32 when its event's `subtype` is 0x10 and to int64
     when it is 0x12 (refused when it does not fit int32), so forwarding a
-    wire_cursor through adapters::forward reproduces canonical input
-    exactly. Without a BSON type byte, as through plain wire::forward, which
-    does not pass the subtype, an integer takes the smallest of int32 and
-    int64 that holds it. The encoder checks the sequence: a misplaced event
-    is refused with the encoder's own error.
+    wire_cursor through adapters::forward or wire::forward, which both pass
+    the subtype, reproduces canonical input exactly. With any other subtype
+    an integer takes the smallest of int32 and int64 that holds it. The
+    encoder checks the sequence: a misplaced event is refused with the
+    encoder's own error.
     @tparam Sink A seekable sink.
 */
 template <class Sink>
