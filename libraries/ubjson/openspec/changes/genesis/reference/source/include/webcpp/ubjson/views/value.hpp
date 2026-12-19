@@ -9,6 +9,7 @@
 
 #include <webcpp/ubjson/config.hpp>
 
+#include <webcpp/ubjson/detail/ieee.hpp>
 #include <webcpp/ubjson/detail/machine.hpp>
 #include <webcpp/ubjson/detail/number.hpp>
 #include <webcpp/ubjson/error.hpp>
@@ -273,7 +274,8 @@ public:
     }
 
     /** Read a float exactly.
-        @return The value of d, or of D when float holds it exactly (NaN
+        @return The bits of d unchanged, or the value of D when float holds it
+        exactly (signed zero, infinities and a NaN whose payload fits
         included); unsupported_value otherwise; type_mismatch for another kind.
     */
     [[nodiscard]] boost::system::result<float> as_float() const noexcept {
@@ -282,22 +284,23 @@ public:
         auto const bits = ubjson::detail::decode_bits(type(), payload_bytes().data());
         if (type() == marker::float32)
             return std::bit_cast<float>(static_cast<std::uint32_t>(bits));
-        auto const d = std::bit_cast<double>(bits);
-        auto const f = static_cast<float>(d);
-        if (static_cast<double>(f) != d && !(f != f && d != d))
+        auto const narrow = ubjson::detail::exact_binary32(bits);
+        if (!narrow)
             return make_error_code(errc::unsupported_value);
-        return f;
+        return std::bit_cast<float>(*narrow);
     }
 
     /** Read a double exactly.
-        @return The value of D, or of d widened; type_mismatch for another kind.
+        @return The bits of D unchanged, or the value of d widened exactly (a
+        NaN keeps its payload); type_mismatch for another kind.
     */
     [[nodiscard]] boost::system::result<double> as_double() const noexcept {
         if (!is_floating())
             return mismatch();
         auto const bits = ubjson::detail::decode_bits(type(), payload_bytes().data());
         if (type() == marker::float32)
-            return static_cast<double>(std::bit_cast<float>(static_cast<std::uint32_t>(bits)));
+            return std::bit_cast<double>(
+                ubjson::detail::widen_binary32(static_cast<std::uint32_t>(bits)));
         return std::bit_cast<double>(bits);
     }
 

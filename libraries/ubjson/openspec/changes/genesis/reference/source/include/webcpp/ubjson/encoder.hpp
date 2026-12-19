@@ -90,9 +90,10 @@ struct token {
     must all have that type.
 
     A sink failure can leave a partial token in the sink; the error is then
-    sticky like any other. With a borrowing sink, string, key, number and
-    binary payloads are lent, not copied: keep them alive until the sink has
-    delivered them.
+    sticky like any other. With a borrowing sink, string, key and binary
+    payloads are lent, not copied: keep them alive until the sink has
+    delivered them. High-precision text is always copied, so an integer's
+    spelling or a transient decimal never dangles.
     @tparam Sink A wire::byte_sink, held by value; use sink() to reach it.
 */
 template <class Sink>
@@ -206,16 +207,21 @@ private:
         return true;
     }
 
-    /** Write a header and an optional payload as one token, then complete it. */
-    result_type finish(detail::token const& head, byte_view payload = {}) {
+    /** Write a header and an optional payload as one token, then complete it.
+        A payload in caller storage is lent to a borrowing sink; a copied
+        payload (transient storage of the encoder or of a caller's frame) is
+        always copied. */
+    result_type finish(detail::token const& head, byte_view payload = {}, bool copy = false) {
         if (!budget(head.size) || payload.size() > options_.max_output_size - written_ - head.size)
             return fail(errc::output_limit_exceeded);
-        if (!put(head.view()) || !lend(payload))
+        if (!put(head.view()) || !(copy ? put(payload) : lend(payload)))
             return error_;
         complete_value();
         return {};
     }
 
+    /** Write S or H. H text is short and often transient (the spelling of
+        an integer, a generic decimal event), so it is copied, never lent. */
     result_type write_text(marker m, std::string_view value) {
         bool omit{};
         if (auto r = admit(m, omit); !r)
@@ -226,7 +232,7 @@ private:
         if (!omit)
             head.put(m);
         head.length(value.size());
-        return finish(head, as_bytes(value));
+        return finish(head, as_bytes(value), m == marker::high_precision);
     }
 
     result_type scalar(marker m, std::uint64_t bits, std::int64_t const* integer = nullptr) {

@@ -191,8 +191,10 @@ template <class T>
             ++i;
         frac_end = i;
     }
-    // Saturate the exponent: beyond this bound only its sign matters.
-    constexpr std::int64_t bound = 1'000'000;
+    // Saturate the exponent: beyond this bound only its sign matters. The bound
+    // exceeds any digit count a text can hold, so trailing zeros never turn a
+    // saturated negative exponent positive, and bound * 10 + 9 fits int64.
+    constexpr std::int64_t bound = 1'000'000'000'000'000;
     std::int64_t exponent = 0;
     if (i < text.size()) {
         ++i;

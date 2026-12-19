@@ -10,6 +10,7 @@
 #include "vectors.hpp"
 
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <limits>
@@ -137,7 +138,7 @@ void accessors() {
             "44 3f f0 00 00 00 00 00 00 43 61 54 5a "
             "48 55 13 39 32 32 33 33 37 32 30 33 36 38 35 34 37 37 35 38 30 38 "
             "48 55 03 31 2e 35 48 55 05 31 2e 30 65 31 48 55 02 2d 30 48 55 04 31 65 32 30 "
-            "44 7f f8 00 00 00 00 00 01 5d");
+            "44 7f f8 00 00 00 00 00 01 44 7f f8 00 00 20 00 00 00 64 ff a0 00 01 5d");
     auto doc = index(in);
     auto a = *doc.root().as_array();
     auto at = [&](std::size_t i) { return *a.at(i); };
@@ -173,9 +174,13 @@ void accessors() {
     BOOST_TEST_EQ(*at(12).as_integer<unsigned>(), 0u);
     BOOST_TEST(at(13).as_integer<std::uint64_t>().error() == ub::errc::integer_overflow);
     BOOST_TEST(at(9).as_string().error() == ub::errc::type_mismatch);
-    // NaN payloads survive the float path.
-    BOOST_TEST(std::isnan(*at(14).as_double()));
-    BOOST_TEST(std::isnan(*at(14).as_float()));
+    // NaN payloads survive exactly: double keeps every bit, float takes a
+    // NaN only when its payload fits, and d widens without quieting.
+    BOOST_TEST_EQ(std::bit_cast<std::uint64_t>(*at(14).as_double()), 0x7ff8000000000001ULL);
+    BOOST_TEST(at(14).as_float().error() == ub::errc::unsupported_value);
+    BOOST_TEST_EQ(std::bit_cast<std::uint32_t>(*at(15).as_float()), 0x7fc00001U);
+    BOOST_TEST_EQ(std::bit_cast<std::uint32_t>(*at(16).as_float()), 0xffa00001U);
+    BOOST_TEST_EQ(std::bit_cast<std::uint64_t>(*at(16).as_double()), 0xfff4000020000000ULL);
     BOOST_TEST(doc.root().at("k").error() == ub::errc::type_mismatch);
     BOOST_TEST(at(0).at(0).error() == ub::errc::type_mismatch);
 }

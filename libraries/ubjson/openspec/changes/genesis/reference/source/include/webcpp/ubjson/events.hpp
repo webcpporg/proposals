@@ -9,6 +9,7 @@
 
 #include <webcpp/ubjson/config.hpp>
 
+#include <webcpp/ubjson/detail/ieee.hpp>
 #include <webcpp/ubjson/types.hpp>
 
 #include <webcpp/wire/event.hpp>
@@ -101,11 +102,12 @@ struct event {
     [[nodiscard]] constexpr bool first() const noexcept { return end - data.size() == payload; }
 
     /** The value of a floating event.
-        @return The IEEE value, widened to double for float32.
+        @return The IEEE value, widened exactly to double for float32 (a NaN
+        keeps its payload).
     */
     [[nodiscard]] double number() const noexcept {
         if (type == marker::float32)
-            return static_cast<double>(std::bit_cast<float>(static_cast<std::uint32_t>(bits)));
+            return std::bit_cast<double>(detail::widen_binary32(static_cast<std::uint32_t>(bits)));
         return std::bit_cast<double>(bits);
     }
 

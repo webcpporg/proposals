@@ -237,16 +237,18 @@ concept stable_byte_range =
     std::ranges::borrowed_range<R> &&
     std::same_as<std::remove_cv_t<std::ranges::range_value_t<R>>, std::byte>;
 
-/** An integral destination for a UBJSON integer.
+/** An integral type of at most 64 bits for a UBJSON integer.
 
     Booleans and character types need an explicit mapping by the application.
+    Wider extended integers are excluded: no UBJSON integer marker holds them
+    and converting them through 64 bits would truncate.
     @tparam T Requested type.
 */
 template <class T>
 concept integer_target =
     std::integral<T> && std::same_as<T, std::remove_cv_t<T>> && !std::same_as<T, bool> &&
     !std::same_as<T, char> && !std::same_as<T, wchar_t> && !std::same_as<T, char8_t> &&
-    !std::same_as<T, char16_t> && !std::same_as<T, char32_t>;
+    !std::same_as<T, char16_t> && !std::same_as<T, char32_t> && sizeof(T) <= 8;
 
 }  // namespace webcpp::ubjson
 
