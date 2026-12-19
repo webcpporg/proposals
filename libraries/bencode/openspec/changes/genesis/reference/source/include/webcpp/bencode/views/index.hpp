@@ -18,6 +18,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory_resource>
+#include <new>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -145,7 +146,7 @@ struct index_builder {
     [[nodiscard]] bool has_room() const noexcept
         requires std::same_as<Slot, strict_record>
     {
-        // build_index engages the vector of every strict table.
+        // build() engages the vector of every strict table.
         // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
         return used < owned->capacity();
     }
@@ -156,7 +157,7 @@ struct index_builder {
     void scalar(std::size_t begin, std::size_t payload, std::size_t end, kind type, bool key)
         requires std::same_as<Slot, strict_record>
     {
-        // build_index engages the vector of every strict table.
+        // build() engages the vector of every strict table.
         // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
         auto& records = *owned;
         auto& r = records.emplace_back();
@@ -237,10 +238,26 @@ struct index_builder {
         return errc::success;
     }
 
-    /** Publishes only a complete index for one entire document. */
+    /** Publishes only a complete index for one entire document.
+
+     A null resource keeps the caller's slots. Otherwise the records grow in a
+     vector over the resource, created here: the checked iterators of MSVC's
+     debug library make a standard container allocate through its resource
+     when it is built, so an exhausted resource can fail before the first record.
+    */
     result<document_view> build(byte_view input, parse_options options,
-                                std::optional<parser_workspace> work) {
-        if (owned) {
+                                std::optional<parser_workspace> work,
+                                std::pmr::memory_resource* resource) {
+        if (resource != nullptr) {
+#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+            try {
+#endif
+                owned.emplace(resource);
+#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+            } catch (std::bad_alloc const&) {
+                return fail(errc::allocation_failure, 0, stage::index);
+            }
+#endif
             // A complete token costs at least two bytes, but a truncated
             // container can open one slot per byte before the reader fails.
             auto const bytes = (std::min)(input.size(), options.limits.max_document_size);
@@ -269,7 +286,7 @@ struct index_builder {
                 return document_view{input, slots.data(), used};
             }
         }
-        // build_index engages the vector of every table it does not take from the caller.
+        // The vector is engaged for every table that does not use the caller's slots.
         // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
         return document_view{input, std::move(*owned)};
     }
@@ -293,26 +310,20 @@ inline result<document_view> build_index(byte_view input, parse_options options,
     if (resource != nullptr && options.policy == parsing_mode::strict &&
         bytes <= strict_record::input_limit && tokens <= strict_record::token_limit &&
         count <= strict_record::count_limit) {
-        index_builder<strict_record> builder;
-        builder.owned.emplace(resource);
-        return builder.build(input, options, work);
+        return index_builder<strict_record>{}.build(input, options, work, resource);
     }
     if constexpr (sizeof(std::size_t) > sizeof(std::uint32_t)) {
         // Each token consumes at least one byte, even on a truncated input.
         // The all-ones warning sentinel cannot be a first byte of an item.
         if (resource != nullptr && bytes <= UINT32_MAX && tokens <= (UINT32_MAX >> 3U)) {
-            index_builder<small_record> builder;
-            builder.owned.emplace(resource);
-            return builder.build(input, options, work);
+            return index_builder<small_record>{}.build(input, options, work, resource);
         }
     }
     index_builder<index_record> builder;
-    if (resource != nullptr) {
-        builder.owned.emplace(resource);
-    } else {
+    if (resource == nullptr) {
         builder.slots = fixed;
     }
-    return builder.build(input, options, work);
+    return builder.build(input, options, work, resource);
 }
 }  // namespace detail
 
