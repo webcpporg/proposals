@@ -43,9 +43,10 @@ namespace webcpp::ubjson {
     Required callbacks, each taking a trailing `boost::system::error_code&`:
     `on_document_begin()`, `on_document_end()`, `on_null()`, `on_bool(bool)`,
     `on_integer(std::int64_t, marker)`, `on_float32(float)`,
-    `on_float64(double)`, `on_char(char)`, `on_string_part(std::string_view,
-    std::size_t)`, `on_string(std::string_view, std::size_t)`, the same pair
-    for `on_key` and for `on_high_precision` (number text), and
+    `on_float64(double)`, `on_char(char)`, the string pair
+    `on_string_part(std::string_view, std::size_t)` and
+    `on_string(std::string_view, std::size_t)`, the same pair for `on_key`
+    and for `on_high_precision` (number text), and
     `on_array_begin(container_header)`, `on_array_end(std::size_t)`,
     `on_object_begin(container_header)`, `on_object_end(std::size_t)`. The
     size argument of a fragment callback is the number of bytes delivered so

@@ -60,9 +60,10 @@ enum class event_kind : std::uint8_t {
 struct event {
     /** What the event denotes. */
     event_kind kind{};
-    /** The value's marker. A typed element, which has none on the wire, carries
-        its container's type; a key carries `marker::string`; a container
-        carries `[` or `{`. */
+    /** The value's marker, or the type it would have.
+
+        A typed element, which has none on the wire, carries its container's
+        type; a key carries `marker::string`; a container carries `[` or `{`. */
     marker type{};
     /** The optimized type of a container, or `marker::none`. */
     marker element_type{};

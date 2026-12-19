@@ -1,0 +1,33 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#ubjson-benchmarks]
+== Benchmarks
+
+The program `bench/native.cpp` times every reader and writer on four
+deterministic corpora (a record of 27 bytes, a manifest of 1,024 entries,
+256 KiB of binary data, 16,384 numbers) in a release build (`-O3 -DNDEBUG`),
+after verifying each operation; `bench/README.md` has the build command, the
+generator and seed, and the raw table. The measurements were taken on an
+Apple M5 Max with Apple clang 21.0.0 while other builds shared the machine,
+so they are pessimistic.
+
+[cols="2,1,1,1",options="header"]
+|===
+|Operation, manifest of 39,943 bytes |Median |Throughput |Notes
+|push parser events |75.8 us |503 MiB/s |native events, no conversion
+|cursor walk |83.4 us |457 MiB/s |
+|`parse_view` |97.8 us |389 MiB/s |growable index
+|`parse_into` |144.0 us |265 MiB/s |a hand-written handler takes 87.6 us
+|`adapters::project` on an index |35.2 us |1083 MiB/s |
+|`serialize` |119.6 us |318 MiB/s |a hand-written encoder loop takes 75.9 us
+|===
+
+For 256 KiB of binary data, `parse_view` takes 131 ns (the payload of
+`[$U#n` needs no index slot) and projection 3.06 us, while `parse_into`
+takes 3.9 ms: the Wire typed reader receives one event per byte. Prefer
+`parse_view` with `adapters::project` for large binary values. Linux,
+WebAssembly and browser timings are unavailable for this stage.

@@ -39,11 +39,15 @@ namespace detail {
 
 /** A token header assembled before anything is written. */
 struct token {
+    /** The header bytes: marker, optimized type, count or length. */
     std::array<std::byte, 16> bytes{};
+    /** Bytes in use. */
     std::size_t size{};
 
+    /** Append a marker. */
     void put(marker m) noexcept { bytes[size++] = static_cast<std::byte>(m); }
 
+    /** Append the big-endian payload of an integer marker. */
     void put(marker m, std::int64_t value) noexcept {
         auto const n = payload_size(m);
         auto const u = static_cast<std::uint64_t>(value);
@@ -51,6 +55,7 @@ struct token {
             bytes[size++] = static_cast<std::byte>(u >> (8 * (n - 1 - i)));
     }
 
+    /** Append the low n bytes of raw bits, big-endian. */
     void put_bits(std::size_t n, std::uint64_t bits) noexcept {
         for (std::size_t i = 0; i < n; ++i)
             bytes[size++] = static_cast<std::byte>(bits >> (8 * (n - 1 - i)));
@@ -66,6 +71,7 @@ struct token {
         put(m, static_cast<std::int64_t>(n));
     }
 
+    /** The assembled header. */
     [[nodiscard]] byte_view view() const noexcept { return {bytes.data(), size}; }
 };
 
@@ -417,8 +423,10 @@ public:
     }
 
     /** Write an integer with the smallest marker, or with the type of an
-        optimized parent. An unsigned value above the int64 range is written
-        as H with its exact decimal spelling.
+        optimized parent.
+
+        An unsigned value above the int64 range is written as H with its
+        exact decimal spelling.
         @tparam T An integer type other than bool and the character types.
         @param value Exact value.
         @return Success, integer_overflow when a typed parent cannot hold it,

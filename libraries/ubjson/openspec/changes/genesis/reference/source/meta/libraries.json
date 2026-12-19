@@ -4,7 +4,7 @@
     "authors": [
         "R"
     ],
-    "description": "Universal Binary JSON Draft 12: a resumable recognizer, push parser, pull cursor, borrowed views and a validating encoder.",
+    "description": "Universal Binary JSON Draft 12: a resumable recognizer, push parser, pull cursor, borrowed views, a validating encoder and the Wire mapping of application types.",
     "category": [
         "Serialization"
     ],

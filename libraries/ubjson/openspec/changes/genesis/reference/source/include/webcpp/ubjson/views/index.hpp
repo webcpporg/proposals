@@ -105,14 +105,20 @@ concept index_resource = (std::is_pointer_v<P> || std::is_null_pointer_v<P>) &&
 
 /** The event consumer that writes one slot per indexed value and key. */
 struct index_builder {
+    /** Growable slots from a memory resource, when used. */
     std::optional<std::pmr::vector<index_record>> owned;
+    /** Caller slots, when no resource is used. */
     std::span<index_record> fixed;
+    /** Slots written so far. */
     std::size_t used{};
-    // One-based slot of the innermost open container; zero at the root.
+    /** One-based slot of the innermost open container; zero at the root. */
     std::size_t open{};
+    /** First capacity of growable slots. */
     std::size_t initial{};
+    /** Most growable slots: one per input byte. */
     std::size_t max_slots{};
 
+    /** The slot at a position. */
     index_record& slot(std::size_t i) noexcept { return owned ? (*owned)[i] : fixed[i]; }
 
     /** Acquire the next slot, or report why not. */

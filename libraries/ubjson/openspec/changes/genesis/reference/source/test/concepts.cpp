@@ -159,6 +159,10 @@ static_assert(!ub::adapters::source<std::map<int, int>>);
 static_assert(!ub::adapters::destination<std::multimap<std::string, int>>);
 static_assert(!ub::adapters::source<std::vector<bool>>);
 static_assert(!ub::adapters::source<long double>);
+static_assert(!ub::adapters::source<wchar_t> && !ub::adapters::source<char8_t>);
+#ifdef __SIZEOF_INT128__
+static_assert(!ub::adapters::source<__int128> && !ub::adapters::destination<unsigned __int128>);
+#endif
 static_assert(wire::visitor<ub::adapters::typed_reader<mapping::entry>>);
 // The serializer is the shared Wire engine; it borrows its source, so it is not copied.
 static_assert(

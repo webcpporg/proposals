@@ -20,8 +20,11 @@
 
 namespace webcpp::ubjson {
 
+/** View characters as octets without copying: webcpp::wire::as_bytes. */
 using wire::as_bytes;
+/** View octets as characters without copying or validating: webcpp::wire::as_text. */
 using wire::as_text;
+/** Borrowed read-only octets: webcpp::wire::byte_view. */
 using wire::byte_view;
 
 /** The one-byte ASCII markers of UBJSON Draft 12.
@@ -90,9 +93,9 @@ enum class kind : std::uint8_t {
     character,
     /** S: UTF-8 text. */
     string,
-    /** [ ... ]. */
+    /** An array, `[` to `]` or counted. */
     array,
-    /** { ... }. */
+    /** An object, `{` to `}` or counted. */
     object,
 };
 

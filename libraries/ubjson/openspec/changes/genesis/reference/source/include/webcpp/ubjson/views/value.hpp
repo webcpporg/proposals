@@ -67,10 +67,15 @@ public:
 
 namespace detail {
 
+/** Flag of a slot that holds an object key. */
 inline constexpr std::uint8_t key_flag = 1;
+/** Flag of a value without a marker on the wire: an optimized container's element. */
 inline constexpr std::uint8_t typed_flag = 2;
+/** Flag of a container that declared its count. */
 inline constexpr std::uint8_t counted_flag = 4;
+/** Flag of a high-precision number spelled without fraction or exponent. */
 inline constexpr std::uint8_t integral_flag = 8;
+/** The element index of a node that is a slot, not an element of a collapsed array. */
 inline constexpr std::size_t no_element = static_cast<std::size_t>(-1);
 
 /** Whether a container's elements are addressed without slots. */
@@ -90,48 +95,60 @@ struct node {
     /** The element of a collapsed array, or no_element. */
     std::size_t element{no_element};
 
+    /** The slot itself, or the collapsed array of an element. */
     [[nodiscard]] index_record const& record() const noexcept { return records[index]; }
 
+    /** Whether the node is an element of a collapsed array, without a slot. */
     [[nodiscard]] bool synthesized() const noexcept { return element != no_element; }
 
+    /** The value's marker, or the array's optimized type for an element. */
     [[nodiscard]] marker type() const noexcept {
         return synthesized() ? record().element_type_ : record().type_;
     }
 
+    /** The optimized type of a container, or none. */
     [[nodiscard]] marker element_type() const noexcept {
         return synthesized() ? marker::none : record().element_type_;
     }
 
+    /** Offset of the value's first byte. */
     [[nodiscard]] std::size_t begin() const noexcept {
         if (!synthesized())
             return record().begin_;
         return record().payload_ + element * payload_size(record().element_type_);
     }
 
+    /** Offset of the value's first payload byte. */
     [[nodiscard]] std::size_t payload() const noexcept {
         return synthesized() ? begin() : record().payload_;
     }
 
+    /** Offset one past the value's last byte. */
     [[nodiscard]] std::size_t end() const noexcept {
         return synthesized() ? begin() + payload_size(record().element_type_) : record().end_;
     }
 
+    /** The slot's flags; an element is typed. */
     [[nodiscard]] std::uint8_t flags() const noexcept {
         return synthesized() ? typed_flag : record().flags_;
     }
 
+    /** Elements or pairs of a container, or payload bytes of a text. */
     [[nodiscard]] std::uint64_t count() const noexcept {
         return synthesized() ? 0 : record().count_;
     }
 
+    /** Slots in the node's subtree, itself included. */
     [[nodiscard]] std::size_t subtree() const noexcept {
         return synthesized() ? 0 : record().next_;
     }
 
+    /** Whether the node is an array whose elements have no slots. */
     [[nodiscard]] bool is_collapsed() const noexcept {
         return !synthesized() && collapsed(record().type_, record().element_type_);
     }
 
+    /** Input bytes between two offsets. */
     [[nodiscard]] byte_view bytes(std::size_t from, std::size_t to) const noexcept {
         return source.subspan(from, to - from);
     }
@@ -220,8 +237,10 @@ public:
         return {n_.begin(), n_.end()};
     }
 
-    /** The original encoding: marker, length or header, payload and, for an
-        unsized container, its closing marker. A typed element has no marker.
+    /** The original encoding of the value.
+
+        The marker, length or header, payload and, for an unsized container,
+        its closing marker; a typed element has no marker.
         @return Bytes borrowed from the input.
     */
     [[nodiscard]] byte_view encoded_bytes() const noexcept {
@@ -521,6 +540,7 @@ public:
     /** The optimized element type.
         @return The marker after $, or marker::none.
     */
+    /** The optimized type of a container, or none. */
     [[nodiscard]] marker element_type() const noexcept { return n_.element_type(); }
 
     /** Whether the array declared its count.
@@ -586,6 +606,7 @@ public:
     /** The optimized value type.
         @return The marker after $, or marker::none.
     */
+    /** The optimized type of a container, or none. */
     [[nodiscard]] marker element_type() const noexcept { return n_.element_type(); }
 
     /** Whether the object declared its count.

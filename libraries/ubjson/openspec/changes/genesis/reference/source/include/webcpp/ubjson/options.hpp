@@ -48,6 +48,7 @@ struct parse_options {
     /** Budgets of each root. */
     ubjson::limits limits{};
     /** Initial record estimate of a growable index; zero selects automatic growth.
+
         The estimate is capped by the input size. It never limits growth. */
     std::size_t initial_index_capacity = 0;
 };
@@ -60,9 +61,9 @@ struct parse_options {
 enum class non_finite {
     /** Refuse the value with unsupported_value. */
     reject,
-    /** Write the IEEE bits unchanged with d or D. Decoders accept them. */
+    /** Write the IEEE bits unchanged with d or D, which decoders accept. */
     preserve,
-    /** Write Z, as the specification says for infinity; NaN too. Lossy. */
+    /** Write Z for infinity, as the specification says, and for NaN: lossy. */
     null,
 };
 
