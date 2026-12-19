@@ -243,7 +243,10 @@ struct index_builder {
         std::size_t fields{};
     };
 
-    // The growable storage, constructed with the first slot.
+    /** The growable storage of a build, constructed with its first slot.
+        @param b The build.
+        @return The storage, from the build's resource.
+    */
     static auto& owned(build_state& b) {
         if (!b.doc.owned_) {
             b.doc.owned_.emplace(b.resource);
