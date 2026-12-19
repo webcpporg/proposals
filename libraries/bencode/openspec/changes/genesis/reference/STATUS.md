@@ -1,5 +1,10 @@
 # Bencode reference status
 
+> **Migration input.** The [unified Data Formats proposal](../../../../../data_formats/openspec/changes/genesis/proposal.md)
+> now owns this component. This record preserves the standalone prototype, its
+> original API and its qualification history. New consumers use
+> `webcpp::data_formats::bencode` and the optional Codecs adapter.
+
 19 December 2026. The [local design](../design.md) has a working
 [reference](source/). The [previous editable implementation](baseline/) is
 retained for historical comparisons. The new implementation is under review

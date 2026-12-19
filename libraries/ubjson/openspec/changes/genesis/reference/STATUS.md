@@ -1,5 +1,10 @@
 # UBJSON reference status
 
+> **Migration input.** The [unified Data Formats proposal](../../../../../data_formats/openspec/changes/genesis/proposal.md)
+> now owns this component. This record preserves the standalone prototype, its
+> original API and its qualification history. New consumers use
+> `webcpp::data_formats::ubjson` and the optional Codecs adapter.
+
 19 December 2026. Local draft. The [reference](source/) holds the headers, the B2 suite
 (`test/`), six examples with transcripts (`example/`), the guide and reference (`doc/`) and a
 release benchmark (`bench/`). The organization has not reviewed or published this proposal.

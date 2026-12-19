@@ -2,10 +2,10 @@ schema: spec-driven
 created: 2026-12-18
 webcpp:
   library: organization
-  title: "organization: group the data format libraries under webcpp::data_formats"
+  title: "organization: group six components in one data_formats library"
   kind: organization
   port_of: null
   status: draft
   release: null
-  implementation: organization/openspec/changes/format-family/reference/source
+  implementation: libraries/data_formats/openspec/changes/genesis/reference/source
   decided: null

@@ -1,39 +1,43 @@
 ## Why
 
-WebCPP gains six data format libraries that share the Wire mapping library: bencode, cbor,
-message_pack, bson, ubjson and csv. Users asked for one grouped spelling, for example
-`webcpp::data_formats::bencode`, so that the formats are easy to discover together. The current
-rules forbid it: the top-level namespace and include root belong to libraries with a repository
-of their own, a library does not re-export names, and moved or old names leave no alias. A
-grouped spelling therefore needs an explicit organization decision.
+A user working with several encodings needs one place to find the formats, one way to
+convert complete values and a way to select a single grammar. The original alias prototype
+left the declarations, specializations and releases in separate libraries. The owner chose
+one library with real component namespaces and a separate, format-independent Wire library.
 
 ## What Changes
 
-- Allow one family library whose only content is namespace aliases, one per format library,
-  each in its own header `<webcpp/<family>/<entry>.hpp>` that includes only that format.
-- Keep every symbol's single owner: `webcpp::<library>`. Specializations, argument-dependent
-  lookup, diagnostics, the API reference and the b2 targets name the owner.
-- Give the family one b2 target per entry, so a program that uses one format links only that
-  format. The family's convenience header includes no format, as codecs' does.
-- Generate the family from a table, so a different family name or entry spelling is a
-  regeneration, not an edit. The reference uses the family `data_formats` and the entry `ubjson`
-  for Universal Binary JSON, both decided by the owner on 2026-12-19.
+- Package Bencode, CBOR, MessagePack, BSON, Universal Binary JSON and CSV together in
+  `webcpporg/data_formats`, registered once at `libs/data_formats`. Give each component a
+  directory, a real namespace under `webcpp::data_formats` and an independent B2 target.
+- Let the root header load configuration only. Keep native CBOR independent of Wire and
+  make Codecs optional for every component.
+- Apply the owner's option D for Codecs decision 31. Complete typed conversions use
+  `webcpp::codecs::encode`, `webcpp::codecs::decode<T>` and `webcpp::codecs::decode_into`.
+  Retain native views, projections, streaming parsers, cursors, encoders and serializers.
+- **BREAKING** Move the published CBOR API to `webcpp::data_formats::cbor` at the next
+  incompatible release. Change the headers, targets and configuration switches together.
+  Provide no forwarding headers, old namespace aliases or duplicate conversion verbs.
 
 ## Capabilities
 
 ### New Capabilities
 
-None.
+None in this root. The [Data Formats genesis](../../../../libraries/data_formats/openspec/changes/genesis/proposal.md)
+specifies the components and their native contracts.
 
 ### Modified Capabilities
 
-- `organization` gains the rule for a format family facade of namespace aliases.
+- `organization` gains packaging, dependency and migration requirements for Data Formats.
 
 ## Impact
 
-- **Kind:** organization. BSL-1.0, Copyright (c) 2026 WebCpp.org.
-- **Implementation:** [reversible facade generator and generated tree](reference/source/), with
-  tests of alias identity, specialization through the alias in two translation units, header
-  isolation and the refusal to reopen an alias.
-- **Status:** draft. Local only; the owner decides the family name and whether a family exists.
-- **Dependencies:** one entry per format library; none on Wire.
+- **Kind:** organization. The C++23 headers and verification tools use BSL-1.0. The BSON
+  corpus retains its separate license.
+- **Implementation:** the [single reference tree](../../../../libraries/data_formats/openspec/changes/genesis/reference/source/)
+  and the [organization checks](reference/tools/check_family.py) share one source of declarations.
+- **Status:** draft. [Reference status](reference/STATUS.md) records checks and remaining work.
+- **Dependencies:** the [Wire genesis](../../../../libraries/wire/openspec/changes/genesis/proposal.md)
+  and the [Codecs direct read extension](../../../../libraries/codecs/openspec/changes/decode-into/proposal.md).
+- **Compatibility:** published CBOR consumers must migrate and rebuild. Superproject
+  registration, publication and the release date remain separate integration steps.

@@ -1,5 +1,10 @@
 # message_pack reference status
 
+> **Migration input.** The [unified Data Formats proposal](../../../../../data_formats/openspec/changes/genesis/proposal.md)
+> now owns this component. This record preserves the standalone prototype, its
+> original API and its qualification history. New consumers use
+> `webcpp::data_formats::message_pack` and the optional Codecs adapter.
+
 19 December 2026. Local draft. The [reference](source/) holds the recognizer, the push parser,
 the cursor, the views, the encoder, the timestamp helpers, the Wire binding with `parse_into`,
 `parser_for`, projection, the pull serializer and `serialize`, the bridge, the optional Codecs

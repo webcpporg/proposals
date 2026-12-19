@@ -1,5 +1,10 @@
 ## Why
 
+> **Migration input.** The [unified Data Formats proposal](../../../../data_formats/openspec/changes/genesis/proposal.md)
+> now owns this component. This record preserves the standalone prototype, its
+> original API and its qualification history. New consumers use
+> `webcpp::data_formats::message_pack` and the optional Codecs adapter.
+
 MessagePack is a widely used binary format for RPC, caches, logs and storage. WebCPP has no
 MessagePack library. The common implementations take positions the specification does not
 require, and some lose data, as reading their sources shows (msgpack-c `cpp_master` 3863319,

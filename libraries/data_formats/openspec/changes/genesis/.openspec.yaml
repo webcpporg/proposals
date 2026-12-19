@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-19
+webcpp:
+  library: data_formats
+  title: "data_formats: six native data formats with shared typed conversions"
+  kind: own
+  port_of: null
+  status: draft
+  release: null
+  implementation: libraries/data_formats/openspec/changes/genesis/reference/source
+  decided: null

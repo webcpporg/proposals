@@ -1,5 +1,10 @@
 # csv reference status
 
+> **Migration input.** The [unified Data Formats proposal](../../../../../data_formats/openspec/changes/genesis/proposal.md)
+> now owns this component. This record preserves the standalone prototype, its
+> original API and its qualification history. New consumers use
+> `webcpp::data_formats::csv` and the optional Codecs adapter.
+
 19 December 2026. Local draft. The [reference](source/) holds the headers, the tests, the
 examples with their transcripts, the guide and the benchmark.
 

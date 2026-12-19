@@ -1,5 +1,10 @@
 ## Why
 
+> **Migration input.** The [unified Data Formats proposal](../../../../data_formats/openspec/changes/genesis/proposal.md)
+> now owns this component. This record preserves the standalone prototype, its
+> original API and its qualification history. New consumers use
+> `webcpp::data_formats::bson` and the optional Codecs adapter.
+
 BSON is the document format of MongoDB and of many tools that exchange its data. WebCPP has no
 BSON reader or writer. The common C++ choices either convert to their own value trees, lose
 type distinctions (int32 against int64, timestamp against integer, decimal128 against text),

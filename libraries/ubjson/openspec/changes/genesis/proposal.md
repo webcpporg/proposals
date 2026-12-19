@@ -1,5 +1,10 @@
 ## Why
 
+> **Migration input.** The [unified Data Formats proposal](../../../../data_formats/openspec/changes/genesis/proposal.md)
+> now owns this component. This record preserves the standalone prototype, its
+> original API and its qualification history. New consumers use
+> `webcpp::data_formats::ubjson` and the optional Codecs adapter.
+
 Universal Binary JSON (UBJSON) is a binary encoding of the JSON data model with typed numbers,
 length-prefixed strings and optional counted and typed containers. WebCPP has no UBJSON
 library. The Wire mission asks for one next to Bencode, CBOR, MessagePack, BSON and CSV, sharing

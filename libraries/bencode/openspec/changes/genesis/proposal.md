@@ -1,5 +1,10 @@
 ## Why
 
+> **Migration input.** The [unified Data Formats proposal](../../../../data_formats/openspec/changes/genesis/proposal.md)
+> now owns this component. This record preserves the standalone prototype, its
+> original API and its qualification history. New consumers use
+> `webcpp::data_formats::bencode` and the optional Codecs adapter.
+
 Torrent identity depends on the exact bytes of the encoded `info` field. A consumer
 may only need that field, a navigable document or a stream of application records.
 Requiring an editable tree for these tasks adds storage and a second set of container

@@ -1,0 +1,33 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+#
+import webcpp ;
+
+project : requirements <library>/webcpp/data_formats//data_formats ;
+webcpp.targets native wasip2 wasip3 emscripten ;
+
+webcpp.headers-alone data_formats : ../include : :
+    <library>/webcpp/data_formats//bson_extended_json
+    <library>/webcpp/data_formats//csv_codecs
+    <library>/webcpp/data_formats//cbor_wire
+    <library>/webcpp/data_formats//cbor_boost_json
+    <library>/webcpp/data_formats//cbor_document ;
+
+webcpp.run reuse : reuse.cpp :
+    <library>/webcpp/data_formats//bencode_codecs
+    <library>/webcpp/data_formats//bson_codecs
+    <library>/webcpp/data_formats//cbor_codecs
+    <library>/webcpp/data_formats//cbor_wire
+    <library>/webcpp/data_formats//csv_codecs
+    <library>/webcpp/data_formats//message_pack_codecs
+    <library>/webcpp/data_formats//ubjson_codecs ;
+
+build-project bencode ;
+build-project cbor ;
+build-project message_pack ;
+build-project bson ;
+build-project ubjson ;
+build-project csv ;

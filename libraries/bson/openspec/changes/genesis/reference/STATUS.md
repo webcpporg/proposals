@@ -1,5 +1,10 @@
 # BSON reference status
 
+> **Migration input.** The [unified Data Formats proposal](../../../../../data_formats/openspec/changes/genesis/proposal.md)
+> now owns this component. This record preserves the standalone prototype, its
+> original API and its qualification history. New consumers use
+> `webcpp::data_formats::bson` and the optional Codecs adapter.
+
 19 December 2026. Local draft. The [reference](source/) holds the headers, the tests, five
 compiled examples with transcripts, the guide and reference pages, and a native benchmark. It
 builds against the Wire reference of the same date.

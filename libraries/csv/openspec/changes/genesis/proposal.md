@@ -1,5 +1,10 @@
 ## Why
 
+> **Migration input.** The [unified Data Formats proposal](../../../../data_formats/openspec/changes/genesis/proposal.md)
+> now owns this component. This record preserves the standalone prototype, its
+> original API and its qualification history. New consumers use
+> `webcpp::data_formats::csv` and the optional Codecs adapter.
+
 CSV is the most common way tables move between programs, spreadsheets and data tools, and its
 only reference, RFC 4180, is informational: it documents a grammar and registers `text/csv`
 but leaves line breaks, byte order marks, blank lines, empty input, ragged rows, header names
