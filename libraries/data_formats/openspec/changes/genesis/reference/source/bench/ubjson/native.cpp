@@ -28,9 +28,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <functional>
+#include <map>
 #include <string>
 #include <string_view>
-#include <unordered_map>
 #include <vector>
 
 namespace ub = webcpp::data_formats::ubjson;
@@ -48,7 +48,8 @@ inline constexpr std::string_view webcpp::wire::field_name<&file_entry::size> = 
 
 struct manifest {
     std::vector<file_entry> files;
-    std::unordered_map<std::string, std::string> tags;
+    // Keep the wire image identical across native and Wasm standard libraries.
+    std::map<std::string, std::string> tags;
     bool operator==(manifest const&) const = default;
 };
 BOOST_DESCRIBE_STRUCT(manifest, (), (files, tags))
@@ -86,7 +87,7 @@ manifest make_records() {
         char name[32];
         std::snprintf(name, sizeof name, "file-%04d.dat", i);
         auto const r = g.next();
-        // Sizes spread over every integer marker width.
+        // The 53-bit generator reaches all fixed-width positive integer sizes.
         std::uint64_t const size = (r % 4 == 0)   ? r % 256
                                    : (r % 4 == 1) ? r % 30000
                                    : (r % 4 == 2) ? r % 2000000000

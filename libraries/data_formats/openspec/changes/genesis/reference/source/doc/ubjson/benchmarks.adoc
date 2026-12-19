@@ -9,7 +9,10 @@
 
 These figures describe the earlier standalone implementation. Operation
 names in the archived data identify the paths measured at that revision.
-The unified library needs a new run before comparing its performance.
+The original records workload stored its tags in `std::unordered_map`.
+The unified benchmark uses `std::map` for reproducible ordering across
+native and WebAssembly builds. It needs a fresh baseline because insertion
+costs also changed.
 
 The program `bench/ubjson/native.cpp` times every reader and writer on four
 deterministic corpora (a record of 27 bytes, a manifest of 1,024 entries,

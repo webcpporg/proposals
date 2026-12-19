@@ -23,12 +23,17 @@ Raw data and the checked summary go to `/tmp/ubjson-bench/results/ubjson/`.
 
 ## Corpora
 
-A 64-bit linear congruential generator with seed 20261219 builds every corpus.
+The small record is a literal. Each other generator starts a 64-bit linear
+congruential sequence with seed 20261219 and takes its upper 53 bits.
+The records fixture stores tags in `std::map` so every target visits them in
+the same order. The previous `std::unordered_map` exposed different iteration
+orders on native and Wasm targets. Treat the ordered version as a fresh
+baseline because the destination also builds an ordered map.
 
 | Corpus | Bytes | Content |
 |---|---:|---|
 | small | 27 | the shared `file_entry{"demo", 42}` |
-| records | 39,943 | a manifest of 1,024 entries whose lengths spread over every integer marker (H above 2^63-1 included) and 16 tags |
+| records | 39,943 | 1,024 file entries with lengths up to 53 bits and 16 tags in lexicographic order |
 | binary | 262,183 | a name and 256 KiB of binary data, `[$U#n` |
 | numbers | 147,484 | 8,192 doubles and 8,192 int64 values in two counted arrays |
 
