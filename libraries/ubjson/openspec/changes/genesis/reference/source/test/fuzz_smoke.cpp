@@ -58,5 +58,6 @@ int main() {
     for (auto const& c : invalid_cases())
         mutate(hex(c.input));
     BOOST_TEST(runs > 50000);
+    BOOST_TEST(test::support_ok());
     return boost::report_errors();
 }

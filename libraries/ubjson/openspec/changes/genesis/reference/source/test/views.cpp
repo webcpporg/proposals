@@ -353,5 +353,6 @@ int main() {
     pmr();
     fixed_storage();
     view_limits();
+    BOOST_TEST(test::support_ok());
     return boost::report_errors();
 }

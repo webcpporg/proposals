@@ -37,6 +37,23 @@ namespace ub = webcpp::ubjson;
 using code = boost::system::error_code;
 using bytes = std::vector<std::byte>;
 
+/** Failures of the invariants checked inside these helpers. The helpers do
+    not use the Boost test registry, so the fuzz entry can run without it;
+    every test main checks support_ok(). */
+inline std::size_t& support_failures() {
+    static std::size_t n = 0;
+    return n;
+}
+
+inline void expect(bool ok, char const* what) {
+    if (!ok) {
+        ++support_failures();
+        std::fprintf(stderr, "support check failed: %s\n", what);
+    }
+}
+
+inline bool support_ok() { return support_failures() == 0; }
+
 /** Parse "5b 24 55" into bytes. */
 inline bytes hex(std::string_view text) {
     bytes out;
@@ -171,25 +188,25 @@ struct recorder {
         return true;
     }
     bool size(std::size_t n) {
-        BOOST_TEST(!sized);
+        expect(!sized, "one size callback per value");
         sized = true;
         declared = n;
         text.clear();
         return true;
     }
     bool part(std::string_view s, std::size_t n) {
-        BOOST_TEST(sized);
-        BOOST_TEST(!s.empty());
+        expect(sized, "size callback before fragments");
+        expect(!s.empty(), "nonempty partial fragment");
         text.append(s);
-        BOOST_TEST_EQ(n, text.size());
-        BOOST_TEST(n < declared);
+        expect(n == text.size(), "fragment sizes accumulate");
+        expect(n < declared, "partial fragment before the end");
         return true;
     }
     bool whole(char tag, std::string_view s, std::size_t n) {
-        BOOST_TEST(sized);
+        expect(sized, "size callback before fragments");
         text.append(s);
-        BOOST_TEST_EQ(n, text.size());
-        BOOST_TEST_EQ(n, declared);
+        expect(n == text.size(), "fragment sizes accumulate");
+        expect(n == declared, "final fragment completes the length");
         t.add(std::string(1, tag) + quote(text));
         text.clear();
         sized = false;

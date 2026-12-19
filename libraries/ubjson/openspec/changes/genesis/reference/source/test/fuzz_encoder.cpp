@@ -141,5 +141,6 @@ void sequences() {
 
 int main() {
     sequences();
+    BOOST_TEST(test::support_ok());
     return boost::report_errors();
 }

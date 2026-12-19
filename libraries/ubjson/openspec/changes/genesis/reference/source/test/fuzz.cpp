@@ -85,6 +85,8 @@ extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size
     check(ec == p.error && split.handler().t.str() == p.trace);
     if (!ec)
         check(n == p.consumed);
+    // The recorder's own invariants (fragment bookkeeping) held.
+    check(support_ok());
     // Every indexed value lies inside the input.
     if (!v.error) {
         auto doc = ub::parse_view(in, small);

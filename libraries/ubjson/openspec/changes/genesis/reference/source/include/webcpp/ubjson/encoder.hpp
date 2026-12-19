@@ -378,6 +378,17 @@ public:
     */
     [[nodiscard]] std::size_t depth() const noexcept { return frames_.size(); }
 
+    /** Whether the next value-like call must be key() or end_object().
+
+        Generic event forwarding delivers keys as text; a writer uses this to
+        choose between key() and string().
+        @return True inside an object that has no pending key.
+    */
+    [[nodiscard]] bool expects_key() const noexcept {
+        return !frames_.empty() && frames_.back().kind == marker::object_begin &&
+               !frames_.back().awaiting_value;
+    }
+
     /** Forget the root and the failure, keeping the sink and the options. */
     void reset() noexcept {
         frames_.clear();

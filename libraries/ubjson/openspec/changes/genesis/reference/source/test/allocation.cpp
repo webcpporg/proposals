@@ -167,5 +167,6 @@ void bounded_paths() {
 
 int main() {
     bounded_paths();
+    BOOST_TEST(test::support_ok());
     return boost::report_errors();
 }

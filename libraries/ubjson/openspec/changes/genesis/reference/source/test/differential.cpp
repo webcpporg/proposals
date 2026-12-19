@@ -296,5 +296,6 @@ void round_trips() {
 
 int main() {
     round_trips();
+    BOOST_TEST(test::support_ok());
     return boost::report_errors();
 }

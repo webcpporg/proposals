@@ -356,6 +356,16 @@ void misuses() {
 }
 
 void unclosed() {
+    session k;
+    BOOST_TEST(!k.e.expects_key());
+    (void)k.e.begin_object();
+    BOOST_TEST(k.e.expects_key());
+    (void)k.e.key("a");
+    BOOST_TEST(!k.e.expects_key());
+    (void)k.e.begin_array();
+    BOOST_TEST(!k.e.expects_key());
+    (void)k.e.end_array();
+    BOOST_TEST(k.e.expects_key());
     session s;
     (void)s.e.begin_array();
     (void)s.e.null();
@@ -483,5 +493,6 @@ int main() {
     non_finite_policies();
     budgets_and_sinks();
     round_trip_of_every_construct();
+    BOOST_TEST(test::support_ok());
     return boost::report_errors();
 }

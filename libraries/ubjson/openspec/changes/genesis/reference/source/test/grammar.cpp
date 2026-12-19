@@ -114,5 +114,6 @@ int main() {
         check_invalid(c);
     depth_boundary();
     markers_outside_the_grammar();
+    BOOST_TEST(test::support_ok());
     return boost::report_errors();
 }

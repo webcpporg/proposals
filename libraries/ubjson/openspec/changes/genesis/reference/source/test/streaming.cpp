@@ -296,5 +296,6 @@ int main() {
 #ifndef WEBCPP_UBJSON_NO_EXCEPTIONS
     throwing();
 #endif
+    BOOST_TEST(test::support_ok());
     return boost::report_errors();
 }
