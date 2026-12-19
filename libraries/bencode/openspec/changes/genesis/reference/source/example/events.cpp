@@ -15,6 +15,8 @@
 namespace be = webcpp::bencode;
 using code = boost::system::error_code;
 
+namespace {
+
 // Accept a single byte string and report fragment sizes. No input pointer is retained.
 struct receiver {
     static constexpr std::size_t max_array_size = 0;
@@ -23,57 +25,71 @@ struct receiver {
     static constexpr std::size_t max_bytes_size = 1024;
     static constexpr std::size_t max_integer_digits = 0;
 
-    bool on_document_begin(code&) { return true; }
+    static bool on_document_begin(code& /*ec*/) { return true; }
 
-    bool on_document_end(code&) { return true; }
+    static bool on_document_end(code& /*ec*/) { return true; }
 
-    bool on_bytes_size(std::size_t size, code&) {
+    static bool on_bytes_size(std::size_t size, code& /*ec*/) {
         std::cout << "Declared " << size << '\n';
         return true;
     }
 
-    bool on_bytes_part(be::byte_view chunk, std::size_t n, code&) {
+    static bool on_bytes_part(be::byte_view chunk, std::size_t n, code& /*ec*/) {
         std::cout << "Part " << chunk.size() << " total " << n << '\n';
         return true;
     }
 
-    bool on_bytes(be::byte_view chunk, std::size_t n, code&) {
+    static bool on_bytes(be::byte_view chunk, std::size_t n, code& /*ec*/) {
         std::cout << "Final " << chunk.size() << " total " << n << '\n';
         return true;
     }
 
-    bool on_array_begin(code&) { return false; }
+    static bool on_array_begin(code& /*ec*/) { return false; }
 
-    bool on_array_end(std::size_t, code&) { return false; }
+    static bool on_array_end(std::size_t /*count*/, code& /*ec*/) { return false; }
 
-    bool on_dictionary_begin(code&) { return false; }
+    static bool on_dictionary_begin(code& /*ec*/) { return false; }
 
-    bool on_dictionary_end(std::size_t, code&) { return false; }
+    static bool on_dictionary_end(std::size_t /*count*/, code& /*ec*/) { return false; }
 
-    bool on_key_part(be::byte_view, std::size_t, code&) { return false; }
+    static bool on_key_part(be::byte_view /*chunk*/, std::size_t /*n*/, code& /*ec*/) {
+        return false;
+    }
 
-    bool on_key(be::byte_view, std::size_t, code&) { return false; }
+    static bool on_key(be::byte_view /*chunk*/, std::size_t /*n*/, code& /*ec*/) { return false; }
 
-    bool on_integer_part(std::string_view, std::size_t, code&) { return false; }
+    static bool on_integer_part(std::string_view /*digits*/, std::size_t /*n*/, code& /*ec*/) {
+        return false;
+    }
 
-    bool on_int64(std::int64_t, std::string_view, std::size_t, code&) { return false; }
+    static bool on_int64(std::int64_t /*value*/, std::string_view /*digits*/, std::size_t /*n*/,
+                         code& /*ec*/) {
+        return false;
+    }
 
-    bool on_uint64(std::uint64_t, std::string_view, std::size_t, code&) { return false; }
+    static bool on_uint64(std::uint64_t /*value*/, std::string_view /*digits*/, std::size_t /*n*/,
+                          code& /*ec*/) {
+        return false;
+    }
 
-    bool on_big_integer(std::string_view, std::size_t, code&) { return false; }
+    static bool on_big_integer(std::string_view /*digits*/, std::size_t /*n*/, code& /*ec*/) {
+        return false;
+    }
 };
+
+}  // namespace
 
 int main() {
     be::basic_parser<receiver> parser({});
     code ec;
-    for (std::string_view part : {"5:", "he", "", "l"}) {
-        auto used = parser.write_some(true, part.data(), part.size(), ec);
+    for (std::string_view const part : {"5:", "he", "", "l"}) {
+        auto const used = parser.write_some(true, part.data(), part.size(), ec);
         if (ec || used != part.size() || parser.done()) {
             return 1;
         }
     }
-    std::string_view last = "loXYZ";
-    auto used = parser.write_some(false, last.data(), last.size(), ec);
+    std::string_view const last = "loXYZ";
+    auto const used = parser.write_some(false, last.data(), last.size(), ec);
     if (ec || !parser.done() || used != 2) {
         return 1;
     }

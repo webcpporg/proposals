@@ -17,6 +17,8 @@
 
 namespace be = webcpp::bencode;
 
+// main's standard signature requires char**, even though it does not modify argv.
+// NOLINTNEXTLINE(misc-const-correctness)
 int main(int argc, char** argv) {
     // B2 supplies example/torrent.input on stdin. An optional filename selects a binary file.
     std::ifstream file;
@@ -29,14 +31,14 @@ int main(int argc, char** argv) {
     if (!source.eof() || source.bad() || source.gcount() == 0) {
         return 1;
     }
-    auto wire =
+    auto const wire =
         be::as_bytes(std::string_view(buffer.data(), static_cast<std::size_t>(source.gcount())));
     auto field = be::views::find_view(wire, "info");
     if (!field) {
         return 1;
     }
     // Pass these original bytes, including both dictionary markers, to a v1 SHA-1 consumer.
-    auto input = field->encoded_bytes();
+    auto const input = field->encoded_bytes();
     be::parse_options options;
     options.initial_index_capacity = 9;
     auto doc = be::parse_view(input, options);
@@ -48,7 +50,7 @@ int main(int argc, char** argv) {
     if (!name || !name->is_byte_string() || !pieces || !pieces->is_byte_string()) {
         return 1;
     }
-    auto hashes = pieces->payload_bytes();
+    auto const hashes = pieces->payload_bytes();
     if (hashes.size() % 20 != 0) {
         return 1;
     }
@@ -56,8 +58,8 @@ int main(int argc, char** argv) {
     std::cout << "Piece hashes " << hashes.size() / 20 << '\n';
 
     // Write an updated torrent in separate storage. Offsets inside info are relative to it.
-    auto offset = field->source_range().begin.value;
-    auto where = name->source_range();
+    auto const offset = field->source_range().begin.value;
+    auto const where = name->source_range();
     std::array<std::byte, 4128> output{};
     be::span_sink sink(output);
     be::encoder text(sink);

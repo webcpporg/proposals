@@ -13,10 +13,11 @@
 
 int main() {
     namespace be = webcpp::bencode;
-    auto wire = be::as_bytes("d6:lengthi42e4:name5:a.bine");
+    auto const wire = be::as_bytes("d6:lengthi42e4:name5:a.bine");
     std::array<be::views::index_record, 5> index{};
     std::array<be::parser_frame, 1> frames{};
-    auto doc = be::views::parse_view(wire, index, {}, be::parser_workspace{frames});
+    auto doc =
+        be::views::parse_view(wire, index, be::parse_options(), be::parser_workspace{frames});
     if (!doc) {
         return 1;
     }
@@ -37,13 +38,13 @@ int main() {
     if (!large || !large->root().is_integer()) {
         return 1;
     }
-    auto n = large->root().try_to_number<std::uint64_t>();
+    auto const n = large->root().try_to_number<std::uint64_t>();
     if (n || n.error() != be::errc::integer_overflow) {
         return 1;
     }
     std::cout << "Exact integer " << large->root().get_integer() << '\n';
 
-    auto truncated = be::views::parse_view(be::as_bytes("5:abc"));
+    auto const truncated = be::views::parse_view(be::as_bytes("5:abc"));
     if (truncated || truncated.error().code != be::errc::incomplete_string) {
         return 1;
     }
