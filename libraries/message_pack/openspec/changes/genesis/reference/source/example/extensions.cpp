@@ -74,9 +74,9 @@ int main() {
         std::println("");
     }
     // Checked conversion to a nanosecond time point of the civil calendar.
-    if (auto const point = mp::to_sys_time(last)) {
+    if (auto const instant = mp::to_sys_time(last)) {
         std::println("last: {} ns from the epoch",
-                     static_cast<long long>(point->time_since_epoch().count()));
+                     static_cast<long long>(instant->time_since_epoch().count()));
     }
     // end::read[]
 
