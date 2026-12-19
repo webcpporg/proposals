@@ -32,13 +32,15 @@ static_assert(!can_parse<void*> && !can_inspect<void*>);
 static_assert(!can_parse<resource&> && !can_inspect<resource&>);
 
 // Track only allocations through this resource. Destruction order matters.
-// A standard container's own block (bookkeeping.hpp) is left out.
+// A standard container's own block (bookkeeping.hpp) is left out of the
+// record counts; every request, that block included, is in all_requests.
 struct tracked final : resource {
-    std::size_t live{}, allocations{};
+    std::size_t live{}, allocations{}, all_requests{};
 
 private:
     void* do_allocate(std::size_t n, std::size_t alignment) override {
         auto* p = std::pmr::new_delete_resource()->allocate(n, alignment);
+        ++all_requests;
         if (!be::test::is_bookkeeping(n, alignment)) {
             live += n;
             ++allocations;
@@ -151,11 +153,41 @@ void bounded() {
                  be::errc::allocation_failure);
 #endif
 }
+
+// Caller-owned slots and frames request nothing of any resource, the
+// default one included, and building, moving and reading such a document
+// throws nothing. The checked iterators of MSVC's debug library allocate
+// whenever a standard container is built, so these paths build none.
+void fixed_storage() {
+    auto const input = be::as_bytes("d1:ali1eee");
+    tracked memory;
+    auto* const previous = std::pmr::set_default_resource(&memory);
+    std::array<views::index_record, 4> parse_slots{};
+    std::array<views::index_record, 4> inspect_slots{};
+    std::array<be::parser_frame, 2> frames{};
+    be::parser_workspace const work{frames};
+    auto parsed = views::parse_view(input, parse_slots, be::parse_options(), work);
+    auto inspected = views::inspect_view(input, inspect_slots);
+    bool const built = parsed && inspected;
+    std::size_t tokens{};
+    bool borrowed{};
+    if (built) {
+        auto const doc = std::move(*parsed);
+        auto const root = doc.root();
+        tokens = doc.token_count() + inspected->token_count();
+        borrowed = root.encoded_bytes().data() == input.data() &&
+                   inspected->root().encoded_bytes().data() == input.data();
+    }
+    std::pmr::set_default_resource(previous);
+    BOOST_TEST(built && tokens == 8 && borrowed);
+    BOOST_TEST_EQ(memory.all_requests, 0U);
+}
 }  // namespace
 
 int main() {
     lifetime();
     overloads();
     bounded();
+    fixed_storage();
     return boost::report_errors();
 }

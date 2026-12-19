@@ -15,9 +15,13 @@
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <memory_resource>
 #include <new>
+#include <span>
 #include <string>
 #include <string_view>
+#include <webcpp/bencode/encoder.hpp>
+#include <webcpp/bencode/sink.hpp>
 #include <webcpp/bencode/views.hpp>
 #ifdef _WIN32
 #include <malloc.h>
@@ -165,6 +169,78 @@ void measure(std::size_t expected, F operation) {
     BOOST_TEST_EQ(delta, expected);
 }
 
+// Counts every request of the default resource. Under MSVC's /MDd the
+// standard library is a DLL whose new_delete_resource() calls its own
+// operator new, which the replacements above do not see.
+struct default_meter final : std::pmr::memory_resource {
+    std::size_t requests{};
+
+private:
+    void* do_allocate(std::size_t n, std::size_t alignment) override {
+        ++requests;
+        return std::pmr::new_delete_resource()->allocate(n, alignment);
+    }
+
+    void do_deallocate(void* p, std::size_t n, std::size_t alignment) override {
+        std::pmr::new_delete_resource()->deallocate(p, n, alignment);
+    }
+
+    [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& other) const noexcept override {
+        return this == &other;
+    }
+};
+
+// Fixed storage requests nothing, neither of operator new nor of the default
+// resource, and so builds no standard container: the checked iterators of
+// MSVC's debug library allocate whenever one is built.
+template <class F>
+void measure_fixed(F operation) {
+    default_meter meter;
+    auto* const previous = std::pmr::set_default_resource(&meter);
+    auto const before = attempts;
+    bool const correct = operation();
+    auto const delta = attempts - before;
+    std::pmr::set_default_resource(previous);
+    BOOST_TEST(correct);
+    BOOST_TEST_EQ(delta, 0U);
+    BOOST_TEST_EQ(meter.requests, 0U);
+}
+
+void fixed_storage() {
+    auto const wire = be::as_bytes("d1:ad1:bi-7ee1:cl0:ee");
+    std::array<be::views::index_record, 8> slots{};
+    std::array<be::parser_frame, 4> frames{};
+    be::parser_workspace const work{frames};
+    measure_fixed([&] {
+        auto doc = be::views::parse_view(wire, slots, be::parse_options(), work);
+        if (!doc) {
+            return false;
+        }
+        auto const moved = std::move(*doc);
+        auto const inner = moved.root().at("a");
+        return moved.token_count() == 8 && inner && inner->at("b") &&
+               inner->at("b")->get_integer() == "-7";
+    });
+    measure_fixed([&] {
+        auto doc = be::views::inspect_view(wire, slots);
+        return doc && doc->token_count() == 8 && doc->root().is_canonical();
+    });
+    std::array<std::byte, 4> keys{};
+    std::array<std::byte, 32> target{};
+    measure_fixed([&] {
+        be::span_sink sink(target);
+        be::encoder out(sink, be::serialize_options(), be::encoder_workspace{keys});
+        bool const ok = out.begin_object().has_value() && out.key("a").has_value() &&
+                        out.begin_object().has_value() && out.key("b").has_value() &&
+                        out.integer(-7).has_value() && out.end_object().has_value() &&
+                        out.key("c").has_value() && out.begin_array().has_value() &&
+                        out.bytes({}).has_value() && out.end_array().has_value() &&
+                        out.end_object().has_value() && out.finish().has_value();
+        return ok && std::string_view(reinterpret_cast<char const*>(target.data()),
+                                      sink.bytes_written()) == "d1:ad1:bi-7ee1:cl0:ee";
+    });
+}
+
 template <class... Args>
 void controls(Args... args) {
     measure(1, [&] {
@@ -236,6 +312,7 @@ int main() {
     controls(std::nothrow);
     controls(std::align_val_t{64});
     controls(std::align_val_t{64}, std::nothrow);
+    fixed_storage();
 
     // A payload spelling a signed decimal remains a byte string.
     auto text = be::views::parse_view(be::as_bytes("3:-42"));

@@ -6,13 +6,18 @@
 
 #include <webcpp/bencode/serializer.hpp>
 
+#include "bookkeeping.hpp"
+
 #include <boost/core/lightweight_test.hpp>
 #include <boost/system/system_error.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <memory>
+#include <memory_resource>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -203,6 +208,96 @@ void ordered_keys() {
     BOOST_TEST(out.bytes_written() == 6);
 }
 
+// Counts every request, a standard container's own block (bookkeeping.hpp)
+// in requests and apart from it in blocks.
+struct counted final : std::pmr::memory_resource {
+    std::size_t requests{}, blocks{};
+
+private:
+    void* do_allocate(std::size_t n, std::size_t alignment) override {
+        ++requests;
+        if (!be::test::is_bookkeeping(n, alignment)) {
+            ++blocks;
+        }
+        return std::pmr::new_delete_resource()->allocate(n, alignment);
+    }
+
+    void do_deallocate(void* p, std::size_t n, std::size_t alignment) override {
+        std::pmr::new_delete_resource()->deallocate(p, n, alignment);
+    }
+
+    [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& other) const noexcept override {
+        return this == &other;
+    }
+};
+
+std::string_view written(std::span<std::byte const> target, be::span_sink const& sink) {
+    return {reinterpret_cast<char const*>(target.data()), sink.bytes_written()};
+}
+
+// An encoder over a workspace, and a serializer before its first key,
+// request nothing of any resource, the default one included, and throw
+// nothing. The checked iterators of MSVC's debug library allocate whenever
+// a standard container is built, so neither builds one up front.
+void fixed_storage() {
+    counted memory;
+    auto* const previous = std::pmr::set_default_resource(&memory);
+    std::array<std::byte, 3> workspace{};
+    std::array<std::byte, 32> target{};
+    be::span_sink sink(target);
+    bool accepted{};
+    bool exhausted{};
+    {
+        be::encoder out(sink, be::serialize_options(), be::encoder_workspace{workspace});
+        accepted = out.begin_object().has_value() && out.key("ab").has_value() &&
+                   out.begin_object().has_value() && out.key("c").has_value() &&
+                   out.integer(1).has_value() && out.end_object().has_value() &&
+                   out.end_object().has_value() && out.finish().has_value() && out.done();
+        out.reset();
+        exhausted = out.begin_object().has_value() &&
+                    failed(out.key("abcd"), be::errc::workspace_exhausted);
+        be::serializer const unbound;
+        accepted = accepted && !unbound.done();
+    }
+    std::pmr::set_default_resource(previous);
+    BOOST_TEST(accepted && exhausted);
+    BOOST_TEST(written(target, sink) == "d2:abd1:ci1eeed");
+    BOOST_TEST_EQ(memory.requests, 0U);
+}
+
+// A growable encoder requests nothing before its first nonempty key, so a
+// keyless document needs no storage even from a resource that refuses all.
+void lazy_keys() {
+    std::array<std::byte, 32> target{};
+    be::span_sink sink(target);
+    be::encoder out(sink, be::serialize_options(), std::pmr::null_memory_resource());
+    BOOST_TEST(out.begin_object().has_value());
+    BOOST_TEST(out.key("").has_value());
+    BOOST_TEST(out.begin_array().has_value());
+    BOOST_TEST(out.integer(7).has_value());
+    BOOST_TEST(out.end_array().has_value());
+    BOOST_TEST(out.end_object().has_value());
+    BOOST_TEST(out.finish().has_value());
+    BOOST_TEST(written(target, sink) == "d0:li7eee");
+#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+    out.reset();
+    BOOST_TEST(out.begin_object().has_value());
+    BOOST_TEST(failed(out.key("k"), be::errc::allocation_failure));
+#endif
+
+    counted memory;
+    std::array<std::byte, 32> second{};
+    be::span_sink grown_sink(second);
+    be::encoder grown(grown_sink, be::serialize_options(), &memory);
+    BOOST_TEST(grown.begin_object().has_value() && grown.key("").has_value());
+    BOOST_TEST(grown.integer(0).has_value());
+    BOOST_TEST_EQ(memory.requests, 0U);
+    BOOST_TEST(grown.key("k").has_value() && grown.integer(1).has_value());
+    BOOST_TEST(grown.end_object().has_value() && grown.finish().has_value());
+    BOOST_TEST_EQ(memory.blocks, 1U);
+    BOOST_TEST(written(second, grown_sink) == "d0:i0e1:ki1ee");
+}
+
 void limits_and_sinks() {
     // The prefix fits, but the all-or-error sink cannot accept the payload.
     std::array target{std::byte{0}, std::byte{0}, std::byte{42}};
@@ -366,6 +461,8 @@ void faulty_cursors() {
 int main() {
     sequence();
     ordered_keys();
+    fixed_storage();
+    lazy_keys();
     limits_and_sinks();
     pull();
     faulty_cursors();
