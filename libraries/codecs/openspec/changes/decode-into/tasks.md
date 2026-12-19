@@ -4,10 +4,12 @@
 - [x] 1.2 Test preflight order, operation entry, byte and text input, partial failure and reuse.
 - [ ] 1.3 Validate secret and declared format exclusions and the public guide example on all lanes.
 
+- [x] 1.4 Support counted binary input without changing default character array semantics.
+
 ## 2. Format adapters
 
-- [ ] 2.1 Share the native typed readers with all six Codecs adapters.
-- [ ] 2.2 Remove redundant complete conversion APIs and migrate their consumers.
+- [x] 2.1 Share the native typed readers with all six Codecs adapters.
+- [x] 2.2 Remove redundant complete conversion APIs and migrate their consumers.
 - [ ] 2.3 Verify nested allocation reuse, native isolation and complete conversion equivalence.
 
 ## 3. Qualification

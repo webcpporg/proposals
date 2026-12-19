@@ -46,3 +46,16 @@ SHALL reach the caller unchanged. The owning decode SHALL publish no partial val
 
 - **WHEN** a value codec of text accepts a complete character sequence
 - **THEN** the hook receives a string view with the same text and a reference to the original destination
+
+### Requirement: Explicit input extent
+
+A value codec MAY opt into `requires_counted_input`. For such a codec both typed reads
+SHALL exclude built-in character arrays from overload resolution. Explicitly sized views
+SHALL preserve interior zero bytes. Other codecs SHALL retain the existing literal rules.
+
+#### Scenario: Embedded zeroes
+
+- **GIVEN** a binary document with zero bytes inside a character array
+- **WHEN** the selected adapter requires counted input
+- **THEN** both direct and owning reads require the caller to supply an explicit extent
+- **AND** an explicitly sized view includes every zero byte

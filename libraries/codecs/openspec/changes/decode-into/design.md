@@ -47,6 +47,14 @@ reflects the hook's exception specification.
 Rejected an implicit backup of the entire destination. It adds a second object graph,
 changes allocator behavior and cannot work for noncopyable records.
 
+### D4. Input extent
+
+A built-in character array normally ends at its first zero. A binary adapter whose
+documents contain interior zeroes can opt into `requires_counted_input`. This makes an
+ambiguous array call ill-formed in both typed operations. An explicitly sized string
+view, byte span or byte container still passes all bytes. BSON uses this opt-in.
+Globally changing character array semantics would break existing literal calls.
+
 ## Risks and trade-offs
 
 A caller needing atomic publication uses the owning operation. Retained capacity can
