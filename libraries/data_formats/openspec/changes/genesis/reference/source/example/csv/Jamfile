@@ -14,3 +14,4 @@ webcpp.example-named csv_streaming : streaming.cpp ;
 webcpp.example-named csv_manifest : manifest.cpp ;
 webcpp.example-named csv_inspect : inspect.cpp ;
 webcpp.example-named csv_codecs : codecs.cpp ;
+webcpp.example-named csv_tabular : tabular.cpp ;

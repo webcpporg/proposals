@@ -17,3 +17,4 @@ webcpp.example-named bencode_mapping : mapping.cpp ;
 webcpp.example-named bencode_codecs : codecs.cpp ;
 webcpp.example-named bencode_cursor : cursor.cpp ;
 webcpp.example-named bencode_wire : wire.cpp ;
+webcpp.example-named bencode_limits : limits.cpp ;

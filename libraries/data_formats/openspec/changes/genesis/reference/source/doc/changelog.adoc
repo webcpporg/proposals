@@ -16,4 +16,5 @@
 * Added incremental parsing, cursors, borrowed views, validating encoders and pull serialization.
 * Added Wire bindings for described records and optional Codecs adapters for complete value conversions.
 * Added MongoDB Extended JSON input and Decimal128 text conversion for BSON.
+* Added six practical examples and tests for recognizer state, memory ownership, numeric conversions and fragmented input.
 // end::unreleased[]

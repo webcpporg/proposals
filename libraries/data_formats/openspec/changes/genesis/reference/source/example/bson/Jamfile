@@ -13,3 +13,4 @@ webcpp.example-named bson_streaming : streaming.cpp ;
 webcpp.example-named bson_mapping : mapping.cpp ;
 webcpp.example-named bson_native_types : native_types.cpp ;
 webcpp.example-named bson_codecs : codecs.cpp : <library>/webcpp/data_formats//bson_codecs ;
+webcpp.example-named bson_invoice : invoice.cpp : <library>/webcpp/data_formats//bson_extended_json ;

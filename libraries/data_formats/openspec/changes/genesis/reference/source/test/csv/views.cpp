@@ -31,15 +31,15 @@ namespace {
 
 using test::counting_resource;
 
-/** Refuses every allocation, to prove a path allocates through another resource. */
-class refusing_resource : public std::pmr::memory_resource {
-    void* do_allocate(std::size_t /*unused*/, std::size_t /*unused*/) override {
+/** Report unexpected use of the default resource and still honor its storage contract. */
+class unexpected_resource : public std::pmr::memory_resource {
+    void* do_allocate(std::size_t bytes, std::size_t alignment) override {
         BOOST_ERROR("unexpected allocation from the default resource");
-        return std::pmr::new_delete_resource()->allocate(1);
+        return std::pmr::new_delete_resource()->allocate(bytes, alignment);
     }
 
-    void do_deallocate(void* p, std::size_t /*unused*/, std::size_t /*unused*/) override {
-        std::pmr::new_delete_resource()->deallocate(p, 1);
+    void do_deallocate(void* p, std::size_t bytes, std::size_t alignment) override {
+        std::pmr::new_delete_resource()->deallocate(p, bytes, alignment);
     }
 
     [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& o) const noexcept override {
@@ -226,8 +226,8 @@ void memory_resources() {
     auto const in = "h1,h2\r\na,\"b\"\"c\"\r\nd,e\r\n"sv;
     csv::parse_options o;
     o.dialect.header = csv::header_row::present;
-    refusing_resource refuse;
-    auto* const previous = std::pmr::set_default_resource(&refuse);
+    unexpected_resource sentinel;
+    auto* const previous = std::pmr::set_default_resource(&sentinel);
     {
         counting_resource counter;
         auto doc = csv::parse_view(in, o, &counter);
@@ -271,7 +271,8 @@ void memory_resources() {
         auto const no_names = csv::parse_view(in, rows, fields, o, empty);
         BOOST_TEST(!no_names && no_names.error().code == csv::errc::allocation_failure);
         // Exhaustion during normal growth is also reported.
-        std::array<std::byte, 64> tiny{};
+        // Avoid losing any of the budget to initial alignment on checked iterators.
+        alignas(std::max_align_t) std::array<std::byte, 64> tiny{};
         std::pmr::monotonic_buffer_resource starved(tiny.data(), tiny.size(),
                                                     std::pmr::null_memory_resource());
         auto const none = csv::parse_view(in, o, &starved);

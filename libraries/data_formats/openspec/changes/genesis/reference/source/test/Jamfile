@@ -23,6 +23,14 @@ webcpp.compile config_all_off : config.cpp
 webcpp.compile config_developer_defined : config.cpp
     : <define>WEBCPP_DATA_FORMATS_NO_EXCEPTIONS <define>WEBCPP_TEST_DATA_FORMATS_DEVELOPER_DEFINED ;
 
+webcpp.run recognition_contracts : recognition_contracts.cpp :
+    <library>/webcpp/data_formats//bencode
+    <library>/webcpp/data_formats//csv ;
+
+webcpp.run internal_contracts : internal_contracts.cpp :
+    <library>/webcpp/data_formats//bencode
+    <library>/webcpp/data_formats//csv ;
+
 webcpp.run reuse : reuse.cpp :
     <library>/webcpp/data_formats//bencode_codecs
     <library>/webcpp/data_formats//bson_codecs

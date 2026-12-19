@@ -114,6 +114,14 @@ b2 -a exception-handling=on,off libs/data_formats/test libs/data_formats/example
 b2 -a exception-handling=on libs/data_formats/doc
 ----
 
+Two suites exercise components independently of the public conversions.
+`test/recognition_contracts.cpp` supplies a scripted handler and a checked
+byte source. It verifies exactly how much input a recognizer consumes
+across splits, refusals, resets and consecutive documents.
+`test/internal_contracts.cpp` uses a segment sink and a memory resource
+that records live storage. It checks buffer limits, ownership transfer,
+name offsets, fragment positions, floating-point bits and UTF-8 boundaries.
+
 The library defines `WEBCPP_DATA_FORMATS_NO_EXCEPTIONS` when WebCPP
 disables exceptions. This removes the throwing convenience overloads.
 Use the error code and result interfaces in both build modes.
@@ -124,11 +132,143 @@ the format probes a caller resource before construction. A resource
 that accepts the probe and refuses the proxy can still terminate the
 program, as can refusal during a `noexcept` move. A monotonic resource
 may retain the probe bytes. Without exceptions, ensure that a growable
-resource can satisfy every request.
+resource can satisfy every request. These checks cover the format's own
+storage. When decoding into nested application containers, allow space
+for the bookkeeping of every new element. Even if the outer container
+has spare capacity, constructing a nested container can request a proxy
+in a `noexcept` constructor. Reusing existing rows avoids that particular
+construction.
 
 For GCC use Linux. Homebrew GCC on macOS can place a constant Boost.System
 error category containing mutable state in read-only storage. Access to
 that state can crash even in a program using Boost.System alone.
+
+[#data_formats-recipes]
+== Practical examples
+
+Each program is a complete translation unit. Its output comes from the
+same file checked by the example target. The six inputs below make it
+possible to see how the wire representation affects an application.
+
+[cols="1,3",options="header"]
+|===
+|Format |Task
+|`bencode` |<<data_formats-bencode-limits,Inspect metadata within a depth budget>>
+|`cbor` |<<data_formats-cbor-chunks,Read a byte string in chunks>>
+|`message_pack` |<<data_formats-message_pack-catalog,Decode a catalog into reusable storage>>
+|`bson` |<<data_formats-bson-invoice,Preserve the scale of a Decimal128 invoice>>
+|`ubjson` |<<data_formats-ubjson-samples,Read a series of measurements>>
+|`csv` |<<data_formats-csv-tabular,Import tab-separated identifiers>>
+|===
+
+[#data_formats-bencode-limits]
+=== Inspect metadata within a depth budget
+
+A torrent inspector can bound the work it accepts before reading metadata.
+The dictionary is the first level and its file list is the second. The first
+pass reports the position of the opening list. The second uses a budget
+chosen for this schema. In a service, keep the configured limit after a
+refusal unless a trusted caller supplies a different policy.
+
+[source,cpp]
+----
+include::{examples}/bencode/limits.cpp[tag=program,indent=0]
+----
+
+[listing]
+----
+include::{examples}/bencode/limits.expected[]
+----
+
+[#data_formats-cbor-chunks]
+=== Read a byte string in chunks
+
+A recorder can send a byte string before it knows the total length.
+Process the borrowed chunks directly, keeping the source array alive.
+Check the result of each step because the view may discover a malformed
+chunk during iteration. An empty chunk contributes no samples.
+
+[source,cpp]
+----
+include::{examples}/cbor/chunks.cpp[tag=program,indent=0]
+----
+
+[listing]
+----
+include::{examples}/cbor/chunks.expected[]
+----
+
+[#data_formats-message_pack-catalog]
+=== Decode a catalog into reusable storage
+
+A shop receives a page of books as an array of maps. Keep prices in integer
+cents and reserve space for the usual page size. Pass the same vector to
+`decode_into` for the next page. A failure can leave a partially updated
+page, so publish only a successful result.
+
+[source,cpp]
+----
+include::{examples}/message_pack/catalog.cpp[tag=program,indent=0]
+----
+
+[listing]
+----
+include::{examples}/message_pack/catalog.expected[]
+----
+
+[#data_formats-bson-invoice]
+=== Preserve the scale of a Decimal128 invoice
+
+A billing import receives Extended JSON. Use the optional
+`bson_extended_json` target to read the Decimal128 wrapper. The adapter
+uses a temporary Boost.JSON tree and writes into a seekable sink. Discard
+the bytes on failure. The application keeps the decimal representation
+through decoding, including the trailing zero in the amount.
+
+[source,cpp]
+----
+include::{examples}/bson/invoice.cpp[tag=program,indent=0]
+----
+
+[listing]
+----
+include::{examples}/bson/invoice.expected[]
+----
+
+[#data_formats-ubjson-samples]
+=== Read a series of measurements
+
+A sensor packet contains an array of floating-point samples. Use a typed
+sequence when the application needs all the values. Check for an empty
+series before asking for its minimum and maximum.
+
+[source,cpp]
+----
+include::{examples}/ubjson/samples.cpp[tag=program,indent=0]
+----
+
+[listing]
+----
+include::{examples}/ubjson/samples.expected[]
+----
+
+[#data_formats-csv-tabular]
+=== Import tab-separated identifiers
+
+A shipping system exports identifiers with leading zeroes. A string
+member preserves them. Set the delimiter separately for input and output,
+then check the exact bytes of a record whose label contains a tab.
+The header supplies the member names.
+
+[source,cpp]
+----
+include::{examples}/csv/tabular.cpp[tag=program,indent=0]
+----
+
+[listing]
+----
+include::{examples}/csv/tabular.expected[]
+----
 
 include::bencode/bencode.adoc[]
 

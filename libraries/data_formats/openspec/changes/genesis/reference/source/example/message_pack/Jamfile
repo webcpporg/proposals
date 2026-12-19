@@ -13,3 +13,4 @@ webcpp.example-named message_pack_streaming : streaming.cpp ;
 webcpp.example-named message_pack_manifest : manifest.cpp ;
 webcpp.example-named message_pack_extensions : extensions.cpp ;
 webcpp.example-named message_pack_codecs : codecs.cpp ;
+webcpp.example-named message_pack_catalog : catalog.cpp ;
