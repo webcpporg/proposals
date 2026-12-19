@@ -45,7 +45,7 @@ None.
 - **Implementation:** [reference implementation](reference/source/). The intended repository is
   webcpporg/csv (not created; the owner creates it).
 - **Status:** draft. Local reference with tests on Apple Clang, GCC 14 and Clang 18 on Linux,
-  WASIp2 and Emscripten, both exception modes. See [status](reference/STATUS.md).
+  WASIp2, WASIp3 and Emscripten, both exception modes. See [status](reference/STATUS.md).
 - **Dependencies:** C++23, Boost 1.93 (System, Describe, Mp11, Variant2, Container, Charconv
   through `/webcpp//boost_charconv`), WebCPP Config and Wire; Codecs and Secure only for the
   optional `/webcpp/csv//codecs` target.

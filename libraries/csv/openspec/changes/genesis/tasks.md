@@ -20,8 +20,8 @@
 
 ## 4. Qualification
 
-- [x] 4.1 Apple Clang, GCC 14 and Clang 18 on Linux, WASIp2 and Emscripten; both exception
-  modes; examples with transcripts.
+- [x] 4.1 Apple Clang, GCC 14 and Clang 18 on Linux, WASIp2, WASIp3 and Emscripten; both
+  exception modes; examples with transcripts.
 - [x] 4.2 Guide, examples and release measurements on Apple Clang.
-- [ ] 4.3 WASIp3, MSVC and browser lanes.
+- [ ] 4.3 MSVC and browser lanes; the MrDocs reference.
 - [ ] 4.4 Owner decisions O1 to O8.

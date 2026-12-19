@@ -18,26 +18,26 @@ the fixtures of the specification checklist written for this library
 (F1 `a,"b,b","c""d"` CRLF, F2 `name,length` CRLF `demo,42` CRLF and the
 conformance fixtures X-01 to X-37).
 
-[cols="3,2,2,2,3",options="header"]
+[cols="3,2,2,2,3,2",options="header"]
 |===
-|Construct |Grammar |Cursor and views |Encoder |Tests
-|Records end with CRLF (rule 1, `file`, `CRLF`) |`breaks`, `bare_cr`, `bare_lf` |same events |`terminator` |grammar, streaming (every split of F1 and F2)
-|Optional final line break (rule 2) |`last` |same |always written |grammar (truncations of F1 and F2)
-|Optional header (rule 3, `header` parameter) |`header`, `missing_header`, `duplicate_header` |`header()`, `column()` |names checked |grammar, mapping, interop
-|Fields and the comma (rule 4, `record`) |`delimiter`, `terminal`, `ragged` |same |field counts |grammar (X-06, X-07, X-29), encoder
-|Quotes only in quoted fields (rule 5) |`quote_in_unquoted_field` |same |always quoted |grammar (X-16, X-17)
-|Quoted CR, LF, delimiter (rule 6, `escaped`) |data inside quotes |raw slice and value |quoted |grammar (X-11 to X-13), F1
-|Doubled quotes (rule 7, `2DQUOTE`) |pieces split at pairs |`chunks()`, `value(scratch)` |doubled |grammar (X-09, X-10), every split of F1
-|Bytes after a closing quote |`unexpected_after_quote` |same |not applicable |grammar (X-18, X-19)
-|Unterminated quote |`unterminated_quote` at the opening quote |same |not applicable |grammar (X-20, truncations of F1)
-|`TEXTDATA` and non-ASCII text |`text`: strict UTF-8, controls refused |same |text checked |grammar (X-22 to X-25, X-30, X-31), utf8
-|Byte order mark |`bom`: reject, accept, strip, split across chunks |same |a leading U+FEFF is quoted |grammar (X-26 to X-28, X-36)
-|Blank lines, empty input |`blanks`, `empty` |same |`""` for one empty field, `empty_table` |grammar (X-02, X-05, X-34, X-35)
-|Budgets (security considerations) |every `limits` field, byte by byte |same |output budgets |grammar (budgets), streaming, encoder
-|`charset` and `header` parameters |`dialect_of_media_type` |not applicable |`media_type_of` |interop
-|RFC 7111 `row`, `col`, `cell` |`fragment::parse` |`fragment::selects` over an index |not applicable |interop (F1, F2 and a small table)
-|Typed records, positional rows, row tables |`parse_into` |`adapters::project` |`serialize`, `serializer` |mapping, serializer, codecs, differential
-|Generic events and the bridge |`wire_parser` |`wire_cursor` |`event_writer` |cursor, bridge
+|Construct |Grammar |Cursor and views |Encoder |Tests |Oracle
+|Records end with CRLF (rule 1, `file`, `CRLF`) |`breaks`, `bare_cr`, `bare_lf` |same events |`terminator` |grammar, streaming (every split of F1 and F2) |RFC 4180 section 2 and ABNF
+|Optional final line break (rule 2) |`last` |same |always written |grammar (truncations of F1 and F2) |RFC 4180 rule 2
+|Optional header (rule 3, `header` parameter) |`header`, `missing_header`, `duplicate_header` |`header()`, `column()` |names checked |grammar, mapping, interop |RFC 4180 rule 3, registration
+|Fields and the comma (rule 4, `record`) |`delimiter`, `terminal`, `ragged` |same |field counts |grammar (X-06, X-07, X-29), encoder |ABNF `record`
+|Quotes only in quoted fields (rule 5) |`quote_in_unquoted_field` |same |always quoted |grammar (X-16, X-17) |ABNF `non-escaped`
+|Quoted CR, LF, delimiter (rule 6, `escaped`) |data inside quotes |raw slice and value |quoted |grammar (X-11 to X-13), F1 |RFC 4180 examples
+|Doubled quotes (rule 7, `2DQUOTE`) |pieces split at pairs |`chunks()`, `value(scratch)` |doubled |grammar (X-09, X-10), every split of F1 |RFC 4180 examples
+|Bytes after a closing quote |`unexpected_after_quote` |same |not applicable |grammar (X-18, X-19) |ABNF `escaped`
+|Unterminated quote |`unterminated_quote` at the opening quote |same |not applicable |grammar (X-20, truncations of F1) |ABNF `escaped`
+|`TEXTDATA` and non-ASCII text |`text`: strict UTF-8, controls refused |same |text checked |grammar (X-22 to X-25, X-30, X-31), utf8 |registration charset, RFC 3629
+|Byte order mark |`bom`: reject, accept, strip, split across chunks |same |a leading U+FEFF is quoted |grammar (X-26 to X-28, X-36) |decision D5
+|Blank lines, empty input |`blanks`, `empty` |same |`""` for one empty field, `empty_table` |grammar (X-02, X-05, X-34, X-35) |ABNF, decisions D6 and D7
+|Budgets (security considerations) |every `limits` field, byte by byte |same |output budgets |grammar (budgets), streaming, encoder |decision D13
+|`charset` and `header` parameters |`dialect_of_media_type` |not applicable |`media_type_of` |interop |registration
+|RFC 7111 `row`, `col`, `cell` |`fragment::parse` |`fragment::selects` over an index |not applicable |interop (F1, F2 and a small table) |RFC 7111 section 3
+|Typed records, positional rows, row tables |`parse_into` |`adapters::project` |`serialize`, `serializer` |mapping, serializer, codecs, differential |Wire contracts
+|Generic events and the bridge |`wire_parser` |`wire_cursor` |`event_writer` |cursor, bridge |Wire contracts
 |===
 
 [#csv-decisions]
