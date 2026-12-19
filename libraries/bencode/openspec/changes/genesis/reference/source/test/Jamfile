@@ -34,6 +34,7 @@ webcpp.run codecs : codecs.cpp ;
 webcpp.run contract : contract.cpp ;
 webcpp.run interop : interop.cpp ;
 webcpp.run fuzz_smoke : fuzz_smoke.cpp fuzz.cpp ;
+webcpp.run fuzz_forward_smoke : fuzz_forward_smoke.cpp fuzz_forward.cpp ;
 webcpp.run all : all.cpp ;
 webcpp.run events : events.cpp ;
 webcpp.run views : views.cpp ;
