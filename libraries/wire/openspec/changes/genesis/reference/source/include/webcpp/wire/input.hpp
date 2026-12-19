@@ -306,11 +306,14 @@ struct input_state<B, T, Reuse> {
     accept operator()(T& out, event const& e, boost::system::error_code& ec,
                       project_options const& opt) {
         if (!open) {
-            if (e.kind != event_kind::begin_array) {
-                return fail_input<B>(ec, errc::type_mismatch);
-            }
-            if constexpr (Reuse) {
+            // Staged collections replace any default contents on the first event.
+            // Direct input waits for the right opener before changing the destination.
+            bool const array = e.kind == event_kind::begin_array;
+            if (array || !Reuse) {
                 element.begin(out);
+            }
+            if (!array) {
+                return fail_input<B>(ec, errc::type_mismatch);
             }
             open = true;
             return accept::pending;
@@ -357,11 +360,12 @@ struct input_state<B, T, Reuse> {
     accept operator()(T& out, event const& e, boost::system::error_code& ec,
                       project_options const& opt) {
         if (!open) {
-            if (e.kind != event_kind::begin_map) {
-                return fail_input<B>(ec, errc::type_mismatch);
-            }
-            if constexpr (Reuse) {
+            bool const map = e.kind == event_kind::begin_map;
+            if (map || !Reuse) {
                 wire::start<B>(out);
+            }
+            if (!map) {
+                return fail_input<B>(ec, errc::type_mismatch);
             }
             open = true;
             return accept::pending;
@@ -372,13 +376,13 @@ struct input_state<B, T, Reuse> {
                     open = false;
                     return accept::complete;
                 }
-                key.emplace();
+                wire::stage_element(key, out);
             }
             auto const r = key_state(*key, e, ec, opt);
             if (r == accept::complete) {
                 key_state = {};
                 in_value = true;
-                value.emplace();
+                wire::stage_element(value, out);
                 return accept::pending;
             }
             return r;
@@ -591,12 +595,12 @@ private:
 
 /** A visitor that fills an application destination from generic events.
 
-    The same schema as output and projection applies. A root sequence or map
-    is cleared at its first event and receives each entry as soon as it is
-    complete, so a failure can leave a prefix of complete entries. By default a
+    The same schema as output and projection applies. By default a root sequence
+    or map is cleared at its first event and receives each entry as soon as it
+    is complete, so a failure can leave a prefix of complete entries. A
     record or scalar root is staged and assigned only when complete.
     In reuse mode each field is read directly into the existing object.
-    A failure can leave completed fields and an incomplete current field. Record keys are
+    A failure can leave completed fields, a partial element or an old suffix. Record keys are
     matched against the described names in bounded storage, without
     allocating; dynamic keys and strings are built in their destinations.
     A binding can supply `leaf_state<U>` and
@@ -645,7 +649,8 @@ public:
         }
         if (!started_) {
             started_ = true;
-            if constexpr (collection && !Reuse) {
+            // A compact sequence handled as a leaf bypasses the sequence opener.
+            if constexpr (collection && !Reuse && detail::stateful_leaf<B, T>) {
                 wire::start<B>(*out_);
             } else if constexpr (!direct) {
                 staged_.emplace();

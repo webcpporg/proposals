@@ -163,6 +163,21 @@ void typed_input_at_every_split() {
     }
 }
 
+void interrupted_sequence() {
+    std::vector<std::string> out{"previous"};
+    wire::sequence_input<decltype(out), toy_binding, false> input;
+    input.begin(out);
+    input.current(out).append("partial");
+    BOOST_TEST(input.active());
+    input.begin(out);
+    BOOST_TEST(!input.active());
+    input.current(out).append("complete");
+    error_code ec;
+    BOOST_TEST(input.publish(out, ec));
+    decltype(input)::finish(out);
+    BOOST_TEST(!ec && out == (std::vector<std::string>{"complete"}));
+}
+
 void per_value_state() {
     vector_cursor in(split_texts(manifest_events(), 1));
     model::manifest out;
@@ -465,6 +480,7 @@ void bridge() {
 
 int main() {
     typed_input_at_every_split();
+    interrupted_sequence();
     per_value_state();
     closed_records();
     pump_stop_and_resume();

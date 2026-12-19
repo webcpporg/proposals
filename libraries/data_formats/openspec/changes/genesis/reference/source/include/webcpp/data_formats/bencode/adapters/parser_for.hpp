@@ -230,7 +230,9 @@ struct read_state<T, Reuse> {
 template <mapping T, bool Reuse>
 struct read_state<T, Reuse> {
     /** Value staged for the current dynamic key. */
-    std::optional<pending_value<typename T::mapped_type>> item;
+    std::optional<typename T::mapped_type> item;
+    /** Conversion state of that value, discarded with it on completion. */
+    std::optional<read_state<typename T::mapped_type, Reuse>> reader;
     /** Key assembled from the current fragments. */
     std::string current;
     /** Key of the last committed entry. */
@@ -241,7 +243,7 @@ struct read_state<T, Reuse> {
     bool have_previous{};
 
     /** Collect a key fragment, then check the order of a complete key and stage its value. */
-    bool collect_key(input_step step, code& ec) {
+    bool collect_key(T const& out, input_step step, code& ec) {
         if (!step.text.empty()) {
             current.append(step.text);
         }
@@ -250,7 +252,8 @@ struct read_state<T, Reuse> {
                 return reject(ec, current == previous ? errc::duplicate_dictionary_key
                                                       : errc::unordered_dictionary_keys);
             }
-            item.emplace();
+            wire::stage_element(item, out);
+            reader.emplace();
         }
         return false;
     }
@@ -266,13 +269,14 @@ struct read_state<T, Reuse> {
             if (!prepared) {
                 out.clear();
             }
-        } else if (item) {
-            if (item->reader.accept(item->value, step, ec)) {
-                if (!detail::insert_entry(out, current, std::move(item->value), ec)) {
+        } else if (item && reader) {
+            if (reader->accept(*item, step, ec)) {
+                if (!detail::insert_entry(out, current, std::move(*item), ec)) {
                     return false;
                 }
                 previous.swap(current);
                 have_previous = true;
+                reader.reset();
                 item.reset();
             }
         } else if (step.op == object_end) {
@@ -280,7 +284,7 @@ struct read_state<T, Reuse> {
         } else if (step.op == key_size) {
             current.clear();
         } else {
-            return collect_key(step, ec);
+            return collect_key(out, step, ec);
         }
         return false;
     }

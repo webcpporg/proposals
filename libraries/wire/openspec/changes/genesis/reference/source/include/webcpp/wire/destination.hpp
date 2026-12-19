@@ -62,6 +62,28 @@ void start(T& out) {
     }
 }
 
+/** Construct a pending key, value or sequence element in its destination's allocator.
+
+    Use standard allocator-aware construction when the container supplies
+    a compatible allocator. A checked sink without an allocator stages a
+    default-constructed element.
+    @tparam V Type of the pending element.
+    @tparam T Destination container.
+    @param pending Private storage until the element is complete.
+    @param out Container that will receive the element.
+    @return The newly constructed element.
+*/
+template <class V, class T>
+V& stage_element(std::optional<V>& pending, T const& out) {
+    if constexpr (requires { requires std::uses_allocator_v<V, decltype(out.get_allocator())>; }) {
+        auto const allocator = out.get_allocator();
+        return std::apply([&](auto const&... args) -> V& { return pending.emplace(args...); },
+                          std::uses_allocator_construction_args<V>(allocator));
+    } else {
+        return pending.emplace();
+    }
+}
+
 /** Insert a complete map entry and report a refused insertion.
 
     A unique index that already holds an equivalent key refuses the entry.
@@ -152,10 +174,13 @@ class sequence_input {
     std::optional<element> staged_;
 
 public:
-    /** Clear the sequence for a new root.
+    /** Discard any interrupted element and clear the sequence for a new value.
         @param out Destination receiving complete elements.
     */
-    static void begin(T& out) { out.clear(); }
+    void begin(T& out) {
+        staged_.reset();
+        out.clear();
+    }
 
     /** Check the staged element.
         @return True while an element still needs input.
@@ -163,11 +188,12 @@ public:
     [[nodiscard]] bool active() const noexcept { return staged_.has_value(); }
 
     /** Start or resume the next element.
+        @param out Sequence supplying the allocator when available.
         @return The staged value, valid until publication.
     */
-    element& current(T& /*out*/) {
+    element& current(T& out) {
         if (!staged_) {
-            return staged_.emplace();
+            return wire::stage_element(staged_, out);
         }
         return *staged_;
     }
@@ -229,14 +255,7 @@ public:
             return out[count_];
         }
         if (!pending_) {
-            if constexpr (std::uses_allocator_v<V, A>) {
-                auto const allocator = out.get_allocator();
-                return std::apply(
-                    [&](auto const&... args) -> V& { return pending_.emplace(args...); },
-                    std::uses_allocator_construction_args<V>(allocator));
-            } else {
-                return pending_.emplace();
-            }
+            return wire::stage_element(pending_, out);
         }
         return *pending_;
     }

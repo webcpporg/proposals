@@ -15,8 +15,11 @@
 #include <boost/describe.hpp>
 
 #include <cstdint>
+#include <list>
+#include <map>
 #include <memory_resource>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -34,6 +37,36 @@ struct batch {
     std::pmr::vector<item> entries;
 };
 BOOST_DESCRIBE_STRUCT(batch, (), (entries))
+
+// Remember the resource used to fill the vector before its final insertion.
+// A move into a container with another allocator could mask a temporary allocation.
+struct tracked_values : std::pmr::vector<int> {
+    using base = std::pmr::vector<int>;
+    using base::base;
+    std::pmr::memory_resource* origin = get_allocator().resource();
+
+    tracked_values(tracked_values&& from, allocator_type const& allocator)
+        : base(std::move(static_cast<base&>(from)), allocator), origin(from.origin) {}
+};
+
+template <class Format>
+void check_staged_allocators(Format const& format) {
+    std::map<std::string, std::vector<std::vector<int>>> const input{{"x", {{1, 2}}}};
+    auto const bytes = codecs::encode(format, input);
+    if (!BOOST_TEST(bytes.has_value())) {
+        return;
+    }
+    std::pmr::monotonic_buffer_resource pool;
+    std::pmr::map<std::string, std::pmr::list<tracked_values>> out(&pool);
+    if (!BOOST_TEST(codecs::decode_into(format, *bytes, out).has_value()) ||
+        !BOOST_TEST(out.size() == 1 && out.begin()->second.size() == 1)) {
+        return;
+    }
+    auto const& values = out.begin()->second.front();
+    BOOST_TEST(values.origin == &pool);
+    BOOST_TEST(values.get_allocator().resource() == &pool);
+    BOOST_TEST(values.size() == 2 && values[0] == 1 && values[1] == 2);
+}
 
 template <class Format>
 void check_nested(Format const& format) {
@@ -103,5 +136,10 @@ int main() {
     check_nested(df::cbor::format{});
     check_nested(df::ubjson::format{});
     check_nested(df::bencode::format{});
+    check_staged_allocators(df::message_pack::formats::message_pack);
+    check_staged_allocators(df::bson::format{});
+    check_staged_allocators(df::cbor::format{});
+    check_staged_allocators(df::ubjson::format{});
+    check_staged_allocators(df::bencode::format{});
     return boost::report_errors();
 }
