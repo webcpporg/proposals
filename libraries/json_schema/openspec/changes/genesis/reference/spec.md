@@ -1304,8 +1304,8 @@ struct block { std::uint32_t first, count; ir::node_id node; std::uint32_t flags
 | Assertion | `fail` (false schema), `assert_type`, `assert_const`, `assert_enum`, `assert_multiple_of`, the four bounds, `assert_length`, `assert_pattern`, `assert_item_count`, `assert_unique`, `assert_property_count`, `assert_required`, `assert_dependent_required` (E1); `assert_format`, `assert_content`, `call_user`, `assert_enum_hash` (E5) |
 | Annotation | `annotate` (meta-data, `unknown`, format and content annotations, a user keyword that annotates), the last instructions of a block; the loops annotate what they computed themselves (E2) |
 | Logical | `all_of`, `any_of`, `one_of`, `not`, `if_then_else` (E1) |
-| Loop | `loop_properties` (properties, patternProperties and additionalProperties fused: name table, then patterns, then the rest), `loop_property_names`, `loop_dependent_schemas`, `loop_items` (prefix blocks and the rest), `loop_contains` (with its bounds) (E1); `loop_unevaluated_properties`, `loop_unevaluated_items` (E2) |
-| Control | `type_guard` (skip the rest of the block unless the instance has a type), `return` (E1); `jump` (`$ref`), `dynamic_jump`, `mark_evaluated` (E2) |
+| Loop | `loop_properties` (properties, patternProperties and additionalProperties fused: name table, then patterns, then the rest), `loop_property_names`, `loop_dependent_schemas`, `loop_items` (prefix blocks and the rest), `loop_contains` (with its bounds) (E1); `loop_unevaluated_properties`, `loop_unevaluated_items`, and in a scope of theirs the loops mark what they evaluate (E2) |
+| Control | `type_guard` (skip the rest of the block unless the instance has a type), `return` (E1); `jump` (`$ref`), `dynamic_jump` (E2) |
 
 Fused instructions and the optimizations of S6 (fused type checks, a large
 `enum` as a hash table on a hash consistent with JSON equality, `required`
@@ -1372,12 +1372,13 @@ evaluate properties (`properties`, `patternProperties`,
 (`prefixItems`, `items`, `contains` when `annotates_items`, a nested
 `unevaluatedItems`).
 
-- **E2:** only contributors in such a scope emit `mark_evaluated(instance
-  location, name or index)` into a mark stack; `checkpoint` and `rewind`
-  around each branch drop the marks of a branch that failed; the
-  `loop_unevaluated_*` instruction applies its schema to every member or item
-  without a mark at its instance location. A schema without `unevaluated*`
-  pays nothing.
+- **E2:** in such a scope, the loops of the contributors mark the members or
+  items they evaluated, as ranges of indices, on a mark stack; a frame that
+  fails, a frame that runs on a member or an item, and `not` take their marks
+  back as they end; the `loop_unevaluated_*` instruction applies its schema to
+  every member or item no mark of its node's block covers. An `anyOf` and a
+  `contains` in a scope run in full in `is_valid` too. A schema without
+  `unevaluated*` pays nothing.
 - **E5:** when every contributor is static (names, patterns, "all", reached
   only through `allOf` and `$ref`), the loop gets a compile-time filter and
   no marks are emitted, as Blaze does (R 6.2).

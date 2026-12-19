@@ -8668,6 +8668,27 @@ $G commit -m "json_schema: annotations, collected as the specification defines t
 
 ### Task E2.9: `unevaluated*` with marks, checkpoint and rewind
 
+> **Done 2026-12-19.** `source/` supersedes the code below, which it differs from in these points:
+> - no `mark_evaluated` instruction, and value 33 stays unused: in a scope, `loop_properties`,
+>   `loop_items` and `loop_contains` mark what they evaluated themselves, by a bit of their `flags`
+>   (bit 0, bit 2 for `loop_contains`), since a later instruction would search every pattern again,
+>   as E2.8 found. `loop_unevaluated_properties` is 34 and `loop_unevaluated_items` 35, `a` their
+>   block, `flags` bit 0 when another of their kind reads what they evaluated;
+> - `detail::evaluated_scopes` (`evaluated.hpp`) replaces `contributors(document, node)`: one walk
+>   gives each node the scopes it is in, and whether it is reached from another node's, in time
+>   linear in the document. A block is shared, so a node in a scope marks wherever it is reached;
+> - a mark is a range of indices, joined to the frame's last when they meet, and names no instance:
+>   a frame that runs on a member or an item takes its marks back as it ends, as a frame that fails
+>   and `not` do, so no checkpoint or rewind instruction is needed. 16 marks live inline, not 64;
+> - a `contains` in a scope runs every item in `is_valid` too, as an `anyOf` there runs every
+>   alternative;
+> - the loops build the set of what is evaluated on the machine's `indices_`, one bit per member or
+>   item: past 8 words (512, or 256 on a 32-bit target) it takes the validation's allocator;
+> - `unevaluatedProperties` annotates the names it was applied to, also none, and `unevaluatedItems`
+>   `true` when it was applied to an item;
+> - the 76 known failures of `unevaluated*` pass; the annotation suite has 84 assertions, all
+>   holding, none skipped.
+
 After E2.8, in the same worktree. Then `merge_task 2 annotations`.
 
 **Files:**

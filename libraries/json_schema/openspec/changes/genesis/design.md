@@ -391,8 +391,8 @@ Blocks (one per compiled node, numbered breadth-first), instructions (`op`, `fla
 `a`, `b`, `location`), and tables (operands, locations, compiled patterns, constants), in the
 schema's allocator, indices only. The VM runs on an explicit stack of frames in the validation's
 allocator with an inline buffer first; an applicator pushes a child frame. `unevaluated*`:
-static analysis finds the contributors; only they emit `mark_evaluated`, with checkpoint and
-rewind across failing branches; a schema without `unevaluated*` pays nothing. Later
+static analysis finds the contributors; only their loops mark what they evaluate, and a failing
+branch takes its marks back; a schema without `unevaluated*` pays nothing. Later
 optimizations (fused type checks, a large `enum` as a hash table, `required` with `properties`,
 cheap checks first, folded boolean subschemas, inlined small `$ref` targets, a static
 `unevaluated*` filter) apply to the flag plan only (PD10), so they never change a recorded

@@ -662,7 +662,7 @@ Each keyword that applies to one instance type SHALL open with `type_guard <type
 - **THEN** the root block holds one `loop_properties` naming one name and an additional block
 
 ### Requirement: Opcode values are fixed
-`detail::opcode` SHALL number instructions from 0 (`ret` 0, `type_guard` 1, `fail` 2, `assert_type` 3 to `assert_dependent_required` 17, `all_of` 18 to `if_then_else` 22, `loop_properties` 23 to `loop_contains` 27), each later instruction (`jump` 28, `dynamic_jump` 29, `annotate` 32, `mark_evaluated`, `loop_unevaluated_*`, `assert_format`, `assert_content`, `call_user`, `assert_enum_hash`) MUST take a new value.
+`detail::opcode` SHALL number instructions from 0 (`ret` 0, `type_guard` 1, `fail` 2, `assert_type` 3 to `assert_dependent_required` 17, `all_of` 18 to `if_then_else` 22, `loop_properties` 23 to `loop_contains` 27), each later instruction (`jump` 28, `dynamic_jump` 29, `annotate` 32, `loop_unevaluated_properties` 34, `loop_unevaluated_items` 35, `assert_format`, `assert_content`, `call_user`, `assert_enum_hash`) MUST take a new value.
 
 #### Scenario: opcode_name
 - **WHEN** `opcode_name(opcode::not_)` is called
@@ -683,11 +683,19 @@ The VM SHALL report through a sink modelling `detail::evaluation_sink`: `records
 - **THEN** the outcome is valid and holds no error from the first branch
 
 ### Requirement: unevaluated keywords
-The compiler SHALL find each `unevaluatedProperties` or `unevaluatedItems` node's contributors (its own keywords and every in-place applicator reachable from it, never through `not`); only they emit `mark_evaluated`, with checkpoint and rewind dropping a failed branch's marks, and the loop MUST apply its schema to every member or item without a mark. A schema without `unevaluated*` pays nothing.
+The compiler SHALL find each `unevaluatedProperties` or `unevaluatedItems` node's scope (its own node and every node an in-place applicator reaches from it, never through `not`); only there do the loops mark what they evaluate, and the marks of a failed branch, of a member or an item, and of `not` MUST be dropped. The loop MUST apply its schema to every member or item its node's block left without a mark, and an `anyOf` or a `contains` in the scope MUST run in full also in `is_valid`. `unevaluatedProperties` SHALL annotate the names it was applied to and `unevaluatedItems` `true` when it was applied to an item. A schema without `unevaluated*` pays nothing.
 
 #### Scenario: Properties evaluated inside allOf
 - **WHEN** `{"allOf": [{"properties": {"a": {}}}], "unevaluatedProperties": false}` validates `{"a": 1}` and `{"a": 1, "b": 2}`
 - **THEN** the first is valid and the second invalid, naming `b`
+
+#### Scenario: A failed branch evaluates nothing
+- **WHEN** `{"anyOf": [{"properties": {"b": true}, "required": ["x"]}, true], "unevaluatedProperties": false}` validates `{"b": 1}`
+- **THEN** it is invalid, with `is_valid` and with `validate`
+
+#### Scenario: Not evaluates nothing
+- **WHEN** `{"not": {"not": {"properties": {"a": true}}}, "unevaluatedProperties": false}` validates `{"a": 1}`
+- **THEN** it is invalid
 
 ### Requirement: The instance depth limit
 `validate_options::max_depth` SHALL bound instance nesting: descending past it MUST be an error of kind `depth_limit` at that instance location, and "A limit reached rejects the instance" applies. `default_max_depth` is measured: the largest power of two at which validating the 2020-12 meta-schema against an instance nested that deep uses at most 1 MiB of validation memory on wasip2 at `-O0`.
