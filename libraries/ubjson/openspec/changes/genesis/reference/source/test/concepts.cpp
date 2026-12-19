@@ -12,15 +12,19 @@
 #include <webcpp/wire/cursor.hpp>
 #include <webcpp/wire/sink.hpp>
 
+#include <boost/describe.hpp>
 #include <boost/system/is_error_code_enum.hpp>
 
+#include <array>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <ranges>
 #include <span>
 #include <string>
 #include <type_traits>
+#include <unordered_map>
 #include <vector>
 
 namespace ub = webcpp::ubjson;
@@ -113,6 +117,57 @@ static_assert(!index_storage<std::vector<bv::index_record> const&>);
 // Errors.
 static_assert(boost::system::is_error_code_enum<ub::errc>::value);
 static_assert(static_cast<int>(ub::errc::sink_rejected) == 35);
+
+// The Wire mapping: what is a source and a destination.
+namespace mapping {
+struct entry {
+    std::string name;
+    std::uint64_t size{};
+};
+BOOST_DESCRIBE_STRUCT(entry, (), (name, size))
+
+struct holder {
+    std::vector<entry> files;
+    std::map<std::string, std::vector<std::byte>> blobs;
+    float f{};
+    double d{};
+    bool b{};
+    std::byte one{};
+};
+BOOST_DESCRIBE_STRUCT(holder, (), (files, blobs, f, d, b, one))
+
+struct letter {
+    char c{};
+};
+BOOST_DESCRIBE_STRUCT(letter, (), (c))
+
+struct empty {};
+BOOST_DESCRIBE_STRUCT(empty, (), ())
+}  // namespace mapping
+
+static_assert(ub::adapters::source<mapping::entry> && ub::adapters::destination<mapping::entry>);
+static_assert(ub::adapters::source<mapping::holder> && ub::adapters::destination<mapping::holder>);
+static_assert(ub::adapters::source<mapping::empty> && ub::adapters::destination<mapping::empty>);
+static_assert(ub::adapters::source<std::vector<std::byte>>);
+static_assert(ub::adapters::destination<std::vector<std::byte>>);
+static_assert(ub::adapters::source<std::unordered_map<std::string, std::string>>);
+static_assert(ub::adapters::source<std::array<int, 3>>);
+static_assert(!ub::adapters::destination<std::array<int, 3>>);
+static_assert(!ub::adapters::source<mapping::letter>);
+static_assert(!ub::adapters::source<char>);
+static_assert(!ub::adapters::source<std::map<int, int>>);
+static_assert(!ub::adapters::destination<std::multimap<std::string, int>>);
+static_assert(!ub::adapters::source<std::vector<bool>>);
+static_assert(!ub::adapters::source<long double>);
+static_assert(wire::visitor<ub::adapters::typed_reader<mapping::entry>>);
+// The serializer is the shared Wire engine; it borrows its source, so it is not copied.
+static_assert(
+    std::same_as<ub::serializer, wire::basic_serializer<ub::adapters::detail::serializer_format>>);
+static_assert(!std::copy_constructible<ub::serializer>);
+// The incremental typed parser is the push parser over the Wire handler.
+static_assert(std::same_as<ub::parser_for<mapping::entry>,
+                           ub::basic_parser<ub::adapters::wire_handler<
+                               ub::adapters::detail::typed_visitor<mapping::entry>>>>);
 
 int main() {
     return 0;

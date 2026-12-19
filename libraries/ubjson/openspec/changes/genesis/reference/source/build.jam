@@ -6,7 +6,13 @@
 
 project /webcpp/ubjson ;
 
-# The format: the token machine, push parser, pull cursor, borrowed views and
-# the validating encoder. It depends on the Wire core and Boost only.
+# The format: the token machine, push parser, pull cursor, borrowed views,
+# the validating encoder and the Wire mapping (typed parsing, projection,
+# the event writer and the pull serializer). It depends on the Wire core and
+# Boost only.
 alias ubjson : : : : <include>include <library>/webcpp/config//config <library>/webcpp/wire//wire
     <library>/boost//headers ;
+
+# Optional whole-value integration through WebCPP Codecs:
+# webcpp/ubjson/codecs.hpp. The core target has no Codecs dependency.
+alias codecs : : : : <library>ubjson <library>/webcpp/codecs//codecs ;

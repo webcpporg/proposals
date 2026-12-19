@@ -6,7 +6,9 @@
 
 import webcpp ;
 
-project : requirements <library>/webcpp/ubjson//ubjson ;
+# Every test sees the optional Codecs target, so codecs.hpp also compiles
+# alone; only codecs.cpp and the headers-alone check of codecs.hpp use it.
+project : requirements <library>/webcpp/ubjson//ubjson <library>/webcpp/ubjson//codecs ;
 webcpp.targets native emscripten wasip2 wasip3 ;
 webcpp.headers-alone ubjson : ../include ;
 
@@ -22,6 +24,9 @@ webcpp.compile-fail negative_cursor_temporary : negative/cursor_temporary.cpp ;
 webcpp.compile-fail negative_integer_bool : negative/integer_bool.cpp ;
 webcpp.compile-fail negative_encoder_char : negative/encoder_char.cpp ;
 webcpp.compile-fail negative_encoder_bool : negative/encoder_bool.cpp ;
+webcpp.compile-fail negative_mapping_char : negative/mapping_char.cpp ;
+webcpp.compile-fail negative_mapping_collision : negative/mapping_collision.cpp ;
+webcpp.compile-fail negative_mapping_multimap : negative/mapping_multimap.cpp ;
 webcpp.run grammar : grammar.cpp ;
 webcpp.run streaming : streaming.cpp ;
 webcpp.run cursor : cursor.cpp ;
@@ -31,3 +36,8 @@ webcpp.run allocation : allocation.cpp : : native ;
 webcpp.run differential : differential.cpp ;
 webcpp.run fuzz_smoke : fuzz_smoke.cpp fuzz.cpp ;
 webcpp.run fuzz_encoder : fuzz_encoder.cpp ;
+webcpp.run mapping : mapping.cpp ;
+webcpp.run serializer : serializer.cpp ;
+webcpp.run bridge : bridge.cpp ;
+webcpp.run property : property.cpp ;
+webcpp.run codecs : codecs.cpp ;

@@ -22,6 +22,7 @@
 #include <boost/throw_exception.hpp>
 
 #include <bit>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -53,11 +54,24 @@ namespace webcpp::ubjson {
     `on_key_size` and `on_high_precision_size` (the total length, before the
     first fragment) and `on_noop()`.
 
+    A handler may instead receive the machine's native events unchanged:
+    when it declares `on_event(event const&, boost::system::error_code&)`,
+    that callback receives every event, no-op bytes included, with offsets,
+    position and depth, and no named value callback is called;
+    `on_document_begin` and `on_document_end` still are. The generic Wire
+    bridge (adapters::wire_handler) is such a handler.
+
+    A handler that declares `bool paused() const` can suspend a write after
+    an event: when it returns true after a successful callback, write_some
+    returns the bytes consumed so far without error, and a later call with
+    the rest of the input resumes with the next event. A completed root
+    always ends the write.
+
     A write consumes at most one root: the completed root leaves any suffix,
     including no-op bytes, to the caller. The first error is sticky until
     reset() or fail(). Exceptions thrown by callbacks propagate; reset the
     parser before reusing it after one.
-    @tparam Handler Receiver of the named callbacks.
+    @tparam Handler Receiver of the named callbacks or of native events.
 */
 template <class Handler>
 class basic_parser {
@@ -102,6 +116,13 @@ class basic_parser {
     }
 
     bool deliver(event const& e, code& ec) {
+        if constexpr (requires { handler_.on_event(e, ec); })
+            return handler_.on_event(e, ec);
+        else
+            return deliver_named(e, ec);
+    }
+
+    bool deliver_named(event const& e, code& ec) {
         switch (e.kind) {
             case event_kind::null: return handler_.on_null(ec);
             case event_kind::boolean: return handler_.on_bool(e.integer != 0, ec);
@@ -268,6 +289,12 @@ public:
                     return refuse(hc, machine_.offset(), used, ec);
                 done_ = true;
                 return used;
+            }
+            if constexpr (requires {
+                              { std::as_const(handler_).paused() } -> std::convertible_to<bool>;
+                          }) {
+                if (s.result == detail::machine::status::event && handler_.paused())
+                    return used;
             }
         }
     }

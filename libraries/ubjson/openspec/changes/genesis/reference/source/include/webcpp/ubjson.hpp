@@ -9,12 +9,15 @@
 
 #include <webcpp/ubjson/config.hpp>
 
+// Include <webcpp/ubjson/codecs.hpp> separately for WebCPP Codecs.
+#include <webcpp/ubjson/adapters.hpp>
 #include <webcpp/ubjson/basic_parser.hpp>
 #include <webcpp/ubjson/cursor.hpp>
 #include <webcpp/ubjson/encoder.hpp>
 #include <webcpp/ubjson/error.hpp>
 #include <webcpp/ubjson/events.hpp>
 #include <webcpp/ubjson/options.hpp>
+#include <webcpp/ubjson/serializer.hpp>
 #include <webcpp/ubjson/sink.hpp>
 #include <webcpp/ubjson/types.hpp>
 #include <webcpp/ubjson/views.hpp>
