@@ -12,6 +12,7 @@
 // Include <webcpp/bencode/codecs.hpp> separately for WebCPP Codecs.
 #include <webcpp/bencode/adapters.hpp>
 #include <webcpp/bencode/basic_parser.hpp>
+#include <webcpp/bencode/cursor.hpp>
 #include <webcpp/bencode/diagnostic.hpp>
 #include <webcpp/bencode/encoder.hpp>
 #include <webcpp/bencode/error.hpp>
