@@ -91,6 +91,25 @@ them as preferred encodings. It SHALL stream split definite strings with a known
 - **WHEN** an application forwards the CBOR integer encoded as `18 05`
 - **THEN** the writer reports unsupported_value without emitting `05`
 
+The CBOR push parser and complete-buffer cursor SHALL share a single bounded
+event machine. Pull SHALL expose the same events and locations for the same
+contiguous input without dispatching a handler. Reset SHALL clear failure,
+partial heads, text state and budgets while leaving borrowed input caller-owned.
+
+#### Scenario: Independent sequence roots share one budget
+
+- **GIVEN** two consecutive CBOR roots and a header budget consumed by the first
+- **WHEN** a sequence cursor reaches the first header in the next root
+- **THEN** it reports the resource limit at its absolute position
+- **AND** the diagnostic persists until reset
+
+#### Scenario: A pause after the last payload byte
+
+- **GIVEN** a handler that accepts the last definite string fragment and requests a stop
+- **WHEN** the caller resumes with empty input
+- **THEN** closing events require no extra transport bytes and the accepted fragment is not repeated
+- **AND** a complete-buffer cursor retains the same chunk and document boundaries
+
 #### Scenario: Core-only consumption
 
 - **WHEN** a consumer links the CBOR component alone

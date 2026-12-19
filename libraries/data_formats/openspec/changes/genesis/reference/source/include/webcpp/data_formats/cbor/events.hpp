@@ -102,11 +102,6 @@ class basic_event_view {
     event_location location_{};
     /** Borrowed or scalar callback payload. */
     payload_type payload_{};
-    /** A cursor relocates per-root parser offsets into its original sequence input.
-     @tparam Policy The cursor's fixed capacities.
-    */
-    template <class Policy>
-    friend class basic_cursor;
 
     /** Returns a typed payload only after the public accessor checked its kind. */
     template <class T>

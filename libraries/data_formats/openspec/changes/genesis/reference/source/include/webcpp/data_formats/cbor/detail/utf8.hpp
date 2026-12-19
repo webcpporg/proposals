@@ -11,6 +11,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
+#include <span>
 
 namespace webcpp::data_formats::cbor::detail {
 
@@ -64,6 +66,28 @@ public:
         minimum_ = 0x80;
         maximum_ = 0xbf;
         return true;
+    }
+
+    /** Validate a contiguous fragment, returning the index of the first invalid byte.
+        A leading ASCII run can skip whole words only at a code point boundary.
+        A split scalar still requires the original continuation checks.
+    */
+    [[nodiscard]] std::size_t push_span(std::span<std::uint8_t const> bytes) noexcept {
+        std::size_t position = 0;
+        if (complete()) {
+            while (bytes.size() - position >= sizeof(std::uint64_t)) {
+                std::uint64_t word{};
+                std::memcpy(&word, bytes.data() + position, sizeof(word));
+                if ((word & 0x8080808080808080ULL) != 0) {
+                    break;
+                }
+                position += sizeof(word);
+            }
+        }
+        while (position != bytes.size() && push(bytes[position])) {
+            ++position;
+        }
+        return position;
     }
 
     /** Reports a complete valid chunk, including an empty one. */

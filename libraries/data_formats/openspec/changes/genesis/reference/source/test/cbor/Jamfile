@@ -22,6 +22,8 @@ webcpp.run cbor_views : views_test.cpp ;
 webcpp.run cbor_iteration : iteration_test.cpp ;
 webcpp.run cbor_index : index_test.cpp ;
 webcpp.run cbor_parser : parser_test.cpp ;
+webcpp.run cbor_cursor_machine : cursor_machine_test.cpp ;
+webcpp.run cbor_machine : machine_test.cpp ;
 webcpp.run cbor_encoder : encoder_test.cpp ;
 webcpp.run cbor_profiles : profiles_test.cpp ;
 webcpp.run cbor_semantics : semantics_test.cpp ;

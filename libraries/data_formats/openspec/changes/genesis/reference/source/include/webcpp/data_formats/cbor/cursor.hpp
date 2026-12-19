@@ -9,8 +9,8 @@
 
 #include <webcpp/data_formats/cbor/config.hpp>
 
-#include <webcpp/data_formats/cbor/detail/event_receiver.hpp>
-#include <webcpp/data_formats/cbor/parser.hpp>
+#include <webcpp/data_formats/cbor/detail/machine.hpp>
+#include <webcpp/data_formats/cbor/events.hpp>
 
 #include <ranges>
 
@@ -22,61 +22,17 @@ enum class cursor_mode {
     /** Accept zero or more consecutive complete roots. */ sequence,
 };
 
-namespace detail {
-
-/** Value-owned capture state with no pointer back into its owning cursor. */
-template <class Traits>
-struct cursor_capture {
-    /** The accepted event awaiting delivery to the cursor caller. */
-    std::optional<basic_event_view<Traits>> event{};
-
-    /** Accepts exactly one event before suspending the shared parser. */
-    basic_result<event_action, Traits> operator()(basic_event_view<Traits> value) {
-        event = value;
-        return event_action::stop;
-    }
-};
-
-}  // namespace detail
-
 /** A complete-buffer pull cursor sharing the incremental parser's event engine.
  @tparam Traits Fixed storage and diagnostic capacities.
 */
 template <class Traits = default_traits>
 class basic_cursor {
-    /** Concrete event-capture handler. */
-    using receiver_type = detail::event_receiver<detail::cursor_capture<Traits>, Traits>;
-    /** Shared bounded parser implementation. */
-    using parser_type = basic_parser<receiver_type, Traits>;
     /** Original immutable encoded input. */
     bytes_view input_;
-    /** Runtime policy for the entire cursor traversal. */
-    read_options options_;
     /** Selected single-item or sequence framing. */
     cursor_mode mode_;
-    /** Physical next byte in original input. */
-    std::size_t position_{};
-    /** Original physical offset of the current parser root. */
-    std::size_t root_origin_{};
-    /** Header work completed by prior sequence roots. */
-    std::uint64_t prior_items_{};
-    /** Parser with independent value-owned capture state. */
-    parser_type parser_;
-    /** Sticky first cursor diagnostic. */
-    std::optional<basic_diagnostic<Traits>> failure_{};
-    /** Normal end remains distinct from an error. */
-    bool ended_{};
-
-    /** Relocates a parser diagnostic into original sequence input. */
-    [[nodiscard]] basic_diagnostic<Traits> relocate(basic_diagnostic<Traits> error) const {
-        if (error.offset) {
-            *error.offset += root_origin_;
-        }
-        if (error.item_offset) {
-            *error.item_offset += root_origin_;
-        }
-        return error;
-    }
+    /** The recognizer owns the position, limits and first diagnostic. */
+    detail::machine<Traits> machine_;
 
 public:
     /** Binds immutable input without retaining external parser scratch.
@@ -86,10 +42,7 @@ public:
     */
     explicit basic_cursor(bytes_view input, read_options options = read_options(),
                           cursor_mode mode = cursor_mode::single)
-        : input_(input),
-          options_(options),
-          mode_(mode),
-          parser_(receiver_type(detail::cursor_capture<Traits>{}), options) {}
+        : input_(input), mode_(mode), machine_(options) {}
 
     /** Refuses borrowing a temporary owning contiguous range.
      @tparam Range The rejected owning range.
@@ -107,64 +60,40 @@ public:
      @note Payloads borrow the original immutable input; no transport buffer is owned.
     */
     [[nodiscard]] basic_result<std::optional<basic_event_view<Traits>>, Traits> next() {
-        if (failure_) {
-            return *failure_;
+        const auto ready = machine_.prepare(input_.size());
+        if (!ready) {
+            return ready.error();
         }
-        if (ended_) {
-            return std::optional<basic_event_view<Traits>>{};
-        }
-        const auto configuration = detail::check_read_options<Traits>(options_, input_.size());
-        if (!configuration) {
-            failure_ = configuration.error();
-            return *failure_;
-        }
-        for (;;) {
-            if (mode_ == cursor_mode::sequence && position_ == input_.size() &&
-                parser_.phase_ == parser_type::phase::document_begin) {
-                ended_ = true;
+        auto position = machine_.offset();
+        if (machine_.complete()) {
+            if (position == input_.size()) {
                 return std::optional<basic_event_view<Traits>>{};
-            }
-            auto& captured = parser_.handler().consumer().event;
-            captured.reset();
-            const auto progress = parser_.write_some(input_.subspan(position_));
-            if (!progress) {
-                failure_ = relocate(progress.error());
-                return *failure_;
-            }
-            position_ += progress->consumed;
-            if (captured) {
-                auto event = *captured;
-                event.location_.offset += root_origin_;
-                event.location_.item_offset += root_origin_;
-                return std::optional<basic_event_view<Traits>>(event);
-            }
-            if (progress->status == parse_status::need_input) {
-                const auto finished = parser_.finish();
-                if (!finished) {
-                    failure_ = relocate(finished.error());
-                    return *failure_;
-                }
             }
             if (mode_ == cursor_mode::single) {
-                if (position_ != input_.size()) {
-                    failure_ = detail::failure<Traits>(errc::trailing_data, error_stage::syntax,
-                                                       position_, position_);
-                    return *failure_;
-                }
-                ended_ = true;
-                return std::optional<basic_event_view<Traits>>{};
+                return machine_.poison(detail::failure<Traits>(
+                    errc::trailing_data, error_stage::syntax, position, position));
             }
-            prior_items_ += parser_.work_.examined;
-            root_origin_ = position_;
-            parser_.reset();
-            parser_.options_.max_items = options_.max_items - prior_items_;
+            machine_.next_root();
+        } else if (mode_ == cursor_mode::sequence && input_.empty()) {
+            return std::optional<basic_event_view<Traits>>{};
         }
+        auto event = machine_.next_event(input_, position);
+        if (!event) {
+            return machine_.poison(event.error());
+        }
+        if (!*event) {
+            return machine_.unexpected_end();
+        }
+        return event;
     }
 
     /** Starts a new traversal over replacement input with the current options and mode.
      @param input New borrowed immutable bytes.
     */
-    void reset(bytes_view input) { reset(input, options_, mode_); }
+    void reset(bytes_view input) {
+        input_ = input;
+        machine_.reset();
+    }
 
     /** Rebinds input, options and framing for a new independent traversal.
      @param input New borrowed immutable bytes.
@@ -173,14 +102,8 @@ public:
     */
     void reset(bytes_view input, read_options options, cursor_mode mode) {
         input_ = input;
-        options_ = options;
         mode_ = mode;
-        position_ = 0;
-        root_origin_ = 0;
-        prior_items_ = 0;
-        parser_ = parser_type(receiver_type(detail::cursor_capture<Traits>{}), options);
-        failure_.reset();
-        ended_ = false;
+        machine_.reset(options);
     }
 };
 

@@ -43,6 +43,22 @@ We rejected local complete conversion aliases because they duplicate overload se
 error expectations and documentation. We rejected a temporary followed by assignment
 because that can change the destination's storage and requires a movable value.
 
+### D4. One CBOR event machine with separate delivery policies
+
+The CBOR machine owns partial heads, open frames, UTF-8 state, error paths, offsets
+and limits. The parser dispatches callbacks and remembers their suspension state.
+The complete-buffer cursor requests one event directly. Sequence roots preserve
+the absolute byte position and remaining work budget. Reset starts a new traversal.
+The first operation checks the stable policy. Incremental byte limits still apply
+as bytes arrive. The structural scanner remains a separate traversal for views.
+
+We rejected calling the push parser with a one-event handler for pull. That design
+stored a second copy of the event and used callback suspension for every delivery.
+We also rejected joining public string events to speed up typed conversion. Word
+checks for contiguous ASCII runs preserve every fragment and encoded chunk boundary.
+Fixed-capacity frame storage constructs only the active prefix. Rebuild consumers
+that embed these types because their layouts and special member properties can change.
+
 ## Risks and trade-offs
 
 - Checked MSVC containers can still terminate if the resource accepts a proxy probe and

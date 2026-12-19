@@ -20,4 +20,6 @@
 * Added shared tests for output budget refusals and unchanged caller buffers across all six formats.
 * Improved benchmark checks for destination reuse, serializer buffers, index contents, complete traversals and encoded bytes.
 * Fixed CSV header storage construction when a checked MSVC iterator allocation failed after a successful probe.
+* Changed the CBOR cursor to read directly from the same state machine as the incremental parser.
+* Changed CBOR parsing and structural scans to construct only open frames and validate contiguous ASCII runs in blocks.
 // end::unreleased[]

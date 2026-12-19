@@ -13,7 +13,9 @@
 #include <webcpp/data_formats/cbor/detail/profile.hpp>
 #include <webcpp/data_formats/cbor/detail/utf8.hpp>
 
-#include <array>
+#include <boost/container/static_vector.hpp>
+
+#include <concepts>
 
 namespace webcpp::data_formats::cbor::detail {
 
@@ -58,10 +60,8 @@ class wire_scanner {
     validation_options validation_;
     /** Shared examined-header budget. */
     traversal_state& work_;
-    /** Explicit stack, with one extra slot for a terminal indefinite string. */
-    std::array<frame, Traits::max_depth + 1> stack_{};
-    /** Number of open frames. */
-    std::size_t stack_size_{};
+    /** Construct only open frames, including the possible terminal indefinite string. */
+    boost::container::static_vector<frame, Traits::max_depth + 1> stack_;
     /** Inherited and currently open container levels. */
     std::size_t depth_{};
     /** Next unconsumed physical position. */
@@ -69,7 +69,7 @@ class wire_scanner {
 
     /** Adds the currently visited child positions without replacing the original error. */
     [[nodiscard]] basic_diagnostic<Traits> located(basic_diagnostic<Traits> error) const noexcept {
-        for (std::size_t i = 0; i < stack_size_; ++i) {
+        for (std::size_t i = 0; i < stack_.size(); ++i) {
             auto const& parent = stack_[i];
             auto relation = path_kind::string_chunk;
             if (parent.value.major == 4) {
@@ -98,14 +98,22 @@ class wire_scanner {
         const std::size_t end = value.payload + length;
         if (value.major == 3 && validation_.utf8) {
             utf8_state utf8;
-            for (std::size_t i = value.payload; i < end; ++i) {
-                const auto byte = input_[i];
-                if (auto const* error = input_error<Traits>(input_)) {
-                    return located(*error);
+            if constexpr (std::same_as<Input, bytes_view>) {
+                const auto checked = utf8.push_span(input_.subspan(value.payload, length));
+                if (checked != length) {
+                    return located(failure<Traits>(errc::invalid_utf8, error_stage::text,
+                                                   value.payload + checked, value.start));
                 }
-                if (!utf8.push(byte)) {
-                    return located(
-                        failure<Traits>(errc::invalid_utf8, error_stage::text, i, value.start));
+            } else {
+                for (std::size_t i = value.payload; i < end; ++i) {
+                    const auto byte = input_[i];
+                    if (auto const* error = input_error<Traits>(input_)) {
+                        return located(*error);
+                    }
+                    if (!utf8.push(byte)) {
+                        return located(
+                            failure<Traits>(errc::invalid_utf8, error_stage::text, i, value.start));
+                    }
                 }
             }
             if (!utf8.complete()) {
@@ -131,11 +139,11 @@ class wire_scanner {
         }
         position_ = value.payload;
         if (is_container(value) || ((value.major == 2 || value.major == 3) && value.indefinite)) {
-            if (stack_size_ == stack_.size()) {
+            if (stack_.size() == stack_.capacity()) {
                 return located(failure<Traits>(errc::depth_limit, error_stage::resource,
                                                value.type_offset, value.start));
             }
-            stack_[stack_size_++] = frame{value};
+            stack_.push_back(frame{value});
             if (is_container(value)) {
                 ++depth_;
             }
@@ -152,7 +160,7 @@ class wire_scanner {
 
     /** Records one complete child, preserving map pair boundaries. */
     basic_result<void, Traits> complete_child() {
-        auto& parent = stack_[stack_size_ - 1];
+        auto& parent = stack_.back();
         if (parent.value.major == 5 && !parent.value_pending) {
             if (validation_.profile && *validation_.profile != encoding_profile::general &&
                 parent.previous_end != 0 &&
@@ -176,7 +184,7 @@ class wire_scanner {
 
     /** Reports whether the next operation closes the current frame. */
     basic_result<bool, Traits> closing() {
-        auto const& parent = stack_[stack_size_ - 1];
+        auto const& parent = stack_.back();
         if (!parent.value.indefinite) {
             return parent.index == parent.value.argument && !parent.value_pending;
         }
@@ -193,7 +201,7 @@ class wire_scanner {
 
     /** Validates one definite chunk without permitting tags or nested indefinite chunks. */
     basic_result<void, Traits> chunk() {
-        auto& parent = stack_[stack_size_ - 1];
+        auto& parent = stack_.back();
         auto value = read_wire_header<Traits>(input_, position_, options_, work_);
         if (!value) {
             return located(value.error());
@@ -222,11 +230,11 @@ class wire_scanner {
             return close.error();
         }
         if (*close) {
-            if (is_container(stack_[stack_size_ - 1].value)) {
+            if (is_container(stack_.back().value)) {
                 --depth_;
             }
-            --stack_size_;
-            if (stack_size_ != 0) {
+            stack_.pop_back();
+            if (!stack_.empty()) {
                 const auto completed = complete_child();
                 if (!completed) {
                     return completed.error();
@@ -234,14 +242,14 @@ class wire_scanner {
             }
             return {};
         }
-        if (stack_[stack_size_ - 1].value.major < 4) {
+        if (stack_.back().value.major < 4) {
             const auto next_chunk = chunk();
             if (!next_chunk) {
                 return next_chunk.error();
             }
             return {};
         }
-        auto& parent = stack_[stack_size_ - 1];
+        auto& parent = stack_.back();
         if (parent.value.major == 5 && !parent.value_pending) {
             parent.key_start = position_;
         }
@@ -284,7 +292,7 @@ public:
         if (*first) {
             return position_;
         }
-        while (stack_size_ != 0) {
+        while (!stack_.empty()) {
             const auto advanced = step();
             if (auto const* error = input_error<Traits>(input_)) {
                 return located(*error);

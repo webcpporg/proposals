@@ -13,6 +13,17 @@ component trees are migration inputs. Results obtained on them do not qualify th
 | CBOR Wire mapping | [wire/mapping](https://github.com/webcpporg/cbor/tree/wire/mapping) at `699f805` |
 | Codecs direct input | [wire/decode-into](https://github.com/webcpporg/codecs/tree/wire/decode-into) |
 
+## CBOR direct pull candidate
+
+The pre-extraction baseline at `a713107f` passed the integrated MSVC 14.5 x64
+Debug suite with 896 test registrations and 98 example comparisons.
+The new machine, cursor, frame storage and text checks passed a separate
+Apple Clang 21 CBOR run with 75 test registrations and ten example comparisons
+across both exception modes. These include the machine and cursor regression
+suites. The six changed headers compiled individually with Config and Boost.
+The full integration matrix and release comparisons must be repeated on the
+new revision. No latency or memory improvement is claimed.
+
 ## Shared contracts and release controls
 
 At `e2decbc2` the six formats share a fixture registry. Each entry supplies

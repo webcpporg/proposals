@@ -95,7 +95,9 @@ even when comparisons are logarithmic. Indexing does not imply key uniqueness.
 == Consume transport buffers
 
 The incremental parser pushes typed callbacks. The `event_handler` adapter presents
-them as one callable taking an `event_view`. A byte cursor pulls the same events.
+them as one callable taking an `event_view`. A byte cursor pulls the same events
+directly from the shared state machine. Only the push parser calls a handler.
+Pulling one event requires neither a callback nor a request to suspend parsing.
 
 [source,cpp]
 ----
@@ -116,7 +118,17 @@ Transport fragments and encoded string chunks differ. A provisional text fragmen
 can end inside a UTF-8 code point. Validation completes at the chunk boundary.
 Do not publish application state based on provisional fragments before the
 enclosing operation succeeds. Callback side effects are not rolled back.
-The parser accepts one root; sequence framing is an explicit cursor/view mode.
+The parser accepts one root. A cursor in sequence mode preserves absolute offsets
+and the cumulative byte and item limits across roots. After a single root the
+cursor reports trailing data on the call following the document end. An error
+remains visible until reset. Normal end returns an empty optional.
+
+The first operation checks the options. Reset starts a fresh check. A complete
+buffer is subject to the input size limit before its first event. Incremental
+input is charged as the parser consumes bytes. The parser and the structural
+scanner reserve bounded storage and construct frames only as values open.
+Checking a contiguous ASCII run together preserves each public chunk and
+fragment event, including an empty chunk.
 
 [#cbor-encoding]
 == Encode a balanced root
