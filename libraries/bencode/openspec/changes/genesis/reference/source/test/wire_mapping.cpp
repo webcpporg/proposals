@@ -30,6 +30,7 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <unordered_map>
 #include <utility>
 #include <vector>
@@ -40,6 +41,7 @@ using code = boost::system::error_code;
 using namespace std::literals;
 
 namespace model {
+namespace {
 struct file {
     std::vector<std::string> path;
     std::uint8_t size{};
@@ -80,6 +82,7 @@ struct by_length {
         return x.size() < y.size();
     }
 };
+}  // namespace
 }  // namespace model
 
 template <>
@@ -110,20 +113,23 @@ struct outcome {
 
 /** Fill a destination with wire::typed_reader pumped from the Bencode cursor. */
 template <class T>
-outcome via_cursor(T& out, std::string_view bytes, wire::project_options opt = {},
+outcome via_cursor(T& out, std::string_view bytes,
+                   wire::project_options opt = wire::project_options(),
                    be::parse_options const& input = {}) {
     outcome r;
     be::cursor native(be::as_bytes(bytes), input);
     be::adapters::wire_cursor events(native, r.ec);
-    if (r.ec)
+    if (r.ec) {
         return r;
+    }
     r.reached = true;
     wire::typed_reader<T, be::adapters::wire_binding> reader(out, opt);
     auto const status = wire::drive(events, reader, r.ec);
     // The single-root cursor checks for trailing bytes when the pump advances
     // past the last event, so a completed reader has also ended the input.
-    if (!r.ec && (status != wire::drive_status::stopped || !events.done() || !reader.done()))
+    if (!r.ec && (status != wire::drive_status::stopped || !events.done() || !reader.done())) {
         r.ec = be::errc::incomplete_document;
+    }
     return r;
 }
 
@@ -139,7 +145,7 @@ constexpr auto torrent_wire =
 
 model::torrent sample() {
     model::torrent value;
-    value.info.files = {{{"a", "b\0\xff"s}, 42}, {{}, 0}};
+    value.info.files = {{.path = {"a", "b\0\xff"s}, .size = 42}, {.path = {}, .size = 0}};
     value.info.piece_length = 16384;
     value.layers = {{"\xff", "z"}, {"a", "y"}, {"", ""}, {"\0\xff"s, "x"}};
     return value;
@@ -160,6 +166,7 @@ struct divergences {
     std::size_t other{};
 };
 
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the run's tally
 divergences seen;
 
 /** Compare both paths on one input from the same initial destination.
@@ -177,10 +184,11 @@ code agree(T const& initial, std::string_view bytes) {
         // Identical errors: identical destinations, except that a root
         // collection is cleared by the native path at document start and by
         // the Wire path at its first event, which a failure can precede.
-        if (r.reached || !ec)
+        if (r.reached || !ec) {
             BOOST_TEST(native == generic);
-        else
+        } else {
             BOOST_TEST(generic == initial);
+        }
         return ec;
     }
     // Documented timing difference: the native handler checks a key or a
@@ -188,12 +196,13 @@ code agree(T const& initial, std::string_view bytes) {
     // after the grammar accepted its whole token and the key order. Only
     // record roots diverge, and neither path commits a failed record.
     BOOST_TEST(mapping_error(ec));
-    if (r.ec == be::errc::unordered_dictionary_keys || r.ec == be::errc::duplicate_dictionary_key)
+    if (r.ec == be::errc::unordered_dictionary_keys || r.ec == be::errc::duplicate_dictionary_key) {
         ++seen.key_order;
-    else if (r.ec == be::errc::incomplete_document || r.ec == be::errc::incomplete_string)
+    } else if (r.ec == be::errc::incomplete_document || r.ec == be::errc::incomplete_string) {
         ++seen.truncation;
-    else
+    } else {
         ++seen.other;
+    }
     BOOST_TEST(native == initial);
     BOOST_TEST(generic == initial);
     return ec;
@@ -201,30 +210,33 @@ code agree(T const& initial, std::string_view bytes) {
 
 void mapping_fixtures() {
     // The round trips of the mapping test.
-    agree(model::torrent{}, torrent_wire);
+    BOOST_TEST(!agree(model::torrent(), torrent_wire));
     model::torrent t{};
     BOOST_TEST(!via_cursor(t, torrent_wire).ec && t == sample());
-    agree(model::limits{},
-          "d0:i18446744073709551615e3:k\0\xff"
-          "i-9223372036854775808ee"sv);
+    BOOST_TEST(!agree(model::limits(),
+                      "d0:i18446744073709551615e3:k\0\xff"
+                      "i-9223372036854775808ee"sv));
     model::limits l{};
     BOOST_TEST(!via_cursor(l, "d0:i18446744073709551615e3:k\0\xffi-9223372036854775808ee"sv).ec);
     BOOST_TEST((l == model::limits{(std::numeric_limits<std::int64_t>::min)(),
                                    (std::numeric_limits<std::uint64_t>::max)()}));
-    agree(std::string{}, "3:a\0b"sv);
-    agree(0, "i-42e"sv);
+    BOOST_TEST(!agree(std::string{}, "3:a\0b"sv));
+    BOOST_TEST(!agree(0, "i-42e"sv));
     using table = std::map<std::string, std::vector<int>, std::greater<>>;
-    agree(table{}, "d1:ali-1ei2ee1:blee"sv);
+    BOOST_TEST(!agree(table{}, "d1:ali-1ei2ee1:blee"sv));
     using index = boost::container::flat_map<std::string, model::file>;
-    agree(index{}, "d1:xd6:lengthi1e4:pathl1:zeee"sv);
+    BOOST_TEST(!agree(index{}, "d1:xd6:lengthi1e4:pathl1:zeee"sv));
 
     // The error cases of the mapping test, with the same codes and destinations.
     auto const saved = sample();
-    for (auto bad : {"d5:fileslee"sv, "d5:filesle12:piece_lengthi1ee"sv,
-                     "d5:filesld6:lengthi256e4:pathleee12:piece lengthi1ee"sv,
-                     "d5:filesld6:lengthi1e4:pathli1eeee12:piece lengthi1ee"sv}) {
-        auto bytes = "d4:info" + std::string(bad) + "12:piece layersdee";
-        auto ec = agree(saved, bytes);
+    for (auto const bad : {
+             "d5:fileslee"sv,
+             "d5:filesle12:piece_lengthi1ee"sv,
+             "d5:filesld6:lengthi256e4:pathleee12:piece lengthi1ee"sv,
+             "d5:filesld6:lengthi1e4:pathli1eeee12:piece lengthi1ee"sv,
+         }) {
+        auto const bytes = "d4:info" + std::string(bad) + "12:piece layersdee";
+        auto const ec = agree(saved, bytes);
         BOOST_TEST(ec);
         model::torrent generic = saved;
         BOOST_TEST(via_cursor(generic, bytes).ec == ec && generic == saved);
@@ -236,18 +248,19 @@ void mapping_fixtures() {
     // A unique secondary index refuses a duplicate name in both paths.
     BOOST_TEST(agree(unique_names{}, "ld6:lengthi1e4:name1:aed6:lengthi2e4:name1:aee"sv) ==
                be::errc::sink_error);
-    boost::container::vector<model::entry> rows;
-    agree(rows, "ld6:lengthi1e4:name1:aed6:lengthi2e4:name1:bee"sv);
+    boost::container::vector<model::entry> const rows;
+    BOOST_TEST(!agree(rows, "ld6:lengthi1e4:name1:aed6:lengthi2e4:name1:bee"sv));
 }
 
 void framing_and_spelling() {
     auto const saved = sample();
     // A record root is committed before the suffix check in both paths.
-    model::entry e{};
+    model::entry const e{};
     BOOST_TEST(agree(e, "d6:lengthi1e4:name1:aeX"sv) == be::errc::trailing_data);
     // Truncation and noncanonical lengths.
-    for (std::size_t n = 0; n < torrent_wire.size(); ++n)
+    for (std::size_t n = 0; n < torrent_wire.size(); ++n) {
         BOOST_TEST(agree(saved, torrent_wire.substr(0, n)));
+    }
     BOOST_TEST(agree(e, "d06:lengthi1e4:name1:ae"sv) == be::errc::non_canonical_encoding);
     BOOST_TEST(agree(e, "d6:lengthi-1e4:name1:ae"sv) == be::errc::integer_overflow);
     BOOST_TEST(agree(e, "d6:length1:14:name1:ae"sv) == be::errc::type_mismatch);
@@ -255,7 +268,7 @@ void framing_and_spelling() {
     BOOST_TEST(agree(e, "d6:lengthi1ee"sv) == be::errc::conversion_failed);
     // The first byte already fails: the native path cleared the root
     // collection at document start, the Wire path never reached it.
-    std::vector<std::string> kept{"old"};
+    std::vector<std::string> const kept{"old"};
     BOOST_TEST(agree(kept, "x"sv) == be::errc::invalid_token);
     BOOST_TEST(agree(kept, ""sv) == be::errc::incomplete_document);
 }
@@ -265,16 +278,18 @@ void key_order_divergence() {
     // which reports a mismatched name. The cursor is a strict stable reader
     // like the views, so it reports the order itself. Both leave the staged
     // record untouched.
-    model::entry const initial{"keep", 7};
-    for (auto [bytes, grammar] :
-         {std::pair{"d4:name1:a6:lengthi1ee"sv, be::errc::unordered_dictionary_keys},
-          std::pair{"d6:lengthi1e6:lengthi2e4:name1:ae"sv, be::errc::duplicate_dictionary_key}}) {
-        model::entry native = initial, generic = initial;
+    model::entry const initial{.name = "keep", .length = 7};
+    for (auto [bytes, grammar] : {
+             std::pair{"d4:name1:a6:lengthi1ee"sv, be::errc::unordered_dictionary_keys},
+             std::pair{"d6:lengthi1e6:lengthi2e4:name1:ae"sv, be::errc::duplicate_dictionary_key},
+         }) {
+        model::entry native = initial;
+        model::entry generic = initial;
         code ec;
         be::parse_into(native, bytes, ec);
         BOOST_TEST(ec == be::errc::conversion_failed && native == initial);
         BOOST_TEST(via_cursor(generic, bytes).ec == grammar && generic == initial);
-        auto doc = be::views::parse_view(be::as_bytes(bytes));
+        auto const doc = be::views::parse_view(be::as_bytes(bytes));
         BOOST_TEST(!doc && doc.error().code == grammar);
     }
 }
@@ -284,25 +299,26 @@ void open_records() {
     model::entry out{};
     auto const bytes = "d5:extrali1ed0:0:ee6:lengthi3e4:name1:ae"sv;
     BOOST_TEST(via_cursor(out, bytes).ec == be::errc::conversion_failed);
-    auto r = via_cursor(out, bytes, {.unknown = wire::unknown_keys::ignore});
+    auto const r = via_cursor(out, bytes, {.unknown = wire::unknown_keys::ignore});
     BOOST_TEST(!r.ec && out == (model::entry{"a", 3}));
-    auto bad = via_cursor(out, "d5:extrad1:b0:1:a0:e6:lengthi3e4:name1:ae"sv,
-                          {.unknown = wire::unknown_keys::ignore});
+    auto const bad = via_cursor(out, "d5:extrad1:b0:1:a0:e6:lengthi3e4:name1:ae"sv,
+                                {.unknown = wire::unknown_keys::ignore});
     BOOST_TEST(bad.ec == be::errc::unordered_dictionary_keys);
 }
 
 void sequence_of_roots() {
     // One typed reader per root of a sequence.
     auto const bytes = "d6:lengthi1e4:name1:aed6:lengthi2e4:name1:be"sv;
-    be::cursor native(be::as_bytes(bytes), {}, be::cursor_mode::sequence);
+    be::cursor native(be::as_bytes(bytes), be::parse_options(), be::cursor_mode::sequence);
     code ec;
     be::adapters::wire_cursor events(native, ec);
     std::vector<model::entry> rows;
     while (!ec && !events.done()) {
         model::entry row{};
         wire::typed_reader<model::entry, be::adapters::wire_binding> reader(row);
-        if (wire::drive(events, reader, ec) == wire::drive_status::stopped && reader.done())
+        if (wire::drive(events, reader, ec) == wire::drive_status::stopped && reader.done()) {
             rows.push_back(row);
+        }
     }
     BOOST_TEST(!ec);
     BOOST_TEST((rows == std::vector<model::entry>{{"a", 1}, {"b", 2}}));
@@ -310,13 +326,15 @@ void sequence_of_roots() {
 
 std::string random_bytes(std::mt19937_64& rng, std::size_t max) {
     std::string s(rng() % (max + 1), '\0');
-    for (auto& c : s)
-        c = static_cast<char>(rng() % 4 == 0 ? rng() % 256 : 'a' + rng() % 3);
+    for (auto& c : s) {
+        c = static_cast<char>(rng() % 4 == 0 ? rng() % 256 : 'a' + (rng() % 3));
+    }
     return s;
 }
 
 void generated_and_mutated() {
     // Deterministic corpus, seed 0x5eedb0de: serialize, then read both ways.
+    // NOLINTNEXTLINE(bugprone-random-generator-seed,cert-msc32-c,cert-msc51-cpp): reproducible
     std::mt19937_64 rng(0x5eedb0de);
     std::size_t mutations = 0;
     for (int trial = 0; trial != 200; ++trial) {
@@ -325,8 +343,9 @@ void generated_and_mutated() {
         for (auto n = rng() % 4; n != 0; --n) {
             model::file f;
             f.size = static_cast<std::uint8_t>(rng());
-            for (auto k = rng() % 3; k != 0; --k)
+            for (auto k = rng() % 3; k != 0; --k) {
                 f.path.push_back(random_bytes(rng, 6));
+            }
             value.info.files.push_back(f);
         }
         for (auto n = rng() % 4; n != 0; --n) {
@@ -336,10 +355,12 @@ void generated_and_mutated() {
             value.layers.emplace(std::move(key), std::move(mapped));
         }
         code ec;
-        auto bytes = be::serialize(value, ec);
-        if (!BOOST_TEST(!ec))
+        auto const bytes = be::serialize(value, ec);
+        if (!BOOST_TEST(!ec)) {
             return;
-        model::torrent native{}, generic{};
+        }
+        model::torrent native{};
+        model::torrent generic{};
         be::parse_into(native, bytes, ec);
         BOOST_TEST(!ec && native == value);
         BOOST_TEST(!via_cursor(generic, bytes).ec && generic == value);
@@ -347,7 +368,8 @@ void generated_and_mutated() {
         for (int m = 0; m != 8 && !bytes.empty(); ++m) {
             auto copy = bytes;
             copy[rng() % copy.size()] = static_cast<char>(rng() % 256);
-            agree(value, copy);
+            // agree() checks both paths; a replacement may or may not break the document.
+            std::ignore = agree(value, copy);
             ++mutations;
         }
     }
@@ -358,7 +380,7 @@ void generated_and_mutated() {
         auto const old = c;
         for (int v = 0; v != 256; ++v) {
             c = static_cast<char>(v);
-            agree(saved, bytes);
+            std::ignore = agree(saved, bytes);
             ++mutations;
         }
         c = old;
@@ -381,9 +403,11 @@ void inspection_policy() {
     // rejects the flagged subtree and the Wire adapter rejects the string.
     be::parse_options inspect;
     inspect.policy = be::parsing_mode::inspect;
-    model::entry const initial{"keep", 7};
-    for (auto [bytes, at] : {std::pair{"d06:lengthi1e4:name1:ae"sv, 1u},
-                             std::pair{"d6:lengthi1e4:name01:ae"sv, 18u}}) {
+    model::entry const initial{.name = "keep", .length = 7};
+    for (auto [bytes, at] : {
+             std::pair{"d06:lengthi1e4:name1:ae"sv, 1u},
+             std::pair{"d6:lengthi1e4:name01:ae"sv, 18u},
+         }) {
         auto native = initial;
         code ec;
         be::parse_into(native, bytes, ec, inspect);
@@ -396,29 +420,33 @@ void inspection_policy() {
             BOOST_TEST(ec == be::errc::non_canonical_encoding && projected == initial);
         }
         auto generic = initial;
-        auto const r = via_cursor(generic, bytes, {}, inspect);
+        auto const r = via_cursor(generic, bytes, wire::project_options(), inspect);
         BOOST_TEST(r.ec == be::errc::non_canonical_encoding && generic == initial);
         // The strict cursor fails at the same string with the same code.
         auto strict = initial;
         BOOST_TEST(via_cursor(strict, bytes).ec == be::errc::non_canonical_encoding);
         be::cursor flagged(be::as_bytes(bytes), inspect);
         be::adapters::wire_cursor events(flagged, ec);
-        while (!events.done())
+        while (!events.done()) {
             events.next(ec);
+        }
         BOOST_TEST(ec == be::errc::non_canonical_encoding && events.failure().has_value());
-        if (auto const d = events.failure())
+        if (auto const d = events.failure()) {
             BOOST_TEST(d->offset.value == at && d->consumed == at);
+        }
         be::cursor plain(be::as_bytes(bytes));
         be::adapters::wire_cursor checked(plain, ec);
-        while (!checked.done())
+        while (!checked.done()) {
             checked.next(ec);
+        }
         BOOST_TEST(checked.failure().has_value());
-        if (auto const d = checked.failure())
+        if (auto const d = checked.failure()) {
             BOOST_TEST(d->offset.value == at);
+        }
     }
     // Canonical input reads the same under both policies.
     model::entry out{};
-    BOOST_TEST(!via_cursor(out, "d6:lengthi1e4:name1:ae"sv, {}, inspect).ec);
+    BOOST_TEST(!via_cursor(out, "d6:lengthi1e4:name1:ae"sv, wire::project_options(), inspect).ec);
     BOOST_TEST((out == model::entry{"a", 1}));
 }
 }  // namespace

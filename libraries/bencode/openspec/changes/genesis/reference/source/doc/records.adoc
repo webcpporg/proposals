@@ -11,8 +11,8 @@ When you know the fields in advance, describe the public members once with
 https://www.boost.org/doc/libs/1_93_0/libs/describe/doc/html/describe.html#ref_boost_describe_struct[Boost.Describe].
 The same names and member pointers drive direct decoding, indexed projection
 and canonical writing. The example puts `name` before `length` in {cpp}.
-https://www.boost.org/doc/libs/1_93_0/libs/mp11/doc/html/mp11.html#mp_sortl_p[Boost.Mp11]
-orders the descriptors at compile time so `length` comes first on the wire.
+The <<bencode-wire,shared Wire schema>> orders the descriptors at compile time
+so `length` comes first on the wire.
 
 The example decodes into a
 https://www.boost.org/doc/libs/1_93_0/doc/html/doxygen/boost_container_header_reference/classboost_1_1container_1_1vector.html[Boost.Container vector].

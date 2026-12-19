@@ -35,7 +35,7 @@ struct wire_writer {
     Encoder& out;
 
     /** Open a described record. */
-    result<void> begin_record(std::size_t) { return out.begin_object(); }
+    result<void> begin_record(std::size_t /*count*/) { return out.begin_object(); }
 
     /** Write a record key. */
     result<void> field(std::string_view name) { return out.key(name); }
@@ -44,13 +44,13 @@ struct wire_writer {
     result<void> end_record() { return out.end_object(); }
 
     /** Open a list. */
-    result<void> begin_sequence(std::optional<std::size_t>) { return out.begin_array(); }
+    result<void> begin_sequence(std::optional<std::size_t> /*count*/) { return out.begin_array(); }
 
     /** Close a list. */
     result<void> end_sequence() { return out.end_array(); }
 
     /** Open a dynamic dictionary. */
-    result<void> begin_map(std::optional<std::size_t>) { return out.begin_object(); }
+    result<void> begin_map(std::optional<std::size_t> /*count*/) { return out.begin_object(); }
 
     /** Close a dynamic dictionary. */
     result<void> end_map() { return out.end_object(); }
@@ -61,10 +61,11 @@ struct wire_writer {
     /** Write an integer or an octet string. */
     template <class T>
     result<void> leaf(T const& value) {
-        if constexpr (number<T>)
+        if constexpr (number<T>) {
             return out.integer(value);
-        else
+        } else {
             return out.bytes(as_bytes(value));
+        }
     }
 
     /** Bencode dictionaries are in unsigned byte order. */

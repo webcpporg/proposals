@@ -36,7 +36,7 @@ struct pull_sink {
     /** Whether the cursor has already submitted an operation this step. */
     bool emitted{};
     /** Keep a formatted number live across reads of a partial token. */
-    std::array<char, std::numeric_limits<std::uintmax_t>::digits10 + 2> digits;
+    std::array<char, std::numeric_limits<std::uintmax_t>::digits10 + 2> digits{};
 };
 }  // namespace detail
 
@@ -145,8 +145,9 @@ class encoder {
             return prepared.error();
         }
         if constexpr (std::same_as<Sink, detail::pull_sink>) {
-            if (std::exchange(sink_.emitted, true))
+            if (std::exchange(sink_.emitted, true)) {
                 return packet_.reject(errc::invalid_state);
+            }
             return {};
         } else {
             return packet_.send(sink_);
@@ -154,7 +155,7 @@ class encoder {
     }
 
     result<void> open(bool object) {
-        auto ready = start_value();
+        auto const ready = start_value();
         if (!ready) {
             return ready.error();
         }
@@ -187,7 +188,7 @@ public:
      @param resource Allocator for the active object keys.
      @pre The sink and the non-null resource outlive the encoder.
     */
-    explicit encoder(Sink& sink, serialize_options options = {},
+    explicit encoder(Sink& sink, serialize_options options = serialize_options(),
                      std::pmr::memory_resource* resource = std::pmr::get_default_resource())
         : sink_(sink), packet_(options), owned_(resource) {}
 
@@ -258,19 +259,19 @@ public:
         if (parent.count >= packet_.bounds.max_dictionary_entries) {
             return packet_.reject(errc::element_limit_exceeded);
         }
-        auto prepared = packet_.string(input);
+        auto const prepared = packet_.string(input);
         if (!prepared) {
             return prepared.error();
         }
         if (parent.count != 0) {
-            auto previous = storage().subspan(parent.key_start, used_ - parent.key_start);
+            auto const previous = storage().subspan(parent.key_start, used_ - parent.key_start);
             if (!byte_less{}(previous, input)) {
                 return packet_.reject(byte_less{}(input, previous)
                                           ? errc::unordered_dictionary_keys
                                           : errc::duplicate_dictionary_key);
             }
         }
-        auto saved = retain(input, parent.key_start);
+        auto const saved = retain(input, parent.key_start);
         if (!saved) {
             return saved.error();
         }
@@ -290,6 +291,7 @@ public:
      @return Success if the key was accepted, or a diagnostic.
     */
     template <std::size_t N>
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): a string literal keeps its length in its type
     [[nodiscard]] result<void> key(char const (&input)[N]) {
         return key(std::string_view(input, N - (input[N - 1] == '\0')));
     }
@@ -299,7 +301,7 @@ public:
      @return Success after writing the length and payload, or a diagnostic.
     */
     [[nodiscard]] result<void> bytes(byte_view input) {
-        auto ready = start_value();
+        auto const ready = start_value();
         if (!ready) {
             return ready.error();
         }
@@ -311,7 +313,7 @@ public:
      @return Success after writing the integer, or a diagnostic.
     */
     [[nodiscard]] result<void> integer(std::string_view decimal) {
-        auto ready = start_value();
+        auto const ready = start_value();
         if (!ready) {
             return ready.error();
         }
@@ -324,6 +326,7 @@ public:
      @return Success after writing the integer, or a diagnostic.
     */
     template <std::size_t N>
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): a string literal keeps its length in its type
     [[nodiscard]] result<void> integer(char const (&decimal)[N]) {
         return integer(std::string_view(decimal, N - (decimal[N - 1] == '\0')));
     }
@@ -336,12 +339,15 @@ public:
     template <integer_target I>
         requires(sizeof(I) <= sizeof(std::uintmax_t))
     [[nodiscard]] result<void> integer(I number) {
-        std::array<char, std::numeric_limits<I>::digits10 + 2> local;
-        auto decimal = std::span<char>(local);
-        if constexpr (std::same_as<Sink, detail::pull_sink>) {
-            static_assert(local.size() <= std::tuple_size_v<decltype(sink_.digits)>);
-            decimal = sink_.digits;
-        }
+        std::array<char, std::numeric_limits<I>::digits10 + 2> local{};
+        auto const decimal = [&] -> std::span<char> {
+            if constexpr (std::same_as<Sink, detail::pull_sink>) {
+                static_assert(local.size() <= std::tuple_size_v<decltype(sink_.digits)>);
+                return sink_.digits;
+            } else {
+                return local;
+            }
+        }();
         auto const end =
             boost::charconv::to_chars(decimal.data(), decimal.data() + decimal.size(), number);
         return integer(

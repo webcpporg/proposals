@@ -16,6 +16,7 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/describe.hpp>
 
+#include <array>
 #include <span>
 #include <string>
 #include <string_view>
@@ -27,6 +28,7 @@ using code = boost::system::error_code;
 using namespace std::string_view_literals;
 
 namespace model {
+namespace {
 struct names {
     int both{};
     int shared{};
@@ -42,6 +44,7 @@ struct empty {
     bool operator==(empty const&) const = default;
 };
 BOOST_DESCRIBE_STRUCT(empty, (), (a, b))
+}  // namespace
 }  // namespace model
 
 template <>
@@ -71,8 +74,9 @@ code read_cursor(T& out, std::string_view bytes) {
     code ec;
     be::cursor native(be::as_bytes(bytes));
     be::adapters::wire_cursor events(native, ec);
-    if (ec)
+    if (ec) {
         return ec;
+    }
     wire::typed_reader<T, be::adapters::wire_binding> reader(out);
     wire::drive(events, reader, ec);
     return ec;
@@ -85,15 +89,18 @@ void every_path(T const& value, std::string_view bytes) {
     be::serializer one;
     one.reset(&value);
     std::string drained;
-    char c[1];
+    std::array<char, 1> c{};
     while (!one.done()) {
-        auto part = one.read(c, ec);
-        if (!BOOST_TEST(!ec))
+        auto const part = one.read(c.data(), c.size(), ec);
+        if (!BOOST_TEST(!ec)) {
             break;
+        }
         drained.append(part);
     }
     BOOST_TEST(drained == bytes);
-    T direct{}, projected{}, generic{};
+    T direct{};
+    T projected{};
+    T generic{};
     be::parse_into(direct, bytes, ec);
     BOOST_TEST(!ec && direct == value);
     auto doc = be::views::parse_view(be::as_bytes(bytes));
@@ -102,9 +109,9 @@ void every_path(T const& value, std::string_view bytes) {
         BOOST_TEST(!ec && projected == value);
     }
     BOOST_TEST(!read_cursor(generic, bytes) && generic == value);
-    auto encoded = codecs::encode(be::format{}, value);
+    auto encoded = codecs::encode(be::format(), value);
     BOOST_TEST(encoded && be::as_text(std::as_bytes(std::span(*encoded))) == bytes);
-    auto decoded = codecs::decode<T>(be::format{}, *encoded);
+    auto decoded = codecs::decode<T>(be::format(), *encoded);
     BOOST_TEST(decoded && *decoded == value);
 }
 
@@ -112,7 +119,9 @@ void every_path(T const& value, std::string_view bytes) {
 template <class T>
 void rejected(std::string_view bytes) {
     code ec;
-    T direct{}, projected{}, generic{};
+    T direct{};
+    T projected{};
+    T generic{};
     be::parse_into(direct, bytes, ec);
     BOOST_TEST(ec == be::errc::conversion_failed);
     auto doc = be::views::parse_view(be::as_bytes(bytes));
@@ -125,8 +134,9 @@ void rejected(std::string_view bytes) {
 }  // namespace
 
 int main() {
-    every_path(model::names{1, 2, 3}, "d8:b-formati1e5:plaini3e8:s-sharedi2ee"sv);
-    every_path(model::empty{1, 2}, "d0:i1e1:yi2ee"sv);
+    every_path(model::names{.both = 1, .shared = 2, .plain = 3},
+               "d8:b-formati1e5:plaini3e8:s-sharedi2ee"sv);
+    every_path(model::empty{.a = 1, .b = 2}, "d0:i1e1:yi2ee"sv);
     // The shared name and the identifier of an overridden member lose.
     rejected<model::names>("d8:b-sharedi1e5:plaini3e8:s-sharedi2ee"sv);
     rejected<model::names>("d4:bothi1e5:plaini3e8:s-sharedi2ee"sv);

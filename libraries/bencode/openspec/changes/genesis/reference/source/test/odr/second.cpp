@@ -15,7 +15,7 @@ report second_unit() {
     namespace wire = webcpp::wire;
     boost::system::error_code ec;
     report r;
-    std::vector<piece> const pieces{{"a", 1}, {"b", 2}};
+    std::vector<piece> const pieces{{.hash = "a", .index = 1}, {.hash = "b", .index = 2}};
     r.pieces = be::serialize(pieces, ec);
     r.counter = be::serialize(counter{7}, ec);
     be::parse_into(r.parsed, r.pieces, ec);
@@ -23,8 +23,9 @@ report second_unit() {
     be::adapters::wire_cursor events(native, ec);
     wire::typed_reader<std::vector<piece>, be::adapters::wire_binding> reader(r.read);
     wire::drive(events, reader, ec);
-    if (ec)
+    if (ec) {
         r.read.clear();
+    }
     r.override_address = &be::adapters::field_name<&piece::hash>;
     r.layout_address = wire::record_schema<piece, be::adapters::wire_binding>::declared.data();
     return r;

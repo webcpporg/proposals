@@ -30,14 +30,14 @@ struct view_binding : wire_binding {
 
     /** Count the pairs of a dictionary, or nothing for another kind. */
     static std::optional<std::size_t> entry_count(views::value_view v) noexcept {
-        auto obj = v.try_as_object();
-        return obj ? std::optional<std::size_t>(obj->size()) : std::nullopt;
+        auto const obj = v.try_as_object();
+        return obj ? std::optional<std::size_t>(obj.unsafe_value().size()) : std::nullopt;
     }
 
     /** Count the elements of a list, or nothing for another kind. */
     static std::optional<std::size_t> element_count(views::value_view v) noexcept {
-        auto items = v.try_as_array();
-        return items ? std::optional<std::size_t>(items->size()) : std::nullopt;
+        auto const items = v.try_as_array();
+        return items ? std::optional<std::size_t>(items.unsafe_value().size()) : std::nullopt;
     }
 
     /** Visit the pairs of a dictionary in wire order. */
@@ -48,9 +48,11 @@ struct view_binding : wire_binding {
             ec = errc::type_mismatch;
             return;
         }
-        for (auto [key, field] : *obj)
-            if (!f(key, field))
+        for (auto [key, field] : *obj) {
+            if (!f(key, field)) {
                 return;
+            }
+        }
     }
 
     /** Visit the elements of a list in order. */
@@ -61,9 +63,11 @@ struct view_binding : wire_binding {
             ec = errc::type_mismatch;
             return;
         }
-        for (auto item : *items)
-            if (!f(item))
+        for (auto const item : *items) {
+            if (!f(item)) {
                 return;
+            }
+        }
     }
 
     /** Every binary key can name a record field. */
@@ -72,7 +76,7 @@ struct view_binding : wire_binding {
     }
 
     /** Copy a dynamic key. */
-    static void read_key(byte_view key, std::string& out, code&) {
+    static void read_key(byte_view key, std::string& out, code& /*ec*/) {
         out = std::string(as_text(key));
     }
 
@@ -81,16 +85,18 @@ struct view_binding : wire_binding {
     static void read_leaf(views::value_view v, T& out, code& ec) {
         if constexpr (number<T>) {
             auto n = v.try_to_number<T>();
-            if (!n)
+            if (!n) {
                 ec = n.error();
-            else
+            } else {
                 out = *n;
+            }
         } else {
             auto bytes = v.try_as_byte_string();
-            if (!bytes)
+            if (!bytes) {
                 ec = errc::type_mismatch;
-            else
+            } else {
                 out = as_text(*bytes);
+            }
         }
     }
 };
@@ -98,7 +104,7 @@ struct view_binding : wire_binding {
 /** Fill a private value or append complete entries to a root collection. */
 template <destination T>
 void project_node(views::value_view v, T& out, code& ec) {
-    wire::detail::project_node<view_binding>(v, out, wire::project_options{}, ec);
+    wire::detail::project_node<view_binding>(v, out, wire::project_options(), ec);
 }
 }  // namespace detail
 
@@ -151,8 +157,9 @@ template <detail::destination T>
 void project(views::value_view v, T& out) {
     boost::system::error_code ec;
     adapters::project(v, out, ec);
-    if (ec)
+    if (ec) {
         boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+    }
 }
 #endif
 }  // namespace webcpp::bencode::adapters
