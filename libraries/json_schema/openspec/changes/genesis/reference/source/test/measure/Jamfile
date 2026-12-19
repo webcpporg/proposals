@@ -16,3 +16,4 @@ webcpp.targets native wasip2 wasip3 emscripten ;
 webcpp.link parse-depth-probe : parse_depth_probe.cpp ;
 webcpp.link schema-depth-probe : schema_depth_probe.cpp ;
 webcpp.link regex-probe : regex_probe.cpp ;
+webcpp.link meta-depth-probe : meta_depth_probe.cpp ;

@@ -55,12 +55,21 @@ inline constexpr std::size_t default_max_schema_depth = 2048;
  The deepest nesting of an instance a validation descends into by default; a value nested deeper
  is an error of kind `error_kind::depth_limit`.
 
- @note A starting value, not measured yet. The measured value is the largest power of two at which
- validating an instance nested that deep against the 2020-12 meta-schema uses at most 1 MiB of
- validation memory on wasip2 at -O0.
+ Measured (test/measure/meta_depth_probe.cpp): the largest power of two at which validating
+ `{"properties": ...}` nested that deep against the 2020-12 meta-schema, with `collect::errors`,
+ peaks at most 1 MiB of the validation's memory on wasip2 at -O0. Each level runs the meta-schema's
+ `$dynamicRef`, its `allOf` and the applicator vocabulary's loops, some frames a level:
+
+ | Depth | wasip2, wasip3, emscripten (32-bit) | native, macOS (64-bit) |
+ | --- | --- | --- |
+ | 256 | 303,480 bytes | 467,496 bytes |
+ | 512 | 522,664 bytes | 847,544 bytes |
+ | 1,024 | 1,234,744 bytes | 1,892,424 bytes |
+ | 2,048 | 2,120,128 bytes | 3,424,096 bytes |
+
  @see "Limits", in the guide.
 */
-inline constexpr std::size_t default_max_depth = 1024;
+inline constexpr std::size_t default_max_depth = 512;
 
 /**
  What a compile does with a keyword that no dialect, vocabulary or user vocabulary it reads knows.

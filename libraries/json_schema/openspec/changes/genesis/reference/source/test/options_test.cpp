@@ -60,7 +60,7 @@ static_assert(
         boost::compat::function_ref<void(const js::error&, js::basic_string<recording_traits>&)>>);
 static_assert(
     std::is_nothrow_invocable_r_v<bool, decltype(js::format_entry::check), std::string_view>);
-static_assert(js::default_max_schema_depth == 2048 && js::default_max_depth == 1024);
+static_assert(js::default_max_schema_depth == 2048 && js::default_max_depth == 512);
 static_assert(std::is_same_v<std::underlying_type_t<js::unknown_keywords>, std::uint8_t>);
 static_assert(std::is_same_v<std::underlying_type_t<js::activation>, std::uint8_t>);
 
