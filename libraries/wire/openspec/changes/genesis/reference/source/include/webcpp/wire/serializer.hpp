@@ -41,8 +41,12 @@ namespace webcpp::wire {
     - `error_of(result)`: the error code of a failed writer result.
     - optional `plan(source, encoder, ec)`: a checked sizing pass for formats
       whose lengths precede their content, run before the first byte.
-    The encoder exposes `done()`, true once the root is complete.
+    The encoder exposes `done()`, true once the root is complete. It is move
+    constructible, since `make_encoder` returns it by value, and it holds
+    whatever the plan records (the lengths a length-first format writes
+    later): the serializer keeps no other per-format state.
     @tparam F Format description.
+    @see "The pull serializer"
 */
 template <class F>
 concept pull_format = requires {
@@ -94,13 +98,18 @@ class basic_serializer {
 public:
     /** An unbound serializer. */
     basic_serializer() = default;
+
+    /** Not copyable: the encoder writes into a packet the serializer owns. */
     basic_serializer(basic_serializer const&) = delete;
+
+    /** Not copy assignable: the encoder writes into a packet the serializer owns. */
     basic_serializer& operator=(basic_serializer const&) = delete;
 
     /** Bind a stable source and abandon any previous output; nothing is written.
 
         A null pointer unbinds. If building the traversal throws, the previous
         binding is unchanged.
+        @tparam T Source type, supported for output by the format's binding.
         @param source Value kept alive and unchanged until completion or reset.
         @param options Output options of the format.
     */
@@ -210,6 +219,7 @@ public:
     }
 
     /** Produce characters into an array.
+        @tparam N Capacity of the array.
         @param buf Writable array.
         @param ec Cleared on success, else the sticky failure.
         @return The filled prefix.
@@ -221,7 +231,10 @@ public:
     }
 
 #ifndef WEBCPP_WIRE_NO_EXCEPTIONS
-    /** Produce characters, throwing boost::system::system_error on failure.
+    /** Produce characters, throwing on failure.
+
+        A failure throws `boost::system::system_error` holding the sticky
+        error code, through Boost.System's `throw_exception_from_error`.
         @param data Writable storage.
         @param n Capacity.
         @return The filled prefix, empty after completion.
@@ -236,6 +249,10 @@ public:
     }
 
     /** Produce characters into an array, throwing on failure.
+
+        A failure throws `boost::system::system_error` holding the sticky
+        error code.
+        @tparam N Capacity of the array.
         @param buf Writable array.
         @return The filled prefix, empty after completion.
     */

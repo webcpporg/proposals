@@ -17,4 +17,5 @@ section describes changes for the next version of the collection.
 // tag::unreleased[]
 * Added the shared schema, key orders, destination checks, output traversal and projection.
 * Added generic events, cursors, typed input, sinks, the pull serializer and the bridge.
+* Added the guide, numbered guarantees and compiled examples of every shared algorithm.
 // end::unreleased[]

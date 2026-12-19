@@ -40,12 +40,14 @@ template <class B>
     }
 }
 
-/** Prepare a root collection for input. Records and scalars are staged.
+/** Prepare a root collection for input.
 
-    A sequence or map is cleared when the document starts. Entries are
-    committed one at a time, so a failure can leave a prefix of complete
-    entries. Use staging and swap, or a transaction, when atomicity matters.
+    A sequence or map is cleared when the document starts; records and
+    scalars are left alone, since they are staged. Entries are committed one
+    at a time, so a failure can leave a prefix of complete entries. Use
+    staging and swap, or a transaction, when atomicity matters.
     @tparam B Format binding that classifies leaves, sequences and maps.
+    @tparam T Destination type.
     @param out Destination owned by the application.
 */
 template <class B, class T>
@@ -61,6 +63,7 @@ void start(T& out) {
     The refusal is an error even when the encoded keys differ, because the
     container's equivalence can be coarser than the wire's.
     @tparam B Format binding that selects the error domain.
+    @tparam T Destination map type.
     @param out Destination map.
     @param key Decoded key.
     @param value Complete mapped value.
@@ -83,6 +86,8 @@ bool insert_entry(T& out, typename T::key_type&& key, typename T::mapped_type&& 
     container, a false or failed insertion response, or an unchanged size is
     reported as sink_rejected, never as success.
     @tparam B Format binding that selects the error domain.
+    @tparam T Destination type.
+    @tparam V Type of the complete value, assignable to T or appendable to it.
     @param out Destination.
     @param v Complete value.
     @param ec Set on refusal.

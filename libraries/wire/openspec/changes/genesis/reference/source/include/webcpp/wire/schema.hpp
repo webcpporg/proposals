@@ -24,7 +24,9 @@
 
 namespace webcpp::wire {
 
-/** Public data members of a described record in declaration order. */
+/** Public data members of a described record in declaration order.
+    @tparam T Described record.
+*/
 template <class T>
 using public_members = boost::describe::describe_members<T, boost::describe::mod_public>;
 
@@ -35,6 +37,7 @@ using public_members = boost::describe::describe_members<T, boost::describe::mod
     of the precomputed permutations, so no traversal sorts record keys.
     @tparam T Described record.
     @tparam Binding Format binding supplying optional `override_name<Member>`.
+    @see "Schema, names and orders"
 */
 template <described T, class Binding>
 struct record_schema {
@@ -130,9 +133,12 @@ public:
 
         Only records with at least one member can be visited; algorithms reach
         no member of an empty record.
+        @tparam U T, possibly const.
+        @tparam F Callable accepting a reference to every member type.
         @param record Object holding the member.
         @param index Declaration index below count.
         @param f Callable receiving the member by reference.
+        @return What f returns for the member.
     */
     template <class U, class F>
         requires std::same_as<std::remove_cvref_t<U>, T> && (count > 0)
@@ -146,6 +152,7 @@ public:
 
 namespace detail {
 
+/** Whether a binding admits records without members, true by default. */
 template <class B>
 consteval bool allows_empty_records() {
     if constexpr (requires { B::allow_empty_records; }) {
@@ -155,11 +162,13 @@ consteval bool allows_empty_records() {
     }
 }
 
+/** Whether a binding converts T directly. */
 template <class B, class T>
 consteval bool is_leaf() {
     return B::template leaf<T>;
 }
 
+/** Whether a binding admits K as the key of a dynamic map, false by default. */
 template <class B, class K>
 consteval bool is_map_key() {
     if constexpr (requires { B::template map_key<K>; }) {
@@ -184,6 +193,8 @@ consteval bool supported_shape();
     @tparam T Candidate type.
     @tparam B Format binding.
     @tparam Read True for input, false for output.
+    @tparam Path The enclosing types already being checked, empty for a root.
+    @return True when T maps to the format in that direction.
 */
 template <class T, class B, bool Read, class Path = boost::mp11::mp_list<>>
 consteval bool supported() {
@@ -272,28 +283,46 @@ consteval bool supported_shape() {
 
 }  // namespace detail
 
-/** A value with a finite, unambiguous output mapping to the binding's format. */
+/** A value with a finite, unambiguous output mapping to the binding's format.
+    @tparam T Candidate type.
+    @tparam B Format binding.
+*/
 template <class T, class B>
 concept source_for = supported<T, B, false>();
 
-/** A value whose entire schema supports checked assignment and insertion. */
+/** A value whose entire schema supports checked assignment and insertion.
+    @tparam T Candidate type.
+    @tparam B Format binding.
+*/
 template <class T, class B>
 concept destination_for = supported<T, B, true>();
 
-/** A described record eligible for a binding. */
+/** A described record eligible for a binding.
+    @tparam T Candidate type.
+    @tparam B Format binding.
+*/
 template <class T, class B>
 concept record_for = described<T> && !detail::is_leaf<B, T>() && source_for<T, B>;
 
-/** A dynamic map eligible for a binding. */
+/** A dynamic map eligible for a binding.
+    @tparam T Candidate type.
+    @tparam B Format binding.
+*/
 template <class T, class B>
 concept map_for = !detail::is_leaf<B, T>() && dynamic_map<T> && source_for<T, B>;
 
-/** A sequence eligible for a binding, distinct from leaves, records and maps. */
+/** A sequence eligible for a binding, distinct from leaves, records and maps.
+    @tparam T Candidate type.
+    @tparam B Format binding.
+*/
 template <class T, class B>
 concept sequence_for =
     !detail::is_leaf<B, T>() && !dynamic_map<T> && sequence_range<T> && source_for<T, B>;
 
-/** A scalar the binding converts directly. */
+/** A scalar the binding converts directly.
+    @tparam T Candidate type.
+    @tparam B Format binding.
+*/
 template <class T, class B>
 concept leaf_for = detail::is_leaf<B, T>();
 

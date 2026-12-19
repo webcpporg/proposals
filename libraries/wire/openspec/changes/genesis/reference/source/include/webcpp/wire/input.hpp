@@ -50,6 +50,7 @@ enum class accept : std::uint8_t {
 
 namespace detail {
 
+/** Whether a binding reads bytes events into std::string, false by default. */
 template <class B>
 consteval bool strings_accept_bytes() {
     if constexpr (requires { B::strings_accept_bytes; }) {
@@ -59,6 +60,7 @@ consteval bool strings_accept_bytes() {
     }
 }
 
+/** Whether a binding reads text events into std::string, true by default. */
 template <class B>
 consteval bool strings_accept_text() {
     if constexpr (requires { B::strings_accept_text; }) {
@@ -68,6 +70,7 @@ consteval bool strings_accept_text() {
     }
 }
 
+/** The event kind of record keys in a binding's events, text by default. */
 template <class B>
 consteval event_kind record_key_kind() {
     if constexpr (requires { B::record_key_kind; }) {
@@ -79,15 +82,20 @@ consteval event_kind record_key_kind() {
 
 /** Bounded storage for a decimal spelling of an integer. */
 struct decimal_buffer {
+    /** The characters received so far. */
     std::array<char, 48> digits{};
+    /** The number of characters held in digits. */
     std::size_t size{};
+    /** Whether the spelling did not fit in digits. */
     bool overflow{};
 
+    /** Forget the spelling. */
     void clear() noexcept {
         size = 0;
         overflow = false;
     }
 
+    /** Append one fragment, or record an overflow when it does not fit. */
     void append(byte_view part) noexcept {
         if (part.size() > digits.size() - size) {
             overflow = true;
@@ -102,9 +110,12 @@ struct decimal_buffer {
 template <class B, class T>
 struct input_state {
     // No [[no_unique_address]]: Clang 18.1 on arm64 crashes in GlobalISel at -O0 with it.
+    /** The decimal spelling of an integral leaf; nothing for another type. */
     std::conditional_t<std::integral<T>, decimal_buffer, std::monostate> decimal{};
+    /** Whether a fragmented value is being assembled. */
     bool started{};
 
+    /** Offer one event to the leaf, through the binding's accept_leaf when it has one. */
     accept operator()(T& out, event const& e, boost::system::error_code& ec,
                       project_options const& /*opt*/) {
         if constexpr (requires { B::accept_leaf(out, e, ec); }) {
@@ -124,6 +135,7 @@ struct input_state {
         }
     }
 
+    /** Set the binding's code for a condition and report the failure. */
     static accept fail(boost::system::error_code& ec, errc why) {
         ec = failure<B>(why);
         return accept::failed;
@@ -247,6 +259,7 @@ private:
     }
 };
 
+/** Set the binding's code for a condition and report the failure. */
 template <class B>
 accept fail_input(boost::system::error_code& ec, errc why) {
     ec = failure<B>(why);
@@ -257,11 +270,16 @@ accept fail_input(boost::system::error_code& ec, errc why) {
 template <class B, class T>
     requires sequence_for<T, B>
 struct input_state<B, T> {
+    /** The element type. */
     using value_type = std::ranges::range_value_t<T const>;
+    /** Whether the begin event was seen. */
     bool open{};
+    /** The element under construction, staged until it is complete. */
     std::optional<value_type> element;
+    /** The input state of the element under construction. */
     input_state<B, value_type> child{};
 
+    /** Offer one event to the sequence. */
     accept operator()(T& out, event const& e, boost::system::error_code& ec,
                       project_options const& opt) {
         if (!open) {
@@ -296,15 +314,24 @@ struct input_state<B, T> {
 template <class B, class T>
     requires map_for<T, B>
 struct input_state<B, T> {
+    /** The key type of the map. */
     using key_type = T::key_type;
+    /** The mapped type of the map. */
     using mapped_type = T::mapped_type;
+    /** Whether the begin event was seen. */
     bool open{};
+    /** Whether the key of the current entry is complete. */
     bool in_value{};
+    /** The key of the current entry, staged until the entry is complete. */
     std::optional<key_type> key;
+    /** The value of the current entry, staged until it is complete. */
     std::optional<mapped_type> value;
+    /** The input state of the key under construction. */
     input_state<B, key_type> key_state{};
+    /** The input state of the value under construction. */
     input_state<B, mapped_type> value_state{};
 
+    /** Offer one event to the map. */
     accept operator()(T& out, event const& e, boost::system::error_code& ec,
                       project_options const& opt) {
         if (!open) {
@@ -359,6 +386,7 @@ class input_members {
         active_;
 
 public:
+    /** The state of a member of type M, replacing the state of another member. */
     template <class M>
     input_state<B, M>& get() {
         if (auto* current = boost::variant2::get_if<input_state<B, M>>(&active_)) {
@@ -367,6 +395,7 @@ public:
         return active_.template emplace<input_state<B, M>>();
     }
 
+    /** Drop the state of the member that completed. */
     void finish() { active_.template emplace<0>(); }
 };
 
@@ -374,7 +403,9 @@ public:
 template <class B, class T>
     requires record_for<T, B>
 struct input_state<B, T> {
+    /** The record's schema under the binding. */
     using schema = record_schema<T, B>;
+    /** The length of the longest described key, the size of the key storage. */
     static constexpr std::size_t longest = [] {
         std::size_t n = 0;
         for (auto const name : schema::declared) {
@@ -383,15 +414,35 @@ struct input_state<B, T> {
         return n;
     }();
 
-    enum class phase : std::uint8_t { open, key, value, skip } state{};
+    /** What the reader expects next. */
+    enum class phase : std::uint8_t {
+        /** The begin event of the record. */
+        open,
+        /** A key, or the end of the record. */
+        key,
+        /** The value of the matched member. */
+        value,
+        /** The value of an ignored key, skipped whole. */
+        skip,
+    };
+    /** The current phase. */
+    phase state{};
+    /** The key received so far, truncated after longest + 1 bytes. */
     std::array<char, longest + 1> key_bytes{};
+    /** The length of the key received so far, counting what did not fit. */
     std::size_t key_size{};
+    /** Whether a fragmented key is being assembled. */
     bool key_started{};
+    /** The declaration index of the matched member. */
     std::size_t member{};
+    /** The depth of the ignored value being skipped. */
     std::size_t skip_depth{};
+    /** The members already seen, to report repeated and missing keys. */
     std::bitset<schema::count == 0 ? 1 : schema::count> seen;
+    /** The input state of the active member. */
     input_members<B, T> child;
 
+    /** Offer one event to the record. */
     accept operator()(T& out, event const& e, boost::system::error_code& ec,
                       project_options const& opt) {
         switch (state) {
@@ -503,6 +554,7 @@ private:
     Errors use the binding's domain. No navigation index is built.
     @tparam T Destination type.
     @tparam B Format binding.
+    @see "Typed input"
 */
 template <class T, class B>
     requires destination_for<T, B>
@@ -568,7 +620,9 @@ public:
         return flow::next;
     }
 
-    /** Whether the root value is complete. */
+    /** Whether the root value is complete.
+        @return True once the event that completes the root was accepted.
+    */
     [[nodiscard]] bool done() const noexcept { return done_; }
 };
 
