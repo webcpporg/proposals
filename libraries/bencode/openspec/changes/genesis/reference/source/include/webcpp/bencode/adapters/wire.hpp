@@ -11,7 +11,9 @@
 
 #include <webcpp/bencode/adapters/record.hpp>
 #include <webcpp/bencode/cursor.hpp>
+#include <webcpp/bencode/diagnostic.hpp>
 #include <webcpp/bencode/encoder.hpp>
+#include <webcpp/bencode/error.hpp>
 
 #include <webcpp/wire/event.hpp>
 
@@ -91,10 +93,21 @@ namespace detail {
     - document_begin and document_end produce nothing; each root value sits
       at position root and depth zero.
     No event is partial. Offsets and payloads are those of the native events.
-    Normal exhaustion, the sticky failure and its Bencode error code are the
-    native cursor's. The native cursor must stay alive and must not be moved;
-    stepping it directly between two calls is allowed and the adapter
-    resumes at the native event that follows.
+
+    Generic events carry no length spelling, so the adapter accepts only
+    canonical lengths. A key or byte string whose length has a redundant
+    leading zero, which only a cursor with parsing_mode::inspect accepts,
+    fails with non_canonical_encoding at the start of that string, like a
+    strict reader. Nothing noncanonical reaches a typed reader or an
+    encoder, so a forwarded copy never normalizes the input silently.
+
+    Normal exhaustion and the native failure with its Bencode error code are
+    the native cursor's. Every failure is sticky. The native cursor must
+    stay alive and must not be moved. It may be stepped directly only
+    before the adapter is constructed: once the adapter is in use, a direct
+    step makes the next call of next() or skip() fail with invalid_state.
+    To hand over after stepping the native cursor, construct a new adapter,
+    which starts at the native current event.
     @tparam Frames Inline nesting slots of the native cursor.
 */
 template <std::size_t Frames>
@@ -103,7 +116,22 @@ class wire_cursor {
 
     basic_cursor<Frames>* in_;
     wire::event current_{};
+    std::optional<diagnostic> failure_;
+    // The native event behind current_, to detect a direct step.
+    std::size_t native_end_{};
+    event_kind native_type_{};
     bool done_{};
+
+    void reject(errc why, std::size_t offset) noexcept {
+        failure_ = fail(why, offset);
+        failure_->consumed = offset;
+        done_ = true;
+    }
+
+    // The native cursor left the event that current_ translates.
+    [[nodiscard]] bool moved() const noexcept {
+        return in_->done() || in_->consumed() != native_end_ || in_->current().type != native_type_;
+    }
 
     void place(wire::event& e) const noexcept {
         auto const& in = *in_;
@@ -138,14 +166,25 @@ class wire_cursor {
     }
 
     void fill(code& ec) noexcept {
+        translate();
+        ec = last_error();
+        if (!done_) {
+            native_end_ = in_->consumed();
+            native_type_ = in_->current().type;
+        }
+    }
+
+    void translate() noexcept {
         auto& in = *in_;
-        ec.clear();
+        code ec;
         for (;;) {
             if (in.done()) {
                 done_ = true;
-                ec = in.last_error();
                 return;
             }
+            // Every event of a key or byte string carries the length flag.
+            if (in.current().nonminimal)
+                return reject(errc::non_canonical_encoding, in.current().begin);
             switch (in.current().type) {
                 case event_kind::document_begin:
                 case event_kind::document_end:
@@ -174,7 +213,7 @@ class wire_cursor {
 public:
     /** Start at the native cursor's current event and report a failure.
         @param in Native cursor kept alive and in place while the adapter is used.
-        @param ec Cleared on success, otherwise the native failure.
+        @param ec Cleared on success, otherwise the failure.
     */
     wire_cursor(basic_cursor<Frames>& in, code& ec) noexcept : in_(&in) { fill(ec); }
 
@@ -204,8 +243,10 @@ public:
         @param ec Cleared on success or normal exhaustion, otherwise the sticky failure.
     */
     void next(code& ec) noexcept {
+        if (!done_ && moved())
+            reject(errc::invalid_state, in_->consumed());
         if (done_) {
-            ec = in_->last_error();
+            ec = last_error();
             return;
         }
         in_->next(ec);
@@ -216,8 +257,10 @@ public:
         @param ec Cleared on success or normal exhaustion, otherwise the sticky failure.
     */
     void skip(code& ec) noexcept {
+        if (!done_ && moved())
+            reject(errc::invalid_state, in_->consumed());
         if (done_) {
-            ec = in_->last_error();
+            ec = last_error();
             return;
         }
         if (current_.kind == wire::event_kind::begin_array ||
@@ -229,9 +272,22 @@ public:
     }
 
     /** Inspect the stored failure.
-        @return The native cursor's first failure, or success.
+        @return The adapter's own failure, otherwise the native cursor's, or success.
     */
-    [[nodiscard]] code last_error() const noexcept { return in_->last_error(); }
+    [[nodiscard]] code last_error() const noexcept {
+        return failure_ ? make_error_code(failure_->code) : in_->last_error();
+    }
+
+    /** Inspect the stored failure with its location.
+
+        The adapter's own failures are non_canonical_encoding at the start of
+        a string with a redundant length zero and invalid_state at the native
+        position after a direct step; their consumed count equals the offset.
+        @return The adapter's own failure, otherwise the native cursor's diagnostic, or nothing.
+    */
+    [[nodiscard]] std::optional<diagnostic> failure() const noexcept {
+        return failure_ ? failure_ : in_->failure();
+    }
 };
 
 /** Write generic events into a push encoder, for webcpp::wire::forward.

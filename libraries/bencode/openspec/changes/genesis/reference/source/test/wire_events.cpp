@@ -57,9 +57,10 @@ std::string show(wire::event const& e) {
 }
 
 std::vector<std::string> generic(std::string_view bytes,
-                                 be::cursor_mode mode = be::cursor_mode::single) {
+                                 be::cursor_mode mode = be::cursor_mode::single,
+                                 be::parse_options const& opts = {}) {
     std::vector<std::string> out;
-    be::cursor native(be::as_bytes(bytes), {}, mode);
+    be::cursor native(be::as_bytes(bytes), opts, mode);
     code ec;
     be::adapters::wire_cursor events(native, ec);
     for (; !events.done(); events.next(ec))
@@ -298,6 +299,129 @@ void failures() {
     BOOST_TEST(second.done() && second.last_error() == be::errc::incomplete_document);
 }
 
+be::parse_options inspection() {
+    be::parse_options opts;
+    opts.policy = be::parsing_mode::inspect;
+    return opts;
+}
+
+void canonical_lengths() {
+    // The native cursor flags a redundant length zero under inspection. The
+    // adapter refuses that string where a strict reader does, with the same
+    // code and offset, and keeps the refusal as its own sticky failure.
+    for (auto [bytes, at] : {std::pair{"03:abc"sv, 0u}, std::pair{"05:ab"sv, 0u},
+                             std::pair{"d02:ab01:xe"sv, 1u}, std::pair{"d1:a02:xye"sv, 4u},
+                             std::pair{"li1e000:e"sv, 4u}, std::pair{"le03:abc"sv, 2u}}) {
+        auto const sequence = bytes.starts_with("le");
+        auto const mode = sequence ? be::cursor_mode::sequence : be::cursor_mode::single;
+        be::cursor flagged(be::as_bytes(bytes), inspection(), mode);
+        code ec;
+        be::adapters::wire_cursor in(flagged, ec);
+        std::size_t events = 0;
+        while (!in.done()) {
+            ++events;
+            in.next(ec);
+        }
+        BOOST_TEST(ec == be::errc::non_canonical_encoding);
+        BOOST_TEST(in.last_error() == be::errc::non_canonical_encoding);
+        // The native cursor itself accepted the string.
+        BOOST_TEST(!flagged.last_error() && !flagged.done());
+        auto const own = in.failure();
+        BOOST_TEST(own.has_value());
+        if (own)
+            BOOST_TEST(own->offset.value == at && own->consumed == at);
+        for (int i = 0; i != 2; ++i) {
+            ec.clear();
+            in.next(ec);
+            BOOST_TEST(ec == be::errc::non_canonical_encoding && in.done());
+            ec.clear();
+            in.skip(ec);
+            BOOST_TEST(ec == be::errc::non_canonical_encoding);
+        }
+        // A strict cursor stops at the same string.
+        be::cursor strict(be::as_bytes(bytes), {}, mode);
+        be::adapters::wire_cursor checked(strict, ec);
+        std::size_t strict_events = 0;
+        while (!checked.done()) {
+            ++strict_events;
+            checked.next(ec);
+        }
+        BOOST_TEST(ec == be::errc::non_canonical_encoding && strict_events == events);
+        // That failure is the native one, passed through.
+        auto const native = checked.failure();
+        BOOST_TEST(native.has_value() && strict.failure().has_value());
+        if (native && strict.failure())
+            BOOST_TEST(native->offset.value == at && native->code == strict.failure()->code &&
+                       native->consumed == strict.failure()->consumed);
+
+        // Forwarding stops before the refused string reaches the encoder.
+        be::cursor copy(be::as_bytes(bytes), inspection(), mode);
+        be::adapters::wire_cursor source(copy, ec);
+        target out;
+        wire::encoder_visitor<decltype(out.writer)> pump{out.writer};
+        if (!ec)
+            BOOST_TEST(wire::drive(source, pump, ec) == wire::drive_status::failed);
+        BOOST_TEST(ec == be::errc::non_canonical_encoding);
+        // The copy is the exact input before the refused string.
+        auto const written = out.bytes();
+        BOOST_TEST(written.size() <= at && written == bytes.substr(0, written.size()));
+    }
+    // A canonical input reads and forwards identically under inspection.
+    BOOST_TEST(generic(mixed, be::cursor_mode::single, inspection()) == generic(mixed));
+    for (auto fixture : fixtures) {
+        be::cursor native(be::as_bytes(fixture), inspection());
+        code ec;
+        be::adapters::wire_cursor in(native, ec);
+        target out;
+        wire::encoder_visitor<decltype(out.writer)> pump{out.writer};
+        BOOST_TEST(wire::drive(in, pump, ec) == wire::drive_status::completed && !ec);
+        BOOST_TEST(out.encoder.finish().has_value() && out.bytes() == fixture);
+    }
+}
+
+void direct_steps() {
+    // Stepping the native cursor while an adapter is in use is refused at
+    // the adapter's next call, never resolved against a stale event.
+    auto const bytes = "d1:ai1e1:bi2ee"sv;
+    using step = void (*)(be::adapters::wire_cursor<64>&, code&);
+    for (step call : {+[](be::adapters::wire_cursor<64>& in, code& ec) { in.skip(ec); },
+                      +[](be::adapters::wire_cursor<64>& in, code& ec) { in.next(ec); }}) {
+        be::cursor native(be::as_bytes(bytes));
+        code ec;
+        be::adapters::wire_cursor in(native, ec);
+        BOOST_TEST(!ec && show(in.current()) == "{ root@0 ");
+        native.next(ec);  // key "a"
+        call(in, ec);
+        BOOST_TEST(ec == be::errc::invalid_state && in.done());
+        BOOST_TEST(in.last_error() == be::errc::invalid_state && !native.last_error());
+        auto const d = in.failure();
+        BOOST_TEST(d.has_value());
+        if (d)
+            BOOST_TEST(d->offset.value == native.consumed() && d->consumed == native.consumed());
+        ec.clear();
+        in.next(ec);
+        BOOST_TEST(ec == be::errc::invalid_state);
+        // A new adapter takes over at the native current event.
+        be::adapters::wire_cursor after(native, ec);
+        std::vector<std::string> rest;
+        for (; !after.done(); after.next(ec))
+            rest.push_back(show(after.current()));
+        BOOST_TEST(!ec);
+        BOOST_TEST(
+            (rest == std::vector<std::string>{"bytes key@1 a#1", "int value@1 +1",
+                                              "bytes key@1 b#1", "int value@1 +2", "} root@0 "}));
+    }
+    // A direct step to the end is refused too.
+    be::cursor native(be::as_bytes(bytes));
+    code ec;
+    be::adapters::wire_cursor in(native, ec);
+    native.skip(ec);
+    native.next(ec);
+    BOOST_TEST(native.done() && !native.last_error());
+    in.next(ec);
+    BOOST_TEST(ec == be::errc::invalid_state);
+}
+
 wire::event begin(wire::event_kind kind, std::optional<std::uint64_t> n = {}) {
     wire::event e{};
     e.kind = kind;
@@ -405,6 +529,8 @@ int main() {
     lossless_forward();
     stop_skip_and_handoff();
     failures();
+    canonical_lengths();
+    direct_steps();
     writer();
     return boost::report_errors();
 }
