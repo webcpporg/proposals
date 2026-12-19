@@ -89,7 +89,9 @@ struct wire_writer {
             } else if constexpr (std::is_signed_v<T> || sizeof(T) <= 4) {
                 return out.int64(static_cast<std::int64_t>(value));
             } else {
-                if (value > static_cast<T>(std::numeric_limits<std::int64_t>::max())) {
+                // The parentheses keep a windows.h max macro from expanding.
+                // NOLINTNEXTLINE(readability-redundant-parentheses)
+                if (value > static_cast<T>((std::numeric_limits<std::int64_t>::max)())) {
                     return make_error_code(errc::unsupported_value);
                 }
                 return out.int64(static_cast<std::int64_t>(value));

@@ -99,7 +99,9 @@ struct value_codec<bson::format, T> {
             return *n;
         }
         if (n.error() == bson::errc::document_too_large) {
-            return std::numeric_limits<std::size_t>::max();
+            // The parentheses keep a windows.h max macro from expanding.
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
+            return (std::numeric_limits<std::size_t>::max)();
         }
         return 0;
     }
