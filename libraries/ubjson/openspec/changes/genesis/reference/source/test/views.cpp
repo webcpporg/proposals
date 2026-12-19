@@ -7,6 +7,7 @@
 // Borrowed views: exact encoded intervals, payload access, typed accessors,
 // ranges, optimized arrays without slots, PMR and fixed storage, limits.
 
+#include "bookkeeping.hpp"
 #include "vectors.hpp"
 
 #include <array>
@@ -258,13 +259,18 @@ void nested_optimized() {
     BOOST_TEST_EQ(to_hex(*second.at(0)->as_binary()), "07");
 }
 
-// Count only allocations through this resource.
+// Count only allocations through this resource. A standard container's own block, which the
+// MSVC STL's debug containers allocate through their allocator when constructed or moved
+// (bookkeeping.hpp), is no allocation of the index: it is left out of the count, not of the
+// live bytes.
 struct tracked final : std::pmr::memory_resource {
     std::size_t live{}, allocations{};
 
 private:
     void* do_allocate(std::size_t n, std::size_t a) override {
-        ++allocations;
+        if (!is_bookkeeping(n, a)) {
+            ++allocations;
+        }
         live += n;
         return std::pmr::new_delete_resource()->allocate(n, a);
     }
