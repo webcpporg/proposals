@@ -13,6 +13,38 @@ component trees are migration inputs. Results obtained on them do not qualify th
 | CBOR Wire mapping | [wire/mapping](https://github.com/webcpporg/cbor/tree/wire/mapping) at `699f805` |
 | Codecs direct input | [wire/decode-into](https://github.com/webcpporg/codecs/tree/wire/decode-into) |
 
+## Shared contracts and release controls
+
+At `e2decbc2` the six formats share a fixture registry. Each entry supplies
+literal input bytes independent of the encoder. The tests cover configuration
+and input limits before dispatch, errors after dispatch, retry, narrowing,
+borrowed input lifetime, guarded output spans and storage reuse. The CSV
+table fixture tests scalar rows separately from nested record collections.
+
+On Apple Clang 21, Linux GCC 14.2 and Linux Clang 18.1, the private allocator
+test launched 186 isolated workers with exceptions and 52 without per compiler.
+A second replay recorded scope transitions and reproduced all outcomes.
+Of 98 refusals per run, 60 targeted individual
+destination requests, 18 closed the resource throughout a growing read
+and 20 targeted CSV header storage. Every worker recovered on the same
+destination and balanced the tracked resource ledgers. These checks
+cannot predict allocation behavior with MSVC debug iterators.
+
+The guide and strict reference passed all four gates. The earlier
+`ba45836b` build passed 105 portable tests and 41 examples per mode in
+Chrome for Testing 155.0.8059.39 and Firefox 148.0.2 revision 1511.
+The four allocation targets that require a native host were excluded.
+The 27 JavaScript and Emscripten control pairs passed their correctness
+checks on Node and both browsers at `e2decbc2`.
+
+The earlier UBJSON records workload used an unordered tag map and produced
+different key orders on native and WASI targets. The ordered fixture
+introduced in `85774c4b` requires a new baseline. The 114 input captures
+for 19 workloads across Apple Clang and both Wasmtime lanes in both modes
+now agree byte for byte. All 336 operations passed their correctness
+checks in both the ordinary and instrumented release executables per
+engine and mode. No performance result is inferred from the correctness runs.
+
 ## Observed checks
 
 The first Apple Clang adapter run passed six focused targets in both exception modes.

@@ -1,8 +1,31 @@
 # Wire reference status
 
 19 December 2026. Draft on `wire/work`. The [reference](source/) holds the core headers, the core tests
-(`schema`, `events`, `hardening`, every header alone), seven compiled examples, the
+(schema, events, storage, output, projection, forwarding and each header alone), seven compiled examples, the
 documentation page and the cross-format conformance suite (`test/conformance`).
+
+## Contract qualification
+
+At `e2decbc2`, complete names are matched in the input buffer during the
+callback. The fragmented path still retains a bounded prefix and validates
+the entire key when requested. A rejected key prevents early publication.
+The comparison against `fa1d95b5` covered 7,900 readers and 115,742 events
+per revision and exception mode using Apple Clang 21 with ASan and UBSan.
+The two builds produced the same results for every checked input.
+The timing comparison requires an idle host.
+
+An initial refusal no longer marks output traversal complete. Both sequence
+input specializations now reject publication without an active element.
+Direct tests use a permissive fragment writer, a binding with canonical
+keys and a rejecting key validator. The Apple Clang mutation selection
+for Wire and the six components detected all 16 changes per mode, including
+the three key and fragment regressions. Coverage was selective.
+
+At `ba45836b`, all 20 portable Wire tests and seven examples passed in both
+modes on Chrome for Testing 155.0.8059.39 and Firefox 148.0.2 revision
+1511. That run predates the two additional direct test programs.
+The four documentation checks passed at `e2decbc2` and again at `07fa34c5`,
+which changed only a changelog entry.
 
 ## Unified component work
 
@@ -88,6 +111,7 @@ file belongs to the config library, whose pending change fixes them. The pattern
 
 ## Remaining checks
 
-Repeat qualification at the release revisions, including both MSVC toolsets, Chrome,
+Repeat qualification at the release revisions, including MSVC 14.5, Chrome,
 Firefox, sanitizers, the full lint and performance comparisons on an idle host.
+The earlier MSVC 14.3 language probes are separate from this release matrix.
 Counts above are executions of registrations, including compile-only checks.
