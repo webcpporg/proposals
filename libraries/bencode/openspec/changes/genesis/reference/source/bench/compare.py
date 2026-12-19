@@ -90,7 +90,7 @@ def main():
             medians = per_run[key]
             values = list(medians.values())
             med = statistics.median(values)
-            ratio = rounds = verdict = ""
+            ratio = rounds = low_text = high_text = verdict = ""
             base_runs = data[base][0].get(key)
             if label != base and base_runs:
                 common = sorted(set(medians) & set(base_runs))
@@ -103,7 +103,8 @@ def main():
                     verdict = "faster"
                 else:
                     verdict = "noise"
-                rounds = f"{low:.3f}..{high:.3f}"
+                low_text, high_text = f"{low:.3f}", f"{high:.3f}"
+                rounds = f"{low_text}..{high_text}"
                 ratio = f"{ratio:.3f}"
             elif label != base:
                 verdict = "new"
@@ -112,7 +113,7 @@ def main():
                 verdict += " heap"
             rows.append([*key, label, len(values), f"{med / 1000:.3f}", f"{min(values) / 1000:.3f}",
                          f"{max(values) / 1000:.3f}", f"{p95(pooled[key]) / 1000:.3f}", ratio,
-                         rounds, verdict.strip(), calls, peak])
+                         low_text, high_text, verdict.strip(), calls, peak])
             lines.append(f"| {key[0]} | `{key[1]}` | {label} | {med / 1000:.3f} | "
                          f"{min(values) / 1000:.3f} | {max(values) / 1000:.3f} | "
                          f"{p95(pooled[key]) / 1000:.3f} | {ratio} | {rounds} | "
