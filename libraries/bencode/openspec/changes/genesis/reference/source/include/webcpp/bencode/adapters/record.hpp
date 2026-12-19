@@ -97,18 +97,6 @@ struct wire_binding {
 template <class R>
 using fields = bd::describe_members<R, bd::mod_public>;
 
-/** Resolve a wire name: Bencode override, then the shared Wire name, then the identifier. */
-template <class D>
-inline constexpr std::string_view wire_name = wire::resolved_name<wire_binding, D>;
-
-/** std::char_traits<char> compares characters as unsigned bytes. */
-template <class A, class B>
-using before = mp::mp_bool<(wire_name<A> < wire_name<B>)>;
-
-/** Field descriptors in canonical dictionary order. */
-template <class R>
-using ordered = mp::mp_sort<fields<R>, before>;
-
 /** Insertion response whose success convention the adapter understands. */
 template <class R>
 concept insertion_result = wire::insertion_result<R>;
