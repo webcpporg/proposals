@@ -2,7 +2,7 @@
     "key": "data_formats",
     "name": "data_formats",
     "authors": [
-        "WebCpp.org"
+        "R"
     ],
     "description": "Incremental parsers, views, encoders and typed mappings for six data formats.",
     "category": [
