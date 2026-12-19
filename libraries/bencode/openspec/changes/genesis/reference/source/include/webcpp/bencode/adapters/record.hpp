@@ -13,6 +13,7 @@
 #include <webcpp/bencode/types.hpp>
 
 #include <webcpp/wire/destination.hpp>
+#include <webcpp/wire/event.hpp>
 #include <webcpp/wire/names.hpp>
 #include <webcpp/wire/schema.hpp>
 
@@ -71,6 +72,12 @@ struct wire_binding {
     static constexpr bool map_key = std::same_as<K, std::string>;
     /** A described record has at least one member. */
     static constexpr bool allow_empty_records = false;
+    /** Generic input: record keys arrive as byte strings. */
+    static constexpr wire::event_kind record_key_kind = wire::event_kind::bytes;
+    /** Generic input: a byte string fills std::string with its octets. */
+    static constexpr bool strings_accept_bytes = true;
+    /** Generic input: text from another format fills std::string with its octets. */
+    static constexpr bool strings_accept_text = true;
 
     /** Keep the Bencode error domain. */
     static code error(wire::errc why) noexcept {
