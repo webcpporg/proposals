@@ -7,7 +7,9 @@
 [#wire-new-format]
 == Adding a format
 
-A format is a library of its own that depends on Wire; Wire never depends on it. It adds:
+The six components of `webcpp::data_formats` use independent bindings. A new format can
+live there or in a separate library. Keep its grammar and all dependencies on its side of
+the boundary. A complete implementation provides the following parts.
 
 . a resumable machine that returns after at most one native event per step, shared by its push
   parser, its cursor, its index builder and its typed parsing;
@@ -42,7 +44,7 @@ description (<<wire-serializer>>) are the format's other adapters. The core test
 examples of this page implement each of them for a toy format in a few dozen lines.
 
 [#wire-format-sizes]
-=== How much code each format needed
+=== Historical sizes before consolidation
 
 The six formats were built or rebuilt on Wire in December 2026. The table counts the lines of
 each library's public headers, `include/`, split by role: the Wire binding (the headers under
@@ -95,39 +97,31 @@ Building six formats on Wire changed the core in these commits of the proposal:
 | The pull format documents that its encoder is move constructible and holds what the plan records. | BSON | this documentation
 |===
 
-These requests from the format units remain open. Each has a workaround inside the format, and
-none needs a format's name in Wire:
+=== Selecting optional hooks
 
-[cols="2,3,1",options="header"]
+The core discovers these operations at compile time. A binding only needs the hooks
+for its own domain. Complete conversions belong in an optional Codecs adapter.
+Keep Wire free of registration lists and dependencies on the formats or on Codecs.
+
+[cols="2,3",options="header"]
 |===
-| Request | Proposed change | Asked by
-| Stateful leaves | Give `accept_leaf` a per-value state, or call a completion hook after the last fragment, so a leaf spanning several events (UBJSON binary, one event per byte) or a fragmented string checked as a whole (MessagePack UTF-8) is read strictly and fast. | UBJSON, MessagePack
-| Record header hook | An optional `begin_record(count, keys)` with the resolved keys in wire order, so a format whose keys precede every value (a CSV header) needs no detour through `plan`. | CSV
-| 64-bit offsets | Declare `event::offset` as `std::uint64_t`, like the counts, so a stream past 4 GiB keeps exact offsets on 32-bit WebAssembly. | CSV
-| Key errors in projection | `record_key(key, ec)`, so a binding reports its own code for a key it cannot read instead of `type_mismatch`, and a way to match a fragmented key in bounded storage. | CBOR
-| Cursor errors | An optional `error()` on cursors that `drive` reports when a cursor failed while it was primed. | CBOR, UBJSON
-| Fragment forwarding | Optional writer operations for string fragments (`text_part`, `bytes_part` or begin and end operations), so a split or indefinite string forwards without buffering. | CSV, CBOR, UBJSON
-| Container subtype | Pass `subtype` to `begin_array(count, subtype)` and `begin_map(count, subtype)` when the writer declares them, so a UBJSON optimized container round-trips. | UBJSON
-| Sized ranges flag | A writer or binding flag under which the traversal counts an unsized forward range, or the schema refuses it, for formats whose heads declare counts. | MessagePack, CBOR
-| Name validation hook | An optional `valid_name(name)` checked by the concepts, so a text format refuses a non-UTF-8 key at compile time. | MessagePack
-| Keys as keys | Forward a key event to the writer's `key` operation when it has one, for formats that write keys differently from text. | Bencode, UBJSON
-| Exact floating leaves | Convert by bits when the destination has the event's width, so a binary32 signaling NaN keeps its payload. | MessagePack, UBJSON
-| Format identity | A format identity on native events, so a writer refuses another format's type codes. | BSON, UBJSON
-| Final empty steps | Keep stepping after a full buffer while the remaining operations write nothing, so `done()` is true after the final byte. | MessagePack, UBJSON
-| Serializer size hint | `size_hint()` from the plan, so a caller allocates once. | BSON
-| Push parser pause | A shared meaning of `flow::stop` for push parsers. | CSV
-| Tracker after a native skip | `position_tracker::skipped()`. | CSV
-| Encoded widths | A flag for a non-preferred CBOR head, to refuse or reproduce it instead of rewriting it. | CBOR
-| Complete operation over a cursor | `read_into(cursor, out, ec)`, reporting `incomplete` when the pump ends early. | Bencode
-| Document start for typed input | An optional `typed_reader::begin()`, so a root collection is cleared when the document starts, as Bencode's `parse_into` does, not at the first event. | Bencode
-| Exact non-integral numbers | An event kind for an exact number spelling (UBJSON high-precision numbers, CBOR decimal fractions, BSON Decimal128), which today travel as `native` events. | UBJSON
-| Format checks in the serializer | An optional `F::source<T>` in the constraint of `reset`, for types only the format refuses. | MessagePack
-| Reservation in bytes | A byte budget for `validated_counts`, whose element counts can reserve far more than the input holds. | MessagePack
-| Cursor event accessor | Accept a `wire_event()` member in `event_cursor`, so a native event needs no implicit conversion. | MessagePack
-| Bridge refusals in the binding's domain | Report what `forward` refuses itself in the writer's error domain. | BSON
-| Row visitor | A generic visitor over a sequence of sequences, next to the key-printing pump. Optional. | CSV
-| Cost of the shared paths | The Bencode unit measured projection and output through Wire slower than its earlier dedicated adapters, in release builds, and asked for the causes to be found before any tuning. | Bencode
+| Need | Integration
+| Per-value state | Define `leaf_state<T>` and `accept_leaf(state, out, event, ec)`. A fresh state accompanies each leaf. Return `pending` until complete. MessagePack checks the entire string once. UBJSON delivers blocks from an optimized byte array.
+| Field names before values | Accept `begin_record(count, keys)` on the structural writer. The array has static lifetime and contains the resolved names in declaration order. A later field operation follows the selected permutation. CSV can emit a header without visiting values.
+| Long streams | Store the producer's absolute position in `event::offset` as a 64-bit unsigned byte count, even on a 32-bit host.
+| Priming errors | Provide a sticky `error()` accessor. The pump checks it even if `done()` is true before the first event.
+| Lazy name errors | Implement `record_key(key, ec)` so malformed input keeps its format error. Returning no name with a clear code denotes the wrong key kind. A streaming validator in `key_state` can check all name fragments with `feed` and `finish`.
+| String fragments | Give an event writer a `wire::fragment_state fragments{}` member and `fragment(event, first)`. Supply one definite total and finish on the last part. CBOR and MessagePack stream borrowed bytes directly.
+| Optimized containers | Supply `begin_array(count, subtype)` or `begin_map(count, subtype)` to preserve the source's value marker. UBJSON uses the marker while other writers can accept just the count.
+| Source restrictions | Set `sized_ranges_only` on an output binding for counted sequences and maps. A pull format can narrow `reset` further with `source<T>`, for example to require a document root.
+| Name restrictions | Provide a constexpr `valid_name(name)` predicate. The eligibility check applies it to resolved names in nested records. A binding can select the predicate according to its text policy.
+| Encoding fidelity | Mark `non_preferred` when a source head carries a representation the event cannot reproduce. The bridge refuses it before the writer sees it. CBOR marks non-shortest heads.
 |===
+
+Test both a writer with each optional operation and a writer that omits it. Include
+split boundaries, empty containers and malformed inputs. A direct destination that
+can retain storage uses `typed_reader<T, Binding, true>`. Keep the default reader
+when publishing a record only after its final event is required.
 
 [#wire-no-format-list]
 === Wire names no format
@@ -142,5 +136,5 @@ grep -rniE 'bencode|cbor|message_?pack|msgpack|bson|ubjson|csv' libs/wire/includ
 ----
 
 `meta/include-boundaries.json` names the formats only to forbid including them, and the lint
-enforces it. A new format therefore changes nothing in Wire: it adds its library and its
+enforces it. A new format therefore changes nothing in Wire: it adds its component and its
 programs in `test/conformance`.

@@ -9,7 +9,7 @@ library under test. `model.hpp` depends on Wire only.
 
 Every program is registered in `Jamfile` with the webcpp rules and runs on every
 declared target in both exception modes. Each names the format targets it uses,
-so a program of one format compiles without the include paths of the others.
+and the complete conversions use the optional Codecs adapters.
 
 ## One program per format
 
@@ -24,12 +24,12 @@ same in every typed path unless the table says otherwise.
 | Program | Format specifics |
 |---|---|
 | `bencode.cpp` | `d6:lengthi42e4:name4:demoe`: keys sorted as unsigned bytes of the renamed names, whatever the map iteration. A missing or unknown key is `conversion_failed`; a repeated key is malformed Bencode, `duplicate_dictionary_key` from the views and the cursor, `conversion_failed` from the direct parser, which leaves key order to the record. |
-| `cbor.cpp` | Core deterministic, length-first and general profiles; typed parsing through `webcpp::codecs::decode`. Mixed integer keys 24 and -1: `a2 18 18 01 20 02` (core) and `a2 20 02 18 18 01` (length-first). Missing and unknown keys keep the `webcpp.wire` codes (CBOR has none); a repeated key is `duplicate_key`, overflow `number_out_of_range`. |
+| `cbor.cpp` | Core deterministic, length-first and general profiles; typed parsing through `webcpp::codecs::decode_into`. Mixed integer keys 24 and -1: `a2 18 18 01 20 02` (core) and `a2 20 02 18 18 01` (length-first). Missing and unknown keys keep the `webcpp.wire` codes (CBOR has none); a repeated key is `duplicate_key`, overflow `number_out_of_range`. |
 | `message_pack.cpp` | General profile (declaration order, map iteration) and deterministic profile (keys in the order of their minimal encodings). |
 | `bson.cpp` | An explicit int64 width (`std::uint64_t`) and int32 width (`std::int32_t`); the hand-written bytes are cross-checked by a small builder that computes every length from BSON 1.1. Records keep declaration order and maps their iteration order (a descending `std::map` stays descending); `map_order::bytewise` is an explicit option. |
 | `ubjson.cpp` | The library's minimal markers from Draft 12: counted containers and the smallest integer marker. No sorting profile: maps keep their iteration order and read back from any order. |
 | `csv.cpp` | `name,length\r\ndemo,42\r\n`: a one-record table with a header and CRLF. The manifest has no CSV form (`!csv::table_source<manifest>`); its files are written as a table. Columns keep declaration order and are matched by name. A repeated column is `duplicate_header` from the dialect, or `duplicate_key` when the dialect allows it. The generic events of CSV are rows of text, so the cursor fills positional rows, compared with the view's. |
-| `csv_nested.cpp` | Must not compile: `csv::serialize` refuses the nested manifest. |
+| `csv_nested.cpp` | Must not compile: `codecs::encode` with the CSV format refuses the nested manifest. |
 
 ## Generic algorithms and bridges
 
@@ -41,9 +41,10 @@ same in every typed path unless the table says otherwise.
 
 ## Dependency isolation
 
-`isolation_<format>.cpp` includes one format and Wire, links only that format's
-target, and fails to compile if `__has_include` finds another format or Codecs.
-It then writes the entry and reads it back.
+Each `isolation_<format>.cpp` links one native component and Wire. The six
+components share a header directory. Each test rejects transitive inclusion
+of a sibling configuration header and any Codecs include path. Each writes
+the entry through a native serializer and projects it from a view.
 
 `.clang-tidy` switches off `bugprone-exception-escape.CheckMain` only, as the
 format test directories do: a failing case may end `main` with an uncaught

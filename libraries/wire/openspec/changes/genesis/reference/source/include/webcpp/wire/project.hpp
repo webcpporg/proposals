@@ -68,13 +68,33 @@ consteval bool validated_counts() {
 template <class B, class Node, class T>
 void project_node(Node const& v, T& out, project_options const& opt, boost::system::error_code& ec);
 
+/** Ask the binding for a name, preserving a failure from a lazy key accessor. */
+template <class B, class Key>
+auto record_key(Key const& key, boost::system::error_code& ec) {
+    if constexpr (requires { B::record_key(key, ec); }) {
+        return B::record_key(key, ec);
+    } else {
+        return B::record_key(key);
+    }
+}
+
 /** Read an empty record: an empty map matches, and any key is unknown. */
 template <class B, class Node>
 void project_empty_record(Node const& v, project_options const& opt,
                           boost::system::error_code& ec) {
     B::each_entry(
         v,
-        [&](auto const&, Node const&) {
+        [&](auto const& key, Node const&) {
+            if constexpr (requires { B::record_key(key, ec); }) {
+                auto const name = B::record_key(key, ec);
+                if (ec) {
+                    return false;
+                }
+                if (!name) {
+                    ec = failure<B>(errc::type_mismatch);
+                    return false;
+                }
+            }
             if (opt.unknown == unknown_keys::ignore) {
                 return true;
             }
@@ -108,7 +128,10 @@ void project_in_order(Node const& v, T& out, key_order canonical, project_option
         v,
         [&](auto const& key, Node const& field) {
             auto const member = order[i++];
-            auto const name = B::record_key(key);
+            auto const name = detail::record_key<B>(key, ec);
+            if (ec) {
+                return false;
+            }
             if (!name || *name != schema::declared[member]) {
                 ec = failure<B>(errc::unknown_field);
                 return false;
@@ -130,7 +153,10 @@ void project_by_name(Node const& v, T& out, project_options const& opt,
     B::each_entry(
         v,
         [&](auto const& key, Node const& field) {
-            auto const name = B::record_key(key);
+            auto const name = detail::record_key<B>(key, ec);
+            if (ec) {
+                return false;
+            }
             if (!name) {
                 ec = failure<B>(errc::type_mismatch);
                 return false;
@@ -240,7 +266,7 @@ void project_node(Node const& v, T& out, project_options const& opt,
     re-encodes. A binding supplies, for its node type,
     `each_element(node, f, ec)` and `each_entry(node, f, ec)` (which set ec for
     a kind mismatch or a lazily detected malformation, and stop when f returns
-    false), `record_key(key)`, `read_key(key, out, ec)` and
+    false), `record_key(key, ec)` or `record_key(key)`, `read_key(key, out, ec)` and
     `read_leaf(node, out, ec)`.
     It may declare `canonical_record_order` with `entry_count(node)` when its
     strict views guarantee unique keys in that order, and `element_count`,

@@ -21,6 +21,24 @@
 
 namespace webcpp::wire {
 
+/** Per-writer state for forwarding a definite text or byte string in parts.
+
+    The state never retains a borrowed payload. Use a fresh state after resetting
+    the encoder if the previous stream ended in the middle of a string.
+*/
+struct fragment_state {
+    /** Total payload length of the current string. */
+    std::uint64_t total{};
+    /** Bytes still expected, zero between strings. */
+    std::uint64_t remaining{};
+    /** Depth of the opening fragment. */
+    std::uint32_t depth{};
+    /** Text or bytes, as announced by the first fragment. */
+    event_kind kind{};
+    /** Position of the opening fragment within its parent. */
+    position where{};
+};
+
 namespace detail {
 
 /** Keep the error of a writer result that reports a failure.
@@ -35,6 +53,37 @@ void keep_error(W& w, R const& r, boost::system::error_code& ec) {
     }
 }
 
+/** Check a fragment before giving any of its bytes to the writer. */
+template <class W>
+bool forward_fragment(event const& e, W& w, boost::system::error_code& ec) {
+    fragment_state& state = w.fragments;
+    bool const first = state.remaining == 0;
+    if (!e.count || (e.kind != event_kind::text && e.kind != event_kind::bytes)) {
+        return false;
+    }
+    if (!first && (state.total != *e.count || state.kind != e.kind || state.depth != e.depth ||
+                   state.where != e.where)) {
+        return false;
+    }
+    auto const left = first ? *e.count : state.remaining;
+    if (e.data.size() > left || e.partial != (e.data.size() < left)) {
+        return false;
+    }
+    auto const result = w.fragment(e, first);
+    if (result) {
+        state = {
+            .total = *e.count,
+            .remaining = left - e.data.size(),
+            .depth = e.depth,
+            .kind = e.kind,
+            .where = e.where,
+        };
+    } else {
+        ec = w.error_of(result);
+    }
+    return true;
+}
+
 /** Forward a container boundary, a null, an undefined or a boolean event.
     @param e Event to forward.
     @param w Event writer.
@@ -45,7 +94,10 @@ template <class W>
 bool forward_structure(event const& e, W& w, boost::system::error_code& ec) {
     switch (e.kind) {
         case event_kind::begin_array:
-            if constexpr (requires { w.begin_array(e.count); }) {
+            if constexpr (requires { w.begin_array(e.count, e.subtype); }) {
+                detail::keep_error(w, w.begin_array(e.count, e.subtype), ec);
+                return true;
+            } else if constexpr (requires { w.begin_array(e.count); }) {
                 detail::keep_error(w, w.begin_array(e.count), ec);
                 return true;
             }
@@ -57,7 +109,10 @@ bool forward_structure(event const& e, W& w, boost::system::error_code& ec) {
             }
             break;
         case event_kind::begin_map:
-            if constexpr (requires { w.begin_map(e.count); }) {
+            if constexpr (requires { w.begin_map(e.count, e.subtype); }) {
+                detail::keep_error(w, w.begin_map(e.count, e.subtype), ec);
+                return true;
+            } else if constexpr (requires { w.begin_map(e.count); }) {
                 detail::keep_error(w, w.begin_map(e.count), ec);
                 return true;
             }
@@ -164,15 +219,21 @@ bool forward_value(event const& e, W& w, boost::system::error_code& ec) {
 
     An event writer is a thin adapter over a push encoder. It declares only
     the operations its format can represent exactly:
-    `begin_array(count)`, `end_array()`, `begin_map(count)`, `end_map()`,
+    `begin_array(count)`, `end_array()`, `begin_map(count)`, `end_map()`
+    (either begin operation can take a second argument for the container subtype),
     `null()`, `undefined()`, `boolean(b)`, `integer(negative, argument)` (or
     `integer(negative, argument, subtype)` to receive the producer's width code),
     `decimal(text)`, `floating(width, bits)`, `text(s)`, `bytes(b)`, `tag(n)`,
     `extension(type, payload)` and `native(type, encoding)`, each returning a
     result contextually convertible to bool, plus `error_of(result)`. A count
-    is std::optional: a writer that needs a count refuses nullopt. An event
-    the writer lacks, a fragment (`partial`), or a value outside the target's
-    domain is reported as unsupported_value and nothing is written for it.
+    is optional. A writer that needs a count refuses nullopt.
+
+    To accept split text and bytes, provide a fragment_state member named
+    `fragments` and `fragment(event, first)`. Each part carries the same
+    total byte count, kind, depth and position. Only the last clears partial.
+    The bridge refuses an interleaved or inconsistent event before writing it.
+    An unsupported operation, unknown fragment length or non-preferred head
+    yields unsupported_value. Accepted earlier parts are not rolled back.
     @tparam W Event writer type.
     @param e Event to forward.
     @param w Event writer.
@@ -182,10 +243,22 @@ bool forward_value(event const& e, W& w, boost::system::error_code& ec) {
 */
 template <class W>
 flow forward(event const& e, W& w, boost::system::error_code& ec) {
-    // A fragment, or an event whose operation the writer lacks, writes nothing.
-    bool const written =
-        !e.partial && (detail::forward_structure(e, w, ec) || detail::forward_value(e, w, ec));
-    if (!written) {
+    if (e.non_preferred) {
+        ec = make_error_code(errc::unsupported_value);
+        return flow::next;
+    }
+    if constexpr (requires {
+                      w.fragments.remaining;
+                      w.fragment(e, true);
+                  }) {
+        if (e.partial || w.fragments.remaining != 0) {
+            if (!detail::forward_fragment(e, w, ec)) {
+                ec = make_error_code(errc::unsupported_value);
+            }
+            return flow::next;
+        }
+    }
+    if (e.partial || !(detail::forward_structure(e, w, ec) || detail::forward_value(e, w, ec))) {
         ec = make_error_code(errc::unsupported_value);
     }
     return flow::next;

@@ -13,9 +13,9 @@
 
 #include "model.hpp"
 
-#include <webcpp/cbor/adapters/wire.hpp>
-#include <webcpp/cbor/adapters/wire/codecs.hpp>
-#include <webcpp/cbor/views/item.hpp>
+#include <webcpp/data_formats/cbor/adapters/wire.hpp>
+#include <webcpp/data_formats/cbor/adapters/wire/codecs.hpp>
+#include <webcpp/data_formats/cbor/views/item.hpp>
 
 #include <webcpp/wire/cursor.hpp>
 
@@ -28,7 +28,7 @@
 #include <string_view>
 #include <vector>
 
-namespace cbor = webcpp::cbor;
+namespace cbor = webcpp::data_formats::cbor;
 namespace codecs = webcpp::codecs;
 namespace wire = webcpp::wire;
 using boost::system::error_code;
@@ -84,13 +84,9 @@ octets encoded(T const& value, cbor::encoding_profile profile) {
 
 template <class T>
 T decoded(octets const& in, error_code& ec) {
-    auto const out = codecs::decode<T>(cbor::format(), in);
-    if (!out) {
-        ec = out.error();
-        return T{};
-    }
-    ec.clear();
-    return *out;
+    T out{};
+    ec = codecs::decode_into(cbor::format(), in, out).error();
+    return out;
 }
 
 template <class T>
@@ -255,6 +251,9 @@ void closed_records_and_overflow() {
 int main() {
     exact_bytes();
     mixed_integer_keys();
+    error_code ec;
+    (void)projected<file_entry>(u8("a1 7f 61 80 ff 01"), ec);
+    BOOST_TEST(ec == cbor::errc::invalid_utf8);
     typed_recovery();
     events_and_views();
     pull_serializer();

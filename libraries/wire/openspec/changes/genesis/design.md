@@ -136,4 +136,7 @@ codes; its 59 and 60 registrations pass. CBOR adds an optional `/webcpp/cbor//wi
 - O1. Library name `wire`; the word also appears in format vocabulary (wire kind, wire name).
 - O2. Complete-operation names of the new formats follow Bencode's pending D9 under Codecs
   decision 31.
-- O3. A format family facade is a separate organization change (`format-family`).
+- O3. The organization change `format-family` places all six components in the
+  `data_formats` library. Wire stays independent. The optional Codecs adapters select
+  direct storage reuse for complete input. The default reader stages record publication.
+  A snapshot of the entire destination would prevent reuse of noncopyable storage.

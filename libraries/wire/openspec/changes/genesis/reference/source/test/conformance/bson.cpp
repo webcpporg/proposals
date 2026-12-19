@@ -13,9 +13,12 @@
 // bytewise map order; and the BSON codes of closed records and integer
 // ranges.
 
+#include "fixture.hpp"
+
 #include "model.hpp"
 
-#include <webcpp/bson.hpp>
+#include <webcpp/data_formats/bson.hpp>
+#include <webcpp/data_formats/bson/codecs.hpp>
 
 #include <webcpp/wire/cursor.hpp>
 
@@ -29,7 +32,7 @@
 #include <string>
 #include <string_view>
 
-namespace bson = webcpp::bson;
+namespace bson = webcpp::data_formats::bson;
 namespace wire = webcpp::wire;
 using boost::system::error_code;
 using conformance::bytes;
@@ -134,7 +137,12 @@ bytes built_entry(std::string_view name, std::uint64_t length) {
 
 bytes encoded(auto const& value, bson::serialize_options const& options = {}) {
     error_code ec;
-    auto out = bson::serialize(value, ec, options);
+    auto out = conformance::to_bytes(conformance::fixture(
+        webcpp::codecs::encode(
+            bson::format{
+                .limits = options.limits, .maps = options.maps, .resource = options.resource},
+            value),
+        ec));
     BOOST_TEST(!ec);
     return out;
 }
@@ -142,7 +150,7 @@ bytes encoded(auto const& value, bson::serialize_options const& options = {}) {
 template <class T>
 T parsed(bytes const& in, error_code& ec) {
     T out{};
-    bson::parse_into(out, bson::byte_view(in), ec);
+    ec = webcpp::codecs::decode_into(bson::format{}, bson::byte_view(in), out).error();
     return out;
 }
 

@@ -34,6 +34,8 @@ namespace webcpp::wire {
 /** The pieces a format supplies to the shared pull serializer.
 
     - `binding`: the format binding.
+    - optional `template <class T> static constexpr bool source`: an
+      additional restriction on the root type accepted by reset.
     - `options_type`: output options.
     - `pull_encoder`: the format's encoder over a packet.
     - `make_encoder(packet&, options_type)`: build that encoder.
@@ -109,12 +111,14 @@ public:
 
         A null pointer unbinds. If building the traversal throws, the previous
         binding is unchanged.
-        @tparam T Source type, supported for output by the format's binding.
+        @tparam T Source type accepted by the binding and, when present,
+        the format's `source<T>` predicate.
         @param source Value kept alive and unchanged until completion or reset.
         @param options Output options of the format.
     */
     template <class T>
-        requires source_for<T, typename F::binding>
+        requires source_for<T, typename F::binding> &&
+                 (!requires { F::template source<T>; } || F::template source<T>)
     void reset(T const* source, F::options_type options = {}) {
         decltype(step_) step;
         decltype(plan_) plan;

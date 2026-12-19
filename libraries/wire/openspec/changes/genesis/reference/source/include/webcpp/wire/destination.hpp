@@ -15,9 +15,14 @@
 #include <boost/system/error_code.hpp>
 
 #include <concepts>
+#include <cstddef>
+#include <memory>
+#include <optional>
 #include <ranges>
+#include <tuple>
 #include <type_traits>
 #include <utility>
+#include <vector>
 
 namespace webcpp::wire {
 
@@ -130,6 +135,117 @@ bool commit(T& out, V&& v, boost::system::error_code& ec) {
         return false;
     }
 }
+
+/** Receive a sequence one element at a time.
+
+    Each element of a checked sink is private until its insertion succeeds.
+    In direct mode a standard vector can reuse existing elements, including
+    their nested storage. Its unused suffix is removed on successful close.
+    A failed direct read can leave a partially written element and old suffix.
+    @tparam T Destination sequence.
+    @tparam B Binding that selects insertion errors.
+    @tparam Reuse Allow writes to existing vector elements.
+*/
+template <class T, class B, bool Reuse>
+class sequence_input {
+    using element = std::ranges::range_value_t<T const>;
+    std::optional<element> staged_;
+
+public:
+    /** Start a sequence that has not yet been cleared. */
+    static void begin(T& out) { out.clear(); }
+
+    /** Whether an element has started and still needs input. */
+    [[nodiscard]] bool active() const noexcept { return staged_.has_value(); }
+
+    /** Start or resume the next element. */
+    element& current(T& /*out*/) {
+        if (!staged_) {
+            return staged_.emplace();
+        }
+        return *staged_;
+    }
+
+    /** Publish the completed element, checking the destination's response. */
+    bool publish(T& out, boost::system::error_code& ec) {
+        if (!staged_) {
+            ec = failure<B>(errc::invalid_state);
+            return false;
+        }
+        bool const inserted = wire::commit<B>(out, std::move(*staged_), ec);
+        staged_.reset();
+        return inserted;
+    }
+
+    /** End the sequence after the last completed element. */
+    static void finish(T& /*out*/) noexcept {}
+};
+
+/** Read directly into a vector with addressable elements and a caller-selected allocator.
+    @tparam V Element type.
+    @tparam A Allocator used for growth.
+    @tparam B Format binding.
+*/
+template <class V, class A, class B>
+    requires(!std::same_as<V, bool>)
+class sequence_input<std::vector<V, A>, B, true> {
+    using sequence = std::vector<V, A>;
+    std::size_t count_{};
+    bool active_{};
+    std::optional<V> pending_;
+
+public:
+    /** Retain existing elements until their replacements have been read. */
+    void begin(sequence& /*out*/) noexcept {
+        count_ = 0;
+        active_ = false;
+        pending_.reset();
+    }
+
+    /** Whether the reader is partway through an element. */
+    [[nodiscard]] bool active() const noexcept { return active_; }
+
+    /** Reuse the current slot or stage a new element with the same allocator.
+        A rejected first element must not grow the vector.
+    */
+    V& current(sequence& out) {
+        active_ = true;
+        if (count_ < out.size()) {
+            return out[count_];
+        }
+        if (!pending_) {
+            if constexpr (std::uses_allocator_v<V, A>) {
+                auto const allocator = out.get_allocator();
+                return std::apply(
+                    [&](auto const&... args) -> V& { return pending_.emplace(args...); },
+                    std::uses_allocator_construction_args<V>(allocator));
+            } else {
+                return pending_.emplace();
+            }
+        }
+        return *pending_;
+    }
+
+    /** Grow the sequence only when the new element is complete. */
+    bool publish(sequence& out, boost::system::error_code& ec) {
+        if (pending_) {
+            if (!wire::commit<B>(out, std::move(*pending_), ec)) {
+                return false;
+            }
+            pending_.reset();
+        }
+        ++count_;
+        active_ = false;
+        return true;
+    }
+
+    /** Remove stale elements without releasing reserved capacity. */
+    void finish(sequence& out) const {
+        while (out.size() > count_) {
+            out.pop_back();
+        }
+    }
+};
 
 }  // namespace webcpp::wire
 

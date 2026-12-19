@@ -11,14 +11,21 @@
 // wire::typed_reader from each cursor; and a different, row-visiting
 // algorithm over the CSV cursor and the CSV push parser.
 
+#include "fixture.hpp"
+
 #include "model.hpp"
 
-#include <webcpp/bencode.hpp>
-#include <webcpp/bson.hpp>
-#include <webcpp/cbor/adapters/wire.hpp>
-#include <webcpp/csv.hpp>
-#include <webcpp/message_pack.hpp>
-#include <webcpp/ubjson.hpp>
+#include <webcpp/data_formats/bencode.hpp>
+#include <webcpp/data_formats/bencode/codecs.hpp>
+#include <webcpp/data_formats/bson.hpp>
+#include <webcpp/data_formats/bson/codecs.hpp>
+#include <webcpp/data_formats/cbor/adapters/wire.hpp>
+#include <webcpp/data_formats/csv.hpp>
+#include <webcpp/data_formats/csv/codecs.hpp>
+#include <webcpp/data_formats/message_pack.hpp>
+#include <webcpp/data_formats/message_pack/codecs.hpp>
+#include <webcpp/data_formats/ubjson.hpp>
+#include <webcpp/data_formats/ubjson/codecs.hpp>
 
 #include <webcpp/wire/cursor.hpp>
 #include <webcpp/wire/input.hpp>
@@ -35,12 +42,12 @@
 #include <utility>
 #include <vector>
 
-namespace be = webcpp::bencode;
-namespace bson = webcpp::bson;
-namespace cbor = webcpp::cbor;
-namespace csv = webcpp::csv;
-namespace mp = webcpp::message_pack;
-namespace ub = webcpp::ubjson;
+namespace be = webcpp::data_formats::bencode;
+namespace bson = webcpp::data_formats::bson;
+namespace cbor = webcpp::data_formats::cbor;
+namespace csv = webcpp::data_formats::csv;
+namespace mp = webcpp::data_formats::message_pack;
+namespace ub = webcpp::data_formats::ubjson;
 namespace wire = webcpp::wire;
 using boost::system::error_code;
 using conformance::bytes;
@@ -162,7 +169,8 @@ struct encodings {
 encodings encode_all(manifest const& m) {
     encodings out;
     error_code ec;
-    out.bencode = be::serialize(m, ec);
+    out.bencode = conformance::fixture(
+        webcpp::codecs::encode(be::format{}, m, webcpp::codecs::tokens::return_string), ec);
     BOOST_TEST(!ec);
     std::array<std::uint8_t, 256> keys{};
     std::vector<std::uint8_t> storage(512);
@@ -174,13 +182,49 @@ encodings encode_all(manifest const& m) {
     BOOST_TEST(size.has_value());
     storage.resize(size ? *size : 0);
     out.cbor = std::move(storage);
-    out.message_pack = mp::serialize(m, ec);
+    out.message_pack = conformance::to_bytes(
+        conformance::fixture(webcpp::codecs::encode(mp::formats::message_pack_t{}, m), ec));
     BOOST_TEST(!ec);
-    out.ubjson = ub::serialize(m, ec);
+    out.ubjson = conformance::fixture(
+        webcpp::codecs::encode(ub::format{}, m, webcpp::codecs::tokens::return_string), ec);
     BOOST_TEST(!ec);
-    out.bson = bson::serialize(m, ec);
+    out.bson =
+        conformance::to_bytes(conformance::fixture(webcpp::codecs::encode(bson::format{}, m), ec));
     BOOST_TEST(!ec);
     return out;
+}
+
+void failed_priming() {
+    auto const check = [](auto& cursor, error_code expected) {
+        if (!BOOST_TEST(expected && cursor.done())) {
+            return;
+        }
+        key_printer visitor;
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            error_code ec;
+            BOOST_TEST(wire::drive(cursor, visitor, ec) == wire::drive_status::failed);
+            BOOST_TEST(ec == expected);
+            BOOST_TEST(visitor.out.empty());
+        }
+    };
+    error_code ec;
+    auto const invalid = conformance::hex("c1");
+    mp::cursor pack(mp::byte_view(invalid), ec);
+    check(pack, ec);
+    bson::wire_cursor document(bson::byte_view(invalid), ec);
+    check(document, ec);
+    be::cursor native(be::as_bytes("x"));
+    be::adapters::wire_cursor bencode(native, ec);
+    check(bencode, ec);
+    ub::cursor universal(ub::byte_view(invalid), ec);
+    check(universal, ec);
+}
+
+void wide_offset() {
+    csv::event field{};
+    field.kind = csv::event_kind::field_end;
+    field.offset = (std::uint64_t{1} << 32U) + 17;
+    BOOST_TEST_EQ(csv::adapters::to_wire(field).offset, field.offset);
 }
 
 void key_printing() {
@@ -307,7 +351,8 @@ struct row_printer {
 
 void row_visiting() {
     error_code ec;
-    auto const text = csv::serialize(conformance::demo_manifest().files, ec);
+    auto const text = conformance::fixture(
+        webcpp::codecs::encode(csv::format{}, conformance::demo_manifest().files), ec);
     BOOST_TEST(!ec);
     constexpr std::string_view expected = "name|length\ndemo|42\nx|7\n";
     // The pull cursor.
@@ -333,6 +378,8 @@ void row_visiting() {
 }  // namespace
 
 int main() {
+    failed_priming();
+    wide_offset();
     key_printing();
     integer_keys();
     materializing();

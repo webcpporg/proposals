@@ -11,9 +11,12 @@
 // declaration order of records and iteration order of maps; and the UBJSON
 // codes of closed records and integer ranges.
 
+#include "fixture.hpp"
+
 #include "model.hpp"
 
-#include <webcpp/ubjson.hpp>
+#include <webcpp/data_formats/ubjson.hpp>
+#include <webcpp/data_formats/ubjson/codecs.hpp>
 
 #include <webcpp/wire/cursor.hpp>
 
@@ -22,7 +25,7 @@
 #include <cstddef>
 #include <string_view>
 
-namespace ub = webcpp::ubjson;
+namespace ub = webcpp::data_formats::ubjson;
 namespace wire = webcpp::wire;
 using boost::system::error_code;
 using conformance::bytes;
@@ -51,7 +54,8 @@ constexpr std::string_view manifest_hex =
 
 bytes encoded(auto const& value) {
     error_code ec;
-    auto const out = ub::serialize(value, ec);
+    auto const out = conformance::fixture(
+        webcpp::codecs::encode(ub::format{}, value, webcpp::codecs::tokens::return_string), ec);
     BOOST_TEST(!ec);
     return conformance::to_bytes(out);
 }
@@ -59,7 +63,7 @@ bytes encoded(auto const& value) {
 template <class T>
 T parsed(bytes const& in, error_code& ec) {
     T out{};
-    ub::parse_into(out, ub::byte_view(in), ec);
+    ec = webcpp::codecs::decode_into(ub::format{}, ub::byte_view(in), out).error();
     return out;
 }
 

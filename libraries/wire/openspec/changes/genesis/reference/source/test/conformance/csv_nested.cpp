@@ -5,15 +5,15 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 // Must not compile: the manifest nests a sequence of records and a map,
-// which have no CSV form, so csv::serialize refuses it at compile time.
+// which have no CSV form, so codecs::encode refuses it at compile time.
 // csv.cpp serializes the manifest's files with the same call and compiles.
 
 #include "model.hpp"
 
-#include <webcpp/csv.hpp>
+#include <webcpp/data_formats/csv/codecs.hpp>
 
 int main() {
-    boost::system::error_code ec;
-    auto const text = webcpp::csv::serialize(conformance::demo_manifest(), ec);
-    return text.empty() ? 0 : 1;
+    auto const text =
+        webcpp::codecs::encode(webcpp::data_formats::csv::format{}, conformance::demo_manifest());
+    return text ? 0 : 1;
 }

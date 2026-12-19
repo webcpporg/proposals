@@ -14,10 +14,10 @@
 
 #include "model.hpp"
 
-#include <webcpp/bencode.hpp>
-#include <webcpp/bson.hpp>
-#include <webcpp/cbor/adapters/wire.hpp>
-#include <webcpp/message_pack.hpp>
+#include <webcpp/data_formats/bencode.hpp>
+#include <webcpp/data_formats/bson.hpp>
+#include <webcpp/data_formats/cbor/adapters/wire.hpp>
+#include <webcpp/data_formats/message_pack.hpp>
 
 #include <webcpp/wire/bridge.hpp>
 #include <webcpp/wire/cursor.hpp>
@@ -30,10 +30,10 @@
 #include <string_view>
 #include <vector>
 
-namespace be = webcpp::bencode;
-namespace bson = webcpp::bson;
-namespace cbor = webcpp::cbor;
-namespace mp = webcpp::message_pack;
+namespace be = webcpp::data_formats::bencode;
+namespace bson = webcpp::data_formats::bson;
+namespace cbor = webcpp::data_formats::cbor;
+namespace mp = webcpp::data_formats::message_pack;
 namespace wire = webcpp::wire;
 using boost::system::error_code;
 using conformance::bytes;
@@ -119,6 +119,81 @@ bytes cbor_to_message_pack(bytes const& in, error_code& ec) {
     return out;
 }
 
+// Feed a split UTF-8 sequence and a binary string through both actual writers.
+void fragments() {
+    for (auto const kind : {wire::event_kind::text, wire::event_kind::bytes}) {
+        auto const payload = hex("e2 82 ac");
+        bytes output;
+        mp::encoder packed{mp::append_sink<bytes>(output)};
+        mp::adapters::event_writer writer{packed};
+        std::vector<std::uint8_t> storage(16);
+        cbor::bytes_encoder encoded{cbor::span_sink(cbor::writable_bytes(storage))};
+        cbor::adapters::event_writer<cbor::bytes_encoder> other{encoded};
+        error_code ec;
+        auto part = wire::make_bytes(payload);
+        part.kind = kind;
+        for (std::size_t i = 0; i < payload.size(); ++i) {
+            part.data = wire::byte_view(payload).subspan(i, 1);
+            part.partial = i + 1 < payload.size();
+            wire::forward(part, writer, ec);
+            BOOST_TEST(!ec);
+            wire::forward(part, other, ec);
+            BOOST_TEST(!ec);
+            if (ec) {
+                return;
+            }
+        }
+        BOOST_TEST(packed.finish());
+        auto const size = encoded.finish();
+        BOOST_TEST(size);
+        if (size) {
+            storage.resize(*size);
+            BOOST_TEST_EQ(hex_of(conformance::to_bytes(storage)),
+                          kind == wire::event_kind::text ? "63 e2 82 ac" : "43 e2 82 ac");
+        }
+        BOOST_TEST_EQ(hex_of(output),
+                      kind == wire::event_kind::text ? "a3 e2 82 ac" : "c4 03 e2 82 ac");
+    }
+}
+
+void invalid_fragments() {
+    bytes output;
+    mp::encoder encoder{mp::append_sink<bytes>(output)};
+    mp::adapters::event_writer writer{encoder};
+    error_code ec;
+    auto first = wire::make_text("a");
+    first.partial = true;
+    first.count = 3;
+    wire::forward(first, writer, ec);
+    BOOST_TEST(!ec);
+    auto const prefix = output;
+    auto check = [&](wire::event const& e) {
+        ec.clear();
+        wire::forward(e, writer, ec);
+        BOOST_TEST(ec == wire::errc::unsupported_value);
+        BOOST_TEST(output == prefix);
+    };
+    auto bad = wire::make_text("b");
+    check(bad);
+    bad.count = 3;
+    check(bad);
+    bad.kind = wire::event_kind::bytes;
+    bad.partial = true;
+    check(bad);
+    bad = wire::make_text("bcd");
+    check(bad);
+    bad = wire::make_text("bc");
+    bad.count = 3;
+    bad.partial = true;
+    check(bad);
+    bad.partial = false;
+    ec.clear();
+    wire::forward(bad, writer, ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST(encoder.finish());
+    BOOST_TEST_EQ(hex_of(output), "a3 61 62 63");
+}
+
 void lossless_pairs() {
     error_code ec;
     BOOST_TEST_EQ(hex_of(message_pack_to_cbor(hex(message_pack_hex), ec)), cbor_hex);
@@ -160,6 +235,12 @@ void refused_pairs() {
         BOOST_TEST_EQ(ec, wire::make_error_code(wire::errc::unsupported_value));
         BOOST_TEST(out.empty());
     }
+    // A non-preferred integer head must not silently change into a fixint.
+    {
+        error_code ec;
+        BOOST_TEST(cbor_to_message_pack(hex("18 01"), ec).empty());
+        BOOST_TEST(ec == wire::errc::unsupported_value);
+    }
     // Bencode has no boolean: {"a": true} stops at the boolean, after the
     // dictionary and its key were accepted, and the root never completes.
     {
@@ -182,6 +263,8 @@ void refused_pairs() {
 }  // namespace
 
 int main() {
+    fragments();
+    invalid_fragments();
     lossless_pairs();
     message_pack_to_bson();
     refused_pairs();

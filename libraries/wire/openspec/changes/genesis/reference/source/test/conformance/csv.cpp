@@ -12,9 +12,12 @@
 // output and matched by name on input; and the CSV codes of closed records
 // and integer ranges.
 
+#include "fixture.hpp"
+
 #include "model.hpp"
 
-#include <webcpp/csv.hpp>
+#include <webcpp/data_formats/csv.hpp>
+#include <webcpp/data_formats/csv/codecs.hpp>
 
 #include <webcpp/wire/cursor.hpp>
 #include <webcpp/wire/input.hpp>
@@ -27,7 +30,7 @@
 #include <string_view>
 #include <vector>
 
-namespace csv = webcpp::csv;
+namespace csv = webcpp::data_formats::csv;
 namespace wire = webcpp::wire;
 using boost::system::error_code;
 using namespace std::string_view_literals;
@@ -59,7 +62,7 @@ struct rows_binding {
 template <class T>
 T parsed(std::string_view in, error_code& ec, csv::read_options const& o = {}) {
     T out{};
-    csv::parse_into(out, in, ec, o);
+    ec = webcpp::codecs::decode_into(csv::format{.read = o}, in, out).error();
     return out;
 }
 
@@ -92,12 +95,19 @@ rows pumped(std::string_view in, error_code& ec) {
 
 void exact_bytes() {
     error_code ec;
-    BOOST_TEST_EQ(csv::serialize(conformance::demo_entry(), ec), entry_text);
+    BOOST_TEST_EQ(
+        conformance::fixture(webcpp::codecs::encode(csv::format{}, conformance::demo_entry()), ec),
+        entry_text);
     BOOST_TEST(!ec);
     // The explicit representation of the nested data: the files as a table.
-    BOOST_TEST_EQ(csv::serialize(conformance::demo_manifest().files, ec), files_text);
+    BOOST_TEST_EQ(
+        conformance::fixture(
+            webcpp::codecs::encode(csv::format{}, conformance::demo_manifest().files), ec),
+        files_text);
     BOOST_TEST(!ec);
-    BOOST_TEST_EQ(csv::serialize(files{conformance::demo_entry()}, ec), entry_text);
+    BOOST_TEST_EQ(conformance::fixture(
+                      webcpp::codecs::encode(csv::format{}, files{conformance::demo_entry()}), ec),
+                  entry_text);
     BOOST_TEST(!ec);
 }
 
@@ -115,7 +125,7 @@ void typed_recovery() {
 }
 
 void events_and_views() {
-    // Records: parse_into drives wire::typed_reader from parser events; the
+    // Records: decode_into drives wire::typed_reader from parser events; the
     // view is projected. Rows: the Wire cursor's events and the view agree.
     error_code ev;
     error_code vw;

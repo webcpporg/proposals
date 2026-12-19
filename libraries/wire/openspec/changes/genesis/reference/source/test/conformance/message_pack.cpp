@@ -11,18 +11,25 @@
 // one byte at a time, and the MessagePack codes of closed records and
 // integer ranges.
 
+#include "fixture.hpp"
+
 #include "model.hpp"
 
-#include <webcpp/message_pack.hpp>
+#include <webcpp/data_formats/message_pack.hpp>
+#include <webcpp/data_formats/message_pack/codecs.hpp>
 
 #include <webcpp/wire/cursor.hpp>
+#include <webcpp/wire/output.hpp>
 
 #include <boost/core/lightweight_test.hpp>
 
+#include <concepts>
 #include <cstddef>
+#include <cstdint>
+#include <string>
 #include <string_view>
 
-namespace mp = webcpp::message_pack;
+namespace mp = webcpp::data_formats::message_pack;
 namespace wire = webcpp::wire;
 using boost::system::error_code;
 using conformance::bytes;
@@ -62,7 +69,8 @@ mp::encode_options deterministic() {
 
 bytes encoded(auto const& value, mp::encode_options const& options = {}) {
     error_code ec;
-    auto out = mp::serialize(value, ec, options);
+    auto out = conformance::to_bytes(conformance::fixture(
+        webcpp::codecs::encode(mp::formats::message_pack_t{.writing = options}, value), ec));
     BOOST_TEST(!ec);
     return out;
 }
@@ -70,7 +78,7 @@ bytes encoded(auto const& value, mp::encode_options const& options = {}) {
 template <class T>
 T parsed(bytes const& in, error_code& ec) {
     T out{};
-    mp::parse_into(out, mp::byte_view(in), ec);
+    ec = webcpp::codecs::decode_into(mp::formats::message_pack, mp::byte_view(in), out).error();
     return out;
 }
 
@@ -184,7 +192,56 @@ void fails(std::string_view text, mp::errc expected) {
     BOOST_TEST_EQ(ec, make_error_code(expected));
 }
 
+// A schema-aware writer can inspect the resolved names before emitting the map.
+template <class Encoder>
+struct header_writer {
+    Encoder& encoder;
+    bool received{};
+
+    auto begin_record(std::size_t count, auto const& names) {
+        BOOST_TEST_EQ(count, 2U);
+        BOOST_TEST_EQ(names[0], "name");
+        BOOST_TEST_EQ(names[1], "length");
+        received = true;
+        return encoder.begin_map(count);
+    }
+
+    auto field(std::string_view name) { return encoder.str(name); }
+
+    auto leaf(std::string const& value) { return encoder.str(value); }
+
+    auto leaf(std::uint64_t value) { return encoder.integer(value); }
+
+    auto end_record() { return encoder.end_map(); }
+};
+
+struct entry_binding {
+    template <class T>
+    static constexpr bool leaf = std::same_as<T, std::string> || std::same_as<T, std::uint64_t>;
+};
+
+void record_header() {
+    auto const item = conformance::demo_entry();
+    bytes output;
+    mp::encoder encoder{mp::append_sink<bytes>(output)};
+    header_writer<decltype(encoder)> writer{
+        .encoder = encoder,
+        .received = false,
+    };
+    wire::output_traversal<file_entry, entry_binding> next(item);
+    while (!next.done()) {
+        if (!next(writer)) {
+            BOOST_ERROR("The MessagePack writer rejected a schema operation");
+            return;
+        }
+    }
+    BOOST_TEST(writer.received);
+    BOOST_TEST(encoder.finish());
+    BOOST_TEST_EQ(hex_of(output), entry_hex);
+}
+
 void closed_records_and_overflow() {
+    fails("81 a1 80 01", mp::errc::invalid_utf8);
     fails("81 a4 6e 61 6d 65 a4 64 65 6d 6f", mp::errc::missing_field);
     fails("83 a4 6e 61 6d 65 a4 64 65 6d 6f a6 6c 65 6e 67 74 68 2a a5 65 78 74 72 61 01",
           mp::errc::unknown_field);
@@ -202,6 +259,7 @@ int main() {
     events_and_views();
     pull_serializer();
     ordering();
+    record_header();
     closed_records_and_overflow();
     return boost::report_errors();
 }

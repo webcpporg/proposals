@@ -18,8 +18,6 @@
 ## 4. Formats and qualification
 
 - [x] 4.1 Six formats through the conformance suite.
-- [ ] 4.2 Lanes: Apple Clang, GCC 14 and Clang 18 on Linux, Emscripten, WASIp2, WASIp3, MSVC,
-  browsers; both exception modes. The core tests and examples pass on every lane but MSVC and
-  the browsers, which are pending.
-- [x] 4.3 Guide, reference and examples: the documentation build passes.
+- [ ] 4.2 Qualify the final Wire and unified component revisions on all lanes in both modes.
+- [ ] 4.3 Regenerate the strict reference and check the guide and examples on the final tree.
 - [ ] 4.4 Benchmarks.

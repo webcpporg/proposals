@@ -18,4 +18,7 @@ section describes changes for the next version of the collection.
 * Added the shared schema, key orders, destination checks, output traversal and projection.
 * Added generic events, cursors, typed input, sinks, the pull serializer and the bridge.
 * Added the guide, numbered guarantees and compiled examples of every shared algorithm.
+* Added stateful input, storage reuse, name validation, source constraints and a record header hook.
+* Preserved 64-bit offsets, cursor errors, lazy key failures, definite string fragments and container subtypes.
+* Refused non-preferred heads that the event bridge could not reproduce.
 // end::unreleased[]

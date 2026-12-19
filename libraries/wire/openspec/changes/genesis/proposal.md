@@ -39,8 +39,8 @@ None. Bencode's genesis and a CBOR change adopt Wire separately.
 ## Impact
 
 - **Kind:** own. BSL-1.0, Copyright (c) 2026 WebCpp.org.
-- **Implementation:** [reference implementation](reference/source/). The intended repository is
-  webcpporg/wire (not created; the owner creates it).
+- **Implementation:** [reference implementation](reference/source/). The target repository is
+  [webcpporg/wire](https://github.com/webcpporg/wire).
 - **Status:** draft. Local reference with tests on native, WASIp2 and Emscripten. See
   [status](reference/STATUS.md).
 - **Dependencies:** C++23, Boost 1.93 or newer (Describe, Mp11, Variant2, Container, System,

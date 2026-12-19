@@ -4,21 +4,22 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-// Dependency isolation: this program includes CBOR and Wire only and is
-// built with the CBOR target alone, so the include paths of the other
-// formats and of Codecs are absent. A CBOR or Wire header that reached
-// another format would not compile here.
+// All formats share an include directory. Only the selected format may
+// enter this translation unit, and Codecs must stay off the include path.
 
 #include "model.hpp"
 
-#include <webcpp/cbor/adapters/wire.hpp>
-#include <webcpp/cbor/views/item.hpp>
+#include <webcpp/data_formats/cbor/adapters/wire.hpp>
+#include <webcpp/data_formats/cbor/views/item.hpp>
 #include <webcpp/wire.hpp>
 
-#if __has_include(<webcpp/bencode.hpp>) || __has_include(<webcpp/message_pack.hpp>) || \
-    __has_include(<webcpp/bson.hpp>) || __has_include(<webcpp/ubjson.hpp>) || \
-    __has_include(<webcpp/csv.hpp>) || __has_include(<webcpp/codecs.hpp>)
-#error "a format or Codecs is reachable without being linked"
+#if __has_include(<webcpp/codecs.hpp>) || \
+    defined(WEBCPP_DATA_FORMATS_BENCODE_CONFIG_HPP) || \
+    defined(WEBCPP_DATA_FORMATS_MESSAGE_PACK_CONFIG_HPP) || \
+    defined(WEBCPP_DATA_FORMATS_BSON_CONFIG_HPP) || \
+    defined(WEBCPP_DATA_FORMATS_UBJSON_CONFIG_HPP) || \
+    defined(WEBCPP_DATA_FORMATS_CSV_CONFIG_HPP)
+#error "unexpected format dependency or Codecs include path"
 #endif
 
 #include <boost/core/lightweight_test.hpp>
@@ -28,7 +29,7 @@
 #include <vector>
 
 int main() {
-    namespace cbor = webcpp::cbor;
+    namespace cbor = webcpp::data_formats::cbor;
     auto const entry = conformance::demo_entry();
     cbor::adapters::serializer sr;
     sr.reset(&entry);

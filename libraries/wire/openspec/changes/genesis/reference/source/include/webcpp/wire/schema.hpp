@@ -19,6 +19,7 @@
 #include <array>
 #include <concepts>
 #include <cstddef>
+#include <ranges>
 #include <string_view>
 #include <type_traits>
 
@@ -162,6 +163,11 @@ consteval bool allows_empty_records() {
     }
 }
 
+/** A counted binding needs a size for every non-leaf sequence and map. */
+template <class T, class B>
+concept range_size_allowed = !requires { B::sized_ranges_only; } || !B::sized_ranges_only ||
+                             std::ranges::sized_range<T const>;
+
 /** Whether a binding converts T directly. */
 template <class B, class T>
 consteval bool is_leaf() {
@@ -187,9 +193,12 @@ consteval bool supported_shape();
 
     Leaves are whatever the binding admits. A described record never falls
     back to its range interface. Records need public members only, no
-    described bases, no unions and unique resolved keys. Maps need keys the
-    binding admits. Type cycles are rejected. Input additionally requires
-    default construction and the insertion operations it uses.
+    described bases, no unions and unique resolved keys. An optional
+    `B::valid_name(std::string_view)` checks each resolved key at compile
+    time. Maps need keys the binding admits. With `B::sized_ranges_only`
+    true, every map and sequence must have a size when traversed as const.
+    Type cycles are rejected. Input additionally requires default
+    construction and the insertion operations it uses.
     @tparam T Candidate type.
     @tparam B Format binding.
     @tparam Read True for input, false for output.
@@ -229,6 +238,13 @@ consteval bool record_shape() {
         using all = bd::describe_members<T, bd::mod_any_access | bd::mod_any_member>;
         using bases = bd::describe_bases<T, bd::mod_any_access>;
         using schema = record_schema<T, B>;
+        if constexpr (requires(std::string_view name) { B::valid_name(name); }) {
+            for (auto const name : schema::declared) {
+                if (!B::valid_name(name)) {
+                    return false;
+                }
+            }
+        }
         return mp::mp_empty<bases>::value && mp::mp_size<all>::value == schema::count &&
                schema::unique && (schema::count != 0 || allows_empty_records<B>());
     }
@@ -260,7 +276,7 @@ consteval bool supported_shape() {
     } else if constexpr (dynamic_map<T>) {
         using key_type = T::key_type;
         using mapped_type = T::mapped_type;
-        if constexpr (!unique_map<T> || !is_map_key<B, key_type>()) {
+        if constexpr (!range_size_allowed<T, B> || !unique_map<T> || !is_map_key<B, key_type>()) {
             return false;
         } else if constexpr (Read) {
             return std::default_initializable<key_type> && std::move_constructible<key_type> &&
@@ -271,7 +287,7 @@ consteval bool supported_shape() {
         }
     } else if constexpr (sequence_range<T>) {
         using value_type = std::ranges::range_value_t<T const>;
-        if constexpr (Read && !fillable_sequence<T>) {
+        if constexpr (!range_size_allowed<T, B> || (Read && !fillable_sequence<T>)) {
             return false;
         } else {
             return supported<value_type, B, Read, Path>();

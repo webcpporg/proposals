@@ -43,7 +43,7 @@ Events the writer represents are written:
 include::{examples}/bridge.cpp[tag=forward,indent=0]
 ----
 
-An event the writer lacks, a fragment (`partial`), a count the writer requires but the source
+An event the writer lacks, an unsupported fragment, a count the writer requires but the source
 does not give, or a value outside the target's domain is refused, and nothing is written for
 it:
 
@@ -64,12 +64,25 @@ include::{examples}/bridge.cpp[tag=pump,indent=0]
 include::{examples}/bridge.expected[]
 ----
 
-`forward` reports what it refuses itself, a missing operation or a fragment, as
+`forward` reports what it refuses itself, a missing operation or an invalid fragment, as
 `wire::errc::unsupported_value` in the `webcpp.wire` category, since it knows no binding; what
 the writer refuses keeps the writer's code (here `unsupported_shape` for the unsized array).
 A format that wants its own code for both wraps `forward`, as BSON's `adapters::forward` does.
 
-A bridge is lossless when the source is canonical for the target: generic events carry values,
-not encodings, so a non-minimal integer head or a container's optimized layout is written in
-the target's own form. The conformance suite checks MessagePack to CBOR and CBOR to MessagePack
-byte for byte, and refused pairs such as a CBOR tag into MessagePack.
+A writer can receive the optional container marker by accepting a second
+`subtype` argument on either begin operation. UBJSON uses this to retain
+optimized arrays and objects. A writer that only needs a count stays unchanged.
+
+For a split text or byte string, provide `wire::fragment_state fragments{}`
+and `fragment(event, first)`. Open the encoder on the first part, consume
+the borrowed payload within the call and close it when `partial` is false.
+Every part must carry the same total length, kind, position and depth. The
+bridge checks the remaining byte count before each call. It cannot recover
+indefinite chunk boundaries. An invalid continuation leaves earlier output
+in place. Reset both the writer and encoder before starting a new stream.
+
+A source flags a non-preferred head that cannot be reproduced. Wire rejects
+that event before writing anything for it. Unmarked events carry values and
+may have several encodings. The conformance suite checks exact bytes in both
+directions for canonical MessagePack and CBOR and refusal of a non-shortest
+CBOR integer sent to MessagePack.

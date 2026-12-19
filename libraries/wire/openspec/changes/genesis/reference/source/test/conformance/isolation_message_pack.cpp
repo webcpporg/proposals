@@ -4,33 +4,41 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-// Dependency isolation: this program includes MessagePack and Wire only and is
-// built with the MessagePack target alone, so the include paths of the other
-// formats and of Codecs are absent. A MessagePack or Wire header that reached
-// another format would not compile here.
+// All formats share an include directory. Only the selected format may
+// enter this translation unit, and Codecs must stay off the include path.
 
 #include "model.hpp"
 
-#include <webcpp/message_pack.hpp>
+#include <webcpp/data_formats/message_pack.hpp>
 #include <webcpp/wire.hpp>
 
-#if __has_include(<webcpp/bencode.hpp>) || __has_include(<webcpp/cbor.hpp>) || \
-    __has_include(<webcpp/bson.hpp>) || __has_include(<webcpp/ubjson.hpp>) || \
-    __has_include(<webcpp/csv.hpp>) || __has_include(<webcpp/codecs.hpp>)
-#error "a format or Codecs is reachable without being linked"
+#if __has_include(<webcpp/codecs.hpp>) || \
+    defined(WEBCPP_DATA_FORMATS_BENCODE_CONFIG_HPP) || \
+    defined(WEBCPP_DATA_FORMATS_CBOR_CONFIG_HPP) || \
+    defined(WEBCPP_DATA_FORMATS_BSON_CONFIG_HPP) || \
+    defined(WEBCPP_DATA_FORMATS_UBJSON_CONFIG_HPP) || \
+    defined(WEBCPP_DATA_FORMATS_CSV_CONFIG_HPP)
+#error "unexpected format dependency or Codecs include path"
 #endif
 
 #include <boost/core/lightweight_test.hpp>
 
 int main() {
-    namespace mp = webcpp::message_pack;
+    namespace mp = webcpp::data_formats::message_pack;
+    auto const entry = conformance::demo_entry();
+    mp::serializer sr;
+    sr.reset(&entry);
     boost::system::error_code ec;
-    auto const out = mp::serialize(conformance::demo_entry(), ec);
+    std::size_t reads{};
+    auto const out = conformance::one_byte_reads(sr, ec, reads);
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(conformance::hex_of(out),
                   "82 a4 6e 61 6d 65 a4 64 65 6d 6f a6 6c 65 6e 67 74 68 2a");
     conformance::file_entry back{};
-    mp::parse_into(back, mp::byte_view(out), ec);
+    auto const doc = mp::parse_view(out);
+    if (BOOST_TEST(doc.has_value())) {
+        mp::adapters::project(doc->root(), back, ec);
+    }
     BOOST_TEST(!ec);
     BOOST_TEST(back == conformance::demo_entry());
     return boost::report_errors();

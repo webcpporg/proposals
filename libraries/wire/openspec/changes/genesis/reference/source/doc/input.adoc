@@ -16,7 +16,7 @@ with callbacks, so a lazily checked view reports a malformed descendant during p
 | Binding member | Role
 | `each_element(node, f, ec)` | Calls `f(element)` for each element of an array node until it returns false; sets `ec` for another kind or a malformation found on the way.
 | `each_entry(node, f, ec)` | Calls `f(key, value)` for each entry of a map node, likewise.
-| `record_key(key)` | The text of a key as a `std::optional<std::string_view>`; nullopt reports a key that cannot name a member (`type_mismatch`).
+| `record_key(key, ec)` or `record_key(key)` | The text of a key as a `std::optional<std::string_view>`; nullopt reports a key that cannot name a member (`type_mismatch`).
 | `read_key(key, out, ec)` | Converts the key of a dynamic map entry.
 | `read_leaf(node, out, ec)` | Converts a leaf.
 | `entry_count(node)` with `canonical_record_order` | Optional. The binding's strict views guarantee unique keys in that order, so records are matched by position in O(n).
@@ -92,7 +92,8 @@ copyable, and it borrows its payload:
 | `data`, `partial` | The borrowed payload of text, bytes, a decimal spelling, an extension or a native value; `partial` marks a fragment that more fragments follow.
 | `count` | The declared element or pair count of a container, or the total length of a string, when known.
 | `subtype` | An extension or native type code, a binary subtype, or an integer's width code.
-| `offset` | The offset of the token in the producer's input, when known.
+| `offset` | The 64-bit byte offset in the producer's input, also on 32-bit targets.
+| `non_preferred` | The source head cannot be reproduced faithfully by the generic bridge.
 |===
 
 A value without a generic model is a `native` event carrying the format's type code and
@@ -147,9 +148,9 @@ include::{examples}/pump.expected[]
 value is a key, as in CBOR and MessagePack, whose maps alternate keys and values. A key keeps
 its kind, so an integer key is never presented as text.
 
-A cursor that fails while it is primed is `done()` with its error kept, and `drive` then
-returns `completed` with `ec` clear: construct a format's cursor with the overload that takes
-an error code, and check it before pumping.
+When the cursor has a sticky `error()`, `drive` reports it as `failed` even if
+priming already made `done()` true. For cursors without that accessor, check
+the constructor's error code before pumping.
 
 [#wire-typed-input]
 == Typed input
@@ -197,6 +198,13 @@ Record keys are matched in storage sized to the longest described key, without a
 keys longer than every described key can only be unknown. A root sequence or map is cleared at
 the first event and receives each element or entry once it is complete.
 
+With `typed_reader<T, Binding, true>` the destination can retain its allocator,
+member buffers and existing vector elements. Success discards any unused suffix.
+A failure can leave fields, elements or a prefix updated. Only inspect the value
+after success. The default reader retains staged record publication.
+
+A stateful leaf supplies `leaf_state<T>` and `accept_leaf(state, out, event, ec)`.
+State spans the fragments of one value and is discarded on completion.
 A leaf converts with the binding's `accept_leaf(out, event, ec)` when it declares one, else:
 
 [cols="1,3",options="header"]

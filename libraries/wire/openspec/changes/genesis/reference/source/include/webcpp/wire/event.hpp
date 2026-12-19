@@ -96,11 +96,13 @@ struct event {
     bool partial{};
     /** Integer sign: the value is -1 - argument when true. */
     bool negative{};
+    /** The source head requires a representation this generic event cannot reproduce. */
+    bool non_preferred{};
     /** IEEE width in bits (16, 32 or 64) of a floating event. */
     std::uint8_t width{};
     /** Container nesting depth of the event, zero for a root. */
     std::uint32_t depth{};
-    /** Extension or native type code, or a binary subtype. */
+    /** Extension, native, integer, container or binary subtype, zero when unspecified. */
     std::int64_t subtype{};
     /** Integer argument, boolean, tag number or raw IEEE bits. */
     std::uint64_t argument{};
@@ -111,7 +113,7 @@ struct event {
     /** Borrowed payload. */
     byte_view data{};
     /** Absolute offset of the first byte of the token, when known. */
-    std::size_t offset{};
+    std::uint64_t offset{};
 };
 
 /** Build a signed integer event.

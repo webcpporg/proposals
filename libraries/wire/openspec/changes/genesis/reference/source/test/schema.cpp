@@ -11,7 +11,9 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/describe.hpp>
 
+#include <cstddef>
 #include <cstdint>
+#include <forward_list>
 #include <map>
 #include <string>
 #include <string_view>
@@ -78,8 +80,20 @@ struct plain {
     static constexpr bool map_key = std::same_as<K, std::string>;
 };
 
+struct unsized_map : std::map<std::string, int> {
+    [[nodiscard]] std::size_t size() const = delete;
+};
+
+struct counted : plain {
+    static constexpr bool sized_ranges_only = true;
+};
+
+struct short_keys : plain {
+    static consteval bool valid_name(std::string_view name) { return name.size() <= 4; }
+};
+
 /** A binding whose own override wins over the shared name. */
-struct renaming : plain {
+struct renaming : short_keys {
     template <auto Member>
     static constexpr std::string_view override_name = {};
 };
@@ -103,6 +117,23 @@ int main() {
     // Precedence: a format override, then the shared name, then the identifier.
     using renamed = wire::record_schema<model::file_entry, renaming>;
     static_assert(renamed::declared[1] == "len");
+
+    // The format sees the final key, including overrides that repair a shared name.
+    static_assert(!wire::source_for<model::file_entry, short_keys>);
+    static_assert(!wire::destination_for<std::vector<model::file_entry>, short_keys>);
+    static_assert(!wire::source_for<std::map<std::string, model::file_entry>, short_keys>);
+    static_assert(wire::source_for<model::file_entry, renaming>);
+    static_assert(wire::destination_for<model::file_entry, renaming>);
+
+    // Only bindings requiring counts reject a sequence of unknown length.
+    using unsized = std::forward_list<int>;
+    static_assert(wire::source_for<unsized, plain>);
+    static_assert(!wire::source_for<unsized, counted>);
+    static_assert(wire::source_for<unsized_map, plain>);
+    static_assert(!wire::source_for<unsized_map, counted>);
+    static_assert(!wire::source_for<std::vector<unsized>, counted>);
+    static_assert(!wire::source_for<std::map<std::string, unsized>, counted>);
+    static_assert(wire::source_for<std::map<std::string, std::vector<int>>, counted>);
 
     // A post-rename collision makes the schema ineligible.
     static_assert(!wire::record_schema<model::collides, plain>::unique);

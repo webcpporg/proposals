@@ -39,8 +39,11 @@ length-first permutations of its keys. A writer SHALL select one at run time.
 
 ### Requirement: W04 Checked destinations
 
-Input SHALL clear a root sequence or map once, commit each complete element or entry, report a
-refused insertion as an error and assign a record or scalar root only when it is complete.
+The default reader SHALL clear a root sequence or map once, commit complete elements and
+entries and assign a staged record or scalar only after completion. A reader explicitly
+configured for reuse SHALL update the caller's storage and retain the allocator. On success
+it SHALL remove stale elements. On failure it MAY leave partial updates in a valid object.
+Either policy SHALL report refused insertions.
 
 #### Scenario: W04 Refused insertion
 
@@ -127,3 +130,56 @@ represent the value; otherwise it SHALL fail with `unsupported_value` and write 
 - **GIVEN** a writer without text
 - **WHEN** a text event is forwarded
 - **THEN** forwarding fails with `unsupported_value`
+
+### Requirement: W12 Eligibility and record headers
+
+A binding MAY reject a resolved name with `valid_name` or require sized output ranges
+with `sized_ranges_only`. Both checks SHALL apply inside nested records. A format's
+`source<T>` predicate SHALL constrain the serializer's reset. If the writer supports
+`begin_record(count, keys)`, the traversal SHALL pass the resolved declaration-order
+names with static lifetime and SHALL still visit fields in the selected order.
+
+#### Scenario: W12 A renamed field
+
+- **GIVEN** a member with its shared name overridden by the format
+- **WHEN** a record writer requests names at record start
+- **THEN** both the header and the field operation use the format's override
+
+#### Scenario: W12 Recursive constraints
+
+- **WHEN** a counted-only binding encounters an unsized sequence in a member
+- **THEN** the containing source is ineligible before the serializer can bind it
+
+### Requirement: W13 Stateful input and diagnostics
+
+A binding MAY supply state per leaf and validate a fragmented record key. Wire SHALL
+preserve lazy key errors from `record_key(key, ec)` even for an empty record. Event
+offsets SHALL be unsigned 64-bit byte positions. A cursor's optional sticky error
+SHALL cause the pump to fail before reporting exhaustion.
+
+#### Scenario: W13 Priming failure
+
+- **WHEN** a cursor is done at construction with a sticky parse error
+- **THEN** the visitor is never called and the pump reports that error
+
+#### Scenario: W13 Streaming input
+
+- **WHEN** a text sequence or optimized binary block spans events
+- **THEN** leaf state persists through the last fragment and no state leaks to the next value
+
+### Requirement: W14 Faithful forwarding
+
+A capable writer SHALL receive the container subtype and the fragments of a definite
+string without assembling a temporary string. The bridge SHALL reject unsupported
+fragments, inconsistent continuations and events marked non-preferred before emitting
+the offending event. A writer that accepts only a count SHALL still receive that count.
+
+#### Scenario: W14 Split string
+
+- **WHEN** a three-byte character is split into three payload events of one byte each
+- **THEN** the writer receives one header and all three bytes exactly once
+
+#### Scenario: W14 Non-preferred head
+
+- **WHEN** a source marks an encoding that would be silently shortened
+- **THEN** the bridge reports unsupported_value without calling the writer

@@ -46,6 +46,8 @@ enum class accept : std::uint8_t {
     complete,
     /** The error code is set. */
     failed,
+    /** The value is incomplete and accepts a byte span in place of individual octets. */
+    pending_bytes,
 };
 
 namespace detail {
@@ -107,7 +109,7 @@ struct decimal_buffer {
 };
 
 /** Convert a complete leaf. A binding may replace the generic conversion. */
-template <class B, class T>
+template <class B, class T, bool Reuse = false>
 struct input_state {
     // No [[no_unique_address]]: Clang 18.1 on arm64 crashes in GlobalISel at -O0 with it.
     /** The decimal spelling of an integral leaf; nothing for another type. */
@@ -259,6 +261,27 @@ private:
     }
 };
 
+/** A binding can read a leaf or a compact sequence with its own state per value. */
+template <class B, class T>
+concept stateful_leaf = requires(B::template leaf_state<T>& state, T& out, event const& e,
+                                 boost::system::error_code& ec) {
+    { B::accept_leaf(state, out, e, ec) } -> std::same_as<accept>;
+};
+
+/** Hold a conversion across fragments until the enclosing value advances. */
+template <class B, class T, bool Reuse>
+    requires(leaf_for<T, B> || sequence_for<T, B>) && stateful_leaf<B, T>
+struct input_state<B, T, Reuse> {
+    /** State for this value only, including any fragments already received. */
+    B::template leaf_state<T> state{};
+
+    /** Convert the next event with the binding's state. */
+    accept operator()(T& out, event const& e, boost::system::error_code& ec,
+                      project_options const& /*opt*/) {
+        return B::accept_leaf(state, out, e, ec);
+    }
+};
+
 /** Set the binding's code for a condition and report the failure. */
 template <class B>
 accept fail_input(boost::system::error_code& ec, errc why) {
@@ -266,18 +289,18 @@ accept fail_input(boost::system::error_code& ec, errc why) {
     return accept::failed;
 }
 
-/** Fill a sequence one staged element at a time. */
-template <class B, class T>
-    requires sequence_for<T, B>
-struct input_state<B, T> {
+/** Fill a sequence one element at a time. */
+template <class B, class T, bool Reuse>
+    requires sequence_for<T, B> && (!stateful_leaf<B, T>)
+struct input_state<B, T, Reuse> {
     /** The element type. */
     using value_type = std::ranges::range_value_t<T const>;
     /** Whether the begin event was seen. */
     bool open{};
-    /** The element under construction, staged until it is complete. */
-    std::optional<value_type> element;
+    /** Checked insertion or direct use of the next vector element. */
+    sequence_input<T, B, Reuse> element;
     /** The input state of the element under construction. */
-    input_state<B, value_type> child{};
+    input_state<B, value_type, Reuse> child{};
 
     /** Offer one event to the sequence. */
     accept operator()(T& out, event const& e, boost::system::error_code& ec,
@@ -286,22 +309,21 @@ struct input_state<B, T> {
             if (e.kind != event_kind::begin_array) {
                 return fail_input<B>(ec, errc::type_mismatch);
             }
+            if constexpr (Reuse) {
+                element.begin(out);
+            }
             open = true;
             return accept::pending;
         }
-        if (!element) {
-            if (e.kind == event_kind::end_array) {
-                open = false;
-                return accept::complete;
-            }
-            element.emplace();
+        if (!element.active() && e.kind == event_kind::end_array) {
+            element.finish(out);
+            open = false;
+            return accept::complete;
         }
-        auto const r = child(*element, e, ec, opt);
+        auto const r = child(element.current(out), e, ec, opt);
         if (r == accept::complete) {
             child = {};
-            bool const stored = wire::commit<B>(out, std::move(*element), ec);
-            element.reset();
-            if (!stored) {
+            if (!element.publish(out, ec)) {
                 return accept::failed;
             }
             return accept::pending;
@@ -311,9 +333,9 @@ struct input_state<B, T> {
 };
 
 /** Fill a dynamic map one complete entry at a time. */
-template <class B, class T>
+template <class B, class T, bool Reuse>
     requires map_for<T, B>
-struct input_state<B, T> {
+struct input_state<B, T, Reuse> {
     /** The key type of the map. */
     using key_type = T::key_type;
     /** The mapped type of the map. */
@@ -327,9 +349,9 @@ struct input_state<B, T> {
     /** The value of the current entry, staged until it is complete. */
     std::optional<mapped_type> value;
     /** The input state of the key under construction. */
-    input_state<B, key_type> key_state{};
+    input_state<B, key_type, Reuse> key_state{};
     /** The input state of the value under construction. */
-    input_state<B, mapped_type> value_state{};
+    input_state<B, mapped_type, Reuse> value_state{};
 
     /** Offer one event to the map. */
     accept operator()(T& out, event const& e, boost::system::error_code& ec,
@@ -337,6 +359,9 @@ struct input_state<B, T> {
         if (!open) {
             if (e.kind != event_kind::begin_map) {
                 return fail_input<B>(ec, errc::type_mismatch);
+            }
+            if constexpr (Reuse) {
+                wire::start<B>(out);
             }
             open = true;
             return accept::pending;
@@ -376,10 +401,11 @@ struct input_state<B, T> {
 };
 
 /** Hold the input state of the active member of a record only. */
-template <class B, class T>
+template <class B, class T, bool Reuse>
 class input_members {
     template <class D>
-    using state = input_state<B, std::remove_cvref_t<decltype(std::declval<T&>().*D::pointer)>>;
+    using state =
+        input_state<B, std::remove_cvref_t<decltype(std::declval<T&>().*D::pointer)>, Reuse>;
     using types = boost::mp11::mp_unique<boost::mp11::mp_transform<state, public_members<T>>>;
     boost::mp11::mp_rename<boost::mp11::mp_push_front<types, boost::variant2::monostate>,
                            boost::variant2::variant>
@@ -388,21 +414,33 @@ class input_members {
 public:
     /** The state of a member of type M, replacing the state of another member. */
     template <class M>
-    input_state<B, M>& get() {
-        if (auto* current = boost::variant2::get_if<input_state<B, M>>(&active_)) {
+    input_state<B, M, Reuse>& get() {
+        if (auto* current = boost::variant2::get_if<input_state<B, M, Reuse>>(&active_)) {
             return *current;
         }
-        return active_.template emplace<input_state<B, M>>();
+        return active_.template emplace<input_state<B, M, Reuse>>();
     }
 
     /** Drop the state of the member that completed. */
     void finish() { active_.template emplace<0>(); }
 };
 
+/** Storage for a binding that validates field names across fragments. */
+template <class B>
+struct key_validation {};
+
+/** A validator lives for one name, including a discarded suffix. */
+template <class B>
+    requires requires { typename B::key_state; } && (!std::is_void_v<typename B::key_state>)
+struct key_validation<B> {
+    /** The binding's incremental field name validator. */
+    B::key_state validator{};
+};
+
 /** Read a described record: keys matched by name, closed by default. */
-template <class B, class T>
+template <class B, class T, bool Reuse>
     requires record_for<T, B>
-struct input_state<B, T> {
+struct input_state<B, T, Reuse> : key_validation<B> {
     /** The record's schema under the binding. */
     using schema = record_schema<T, B>;
     /** The length of the longest described key, the size of the key storage. */
@@ -429,7 +467,7 @@ struct input_state<B, T> {
     phase state{};
     /** The key received so far, truncated after longest + 1 bytes. */
     std::array<char, longest + 1> key_bytes{};
-    /** The length of the key received so far, counting what did not fit. */
+    /** Length of the stored prefix, saturated one byte beyond the longest name. */
     std::size_t key_size{};
     /** Whether a fragmented key is being assembled. */
     bool key_started{};
@@ -440,7 +478,7 @@ struct input_state<B, T> {
     /** The members already seen, to report repeated and missing keys. */
     std::bitset<schema::count == 0 ? 1 : schema::count> seen;
     /** The input state of the active member. */
-    input_members<B, T> child;
+    input_members<B, T, Reuse> child;
 
     /** Offer one event to the record. */
     accept operator()(T& out, event const& e, boost::system::error_code& ec,
@@ -476,13 +514,21 @@ private:
             key_size = 0;
             key_started = true;
         }
+        if constexpr (requires { this->validator; }) {
+            if (!this->validator.feed(e.data) || (!e.partial && !this->validator.finish())) {
+                return fail_input<B>(ec, errc::invalid_text);
+            }
+            if (!e.partial) {
+                this->validator = {};
+            }
+        }
         // Keys longer than every described name can only be unknown.
         auto const room = key_bytes.size() - (std::min)(key_size, key_bytes.size());
         auto const n = (std::min)(room, e.data.size());
         if (n) {
             std::memcpy(key_bytes.data() + key_size, e.data.data(), n);
         }
-        key_size += e.data.size();
+        key_size += n;
         if (e.partial) {
             return accept::pending;
         }
@@ -547,26 +593,37 @@ private:
 
     The same schema as output and projection applies. A root sequence or map
     is cleared at its first event and receives each entry as soon as it is
-    complete, so a failure can leave a prefix of complete entries. A record
-    or scalar root is staged and assigned only when complete. Record keys are
+    complete, so a failure can leave a prefix of complete entries. By default a
+    record or scalar root is staged and assigned only when complete.
+    In reuse mode each field is read directly into the existing object.
+    A failure can leave completed fields and an incomplete current field. Record keys are
     matched against the described names in bounded storage, without
     allocating; dynamic keys and strings are built in their destinations.
+    A binding can supply `leaf_state<U>` and
+    `accept_leaf(state, out, event, ec)` for a leaf or compact sequence.
+    The state belongs to one value and survives across fragments. A binding
+    that returns `accept::pending_bytes` accepts a bytes event in place of
+    individual octets, which remain valid for producers without that option.
     Errors use the binding's domain. No navigation index is built.
     @tparam T Destination type.
     @tparam B Format binding.
+    @tparam Reuse Fill existing objects directly, preserving their allocators.
     @see "Typed input"
 */
-template <class T, class B>
+template <class T, class B, bool Reuse = false>
     requires destination_for<T, B>
 class typed_reader {
     static constexpr bool collection = sequence_for<T, B> || map_for<T, B>;
 
+    static constexpr bool direct = collection || Reuse;
+
     T* out_;
-    std::optional<T> staged_;
-    detail::input_state<B, T> state_{};
+    std::conditional_t<direct, std::monostate, std::optional<T>> staged_;
+    detail::input_state<B, T, Reuse> state_{};
     project_options options_;
     bool started_{};
     bool done_{};
+    bool accepts_bytes_{};
 
 public:
     /** Bind a destination.
@@ -588,13 +645,13 @@ public:
         }
         if (!started_) {
             started_ = true;
-            if constexpr (collection) {
+            if constexpr (collection && !Reuse) {
                 wire::start<B>(*out_);
-            } else {
+            } else if constexpr (!direct) {
                 staged_.emplace();
             }
         }
-        if constexpr (!collection) {
+        if constexpr (!direct) {
             // The staged root exists from the first event on, unless constructing it threw.
             if (!staged_) {
                 ec = failure<B>(errc::invalid_state);
@@ -602,16 +659,17 @@ public:
             }
         }
         auto& target = [&] -> T& {
-            if constexpr (collection) {
+            if constexpr (direct) {
                 return *out_;
             } else {
                 return *staged_;
             }
         }();
         auto const r = state_(target, e, ec, options_);
+        accepts_bytes_ = r == accept::pending_bytes;
         if (r == accept::complete) {
             done_ = true;
-            if constexpr (!collection) {
+            if constexpr (!direct) {
                 wire::commit<B>(*out_, std::move(*staged_), ec);
                 staged_.reset();
             }
@@ -624,6 +682,11 @@ public:
         @return True once the event that completes the root was accepted.
     */
     [[nodiscard]] bool done() const noexcept { return done_; }
+
+    /** Whether the active conversion can consume a run of octets as one bytes event.
+        @return True when the binding requested a block after the last event.
+    */
+    [[nodiscard]] bool accepts_bytes() const noexcept { return accepts_bytes_; }
 };
 
 }  // namespace webcpp::wire

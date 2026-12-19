@@ -56,6 +56,24 @@ struct toy_binding {
     static constexpr bool map_key = std::same_as<K, std::string>;
 };
 
+/** Count fragments independently in each value, including adjacent values of the same type. */
+struct counting_binding : toy_binding {
+    template <class T>
+        requires std::same_as<T, std::string>
+    using leaf_state = std::size_t;
+
+    static wire::accept accept_leaf(std::size_t& count, std::string& out, wire::event const& e,
+                                    error_code& /*ec*/) {
+        ++count;
+        out.append(wire::as_text(e.data));
+        if (e.partial) {
+            return wire::accept::pending;
+        }
+        out += std::to_string(count);
+        return wire::accept::complete;
+    }
+};
+
 /** A cursor over recorded events, primed at construction. */
 class vector_cursor {
     std::vector<wire::event> events_;
@@ -143,6 +161,17 @@ void typed_input_at_every_split() {
         BOOST_TEST(reader.done());
         BOOST_TEST(out == expected);
     }
+}
+
+void per_value_state() {
+    vector_cursor in(split_texts(manifest_events(), 1));
+    model::manifest out;
+    wire::typed_reader<model::manifest, counting_binding> reader(out);
+    error_code ec;
+    wire::drive(in, reader, ec);
+    BOOST_TEST(!ec && reader.done());
+    BOOST_TEST(out == (model::manifest{.files = {{.name = "demo2", .size = 42}},
+                                       .tags = {{"k2", "v2"}}}));
 }
 
 void closed_records() {
@@ -436,6 +465,7 @@ void bridge() {
 
 int main() {
     typed_input_at_every_split();
+    per_value_state();
     closed_records();
     pump_stop_and_resume();
     pump_skip_and_failure();

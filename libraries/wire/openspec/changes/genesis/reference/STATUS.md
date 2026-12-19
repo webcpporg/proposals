@@ -4,6 +4,15 @@
 (`schema`, `events`, `hardening`, every header alone), seven compiled examples, the
 documentation page and the cross-format conformance suite (`test/conformance`).
 
+## Unified component work
+
+The conformance targets now select components of the single Data Formats library.
+Focused Apple Clang and WASIp2 runs passed in both exception modes for fragmented
+MessagePack and CBOR forwarding, field headers, sticky cursor errors, 64-bit positions,
+key diagnostics, nested storage reuse, optimized UBJSON containers and source constraints.
+Non-preferred CBOR heads are refused. The event layout and affected template signatures
+changed. Rebuild consumers. The full matrix below predates the integrated tree.
+
 ## Core tests and examples
 
 `b2 -a exception-handling=on,off libs/wire/test libs/wire/example`, each lane in a new overlay.

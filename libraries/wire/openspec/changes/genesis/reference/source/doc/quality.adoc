@@ -70,7 +70,7 @@ sees an event or a node.
 . [[wire-invariant-4]]Every key order of a record is a permutation computed at compile time, and writing a record never sorts its keys.
 . [[wire-invariant-5]]An output traversal submits exactly one writer operation per successful call, and the next call submits a refused operation again.
 . [[wire-invariant-6]]A closed record reports missing, unknown and repeated keys as errors, and skips unknown keys only under `unknown_keys::ignore`.
-. [[wire-invariant-7]]A record or scalar destination is assigned only after its value converted completely, so a failure leaves it unchanged.
+. [[wire-invariant-7]]The default reader and projection publish complete records or scalars. Explicit storage reuse permits partial updates after dispatch.
 . [[wire-invariant-8]]A destination that refuses a complete element or entry produces an error, never a success.
 . [[wire-invariant-9]]An integer that does not fit its destination is `integer_overflow`, distinct from `type_mismatch`.
 . [[wire-invariant-10]]`drive` delivers every event exactly once, also across stops and resumes.

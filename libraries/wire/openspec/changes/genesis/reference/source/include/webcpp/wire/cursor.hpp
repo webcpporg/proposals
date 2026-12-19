@@ -33,6 +33,8 @@ namespace webcpp::wire {
     - `next(ec)` advances by one event. Normal exhaustion makes `done()` true
       with ec clear. A failure sets ec, makes `done()` true and is sticky:
       every later call reports the same code.
+    - An optional `error() const` returns the sticky error code, including
+      failures before the first event was available.
     - `skip(ec)`, when provided, consumes the subtree opened by the current
       begin event and the matching end event, leaving the cursor after it.
     @tparam C Cursor type.
@@ -97,6 +99,16 @@ enum class drive_status : std::uint8_t {
 */
 template <event_cursor C, visitor V>
 drive_status drive(C& in, V& out, boost::system::error_code& ec) {
+    auto const check_error = [&] {
+        if constexpr (requires(C const& cursor) {
+                          { cursor.error() } -> std::convertible_to<boost::system::error_code>;
+                      }) {
+            if (!ec) {
+                ec = std::as_const(in).error();
+            }
+        }
+    };
+    check_error();
     while (!ec && !in.done()) {
         event const e = in.current();
         auto const action = out(e, ec);
@@ -106,9 +118,11 @@ drive_status drive(C& in, V& out, boost::system::error_code& ec) {
         if (action == flow::skip &&
             (e.kind == event_kind::begin_array || e.kind == event_kind::begin_map)) {
             skip_value(in, ec);
+            check_error();
             continue;
         }
         in.next(ec);
+        check_error();
         if (action == flow::stop) {
             return ec ? drive_status::failed : drive_status::stopped;
         }

@@ -268,7 +268,14 @@ struct output_state<T, B> {
     template <class W>
     auto operator()(T const& item, W& w) {
         if (!active()) {
-            return on_success(w.begin_record(layout::count), [&] {
+            auto const begin = [&] {
+                if constexpr (requires { w.begin_record(layout::count, layout::declared); }) {
+                    return w.begin_record(layout::count, layout::declared);
+                } else {
+                    return w.begin_record(layout::count);
+                }
+            };
+            return on_success(begin(), [&] {
                 order = &layout::permutation(record_order_of(w));
                 index = 0;
                 state = step::key;
@@ -314,7 +321,10 @@ struct output_state<T, B> {
     the traversal finishes or is abandoned. Allocation and iterator
     exceptions propagate.
 
-    The writer protocol: `begin_record(count)`, `field(key)`, `end_record()`,
+    A writer can accept `begin_record(count, keys)` to see the resolved names
+    in declaration order, with static storage duration, before any fields.
+    Otherwise the traversal uses `begin_record(count)`. The remaining operations
+    `field(key)`, `end_record()`,
     `begin_sequence(size)`, `end_sequence()`, `begin_map(size)`, `end_map()`,
     `map_key(key)` and `leaf(value)` return one result type contextually
     convertible to bool. Optional `record_order()`, `map_key_less(a, b)` and

@@ -10,9 +10,12 @@
 // keys, independence from unordered_map iteration, and the Bencode codes of
 // closed records and integer ranges.
 
+#include "fixture.hpp"
+
 #include "model.hpp"
 
-#include <webcpp/bencode.hpp>
+#include <webcpp/data_formats/bencode.hpp>
+#include <webcpp/data_formats/bencode/codecs.hpp>
 
 #include <webcpp/wire/cursor.hpp>
 #include <webcpp/wire/input.hpp>
@@ -23,7 +26,7 @@
 #include <string>
 #include <string_view>
 
-namespace be = webcpp::bencode;
+namespace be = webcpp::data_formats::bencode;
 namespace wire = webcpp::wire;
 using boost::system::error_code;
 using namespace std::string_view_literals;
@@ -44,7 +47,7 @@ constexpr auto manifest_bytes =
 template <class T>
 T parsed(std::string_view in, error_code& ec) {
     T out{};
-    be::parse_into(out, in, ec);
+    ec = webcpp::codecs::decode_into(be::format{}, in, out).error();
     return out;
 }
 
@@ -79,9 +82,17 @@ T pumped(std::string_view in, error_code& ec) {
 
 void exact_bytes() {
     error_code ec;
-    BOOST_TEST_EQ(be::serialize(conformance::demo_entry(), ec), entry_bytes);
+    BOOST_TEST_EQ(
+        conformance::fixture(webcpp::codecs::encode(be::format{}, conformance::demo_entry(),
+                                                    webcpp::codecs::tokens::return_string),
+                             ec),
+        entry_bytes);
     BOOST_TEST(!ec);
-    BOOST_TEST_EQ(be::serialize(conformance::demo_manifest(), ec), manifest_bytes);
+    BOOST_TEST_EQ(
+        conformance::fixture(webcpp::codecs::encode(be::format{}, conformance::demo_manifest(),
+                                                    webcpp::codecs::tokens::return_string),
+                             ec),
+        manifest_bytes);
     BOOST_TEST(!ec);
 }
 
@@ -133,14 +144,27 @@ void ordering() {
     manifest b{.files = {}, .tags = std::move(backward)};
     constexpr auto sorted = "d5:filesle4:tagsd1:a1:31:b1:22:zz1:1ee"sv;
     error_code ec;
-    BOOST_TEST_EQ(be::serialize(a, ec), sorted);
-    BOOST_TEST_EQ(be::serialize(b, ec), sorted);
+    BOOST_TEST_EQ(
+        conformance::fixture(
+            webcpp::codecs::encode(be::format{}, a, webcpp::codecs::tokens::return_string), ec),
+        sorted);
+    BOOST_TEST_EQ(
+        conformance::fixture(
+            webcpp::codecs::encode(be::format{}, b, webcpp::codecs::tokens::return_string), ec),
+        sorted);
     BOOST_TEST(!ec);
     BOOST_TEST(parsed<manifest>(sorted, ec) == a);
     BOOST_TEST(!ec);
     // The key order is the order of the renamed keys: "size" would follow "name".
-    BOOST_TEST_LT(be::serialize(conformance::demo_entry(), ec).find("6:length"),
-                  be::serialize(conformance::demo_entry(), ec).find("4:name"));
+    BOOST_TEST_LT(
+        conformance::fixture(webcpp::codecs::encode(be::format{}, conformance::demo_entry(),
+                                                    webcpp::codecs::tokens::return_string),
+                             ec)
+            .find("6:length"),
+        conformance::fixture(webcpp::codecs::encode(be::format{}, conformance::demo_entry(),
+                                                    webcpp::codecs::tokens::return_string),
+                             ec)
+            .find("4:name"));
 }
 
 /** Every typed path fails with the expected Bencode code. */

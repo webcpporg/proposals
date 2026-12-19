@@ -7,10 +7,13 @@
 // The first milestone: one renamed C++ record, described once, written in
 // the two correct key orders and recovered from both real views.
 
-#include <webcpp/bencode.hpp>
-#include <webcpp/cbor/adapters/wire.hpp>
-#include <webcpp/cbor/adapters/wire/codecs.hpp>
-#include <webcpp/cbor/views/item.hpp>
+#include "fixture.hpp"
+
+#include <webcpp/data_formats/bencode.hpp>
+#include <webcpp/data_formats/bencode/codecs.hpp>
+#include <webcpp/data_formats/cbor/adapters/wire.hpp>
+#include <webcpp/data_formats/cbor/adapters/wire/codecs.hpp>
+#include <webcpp/data_formats/cbor/views/item.hpp>
 
 #include <boost/core/lightweight_test.hpp>
 #include <boost/describe.hpp>
@@ -21,8 +24,8 @@
 #include <string_view>
 #include <vector>
 
-namespace be = webcpp::bencode;
-namespace cb = webcpp::cbor;
+namespace be = webcpp::data_formats::bencode;
+namespace cb = webcpp::data_formats::cbor;
 using boost::system::error_code;
 
 namespace {
@@ -42,7 +45,8 @@ int main() {
 
     // Bencode compares unsigned key bytes: "length" precedes "name".
     error_code ec;
-    auto const bencoded = be::serialize(entry, ec);
+    auto const bencoded = conformance::fixture(
+        webcpp::codecs::encode(be::format{}, entry, webcpp::codecs::tokens::return_string), ec);
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(bencoded, "d6:lengthi42e4:name4:demoe");
     auto document = be::views::parse_view(be::as_bytes(bencoded));

@@ -4,34 +4,42 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-// Dependency isolation: this program includes UBJSON and Wire only and is
-// built with the UBJSON target alone, so the include paths of the other
-// formats and of Codecs are absent. A UBJSON or Wire header that reached
-// another format would not compile here.
+// All formats share an include directory. Only the selected format may
+// enter this translation unit, and Codecs must stay off the include path.
 
 #include "model.hpp"
 
-#include <webcpp/ubjson.hpp>
+#include <webcpp/data_formats/ubjson.hpp>
 #include <webcpp/wire.hpp>
 
-#if __has_include(<webcpp/bencode.hpp>) || __has_include(<webcpp/cbor.hpp>) || \
-    __has_include(<webcpp/message_pack.hpp>) || __has_include(<webcpp/bson.hpp>) || \
-    __has_include(<webcpp/csv.hpp>) || __has_include(<webcpp/codecs.hpp>)
-#error "a format or Codecs is reachable without being linked"
+#if __has_include(<webcpp/codecs.hpp>) || \
+    defined(WEBCPP_DATA_FORMATS_BENCODE_CONFIG_HPP) || \
+    defined(WEBCPP_DATA_FORMATS_CBOR_CONFIG_HPP) || \
+    defined(WEBCPP_DATA_FORMATS_MESSAGE_PACK_CONFIG_HPP) || \
+    defined(WEBCPP_DATA_FORMATS_BSON_CONFIG_HPP) || \
+    defined(WEBCPP_DATA_FORMATS_CSV_CONFIG_HPP)
+#error "unexpected format dependency or Codecs include path"
 #endif
 
 #include <boost/core/lightweight_test.hpp>
 
 int main() {
-    namespace ub = webcpp::ubjson;
+    namespace ub = webcpp::data_formats::ubjson;
+    auto const entry = conformance::demo_entry();
+    ub::serializer sr;
+    sr.reset(&entry);
     boost::system::error_code ec;
-    auto const out = ub::serialize(conformance::demo_entry(), ec);
+    std::size_t reads{};
+    auto const out = conformance::one_byte_reads(sr, ec, reads);
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(conformance::hex_of(out),
                   "7b 23 55 02 55 04 6e 61 6d 65 53 55 04 64 65 6d 6f"
                   " 55 06 6c 65 6e 67 74 68 55 2a");
     conformance::file_entry back{};
-    ub::parse_into(back, ub::as_bytes(out), ec);
+    auto const doc = ub::parse_view(out);
+    if (BOOST_TEST(doc.has_value())) {
+        ub::adapters::project(doc->root(), back, ec);
+    }
     BOOST_TEST(!ec);
     BOOST_TEST(back == conformance::demo_entry());
     return boost::report_errors();

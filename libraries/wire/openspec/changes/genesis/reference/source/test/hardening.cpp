@@ -90,6 +90,29 @@ static_assert(!wire::destination_for<proxy_sequence, binding>);
 static_assert(wire::source_for<model::empty, binding>);
 static_assert(wire::destination_for<model::empty, binding>);
 
+struct unrestricted_format {
+    using binding = ::binding;
+
+    struct options_type {};
+
+    struct pull_encoder {};
+};
+
+struct restricted_format : unrestricted_format {
+    template <class T>
+    static constexpr bool source = !std::same_as<T, int>;
+};
+
+template <class F, class T>
+concept resettable =
+    requires(wire::basic_serializer<F>& writer, T const* value) { writer.reset(value); };
+
+static_assert(resettable<unrestricted_format, int>);
+static_assert(!resettable<restricted_format, int>);
+static_assert(resettable<restricted_format, model::pair>);
+// A format can narrow the binding's choices but cannot admit an unsupported leaf.
+static_assert(!resettable<restricted_format, double>);
+
 /** A view node over a recorded tree, with a configurable declared size. */
 struct node {
     enum class kind { integer, map, array } type{};
