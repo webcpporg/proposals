@@ -137,12 +137,13 @@ bytes built_entry(std::string_view name, std::uint64_t length) {
 
 bytes encoded(auto const& value, bson::serialize_options const& options = {}) {
     error_code ec;
-    auto out = conformance::to_bytes(conformance::fixture(
-        webcpp::codecs::encode(
-            bson::format{
-                .limits = options.limits, .maps = options.maps, .resource = options.resource},
-            value),
-        ec));
+    bson::format const format{
+        .limits = options.limits,
+        .maps = options.maps,
+        .resource = options.resource,
+    };
+    auto out =
+        conformance::to_bytes(conformance::fixture(webcpp::codecs::encode(format, value), ec));
     BOOST_TEST(!ec);
     return out;
 }

@@ -272,6 +272,21 @@ void wide_offset() {
     window_offsets(boundary + 17);
 }
 
+void compare_delivery(wire::event const& e, wire::event const& expected) {
+    BOOST_TEST(e.kind == expected.kind);
+    BOOST_TEST(e.where == expected.where);
+    BOOST_TEST(e.count == expected.count);
+    BOOST_TEST(e.negative == expected.negative);
+    BOOST_TEST(e.partial == expected.partial);
+    BOOST_TEST(e.non_preferred == expected.non_preferred);
+    BOOST_TEST_EQ(e.width, expected.width);
+    BOOST_TEST_EQ(e.depth, expected.depth);
+    BOOST_TEST_EQ(e.subtype, expected.subtype);
+    BOOST_TEST_EQ(e.argument, expected.argument);
+    BOOST_TEST_EQ(e.offset, expected.offset);
+    BOOST_TEST(std::ranges::equal(e.data, expected.data));
+}
+
 /** Compare each delivery with an independent cursor stepped by hand. */
 template <class Cursor>
 void compare_resume(Cursor& paused, Cursor& direct) {
@@ -284,18 +299,7 @@ void compare_resume(Cursor& paused, Cursor& direct) {
             return wire::flow::stop;
         }
         wire::event const expected = direct.current();
-        BOOST_TEST(e.kind == expected.kind);
-        BOOST_TEST(e.where == expected.where);
-        BOOST_TEST(e.count == expected.count);
-        BOOST_TEST(e.negative == expected.negative);
-        BOOST_TEST(e.partial == expected.partial);
-        BOOST_TEST(e.non_preferred == expected.non_preferred);
-        BOOST_TEST_EQ(e.width, expected.width);
-        BOOST_TEST_EQ(e.depth, expected.depth);
-        BOOST_TEST_EQ(e.subtype, expected.subtype);
-        BOOST_TEST_EQ(e.argument, expected.argument);
-        BOOST_TEST_EQ(e.offset, expected.offset);
-        BOOST_TEST(std::ranges::equal(e.data, expected.data));
+        compare_delivery(e, expected);
         direct.next(error);
         return wire::flow::stop;
     };
