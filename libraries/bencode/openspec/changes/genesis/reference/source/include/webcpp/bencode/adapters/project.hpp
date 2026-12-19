@@ -27,10 +27,40 @@ struct view_binding : wire_binding {
     /** Strict views hold unique keys in unsigned byte order. */
     static constexpr std::optional<wire::key_order> canonical_record_order =
         wire::key_order::bytewise;
-    /** Enter a dictionary. */
-    static auto as_map(views::value_view v) noexcept { return v.try_as_object(); }
-    /** Enter a list. */
-    static auto as_sequence(views::value_view v) noexcept { return v.try_as_array(); }
+    /** Count the pairs of a dictionary, or nothing for another kind. */
+    static std::optional<std::size_t> entry_count(views::value_view v) noexcept {
+        auto obj = v.try_as_object();
+        return obj ? std::optional<std::size_t>(obj->size()) : std::nullopt;
+    }
+    /** Count the elements of a list, or nothing for another kind. */
+    static std::optional<std::size_t> element_count(views::value_view v) noexcept {
+        auto items = v.try_as_array();
+        return items ? std::optional<std::size_t>(items->size()) : std::nullopt;
+    }
+    /** Visit the pairs of a dictionary in wire order. */
+    template <class F>
+    static void each_entry(views::value_view v, F&& f, code& ec) {
+        auto obj = v.try_as_object();
+        if (!obj) {
+            ec = errc::type_mismatch;
+            return;
+        }
+        for (auto [key, field] : *obj)
+            if (!f(key, field))
+                return;
+    }
+    /** Visit the elements of a list in order. */
+    template <class F>
+    static void each_element(views::value_view v, F&& f, code& ec) {
+        auto items = v.try_as_array();
+        if (!items) {
+            ec = errc::type_mismatch;
+            return;
+        }
+        for (auto item : *items)
+            if (!f(item))
+                return;
+    }
     /** Every binary key can name a record field. */
     static std::optional<std::string_view> record_key(byte_view key) noexcept {
         return as_text(key);
