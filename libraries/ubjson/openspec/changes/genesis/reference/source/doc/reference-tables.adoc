@@ -79,7 +79,7 @@ Wire codes `unsupported_value` and `insufficient_buffer`.
 |`max_values` |2^24 |values and keys of one root, every typed element included
 |===
 
-Budgets count logical values, never payload bytes: `[$Z#n` has no payload,
+Budgets count logical values, never payload bytes: `+[$Z#n+` has no payload,
 so its count is charged when its header is read, and 13 bytes cannot claim
 2^63 nulls. Every check uses overflow-safe arithmetic, and no buffer is
 reserved from a declared count: lengths are only compared with budgets and

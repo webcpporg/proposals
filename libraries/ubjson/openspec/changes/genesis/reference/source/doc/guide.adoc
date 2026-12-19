@@ -30,16 +30,16 @@ written with an integer marker.
 |===
 
 A container may start with an optimized header: `$` and a type, which must
-be followed by `#` and a count, or `#` and a count alone. A counted
+be followed by `+#+` and a count, or `+#+` and a count alone. A counted
 container has no closing marker. In an optimized container the elements
 have no markers; an optimized array of `Z`, `T` or `F` has no payload at all.
 UBJSON has no binary type: binary data is the optimized uint8 array
-`[$U#n` followed by n bytes. The mission fixture, the array `[1, 2]` written
+`+[$U#n+` followed by n bytes. The mission fixture, the array `[1, 2]` written
 that way, is `5b 24 55 23 55 02 01 02`.
 
 BJData and the markers of earlier drafts are not part of this grammar: `u`,
 `m`, `M`, `h`, `B`, `E`, `s`, `a`, `o` and `A` are invalid markers, and the
-count after `#` is always an integer.
+count after `+#+` is always an integer.
 
 [#ubjson-start]
 == Quick start
@@ -60,7 +60,7 @@ include::{examples}/quick_start.cpp[tag=program,indent=0]
 include::{examples}/quick_start.expected[]
 ----
 
-The record is a counted object (`{#U\x02`) whose keys are written without
+The record is a counted object (`+{#U\x02+`) whose keys are written without
 the `S` marker, in declaration order. `wire::field_name` renames `size` for
 every format; `ubjson::adapters::field_name` would rename it for UBJSON
 only, and wins.
@@ -142,7 +142,7 @@ borrowed input; nothing is published unless the whole input is valid.
 accessors returning `boost::system::result`, `encoded_bytes()` (the exact
 interval of the value in the input) and `payload_bytes()`. Arrays and
 objects are forward ranges with a constant-time `size()`; `at(index)` and
-`at(key)` find children. `as_binary()` borrows the payload of a `[$U#n`
+`at(key)` find children. `as_binary()` borrows the payload of a `+[$U#n+`
 array. Integers convert with a range check, a high-precision number converts
 to an integer only when its value is an integer, `as_float()` takes `D` only
 when nothing is lost, and NaN payloads are kept.

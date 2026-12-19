@@ -6,7 +6,8 @@
 
 // The pull cursor: priming, next, skip, done, sticky failure, single and
 // sequence framing, the projection onto Wire events, and generic Wire
-// algorithms (drive with a key-printing visitor, typed input) run over it.
+// algorithms (drive with a key-printing visitor, the UBJSON typed reader)
+// run over it.
 
 #include "vectors.hpp"
 
@@ -285,14 +286,6 @@ void wire_projection() {
     BOOST_TEST_EQ(t.argument, 1u);
 }
 
-/** A toy binding: the design-fit check that Wire's typed input runs on the cursor. */
-struct toy_binding {
-    template <class T>
-    static constexpr bool leaf = std::same_as<T, std::string> || std::same_as<T, std::uint64_t>;
-    template <class K>
-    static constexpr bool map_key = std::same_as<K, std::string>;
-};
-
 void typed_input() {
     // [{"name":"demo","length":42}] as a counted array of an unsized object.
     auto const in =
@@ -300,7 +293,7 @@ void typed_input() {
             "74 68 55 2a 7d");
     ub::cursor c(in);
     std::vector<model::file_entry> out;
-    wire::typed_reader<std::vector<model::file_entry>, toy_binding> reader(out);
+    ub::adapters::typed_reader<std::vector<model::file_entry>> reader(out);
     code ec;
     BOOST_TEST(wire::drive(c, reader, ec) == wire::drive_status::stopped);
     BOOST_TEST(!ec);

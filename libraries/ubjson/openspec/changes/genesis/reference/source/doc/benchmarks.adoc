@@ -27,7 +27,7 @@ so they are pessimistic.
 |===
 
 For 256 KiB of binary data, `parse_view` takes 131 ns (the payload of
-`[$U#n` needs no index slot) and projection 3.06 us, while `parse_into`
+`+[$U#n+` needs no index slot) and projection 3.06 us, while `parse_into`
 takes 3.9 ms: the Wire typed reader receives one event per byte. Prefer
 `parse_view` with `adapters::project` for large binary values. Linux,
 WebAssembly and browser timings are unavailable for this stage.

@@ -26,15 +26,15 @@ differ is pinned by a test.
 |Values |`S` with UTF-8 checked, NUL allowed |yes |yes |checked before writing |`grammar` V29 to V37, E19 to E25 |jsoncons J13, J16
 |Lengths |`i U I l L` only, negative refused, budgets before allocation |yes |yes |smallest marker |`grammar` E11 to E18, E49, E52 |jsoncons J14
 |Containers |`[ ]`, `{ }`, keys without `S` |yes |yes |yes |`grammar` V40 to V70, E35 to E37 |spec text
-|Optimized |`$` then `#`, type checked at header time, `N` refused |yes |yes |yes |`grammar` V44 to V63, E28 to E31, N08, N09 |jsoncons J6, J7, J10
+|Optimized |`$` then `+#+`, type checked at header time, `N` refused |yes |yes |yes |`grammar` V44 to V63, E28 to E31, N08, N09 |jsoncons J6, J7, J10
 |Optimized |`Z T F` without payload, charged to budgets |yes |one index slot |yes |`grammar` V51 to V55, E48, `views` |jsoncons J8, J23
 |Optimized |`$[` and `${` nesting |yes |yes |yes |`grammar` V61 to V63, V75, V78 |jsoncons J9
 |Counted |a count ends the container; a parent's close stays the parent's |yes |yes |counts checked |`grammar` E32, E33, E56, E57, `encoder` |spec text
 |No-op |placement matrix of section 7 of the research note |yes |consumed silently |only where skipped |`grammar` N01 to N20, `encoder` |jsoncons J2 to J5
-|Excluded |Draft 8 and BJData markers, `#[` counts |refused |refused |never written |`grammar` E02, E55 |spec text
+|Excluded |Draft 8 and BJData markers, `+#[+` counts |refused |refused |never written |`grammar` E02, E55 |spec text
 |Framing |one root, then only no-op bytes; sequences in the cursor |yes |yes |one root |`grammar` E54, `cursor` |jsoncons J15
 |Limits |depth, sizes, elements, values, document |yes |yes |depth, output |`grammar` E48 to E53, `streaming`, `views` |jsoncons J23
-|Binary |`[$U#n` as binary data |yes |`as_binary()` |`uint8_array` |`views`, `mapping`, `codecs` |jsoncons J22
+|Binary |`+[$U#n+` as binary data |yes |`as_binary()` |`uint8_array` |`views`, `mapping`, `codecs` |jsoncons J22
 |===
 
 [#ubjson-decisions]
@@ -55,8 +55,8 @@ differ is pinned by a test.
 |`C` |Read as one-character text; written only by an explicit `character()` call.
 |Trailing bytes |`trailing_data`, except no-op bytes.
 |Repeated keys |Kept by the views (the specification is silent); refused by records (`duplicate_key`) and by maps through their insertion (`sink_rejected`).
-|Container form of the mapping |Counted when the size is known, unsized otherwise; `std::vector<std::byte>` as `[$U#n`. The push encoder writes whatever header its caller declares.
-|Binary on input |Any array of integers from 0 to 255 fills `std::vector<std::byte>`; the typed reader's leaf interface has no per-value state, and `[$U#n` is an encoding of the same array.
+|Container form of the mapping |Counted when the size is known, unsized otherwise; `std::vector<std::byte>` as `+[$U#n+`. The push encoder writes whatever header its caller declares.
+|Binary on input |Any array of integers from 0 to 255 fills `std::vector<std::byte>`; the typed reader's leaf interface has no per-value state, and `+[$U#n+` is an encoding of the same array.
 |Default limits |Depth 64, 2^24 elements and values, 64 MiB strings and documents, 4096-byte numbers; all configurable.
 |===
 
@@ -76,9 +76,9 @@ as tested are pinned by `grammar` and `encoder`.
 |J3 |`N` in a counted array consumes an element. |Not counted (tested).
 |J4 |`N` between a key and its value leaves the key without value. |Skipped; the value is read (tested).
 |J5 |`N` at a key position is `key_expected`. |Skipped (tested).
-|J6 |The type after `$` is checked only when an element is read; `[$A#U\x00` is `[]`. |Checked at header time (tested).
+|J6 |The type after `$` is checked only when an element is read; `+[$A#U\x00+` is `[]`. |Checked at header time (tested).
 |J7 |`$N` accepted; the announced count yields nothing. |Refused (tested).
-|J8, J9, J10 |`$Z $T $F` without payload; `$[` and `${`; `$` without `#` refused. |The same.
+|J8, J9, J10 |`$Z $T $F` without payload; `$[` and `${`; `$` without `+#+` refused. |The same.
 |J11 |`H` text unchecked: empty, `abc` or `01` accepted. |The JSON number grammar (tested).
 |J12, J13 |`C` above 127 refused; strings and keys UTF-8 checked. |The same.
 |J14 |Lengths `i U I l L` only, negative refused, `L` above `size_t` refused. |The same, with configurable budgets.
@@ -89,6 +89,6 @@ as tested are pinned by `grammar` and `encoder`.
 |J19 |A double that float holds is written as `d`. |`D` (tested).
 |J20 |Smallest integer markers. |The same (tested).
 |J21 |Counted containers for known sizes. |The push encoder writes the caller's header (tested); the mapping writes counted containers for known sizes, as jsoncons does.
-|J22 |Byte strings written as `[$U#n` and read back as arrays of integers. |The same bytes; read as binary by `as_binary()` and `std::vector<std::byte>`, and as integers by any integer destination (tested).
+|J22 |Byte strings written as `+[$U#n+` and read back as arrays of integers. |The same bytes; read as binary by `as_binary()` and `std::vector<std::byte>`, and as integers by any integer destination (tested).
 |J23 |Depth 1024, 2^24 items, no string limit. |Depth 64 and the budgets of <<ubjson-limits>>.
 |===

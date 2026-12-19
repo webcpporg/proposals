@@ -20,8 +20,8 @@ the serializer.
 [cols="2,3,3",options="header"]
 |===
 |{cpp} type |Written as |Read from
-|described record |a counted object `{#n` in declaration order, keys without `S` |any object; closed: every described key exactly once
-|sized range (vector, deque, Boost.Container, Boost.MultiIndex) |a counted array `[#n` |any array, `[$t#n` included
+|described record |a counted object `+{#n+` in declaration order, keys without `S` |any object; closed: every described key exactly once
+|sized range (vector, deque, Boost.Container, Boost.MultiIndex) |a counted array `+[#n+` |any array, `+[$t#n+` included
 |range without a size (`std::forward_list`) |an unsized array `[`...`]` |any array
 |map with `std::string` keys |a counted object in iteration order |any object; a repeated key is refused by the container (`sink_rejected`)
 |`bool` |`T` or `F` |`T`, `F`
@@ -29,7 +29,7 @@ the serializer.
 |`std::byte` |an integer from 0 to 255 (`U`) |an integer from 0 to 255
 |`float`, `double` |`d`, `D` (the width is kept) |`d` or `D`; `float` takes `D` only when nothing is lost
 |`std::string` |`S` (valid UTF-8) |`S` or `C`
-|`std::vector<std::byte>` |binary data: `[$U#n` and the bytes |any array of integers from 0 to 255; `[$U#n` is its compact form
+|`std::vector<std::byte>` |binary data: `+[$U#n+` and the bytes |any array of integers from 0 to 255; `+[$U#n+` is its compact form
 |===
 
 `char`, `wchar_t` and the other character types, integers wider than 64
@@ -95,9 +95,9 @@ split while acceptance never does, and `parse_view` validates the whole
 input before projecting.
 
 A record's binary member is filled one element at a time by typed parsing:
-the typed reader's leaf conversion has no per-value state, so a `[$U#n`
+the typed reader's leaf conversion has no per-value state, so a `+[$U#n+`
 array arrives as its begin event, one integer per byte and its end. View
-projection copies the payload of `[$U#n` at once; prefer it for large binary
+projection copies the payload of `+[$U#n+` at once; prefer it for large binary
 values (see <<ubjson-benchmarks>>).
 
 [#ubjson-mapping-write]
@@ -106,7 +106,7 @@ values (see <<ubjson-benchmarks>>).
 `serialize(value, ec)` returns the complete encoding, written by the pull
 serializer; `serializer` writes the same bytes into caller buffers. Records
 and sized ranges are counted containers, ranges without a size are unsized,
-integers use the smallest marker, and `std::vector<std::byte>` is `[$U#n`.
+integers use the smallest marker, and `std::vector<std::byte>` is `+[$U#n+`.
 Map entries follow the map's iteration order, so a `std::unordered_map` with
 several entries has no fixed byte order; use `std::map` when the bytes must
 be reproducible.
@@ -125,7 +125,7 @@ no Wire consumer.
 `wire::forward`. It declares what UBJSON represents exactly: counted or
 unsized containers, null, booleans, integers of any sign and 64-bit
 argument (`H` below -2^63 or above 2^63-1), decimals, floats of width 32 and
-64, text, byte strings (as `[$U#n`) and native `H`. Undefined, tags,
+64, text, byte strings (as `+[$U#n+`) and native `H`. Undefined, tags,
 extensions, fragments, floats of width 16, other native subtypes and
 anything but text at a key position are refused with
 `wire::errc::unsupported_value`, writing nothing.
