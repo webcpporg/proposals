@@ -7,7 +7,7 @@
 // The optional WebCPP Codecs integration: exact sizes, round trips, caller
 // spans, short output, errors and options, for the shared file_entry.
 
-#include "../support/result.hpp"
+#include "harness.hpp"
 
 #include <webcpp/data_formats/csv.hpp>
 #include <webcpp/data_formats/csv/codecs.hpp>
@@ -19,6 +19,7 @@
 #include <array>
 #include <cstdint>
 #include <limits>
+#include <memory_resource>
 #include <span>
 #include <string>
 #include <string_view>
@@ -93,22 +94,84 @@ void round_trip() {
         codecs::encode(fmt, input, std::span<char>(raw).first(expected.size() - 1));
     BOOST_TEST(!shorter && shorter.error() == codecs::error::output_too_small);
 
-    // A large value.
+    // Each row quotes a comma and doubles two literal quotes.
     files big;
+    std::string escaped = "name,length\r\n";
     for (std::uint64_t i = 0; i < 2000; ++i) {
-        big.push_back({.name = "row " + std::to_string(i) + ",\"q\"", .size = i});
+        auto const index = std::to_string(i);
+        big.push_back({.name = "row " + index + ",\"q\"", .size = i});
+        escaped += "\"row ";
+        escaped += index;
+        escaped += R"(,""q""",)";
+        escaped += index;
+        escaped += "\r\n";
     }
     auto const large = codecs::encode(fmt, big);
     if (BOOST_TEST(large.has_value())) {
         BOOST_TEST_EQ(large->size(), codecs::encoded_size(fmt, big));
-        boost::system::error_code ec;
-        BOOST_TEST_EQ(*large, test_support::take(webcpp::codecs::encode(csv::format{}, big), ec));
+        BOOST_TEST_EQ(*large, escaped);
         auto const restored = codecs::decode<files>(fmt, *large);
         BOOST_TEST(restored && *restored == big);
     }
     // The empty table keeps its header.
     auto const empty = codecs::encode(fmt, files{});
     BOOST_TEST(empty && *empty == "name,length\r\n");
+}
+
+void reuse_rows() {
+    using rows = std::vector<std::vector<std::string>>;
+    csv::format const fmt;
+    rows out(2, std::vector<std::string>(3, "old"));
+    out.front().reserve(32);
+    out.front().front().reserve(4096);
+    auto const check_storage = [&] {
+        BOOST_TEST(out.front().capacity() >= 32);
+        BOOST_TEST(out.front().front().capacity() >= 4096);
+    };
+
+    // A shorter table drops both surplus rows and surplus cells.
+    if (!BOOST_TEST(codecs::decode_into(fmt, "a,b\r\n"sv, out)) ||
+        !BOOST_TEST(out == (rows{{"a", "b"}}))) {
+        return;
+    }
+    check_storage();
+    constexpr auto malformed = "c,d\r\ne,\"unfinished"sv;
+    auto const failure = codecs::decode_into(fmt, malformed, out);
+    BOOST_TEST(!failure && failure.error() == csv::errc::unterminated_quote);
+    if (!BOOST_TEST(codecs::decode_into(fmt, "\"q\"\"q\"\r\n"sv, out)) ||
+        !BOOST_TEST(out == (rows{{"q\"q"}}))) {
+        return;
+    }
+    check_storage();
+
+    // The incremental parser publishes only complete rows on failure.
+    csv::parser_for<rows> parser(fmt.read.parsing, &out, fmt.read);
+    boost::system::error_code ec;
+    parser.write_some(false, malformed, ec);
+    BOOST_TEST(ec == csv::errc::unterminated_quote);
+    BOOST_TEST(out == (rows{{"c", "d"}}));
+    parser.reset();
+    parser.write_some(true, "x,\"pa"sv, ec);
+    BOOST_TEST(!ec && out.empty());
+    parser.write_some(false, "rt\"\r\n"sv, ec);
+    BOOST_TEST(!ec && out == (rows{{"x", "part"}}));
+}
+
+void reuse_numeric_rows() {
+    test::counting_resource resource;
+    std::pmr::vector<std::pmr::vector<int>> out(&resource);
+    out.emplace_back().reserve(8);
+    auto const before = resource.allocations;
+    csv::format const fmt;
+    auto const failure = codecs::decode_into(fmt, "1,x\r\n"sv, out);
+    BOOST_TEST(!failure && failure.error() == csv::errc::type_mismatch);
+    if (!BOOST_TEST(codecs::decode_into(fmt, "2,3\r\n"sv, out)) ||
+        !BOOST_TEST(out.size() == 1 && out.front().size() == 2)) {
+        return;
+    }
+    BOOST_TEST(out.front()[0] == 2 && out.front()[1] == 3);
+    BOOST_TEST(out.front().get_allocator().resource() == &resource);
+    BOOST_TEST_EQ(resource.allocations, before);
 }
 
 void errors_and_options() {
@@ -155,6 +218,8 @@ void errors_and_options() {
 
 int main() {
     round_trip();
+    reuse_rows();
+    reuse_numeric_rows();
     errors_and_options();
     return boost::report_errors();
 }

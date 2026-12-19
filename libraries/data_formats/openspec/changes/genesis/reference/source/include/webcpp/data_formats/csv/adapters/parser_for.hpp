@@ -299,7 +299,7 @@ class into_handler {
             return fail(ec, errc::invalid_argument);
         }
         if constexpr (kind == shape::record) {
-            if (records_ != 1 || !reader_->done()) {
+            if (records_ != 1 || !reader_ || !reader_->done()) {
                 return fail(ec, errc::record_count_mismatch);
             }
             if constexpr (!Reuse) {
@@ -364,7 +364,7 @@ class into_handler<T, Reuse, true> {
 
     T* out_;
     read_options options_;
-    std::optional<wire::sequence_input<T, binding, Reuse>> rows_;
+    wire::sequence_input<T, binding, Reuse> rows_;
     wire::sequence_input<row_type, binding, Reuse> cells_;
     std::string scratch_;
     bool done_{};
@@ -375,7 +375,7 @@ class into_handler<T, Reuse, true> {
     }
 
     bool field(event const& e, boost::system::error_code& ec) {
-        auto& row = rows_->current(*out_);
+        auto& row = rows_.current(*out_);
         if constexpr (std::same_as<element, std::string>) {
             bool const first = !cells_.active();
             auto& cell = cells_.current(row);
@@ -419,18 +419,16 @@ public:
                 }
                 done_ = false;
                 scratch_.clear();
-                // A parser reset may have interrupted either a row or a field.
-                cells_ = {};
-                rows_.emplace().begin(*out_);
+                rows_.begin(*out_);
                 return true;
-            case event_kind::row_begin: cells_.begin(rows_->current(*out_)); return true;
+            case event_kind::row_begin: cells_.begin(rows_.current(*out_)); return true;
             case event_kind::field_part:
             case event_kind::field_end: return field(e, ec);
             case event_kind::row_end:
-                cells_.finish(rows_->current(*out_));
-                return rows_->publish(*out_, ec);
+                cells_.finish(rows_.current(*out_));
+                return rows_.publish(*out_, ec);
             case event_kind::table_end:
-                rows_->finish(*out_);
+                rows_.finish(*out_);
                 done_ = true;
                 return true;
         }
