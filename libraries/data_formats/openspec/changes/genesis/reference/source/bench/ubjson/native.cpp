@@ -376,7 +376,7 @@ void typed_suite(char const* corpus, T const& value) {
         sample::retain(*doc);
         keep(doc->record_count());
     });
-    report(corpus, "parser_for_64", n, [&] {
+    report(corpus, "parser_for_64", n, [&](bool verify) {
         T out;
         ub::parser_for<T> p(ub::parse_options{}, &out);
         code e;
@@ -386,15 +386,21 @@ void typed_suite(char const* corpus, T const& value) {
             used += p.write_some(used + k < n, in.subspan(used, k), e);
         }
         require(!e, "parser_for_64");
+        if (verify)
+            require(used == n && out == value, "parser_for_64 result");
         sample::retain(out);
     });
-    report(corpus, "cursor_typed", n, [&] {
+    report(corpus, "cursor_typed", n, [&](bool verify) {
         T out;
         code e;
         ub::cursor c(in, e);
         ub::adapters::typed_reader<T> reader(out);
-        webcpp::wire::drive(c, reader, e);
+        auto const status = webcpp::wire::drive(c, reader, e);
         require(!e, "cursor_typed");
+        if (verify)
+            require(status == webcpp::wire::drive_status::stopped && c.done() && reader.done() &&
+                        out == value,
+                    "cursor_typed result");
         sample::retain(out);
     });
     {
@@ -453,13 +459,15 @@ void native_loops(manifest const& m) {
         require(e.done(), "encoder_direct");
         sample::retain(out);
     });
-    report("records", "encoder_wire", n, [&] {
+    report("records", "encoder_wire", n, [&](bool verify) {
         std::string out;
         ub::encoder<ub::append_sink<std::string>> e{ub::append_sink<std::string>(out)};
         webcpp::wire::output_traversal<manifest, ub::adapters::detail::wire_binding> t(m);
         ub::adapters::detail::wire_writer<decltype(e)> w{e};
         while (!t.done())
             require(static_cast<bool>(t(w)), "encoder_wire step");
+        if (verify)
+            require(e.done() && !e.error() && out == bytes, "encoder_wire result");
         sample::retain(out);
     });
 }

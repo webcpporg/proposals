@@ -18,4 +18,5 @@
 * Added MongoDB Extended JSON input and Decimal128 text conversion for BSON.
 * Added six practical examples and tests for recognizer state, memory ownership, numeric conversions and fragmented input.
 * Added shared tests for output budget refusals and unchanged caller buffers across all six formats.
+* Improved benchmark checks for destination reuse, serializer buffers, index contents, complete traversals and encoded bytes.
 // end::unreleased[]

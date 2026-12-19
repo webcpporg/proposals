@@ -154,30 +154,51 @@ void run(char const* corpus, items const& data) {
         require(csv::adapters::write(e, data).has_value(), "write");
     }
     require(direct == text, "write equals encode");
+    auto const fields = (rows + 1) * 4;
+    std::size_t field_bytes = 0;
+    for (auto const row : doc->records()) {
+        require(row.size() == 4, "row width");
+        for (auto const field : row)
+            field_bytes += field.size();
+    }
+    auto check_events = [&](counter const& counts) {
+        require(counts.fields == fields && counts.bytes == field_bytes + rows + 1,
+                "parser field totals");
+    };
     auto const bytes = text.size();
     sample::workload const group{corpus, bytes, 1};
     group.conversions<csv::serializer>(csv::format{}, text, data);
-    group.measure("parser_events", [&] {
+    group.measure("parser_events", [&](bool verify) {
         csv::basic_parser<counter> p(parsing);
         code e;
-        p.write_some(false, text, e);
+        auto const consumed = p.write_some(false, text, e);
+        if (verify)
+            require(consumed == bytes, "parser consumption");
         require(!e && p.done(), "parser events");
+        if (verify)
+            check_events(p.handler());
         observe(p.handler().fields);
     });
-    group.measure("parser_events_4k", [&] {
+    group.measure("parser_events_4k", [&](bool verify) {
         csv::basic_parser<counter> p(parsing);
         code e;
         std::string_view rest = text;
         while (!rest.empty()) {
             auto const n = std::min<std::size_t>(rest.size(), 4096);
-            p.write_some(true, rest.substr(0, n), e);
+            auto const consumed = p.write_some(true, rest.substr(0, n), e);
+            if (verify)
+                require(!e && consumed == n, "parser fragment consumption");
             rest.remove_prefix(n);
         }
-        p.write_some(false, std::string_view(), e);
+        auto const consumed = p.write_some(false, std::string_view(), e);
+        if (verify)
+            require(consumed == 0, "parser final consumption");
         require(!e && p.done(), "parser events");
+        if (verify)
+            check_events(p.handler());
         observe(p.handler().fields);
     });
-    group.measure("cursor_native", [&] {
+    group.measure("cursor_native", [&](bool verify) {
         code e;
         csv::cursor c(text, e, parsing);
         std::uint64_t n = 0;
@@ -185,28 +206,41 @@ void run(char const* corpus, items const& data) {
             n += c.current().kind == csv::event_kind::field_end ? 1 : 0;
             c.next(e);
         }
-        require(!e, "cursor");
+        require(!e && (!verify || n == fields), "cursor");
         observe(n);
     });
-    group.measure("cursor_wire_drive", [&] {
+    group.measure("cursor_wire_drive", [&](bool verify) {
         code e;
         csv::wire_cursor c(text, e, parsing);
         wire_counter v;
-        wire::drive(c, v, e);
-        require(!e, "wire cursor");
+        auto const status = wire::drive(c, v, e);
+        require(!e && (!verify ||
+                       (status == wire::drive_status::completed && c.done() && v.texts == fields)),
+                "wire cursor");
         observe(v.texts);
     });
-    group.measure("view_index", [&] {
+    auto check_view = [&](auto const& table) {
+        require(table.record_count() == rows + 1 && table.field_count() == fields, "index shape");
+        items out;
+        code error;
+        csv::adapters::project(table, out, error);
+        require(!error && out == data, "index values");
+    };
+    group.measure("view_index", [&](bool verify) {
         auto d = csv::parse_view(text, parsing);
         require(d.has_value(), "view");
+        if (verify)
+            check_view(*d);
         sample::retain(*d);
         observe(d->field_count());
     });
     std::vector<csv::views::row_record> row_slots(rows + 1);
     std::vector<csv::views::field_record> field_slots((rows + 1) * 4);
-    group.measure("view_fixed", [&] {
+    group.measure("view_fixed", [&](bool verify) {
         auto d = csv::parse_view(text, row_slots, field_slots, parsing);
         require(d.has_value(), "view");
+        if (verify)
+            check_view(*d);
         sample::retain(*d);
         observe(d->field_count());
     });

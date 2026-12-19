@@ -336,13 +336,23 @@ void measure(char const* name, T const& value, std::size_t repeat) {
         auto const output = push_encode(value);
         sample::retain(output);
     });
-    add("push_encoder_span", [&] { keep(push_encode_span(value, storage)); });
+    add("push_encoder_span", [&](bool verify) {
+        auto const n = push_encode_span(value, storage);
+        if (verify)
+            require(n == bytes.size() && std::ranges::equal(storage, bytes),
+                    "push_encoder_span result");
+        keep(n);
+    });
     if constexpr (std::same_as<T, model::manifest>) {
         require(manual_manifest(in) == value, "manual manifest");
         add("manual_cursor_loop", [&] { sample::retain(manual_manifest(in)); });
-        add("manual_view_loop", [&] {
+        add("manual_view_loop", [&](bool verify) {
             auto doc = bson::parse_view(in);
+            if (verify)
+                require(doc.has_value(), "manual_view_loop index");
             auto const out = manual_projection(doc->root());
+            if (verify)
+                require(out == value, "manual_view_loop result");
             sample::retain(out);
         });
     }

@@ -130,12 +130,21 @@ void run(std::string_view name, std::string const& encoded, std::size_t iteratio
 
     auto index = be::views::parse_view(bytes);
     require(index && index->root().encoded_size() == bytes.size(), "fixture");
-    auto tokens = index->token_count();
+    // Each dictionary contributes its own entry, two keys and two values.
+    std::size_t tokens = 5;
+    if constexpr (!std::same_as<T, record>)
+        tokens = 1 + 5 * expected.size();
+    require(index->token_count() == tokens, "fixture tokens");
     std::vector<be::views::index_record> slots(tokens);
     auto check_index = [&](auto const& doc, bool verify) {
         require(doc && doc->token_count() == tokens, "index");
-        if (verify)
+        if (verify) {
             require(be::as_text(doc->root().encoded_bytes()) == encoded, "original bytes");
+            T value{};
+            code ec;
+            be::adapters::project(doc->root(), value, ec);
+            require(!ec && value == expected, "indexed values");
+        }
         sample::retain(*doc);
     };
     f.measure("view", [&](bool verify) { check_index(be::views::parse_view(bytes), verify); });
@@ -220,7 +229,8 @@ void run(std::string_view name, std::string const& encoded, std::size_t iteratio
         be::adapters::wire_cursor events(native, ec);
         wire::typed_reader<T, be::adapters::wire_binding> reader(value);
         auto status = wire::drive(events, reader, ec);
-        require(!ec && status == wire::drive_status::stopped && events.done(), "cursor_typed");
+        require(!ec && status == wire::drive_status::stopped && events.done() && reader.done(),
+                "cursor_typed");
         check_typed(value, verify);
     });
     f.measure("parser_for_64", [&](bool verify) {

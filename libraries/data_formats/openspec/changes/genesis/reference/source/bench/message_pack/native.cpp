@@ -85,9 +85,23 @@ struct generator {
     }
 };
 
+struct totals {
+    std::size_t records{}, events{}, payload{}, extra_parts{};
+};
+
 /** The independent writer: minimal formats, map keys in the order given. */
 struct writer {
     bytes out;
+    totals expected;
+
+    // One value per index slot. Only payloads acquire extra events across input splits.
+    void body(std::size_t size) {
+        ++expected.records;
+        ++expected.events;
+        expected.payload += size;
+        if (size != 0)
+            expected.extra_parts += (out.size() + size - 1) / 64 - out.size() / 64;
+    }
 
     void byte(unsigned b) { out.push_back(static_cast<std::byte>(b)); }
 
@@ -97,6 +111,8 @@ struct writer {
     }
 
     void uint(std::uint64_t v) {
+        ++expected.records;
+        ++expected.events;
         if (v < 128) {
             byte(static_cast<unsigned>(v));
         } else if (v <= 0xff) {
@@ -124,6 +140,7 @@ struct writer {
             byte(0xda);
             be(s.size(), 2);
         }
+        body(s.size());
         for (char c : s)
             byte(static_cast<unsigned char>(c));
     }
@@ -131,10 +148,13 @@ struct writer {
     void bin(bytes const& b) {
         byte(0xc6);
         be(b.size(), 4);
+        body(b.size());
         out.insert(out.end(), b.begin(), b.end());
     }
 
     void header(unsigned fix, unsigned w16, std::size_t n) {
+        ++expected.records;
+        expected.events += 2;
         if (n < 16) {
             byte(fix | static_cast<unsigned>(n));
         } else {
@@ -158,6 +178,7 @@ struct corpus {
     manifest m;
     blob b;
     bool is_manifest{};
+    totals expected{};
 };
 
 corpus small_corpus() {
@@ -173,6 +194,7 @@ corpus small_corpus() {
     w.header(0x80, 0xde, 1);
     w.str("k");
     w.str("v");
+    c.expected = w.expected;
     c.wire = std::move(w.out);
     return c;
 }
@@ -192,6 +214,7 @@ corpus records_corpus() {
         w.entry(f);
     w.str("tags");
     w.header(0x80, 0xde, 0);
+    c.expected = w.expected;
     c.wire = std::move(w.out);
     return c;
 }
@@ -208,6 +231,7 @@ corpus binary_corpus() {
     w.str(c.b.label);
     w.str("data");
     w.bin(c.b.data);
+    c.expected = w.expected;
     c.wire = std::move(w.out);
     return c;
 }
@@ -248,7 +272,7 @@ bool read_by_hand(mp::cursor& cur, manifest& out) {
         s.assign(mp::as_text(e.data));
         return true;
     };
-    if (cur.current().kind != mp::event_kind::begin_map || !next())
+    if (cur.done() || cur.current().kind != mp::event_kind::begin_map || !next())
         return false;
     std::string key;
     while (cur.current().kind != mp::event_kind::end_map) {
@@ -294,13 +318,12 @@ bool read_by_hand(mp::cursor& cur, manifest& out) {
         } else {
             return false;
         }
-        cur.next(ec);
-        if (ec)
+        if (!next())
             return false;
-        if (cur.done())
-            return true;
     }
-    return true;
+    // Only the step past the closing event checks for trailing data.
+    cur.next(ec);
+    return !ec && cur.done();
 }
 
 /** Every operation takes `verify`: true once to check its result, false when timed. */
@@ -318,7 +341,10 @@ void run(corpus const& c) {
         code ec;
         auto const n = p.write_some(false, input, ec);
         if (verify)
-            require(!ec && n == input.size() && p.done(), "parser");
+            require(!ec && n == input.size() && p.done() &&
+                        p.handler().events == c.expected.events &&
+                        p.handler().payload == c.expected.payload,
+                    "parser");
         sink_value += p.handler().events;
     });
     measure("parser_events_64", [&](bool verify) {
@@ -327,10 +353,16 @@ void run(corpus const& c) {
         std::size_t at = 0;
         while (!p.done() && !ec) {
             auto const n = (std::min<std::size_t>)(64, input.size() - at);
-            at += p.write_some(at + n < input.size(), input.subspan(at, n), ec);
+            auto const used = p.write_some(at + n < input.size(), input.subspan(at, n), ec);
+            if (verify)
+                require(n != 0 && used == n, "parser progress");
+            at += used;
         }
         if (verify)
-            require(!ec && at == input.size(), "parser 64");
+            require(!ec && at == input.size() && p.done() &&
+                        p.handler().events == c.expected.events + c.expected.extra_parts &&
+                        p.handler().payload == c.expected.payload,
+                    "parser 64");
         sink_value += p.handler().events;
     });
     measure("cursor", [&](bool verify) {
@@ -340,23 +372,31 @@ void run(corpus const& c) {
         for (; !cur.done(); cur.next(ec))
             ++n;
         if (verify)
-            require(!ec, "cursor");
+            require(!ec && !cur.error() && n == c.expected.events, "cursor");
         sink_value += n;
     });
-    measure("view", [&](bool verify) {
-        auto const doc = mp::parse_view(input);
-        if (verify)
-            require(doc.has_value(), "view");
+    auto check_index = [&](auto const& doc, bool verify) {
+        require(doc.has_value(), "view");
+        if (verify) {
+            require(doc->record_count() == c.expected.records &&
+                        std::ranges::equal(doc->root().encoded_bytes(), input),
+                    "index extent");
+            T out{};
+            code ec;
+            mp::adapters::project(doc->root(), out, ec);
+            require(!ec && out == value, "index values");
+        }
         sample::retain(*doc);
         sink_value += doc->record_count();
+    };
+    measure("view", [&](bool verify) {
+        auto const doc = mp::parse_view(input);
+        check_index(doc, verify);
     });
     std::vector<mp::views::index_record> slots(c.wire.size());
     measure("view_fixed", [&](bool verify) {
         auto const doc = mp::parse_view(input, slots);
-        if (verify)
-            require(doc.has_value(), "view fixed");
-        sample::retain(*doc);
-        sink_value += doc->record_count();
+        check_index(doc, verify);
     });
     if constexpr (std::same_as<T, manifest>) {
         measure("cursor_by_hand", [&](bool verify) {
@@ -383,14 +423,17 @@ void run(corpus const& c) {
         mp::cursor cur(input);
         mp::adapters::typed_reader<T> reader(out);
         code ec;
-        wire::drive(cur, reader, ec);
+        auto const status = wire::drive(cur, reader, ec);
         if (verify)
-            require(!ec && out == value, "wire drive");
+            require(!ec && status == wire::drive_status::stopped && cur.done() && reader.done() &&
+                        out == value,
+                    "wire drive");
         sample::retain(out);
         sink_value += ec ? 0 : 1;
     });
     measure("view_project", [&](bool verify) {
         auto const doc = mp::parse_view(input);
+        require(doc.has_value(), "projection input");
         T out{};
         code ec;
         mp::adapters::project(doc->root(), out, ec);
@@ -433,8 +476,8 @@ void run(corpus const& c) {
             w.bin(value.data);
             w.end_map();
         }
-        if (verify)
-            require(w.finish().has_value() && out == c.wire, "encoder");
+        require(w.finish() && (!verify || out == c.wire), "encoder");
+        sample::observe(out);
         sink_value += out.size();
     });
     measure("adapters_write", [&](bool verify) {
@@ -443,6 +486,7 @@ void run(corpus const& c) {
         auto const ok = mp::adapters::write(w, value).has_value();
         if (verify)
             require(ok && out == c.wire, "write");
+        sample::observe(out);
         sink_value += out.size();
     });
 }

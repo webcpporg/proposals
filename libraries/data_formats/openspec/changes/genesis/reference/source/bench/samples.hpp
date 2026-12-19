@@ -11,6 +11,9 @@
 
 #include <webcpp/codecs.hpp>
 
+#include <boost/describe/members.hpp>
+#include <boost/mp11/list.hpp>
+
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -82,6 +85,21 @@ bool begin(int argc, char** argv) {
     return true;
 }
 
+// Change a scalar in a populated fixture without changing its shape or capacity.
+// A decoder that reports success without updating the destination must fail the check.
+template <class T>
+void change_first_value(T& value) {
+    if constexpr (std::is_arithmetic_v<T>) {
+        value = value == T{} ? T{1} : T{};
+    } else if constexpr (requires { value.front(); }) {
+        require(!value.empty(), "nonempty reuse fixture");
+        change_first_value(value.front());
+    } else {
+        using fields = boost::describe::describe_members<T, boost::describe::mod_public>;
+        change_first_value(value.*boost::mp11::mp_front<fields>::pointer);
+    }
+}
+
 struct workload {
     std::string_view name;
     std::size_t bytes;
@@ -146,6 +164,8 @@ struct workload {
         });
         T reused{};
         decode(reused, true);
+        change_first_value(reused);
+        require(reused != value, "distinct reuse fixture");
         measure("decode_into_reuse", [&](bool verify) { decode(reused, verify); });
         measure("codecs_encode", [&](bool verify) {
             auto const out = codecs::encode(format, value);
@@ -176,10 +196,15 @@ struct workload {
                     require(!ec && (!part.empty() || serializer.done()) &&
                                 part.size() <= original.size() - at,
                             name);
-                    if (verify)
-                        require(std::ranges::equal(std::as_bytes(std::span(part)),
-                                                   original.subspan(at, part.size())),
-                                name);
+                    if (verify) {
+                        require(part.size() <= size, name);
+                        auto const expected = original.subspan(at, part.size());
+                        require(
+                            std::ranges::equal(std::as_bytes(std::span(part)), expected) &&
+                                std::ranges::equal(
+                                    std::as_bytes(std::span(buffer).first(part.size())), expected),
+                            name);
+                    }
                     observe(buffer);
                     at += part.size();
                 }
