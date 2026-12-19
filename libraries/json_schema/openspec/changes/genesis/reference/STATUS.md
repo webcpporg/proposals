@@ -23,7 +23,7 @@ was pushed or published.
 | Task | State |
 | --- | --- |
 | E1.1 to E1.3, E1.5 to E1.9 | done (2026-10) |
-| Group 0 | done but 0.5's maintainer check and 0.7 (the stale text below) |
+| Group 0 | done but 0.5's maintainer check |
 | E1.4a to E1.4c | done: the policy, the Boost backend, the conformance and threads tests |
 | E1.10 to E1.15 | done: compiler, machine, `validate`, output, suite runner, measured limits |
 | E1.16 | done but the strict MrDocs build, left to CI (MrDocs 2026.9.29 runs on Linux x86-64 only) |
@@ -108,6 +108,14 @@ At E1's end the 2020-12 suite runner had 1137 passed, 1200 known failures. The o
 clang-tidy step, which could not run whole there (a library's example needs a submodule that
 was not checked out); clang-tidy over json_schema's own translation units found nothing. The
 strict MrDocs build and the superproject's whole `tools/` tests are left to CI.
+
+On 2026-12-17 the whole lint (`lint: clean`, clang-tidy over 316 compile commands) and
+`doc_comments.py` (0 faults over 91 public headers) ran over `source/` in a fresh worktree of the
+superproject's `main`, with a `libs/document/example` that needs `cobalt` taken out of it. They
+found `bugprone-signed-bitwise` in `detail/dialects/keyword_table.hpp`, which the E2 checks'
+header filter did not reach, and two differences in `AGENTS.md`; both are fixed. Every public
+header has a headers-alone test. The one other finding was lexical's `walk_test.cpp`, whose
+split into a test of its own is in lexical's working tree.
 
 ## The freeze review
 
@@ -219,9 +227,6 @@ Only a build from scratch (`-a`) counts as evidence. A test reading the suite ge
 
 ## Known issues
 
-- **Stale text in the library:** `source/AGENTS.md` and `source/README.md` still describe SRELL;
-  `AGENTS.md` also says nothing allocates outside the two allocators, which Boost.Regex's stated
-  exception changed.
 - **The plan is dated** where it names SRELL or webcpp::regex (E3.4, E5.8, E5.10, E5.20) and in
   E1.4, whose code is superseded by `source/`.
 - **lexical, not json_schema:** its `is_regex` checks duplicate group names in quadratic time
