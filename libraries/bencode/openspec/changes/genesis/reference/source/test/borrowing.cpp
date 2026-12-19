@@ -81,7 +81,10 @@ void check_views() {
     std::string input(prefix);
     for (unsigned i = 0; i < octets; ++i)
         input.push_back(static_cast<char>(i));
-    input.append("4:info").append(info).append("e");
+    input += "4:info";
+    input += info;
+    input += 'e';
+
     auto wire = be::as_bytes(input);
     std::array<be::parser_frame, 2> frames{};
     be::parser_workspace scratch{frames};

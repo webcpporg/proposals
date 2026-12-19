@@ -65,7 +65,9 @@ void lifetime() {
         auto requests = memory.allocations;
         auto doc = std::move(*parsed);
         BOOST_TEST(memory.allocations == requests);
-        BOOST_TEST(doc.root().encoded_bytes().data() == wire.data());
+        auto const root = doc.root();
+        BOOST_TEST(root.encoded_bytes().data() == wire.data());
+
         BOOST_TEST(doc.token_count() == 4);
     }
     BOOST_TEST(memory.live == 0);

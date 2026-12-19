@@ -41,7 +41,9 @@ void reject(node v, be::errc expected) {
     if (!BOOST_TEST(!result))
         return;
     BOOST_TEST(result.error() == expected);
-    BOOST_TEST(std::string_view(result.error().category().name()) == "webcpp.bencode");
+    auto const& category = result.error().category();
+    BOOST_TEST(std::string_view(category.name()) == "webcpp.bencode");
+
 #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
     bool threw = false;
     try {
