@@ -77,12 +77,12 @@ template <class T>
 typed<T> read_split(ub::byte_view in, std::size_t k, ub::parse_options const& o = {},
                     webcpp::wire::project_options p = {}) {
     typed<T> r;
-    ub::parser_for<T> parser(o, &r.value, p);
-    auto n = parser.write_some(true, in.first(k), r.error);
-    if (!r.error && !parser.done()) {
-        n += parser.write_some(false, in.subspan(n), r.error);
+    ub::parser_for<T> reader(o, &r.value, p);
+    auto n = reader.write_some(true, in.first(k), r.error);
+    if (!r.error && !reader.done()) {
+        n += reader.write_some(false, in.subspan(n), r.error);
     }
-    r.offset = parser.error_offset();
+    r.offset = reader.error_offset();
     if (!r.error) {
         auto const rest = in.subspan(n);
         auto const noops = ub::detail::leading_noops(rest);
