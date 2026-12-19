@@ -66,8 +66,10 @@ def environment(programs, webcpp, compiler, flags):
             if path.name == "include":
                 path = path.parent
         libraries[name] = sources(path)
+    original = (webcpp / "tools").resolve().parent
     return {"host": platform.platform(), "cpu": cpu, "compiler": compiler, "flags": flags,
-            "webcpp": capture("git", "-C", webcpp, "rev-parse", "HEAD") or "unavailable",
+            "webcpp": capture("git", "-C", original, "rev-parse", "HEAD") or "unavailable",
+            "jamroot_sha256": digest(webcpp / "Jamroot"),
             "libraries": libraries, "programs": {p.name: digest(p) for p in programs}}
 
 
@@ -92,6 +94,9 @@ def inventory(root):
 
 def summarize(root, rounds):
     expected = inventory(root)
+    require(set(root.glob("timing-*.csv")) ==
+            {root / f"timing-{n}.csv" for n in range(2, rounds + 1)},
+            f"Unexpected set of timing files in {root}")
     totals = {key: [] for key in expected}
     heaps = {}
     for key, row in rows(root / "allocations.csv",
@@ -164,7 +169,9 @@ def collect(opts):
         return
     require(opts.webcpp is not None and opts.compiler and opts.flags,
             "Pass the WebCPP source, compiler description and release flags")
-    require({"-O3", "-DNDEBUG"} <= set(opts.flags.split()), "Expected -O3 -DNDEBUG")
+    flags = opts.flags.split()
+    require([flag for flag in flags if flag.startswith("-O")] == ["-O3"] and
+            "-DNDEBUG" in flags and "-UNDEBUG" not in flags, "Expected -O3 -DNDEBUG")
     metadata = environment([p for pair in programs.values() for p in pair],
                            opts.webcpp, opts.compiler, opts.flags)
     metadata.update(rounds=opts.rounds, formats=opts.formats, batches=BATCHES)

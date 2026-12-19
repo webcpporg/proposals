@@ -163,7 +163,10 @@ public:
         data_formats::bencode::adapters::detail::read_complete(
             value, data_formats::bencode::as_text(std::as_bytes(input)), ec,
             data_formats::bencode::parse_options{
-                .limits = fmt.limits, .mode = fmt.mode, .policy = fmt.policy});
+                .limits = fmt.limits,
+                .mode = fmt.mode,
+                .policy = fmt.policy,
+            });
         if (ec) {
             return ec;
         }

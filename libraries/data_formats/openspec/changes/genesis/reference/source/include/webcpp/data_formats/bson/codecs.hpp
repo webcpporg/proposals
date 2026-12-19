@@ -130,11 +130,12 @@ struct value_codec<data_formats::bson::format, T> {
             return error::output_too_small;
         }
         data_formats::bson::serializer writer;
-        writer.reset(std::addressof(value),
-                     data_formats::bson::serialize_options{.limits = fmt.limits,
-                                                           .maps = fmt.maps,
-                                                           .resource = fmt.resource,
-                                                           .planned_size = fmt.planned_size});
+        writer.reset(std::addressof(value), data_formats::bson::serialize_options{
+                                                .limits = fmt.limits,
+                                                .maps = fmt.maps,
+                                                .resource = fmt.resource,
+                                                .planned_size = fmt.planned_size,
+                                            });
         boost::system::error_code ec;
         auto const bytes = writer.read(std::as_writable_bytes(out), ec);
         if (ec) {

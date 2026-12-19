@@ -69,7 +69,7 @@ which CSV cannot tell apart. `framing::rows` presents each record as a root
 without table events. `field()` returns a `field_view` of the current
 `field_end`, borrowing only the input.
 
-A temporary owning input (`std::string("...")`) is refused at compile time:
+A temporary owning input (`+std::string("...")+`) is refused at compile time:
 the cursor and the views borrow their input.
 
 [#csv-views]

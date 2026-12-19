@@ -39,7 +39,7 @@ independent of the adapter. For application records, see
 <<bson-codecs,complete conversions with Codecs>>.
 
 Pass a fresh BSON encoder and a borrowed UTF-8 string to
-`bson::adapters::write(out, bson::extended_json{text})`. Keep the text alive
+`+bson::adapters::write(out, bson::extended_json{text})+`. Keep the text alive
 through the call. Success means the encoder has finished one root document.
 The adapter applies the
 https://specifications.readthedocs.io/en/latest/extended-json/extended-json/[Extended JSON v2]

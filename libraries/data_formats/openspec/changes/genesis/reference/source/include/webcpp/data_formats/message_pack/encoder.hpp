@@ -968,8 +968,7 @@ public:
             case event_kind::boolean: return boolean(e.bits != 0);
             case event_kind::integer: return checked_integer(e.negative, e.bits, e.format);
             case event_kind::floating:
-                return floating(
-                    float_bits{.width = static_cast<std::uint8_t>(e.width()), .bits = e.bits});
+                return floating(float_bits{.width = e.width(), .bits = e.bits});
             case event_kind::str:
             case event_kind::bin:
             case event_kind::ext: {

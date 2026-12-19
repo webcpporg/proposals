@@ -12,7 +12,7 @@
 
 `encoder<Sink>` writes one table: `begin_table()`, per record `begin_row()`,
 one `field(value)` per field (or `field_part` pieces closed by `field`) and
-`end_row()`, then `end_table()`. `row({...})` writes a whole record. It
+`end_row()`, then `end_table()`. `+row({...})+` writes a whole record. It
 writes through a `wire::byte_sink`; a sink that also has `write_borrowed`,
 such as the serializer's packet, receives field text by reference, so the
 caller keeps that text alive until the sink delivered it. An lvalue sink is
