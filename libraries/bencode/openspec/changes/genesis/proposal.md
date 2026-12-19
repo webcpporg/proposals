@@ -42,7 +42,8 @@ None. The optional Codecs adapter uses its existing public extension point.
   regression comparisons. The intended repository is webcpporg/bencode.
 - **Status:** proposed. This local revision awaits review. See
   [status and qualification limits](reference/STATUS.md).
-- **Dependencies:** C++23, Boost 1.93 or newer and WebCPP Config. Numeric access
+- **Dependencies:** C++23, Boost 1.93 or newer, WebCPP Config and WebCPP Wire
+  (schema, ordering, traversal and projection, see D10). Numeric access
   uses Boost.Charconv and Boost.System. The typed adapters use Boost.Describe,
   Boost.Mp11, Boost.Variant2 and Boost.Container. Only the optional adapter needs WebCPP Codecs.
 - **Targets:** native, Emscripten, WASIp2 and WASIp3. The change neither

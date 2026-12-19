@@ -178,6 +178,16 @@ the serializer writes the final span. Both consume the same repeatable cursor.
 No dependency on private Boost.JSON code or intermediate textual encoding
 is required.
 
+### D10. Share the typed layer through Wire
+
+The schema, name resolution, canonical field order, destination checks, output traversal and
+view projection of D7 and D8 now come from the [Wire library](../../../../wire/openspec/changes/genesis/proposal.md)
+through a Bencode binding. Public names, the `bencode_cursor` ADL protocol, the B16 and B21 error
+codes and the 59 and 60 registrations are unchanged. `adapters::field_name` remains the winning
+override; `webcpp::wire::field_name` names a member for every format at once. The direct
+`parse_into` handler stays native and optimized; Wire's typed reader is checked against it.
+Rejected: keeping a private copy of the shared algorithms in each format.
+
 ## Risks and migration
 
 The reference implements the approved local design for evaluation. Historical
