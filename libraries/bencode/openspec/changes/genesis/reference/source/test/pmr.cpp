@@ -4,6 +4,8 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
+#include "bookkeeping.hpp"
+
 #include <array>
 #include <boost/core/lightweight_test.hpp>
 #include <cstddef>
@@ -30,20 +32,25 @@ static_assert(!can_parse<void*> && !can_inspect<void*>);
 static_assert(!can_parse<resource&> && !can_inspect<resource&>);
 
 // Track only allocations through this resource. Destruction order matters.
+// A standard container's own block (bookkeeping.hpp) is left out.
 struct tracked final : resource {
     std::size_t live{}, allocations{};
 
 private:
     void* do_allocate(std::size_t n, std::size_t alignment) override {
         auto* p = std::pmr::new_delete_resource()->allocate(n, alignment);
-        live += n;
-        ++allocations;
+        if (!be::test::is_bookkeeping(n, alignment)) {
+            live += n;
+            ++allocations;
+        }
         return p;
     }
 
     void do_deallocate(void* p, std::size_t n, std::size_t alignment) override {
-        BOOST_TEST(n <= live);
-        live -= n;
+        if (!be::test::is_bookkeeping(n, alignment)) {
+            BOOST_TEST(n <= live);
+            live -= n;
+        }
         std::pmr::new_delete_resource()->deallocate(p, n, alignment);
     }
 

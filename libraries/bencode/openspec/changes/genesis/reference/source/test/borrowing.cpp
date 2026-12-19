@@ -4,6 +4,8 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
+#include "bookkeeping.hpp"
+
 #include <boost/core/lightweight_test.hpp>
 #include <webcpp/bencode/basic_parser.hpp>
 #include <webcpp/bencode/views.hpp>
@@ -30,12 +32,16 @@ constexpr std::size_t octets = 256;
 constexpr std::size_t tokens = 7;
 
 // This resource sees only requests made through the index's PMR allocator.
+// A standard container's own block (bookkeeping.hpp) holds no record.
 struct index_meter final : std::pmr::memory_resource {
     std::size_t allocations{}, live{}, peak{};
 
 private:
     void* do_allocate(std::size_t n, std::size_t alignment) override {
         auto* p = std::pmr::new_delete_resource()->allocate(n, alignment);
+        if (be::test::is_bookkeeping(n, alignment)) {
+            return p;
+        }
         ++allocations;
         live += n;
         peak = std::max(peak, live);
@@ -43,7 +49,9 @@ private:
     }
 
     void do_deallocate(void* p, std::size_t n, std::size_t alignment) override {
-        live -= n;
+        if (!be::test::is_bookkeeping(n, alignment)) {
+            live -= n;
+        }
         std::pmr::new_delete_resource()->deallocate(p, n, alignment);
     }
 
