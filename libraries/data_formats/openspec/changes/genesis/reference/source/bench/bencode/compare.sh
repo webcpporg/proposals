@@ -32,6 +32,7 @@ flags=(-std=c++23 -O3 -DNDEBUG -ffunction-sections -fdata-sections "${strip[@]}"
        -I"$WEBCPP/libs/config/include" -I"$WEBCPP/libs/codecs/include"
        -I"$WEBCPP/libs/secure/include" -I"$WIRE/include" -isystem "$BOOST")
 labels=()
+arguments=()
 {
     $CXX --version
     uname -srm
@@ -47,24 +48,43 @@ for spec in "$@"; do
     label=${spec%%=*}
     source=$(cd "${spec#*=}" && pwd)
     labels+=("$label")
+    bench="$source/bench"
+    if [[ -f "$bench/bencode/native.cpp" ]]; then
+        bench="$bench/bencode"
+        arguments+=("--run")
+    else
+        arguments+=("")
+    fi
     mkdir "$out/$label"
     {
         printf '%s %s\n' "$label" "$source"
-        (cd "$source/bench" && shasum -a 256 native.cpp cases.hpp heap.cpp)
+        (cd "$bench" && shasum -a 256 native.cpp cases.hpp heap.cpp)
+        if [[ -f "$source/bench/samples.hpp" ]]; then
+            shasum -a 256 "$source/bench/samples.hpp"
+        fi
         find "$source/include" -name '*.hpp' -print0 | sort -z | xargs -0 shasum -a 256
     } >>"$out/environment.txt"
-    $CXX "${flags[@]}" -I"$source/include" "$source/bench/native.cpp" -o "$out/$label/native"
-    $CXX "${flags[@]}" -I"$source/include" -DCOUNT_HEAP "$source/bench/native.cpp" \
-        "$source/bench/heap.cpp" -o "$out/$label/heap"
+    $CXX "${flags[@]}" -I"$source/include" "$bench/native.cpp" -o "$out/$label/native"
+    $CXX "${flags[@]}" -I"$source/include" -DCOUNT_HEAP "$bench/native.cpp" \
+        "$bench/heap.cpp" -o "$out/$label/heap"
     "$out/$label/native" --check
     "$out/$label/heap" --check
-    "$out/$label/heap" >"$out/$label/allocations.csv"
+
 done
 load() { sysctl -n vm.loadavg 2>/dev/null | awk '{print $2}' || cut -d' ' -f1 /proc/loadavg; }
+run_program() {
+    local executable=$1 index=$2
+    if [[ -n ${arguments[index]} ]]; then
+        "$executable" "${arguments[index]}"
+    else
+        "$executable"
+    fi
+}
 echo "round,label,load_before,load_after,seconds" >"$out/runs.csv"
 for ((round = 1; round <= RUNS; ++round)); do
     for ((i = 0; i < ${#labels[@]}; ++i)); do
-        label=${labels[(i + round - 1) % ${#labels[@]}]}
+        index=$(((i + round - 1) % ${#labels[@]}))
+        label=${labels[index]}
         waited=0
         while awk -v l="$(load)" -v t="$IDLE_LOAD" 'BEGIN { exit !(l >= t) }' &&
             ((waited < IDLE_WAIT)); do
@@ -72,9 +92,17 @@ for ((round = 1; round <= RUNS; ++round)); do
             waited=$((waited + 10))
         done
         before=$(load)
+        awk -v l="$before" -v t="$IDLE_LOAD" 'BEGIN { exit !(l < t) }' ||
+            { echo "Host remained busy" >&2; exit 1; }
+        if ((round == 1)); then
+            run_program "$out/$label/heap" "$index" >"$out/$label/allocations.csv"
+        fi
         start=$(date +%s)
-        "$out/$label/native" >"$out/$label/timing-$round.csv"
-        echo "$round,$label,$before,$(load),$(($(date +%s) - start))" >>"$out/runs.csv"
+        run_program "$out/$label/native" "$index" >"$out/$label/timing-$round.csv"
+        after=$(load)
+        echo "$round,$label,$before,$after,$(($(date +%s) - start))" >>"$out/runs.csv"
+        awk -v l="$after" -v t="$IDLE_LOAD" 'BEGIN { exit !(l < t) }' ||
+            { echo "Host became busy" >&2; exit 1; }
     done
 done
 python3 -B "$here/compare.py" "$out" "${labels[@]}"

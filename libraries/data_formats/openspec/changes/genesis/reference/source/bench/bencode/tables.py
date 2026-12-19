@@ -11,13 +11,22 @@ import csv
 from collections import defaultdict
 from pathlib import Path
 
-GROUPS = {
+LEGACY = {
     "Read the wire": ["view", "lt_view", "view_fixed", "events", "events_64", "cursor"],
     "Borrow one encoded field": ["find_view", "view_and_find"],
     "Build typed records": ["parse_into", "parser_for_64", "cursor_typed", "codecs_decode",
                             "view_and_project"],
     "Project an existing index": ["project_only"],
     "Write from typed records": ["serialize", "codecs_encode", "serializer_64"],
+}
+GROUPS = {
+    "Read the wire": ["view", "view_estimated", "lt_view", "view_fixed", "events", "events_64", "cursor"],
+    "Borrow one encoded field": ["find_view", "view_and_find"],
+    "Build typed records": ["decode_into", "decode_into_reuse", "parser_for_64", "cursor_typed",
+                            "codecs_decode", "view_and_project"],
+    "Project an existing index": ["project_only"],
+    "Write from typed records": ["encoder_direct", "encode_string", "codecs_encode",
+                                  "serializer_1", "serializer_64", "serializer_4096", "round_trip"],
 }
 CASES = {"small": 300, "binary": 4, "records": 3}
 
@@ -33,7 +42,7 @@ def read_csv(path, fields):
         require(reader.fieldnames == fields.split(), f"Unexpected columns in {path}")
         for row in reader:
             require(None not in row, f"Extra column in {path}")
-            yield (row.pop("case"), row.pop("operation")), {k: int(v) for k, v in row.items()}
+            yield (row.pop("case"), row.pop("operation")), {k: int(v) for k, v in row.items() if v or k != "retained_bytes"}
 
 
 def render(root):
@@ -56,13 +65,17 @@ def render(root):
             require(r["batch_ns"] > 0 and r["bytes"] > 0, f"Invalid measurement {key}")
             require(sizes.setdefault(case, r["bytes"]) == r["bytes"], f"Different inputs {key}")
             samples[key][n] = r["batch_ns"] / r["iterations"]
+    current = ("small", "view_estimated") in samples
+    groups = GROUPS if current else LEGACY
     fields = "case operation bytes new_calls peak_requested_bytes"
+    if current:
+        fields += " retained_bytes"
     for key, r in read_csv(root / "allocations.csv", fields):
         require(key not in memory and sizes.get(key[0]) == r["bytes"], f"Invalid heap row {key}")
         require(min(r.values()) >= 0, f"Negative measurement {key}")
         memory[key] = r
     peer = any(op == "lt_view" for _, op in samples)
-    keys = {(case, op) for case in CASES for group in GROUPS.values() for op in group
+    keys = {(case, op) for case in CASES for group in groups.values() for op in group
             if (op != "lt_view" or peer)
             and (case != "records" or op not in ("find_view", "view_and_find"))}
     require(samples.keys() == memory.keys() == keys, "Incomplete or unknown operation set")
@@ -73,7 +86,7 @@ def render(root):
              "MiB/s counts wire bytes, including borrowed payloads. The projection-only row "
              "starts with an existing index. Heap figures count requested bytes in a separate "
              "instrumented process. See the benchmark README for scope and limitations.", ""]
-    for title, group in GROUPS.items():
+    for title, group in groups.items():
         lines += ["## " + title, "",
                   "| Input | Operation | Bytes | Median µs | p95 µs | MiB/s | New calls | Peak B |",
                   "|---|---|---:|---:|---:|---:|---:|---:|"]
@@ -94,7 +107,7 @@ def render(root):
                 lines.append(f"| {case} | `{op}` | {size:,} | {med / 1000:.3f} | "
                              f"{p95 / 1000:.3f} | {rate:,.1f} | {calls:,} | {peak:,} |")
         lines.append("")
-    with (root / "summary.csv").open("w", encoding="utf-8", newline="") as f:
+    with (root / ("bencode-summary.csv" if current else "summary.csv")).open("w", encoding="utf-8", newline="") as f:
         csv.writer(f, lineterminator="\n").writerows(summary)
     (root / "tables.md").write_text("\n".join(lines), encoding="utf-8")
     print(f"{len(keys)} workloads validated, {total * len(keys)} batch samples")

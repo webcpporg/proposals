@@ -1,29 +1,25 @@
-# Native CSV measurements
+# Native CSV benchmarks
 
-`native.cpp` times every reading and writing path of the library over the
-same two deterministic tables, the direct native loops beside the shared Wire
-paths. It is not a test and B2 does not build it. Every measurement below is a
-release build (`-O3 -DNDEBUG`); nothing was measured in debug.
+Use the [family procedure](../README.md) for release settings, workload
+definitions, serial collection and raw data validation. This driver now
+uses `codecs::encode`, `codecs::decode` and `codecs::decode_into`. It
+checks fresh and reused destinations and serializer reads at three sizes.
+The original tables below preserve their old operation labels and describe
+earlier sources. Measurements of the unified library are pending.
 
 ## Reproduce
 
-From this directory, with an extracted Boost 1.93.0, the WebCPP superproject
-(for Config, Codecs and Secure) and the Wire source tree:
+From this directory, set `BOOST` to the extracted Boost 1.93.0 release and
+`WEBCPP` to a staged superproject containing Wire, Config, Codecs and Secure.
+Set `WIRE` separately if the Wire sources live elsewhere. The second command
+requires an idle host after all builds and VM activity have stopped.
 
 ```sh
-export BOOST=/path/to/boost_1_93_0
-export WEBCPP=/path/to/webcpp
-export WIRE=/path/to/wire        # the directory holding include/webcpp/wire.hpp
-export CXX=clang++
-bash run.sh /tmp/csv-bench --check   # build and verify every result, no timing
-bash run.sh /tmp/csv-bench           # build, verify, then write timing.csv
+bash run.sh /tmp/csv-check --check
+bash run.sh /tmp/csv-bench run
 ```
 
-`run.sh` compiles Boost.Charconv's sources and `native.cpp` with
-`-std=c++23 -O3 -DNDEBUG`, writes `environment.txt` (compiler, system,
-flags) and `timing.csv`. Before any timing the program checks that every
-reader returns the generated records and that every writer produces the same
-bytes as `csv::serialize`.
+Raw data and the checked summary go to `/tmp/csv-bench/results/csv/`.
 
 ## Inputs
 
@@ -34,10 +30,13 @@ quotes; in the `quoted` table 30% of the notes hold a comma and two quotes, so
 those fields are quoted with doubled quotes. Both tables have a header and CRLF
 line breaks: 1,202,413 and 1,395,309 bytes.
 
-## Operations
+## Earlier CSV table
 
-| Operation | What one run does |
-|---|---|
+The earlier table below has no recorded build identifier. Keep it separate from
+the dated run and from future measurements of the unified sources.
+
+| Operation | plain MB/s | plain ns/row | quoted MB/s | quoted ns/row |
+|---|---:|---:|---:|---:|
 | `parser_events` | 696.1 | 86.4 | 614.7 | 113.5 |
 | `parser_events_4k` | 628.6 | 95.6 | 585.4 | 119.2 |
 | `cursor_native` | 594.2 | 101.2 | 570.7 | 122.2 |
@@ -53,7 +52,7 @@ line breaks: 1,202,413 and 1,395,309 bytes.
 | `codecs_encode` | 260.6 | 230.7 | 269.8 | 258.6 |
 | `round_trip` | 174.9 | 343.8 | 178.4 | 391.0 |
 
-## Results
+## Historical results
 
 Apple M5 Max, macOS 27.0, Apple clang 21.0.0 (clang-2100.5.3.3), measured on
 2026-12-19 after the review fixes. Each figure is the median of 7 batches of

@@ -55,7 +55,8 @@ def environment(programs, webcpp, compiler, flags):
     if platform.system() == "Darwin":
         cpu = capture("sysctl", "-n", "machdep.cpu.brand_string")
     elif Path("/proc/cpuinfo").is_file():
-        cpu = next((s.split(":", 1)[1].strip() for s in Path("/proc/cpuinfo").read_text().splitlines()
+        fields = Path("/proc/cpuinfo").read_text().splitlines()
+        cpu = next((s.split(":", 1)[1].strip() for s in fields
                     if s.startswith("model name")), cpu)
     libraries = {"data_formats": sources(BENCH.parent)}
     for name in ("wire", "codecs", "secure", "config"):

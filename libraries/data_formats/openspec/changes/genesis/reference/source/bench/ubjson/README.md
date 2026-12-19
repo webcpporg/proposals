@@ -1,34 +1,25 @@
-# Native UBJSON measurements
+# Native UBJSON benchmarks
 
-`native.cpp` times the readers and writers of the library on deterministic
-corpora, in a release build, and verifies every operation before timing it.
-It is a program, not a registered test, and it compares nothing outside this
-library.
+Use the [family procedure](../README.md) for release settings, workload
+definitions, serial collection and raw data validation. This driver now
+uses `codecs::encode`, `codecs::decode` and `codecs::decode_into`. It
+checks fresh and reused destinations and serializer reads at three sizes.
+The original tables below preserve their old operation labels and describe
+earlier sources. Measurements of the unified library are pending.
 
 ## Reproduce
 
-Run from this directory with an extracted Boost 1.93.0, the WebCPP
-superproject (for Config) and the include directory of the Wire library:
+From this directory, set `BOOST` to the extracted Boost 1.93.0 release and
+`WEBCPP` to a staged superproject containing Wire, Config, Codecs and Secure.
+Set `WIRE` separately if the Wire sources live elsewhere. The second command
+requires an idle host after all builds and VM activity have stopped.
 
 ```sh
-export BOOST=/path/to/boost_1_93_0
-export WEBCPP=/path/to/webcpp
-export WIRE=/path/to/wire/include
-export CXX=clang++
 bash run.sh /tmp/ubjson-check --check
-bash run.sh /tmp/ubjson-bench
+bash run.sh /tmp/ubjson-bench run
 ```
 
-The script compiles exactly
-
-```sh
-$CXX -std=c++23 -O3 -DNDEBUG -I../include -I"$WIRE" -I"$WEBCPP/libs/config/include" \
-    -isystem "$BOOST" native.cpp -o native
-```
-
-and writes `environment.txt` (compiler, system, flags, hashes of the sources)
-and `timing.csv` (`corpus,operation,input_bytes,median_ns,min_ns,mib_per_s`).
-`--check` stops after the verification.
+Raw data and the checked summary go to `/tmp/ubjson-bench/results/ubjson/`.
 
 ## Corpora
 
@@ -47,26 +38,24 @@ A 64-bit linear congruential generator with seed 20261219 builds every corpus.
   counts events, over the whole input or in 64-byte writes.
 * **cursor**: a cursor walked to its end.
 * **view**: `parse_view` into a growable index from the default resource.
-* **parse_into**, **parser_for_64**, **cursor_typed**: the destination filled
+* **decode_into**, **parser_for_64**, **cursor_typed**: the destination filled
   through `wire::typed_reader`, by the parser over the whole input, by the
   parser in 64-byte writes, and by a cursor through `wire::drive`.
 * **project_only**: `adapters::project` from an existing index;
   **view_and_project** includes the index.
-* **serialize**: the complete encoding into a new string through the
+* **codecs_encode**: the complete encoding into a new byte buffer through the
   serializer; **serializer_64**: the serializer drained through a 64-byte
   buffer, without collecting the output.
-* **round_trip**: serialize then parse_into.
+* **round_trip**: encode then decode_into.
 * **native_handler**: a hand-written handler of named callbacks that fills
-  the records manifest, against **parse_into** (the shared Wire typed reader).
+  the records manifest, against **decode_into** (the shared Wire typed reader).
 * **encoder_direct**: a hand-written loop over the push encoder writing the
   records manifest, against **encoder_wire** (the Wire output traversal and
   structural writer over the same encoder, into the same sink).
 
-Each operation runs three warm-up calls, then 15 batches of at least 20 ms;
-the median and the minimum time per operation are reported. Timed calls
-include constructing and destroying their results.
+## Historical results
 
-## Results
+This earlier run used 15 timed batches after three warm-ups.
 
 Measured on 19 December 2026 from the committed sources (the hashes of
 `native.cpp`, `run.sh` and every header are in `environment.txt`): Apple M5

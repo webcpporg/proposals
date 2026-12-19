@@ -1,35 +1,30 @@
-# Native MessagePack measurements
+# Native MessagePack benchmarks
 
-`native.cpp` times every input and output path of the library on three
-deterministic corpora: push events, pull events, view indexing, typed parsing,
-projection, the encoder, the pull serializer and a round trip. It also compares
-a hand-written loop over cursor events with the shared Wire paths that do the
-same job. The program is not a registered test. It verifies every operation
-once before timing it, outside the timed loop.
+Use the [family procedure](../README.md) for release settings, workload
+definitions, serial collection and raw data validation. This driver now
+uses `codecs::encode`, `codecs::decode` and `codecs::decode_into`. It
+checks fresh and reused destinations and serializer reads at three sizes.
+The original tables below preserve their old operation labels and describe
+earlier sources. Measurements of the unified library are pending.
 
 ## Reproduce
 
-Run from this directory with a C++23 compiler, Bash and an extracted Boost
-1.93.0. `WEBCPP` is a superproject whose `libs/` holds `config`, `wire` and
-`message_pack`. The build is release only: `-O3 -DNDEBUG`.
+From this directory, set `BOOST` to the extracted Boost 1.93.0 release and
+`WEBCPP` to a staged superproject containing Wire, Config, Codecs and Secure.
+Set `WIRE` separately if the Wire sources live elsewhere. The second command
+requires an idle host after all builds and VM activity have stopped.
 
 ```sh
-export WEBCPP=/path/to/webcpp
-export BOOST=/path/to/boost_1_93_0
-export CXX="xcrun clang++"     # or g++, clang++
-bash run.sh /tmp/message-pack-check --check
-bash run.sh /tmp/message-pack-native
+bash run.sh /tmp/message_pack-check --check
+bash run.sh /tmp/message_pack-bench run
 ```
 
-`--check` builds the program and verifies every operation without timing. A
-regular run writes `environment.txt` (compiler, system and flags) and
-`timing.csv`. Each row is the best of 7 batches. A batch runs 200,000
-iterations for the small corpus, 2,000 for records and 200 for binary.
+Raw data and the checked summary go to `/tmp/message_pack-bench/results/message_pack/`.
 
 ## Inputs
 
 An independent writer in `native.cpp` produces the bytes in minimal formats.
-The program first checks that the library's `serialize` writes exactly the same
+The program first checks that the library's `codecs::encode` writes exactly the same
 bytes for each corpus.
 
 | Corpus | Bytes | Content |
@@ -48,15 +43,17 @@ bytes for each corpus.
 | view | `parse_view` building a growable index with the default memory resource, then destroying it |
 | view_fixed | `parse_view` into caller index records, no allocation for the index |
 | cursor_by_hand | The native direct loop: cursor events read by hand into the manifest, no Wire, no UTF-8 check |
-| parse_into | `parse_into`: the recognizer drives `wire::typed_reader`, closed records, UTF-8 checked |
+| decode_into | `codecs::decode_into`: the recognizer drives `wire::typed_reader`, closed records, UTF-8 checked |
 | wire_drive | `wire::drive` from the cursor into `adapters::typed_reader`, the shared Wire pump |
 | view_project | `parse_view` followed by `adapters::project` |
 | encoder | Hand-written encoder calls into a reused vector |
 | adapters_write | `adapters::write`: the Wire output traversal into the same encoder |
 | serializer_4096 | The pull serializer read with a 4,096-byte buffer, reset per run |
-| round_trip | `serialize` then `parse_into` |
+| round_trip | `codecs::encode` then `codecs::decode_into` |
 
-## Results
+## Historical results
+
+This earlier table used the best of seven batches.
 
 Measured on 2026-12-19 on this Mac, release build. Other processes shared the
 machine: the one-minute load average was 5.7 before the run and 6.0 after it.

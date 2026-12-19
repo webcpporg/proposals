@@ -1,34 +1,25 @@
-# Native BSON measurements
+# Native BSON benchmarks
 
-A native benchmark of every reader and writer of the library, not a test. It
-measures the push parser (one buffer and 64-byte fragments), the cursor, the
-generic `wire_cursor` driven by `wire::drive`, view indexing (default
-resource, a monotonic arena and caller storage), typed `parse_into`,
-`parse_view` with `adapters::project`, the push encoder (into a growable
-vector and into a span), the pull serializer with a 4096-byte buffer,
-`serialize` and a round trip. For the records input it also runs the native
-direct loops next to the shared Wire paths: a hand-written decoder over the
-native cursor against `parse_into`, and hand-written view navigation against
-`project`.
+Use the [family procedure](../README.md) for release settings, workload
+definitions, serial collection and raw data validation. This driver now
+uses `codecs::encode`, `codecs::decode` and `codecs::decode_into`. It
+checks fresh and reused destinations and serializer reads at three sizes.
+The original tables below preserve their old operation labels and describe
+earlier sources. Measurements of the unified library are pending.
 
 ## Reproduce
 
-Release mode only (`-O3 -DNDEBUG`); debug builds are never measured. From
-any directory, with absolute paths:
+From this directory, set `BOOST` to the extracted Boost 1.93.0 release and
+`WEBCPP` to a staged superproject containing Wire, Config, Codecs and Secure.
+Set `WIRE` separately if the Wire sources live elsewhere. The second command
+requires an idle host after all builds and VM activity have stopped.
 
 ```sh
-export BOOST=/path/to/boost_1_93_0
-export WEBCPP=/path/to/webcpp
-export WIRE=/path/to/wire        # the Wire source tree, with include/
-export CXX=clang++
-bash run.sh /tmp/bson-bench --check   # build and verify every result once
-bash run.sh /tmp/bson-bench           # build, verify and measure
-python3 tables.py /tmp/bson-bench/results.csv md
+bash run.sh /tmp/bson-check --check
+bash run.sh /tmp/bson-bench run
 ```
 
-`run.sh` compiles `native.cpp` with `-std=c++23 -O3 -DNDEBUG`, writes
-`environment.txt` and `results.csv` (input, operation, bytes, repetitions,
-median nanoseconds per operation over 15 rounds, MB/s).
+Raw data and the checked summary go to `/tmp/bson-bench/results/bson/`.
 
 ## Inputs
 
@@ -42,7 +33,9 @@ encoder and the serializer agree, and every typed path recovers the value.
 | records | 50,369 | A `manifest` of 1,024 file entries and 16 tags |
 | binary | 262,178 | A name and 256 KiB of pseudo-random binary data |
 
-## Results
+## Historical results
+
+The earlier table used 15 rounds. The local `tables.py` reads that original CSV layout.
 
 Measured on an Apple M5 Max, Apple clang version 21.0.0 (clang-2100.5.3.3), macOS 27.0, in release mode.
 The machine was shared with other builds during the run (load average about

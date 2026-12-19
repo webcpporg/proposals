@@ -1,12 +1,12 @@
 # Native Bencode measurements
 
-This small Linux benchmark targets the current reference. It separates borrowed
+This driver uses the [family sampler](../README.md). It separates borrowed
 reads, event processing, typed construction, projection and output. All inputs
 are valid canonical Bencode. The benchmark uses no intermediate Bencode DOM.
 
 ## Reproduce
 
-Run from this directory with GCC, Python 3, Bash and an extracted Boost 1.93.0.
+Run from this directory with Apple Clang or Linux GCC, Python 3, Bash and an extracted Boost 1.93.0.
 Use absolute paths to the WebCPP superproject, the Wire source directory (the
 one that holds `include/webcpp/wire`) and the Boost release. A clean output
 directory keeps each experiment independent.
@@ -15,10 +15,10 @@ directory keeps each experiment independent.
 export WEBCPP=/path/to/webcpp
 export WIRE=/path/to/wire/source
 export BOOST=/path/to/boost_1_93_0
-export CXX=g++
+export CXX=clang++
 bash run.sh /tmp/bencode-check --check
-bash run.sh /tmp/bencode-native
-python3 tables.py /tmp/bencode-native
+bash run.sh /tmp/bencode-native run
+python3 tables.py /tmp/bencode-native/results/bencode
 ```
 
 To include the optional libtorrent view, set `LIBTORRENT` to a clean checkout of
@@ -28,9 +28,9 @@ needed sources alongside the benchmark. No network access or external
 Bencode backend is required by WebCPP.
 
 `--check` builds both programs and verifies every result without timing.
-A regular run writes `environment.txt`, `timing.csv`, `allocations.csv`,
-`summary.csv` and `tables.md`. The Python command regenerates the last two from
-the first two CSV files. It rejects missing batches, duplicate measurements,
+On an idle host, `run` keeps five raw timing files, heap counts, type sizes,
+the family summary and Bencode tables in `results/bencode/`. The Python command
+regenerates the pooled Bencode summary and tables from the raw CSV files. It rejects missing batches, duplicate measurements,
 inconsistent sizes and missing operations.
 
 ## Inputs
@@ -52,7 +52,8 @@ schema examples, not protocol-valid torrent files or DHT packets.
 * Compare **view** with **lt_view** for a fresh borrowed index and release.
   The latter uses `libtorrent::bdecode`. The libraries have different validation
   policies. These valid inputs give comparable outputs, with no claim of
-  equivalent handling of malformed input. **view_fixed** supplies the WebCPP
+  equivalent handling of malformed input. **view_estimated** reserves the known token count before indexing.
+  **view_fixed** supplies the WebCPP
   index storage in advance.
 * **events** feeds one buffer. **events_64** feeds chunks of up to 64 bytes
   to the same named event counter. The handler counts tokens, payload bytes
@@ -64,7 +65,7 @@ schema examples, not protocol-valid torrent files or DHT packets.
 * **cursor** pulls every native event of the stable buffer with `cursor`
   and counts tokens and payload bytes like the event handler. It checks key
   order, unlike **events**.
-* **parse_into**, **parser_for_64**, **codecs_decode** and **view_and_project**
+* **decode_into**, **parser_for_64**, **codecs_decode** and **view_and_project**
   construct an owning typed destination from the same wire data. The second
   operation receives fragments of at most 64 bytes. A small record fits in
   one such fragment. **project_only** starts with an existing index and
@@ -72,13 +73,13 @@ schema examples, not protocol-valid torrent files or DHT packets.
   same destination with the shared `wire::typed_reader`, pumped from the
   cursor through `adapters::wire_cursor`. It compares the native direct
   handler with the format-independent Wire path.
-* **serialize** and **codecs_encode** each produce a complete owning buffer.
+* **encode_string** and **codecs_encode** each produce a complete owning buffer.
   **serializer_64** drains a fresh serializer through a 64-byte scratch
   buffer. It excludes the cost of collecting that output into a second buffer.
 
 ## Measurement limits
 
-Both programs use C++23, `-O2 -DNDEBUG` and section garbage collection.
+Both programs use C++23, `-O3 -DNDEBUG` and section garbage collection.
 Inputs, reference values, fixed index slots and the reusable projection index
 are prepared outside measurement. Each operation runs an untimed verification
 before measurement. The checks include decoded values, original ranges,
@@ -96,34 +97,16 @@ separate instrumented process intercepts global C++ allocation operators
 for one fresh call after verification. The table counts requested bytes
 simultaneously live at the peak. It excludes stack space, allocator overhead,
 preallocated inputs, preexisting indexes, direct C allocations and process RSS.
-All tracked allocations must have been released by the end of the operation.
-No retained-document measurement is inferred from this peak.
+The family sampler records explicit retained-byte checkpoints separately.
+A blank retained value indicates that no checkpoint was taken.
 
-## Refresh the manual
+## Pooled summaries
 
-Run `python3 -B guide.py /tmp/bencode-native ../doc/measurements.adoc` to
-regenerate the manual tables from a complete measurement directory. The
-generator validates both CSV inputs with the same workload and batch checks
-as `tables.py`. Keep the corresponding raw data and environment with the report.
-
-### Pool five independent runs
-
-The checked-in measurements use five processes pinned to the same logical
-CPU on a shared host. Each repeats verification, warm-up and all 31 batches.
-The summary pools all 155 averages per operation. The median is the 78th
-sorted average and the nearest-rank p95 is the 148th. No batches are removed.
-Use a CPU number allowed by the host. For example, after building with
-`bash run.sh /tmp/bencode-native --check`, run the following from this directory.
-
-```sh
-out=/tmp/bencode-native
-taskset -c 2 "$out/heap" > "$out/allocations.csv"
-taskset -c 2 "$out/native" > "$out/timing.csv"
-for n in 2 3 4 5; do
-    taskset -c 2 "$out/native" > "$out/timing-$n.csv"
-done
-python3 -B guide.py "$out" ../doc/measurements.adoc
-```
+The family summary first computes the median within each independent run.
+The additional `bencode-summary.csv` and `tables.md` pool the 155 batch
+averages from all five processes. The Bencode renderer also accepts the
+original operation names and heap columns for historical datasets. Use
+`guide.py` to generate the AsciiDoc tables from a complete result directory.
 
 ## Compare release builds of several trees
 
