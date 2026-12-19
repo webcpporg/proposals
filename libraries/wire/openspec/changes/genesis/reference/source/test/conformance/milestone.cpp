@@ -25,18 +25,20 @@ namespace be = webcpp::bencode;
 namespace cb = webcpp::cbor;
 using boost::system::error_code;
 
+namespace {
 struct file_entry {
     std::string name;
     std::uint64_t size;
     bool operator==(file_entry const&) const = default;
 };
 BOOST_DESCRIBE_STRUCT(file_entry, (), (name, size))
+}  // namespace
 
 template <>
 inline constexpr std::string_view webcpp::wire::field_name<&file_entry::size> = "length";
 
 int main() {
-    file_entry const entry{"demo", 42};
+    file_entry const entry{.name = "demo", .size = 42};
 
     // Bencode compares unsigned key bytes: "length" precedes "name".
     error_code ec;
@@ -59,9 +61,10 @@ int main() {
     auto const encoded = webcpp::codecs::encode(format, entry);
     BOOST_TEST(encoded.has_value());
     auto const cbored = encoded ? *encoded : std::vector<std::uint8_t>{};
-    std::vector<std::uint8_t> const expected{0xa2, 0x64, 0x6e, 0x61, 0x6d, 0x65, 0x64,
-                                             0x64, 0x65, 0x6d, 0x6f, 0x66, 0x6c, 0x65,
-                                             0x6e, 0x67, 0x74, 0x68, 0x18, 0x2a};
+    std::vector<std::uint8_t> const expected{
+        0xa2, 0x64, 0x6e, 0x61, 0x6d, 0x65, 0x64, 0x64, 0x65, 0x6d,
+        0x6f, 0x66, 0x6c, 0x65, 0x6e, 0x67, 0x74, 0x68, 0x18, 0x2a,
+    };
     BOOST_TEST(cbored == expected);
     auto item = cb::views::read(cb::bytes_view(cbored));
     BOOST_TEST(item.has_value());
