@@ -1,0 +1,58 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+import webcpp ;
+
+# Every test sees the Codecs target: the optional header is compiled alone too.
+project : requirements <library>/webcpp/message_pack//message_pack
+    <library>/webcpp/message_pack//codecs ;
+webcpp.targets native emscripten wasip2 wasip3 ;
+webcpp.headers-alone message_pack : ../include ;
+
+webcpp.compile config : config.cpp ;
+webcpp.compile config_no_exceptions : config.cpp : <exception-handling>off ;
+webcpp.compile config_all_off : config.cpp
+    : <define>WEBCPP_NO_EXCEPTIONS <define>WEBCPP_TEST_MESSAGE_PACK_ALL_OFF ;
+webcpp.compile config_developer_defined : config.cpp
+    : <define>WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
+      <define>WEBCPP_TEST_MESSAGE_PACK_DEVELOPER_DEFINED ;
+webcpp.compile ranges : ranges.cpp ;
+webcpp.compile-fail negative_views_temporary : negative/views_temporary.cpp ;
+webcpp.compile-fail negative_views_owner : negative/views_owner.cpp ;
+webcpp.compile-fail negative_cursor_temporary : negative/cursor_temporary.cpp ;
+webcpp.compile-fail negative_integer_bool : negative/integer_bool.cpp ;
+webcpp.compile-fail negative_integer_char : negative/integer_char.cpp ;
+webcpp.compile-fail negative_view_bool : negative/view_bool.cpp ;
+webcpp.compile-fail negative_sink_concept : negative/sink_concept.cpp ;
+webcpp.compile-fail negative_mapping_char : negative/mapping_char.cpp ;
+webcpp.compile-fail negative_mapping_multimap : negative/mapping_multimap.cpp ;
+webcpp.compile-fail negative_mapping_float_key : negative/mapping_float_key.cpp ;
+webcpp.compile-fail negative_mapping_view_temporary : negative/mapping_view_temporary.cpp ;
+webcpp.compile-fail negative_mapping_unsized : negative/mapping_unsized.cpp ;
+webcpp.compile-fail negative_serializer_unsized : negative/serializer_unsized.cpp ;
+webcpp.compile-fail negative_mapping_name_utf8 : negative/mapping_name_utf8.cpp ;
+webcpp.compile-fail negative_mapping_name_utf8_read : negative/mapping_name_utf8_read.cpp ;
+webcpp.compile-fail negative_views_arrow_temporary : negative/views_arrow_temporary.cpp ;
+# Traces of 65,536-member containers need more than the default Wasm heap.
+webcpp.run normative : normative.cpp : <toolset>emscripten:<linkflags>-sALLOW_MEMORY_GROWTH ;
+webcpp.run streaming : streaming.cpp ;
+webcpp.run cursor : cursor.cpp ;
+webcpp.run views : views.cpp ;
+webcpp.run encoder : encoder.cpp ;
+webcpp.run timestamp : timestamp.cpp ;
+webcpp.run differential : differential.cpp ;
+webcpp.run allocation : allocation.cpp : : native ;
+webcpp.run mapping : mapping.cpp ;
+webcpp.run serializer : serializer.cpp ;
+webcpp.run bridge : bridge.cpp ;
+webcpp.run property : property.cpp ;
+webcpp.run codecs : codecs.cpp ;
+webcpp.compile fuzz : fuzz.cpp ;
+webcpp.run fuzz_smoke : fuzz_smoke.cpp fuzz.cpp ;
+webcpp.compile fuzz_encoder : fuzz_encoder.cpp ;
+webcpp.run fuzz_encoder_smoke : fuzz_encoder_smoke.cpp fuzz_encoder.cpp ;
+webcpp.compile fuzz_mapping : fuzz_mapping.cpp ;
+webcpp.run fuzz_mapping_smoke : fuzz_mapping_smoke.cpp fuzz_mapping.cpp ;

@@ -1,0 +1,100 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+// tag::program[]
+#include <webcpp/message_pack.hpp>
+
+#include <boost/describe.hpp>
+#include <boost/system/error_code.hpp>
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+#include <vector>
+
+namespace mp = webcpp::message_pack;
+
+void print_hex(mp::byte_view bytes) {
+    for (auto b : bytes)
+        std::printf("%02x", std::to_integer<unsigned>(b));
+    std::printf("\n");
+}
+
+// tag::typed[]
+struct event_log {
+    std::string what;
+    mp::timestamp at;
+};
+BOOST_DESCRIBE_STRUCT(event_log, (), (what, at))
+// end::typed[]
+
+int main() {
+    // tag::write[]
+    // An application extension of type 1 and three timestamps, each in its smallest layout.
+    std::vector<std::byte> out;
+    mp::encoder writer(mp::append_sink<std::vector<std::byte>>(out), mp::encode_options{});
+    std::byte const point[] = {std::byte{0x0a}, std::byte{0x14}};
+    writer.begin_array(4);
+    writer.ext(1, point);
+    writer.timestamp({1514862245, 0});          // 32-bit layout
+    writer.timestamp({1514862245, 678901234});  // 64-bit layout
+    writer.timestamp({-1, 500000000});          // 96-bit layout: half a second before the epoch
+    writer.end_array();
+    if (!writer.finish())
+        return 1;
+    print_hex(out);
+    // end::write[]
+
+    // tag::read[]
+    // Views expose the signed type and the exact payload of every extension.
+    auto const document = mp::parse_view(out);
+    if (!document)
+        return 2;
+    mp::timestamp last{};
+    for (auto const value : document->root().as_array().value()) {
+        auto const ext = value.as_ext().value();
+        std::printf("type %d, %zu data bytes", ext.type, ext.data.size());
+        if (auto const t = value.as_timestamp()) {
+            std::printf(": %lld s, %u ns", static_cast<long long>(t->seconds), t->nanoseconds);
+            last = *t;
+        }
+        std::printf("\n");
+    }
+    // Checked conversion to a nanosecond time point of the civil calendar.
+    if (auto const point = mp::to_sys_time(last))
+        std::printf("last: %lld ns from the epoch\n",
+                    static_cast<long long>(point->time_since_epoch().count()));
+    // end::read[]
+
+    // tag::invalid[]
+    // A type -1 extension must be a valid timestamp: here nanoseconds reach one billion.
+    std::byte const bad[] = {std::byte{0xd7}, std::byte{0xff}, std::byte{0xee}, std::byte{0x6b},
+                             std::byte{0x28}, std::byte{0x00}, std::byte{0x00}, std::byte{0x00},
+                             std::byte{0x00}, std::byte{0x00}};
+    auto const refused = mp::parse_view(mp::byte_view(bad));
+    std::printf("validated: %s at offset %zu\n", refused.error().code.message().c_str(),
+                refused.error().offset);
+    mp::parse_options opaque{};
+    opaque.timestamps = mp::timestamp_policy::opaque;
+    auto const kept = mp::parse_view(mp::byte_view(bad), opaque);
+    std::printf("opaque: %zu data bytes kept\n", kept->root().payload().size());
+    // end::invalid[]
+
+    // tag::mapping[]
+    // A typed timestamp leaf maps to the extension.
+    boost::system::error_code ec;
+    auto const bytes = mp::serialize(event_log{"boot", {1700000000, 5}}, ec);
+    print_hex(bytes);
+    event_log back;
+    mp::parse_into(back, mp::byte_view(bytes), ec);
+    std::printf("%s at %lld s + %u ns\n", back.what.c_str(),
+                static_cast<long long>(back.at.seconds), back.at.nanoseconds);
+    // end::mapping[]
+    return ec ? 3 : 0;
+}
+
+// end::program[]
