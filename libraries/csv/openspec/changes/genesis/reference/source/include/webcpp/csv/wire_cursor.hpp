@@ -10,6 +10,7 @@
 #include <webcpp/csv/config.hpp>
 
 #include <webcpp/csv/cursor.hpp>
+#include <webcpp/csv/detail/header_names.hpp>
 #include <webcpp/csv/events.hpp>
 #include <webcpp/csv/options.hpp>
 #include <webcpp/csv/source.hpp>
@@ -22,6 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory_resource>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -43,8 +45,23 @@ namespace webcpp::csv {
 */
 class wire_cursor {
     cursor in_;
-    std::pmr::string scratch_;
+    std::pmr::memory_resource* resource_;
+    // Constructed by the first value with doubled quotes, so that a table
+    // without one allocates nothing for it: a standard library may allocate
+    // when it constructs a string (the MSVC STL's checked iterators allocate
+    // a proxy through its allocator).
+    std::optional<std::pmr::string> scratch_;
     wire::event current_{};
+
+    std::pmr::string& scratch() {
+        if (!scratch_) {
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+            detail::probe_proxy(resource_);
+#endif
+            scratch_.emplace(resource_);
+        }
+        return *scratch_;
+    }
 
     [[nodiscard]] std::uint32_t base_depth() const noexcept {
         return in_.frame() == framing::table ? 1 : 0;
@@ -88,9 +105,10 @@ class wire_cursor {
                 if (auto c = f.contiguous()) {
                     value = *c;
                 } else {
-                    scratch_.clear();
-                    f.append_to(scratch_);
-                    value = scratch_;
+                    auto& buffer = scratch();
+                    buffer.clear();
+                    f.append_to(buffer);
+                    value = buffer;
                 }
                 current_ = wire::make_text(value);
                 current_.offset = f.offset();
@@ -114,11 +132,41 @@ public:
     wire_cursor(R&& input, boost::system::error_code& ec,
                 parse_options const& options = parse_options(), framing frame = framing::table,
                 std::pmr::memory_resource* resource = std::pmr::get_default_resource())
-        : in_(std::forward<R>(input), ec, options, frame, resource), scratch_(resource) {
+        : in_(std::forward<R>(input), ec, options, frame, resource), resource_(resource) {
         if (!ec) {
             load(ec);
         }
     }
+
+    /** A Wire cursor cannot be copied. */
+    wire_cursor(wire_cursor const&) = delete;
+    /** A Wire cursor cannot be copy-assigned. */
+    wire_cursor& operator=(wire_cursor const&) = delete;
+
+    /** Transfer the reading position and the scratch resource. */
+    wire_cursor(wire_cursor&&) noexcept = default;
+
+    /** Transfer the reading position, keeping the target scratch resource.
+        @param other Cursor to transfer.
+        @return This cursor.
+    */
+    // Assigning across unequal PMR resources may need new storage.
+    // NOLINTNEXTLINE(bugprone-exception-escape,performance-noexcept-move-constructor)
+    wire_cursor& operator=(wire_cursor&& other) {
+        if (this != &other) {
+            if (other.scratch_) {
+                scratch() = std::move(*other.scratch_);
+            } else if (scratch_) {
+                scratch_->clear();
+            }
+            in_ = std::move(other.in_);
+            current_ = other.current_;
+        }
+        return *this;
+    }
+
+    /** Release the cursor and its scratch storage. */
+    ~wire_cursor() = default;
 
     /** Whether no event is left.
         @return True after the last event or a failure.
@@ -128,7 +176,14 @@ public:
     /** The current generic event.
         @return Valid until next() or skip().
     */
-    [[nodiscard]] wire::event current() const noexcept { return current_; }
+    [[nodiscard]] wire::event current() const noexcept {
+        auto event = current_;
+        // Short strings can live inside the cursor. Rebind after a move.
+        if (event.kind == wire::event_kind::text && scratch_ && in_.current().escapes != 0) {
+            event.data = wire::as_bytes(*scratch_);
+        }
+        return event;
+    }
 
     /** Advance by one generic event.
         @param ec Cleared on success, else the sticky failure.

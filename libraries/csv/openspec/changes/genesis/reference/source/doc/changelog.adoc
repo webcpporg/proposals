@@ -18,4 +18,5 @@
 * Added typed tables of described records by header name or position, through Wire.
 * Added a pull serializer, Wire generic events and a lossless event writer.
 * Added optional WebCPP Codecs support, text/csv media type parameters and RFC 7111 fragments.
+* Fixed encoder allocator propagation, handling of refusing resources and multi-row byte intervals with checked MSVC iterators.
 // end::unreleased[]

@@ -153,9 +153,11 @@ public:
             return {};
         }
         row_range const records(table_, first_, count_);
-        auto const first = records[0].terminated_bytes();
-        auto const last = records[count_ - 1].terminated_bytes();
-        return {first.begin(), last.end()};
+        // The row slices have distinct checked iterator ranges. Use source offsets.
+        auto const first = records[0].offset();
+        auto const last = records[count_ - 1];
+        auto const end = last.offset() + last.terminated_bytes().size();
+        return {table_.source.data() + first, end - first};
     }
 };
 

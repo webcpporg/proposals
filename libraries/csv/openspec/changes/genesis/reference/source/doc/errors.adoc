@@ -101,13 +101,33 @@ byte order mark and an unfinished UTF-8 sequence; pieces never span chunks.
 It allocates only the header names, from a `std::pmr::memory_resource` the
 caller may choose; their storage grows geometrically, so a header costs a
 logarithmic number of allocations and at most a small multiple of its size
-even from a resource that never frees. The index allocates one slot per record and per field
-from a memory resource, or none with caller storage. The Wire cursor owns
-one scratch value, bounded by the field budget, for values with doubled
-quotes. The typed reader keeps one column index per header field, a name
-buffer as long as the longest member name, and a scratch text for a
-non-text leaf that arrives in pieces; the destination allocates what it
-allocates. The serializer's packet holds one encoder operation. With
-exceptions, an allocation failure in the recognizer or the index is
-`allocation_failure`; elsewhere `std::bad_alloc` propagates. Without
-exceptions an allocation failure ends the program.
+even from a resource that never frees. The index allocates one slot per
+record and per field from a memory resource, or none with caller storage.
+The Wire cursor owns one scratch value, bounded by the field budget, for
+values with doubled quotes. Each storage is constructed on first use.
+Without a header, the push parser, cursor, encoder and an index in caller
+storage allocate nothing. The Wire cursor does not allocate before a
+value with doubled quotes. The typed reader keeps one column index per
+header field, a name buffer as long as the longest member name and scratch
+text for a non-text leaf that arrives in pieces. The serializer's packet
+holds one encoder operation.
+
+A copy of an encoder uses the default resource for its header names.
+Move construction transfers the original resource. Both assignments keep
+the target resource, even before the first header name. A move across
+unequal resources copies the names into the target resource. A native
+cursor transfers its resource with its reading position. The Wire cursor
+keeps its own scratch resource on assignment.
+
+With exceptions enabled, a refusal during header collection or index
+growth reports `allocation_failure`. The Wire scratch string and ordinary
+copy and assignment operations can propagate `std::bad_alloc`. Without
+exceptions, exhausted resources can terminate the program.
+
+MSVC debug builds with checked iterators allocate a proxy inside
+`noexcept` container constructors. Before construction the library
+requests and releases a block of the proxy's size and alignment. A
+resource that refuses every request therefore reports the normal error
+on the guarded paths. A resource that accepts the probe and then refuses
+a proxy, or refuses a proxy during a `noexcept` move, can still terminate
+the program. A monotonic arena may retain the probe bytes.

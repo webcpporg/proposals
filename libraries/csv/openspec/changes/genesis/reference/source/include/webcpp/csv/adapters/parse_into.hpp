@@ -220,9 +220,10 @@ class into_handler {
             return true;
         }
         return boost::mp11::mp_with_index<columns::count>(member_, [&](auto i) {
-            using D = boost::mp11::mp_at<wire::public_members<record>, decltype(i)>;
-            using M = std::remove_cvref_t<decltype(std::declval<record&>().*D::pointer)>;
-            return leaf<M>(e, ec);
+            using descriptor = boost::mp11::mp_at<wire::public_members<record>, decltype(i)>;
+            using member_type =
+                std::remove_cvref_t<decltype(std::declval<record&>().*descriptor::pointer)>;
+            return leaf<member_type>(e, ec);
         });
     }
 
@@ -243,10 +244,12 @@ class into_handler {
         header_row_ = false;
         header_seen_ = false;
         field_open_ = false;
+        // An else, not a return after the branch, which MSVC's C4702 calls unreachable.
         if constexpr (kind != shape::record) {
             return offer_kind(wire::event_kind::begin_array, ec);
+        } else {
+            return true;
         }
-        return true;
     }
 
     bool begin_row(event const& e, boost::system::error_code& ec) {
@@ -262,8 +265,12 @@ class into_handler {
             columns_.clear();
             return true;
         }
-        if (kind == shape::record && records_ != 0) {
-            return fail(ec, errc::record_count_mismatch);
+        // A one-record destination takes a single data record. The shape is a constant, which
+        // a plain if would test at run time (MSVC's C4127).
+        if constexpr (kind == shape::record) {
+            if (records_ != 0) {
+                return fail(ec, errc::record_count_mismatch);
+            }
         }
         return offer_kind(wire::event_kind::begin_map, ec);
     }

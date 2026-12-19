@@ -264,7 +264,13 @@ void memory_resources() {
         BOOST_TEST(few_fields.error().code == csv::errc::workspace_exhausted);
         BOOST_TEST_EQ(few_fields.error().where.offset, 19u);
 #ifndef WEBCPP_CSV_NO_EXCEPTIONS
-        // A resource that runs out is an allocation failure, not a crash.
+        auto* const empty = std::pmr::null_memory_resource();
+        auto const refused = csv::parse_view(in, empty);
+        BOOST_TEST(!refused && refused.error().code == csv::errc::allocation_failure);
+        BOOST_TEST(!refused && refused.error().where.offset == 0);
+        auto const no_names = csv::parse_view(in, rows, fields, o, empty);
+        BOOST_TEST(!no_names && no_names.error().code == csv::errc::allocation_failure);
+        // Exhaustion during normal growth is also reported.
         std::array<std::byte, 64> tiny{};
         std::pmr::monotonic_buffer_resource starved(tiny.data(), tiny.size(),
                                                     std::pmr::null_memory_resource());
@@ -275,6 +281,46 @@ void memory_resources() {
     std::pmr::set_default_resource(previous);
     BOOST_TEST(csv::parse_view(in, o, nullptr).error().code == csv::errc::invalid_argument);
     BOOST_TEST(csv::parse_view(in, nullptr).error().code == csv::errc::invalid_argument);
+}
+
+void caller_storage_allocates_nothing() {
+    // Without a header, an index in caller storage allocates nothing at all:
+    // not even what a standard container allocates for itself when it is
+    // constructed or moved (the MSVC STL's checked iterators allocate a proxy,
+    // in noexcept constructors where a refusal ends the program), so a
+    // resource that refuses every allocation serves, and nothing throws.
+    auto const in = "h1,h2\r\na,\"b\"\"c\"\r\nd,e\r\n"sv;
+    std::array<views::row_record, 3> rows;
+    std::array<views::field_record, 6> fields;
+    counting_resource every;
+    {
+        auto doc = csv::parse_view(in, rows, fields, csv::parse_options(), &every);
+        BOOST_TEST(doc.has_value());
+        views::document_view moved = std::move(*doc);
+        BOOST_TEST(moved.rows()[1][1].equals("b\"c"));
+        std::array<views::row_record, 1> other_rows;
+        std::array<views::field_record, 1> other_fields;
+        auto other = csv::parse_view("x"sv, other_rows, other_fields, csv::parse_options(), &every);
+        BOOST_TEST(other.has_value());
+        moved = std::move(*other);
+        BOOST_TEST(moved.rows()[0][0].equals("x"));
+        auto const few =
+            csv::parse_view(in, std::span(rows).first(2), fields, csv::parse_options(), &every);
+        BOOST_TEST(few.error().code == csv::errc::workspace_exhausted);
+    }
+    BOOST_TEST_EQ(every.allocations, 0u);
+    auto refused =
+        csv::parse_view(in, rows, fields, csv::parse_options(), std::pmr::null_memory_resource());
+    BOOST_TEST(refused.has_value());
+    views::document_view const kept = std::move(*refused);
+    BOOST_TEST_EQ(kept.record_count(), 3u);
+    BOOST_TEST(kept.rows()[2][0].equals("d"));
+    // With a header, only the names allocate.
+    csv::parse_options o;
+    o.dialect.header = csv::header_row::present;
+    counting_resource names;
+    BOOST_TEST(csv::parse_view(in, rows, fields, o, &names).has_value());
+    BOOST_TEST(names.allocations > 0u);
 }
 
 void lifetime_across_moves() {
@@ -306,10 +352,10 @@ void lifetime_across_moves() {
             kept_range = source->rows();
             auto const live = second.live;
             auto const allocations = second.allocations;
+            auto const matching = second.matching;
             *target = std::move(*source);
             BOOST_TEST_EQ(first.live, 0u);
-            BOOST_TEST_EQ(second.live, live);
-            BOOST_TEST_EQ(second.allocations, allocations);
+            BOOST_TEST(second.is_bookkeeping(allocations, live, matching, 2));
             BOOST_TEST_EQ(source->record_count(), 0u);
         }
         BOOST_TEST(kept->at(0)->equals("c"));
@@ -403,7 +449,9 @@ void byte_inputs() {
     // A string literal means its characters, without the final zero.
     auto literal = csv::parse_view("p,q");
     BOOST_TEST(literal && literal->rows()[0][1].encoded_bytes() == "q");
-    std::u8string u8 = u8"é,z";
+    // A universal character name keeps the source ASCII: MSVC reads a source without /utf-8 in
+    // its code page, where the two bytes of U+00E9 would be two characters.
+    std::u8string u8 = u8"\u00e9,z";
     BOOST_TEST(csv::parse_view(u8)->rows()[0][0].equals("\xC3\xA9"));
 }
 
@@ -415,6 +463,7 @@ int main() {
     ranges_and_access();
     integers();
     memory_resources();
+    caller_storage_allocates_nothing();
     lifetime_across_moves();
     failures_are_located();
     byte_inputs();

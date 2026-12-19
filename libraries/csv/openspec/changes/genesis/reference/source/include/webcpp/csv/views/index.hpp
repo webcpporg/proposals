@@ -9,6 +9,7 @@
 
 #include <webcpp/csv/config.hpp>
 
+#include <webcpp/csv/detail/header_names.hpp>
 #include <webcpp/csv/detail/machine.hpp>
 #include <webcpp/csv/diagnostic.hpp>
 #include <webcpp/csv/error.hpp>
@@ -51,15 +52,33 @@ struct index_builder;
 class document_view {
     friend struct detail::index_builder;
 
+    // The slots of an index in vectors of a memory resource, constructed
+    // with the first slot. An index in caller storage constructs none: a
+    // standard library may allocate when it constructs or moves a container
+    // (the MSVC STL's checked iterators allocate a proxy through the
+    // container's allocator, in its noexcept constructors as well), and
+    // caller storage allocates nothing.
+    struct owned_index {
+        std::pmr::vector<row_record> rows;
+        std::pmr::vector<field_record> fields;
+
+        explicit owned_index(std::pmr::memory_resource* resource)
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+            : rows(csv::detail::checked_resource(resource)),
+              fields(csv::detail::checked_resource(resource)){}
+#else
+            : rows(resource), fields(resource) {
+        }
+#endif
+    };
+
     detail::table_ref table_{};
     std::size_t records_{};
     std::size_t fields_{};
     bool bom_{};
-    std::pmr::vector<row_record> owned_rows_;
-    std::pmr::vector<field_record> owned_fields_;
+    std::optional<owned_index> owned_;
 
-    explicit document_view(std::pmr::memory_resource* resource)
-        : owned_rows_(resource), owned_fields_(resource) {}
+    document_view() = default;
 
     [[nodiscard]] std::size_t first_data() const noexcept {
         return table_.header && records_ != 0 ? 1 : 0;
@@ -77,8 +96,7 @@ public:
           records_(other.records_),
           fields_(other.fields_),
           bom_(other.bom_),
-          owned_rows_(std::move(other.owned_rows_)),
-          owned_fields_(std::move(other.owned_fields_)) {
+          owned_(std::move(other.owned_)) {
         other.table_.rows = nullptr;
         other.table_.fields = nullptr;
         other.records_ = 0;
@@ -224,11 +242,24 @@ struct index_builder {
     struct build_state {
         /** The document under construction. */
         document_view doc;
+        /** The resource of growable storage. */
+        std::pmr::memory_resource* resource{};
         /** Records indexed so far. */
         std::size_t rows{};
         /** Fields indexed so far. */
         std::size_t fields{};
     };
+
+    /** The growable storage of a build, constructed with its first slot.
+        @param b The build.
+        @return The storage, from the build's resource.
+    */
+    static auto& owned(build_state& b) {
+        if (!b.doc.owned_) {
+            b.doc.owned_.emplace(b.resource);
+        }
+        return *b.doc.owned_;
+    }
 
     [[nodiscard]] errc add_row(build_state& b, event const& e) const {
         row_record* slot{};
@@ -238,11 +269,11 @@ struct index_builder {
             }
             slot = &fixed_rows[b.rows];
         } else {
-            if (auto const code = guarded([&] { b.doc.owned_rows_.emplace_back(); });
+            if (auto const code = guarded([&] { owned(b).rows.emplace_back(); });
                 code != errc::success) {
                 return code;
             }
-            slot = &b.doc.owned_rows_.back();
+            slot = &owned(b).rows.back();
         }
         index_access::open(*slot, static_cast<std::size_t>(e.offset), b.fields);
         ++b.rows;
@@ -257,11 +288,11 @@ struct index_builder {
             }
             slot = &fixed_fields[b.fields];
         } else {
-            if (auto const code = guarded([&] { b.doc.owned_fields_.emplace_back(); });
+            if (auto const code = guarded([&] { owned(b).fields.emplace_back(); });
                 code != errc::success) {
                 return code;
             }
-            slot = &b.doc.owned_fields_.back();
+            slot = &owned(b).fields.back();
         }
         index_access::field(*slot, static_cast<std::size_t>(e.offset),
                             static_cast<std::size_t>(e.end), static_cast<std::size_t>(e.escapes));
@@ -270,7 +301,7 @@ struct index_builder {
     }
 
     void end_row(build_state& b, event const& e) const {
-        auto& slot = fixed ? fixed_rows[b.rows - 1] : b.doc.owned_rows_.back();
+        auto& slot = fixed ? fixed_rows[b.rows - 1] : owned(b).rows.back();
         index_access::close(slot, static_cast<std::size_t>(e.end - length(e.terminator)),
                             static_cast<std::size_t>(e.field), e.terminator);
     }
@@ -278,8 +309,13 @@ struct index_builder {
     void finish(build_state& b) const {
         b.doc.records_ = b.rows;
         b.doc.fields_ = b.fields;
-        b.doc.table_.rows = fixed ? fixed_rows.data() : b.doc.owned_rows_.data();
-        b.doc.table_.fields = fixed ? fixed_fields.data() : b.doc.owned_fields_.data();
+        if (fixed) {
+            b.doc.table_.rows = fixed_rows.data();
+            b.doc.table_.fields = fixed_fields.data();
+        } else if (b.doc.owned_) {
+            b.doc.table_.rows = b.doc.owned_->rows.data();
+            b.doc.table_.fields = b.doc.owned_->fields.data();
+        }
     }
 
     [[nodiscard]] errc consume(build_state& b, event const& e) const {
@@ -296,7 +332,7 @@ struct index_builder {
 
     [[nodiscard]] result<document_view> build(std::string_view input, parse_options const& options,
                                               std::pmr::memory_resource* resource) const {
-        build_state b{.doc = document_view(resource)};
+        build_state b{.doc = document_view(), .resource = resource};
         b.doc.table_.source = input;
         b.doc.table_.quote = options.dialect.quote;
         b.doc.table_.header = options.dialect.header == header_row::present;
@@ -324,6 +360,21 @@ struct index_builder {
             }
             if (e.kind == event_kind::table_end) {
                 finish(b);
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+                if (b.doc.owned_) {
+                    auto const code = guarded([&] {
+                        // Moving the document into the result transfers two vectors.
+                        csv::detail::probe_proxy(resource);
+                        csv::detail::probe_proxy(resource);
+                    });
+                    if (code != errc::success) {
+                        return diagnostic{
+                            .code = make_error_code(code),
+                            .where = {.offset = e.offset, .row = e.row, .field = e.field},
+                        };
+                    }
+                }
+#endif
                 return std::move(b.doc);
             }
         }
@@ -373,7 +424,9 @@ template <stable_input R, detail::index_resource P>
 /** Index a table into caller storage, allocating no slot.
 
     A failed build may have written scratch slots but exposes no partial
-    table. Header names, kept to check duplicates, use the resource.
+    table. Header names, kept to check duplicates, use the resource; without
+    a header nothing is allocated at all, so a resource that refuses every
+    allocation, such as std::pmr::null_memory_resource(), serves.
     @tparam R Stable input.
     @param input Whole table, kept alive and unchanged.
     @param rows One slot per record, kept alive with the document.

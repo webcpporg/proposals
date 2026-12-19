@@ -212,10 +212,10 @@ void move_assignment() {
         name = source.header_name(1);
         auto const allocations = second.allocations;
         auto const live = second.live;
+        auto const matching = second.matching;
         target = std::move(source);
         BOOST_TEST_EQ(first.live, 0u);
-        BOOST_TEST_EQ(second.allocations, allocations);
-        BOOST_TEST_EQ(second.live, live);
+        BOOST_TEST(second.is_bookkeeping(allocations, live, matching, 2));
     }
     BOOST_TEST_EQ(name, "length");
     BOOST_TEST(target.header_name(1).data() == name.data());
@@ -268,6 +268,32 @@ void wide_header() {
     }
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(bounded.header_size(), 4096u);
+}
+
+void no_header_allocates_nothing() {
+    // The recognizer allocates only header names, and constructs their
+    // storage with the first one: without a header nothing is allocated at
+    // all, not even what a standard container allocates for itself (the MSVC
+    // STL's checked iterators allocate a proxy, in noexcept constructors
+    // where a refusal ends the program), so a resource that refuses every
+    // allocation serves.
+    auto const in = "a,\"b,b\",\"c\"\"d\"\r\n1,2,3"sv;
+    test::counting_resource every;
+    error_code ec;
+    {
+        csv::cursor c(in, ec, csv::parse_options(), csv::framing::table, &every);
+        BOOST_TEST_EQ(walk(c).size(), 13u);
+        csv::cursor const moved = std::move(c);
+        BOOST_TEST(moved.done());
+    }
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(every.allocations, 0u);
+    csv::cursor refused(in, ec, csv::parse_options(), csv::framing::rows,
+                        std::pmr::null_memory_resource());
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(walk(refused).size(), 11u);
+    BOOST_TEST(!refused.error());
+    BOOST_TEST_EQ(refused.header_size(), 0u);
 }
 
 /** The key-printing visitor of the shared conformance tests: prints positions,
@@ -373,6 +399,58 @@ void wire_presentation() {
     BOOST_TEST_EQ(broken.native().location().offset, 3u);
 }
 
+void move_wire_scratch() {
+    test::counting_resource first;
+    test::counting_resource second;
+    error_code ec;
+    csv::wire_cursor target("x"sv, ec, csv::parse_options(), csv::framing::rows, &first);
+    auto const input = R"("a""b","a field too long for the short string ""buffer""")"sv;
+    csv::wire_cursor source(input, ec, csv::parse_options(), csv::framing::rows, &second);
+    source.next(ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(wire::as_text(source.current().data), "a\"b");
+    csv::wire_cursor moved(std::move(source));
+    BOOST_TEST_EQ(wire::as_text(moved.current().data), "a\"b");
+    target = std::move(moved);
+    BOOST_TEST_EQ(wire::as_text(target.current().data), "a\"b");
+    auto const before = second.allocations;
+    target.next(ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(wire::as_text(target.current().data),
+                  "a field too long for the short string \"buffer\"");
+    BOOST_TEST_EQ(second.allocations, before);
+    BOOST_TEST(first.live > 0u);
+}
+
+void wire_scratch_on_demand() {
+    // The Wire cursor constructs its scratch with the first value with
+    // doubled quotes: before one, nothing is allocated for it.
+    test::counting_resource every;
+    error_code ec;
+    {
+        csv::wire_cursor w("a,\"b,b\"\r\n1,2"sv, ec, csv::parse_options(), csv::framing::table,
+                           &every);
+        printer p;
+        BOOST_TEST(wire::drive(w, p, ec) == wire::drive_status::completed);
+        BOOST_TEST_EQ(p.out, "0r[ 1e[ 2e'a' 2e'b,b' 1e] 1e[ 2e'1' 2e'2' 1e] 0r] ");
+    }
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(every.allocations, 0u);
+    csv::wire_cursor refused("a,b\r\n1,2"sv, ec, csv::parse_options(), csv::framing::rows,
+                             std::pmr::null_memory_resource());
+    printer r;
+    BOOST_TEST(wire::drive(refused, r, ec) == wire::drive_status::completed);
+    BOOST_TEST_EQ(r.out, "0r[ 1e'a' 1e'b' 0r] 0r[ 1e'1' 1e'2' 0r] ");
+    // A value with doubled quotes is unescaped into the scratch, from the
+    // resource; one too long for any short string buffer allocates.
+    csv::wire_cursor escaped(R"("a value too long for a short string ""buffer""")"sv, ec,
+                             csv::parse_options(), csv::framing::rows, &every);
+    printer q;
+    BOOST_TEST(wire::drive(escaped, q, ec) == wire::drive_status::completed);
+    BOOST_TEST_EQ(q.out, "0r[ 1e'a value too long for a short string \"buffer\"' 0r] ");
+    BOOST_TEST(every.allocations > 0u);
+}
+
 }  // namespace
 
 int main() {
@@ -384,6 +462,9 @@ int main() {
     header_names();
     move_assignment();
     wide_header();
+    no_header_allocates_nothing();
     wire_presentation();
+    move_wire_scratch();
+    wire_scratch_on_demand();
     return boost::report_errors();
 }
