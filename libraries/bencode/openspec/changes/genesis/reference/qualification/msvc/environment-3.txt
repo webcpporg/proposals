@@ -1,0 +1,107 @@
+Apple clang version 21.0.0 (clang-2100.5.3.3)
+Target: arm64-apple-darwin27.0.0
+Thread model: posix
+InstalledDir: /Applications/Xcode.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin
+Darwin 27.0.0 arm64
+Apple M5 Max
+18
+6
+12
+Boost 1.93.0
+Flags -std=c++23 -O3 -DNDEBUG -ffunction-sections -fdata-sections -Wl\,-dead_strip -I$WIRE/webcpp-base/libs/config/include -I$WIRE/webcpp-base/libs/codecs/include -I$WIRE/webcpp-base/libs/secure/include -I$WIRE/pw/libraries/wire/openspec/changes/genesis/reference/source/include -isystem $WIRE/boost_1_93_0
+Runs 31, idle load below 20
+78f37346d50034e59ebf881e95bb8efb8be1812b735a9b9635ea91564b15a04e  $WIRE/runs/m-bencode-trees/final3/source/bench/compare.sh
+9db680df7cb3814981af502e254048612404ddf8cbdf266ce1e7bf30dde33548  $WIRE/runs/m-bencode-trees/final3/source/bench/compare.py
+base $WIRE/runs/m-bencode-trees/base/source
+f7403acf8a7fedd3c8b12f0f0743a9a88c295c47f80eea532e07e67ddbe5d09d  native.cpp
+529efdeb7693b330658abcc1bb3dbff9441d6bd4912c3cc5a0433e94559d78cd  cases.hpp
+dd4dd363fb972bbd26ec701c1fe6352d7b1dfe1bb8b821f8b5bf2094a019d7de  heap.cpp
+d6ee89a5b7624d7e5e7d258b82db6680942bbf7cc4f985e8b1732a69dff04f39  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode.hpp
+e41b5128e2ed600b68ca8e5a88b5035ed5e088084d41f8dc063b18f6afb69c7d  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/adapters.hpp
+accc66a233fb9d21417612882ee54b037e4349f1dc9e5ed96800ee8a8e55bd51  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/adapters/emit.hpp
+32d3285b81224eab6a7cb037b989a69f097ac2174270b58238c33046b1c2d026  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/adapters/parse_into.hpp
+7d075227fb33d543b8ed0819556fcfc771f632016653c95f474ed3c7571d1bf1  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/adapters/project.hpp
+bb9fd858c2ea6ae3762402f53fe3cd454ac322c5f014a7a64c353108cfeb1489  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/adapters/record.hpp
+d5d6dbc572ebd795c927dc081086dd74f61db18a309d8945c83c0e520e4ddcce  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/adapters/wire.hpp
+29105e7deeb83f2082a7eea44095c808c087d7a33d0b5137948feeb6bcf84819  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/basic_parser.hpp
+9287b2fc877d457d9877c88489400ee1181a7f036f15843e9b37a5c229ef1b8b  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/codecs.hpp
+2739d3ff9ceff8d3585abb63c5f955445bae94bf07964cf8a8e0129148bbc86d  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/config.hpp
+e75b6ef74356cdc23542576ce9cd72eb976e4d38315ca6227341605daede1c0f  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/cursor.hpp
+dea1152aa47045652840d7416ef571788a128562350e44fb0c31572d8ad72d16  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/detail/integer_projection.hpp
+6564b2f7b8d0bec763379be35b91417c6d893df4aad526ca5918b4061e525230  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/detail/reader.hpp
+7f0accc4266ebd538608298e072b8b53de07d0729301536db19fed556f69a1a6  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/detail/write_packet.hpp
+c76368dcc809cb03d9f1da2fac4bd9459abef8614986266df69e9a771b58263e  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/diagnostic.hpp
+7c5047f5348c13b9ee5cb2be89abc25aa5a6a2ed28924b79f1fa8365c5a4de17  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/encoder.hpp
+c38063d94cd20c15fba9848cf04900698cb44d16ab171986fb9b07205ae2bd16  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/error.hpp
+62ed19eed3a3643a0681d8f7cd2bba5198d2a4f30f3ce14598dadb16e956b3aa  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/events.hpp
+951a0c3cc48b51c6148b169bde48753cf10611c9b46d7b39cf10d8f4e1d884d7  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/options.hpp
+fe8a5cd6cee3e9c1cb554cd66de314c07f3b52f9feace3cc4d40a2e340da177e  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/serializer.hpp
+22da26eeb3454b1e3eaa6cab7d8e3f0b93623f5177425f09e1cbd17a8f4ee40f  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/sink.hpp
+396832431a2bc4c38b94f7fe12bab7e0cc405dae453b460334c1f13468135f50  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/types.hpp
+4011a555b237c11d91fbb7499f80bfecd238d67a133ad361bbf2674f831dfba3  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/validate.hpp
+f21e6efe1eb9022e65ec7ce87060c404ca5acfc3ef71af83bdd5bc35109b038e  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/views.hpp
+366328e29e0741f9fcf54138760d5f68d80b35334134ba7e438850afea408e99  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/views/container.hpp
+5365e943ca5578628de3787928eab77c3993cf373e9a3fec0249ede3d063110f  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/views/index.hpp
+ea95013b02fbdf92371a127c1165a3297b0853cb14a16b6dd913b9353d7e9424  $WIRE/runs/m-bencode-trees/base/source/include/webcpp/bencode/views/value.hpp
+final $WIRE/runs/m-bencode-trees/final3/source
+f7403acf8a7fedd3c8b12f0f0743a9a88c295c47f80eea532e07e67ddbe5d09d  native.cpp
+529efdeb7693b330658abcc1bb3dbff9441d6bd4912c3cc5a0433e94559d78cd  cases.hpp
+dd4dd363fb972bbd26ec701c1fe6352d7b1dfe1bb8b821f8b5bf2094a019d7de  heap.cpp
+d6ee89a5b7624d7e5e7d258b82db6680942bbf7cc4f985e8b1732a69dff04f39  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode.hpp
+e41b5128e2ed600b68ca8e5a88b5035ed5e088084d41f8dc063b18f6afb69c7d  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/adapters.hpp
+accc66a233fb9d21417612882ee54b037e4349f1dc9e5ed96800ee8a8e55bd51  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/adapters/emit.hpp
+32d3285b81224eab6a7cb037b989a69f097ac2174270b58238c33046b1c2d026  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/adapters/parse_into.hpp
+7d075227fb33d543b8ed0819556fcfc771f632016653c95f474ed3c7571d1bf1  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/adapters/project.hpp
+bb9fd858c2ea6ae3762402f53fe3cd454ac322c5f014a7a64c353108cfeb1489  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/adapters/record.hpp
+d5d6dbc572ebd795c927dc081086dd74f61db18a309d8945c83c0e520e4ddcce  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/adapters/wire.hpp
+29105e7deeb83f2082a7eea44095c808c087d7a33d0b5137948feeb6bcf84819  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/basic_parser.hpp
+9287b2fc877d457d9877c88489400ee1181a7f036f15843e9b37a5c229ef1b8b  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/codecs.hpp
+2739d3ff9ceff8d3585abb63c5f955445bae94bf07964cf8a8e0129148bbc86d  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/config.hpp
+e75b6ef74356cdc23542576ce9cd72eb976e4d38315ca6227341605daede1c0f  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/cursor.hpp
+8849d20a3e5d5299df109a89de5f73d3e2e6d8275377099c11191dc2584ac613  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/detail/integer_projection.hpp
+ad69655afd292b9b475b057ee8bf77b8af93adc6feb70b1b327835f89dd2f55a  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/detail/reader.hpp
+7f0accc4266ebd538608298e072b8b53de07d0729301536db19fed556f69a1a6  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/detail/write_packet.hpp
+c76368dcc809cb03d9f1da2fac4bd9459abef8614986266df69e9a771b58263e  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/diagnostic.hpp
+be70bf7fa2f820a6f3b285c7696986653d033c9b3e7656372dd71d77ad21b699  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/encoder.hpp
+c38063d94cd20c15fba9848cf04900698cb44d16ab171986fb9b07205ae2bd16  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/error.hpp
+62ed19eed3a3643a0681d8f7cd2bba5198d2a4f30f3ce14598dadb16e956b3aa  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/events.hpp
+951a0c3cc48b51c6148b169bde48753cf10611c9b46d7b39cf10d8f4e1d884d7  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/options.hpp
+fe8a5cd6cee3e9c1cb554cd66de314c07f3b52f9feace3cc4d40a2e340da177e  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/serializer.hpp
+22da26eeb3454b1e3eaa6cab7d8e3f0b93623f5177425f09e1cbd17a8f4ee40f  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/sink.hpp
+396832431a2bc4c38b94f7fe12bab7e0cc405dae453b460334c1f13468135f50  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/types.hpp
+4011a555b237c11d91fbb7499f80bfecd238d67a133ad361bbf2674f831dfba3  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/validate.hpp
+f21e6efe1eb9022e65ec7ce87060c404ca5acfc3ef71af83bdd5bc35109b038e  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/views.hpp
+366328e29e0741f9fcf54138760d5f68d80b35334134ba7e438850afea408e99  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/views/container.hpp
+f3df9669831a63e770d3322a178876364d8f3359d1ffca2eda1a0e5ebf54a502  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/views/index.hpp
+ea95013b02fbdf92371a127c1165a3297b0853cb14a16b6dd913b9353d7e9424  $WIRE/runs/m-bencode-trees/final3/source/include/webcpp/bencode/views/value.hpp
+base2 $WIRE/runs/m-bencode-trees/base2/source
+f7403acf8a7fedd3c8b12f0f0743a9a88c295c47f80eea532e07e67ddbe5d09d  native.cpp
+529efdeb7693b330658abcc1bb3dbff9441d6bd4912c3cc5a0433e94559d78cd  cases.hpp
+dd4dd363fb972bbd26ec701c1fe6352d7b1dfe1bb8b821f8b5bf2094a019d7de  heap.cpp
+d6ee89a5b7624d7e5e7d258b82db6680942bbf7cc4f985e8b1732a69dff04f39  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode.hpp
+e41b5128e2ed600b68ca8e5a88b5035ed5e088084d41f8dc063b18f6afb69c7d  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/adapters.hpp
+accc66a233fb9d21417612882ee54b037e4349f1dc9e5ed96800ee8a8e55bd51  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/adapters/emit.hpp
+32d3285b81224eab6a7cb037b989a69f097ac2174270b58238c33046b1c2d026  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/adapters/parse_into.hpp
+7d075227fb33d543b8ed0819556fcfc771f632016653c95f474ed3c7571d1bf1  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/adapters/project.hpp
+bb9fd858c2ea6ae3762402f53fe3cd454ac322c5f014a7a64c353108cfeb1489  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/adapters/record.hpp
+d5d6dbc572ebd795c927dc081086dd74f61db18a309d8945c83c0e520e4ddcce  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/adapters/wire.hpp
+29105e7deeb83f2082a7eea44095c808c087d7a33d0b5137948feeb6bcf84819  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/basic_parser.hpp
+9287b2fc877d457d9877c88489400ee1181a7f036f15843e9b37a5c229ef1b8b  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/codecs.hpp
+2739d3ff9ceff8d3585abb63c5f955445bae94bf07964cf8a8e0129148bbc86d  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/config.hpp
+e75b6ef74356cdc23542576ce9cd72eb976e4d38315ca6227341605daede1c0f  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/cursor.hpp
+dea1152aa47045652840d7416ef571788a128562350e44fb0c31572d8ad72d16  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/detail/integer_projection.hpp
+6564b2f7b8d0bec763379be35b91417c6d893df4aad526ca5918b4061e525230  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/detail/reader.hpp
+7f0accc4266ebd538608298e072b8b53de07d0729301536db19fed556f69a1a6  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/detail/write_packet.hpp
+c76368dcc809cb03d9f1da2fac4bd9459abef8614986266df69e9a771b58263e  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/diagnostic.hpp
+7c5047f5348c13b9ee5cb2be89abc25aa5a6a2ed28924b79f1fa8365c5a4de17  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/encoder.hpp
+c38063d94cd20c15fba9848cf04900698cb44d16ab171986fb9b07205ae2bd16  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/error.hpp
+62ed19eed3a3643a0681d8f7cd2bba5198d2a4f30f3ce14598dadb16e956b3aa  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/events.hpp
+951a0c3cc48b51c6148b169bde48753cf10611c9b46d7b39cf10d8f4e1d884d7  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/options.hpp
+fe8a5cd6cee3e9c1cb554cd66de314c07f3b52f9feace3cc4d40a2e340da177e  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/serializer.hpp
+22da26eeb3454b1e3eaa6cab7d8e3f0b93623f5177425f09e1cbd17a8f4ee40f  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/sink.hpp
+396832431a2bc4c38b94f7fe12bab7e0cc405dae453b460334c1f13468135f50  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/types.hpp
+4011a555b237c11d91fbb7499f80bfecd238d67a133ad361bbf2674f831dfba3  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/validate.hpp
+f21e6efe1eb9022e65ec7ce87060c404ca5acfc3ef71af83bdd5bc35109b038e  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/views.hpp
+366328e29e0741f9fcf54138760d5f68d80b35334134ba7e438850afea408e99  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/views/container.hpp
+5365e943ca5578628de3787928eab77c3993cf373e9a3fec0249ede3d063110f  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/views/index.hpp
+ea95013b02fbdf92371a127c1165a3297b0853cb14a16b6dd913b9353d7e9424  $WIRE/runs/m-bencode-trees/base2/source/include/webcpp/bencode/views/value.hpp
