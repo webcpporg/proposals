@@ -14,7 +14,7 @@ requires.
 
 Wire holds no grammar. Each format keeps its token recognizer, framing, length rules, escaping,
 canonical rules, native events, native views and error codes. A format supplies a small
-_binding_ that says which C++ types are its leaves, how a view is navigated and how a writer
+_binding_ that says which {cpp} types are its leaves, how a view is navigated and how a writer
 is driven. Wire contains no concrete format, no document model, no JSON storage, no transport
 and no runtime, and builds without any of them.
 
@@ -26,13 +26,13 @@ can choose:
 
 [source,cpp]
 ----
-include::../example/schema.cpp[lines=9..-1]
+include::{examples}/schema.cpp[tag=program,indent=0]
 ----
 
 Output:
 
 ----
-include::../example/schema.expected[]
+include::{examples}/schema.expected[]
 ----
 
 Bencode writes `d6:lengthi42e4:name4:demoe` (unsigned byte order) and deterministic CBOR writes
@@ -147,13 +147,13 @@ error leaves the cursor on the rejected event.
 
 [source,cpp]
 ----
-include::../example/pump.cpp[lines=9..-1]
+include::{examples}/pump.cpp[tag=program,indent=0]
 ----
 
 Output:
 
 ----
-include::../example/pump.expected[]
+include::{examples}/pump.expected[]
 ----
 
 `wire::position_tracker` computes positions for formats whose maps alternate keys and values

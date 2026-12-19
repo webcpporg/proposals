@@ -12,7 +12,7 @@
                 "webcpp/bson",
                 "webcpp/ubjson",
                 "webcpp/csv",
-                "webcpp/grammars",
+                "webcpp/data_formats",
                 "webcpp/document",
                 "webcpp/codecs",
                 "webcpp/crypto",

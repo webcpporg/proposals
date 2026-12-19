@@ -7,6 +7,7 @@
 // Pump events from a cursor into two visitors: one stops after each key and
 // resumes without redelivery, the other fills an application record.
 
+// tag::program[]
 #include <webcpp/wire.hpp>
 
 #include <boost/describe.hpp>
@@ -95,3 +96,4 @@ int main() {
     wire::drive(input, reader, ec);
     std::cout << "record " << out.name << ' ' << out.size << (ec ? " error" : "") << '\n';
 }
+// end::program[]

@@ -7,6 +7,7 @@
 // Describe a record once, rename one member for every format and print the
 // key orders a format can select at run time.
 
+// tag::program[]
 #include <webcpp/wire/schema.hpp>
 
 #include <boost/describe.hpp>
@@ -58,3 +59,4 @@ int main() {
     print("length_first", wire::key_order::length_first);
     std::cout << "find(\"length\") = member " << schema::find("length") << '\n';
 }
+// end::program[]
