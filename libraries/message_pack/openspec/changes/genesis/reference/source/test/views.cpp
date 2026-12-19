@@ -8,6 +8,7 @@
 // accessors, ranges, lookups by any key, PMR and fixed record storage, and
 // budgets.
 
+#include "support/bookkeeping.hpp"
 #include "support/common.hpp"
 
 #include <boost/core/lightweight_test.hpp>
@@ -198,7 +199,8 @@ void scalars() {
     BOOST_TEST_EQ(v[0].size(), 0u);
 }
 
-/** A resource that counts its live bytes and requests. */
+/** A resource that counts its live bytes, and the requests other than a standard container's own
+    bookkeeping (support/bookkeeping.hpp). */
 struct tracked final : std::pmr::memory_resource {
     std::size_t live{};
     std::size_t requests{};
@@ -206,9 +208,11 @@ struct tracked final : std::pmr::memory_resource {
 
 private:
     void* do_allocate(std::size_t n, std::size_t alignment) override {
-        ++requests;
         live += n;
-        largest = (std::max)(largest, n);
+        if (!is_bookkeeping(n, alignment)) {
+            ++requests;
+            largest = (std::max)(largest, n);
+        }
         return std::pmr::new_delete_resource()->allocate(n, alignment);
     }
 

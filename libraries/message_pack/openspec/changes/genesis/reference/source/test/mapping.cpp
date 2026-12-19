@@ -11,6 +11,7 @@
 // deterministic profile; Boost.Container and Boost.MultiIndex destinations;
 // incremental typed parsing at every split.
 
+#include "support/bookkeeping.hpp"
 #include "support/common.hpp"
 #include "support/model.hpp"
 
@@ -111,12 +112,15 @@ BOOST_DESCRIBE_STRUCT(wide_record, (),
                        b9, c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, d0, d1, d2, d3, d4, d5, d6, d7,
                        d8, d9))
 
-/** A resource that remembers the largest request it served. */
+/** A resource that remembers the largest request it served, a standard container's own
+    bookkeeping (support/bookkeeping.hpp) left out. */
 class largest_request final : public std::pmr::memory_resource {
     std::size_t largest_{};
 
     void* do_allocate(std::size_t n, std::size_t align) override {
-        largest_ = (std::max)(largest_, n);
+        if (!is_bookkeeping(n, align)) {
+            largest_ = (std::max)(largest_, n);
+        }
         return std::pmr::new_delete_resource()->allocate(n, align);
     }
 
