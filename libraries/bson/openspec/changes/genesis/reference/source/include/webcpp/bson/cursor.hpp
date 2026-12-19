@@ -100,7 +100,7 @@ public:
         @param mode Root framing.
         @param resource Non-null resource for nesting beyond 16 levels.
     */
-    cursor(byte_view input, code& ec, parse_options const& options = {},
+    cursor(byte_view input, code& ec, parse_options const& options = parse_options(),
            bson::framing mode = framing::single,
            std::pmr::memory_resource* resource = std::pmr::get_default_resource())
         : input_(input), machine_(options, resource), framing_(mode) {
@@ -117,13 +117,14 @@ public:
         @par Exceptions
         Throws `boost::system::system_error` when the input fails before the first event.
     */
-    explicit cursor(byte_view input, parse_options const& options = {},
+    explicit cursor(byte_view input, parse_options const& options = parse_options(),
                     bson::framing mode = framing::single,
                     std::pmr::memory_resource* resource = std::pmr::get_default_resource())
         : input_(input), machine_(options, resource), framing_(mode) {
         advance();
-        if (error_)
+        if (error_) {
             boost::system::throw_exception_from_error(error_, BOOST_CURRENT_LOCATION);
+        }
     }
 #endif
 
@@ -132,7 +133,7 @@ public:
     */
     template <class R>
         requires(std::ranges::contiguous_range<R> && !std::ranges::borrowed_range<R>)
-    cursor(R&&, code&, parse_options const& = {}, bson::framing = framing::single,
+    cursor(R&&, code&, parse_options const& = parse_options(), bson::framing = framing::single,
            std::pmr::memory_resource* = std::pmr::get_default_resource()) = delete;
 
     /** Refuse a temporary owning range, which would leave the cursor dangling.
@@ -140,7 +141,7 @@ public:
     */
     template <class R>
         requires(std::ranges::contiguous_range<R> && !std::ranges::borrowed_range<R>)
-    explicit cursor(R&&, parse_options const& = {}, bson::framing = framing::single,
+    explicit cursor(R&&, parse_options const& = parse_options(), bson::framing = framing::single,
                     std::pmr::memory_resource* = std::pmr::get_default_resource()) = delete;
 
     /** The current event.
@@ -178,8 +179,9 @@ public:
         @param ec Cleared, or the sticky failure.
     */
     void next(code& ec) {
-        if (!done_)
+        if (!done_) {
             advance();
+        }
         ec = error_;
     }
 
@@ -197,10 +199,11 @@ public:
         }
         std::size_t depth = 0;
         do {
-            if (opens(current_.kind))
+            if (opens(current_.kind)) {
                 ++depth;
-            else if (closes(current_.kind) && depth != 0)
+            } else if (closes(current_.kind) && depth != 0) {
                 --depth;
+            }
             advance();
         } while (depth != 0 && !done_);
         ec = error_;

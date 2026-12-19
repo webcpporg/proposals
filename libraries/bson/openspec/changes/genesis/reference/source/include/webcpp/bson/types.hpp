@@ -20,11 +20,12 @@
 #include <ranges>
 #include <span>
 #include <string_view>
+#include <type_traits>
 
 namespace webcpp::bson {
 
 /** Borrowed read-only octets. */
-using byte_view = wire::byte_view;
+using wire::byte_view;
 
 /** View the characters of a string as octets without copying.
     @param text Characters, embedded zeroes included.
@@ -50,7 +51,7 @@ inline constexpr std::size_t format_max_size = 0x7fffffff;
     This is a server policy, not a BSON format rule. Select it with
     limits::max_document_size when the output is meant for a MongoDB server.
 */
-inline constexpr std::size_t mongodb_max_document_size = 16 * 1024 * 1024;
+inline constexpr std::size_t mongodb_max_document_size = std::size_t{16} * 1024 * 1024;
 
 /** The element types of BSON 1.1, valued as their type bytes.
 
@@ -198,10 +199,11 @@ struct decimal128 {
     friend constexpr bool operator==(decimal128 const&, decimal128 const&) = default;
 
 private:
-    constexpr std::uint64_t load(std::size_t at) const noexcept {
+    [[nodiscard]] constexpr std::uint64_t load(std::size_t at) const noexcept {
         std::uint64_t v = 0;
-        for (std::size_t i = 8; i-- > 0;)
-            v = (v << 8) | static_cast<std::uint64_t>(bytes[at + i]);
+        for (std::size_t i = 8; i-- > 0;) {
+            v = (v << 8U) | static_cast<std::uint64_t>(bytes[at + i]);
+        }
         return v;
     }
 };
@@ -282,9 +284,11 @@ namespace detail {
 /** Read a little-endian unsigned integer of N bytes. */
 template <class T>
 [[nodiscard]] inline T load_le(std::byte const* p) noexcept {
+    static_assert(std::is_unsigned_v<T>);
     T v{};
-    for (std::size_t i = sizeof(T); i-- > 0;)
-        v = static_cast<T>((v << 8) | static_cast<T>(p[i]));
+    for (std::size_t i = sizeof(T); i-- > 0;) {
+        v = static_cast<T>((v << 8U) | static_cast<T>(p[i]));
+    }
     return v;
 }
 
@@ -296,9 +300,10 @@ template <class T>
 /** Write a little-endian unsigned integer of N bytes. */
 template <class T>
 inline void store_le(std::byte* p, T v) noexcept {
+    static_assert(std::is_unsigned_v<T>);
     for (std::size_t i = 0; i < sizeof(T); ++i) {
-        p[i] = static_cast<std::byte>(v & 0xff);
-        v = static_cast<T>(v >> 8);
+        p[i] = static_cast<std::byte>(v & 0xffU);
+        v = static_cast<T>(v >> 8U);
     }
 }
 

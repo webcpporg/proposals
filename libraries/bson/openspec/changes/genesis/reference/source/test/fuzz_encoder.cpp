@@ -35,8 +35,9 @@ struct reader {
     std::string text() {
         std::size_t const n = byte() % 6u;
         std::string s;
-        for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t i = 0; i < n; ++i) {
             s += static_cast<char>(byte());
+        }
         return s;
     }
 };
@@ -63,7 +64,7 @@ void run(bson::encoder<Sink>& e, reader& in) {
                 r = e.binary(bson::as_bytes(t), in.byte());
                 break;
             }
-            case 11: r = e.boolean(in.byte() & 1); break;
+            case 11: r = e.boolean(in.byte() & 1U); break;
             case 12: r = e.null(); break;
             case 13: r = e.undefined(); break;
             case 14: {
@@ -78,38 +79,42 @@ void run(bson::encoder<Sink>& e, reader& in) {
             case 19: r = e.end_code_with_scope(); break;
             case 20: r = e.timestamp({in.byte(), in.byte()}); break;
             case 21: r = e.datetime(in.byte()); break;
-            case 22: r = in.byte() & 1 ? e.min_key() : e.max_key(); break;
+            case 22: r = in.byte() & 1U ? e.min_key() : e.max_key(); break;
             default: r = e.decimal128({}); break;
         }
         if (first) {
             // The first failure is kept, whatever is called next.
-            if (r || r.error() != first || e.error() != first)
+            if (r || r.error() != first || e.error() != first) {
                 std::abort();
+            }
             continue;
         }
-        if (!r)
+        if (!r) {
             first = r.error();
-        if (e.done())
+        }
+        if (e.done()) {
             return;
+        }
     }
 }
 
 }  // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size) {
-    if (size > 4096)
+    if (size > 4096) {
         return 0;
-    reader in{data, size};
+    }
+    reader in{.data = data, .size = size};
     auto const capacity = in.byte();
     bson::encode_options o;
-    o.limits.max_depth = 1 + in.byte() % 8;
+    o.limits.max_depth = 1 + (in.byte() % 8);
     std::vector<std::byte> grown;
     bson::append_sink<std::vector<std::byte>> growable(grown);
     std::vector<std::byte> storage(capacity);
     bson::span_sink fixed(storage);
     bson::byte_view produced;
     bool done = false;
-    if (capacity & 1) {
+    if ((capacity & 1U) != 0) {
         bson::encoder<bson::span_sink> e(fixed, o);
         run(e, in);
         done = e.done();
@@ -120,16 +125,19 @@ extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size
         done = e.done();
         produced = grown;
     }
-    if (!done)
+    if (!done) {
         return 0;
+    }
     auto const p = via_parser(produced);
     auto const c = via_cursor(produced);
     auto const v = via_view(produced);
-    if (!p.ok || !c.ok || !v.ok || p.trace != c.trace || c.trace != v.trace)
+    if (!p.ok || !c.ok || !v.ok || p.trace != c.trace || c.trace != v.trace) {
         std::abort();
+    }
     error_code ec;
     auto const again = reencode(produced, ec);
-    if (ec || !std::equal(again.begin(), again.end(), produced.begin(), produced.end()))
+    if (ec || !std::ranges::equal(again, produced)) {
         std::abort();
+    }
     return 0;
 }

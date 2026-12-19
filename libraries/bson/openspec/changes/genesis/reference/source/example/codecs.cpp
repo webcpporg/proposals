@@ -10,8 +10,10 @@
 #include <boost/describe.hpp>
 
 #include <cstdint>
-#include <cstdio>
+#include <print>
 #include <string>
+
+namespace {
 
 struct entry {
     std::string name;
@@ -20,25 +22,29 @@ struct entry {
 };
 BOOST_DESCRIBE_STRUCT(entry, (), (name, length))
 
+}  // namespace
+
 int main() {
     namespace bson = webcpp::bson;
     namespace codecs = webcpp::codecs;
-    entry const source{"demo", 42};
-    auto bytes = codecs::encode(bson::format{}, source);
-    if (!bytes || bytes->size() != codecs::encoded_size(bson::format{}, source))
+    entry const source{.name = "demo", .length = 42};
+    auto bytes = codecs::encode(bson::format(), source);
+    if (!bytes || bytes->size() != codecs::encoded_size(bson::format(), source)) {
         return 1;
-    std::printf("%zu bytes:", bytes->size());
-    for (auto b : *bytes)
-        std::printf(" %02x", b);
-    std::printf("\n");
-    auto restored = codecs::decode<entry>(bson::format{}, *bytes);
-    if (!restored || *restored != source)
+    }
+    std::print("{} bytes:", bytes->size());
+    for (auto const b : *bytes) {
+        std::print(" {:02x}", b);
+    }
+    std::println("");
+    auto restored = codecs::decode<entry>(bson::format(), *bytes);
+    if (!restored || *restored != source) {
         return 2;
-    std::printf("name %s, length %lld\n", restored->name.c_str(),
-                static_cast<long long>(restored->length));
+    }
+    std::println("name {}, length {}", restored->name, restored->length);
     bytes->push_back(0);
-    auto trailing = codecs::decode<entry>(bson::format{}, *bytes);
-    std::printf("with a trailing byte: %s\n", trailing.error().message().c_str());
+    auto const trailing = codecs::decode<entry>(bson::format(), *bytes);
+    std::println("with a trailing byte: {}", trailing.error().message());
 }
 
 // end::program[]

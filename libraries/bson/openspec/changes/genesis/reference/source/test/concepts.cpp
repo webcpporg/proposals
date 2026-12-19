@@ -27,6 +27,8 @@
 namespace bson = webcpp::bson;
 namespace adapters = bson::adapters;
 
+namespace {
+
 namespace shapes {
 
 /** Every leaf the binding maps exactly. */
@@ -86,6 +88,8 @@ BOOST_DESCRIBE_STRUCT(float_field, (), (value))
 
 }  // namespace shapes
 
+}  // namespace
+
 // The shared model and the leaves are documents both ways.
 static_assert(adapters::document_source<model::file_entry>);
 static_assert(adapters::document_destination<model::file_entry>);
@@ -136,6 +140,7 @@ static_assert(parsable<model::file_entry, bson::byte_view>);
 static_assert(parsable<model::file_entry, std::vector<std::byte>>);
 static_assert(parsable<model::file_entry, std::string_view>);
 static_assert(parsable<model::file_entry, std::string>);
+// NOLINTNEXTLINE(modernize-avoid-c-arrays): the type of a string literal, which is refused
 static_assert(!parsable<model::file_entry, char[6]>);
 static_assert(!parsable<std::vector<std::int64_t>, bson::byte_view>);
 

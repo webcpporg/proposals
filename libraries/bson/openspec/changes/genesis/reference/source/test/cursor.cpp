@@ -34,7 +34,7 @@ using bson::event_kind;
 void priming() {
     auto const input = valid_fixtures().front();
     error_code ec;
-    bson::cursor c(input, ec);
+    bson::cursor const c(input, ec);
     BOOST_TEST(!ec);
     BOOST_TEST(!c.done());
     BOOST_TEST(c.current().kind == event_kind::document_begin);
@@ -42,7 +42,7 @@ void priming() {
     BOOST_TEST(c.input().data() == input.data());
     // A failure before the first event leaves the cursor done, with the error.
     auto const bad = hex("ffffffff 10 6100 2a000000 00");
-    bson::cursor f(bad, ec);
+    bson::cursor const f(bad, ec);
     BOOST_TEST(ec == errc::negative_length);
     BOOST_TEST(f.done());
     BOOST_TEST(f.error() == errc::negative_length);
@@ -50,12 +50,12 @@ void priming() {
 #ifndef WEBCPP_BSON_NO_EXCEPTIONS
     bool thrown = false;
     try {
-        bson::cursor t(bad);
+        bson::cursor const t(bad);
     } catch (boost::system::system_error const& e) {
         thrown = e.code() == errc::negative_length;
     }
     BOOST_TEST(thrown);
-    bson::cursor fine(input);
+    bson::cursor const fine(input);
     BOOST_TEST(fine.current().kind == event_kind::document_begin);
 #endif
 }
@@ -88,8 +88,9 @@ void sticky_failure() {
     for (auto const& b : broken_fixtures()) {
         error_code ec;
         bson::cursor c(b.input, ec);
-        while (!ec && !c.done())
+        while (!ec && !c.done()) {
             c.next(ec);
+        }
         BOOST_TEST(ec == b.code);
         BOOST_TEST_EQ(c.error_offset(), b.offset);
         BOOST_TEST(c.done());
@@ -104,8 +105,9 @@ void sticky_failure() {
     with.push_back(std::byte{0});
     error_code ec;
     bson::cursor c(with, ec);
-    for (int i = 0; i < 3; ++i)
+    for (int i = 0; i < 3; ++i) {
         c.next(ec);
+    }
     BOOST_TEST(!ec);
     BOOST_TEST(c.current().kind == event_kind::document_end);
     c.next(ec);
@@ -165,12 +167,12 @@ void sequences() {
         all.insert(all.end(), f.begin(), f.end());
         expected += via_parser(f).trace;
     }
-    auto const r = via_cursor(all, {}, bson::framing::sequence);
+    auto const r = via_cursor(all, bson::parse_options(), bson::framing::sequence);
     BOOST_TEST(r.ok);
     BOOST_TEST_EQ(r.trace, expected);
     // Offsets are absolute across documents.
     error_code ec;
-    bson::cursor c(all, ec, {}, bson::framing::sequence);
+    bson::cursor c(all, ec, bson::parse_options(), bson::framing::sequence);
     std::size_t roots = 0;
     while (!c.done()) {
         if (c.current().kind == event_kind::document_begin && c.current().depth == 0) {
@@ -186,16 +188,16 @@ void sequences() {
     // A truncated last document is an error with an absolute offset.
     auto cut = all;
     cut.resize(cut.size() - 1);
-    auto const t = via_cursor(cut, {}, bson::framing::sequence);
+    auto const t = via_cursor(cut, bson::parse_options(), bson::framing::sequence);
     BOOST_TEST(t.code == errc::document_overrun);
     BOOST_TEST_EQ(t.offset, all.size() - fixtures.back().size());
     auto tail = all;
     tail.push_back(std::byte{5});
-    auto const i = via_cursor(tail, {}, bson::framing::sequence);
+    auto const i = via_cursor(tail, bson::parse_options(), bson::framing::sequence);
     BOOST_TEST(i.code == errc::incomplete_document);
     BOOST_TEST_EQ(i.offset, all.size());
     // Single framing refuses the second document as trailing data.
-    auto const s = via_cursor(all, {}, bson::framing::single);
+    auto const s = via_cursor(all, bson::parse_options(), bson::framing::single);
     BOOST_TEST(s.code == errc::trailing_data);
     BOOST_TEST_EQ(s.offset, fixtures.front().size());
 }
@@ -205,11 +207,12 @@ struct key_printer {
     std::string out;
     std::size_t values{};
 
-    wire::flow operator()(wire::event const& e, error_code&) {
-        if (e.where == wire::position::key)
+    wire::flow operator()(wire::event const& e, error_code& /*unused*/) {
+        if (e.where == wire::position::key) {
             out += std::to_string(e.depth) + ":" + std::string(wire::as_text(e.data)) + " ";
-        else if (e.kind != wire::event_kind::end_map && e.kind != wire::event_kind::end_array)
+        } else if (e.kind != wire::event_kind::end_map && e.kind != wire::event_kind::end_array) {
             ++values;
+        }
         return wire::flow::next;
     }
 };

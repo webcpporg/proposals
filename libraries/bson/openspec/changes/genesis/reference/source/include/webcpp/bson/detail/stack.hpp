@@ -34,6 +34,8 @@ template <class T, std::size_t Inline>
 class small_stack {
     static_assert(std::is_trivially_copyable_v<T>);
 
+    // Zero-filled storage: an entry is written by push before anything reads it.
+    // NOLINTNEXTLINE(bugprone-invalid-enum-default-initialization)
     std::array<T, Inline> local_{};
     std::pmr::memory_resource* resource_;
     T* heap_{};
@@ -42,11 +44,12 @@ class small_stack {
 
     T* data() noexcept { return heap_ ? heap_ : local_.data(); }
 
-    T const* data() const noexcept { return heap_ ? heap_ : local_.data(); }
+    [[nodiscard]] T const* data() const noexcept { return heap_ ? heap_ : local_.data(); }
 
     void release() noexcept {
-        if (heap_)
+        if (heap_) {
             resource_->deallocate(heap_, capacity_ * sizeof(T), alignof(T));
+        }
         heap_ = nullptr;
         capacity_ = Inline;
     }

@@ -20,11 +20,12 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/describe.hpp>
 
+#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <map>
+#include <print>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -32,6 +33,8 @@
 namespace bson = webcpp::bson;
 namespace wire = webcpp::wire;
 using namespace webcpp::test;
+
+namespace {
 
 namespace shapes {
 
@@ -62,8 +65,6 @@ BOOST_DESCRIBE_STRUCT(sample, (),
 
 }  // namespace shapes
 
-namespace {
-
 /** The recorded seed of every run. */
 constexpr std::uint64_t seed = 0xb50e'7e57'2026'1219ULL;
 
@@ -73,23 +74,33 @@ struct splitmix {
 
     std::uint64_t next() {
         std::uint64_t z = (state += 0x9e3779b97f4a7c15ULL);
-        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
-        z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
-        return z ^ (z >> 31);
+        z = (z ^ (z >> 30U)) * 0xbf58476d1ce4e5b9ULL;
+        z = (z ^ (z >> 27U)) * 0x94d049bb133111ebULL;
+        return z ^ (z >> 31U);
     }
 
     std::size_t below(std::size_t n) { return static_cast<std::size_t>(next() % n); }
 };
 
 std::string text(splitmix& r, bool zeros) {
-    static constexpr std::string_view pieces[] = {
-        "a", "key", "\xc3\xa9", "\xe2\x98\x86", "\xf0\x9f\x98\x80", " ", "$", "."};
+    static constexpr auto pieces = std::to_array<std::string_view>({
+        "a",
+        "key",
+        "\xc3\xa9",
+        "\xe2\x98\x86",
+        "\xf0\x9f\x98\x80",
+        " ",
+        "$",
+        ".",
+    });
     std::string s;
     auto const n = r.below(5);
-    for (std::size_t i = 0; i < n; ++i)
-        s += pieces[r.below(std::size(pieces))];
-    if (zeros && r.below(4) == 0)
+    for (std::size_t i = 0; i < n; ++i) {
+        s += pieces[r.below(pieces.size())];
+    }
+    if (zeros && r.below(4) == 0) {
         s += std::string_view("\0z", 2);
+    }
     return s;
 }
 
@@ -102,27 +113,32 @@ shapes::sample generate(splitmix& r) {
     s.ratio = std::bit_cast<double>(r.next());
     s.flag = r.below(2) == 0;
     s.blob.resize(r.below(40));
-    for (auto& b : s.blob)
+    for (auto& b : s.blob) {
         b = static_cast<std::byte>(r.next());
-    for (auto& b : s.id.bytes)
+    }
+    for (auto& b : s.id.bytes) {
         b = static_cast<std::byte>(r.next());
+    }
     s.when.milliseconds = static_cast<std::int64_t>(r.next());
     auto const files = r.below(5);
-    for (std::size_t i = 0; i < files; ++i)
-        s.files.push_back({text(r, true), r.next() >> 1});
+    for (std::size_t i = 0; i < files; ++i) {
+        s.files.push_back({.name = text(r, true), .size = r.next() >> 1U});
+    }
     auto const series = r.below(4);
     for (std::size_t i = 0; i < series; ++i) {
         auto& values = s.series[text(r, false)];
         auto const n = r.below(6);
-        for (std::size_t k = 0; k < n; ++k)
+        for (std::size_t k = 0; k < n; ++k) {
             values.push_back(static_cast<std::int64_t>(r.next()));
+        }
     }
     auto const rows = r.below(3);
     for (std::size_t i = 0; i < rows; ++i) {
         s.words.emplace_back();
         auto const n = r.below(3);
-        for (std::size_t k = 0; k < n; ++k)
+        for (std::size_t k = 0; k < n; ++k) {
             s.words.back().push_back(text(r, true));
+        }
     }
     return s;
 }
@@ -134,16 +150,18 @@ bytes copy_generic(bytes const& input, error_code& ec) {
     bson::adapters::event_writer<bson::append_sink<bytes>> w{e};
     bson::adapters::encoder_visitor<decltype(w)> v{w};
     bson::wire_cursor in(input, ec);
-    if (!ec)
+    if (!ec) {
         wire::drive(in, v, ec);
+    }
     return out;
 }
 
 void check(shapes::sample const& value, splitmix& r) {
     error_code ec;
     auto const bytes_out = bson::serialize(value, ec);
-    if (!BOOST_TEST(!ec))
+    if (!BOOST_TEST(!ec)) {
         return;
+    }
     // The push encoder agrees.
     bytes pushed;
     bson::append_sink<bytes> sink(pushed);
@@ -168,7 +186,7 @@ void check(shapes::sample const& value, splitmix& r) {
     BOOST_TEST(a == value);
     shapes::sample b;
     {
-        bson::parser_for<shapes::sample> p({}, &b);
+        bson::parser_for<shapes::sample> p(bson::parse_options(), &b);
         auto const split = r.below(bytes_out.size() + 1);
         auto const view = bson::byte_view(bytes_out);
         auto const n = p.write_some(true, view.first(split), ec);
@@ -210,9 +228,9 @@ void check(shapes::sample const& value, splitmix& r) {
 int main() {
     splitmix r{seed};
     constexpr std::size_t rounds = 300;
-    for (std::size_t i = 0; i < rounds; ++i)
+    for (std::size_t i = 0; i < rounds; ++i) {
         check(generate(r), r);
-    std::printf("property: %zu random values, seed 0x%016llx\n", rounds,
-                static_cast<unsigned long long>(seed));
+    }
+    std::println("property: {} random values, seed 0x{:016x}", rounds, seed);
     return boost::report_errors();
 }

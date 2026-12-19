@@ -32,6 +32,8 @@ namespace wire = webcpp::wire;
 using namespace webcpp::test;
 using bson::errc;
 
+namespace {
+
 namespace shapes {
 
 /** A large payload and a nested structure. */
@@ -63,8 +65,6 @@ BOOST_DESCRIBE_STRUCT(deep, (), (cube))
 
 }  // namespace shapes
 
-namespace {
-
 /** The reference output: the push encoder over a growable container. */
 template <class T>
 bytes pushed(T const& value, bson::serialize_options const& options = {}) {
@@ -82,8 +82,9 @@ bytes drain(bson::serializer& sr, std::size_t chunk, error_code& ec) {
     std::vector<std::byte> buffer(chunk);
     while (!sr.done()) {
         auto const part = sr.read(buffer, ec);
-        if (ec)
+        if (ec) {
             return out;
+        }
         BOOST_TEST(!part.empty());
         BOOST_TEST(part.size() <= chunk);
         out.insert(out.end(), part.begin(), part.end());
@@ -95,13 +96,17 @@ shapes::bundle make_bundle() {
     shapes::bundle b;
     b.title = "bundle \xe2\x98\x86";
     b.payload.resize(10000);
-    for (std::size_t i = 0; i < b.payload.size(); ++i)
+    for (std::size_t i = 0; i < b.payload.size(); ++i) {
         b.payload[i] = static_cast<std::byte>(i * 7);
+    }
     for (int p = 0; p < 3; ++p) {
         model::manifest m;
-        for (int f = 0; f < 4; ++f)
-            m.files.push_back({"file-" + std::to_string(p) + "-" + std::to_string(f),
-                               static_cast<std::uint64_t>(p * 1000 + f)});
+        for (int f = 0; f < 4; ++f) {
+            m.files.push_back({
+                .name = "file-" + std::to_string(p) + "-" + std::to_string(f),
+                .size = static_cast<std::uint64_t>((p * 1000) + f),
+            });
+        }
         m.tags["part"] = std::to_string(p);
         b.parts.push_back(std::move(m));
     }
@@ -113,7 +118,7 @@ shapes::bundle make_bundle() {
 template <class T>
 void every_buffer_size(T const& value, bson::serialize_options const& options = {}) {
     auto const expected = pushed(value, options);
-    for (std::size_t chunk : {1u, 2u, 3u, 7u, 4096u}) {
+    for (std::size_t const chunk : {1u, 2u, 3u, 7u, 4096u}) {
         bson::serializer sr;
         sr.reset(&value, options);
         error_code ec;
@@ -128,9 +133,13 @@ void every_buffer_size(T const& value, bson::serialize_options const& options = 
 }
 
 void equality() {
-    every_buffer_size(model::file_entry{"demo", 42});
-    every_buffer_size(model::manifest{{{"a", 1}, {"b", 2}}, {{"k", "v"}, {"j", "w"}}},
-                      {.maps = bson::map_order::bytewise});
+    every_buffer_size(model::file_entry{.name = "demo", .size = 42});
+    every_buffer_size(
+        model::manifest{
+            .files = {{.name = "a", .size = 1}, {.name = "b", .size = 2}},
+            .tags = {{"k", "v"}, {"j", "w"}},
+        },
+        {.maps = bson::map_order::bytewise});
     every_buffer_size(make_bundle());
     every_buffer_size(make_bundle(), {.maps = bson::map_order::bytewise});
     every_buffer_size(std::map<std::string, std::string>{});
@@ -144,7 +153,7 @@ void zero_capacity_and_state() {
     BOOST_TEST(sr.read(buffer, ec).empty());
     BOOST_TEST(ec == errc::invalid_state);
     BOOST_TEST(!sr.done());
-    model::file_entry const value{"demo", 42};
+    model::file_entry const value{.name = "demo", .size = 42};
     sr.reset(&value);
     BOOST_TEST(sr.read(std::span<std::byte>{}, ec).empty());
     BOOST_TEST(ec == wire::errc::insufficient_buffer);
@@ -153,6 +162,7 @@ void zero_capacity_and_state() {
     BOOST_TEST(!ec);
     // Character buffers too.
     sr.reset(&value);
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): the overload under test takes an array
     char text[64];
     auto const chars = sr.read(text, ec);
     BOOST_TEST(!ec);
@@ -166,8 +176,8 @@ void zero_capacity_and_state() {
 
 void reuse() {
     bson::serializer sr;
-    model::file_entry const first{"one", 1};
-    model::manifest const second{{{"two", 2}}, {}};
+    model::file_entry const first{.name = "one", .size = 1};
+    model::manifest const second{.files = {{.name = "two", .size = 2}}, .tags = {}};
     sr.reset(&first);
     error_code ec;
     BOOST_TEST(drain(sr, 3, ec) == pushed(first));
@@ -200,28 +210,35 @@ void sticky(T const& value, bson::errc why, bson::serialize_options const& optio
 }
 
 void failures() {
-    sticky(shapes::wide{std::uint64_t{1} << 63}, errc::unsupported_value);
+    sticky(shapes::wide{std::uint64_t{1} << 63U}, errc::unsupported_value);
     sticky(shapes::note{"\xc3\x28"}, errc::invalid_utf8);
     sticky(std::map<std::string, int>{{std::string("a\0", 2), 1}}, errc::embedded_null);
-    sticky(model::manifest{{{"a", 1}}, {{std::string("t\0", 2), "v"}}}, errc::embedded_null);
+    sticky(
+        model::manifest{
+            .files = {{.name = "a", .size = 1}},
+            .tags = {{std::string("t\0", 2), "v"}},
+        },
+        errc::embedded_null);
     bson::limits small;
     small.max_document_size = 20;
-    sticky(model::file_entry{"a long enough name", 1}, errc::document_too_large, {.limits = small});
+    sticky(model::file_entry{.name = "a long enough name", .size = 1}, errc::document_too_large,
+           {.limits = small});
     bson::limits shallow;
     shallow.max_depth = 3;
     sticky(shapes::deep{{{{1}}}}, errc::depth_limit_exceeded, {.limits = shallow});
     bson::limits few;
     few.max_elements = 1;
-    sticky(model::file_entry{"a", 1}, errc::element_limit_exceeded, {.limits = few});
+    sticky(model::file_entry{.name = "a", .size = 1}, errc::element_limit_exceeded,
+           {.limits = few});
     // A failure persists until reset, which recovers.
     bson::serializer sr;
-    shapes::wide const bad{std::uint64_t{1} << 63};
+    shapes::wide const bad{std::uint64_t{1} << 63U};
     sr.reset(&bad);
     error_code ec;
     std::array<std::byte, 16> buffer{};
     sr.read(buffer, ec);
     BOOST_TEST(ec == errc::unsupported_value);
-    model::file_entry const good{"ok", 2};
+    model::file_entry const good{.name = "ok", .size = 2};
     sr.reset(&good);
     BOOST_TEST(drain(sr, 16, ec) == pushed(good));
     BOOST_TEST(!ec);
@@ -260,7 +277,7 @@ class counting_resource : public std::pmr::memory_resource {
         upstream_->deallocate(p, n, align);
     }
 
-    bool do_is_equal(memory_resource const& other) const noexcept override {
+    [[nodiscard]] bool do_is_equal(memory_resource const& other) const noexcept override {
         return this == &other;
     }
 
@@ -303,7 +320,7 @@ void plan_resource() {
 void throwing() {
 #ifndef WEBCPP_BSON_NO_EXCEPTIONS
     bson::serializer sr;
-    shapes::wide const bad{std::uint64_t{1} << 63};
+    shapes::wide const bad{std::uint64_t{1} << 63U};
     sr.reset(&bad);
     std::array<std::byte, 8> buffer{};
     bool thrown = false;
@@ -313,9 +330,10 @@ void throwing() {
         thrown = e.code() == errc::unsupported_value;
     }
     BOOST_TEST(thrown);
-    model::file_entry const good{"ok", 2};
+    model::file_entry const good{.name = "ok", .size = 2};
     sr.reset(&good);
     bytes out;
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): the overload under test takes an array
     char chunk[3];
     while (!sr.done()) {
         auto const part = sr.read(chunk);

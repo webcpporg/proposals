@@ -34,9 +34,11 @@ namespace detail {
 
 /** Whether regex options are in strictly ascending byte order. */
 [[nodiscard]] constexpr bool sorted_options(std::string_view options) noexcept {
-    for (std::size_t i = 1; i < options.size(); ++i)
-        if (static_cast<unsigned char>(options[i - 1]) >= static_cast<unsigned char>(options[i]))
+    for (std::size_t i = 1; i < options.size(); ++i) {
+        if (static_cast<unsigned char>(options[i - 1]) >= static_cast<unsigned char>(options[i])) {
             return false;
+        }
+    }
     return true;
 }
 
@@ -100,8 +102,9 @@ class encoder {
     bool put(byte_view bytes) {
         code ec;
         sink_.write(bytes, ec);
-        if (ec)
+        if (ec) {
             failure_ = ec;
+        }
         return !ec;
     }
 
@@ -112,7 +115,7 @@ class encoder {
 
     template <class T>
     bool put_le(T v) {
-        std::array<std::byte, sizeof(T)> bytes;
+        std::array<std::byte, sizeof(T)> bytes{};
         detail::store_le(bytes.data(), v);
         return put(bytes);
     }
@@ -120,8 +123,9 @@ class encoder {
     bool patch(std::size_t at, byte_view bytes) {
         code ec;
         sink_.patch(at, bytes, ec);
-        if (ec)
+        if (ec) {
             failure_ = ec;
+        }
         return !ec;
     }
 
@@ -133,57 +137,73 @@ class encoder {
     }
 
     status elements_left(frame const& f) {
-        if (f.count >= options_.limits.max_elements || total_ >= options_.limits.max_total_elements)
+        if (f.count >= options_.limits.max_elements ||
+            total_ >= options_.limits.max_total_elements) {
             return reject(errc::element_limit_exceeded);
+        }
+        return {};
+    }
+
+    /** Write the header of the next element of an array: its type and decimal index key. */
+    status begin_array_element(frame& f, element_type t, std::size_t n) {
+        if (auto ok = elements_left(f); !ok) {
+            return ok;
+        }
+        std::array<char, 24> digits{};
+        auto const r =
+            boost::charconv::to_chars(digits.data(), digits.data() + digits.size(), f.count);
+        auto const width = static_cast<std::size_t>(r.ptr - digits.data());
+        if (!fits(width + 2 + n)) {
+            return reject(errc::document_too_large);
+        }
+        if (!put_byte(static_cast<std::uint8_t>(t)) ||
+            !put(as_bytes(std::string_view(digits.data(), width))) || !put_byte(0)) {
+            return failure_;
+        }
+        ++f.count;
+        ++total_;
         return {};
     }
 
     /** Write the element header of a value of type t and payload size n. */
     status begin_value(element_type t, std::size_t n) {
         if (frames_.empty()) {
-            if (done_)
+            if (done_) {
                 return reject(errc::invalid_state);
-            if (t != element_type::document)
+            }
+            if (t != element_type::document) {
                 return reject(errc::root_not_document);
+            }
             root_start_ = sink_.position();
-            if (!fits(n))
+            if (!fits(n)) {
                 return reject(errc::document_too_large);
+            }
             return {};
         }
         auto& f = frames_.top();
         switch (f.kind) {
             case frame_kind::document: {
-                if (!f.key_pending)
+                if (!f.key_pending) {
                     return reject(errc::missing_key);
-                if (!fits(n))
+                }
+                if (!fits(n)) {
                     return reject(errc::document_too_large);
+                }
                 auto const b = static_cast<std::byte>(t);
-                if (!patch(f.key_at, {&b, 1}))
+                if (!patch(f.key_at, {&b, 1})) {
                     return failure_;
+                }
                 f.key_pending = false;
                 return {};
             }
-            case frame_kind::array: {
-                if (auto ok = elements_left(f); !ok)
-                    return ok;
-                std::array<char, 24> digits;
-                auto const r = boost::charconv::to_chars(digits.data(),
-                                                         digits.data() + digits.size(), f.count);
-                auto const width = static_cast<std::size_t>(r.ptr - digits.data());
-                if (!fits(width + 2 + n))
-                    return reject(errc::document_too_large);
-                if (!put_byte(static_cast<std::uint8_t>(t)) ||
-                    !put(as_bytes(std::string_view(digits.data(), width))) || !put_byte(0))
-                    return failure_;
-                ++f.count;
-                ++total_;
-                return {};
-            }
+            case frame_kind::array: return begin_array_element(f, t, n);
             case frame_kind::code_with_scope:
-                if (f.stage != 0 || t != element_type::document)
+                if (f.stage != 0 || t != element_type::document) {
                     return reject(errc::invalid_state);
-                if (!fits(n))
+                }
+                if (!fits(n)) {
                     return reject(errc::document_too_large);
+                }
                 f.stage = 1;
                 return {};
         }
@@ -191,46 +211,57 @@ class encoder {
     }
 
     status open(frame_kind kind) {
-        if (failure_)
+        if (failure_) {
             return failure_;
-        if (frames_.size() >= options_.limits.max_depth)
+        }
+        if (frames_.size() >= options_.limits.max_depth) {
             return reject(errc::depth_limit_exceeded);
+        }
         auto const type = kind == frame_kind::array ? element_type::array : element_type::document;
-        if (auto ok = begin_value(type, 5); !ok)
+        if (auto ok = begin_value(type, 5); !ok) {
             return ok;
+        }
         auto const start = sink_.position();
-        if (!put_le<std::uint32_t>(0))
+        if (!put_le<std::uint32_t>(0)) {
             return failure_;
+        }
         frames_.push({start, 0, 0, kind, false, 0}, options_.limits.max_depth);
         ++terminators_;
         return {};
     }
 
     status close(frame_kind kind) {
-        if (failure_)
+        if (failure_) {
             return failure_;
-        if (frames_.empty() || frames_.top().kind != kind || frames_.top().key_pending)
+        }
+        if (frames_.empty() || frames_.top().kind != kind || frames_.top().key_pending) {
             return reject(errc::invalid_state);
-        if (!put_byte(0))
+        }
+        if (!put_byte(0)) {
             return failure_;
+        }
         --terminators_;
         auto const f = frames_.pop();
-        std::array<std::byte, 4> length;
+        std::array<std::byte, 4> length{};
         detail::store_le(length.data(), static_cast<std::uint32_t>(sink_.position() - f.start));
-        if (!patch(f.start, length))
+        if (!patch(f.start, length)) {
             return failure_;
-        if (frames_.empty())
+        }
+        if (frames_.empty()) {
             done_ = true;
-        else if (frames_.top().kind == frame_kind::code_with_scope)
+        } else if (frames_.top().kind == frame_kind::code_with_scope) {
             frames_.top().stage = 2;
+        }
         return {};
     }
 
     status check_text(std::string_view s) {
-        if (detail::find_invalid_utf8(s))
+        if (detail::find_invalid_utf8(s)) {
             return reject(errc::invalid_utf8);
-        if (s.size() > options_.limits.max_string_size || s.size() >= format_max_size)
+        }
+        if (s.size() > options_.limits.max_string_size || s.size() >= format_max_size) {
             return reject(errc::size_limit_exceeded);
+        }
         return {};
     }
 
@@ -239,30 +270,37 @@ class encoder {
     }
 
     status string_like(element_type t, std::string_view s) {
-        if (failure_)
+        if (failure_) {
             return failure_;
-        if (auto ok = check_text(s); !ok)
+        }
+        if (auto ok = check_text(s); !ok) {
             return ok;
-        if (auto ok = begin_value(t, 4 + s.size() + 1); !ok)
+        }
+        if (auto ok = begin_value(t, 4 + s.size() + 1); !ok) {
             return ok;
-        if (!put_string(s))
+        }
+        if (!put_string(s)) {
             return failure_;
+        }
         return {};
     }
 
     template <std::size_t N>
     status fixed(element_type t, std::array<std::byte, N> const& bytes) {
-        if (failure_)
+        if (failure_) {
             return failure_;
-        if (auto ok = begin_value(t, N); !ok)
+        }
+        if (auto ok = begin_value(t, N); !ok) {
             return ok;
-        if (!put(bytes))
+        }
+        if (!put(bytes)) {
             return failure_;
+        }
         return {};
     }
 
     status u64(element_type t, std::uint64_t v) {
-        std::array<std::byte, 8> bytes;
+        std::array<std::byte, 8> bytes{};
         detail::store_le(bytes.data(), v);
         return fixed(t, bytes);
     }
@@ -275,7 +313,7 @@ public:
         @param options Output limits.
         @param resource Non-null resource that outlives the encoder.
     */
-    explicit encoder(Sink& sink, encode_options const& options = {},
+    explicit encoder(Sink& sink, encode_options const& options = encode_options(),
                      std::pmr::memory_resource* resource = std::pmr::get_default_resource())
         : sink_(sink), options_(options), frames_(resource) {}
 
@@ -319,10 +357,12 @@ public:
         the failure or incomplete_document.
     */
     [[nodiscard]] status finish() const {
-        if (failure_)
+        if (failure_) {
             return failure_;
-        if (!done_)
+        }
+        if (!done_) {
             return make_error_code(errc::incomplete_document);
+        }
         return {};
     }
 
@@ -331,25 +371,33 @@ public:
         @return Success or the failure.
     */
     [[nodiscard]] status key(std::string_view name) {
-        if (failure_)
+        if (failure_) {
             return failure_;
+        }
         if (frames_.empty() || frames_.top().kind != frame_kind::document ||
-            frames_.top().key_pending)
+            frames_.top().key_pending) {
             return reject(errc::unexpected_key);
-        if (name.find('\0') != std::string_view::npos)
+        }
+        if (name.contains('\0')) {
             return reject(errc::embedded_null);
-        if (detail::find_invalid_utf8(name))
+        }
+        if (detail::find_invalid_utf8(name)) {
             return reject(errc::invalid_utf8);
-        if (name.size() > options_.limits.max_key_size)
+        }
+        if (name.size() > options_.limits.max_key_size) {
             return reject(errc::size_limit_exceeded);
+        }
         auto& f = frames_.top();
-        if (auto ok = elements_left(f); !ok)
+        if (auto ok = elements_left(f); !ok) {
             return ok;
-        if (!fits(name.size() + 2))
+        }
+        if (!fits(name.size() + 2)) {
             return reject(errc::document_too_large);
+        }
         auto const at = sink_.position();
-        if (!put_byte(0) || !put(as_bytes(name)) || !put_byte(0))
+        if (!put_byte(0) || !put(as_bytes(name)) || !put_byte(0)) {
             return failure_;
+        }
         f.key_at = at;
         f.key_pending = true;
         ++f.count;
@@ -398,21 +446,27 @@ public:
         @return Success or the failure.
     */
     [[nodiscard]] status binary(byte_view data, std::uint8_t subtype = binary_subtype::generic) {
-        if (failure_)
+        if (failure_) {
             return failure_;
+        }
         bool const old = subtype == binary_subtype::binary_old;
         if (data.size() > options_.limits.max_binary_size ||
-            data.size() > format_max_size - (old ? 4 : 0))
+            data.size() > format_max_size - (old ? 4 : 0)) {
             return reject(errc::size_limit_exceeded);
+        }
         auto const n = data.size() + (old ? 4 : 0);
-        if (auto ok = begin_value(element_type::binary, 5 + n); !ok)
+        if (auto ok = begin_value(element_type::binary, 5 + n); !ok) {
             return ok;
-        if (!put_le(static_cast<std::uint32_t>(n)) || !put_byte(subtype))
+        }
+        if (!put_le(static_cast<std::uint32_t>(n)) || !put_byte(subtype)) {
             return failure_;
-        if (old && !put_le(static_cast<std::uint32_t>(data.size())))
+        }
+        if (old && !put_le(static_cast<std::uint32_t>(data.size()))) {
             return failure_;
-        if (!put(data))
+        }
+        if (!put(data)) {
             return failure_;
+        }
         return {};
     }
 
@@ -457,21 +511,27 @@ public:
         @return Success or the failure.
     */
     [[nodiscard]] status regex(std::string_view pattern, std::string_view options) {
-        if (failure_)
+        if (failure_) {
             return failure_;
-        if (pattern.find('\0') != std::string_view::npos ||
-            options.find('\0') != std::string_view::npos)
+        }
+        if (pattern.contains('\0') || options.contains('\0')) {
             return reject(errc::embedded_null);
-        if (auto ok = check_text(pattern); !ok)
+        }
+        if (auto ok = check_text(pattern); !ok) {
             return ok;
-        if (auto ok = check_text(options); !ok)
+        }
+        if (auto ok = check_text(options); !ok) {
             return ok;
-        if (!detail::sorted_options(options))
+        }
+        if (!detail::sorted_options(options)) {
             return reject(errc::unsorted_regex_options);
-        if (auto ok = begin_value(element_type::regex, pattern.size() + options.size() + 2); !ok)
+        }
+        if (auto ok = begin_value(element_type::regex, pattern.size() + options.size() + 2); !ok) {
             return ok;
-        if (!put(as_bytes(pattern)) || !put_byte(0) || !put(as_bytes(options)) || !put_byte(0))
+        }
+        if (!put(as_bytes(pattern)) || !put_byte(0) || !put(as_bytes(options)) || !put_byte(0)) {
             return failure_;
+        }
         return {};
     }
 
@@ -481,14 +541,18 @@ public:
         @return Success or the failure.
     */
     [[nodiscard]] status db_pointer(std::string_view collection, bson::object_id const& id) {
-        if (failure_)
+        if (failure_) {
             return failure_;
-        if (auto ok = check_text(collection); !ok)
+        }
+        if (auto ok = check_text(collection); !ok) {
             return ok;
-        if (auto ok = begin_value(element_type::db_pointer, 4 + collection.size() + 1 + 12); !ok)
+        }
+        if (auto ok = begin_value(element_type::db_pointer, 4 + collection.size() + 1 + 12); !ok) {
             return ok;
-        if (!put_string(collection) || !put(id.bytes))
+        }
+        if (!put_string(collection) || !put(id.bytes)) {
             return failure_;
+        }
         return {};
     }
 
@@ -511,18 +575,23 @@ public:
         @return Success or the failure.
     */
     [[nodiscard]] status begin_code_with_scope(std::string_view code) {
-        if (failure_)
+        if (failure_) {
             return failure_;
-        if (frames_.size() >= options_.limits.max_depth)
+        }
+        if (frames_.size() >= options_.limits.max_depth) {
             return reject(errc::depth_limit_exceeded);
-        if (auto ok = check_text(code); !ok)
+        }
+        if (auto ok = check_text(code); !ok) {
             return ok;
+        }
         if (auto ok = begin_value(element_type::javascript_with_scope, 4 + 4 + code.size() + 1 + 5);
-            !ok)
+            !ok) {
             return ok;
+        }
         auto const start = sink_.position();
-        if (!put_le<std::uint32_t>(0) || !put_string(code))
+        if (!put_le<std::uint32_t>(0) || !put_string(code)) {
             return failure_;
+        }
         frames_.push({start, 0, 0, frame_kind::code_with_scope, false, 0},
                      options_.limits.max_depth);
         return {};
@@ -532,16 +601,19 @@ public:
         @return Success or the failure.
     */
     [[nodiscard]] status end_code_with_scope() {
-        if (failure_)
+        if (failure_) {
             return failure_;
+        }
         if (frames_.empty() || frames_.top().kind != frame_kind::code_with_scope ||
-            frames_.top().stage != 2)
+            frames_.top().stage != 2) {
             return reject(errc::invalid_state);
+        }
         auto const f = frames_.pop();
-        std::array<std::byte, 4> length;
+        std::array<std::byte, 4> length{};
         detail::store_le(length.data(), static_cast<std::uint32_t>(sink_.position() - f.start));
-        if (!patch(f.start, length))
+        if (!patch(f.start, length)) {
             return failure_;
+        }
         return {};
     }
 
@@ -550,7 +622,7 @@ public:
         @return Success or the failure.
     */
     [[nodiscard]] status int32(std::int32_t v) {
-        std::array<std::byte, 4> bytes;
+        std::array<std::byte, 4> bytes{};
         detail::store_le(bytes.data(), static_cast<std::uint32_t>(v));
         return fixed(element_type::int32, bytes);
     }
@@ -561,7 +633,7 @@ public:
     */
     [[nodiscard]] status timestamp(bson::timestamp ts) {
         return u64(element_type::timestamp,
-                   (static_cast<std::uint64_t>(ts.seconds) << 32) | ts.increment);
+                   (static_cast<std::uint64_t>(ts.seconds) << 32U) | ts.increment);
     }
 
     /** Write an int64.

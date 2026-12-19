@@ -11,7 +11,7 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
+#include <print>
 #include <vector>
 
 extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const*, std::size_t);
@@ -19,16 +19,18 @@ extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const*, std::size_t);
 int main() {
     using namespace webcpp::test;
     std::vector<bytes> seeds = valid_fixtures();
-    for (auto const& b : broken_fixtures())
+    for (auto const& b : broken_fixtures()) {
         seeds.push_back(b.input);
+    }
     std::size_t runs = 0;
-    auto feed = [&](bytes const& b, std::size_t n) {
+    auto const feed = [&](bytes const& b, std::size_t n) {
         LLVMFuzzerTestOneInput(reinterpret_cast<std::uint8_t const*>(b.data()), n);
         ++runs;
     };
     for (auto seed : seeds) {
-        for (std::size_t n = 0; n <= seed.size(); ++n)
+        for (std::size_t n = 0; n <= seed.size(); ++n) {
             feed(seed, n);
+        }
         for (auto& b : seed) {
             auto const old = b;
             for (unsigned v = 0; v < 256; ++v) {
@@ -38,6 +40,6 @@ int main() {
             b = old;
         }
     }
-    std::printf("fuzz smoke: %zu inputs\n", runs);
+    std::println("fuzz smoke: {} inputs", runs);
     return 0;
 }

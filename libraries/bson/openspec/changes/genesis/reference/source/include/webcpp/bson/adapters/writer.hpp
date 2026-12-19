@@ -55,7 +55,7 @@ struct wire_writer {
     map_order maps = map_order::iteration;
 
     /** Open a record. */
-    status begin_record(std::size_t) { return out.begin_document(); }
+    status begin_record(std::size_t /*unused*/) { return out.begin_document(); }
 
     /** Write a record key. */
     status field(std::string_view name) { return out.key(name); }
@@ -64,13 +64,13 @@ struct wire_writer {
     status end_record() { return out.end_document(); }
 
     /** Open a sequence. */
-    status begin_sequence(std::optional<std::size_t>) { return out.begin_array(); }
+    status begin_sequence(std::optional<std::size_t> /*unused*/) { return out.begin_array(); }
 
     /** Close a sequence. */
     status end_sequence() { return out.end_array(); }
 
     /** Open a dynamic map. */
-    status begin_map(std::optional<std::size_t>) { return out.begin_document(); }
+    status begin_map(std::optional<std::size_t> /*unused*/) { return out.begin_document(); }
 
     /** Close a dynamic map. */
     status end_map() { return out.end_document(); }
@@ -89,8 +89,9 @@ struct wire_writer {
             } else if constexpr (std::is_signed_v<T> || sizeof(T) <= 4) {
                 return out.int64(static_cast<std::int64_t>(value));
             } else {
-                if (value > static_cast<T>((std::numeric_limits<std::int64_t>::max)()))
+                if (value > static_cast<T>(std::numeric_limits<std::int64_t>::max())) {
                     return make_error_code(errc::unsupported_value);
+                }
                 return out.int64(static_cast<std::int64_t>(value));
             }
         } else if constexpr (std::same_as<T, double>) {
@@ -115,10 +116,11 @@ struct wire_writer {
         @return True under map_order::bytewise.
     */
     [[nodiscard]] bool sort_map_keys() const noexcept {
-        if constexpr (requires { out.options().maps; })
+        if constexpr (requires { out.options().maps; }) {
             return out.options().maps == map_order::bytewise;
-        else
+        } else {
             return maps == map_order::bytewise;
+        }
     }
 
     /** Compare dynamic keys as unsigned bytes. */
@@ -148,8 +150,9 @@ template <class Sink, document_source T>
     detail::wire_writer<encoder<Sink>> writer{out, maps};
     do {
         auto status = traversal(writer);
-        if (!status)
+        if (!status) {
             return status;
+        }
     } while (!traversal.done());
     return {};
 }

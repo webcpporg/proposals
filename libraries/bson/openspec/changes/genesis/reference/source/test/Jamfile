@@ -6,7 +6,8 @@
 
 import webcpp ;
 
-# The optional Codecs target is a requirement so that codecs.hpp is checked alone too.
+# The optional Codecs target is a requirement so that codecs.hpp is checked
+# alone too.
 project : requirements <library>/webcpp/bson//bson <library>/webcpp/bson//codecs ;
 webcpp.targets native emscripten wasip2 wasip3 ;
 webcpp.headers-alone bson : ../include ;
@@ -56,7 +57,7 @@ webcpp.run property : property.cpp ;
 # The optional WebCPP Codecs integration.
 webcpp.run codecs : codecs.cpp ;
 # Global allocation counts; it replaces operator new, so it runs natively only.
-webcpp.run allocation : allocation.cpp : : native ;
+webcpp.run allocation : allocation.cpp allocation_support/hooks.cpp : : native ;
 # Fuzz entries, built alone, and their deterministic smoke runs.
 webcpp.compile fuzz : fuzz.cpp ;
 webcpp.compile fuzz_encoder : fuzz_encoder.cpp ;

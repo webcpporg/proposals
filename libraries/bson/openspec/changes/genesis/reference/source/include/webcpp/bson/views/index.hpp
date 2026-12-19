@@ -76,11 +76,11 @@ public:
         @return A handle valid while this document and the input live.
     */
     [[nodiscard]] value_view root() const& noexcept {
-        return value_view{detail::node{source_.data(), records_, 0}};
+        return value_view{detail::node{.source = source_.data(), .records = records_, .at = 0}};
     }
 
     /** A temporary document cannot lend its index. */
-    value_view root() const&& = delete;
+    [[nodiscard]] value_view root() const&& = delete;
 
     /** The number of index records: the root and one per element.
         @return Records in use.
@@ -121,8 +121,9 @@ struct index_builder {
             ++used;
             return &owned->back();
         }
-        if (used == fixed.size())
+        if (used == fixed.size()) {
             return nullptr;
+        }
         fixed[used] = r;
         return &fixed[used++];
     }
@@ -133,13 +134,15 @@ struct index_builder {
     /** Check and index one document. */
     result<document_view> build(byte_view input, parse_options const& options,
                                 std::pmr::memory_resource* frames) {
-        if (input.size() > format_max_size)
-            return diagnostic{make_error_code(errc::document_too_large), 0};
+        if (input.size() > format_max_size) {
+            return diagnostic{.code = make_error_code(errc::document_too_large), .offset = 0};
+        }
         if (owned) {
             // Every element needs at least two bytes, the root five.
-            auto const most = input.size() / 2 + 1;
+            auto const most = (input.size() / 2) + 1;
             auto const hint = options.initial_index_capacity;
-            owned->reserve(hint ? (std::min)(hint, most) : (std::min)(most, std::size_t{16}));
+            owned->reserve((hint != 0u) ? (std::min)(hint, most)
+                                        : (std::min)(most, std::size_t{16}));
         }
         bson::detail::machine m(options, frames);
         bson::detail::small_stack<std::uint32_t, 16> open(frames);
@@ -148,26 +151,31 @@ struct index_builder {
             event e;
             auto const r = m.step(input.subspan(consumed), true, e);
             consumed += r.consumed;
-            if (r.status == bson::detail::step_status::failed)
-                return diagnostic{make_error_code(m.error()), m.error_offset()};
-            if (r.status != bson::detail::step_status::event)
+            if (r.status == bson::detail::step_status::failed) {
+                return diagnostic{.code = make_error_code(m.error()), .offset = m.error_offset()};
+            }
+            if (r.status != bson::detail::step_status::event) {
                 break;
+            }
             auto const index = static_cast<std::uint32_t>(used);
             auto const end_here = static_cast<std::uint32_t>(m.position());
-            index_record rec{static_cast<std::uint32_t>(e.element),
-                             static_cast<std::uint32_t>(e.offset),
-                             end_here,
-                             index + 1,
-                             0,
-                             e.type};
+            index_record rec{
+                .element = static_cast<std::uint32_t>(e.element),
+                .value = static_cast<std::uint32_t>(e.offset),
+                .end = end_here,
+                .next = index + 1,
+                .count = 0,
+                .type = e.type,
+            };
             bool opened = false;
             switch (e.kind) {
                 case event_kind::document_begin:
                 case event_kind::array_begin:
                 case event_kind::code_with_scope_begin:
                     rec.end = static_cast<std::uint32_t>(e.offset + e.length);
-                    if (e.kind == event_kind::document_begin)
+                    if (e.kind == event_kind::document_begin) {
                         rec.type = element_type::document;
+                    }
                     opened = true;
                     break;
                 case event_kind::document_end:
@@ -178,22 +186,31 @@ struct index_builder {
                 case event_kind::regex_options:
                 case event_kind::db_pointer_id: break;
                 case event_kind::text:
-                    if (e.type == element_type::javascript_with_scope)
+                    if (e.type == element_type::javascript_with_scope) {
                         continue;
+                    }
                     break;
                 default: continue;
             }
-            if (!open.empty())
+            if (!open.empty()) {
                 ++at(open.top()).count;
-            if (!add(rec))
-                return diagnostic{make_error_code(errc::workspace_exhausted), e.offset};
-            if (opened)
+            }
+            if (add(rec) == nullptr) {
+                return diagnostic{
+                    .code = make_error_code(errc::workspace_exhausted),
+                    .offset = e.offset,
+                };
+            }
+            if (opened) {
                 open.push(index, options.limits.max_depth + 1);
+            }
         }
-        if (consumed != input.size())
-            return diagnostic{make_error_code(errc::trailing_data), consumed};
-        if (owned)
+        if (consumed != input.size()) {
+            return diagnostic{.code = make_error_code(errc::trailing_data), .offset = consumed};
+        }
+        if (owned) {
             return document_view{input, std::move(*owned)};
+        }
         return document_view{input, fixed.data(), used};
     }
 };
@@ -213,10 +230,11 @@ struct index_builder {
 */
 template <stable_byte_range R>
 [[nodiscard]] result<document_view> parse_view(
-    R&& input, parse_options const& options = {},
+    R&& input, parse_options const& options = parse_options(),
     std::pmr::memory_resource* resource = std::pmr::get_default_resource()) {
-    if (!resource)
-        return diagnostic{make_error_code(errc::invalid_argument), 0};
+    if (!resource) {
+        return diagnostic{.code = make_error_code(errc::invalid_argument), .offset = 0};
+    }
     detail::index_builder b;
     b.owned.emplace(resource);
     return b.build(borrow(input), options, resource);
@@ -231,7 +249,7 @@ template <stable_byte_range R>
 */
 template <stable_byte_range R, detail::index_resource P>
 [[nodiscard]] result<document_view> parse_view(R&& input, P resource) {
-    return parse_view(std::forward<R>(input), parse_options{}, resource);
+    return parse_view(std::forward<R>(input), parse_options(), resource);
 }
 
 /** Index into caller storage without allocating records.
@@ -250,7 +268,7 @@ template <stable_byte_range R, detail::index_resource P>
 */
 template <stable_byte_range R, detail::index_buffer I>
 [[nodiscard]] result<document_view> parse_view(
-    R&& input, I&& index, parse_options const& options = {},
+    R&& input, I&& index, parse_options const& options = parse_options(),
     std::pmr::memory_resource* frames = std::pmr::get_default_resource()) {
     detail::index_builder b;
     b.fixed = std::span<index_record>(index);

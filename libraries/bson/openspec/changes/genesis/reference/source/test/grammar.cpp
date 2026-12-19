@@ -152,7 +152,7 @@ void every_type() {
         elem(0x0e, "y", str("sym")),
         elem(0x0f, "w", code_with_scope("x+1", doc({elem(0x10, "x", i32(1))}))),
         elem(0x10, "n", i32(std::numeric_limits<std::int32_t>::min())),
-        elem(0x11, "T", le((std::uint64_t{123456789} << 32) | 42, 8)),
+        elem(0x11, "T", le((std::uint64_t{123456789} << 32U) | 42U, 8)),
         elem(0x12, "l",
              le(static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()), 8)),
         elem(0x13, "D", dec),
@@ -172,20 +172,20 @@ void every_type() {
     // Typed access through the view.
     auto parsed = bson::parse_view(input);
     require(BOOST_TEST(parsed.has_value()));
-    auto root = parsed->root();
+    auto const root = parsed->root();
     BOOST_TEST_EQ(*root.at("d")->as_double(), 1.5);
     BOOST_TEST_EQ(*root.at("s")->as_string(), std::string_view("a\0b\xc3\xa9", 5));
     BOOST_TEST(root.at("o")->at("n")->is_null());
     BOOST_TEST_EQ(*root.at("a")->at(std::size_t{0})->as_int32(), -1);
     BOOST_TEST_EQ(*root.at("a")->at(std::size_t{1})->as_bool(), true);
-    auto b = *root.at("b")->as_binary();
+    auto const b = *root.at("b")->as_binary();
     BOOST_TEST_EQ(b.subtype, 0x80);
     BOOST_TEST_EQ(to_hex(b.data), "0102");
     BOOST_TEST(root.at("u")->is_undefined());
     BOOST_TEST_EQ(to_hex(root.at("i")->as_object_id()->bytes), to_hex(id));
     BOOST_TEST_EQ(*root.at("f")->as_bool(), false);
     BOOST_TEST_EQ(*root.at("t")->as_datetime(), -284643869501LL);
-    auto r = *root.at("r")->as_regex();
+    auto const r = *root.at("r")->as_regex();
     BOOST_TEST_EQ(r.pattern, "^a.c$");
     BOOST_TEST_EQ(r.options, "imx");
     auto p = *root.at("p")->as_db_pointer();
@@ -193,15 +193,15 @@ void every_type() {
     BOOST_TEST_EQ(to_hex(p.id.bytes), to_hex(id));
     BOOST_TEST_EQ(*root.at("j")->as_javascript(), "f()");
     BOOST_TEST_EQ(*root.at("y")->as_symbol(), "sym");
-    auto w = *root.at("w")->as_code_with_scope();
+    auto const w = *root.at("w")->as_code_with_scope();
     BOOST_TEST_EQ(w.code, "x+1");
     BOOST_TEST_EQ(*w.scope.at("x")->as_int32(), 1);
     BOOST_TEST_EQ(*root.at("n")->as_int32(), std::numeric_limits<std::int32_t>::min());
-    auto ts = *root.at("T")->as_timestamp();
+    auto const ts = *root.at("T")->as_timestamp();
     BOOST_TEST_EQ(ts.increment, 42u);
     BOOST_TEST_EQ(ts.seconds, 123456789u);
     BOOST_TEST_EQ(*root.at("l")->as_int64(), std::numeric_limits<std::int64_t>::max());
-    auto d = *root.at("D")->as_decimal128();
+    auto const d = *root.at("D")->as_decimal128();
     BOOST_TEST_EQ(d.high(), 0x3040000000000000ULL);
     BOOST_TEST_EQ(d.low(), 1u);
     BOOST_TEST(root.at("m")->is_min_key());
@@ -218,15 +218,20 @@ void every_type() {
 
 // Double bits survive: negative zero, NaN payloads and infinities.
 void double_bits() {
-    for (std::uint64_t bits : {0x8000000000000000ULL, 0x7ff8000000000012ULL, 0x7ff0000000000000ULL,
-                               0xfff0000000000000ULL, 0x7ff4000000000000ULL}) {
+    for (std::uint64_t bits : {
+             0x8000000000000000ULL,
+             0x7ff8000000000012ULL,
+             0x7ff0000000000000ULL,
+             0xfff0000000000000ULL,
+             0x7ff4000000000000ULL,
+         }) {
         auto const input = doc({elem(0x01, "d", le(bits, 8))});
         error_code ec;
         bson::cursor c(input, ec);
         c.next(ec);
         c.next(ec);
         BOOST_TEST_EQ(std::bit_cast<std::uint64_t>(c.current().number()), bits);
-        auto out = reencode(input, ec);
+        auto const out = reencode(input, ec);
         BOOST_TEST(!ec);
         BOOST_TEST(out == input);
     }
@@ -251,7 +256,7 @@ void strings() {
     expect_error(doc({elem(0x02, "q", cat({str(""), byte1(0)}))}), errc::unexpected_terminator, 12);
     expect_error(doc({elem(0x02, "q", str("\xe9"))}), errc::invalid_utf8, 11);
     // Overlong, surrogate, beyond U+10FFFF, stray continuation, truncated.
-    for (std::string_view bad :
+    for (std::string_view const bad :
          {"\xc0\x80", "\xed\xa0\x80", "\xf4\x90\x80\x80", "\x80", "\xe2\x98"}) {
         expect_error(doc({elem(0x02, "a", str(bad))}), errc::invalid_utf8, 11);
         expect_error(doc({elem(0x0d, "a", str(bad))}), errc::invalid_utf8, 11);
@@ -290,11 +295,13 @@ void arrays() {
     expect_trace(doc({elem(0x04, "a", ten)}), R"({ k"a" [ i0 i1 i2 i3 i4 i5 i6 i7 i8 i9 i10 ] } )");
     bson::parse_options lenient;
     lenient.array_keys = bson::array_key_policy::accept;
-    for (auto const& keys : {std::vector<std::string_view>{"", "1"},
-                             {"0", "0"},
-                             {"a", "b"},
-                             {"1", "0"},
-                             {"00", "1"}}) {
+    for (auto const& keys : {
+             std::vector<std::string_view>{"", "1"},
+             {"0", "0"},
+             {"a", "b"},
+             {"1", "0"},
+             {"00", "1"},
+         }) {
         auto const input = doc(
             {elem(0x04, "a", doc({elem(0x10, keys[0], i32(10)), elem(0x10, keys[1], i32(20))}))});
         // The first key is checked at 12; a correct "0" moves the check to 19.
@@ -317,15 +324,18 @@ void arrays() {
     expect_error(doc({elem(0x04, "v", cat({i32(11), elem(0x10, "0", i32(7)), byte1(0)}))}),
                  errc::element_overrun, 14);
     expect_error(
-        doc({elem(0x04, "bar",
-                  cat({i32(16), byte1(2), cstr("0"), i32(5), raw("qux"), byte1(0), byte1(0)}))}),
+        doc({
+            elem(0x04, "bar",
+                 cat({i32(16), byte1(2), cstr("0"), i32(5), raw("qux"), byte1(0), byte1(0)})),
+        }),
         errc::element_overrun, 16);
 }
 
 // Binary: subtypes, zero length, the old subtype 0x02 and its inner length.
 void binaries() {
     expect_trace(doc({elem(0x05, "x", binary(0, {}))}), R"({ k"x" x0: } )");
-    for (unsigned subtype : {0u, 1u, 3u, 4u, 5u, 6u, 7u, 8u, 9u, 0x0au, 0x7fu, 0x80u, 0xffu}) {
+    for (unsigned const subtype :
+         {0u, 1u, 3u, 4u, 5u, 6u, 7u, 8u, 9u, 0x0au, 0x7fu, 0x80u, 0xffu}) {
         auto const input = doc({elem(0x05, "x", binary(subtype, hex("deadbeef")))});
         expect_trace(input, R"({ k"x" x)" + std::to_string(subtype) + R"(:deadbeef } )");
     }
@@ -337,8 +347,9 @@ void binaries() {
     expect_trace(old, R"({ k"z" x2:1234 } )");
     error_code ec;
     BOOST_TEST(reencode(old, ec) == old);
-    for (std::int64_t inner : {3, 1, -1, 6})
+    for (std::int64_t inner : {3, 1, -1, 6}) {
         expect_error(old_binary(inner), errc::invalid_old_binary_length, 12);
+    }
     expect_error(doc({elem(0x05, "x", cat({i32(3), byte1(2), hex("aabbcc")}))}),
                  errc::invalid_old_binary_length, 12);
     expect_error(doc({elem(0x05, "z", cat({i32(-1), byte1(0)}))}), errc::negative_length, 7);
@@ -351,8 +362,9 @@ void binaries() {
 void booleans() {
     expect_trace(doc({elem(0x08, "t", byte1(1))}), R"({ k"t" true } )");
     expect_trace(doc({elem(0x08, "t", byte1(0))}), R"({ k"t" false } )");
-    for (unsigned b : {0x03u, 0x80u})
+    for (unsigned const b : {0x03u, 0x80u}) {
         expect_error(doc({elem(0x08, "t", byte1(b))}), errc::invalid_boolean, 7);
+    }
 }
 
 // Fixed-width values must end before the terminator.
@@ -433,16 +445,32 @@ void code_with_scope_rules() {
     expect_error(t(33), errc::element_overrun, 7);
     expect_error(t(255), errc::element_overrun, 7);
     auto const s = [&](std::int64_t length) {
-        return cat({i32(40), byte1(0x0f), cstr("w"), i32(32), i32(length), raw("efgh"), byte1(0),
-                    scope, byte1(0)});
+        return cat({
+            i32(40),
+            byte1(0x0f),
+            cstr("w"),
+            i32(32),
+            i32(length),
+            raw("efgh"),
+            byte1(0),
+            scope,
+            byte1(0),
+        });
     };
     expect_error(s(4), errc::unterminated_string, 18);
     expect_error(s(6), errc::unterminated_string, 20);
     expect_error(s(-1), errc::negative_length, 11);
     expect_error(s(255), errc::element_overrun, 11);
     // The scope is validated like any document: here its string has length 0.
-    expect_error(cat({i32(29), byte1(0x0f), cstr("c"), i32(21), str(""),
-                      cat({i32(12), byte1(2), cstr(""), i32(0), byte1(0), byte1(0)}), byte1(0)}),
+    expect_error(cat({
+                     i32(29),
+                     byte1(0x0f),
+                     cstr("c"),
+                     i32(21),
+                     str(""),
+                     cat({i32(12), byte1(2), cstr(""), i32(0), byte1(0), byte1(0)}),
+                     byte1(0),
+                 }),
                  errc::invalid_string_length, 22);
     // A scope that ends before the declared total.
     auto const short_scope =
@@ -465,13 +493,19 @@ void documents() {
         doc({elem(0x03, "qux", cat({i32(10), byte1(8), cstr("zap"), byte1(1), byte1(0)}))}),
         errc::element_overrun, 18);
     expect_error(
-        doc({elem(0x03, "qux",
-                  cat({i32(18), byte1(2), cstr("zap"), i32(5), raw("abc"), byte1(0), byte1(0)}))}),
+        doc({
+            elem(0x03, "qux",
+                 cat({i32(18), byte1(2), cstr("zap"), i32(5), raw("abc"), byte1(0), byte1(0)})),
+        }),
         errc::element_overrun, 18);
     // An inner key written as "b\0".
-    expect_error(cat({i32(21), byte1(3), cstr("y"),
-                      cat({i32(13), byte1(0x10), raw("b"), byte1(0), byte1(0), i32(1), byte1(0)}),
-                      byte1(0)}),
+    expect_error(cat({
+                     i32(21),
+                     byte1(3),
+                     cstr("y"),
+                     cat({i32(13), byte1(0x10), raw("b"), byte1(0), byte1(0), i32(1), byte1(0)}),
+                     byte1(0),
+                 }),
                  errc::unexpected_terminator, 18);
     expect_error(doc({elem(0x03, "a", hex("04000000 00"))}), errc::document_too_short, 7);
     expect_error(doc({elem(0x03, "a", hex("ffffffff 00"))}), errc::negative_length, 7);
@@ -480,8 +514,11 @@ void documents() {
 
 // Limits are policies, separate from format rules, each with its own error.
 void limits() {
-    auto const input = doc({elem(0x02, "key", str("abcd")), elem(0x05, "b", binary(0, hex("0102"))),
-                            elem(0x04, "a", doc({elem(0x0a, "0", {}), elem(0x0a, "1", {})}))});
+    auto const input = doc({
+        elem(0x02, "key", str("abcd")),
+        elem(0x05, "b", binary(0, hex("0102"))),
+        elem(0x04, "a", doc({elem(0x0a, "0", {}), elem(0x0a, "1", {})})),
+    });
     expect_trace(input, R"({ k"key" s"abcd" k"b" x0:0102 k"a" [ null null ] } )");
     bson::parse_options o;
     o.limits.max_document_size = input.size() - 1;
@@ -515,11 +552,14 @@ void limits() {
 bytes nested(std::size_t n) {
     bytes out;
     for (std::size_t k = 0; k <= n; ++k) {
-        auto const length = i32(static_cast<std::int64_t>(5 + 8 * (n - k)));
+        auto const length =
+            i32(5 + (8 * (static_cast<std::int64_t>(n) - static_cast<std::int64_t>(k))));
         out.insert(out.end(), length.begin(), length.end());
-        if (k != n)
-            for (auto b : {0x03, 0x61, 0x00})
+        if (k != n) {
+            for (auto b : {0x03, 0x61, 0x00}) {
                 out.push_back(static_cast<std::byte>(b));
+            }
+        }
     }
     out.insert(out.end(), n + 1, std::byte{0});
     return out;
@@ -532,7 +572,7 @@ void depth() {
     BOOST_TEST(via_view(deep).ok);
     BOOST_TEST(via_parser(deep).ok);
     auto const deeper = nested(128);
-    std::size_t const offset = 128 * 7;
+    std::size_t const offset = std::size_t{128} * 7;
     expect_error(deeper, errc::depth_limit_exceeded, offset);
     bson::parse_options o;
     o.limits.max_depth = 100000;
@@ -549,8 +589,9 @@ void depth() {
 // Every type byte outside the specification is an error; none can be skipped.
 void unknown_types() {
     for (unsigned t = 0x14; t < 0x100; ++t) {
-        if (t == 0x7f || t == 0xff)
+        if (t == 0x7f || t == 0xff) {
             continue;
+        }
         expect_error(doc({elem(t, "a", {})}), errc::unknown_element_type, 4);
     }
 }

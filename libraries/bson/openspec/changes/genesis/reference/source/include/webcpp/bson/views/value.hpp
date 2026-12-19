@@ -52,6 +52,8 @@ struct index_record {
     /** Direct children of a document or array; 1 for a code with scope (its scope). */
     std::uint32_t count{};
     /** The BSON type of the value. */
+    // Zero, no type until the index sets it: BSON spends the byte 0x00 on a document's end.
+    // NOLINTNEXTLINE(bugprone-invalid-enum-default-initialization)
     element_type type{};
 };
 
@@ -70,7 +72,9 @@ struct node {
     [[nodiscard]] index_record const& record() const noexcept { return records[at]; }
 
     /** Another position in the same index. */
-    [[nodiscard]] node child(std::uint32_t i) const noexcept { return {source, records, i}; }
+    [[nodiscard]] node child(std::uint32_t i) const noexcept {
+        return {.source = source, .records = records, .at = i};
+    }
 };
 
 template <bool Pairs>
@@ -197,8 +201,9 @@ public:
     */
     [[nodiscard]] std::string_view key() const noexcept {
         auto const& r = rec();
-        if (r.element == r.value)
+        if (r.element == r.value) {
             return {};
+        }
         return as_text(range(r.element + 1, r.value - 1));
     }
 
@@ -215,7 +220,7 @@ public:
         switch (r.type) {
             case element_type::string:
             case element_type::javascript:
-            case element_type::symbol: return range(r.value + 4, r.end - 1);
+            case element_type::symbol:
             case element_type::document:
             case element_type::array: return range(r.value + 4, r.end - 1);
             case element_type::binary: {
@@ -230,8 +235,9 @@ public:
         @return The value with its bits preserved, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<double> as_double() const noexcept {
-        if (!is(element_type::float64))
+        if (!is(element_type::float64)) {
             return detail::mismatch<double>();
+        }
         return std::bit_cast<double>(u64());
     }
 
@@ -239,8 +245,9 @@ public:
         @return The UTF-8 content, embedded zeroes included, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<std::string_view> as_string() const noexcept {
-        if (!is(element_type::string))
+        if (!is(element_type::string)) {
             return detail::mismatch<std::string_view>();
+        }
         return text_at(rec().value);
     }
 
@@ -248,8 +255,9 @@ public:
         @return The code, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<std::string_view> as_javascript() const noexcept {
-        if (!is(element_type::javascript))
+        if (!is(element_type::javascript)) {
             return detail::mismatch<std::string_view>();
+        }
         return text_at(rec().value);
     }
 
@@ -257,8 +265,9 @@ public:
         @return The symbol's text, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<std::string_view> as_symbol() const noexcept {
-        if (!is(element_type::symbol))
+        if (!is(element_type::symbol)) {
             return detail::mismatch<std::string_view>();
+        }
         return text_at(rec().value);
     }
 
@@ -266,17 +275,22 @@ public:
         @return The subtype and data, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<binary_view> as_binary() const noexcept {
-        if (!is(element_type::binary))
+        if (!is(element_type::binary)) {
             return detail::mismatch<binary_view>();
-        return binary_view{static_cast<std::uint8_t>(*ptr(rec().value + 4)), payload()};
+        }
+        return binary_view{
+            .subtype = static_cast<std::uint8_t>(*ptr(rec().value + 4)),
+            .data = payload(),
+        };
     }
 
     /** Read an ObjectId.
         @return A copy of the 12 bytes, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<bson::object_id> as_object_id() const noexcept {
-        if (!is(element_type::object_id))
+        if (!is(element_type::object_id)) {
             return detail::mismatch<bson::object_id>();
+        }
         return id_at(rec().value);
     }
 
@@ -284,8 +298,9 @@ public:
         @return The value, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<bool> as_bool() const noexcept {
-        if (!is(element_type::boolean))
+        if (!is(element_type::boolean)) {
             return detail::mismatch<bool>();
+        }
         return *ptr(rec().value) != std::byte{0};
     }
 
@@ -293,8 +308,9 @@ public:
         @return Milliseconds since the Unix epoch, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<std::int64_t> as_datetime() const noexcept {
-        if (!is(element_type::datetime))
+        if (!is(element_type::datetime)) {
             return detail::mismatch<std::int64_t>();
+        }
         return static_cast<std::int64_t>(u64());
     }
 
@@ -302,29 +318,35 @@ public:
         @return The pattern and options, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<regex_view> as_regex() const noexcept {
-        if (!is(element_type::regex))
+        if (!is(element_type::regex)) {
             return detail::mismatch<regex_view>();
-        auto const all = as_text(encoded_bytes());
-        auto const pattern = all.substr(0, all.find('\0'));
-        auto const rest = all.substr(pattern.size() + 1);
-        return regex_view{pattern, rest.substr(0, rest.size() - 1)};
+        }
+        // The index checked the encoding: the pattern, 0x00, the options, 0x00.
+        auto pattern = as_text(encoded_bytes());
+        auto options = pattern;
+        pattern.remove_suffix(pattern.size() - pattern.find('\0'));
+        options.remove_prefix(pattern.size() + 1);
+        options.remove_suffix(1);
+        return regex_view{.pattern = pattern, .options = options};
     }
 
     /** Borrow a DBPointer.
         @return The namespace and ObjectId, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<db_pointer_view> as_db_pointer() const noexcept {
-        if (!is(element_type::db_pointer))
+        if (!is(element_type::db_pointer)) {
             return detail::mismatch<db_pointer_view>();
-        return db_pointer_view{text_at(rec().value), id_at(rec().end - 12)};
+        }
+        return db_pointer_view{.collection = text_at(rec().value), .id = id_at(rec().end - 12)};
     }
 
     /** Read an int32.
         @return The value, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<std::int32_t> as_int32() const noexcept {
-        if (!is(element_type::int32))
+        if (!is(element_type::int32)) {
             return detail::mismatch<std::int32_t>();
+        }
         return bson::detail::load_i32(ptr(rec().value));
     }
 
@@ -332,18 +354,23 @@ public:
         @return Increment and seconds, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<bson::timestamp> as_timestamp() const noexcept {
-        if (!is(element_type::timestamp))
+        if (!is(element_type::timestamp)) {
             return detail::mismatch<bson::timestamp>();
+        }
         auto const v = u64();
-        return bson::timestamp{static_cast<std::uint32_t>(v), static_cast<std::uint32_t>(v >> 32)};
+        return bson::timestamp{
+            .increment = static_cast<std::uint32_t>(v),
+            .seconds = static_cast<std::uint32_t>(v >> 32U),
+        };
     }
 
     /** Read an int64.
         @return The value, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<std::int64_t> as_int64() const noexcept {
-        if (!is(element_type::int64))
+        if (!is(element_type::int64)) {
             return detail::mismatch<std::int64_t>();
+        }
         return static_cast<std::int64_t>(u64());
     }
 
@@ -351,8 +378,9 @@ public:
         @return A copy of the 16 bytes, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<bson::decimal128> as_decimal128() const noexcept {
-        if (!is(element_type::decimal128))
+        if (!is(element_type::decimal128)) {
             return detail::mismatch<bson::decimal128>();
+        }
         bson::decimal128 d;
         std::memcpy(d.bytes.data(), ptr(rec().value), d.bytes.size());
         return d;
@@ -367,14 +395,16 @@ public:
         requires std::integral<T> && (!std::same_as<T, bool>)
     [[nodiscard]] boost::system::result<T> to_integer() const noexcept {
         std::int64_t v{};
-        if (is(element_type::int32))
+        if (is(element_type::int32)) {
             v = bson::detail::load_i32(ptr(rec().value));
-        else if (is(element_type::int64))
+        } else if (is(element_type::int64)) {
             v = static_cast<std::int64_t>(u64());
-        else
+        } else {
             return detail::mismatch<T>();
-        if (!std::in_range<T>(v))
+        }
+        if (!std::in_range<T>(v)) {
             return make_error_code(errc::integer_overflow);
+        }
         return static_cast<T>(v);
     }
 
@@ -503,9 +533,11 @@ public:
         @return The member, or end().
     */
     [[nodiscard]] iterator find(std::string_view key) const noexcept {
-        for (auto it = begin(); it != end(); ++it)
-            if ((*it).first == key)
+        for (auto it = begin(); it != end(); ++it) {
+            if ((*it).first == key) {
                 return it;
+            }
+        }
         return end();
     }
 
@@ -515,8 +547,9 @@ public:
     */
     [[nodiscard]] std::size_t count(std::string_view key) const noexcept {
         std::size_t n = 0;
-        for (auto const& [k, v] : *this)
-            n += k == key;
+        for (auto const& [k, v] : *this) {
+            n += static_cast<std::size_t>(k == key);
+        }
         return n;
     }
 
@@ -525,9 +558,10 @@ public:
         @return The value, or key_not_found.
     */
     [[nodiscard]] boost::system::result<value_view> at(std::string_view key) const noexcept {
-        auto it = find(key);
-        if (it == end())
+        auto const it = find(key);
+        if (it == end()) {
             return make_error_code(errc::key_not_found);
+        }
         return (*it).second;
     }
 
@@ -584,11 +618,13 @@ public:
         @return The value, or index_out_of_range.
     */
     [[nodiscard]] boost::system::result<value_view> at(std::size_t index) const noexcept {
-        if (index >= size())
+        if (index >= size()) {
             return make_error_code(errc::index_out_of_range);
+        }
         auto it = begin();
-        for (std::size_t i = 0; i < index; ++i)
+        for (std::size_t i = 0; i < index; ++i) {
             ++it;
+        }
         return *it;
     }
 
@@ -611,47 +647,59 @@ struct code_with_scope_view {
 
 template <bool Pairs>
 inline auto detail::child_iterator<Pairs>::operator*() const noexcept -> reference {
-    value_view v{n_};
-    if constexpr (Pairs)
+    value_view const v{n_};
+    if constexpr (Pairs) {
         return {v.key(), v};
-    else
+    } else {
         return v;
+    }
 }
 
 inline boost::system::result<object_view> value_view::as_document() const noexcept {
-    if (!is_document())
+    if (!is_document()) {
         return detail::mismatch<object_view>();
+    }
     return object_view{n_};
 }
 
 inline boost::system::result<array_view> value_view::as_array() const noexcept {
-    if (!is_array())
+    if (!is_array()) {
         return detail::mismatch<array_view>();
+    }
     return array_view{n_};
 }
 
 inline boost::system::result<code_with_scope_view> value_view::as_code_with_scope() const noexcept {
-    if (!is(element_type::javascript_with_scope))
+    if (!is(element_type::javascript_with_scope)) {
         return detail::mismatch<code_with_scope_view>();
-    return code_with_scope_view{text_at(rec().value + 4), object_view{n_.child(n_.at + 1)}};
+    }
+    return code_with_scope_view{
+        .code = text_at(rec().value + 4),
+        .scope = object_view{n_.child(n_.at + 1)},
+    };
 }
 
 inline boost::system::result<value_view> value_view::at(std::string_view key) const noexcept {
-    auto members = as_document();
-    if (!members)
+    auto const members = as_document();
+    if (!members) {
         return members.error();
-    return members->at(key);
+    }
+    return members.unsafe_value().at(key);
 }
 
 inline boost::system::result<value_view> value_view::at(std::size_t index) const noexcept {
-    auto elements = as_array();
-    if (!elements)
+    auto const elements = as_array();
+    if (!elements) {
         return elements.error();
-    return elements->at(index);
+    }
+    return elements.unsafe_value().at(index);
 }
 
 }  // namespace webcpp::bson::views
 
+// The standard explicitly permits enable_borrowed_range specializations for
+// program-defined types.
+// NOLINTNEXTLINE(bugprone-std-namespace-modification,cert-dcl58-cpp)
 namespace std::ranges {
 /** Member ranges borrow the index, never own it. */
 template <>

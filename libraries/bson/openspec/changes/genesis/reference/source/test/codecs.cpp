@@ -30,6 +30,8 @@ namespace bson = webcpp::bson;
 namespace codecs = webcpp::codecs;
 using namespace webcpp::test;
 
+namespace {
+
 namespace shapes {
 struct wide {
     std::uint64_t value{};
@@ -37,6 +39,8 @@ struct wide {
 };
 BOOST_DESCRIBE_STRUCT(wide, (), (value))
 }  // namespace shapes
+
+}  // namespace
 
 static_assert(codecs::encodable<model::file_entry, bson::format>);
 static_assert(codecs::decodable<model::file_entry, bson::format>);
@@ -57,10 +61,11 @@ bytes as_bytes_of(std::vector<std::uint8_t> const& v) {
 
 void round_trip() {
     bson::format const fmt;
-    model::file_entry const entry{"demo", 42};
+    model::file_entry const entry{.name = "demo", .size = 42};
     auto const encoded = codecs::encode(fmt, entry);
-    if (!BOOST_TEST(encoded.has_value()))
+    if (!BOOST_TEST(encoded.has_value())) {
         return;
+    }
     BOOST_TEST_EQ(to_hex(as_bytes_of(*encoded)),
                   "24000000026e616d65000500000064656d6f00126c656e677468002a0000000000000000");
     BOOST_TEST_EQ(codecs::encoded_size(fmt, entry), encoded->size());
@@ -69,10 +74,11 @@ void round_trip() {
 
     bson::format sorted;
     sorted.maps = bson::map_order::bytewise;
-    model::manifest const m{{{"a", 1}}, {{"z", "1"}, {"a", "2"}}};
+    model::manifest const m{.files = {{.name = "a", .size = 1}}, .tags = {{"z", "1"}, {"a", "2"}}};
     auto const wire_bytes = codecs::encode(sorted, m);
-    if (!BOOST_TEST(wire_bytes.has_value()))
+    if (!BOOST_TEST(wire_bytes.has_value())) {
         return;
+    }
     error_code ec;
     BOOST_TEST(as_bytes_of(*wire_bytes) ==
                bson::serialize(m, ec, {.maps = bson::map_order::bytewise}));
@@ -81,8 +87,10 @@ void round_trip() {
 
     // A large payload crosses many serializer steps.
     model::manifest big;
-    for (int i = 0; i < 300; ++i)
-        big.files.push_back({"file-" + std::to_string(i), static_cast<std::uint64_t>(i)});
+    for (int i = 0; i < 300; ++i) {
+        big.files.push_back(
+            {.name = "file-" + std::to_string(i), .size = static_cast<std::uint64_t>(i)});
+    }
     auto const large = codecs::encode(fmt, big);
     BOOST_TEST(large && large->size() == codecs::encoded_size(fmt, big));
     auto const big_back = codecs::decode<model::manifest>(fmt, *large);
@@ -91,13 +99,13 @@ void round_trip() {
 
 void output_spans() {
     bson::format const fmt;
-    model::file_entry const entry{"demo", 42};
+    model::file_entry const entry{.name = "demo", .size = 42};
     auto const size = codecs::encoded_size(fmt, entry);
     std::vector<std::uint8_t> raw(size + 1, 0xcc);
     auto const exact = codecs::encode(fmt, entry, std::span<std::uint8_t>(raw));
     BOOST_TEST(exact && *exact == size);
     BOOST_TEST_EQ(raw.back(), 0xcc);
-    std::fill(raw.begin(), raw.end(), 0xcc);
+    std::ranges::fill(raw, 0xcc);
     auto const short_result =
         codecs::encode(fmt, entry, std::span<std::uint8_t>(raw).first(size - 1));
     BOOST_TEST(!short_result);
@@ -107,7 +115,7 @@ void output_spans() {
 void refusals() {
     bson::format const fmt;
     // uint64 above the int64 maximum is refused with the BSON code.
-    shapes::wide const bad{std::uint64_t{1} << 63};
+    shapes::wide const bad{std::uint64_t{1} << 63U};
     BOOST_TEST_EQ(codecs::encoded_size(fmt, bad), 0u);
     auto const refused = codecs::encode(fmt, bad);
     BOOST_TEST(!refused);
@@ -118,9 +126,10 @@ void refusals() {
     BOOST_TEST_EQ(codecs::encoded_size(tight, model::file_entry{"demo", 42}),
                   (std::numeric_limits<std::size_t>::max)());
     // Decoding is strict: trailing bytes, malformed input, closed records.
-    auto encoded = codecs::encode(fmt, model::file_entry{"demo", 42});
-    if (!BOOST_TEST(encoded.has_value()))
+    auto encoded = codecs::encode(fmt, model::file_entry{.name = "demo", .size = 42});
+    if (!BOOST_TEST(encoded.has_value())) {
         return;
+    }
     auto with_suffix = *encoded;
     with_suffix.push_back(0);
     auto const suffix = codecs::decode<model::file_entry>(fmt, with_suffix);
@@ -135,8 +144,9 @@ void refusals() {
     lenient.mapping.unknown = webcpp::wire::unknown_keys::ignore;
     auto const extra = doc({elem(0x12, "value", le(5, 8)), elem(0x0a, "other", {})});
     std::vector<std::uint8_t> extra_bytes;
-    for (auto b : extra)
+    for (auto b : extra) {
         extra_bytes.push_back(static_cast<std::uint8_t>(b));
+    }
     auto const ignored = codecs::decode<shapes::wide>(lenient, extra_bytes);
     BOOST_TEST(ignored && ignored->value == 5u);
 }

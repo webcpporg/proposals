@@ -15,6 +15,7 @@
 
 #include <boost/core/lightweight_test.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -50,14 +51,14 @@ void fixture_a42() {
 void every_operation() {
     bytes const id = hex("0102030405060708090a0b0c");
     bson::object_id oid;
-    std::copy(id.begin(), id.end(), oid.bytes.begin());
+    std::ranges::copy(id, oid.bytes.begin());
     bson::decimal128 dec;
     auto const dec_bytes = hex("0100000000000000000000000000407c");
-    std::copy(dec_bytes.begin(), dec_bytes.end(), dec.bytes.begin());
+    std::ranges::copy(dec_bytes, dec.bytes.begin());
     std::vector<std::byte> out;
     vector_sink sink(out);
     vector_encoder e(sink);
-    auto ok = [](auto r) { BOOST_TEST(r); };
+    auto const ok = [](auto r) { BOOST_TEST(r); };
     ok(e.begin_document());
     ok(e.key("d"));
     ok(e.float64(-0.0));
@@ -105,7 +106,7 @@ void every_operation() {
     ok(e.end_document());
     ok(e.end_code_with_scope());
     ok(e.key("T"));
-    ok(e.timestamp({42, 123456789}));
+    ok(e.timestamp({.increment = 42, .seconds = 123456789}));
     ok(e.key("l"));
     ok(e.int64(std::numeric_limits<std::int64_t>::min()));
     ok(e.key("D"));
@@ -134,7 +135,7 @@ void every_operation() {
         elem(0x0d, "j", str("f()")),
         elem(0x0e, "y", str("sym")),
         elem(0x0f, "w", code_with_scope("x", doc({elem(0x10, "x", i32(1))}))),
-        elem(0x11, "T", le((std::uint64_t{123456789} << 32) | 42, 8)),
+        elem(0x11, "T", le((std::uint64_t{123456789} << 32U) | 42U, 8)),
         elem(0x12, "l", le(0x8000000000000000ULL, 8)),
         elem(0x13, "D", dec_bytes),
         elem(0xff, "m", {}),
@@ -162,8 +163,9 @@ void expect_refusal(F&& misuse, errc why) {
     vector_encoder e(sink);
     auto const r = misuse(e);
     BOOST_TEST(!r);
-    if (!r)
+    if (!r) {
         BOOST_TEST(r.error() == why);
+    }
     // The first failure is kept: every later call returns it.
     BOOST_TEST(e.error() == why);
     BOOST_TEST(e.null().error() == why);
@@ -348,7 +350,7 @@ void misuse() {
 // Limits of the output, and the format's own int32 ceiling.
 void limits() {
     using enc = vector_encoder;
-    auto run = [](bson::encode_options const& o, auto&& ops) {
+    auto const run = [](bson::encode_options const& o, auto&& ops) {
         std::vector<std::byte> out;
         vector_sink sink(out);
         enc e(sink, o);

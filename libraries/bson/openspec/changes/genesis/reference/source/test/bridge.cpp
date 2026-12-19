@@ -44,12 +44,14 @@ bytes copy(bytes const& input, error_code& ec) {
     writer_type w{e};
     bson::adapters::encoder_visitor<writer_type> v{w};
     bson::wire_cursor in(input, ec);
-    if (ec)
+    if (ec) {
         return out;
+    }
     auto const status = wire::drive(in, v, ec);
     BOOST_TEST(ec || status == wire::drive_status::completed);
-    if (!ec && !e.done())
+    if (!ec && !e.done()) {
         ec = errc::incomplete_document;
+    }
     return out;
 }
 
@@ -79,8 +81,10 @@ void lossless() {
         elem(0x0d, "j", str("x()")),
         elem(0x0e, "y", str("sym")),
         elem(0x0f, "w",
-             code_with_scope("x", doc({elem(0x0f, "in", code_with_scope("", doc({}))),
-                                       elem(0x04, "a", doc({elem(0x10, "0", i32(1))}))}))),
+             code_with_scope("x", doc({
+                                      elem(0x0f, "in", code_with_scope("", doc({}))),
+                                      elem(0x04, "a", doc({elem(0x10, "0", i32(1))})),
+                                  }))),
         elem(0x11, "T", le(0xfffffffe00000001ULL, 8)),
         elem(0x13, "D", hex("ffffffffffffffffffffffffffffff7e")),
         elem(0xff, "m", {}),
@@ -101,10 +105,11 @@ error_code forward_value(wire::event const& e, bool through_wire = false) {
     error_code ec;
     BOOST_TEST(enc.begin_document().has_value());
     BOOST_TEST(enc.key("k").has_value());
-    if (through_wire)
+    if (through_wire) {
         wire::forward(e, w, ec);
-    else
+    } else {
         bson::adapters::forward(e, w, ec);
+    }
     return ec;
 }
 
@@ -125,10 +130,10 @@ void lossy() {
                errc::unsupported_value);
     auto below = wire::make_integer(0);
     below.negative = true;
-    below.argument = std::uint64_t{1} << 63;
+    below.argument = std::uint64_t{1} << 63U;
     BOOST_TEST(forward_value(below) == errc::unsupported_value);
     // An int32 type byte on a value that needs int64.
-    auto big32 = wire::make_integer(std::int64_t{1} << 40);
+    auto big32 = wire::make_integer(static_cast<std::int64_t>(std::uint64_t{1} << 40U));
     big32.subtype = 0x10;
     BOOST_TEST(forward_value(big32) == errc::unsupported_value);
     // Floats of another width keep their width elsewhere: BSON has only 64 bits.
@@ -225,7 +230,8 @@ void type_bytes() {
     BOOST_TEST(!ec);
     BOOST_TEST(out == doc({elem(0x10, "l", i32(1)), elem(0x10, "i", i32(1))}));
     // Values beyond int32 still take int64 without a type byte.
-    BOOST_TEST(forward_value(wire::make_integer(std::int64_t{1} << 40), true) == error_code{});
+    BOOST_TEST(forward_value(wire::make_integer(static_cast<std::int64_t>(std::uint64_t{1} << 40U)),
+                             true) == error_code{});
 }
 
 }  // namespace

@@ -31,7 +31,8 @@ def main() -> int:
         else:
             print("| Operation | Median ns | MB/s |\n|---|---:|---:|")
             for r in items:
-                print(f"| {r['operation']} | {float(r['median_ns']):.1f} | {float(r['mb_per_s']):.1f} |")
+                median, rate = float(r['median_ns']), float(r['mb_per_s'])
+                print(f"| {r['operation']} | {median:.1f} | {rate:.1f} |")
             print()
     return 0
 
