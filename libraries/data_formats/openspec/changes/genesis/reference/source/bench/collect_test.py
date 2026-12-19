@@ -22,11 +22,13 @@ class RawData(unittest.TestCase):
         self.root = Path(directory.name)
         self.write("checks.csv", "case,operation,bytes,iterations\nx,y,4,2\n")
         self.write("allocations.csv",
-                   "case,operation,bytes,new_calls,peak_requested_bytes,retained_bytes\nx,y,4,2,8,4\n")
+                   "case,operation,bytes,new_calls,peak_requested_bytes,retained_bytes\n"
+                   "x,y,4,2,8,4\n")
         for n, value in enumerate((10, 14, 22), 1):
             samples = [f"x,y,4,{i},2,{value}" for i in range(1, collect.BATCHES + 1)]
             self.write("timing.csv" if n == 1 else f"timing-{n}.csv",
-                       "case,operation,bytes,sample,iterations,batch_ns\n" + "\n".join(samples) + "\n")
+                       "case,operation,bytes,sample,iterations,batch_ns\n"
+                       + "\n".join(samples) + "\n")
 
     def write(self, name, text):
         (self.root / name).write_text(text, encoding="utf-8")

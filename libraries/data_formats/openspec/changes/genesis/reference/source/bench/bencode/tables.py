@@ -20,7 +20,8 @@ LEGACY = {
     "Write from typed records": ["serialize", "codecs_encode", "serializer_64"],
 }
 GROUPS = {
-    "Read the wire": ["view", "view_estimated", "lt_view", "view_fixed", "events", "events_64", "cursor"],
+    "Read the wire": ["view", "view_estimated", "lt_view", "view_fixed", "events",
+                      "events_64", "cursor"],
     "Borrow one encoded field": ["find_view", "view_and_find"],
     "Build typed records": ["decode_into", "decode_into_reuse", "parser_for_64", "cursor_typed",
                             "codecs_decode", "view_and_project"],
@@ -42,7 +43,8 @@ def read_csv(path, fields):
         require(reader.fieldnames == fields.split(), f"Unexpected columns in {path}")
         for row in reader:
             require(None not in row, f"Extra column in {path}")
-            yield (row.pop("case"), row.pop("operation")), {k: int(v) for k, v in row.items() if v or k != "retained_bytes"}
+            key = row.pop("case"), row.pop("operation")
+            yield key, {k: int(v) for k, v in row.items() if v or k != "retained_bytes"}
 
 
 def render(root):
@@ -107,7 +109,8 @@ def render(root):
                 lines.append(f"| {case} | `{op}` | {size:,} | {med / 1000:.3f} | "
                              f"{p95 / 1000:.3f} | {rate:,.1f} | {calls:,} | {peak:,} |")
         lines.append("")
-    with (root / ("bencode-summary.csv" if current else "summary.csv")).open("w", encoding="utf-8", newline="") as f:
+    summary_path = root / ("bencode-summary.csv" if current else "summary.csv")
+    with summary_path.open("w", encoding="utf-8", newline="") as f:
         csv.writer(f, lineterminator="\n").writerows(summary)
     (root / "tables.md").write_text("\n".join(lines), encoding="utf-8")
     print(f"{len(keys)} workloads validated, {total * len(keys)} batch samples")

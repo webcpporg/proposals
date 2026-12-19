@@ -123,10 +123,10 @@ void reuse_rows() {
     csv::format const fmt;
     rows out(2, std::vector<std::string>(3, "old"));
     out.front().reserve(32);
-    out.front().front().reserve(4096);
+    out[0][0].reserve(4096);
     auto const check_storage = [&] {
         BOOST_TEST(out.front().capacity() >= 32);
-        BOOST_TEST(out.front().front().capacity() >= 4096);
+        BOOST_TEST(out[0][0].capacity() >= 4096);
     };
 
     // A shorter table drops both surplus rows and surplus cells.
@@ -170,7 +170,7 @@ void reuse_numeric_rows() {
         return;
     }
     BOOST_TEST(out.front()[0] == 2 && out.front()[1] == 3);
-    BOOST_TEST(out.front().get_allocator().resource() == &resource);
+    BOOST_TEST(out[0].get_allocator().resource() == &resource);
     BOOST_TEST_EQ(resource.allocations, before);
 }
 
