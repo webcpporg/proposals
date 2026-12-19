@@ -132,7 +132,7 @@ std::vector<std::uint8_t> protocol_sequence(splitmix& next) {
 int main() {
     splitmix next;
     std::size_t runs = 0;
-    for (int round = 0; round < 400; ++round) {
+    for (int trial = 0; trial < 400; ++trial) {
         for (std::size_t n = 0; n <= 96; ++n) {
             std::vector<std::uint8_t> input(n);
             for (auto& b : input) {
@@ -142,7 +142,7 @@ int main() {
             ++runs;
         }
     }
-    for (int round = 0; round < 4000; ++round) {
+    for (int trial = 0; trial < 4000; ++trial) {
         auto const ops = protocol_sequence(next);
         LLVMFuzzerTestOneInput(ops.data(), ops.size());
         ++runs;

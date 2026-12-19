@@ -161,6 +161,8 @@ enum class errc : int {
     /** The destination refused a complete element or entry: a unique map or
         index already holds an equivalent key, or a bounded container is full. */
     sink_rejected = 39,
+    /** The index could not allocate records or nesting frames. */
+    allocation_failure = 40,
 };
 
 namespace detail {
@@ -217,6 +219,7 @@ public:
             "unknown_field",
             "duplicate_key",
             "sink_rejected",
+            "allocation_failure",
         });
         if (n < 0 || static_cast<std::size_t>(n) >= names.size()) {
             return "unknown_error";

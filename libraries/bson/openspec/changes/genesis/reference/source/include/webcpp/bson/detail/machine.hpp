@@ -415,14 +415,14 @@ private:
             phase_ = phase::element;
             return {.consumed = at, .status = step_status::event};
         }
-        auto const header = [&] -> std::size_t {
+        auto const header = [&] {
             if (fixed > 0) {
                 return static_cast<std::size_t>(fixed);
             }
             switch (type_) {
-                case element_type::binary: return 5;
-                case element_type::regex: return 0;
-                default: return 4;
+                case element_type::binary: return std::size_t{5};
+                case element_type::regex: return std::size_t{0};
+                default: return std::size_t{4};
             }
         }();
         if (header > limit - value_) {

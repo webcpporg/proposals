@@ -21,6 +21,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory_resource>
+#include <new>
 #include <string_view>
 
 namespace {
@@ -159,18 +160,25 @@ void readers() {
     }
 }
 
-/** Count what goes through one resource. */
+/** Count what goes through one resource, whose storage comes from the
+    replaced global operator new, so that the hooks see each of its blocks on
+    every standard library: std::pmr::new_delete_resource() does not reach
+    them where it lives in a runtime DLL (MSVC's /MDd), which has its own
+    operator new. */
 struct counting final : std::pmr::memory_resource {
     std::size_t count{};
 
 private:
     void* do_allocate(std::size_t n, std::size_t a) override {
         ++count;
-        return std::pmr::new_delete_resource()->allocate(n, a);
+        return ::operator new(n, std::align_val_t{a});
     }
 
-    void do_deallocate(void* p, std::size_t n, std::size_t a) override {
-        std::pmr::new_delete_resource()->deallocate(p, n, a);
+    // The unsized form: under Clang before 19, which enables sized
+    // deallocation only with -fsized-deallocation, the standard library
+    // declares no sized form.
+    void do_deallocate(void* p, std::size_t /*unused*/, std::size_t a) override {
+        ::operator delete(p, std::align_val_t{a});
     }
 
     [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& o) const noexcept override {

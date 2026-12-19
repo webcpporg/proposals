@@ -142,13 +142,13 @@ struct wire_binding {
     */
     template <native_leaf T>
     static wire::accept accept_leaf(T& out, wire::event const& e, code& ec) noexcept {
-        constexpr std::size_t size = [] -> std::size_t {
+        constexpr std::size_t size = [] {
             if constexpr (std::same_as<T, bson::object_id>) {
-                return 12;
+                return std::size_t{12};
             } else if constexpr (std::same_as<T, bson::decimal128>) {
-                return 16;
+                return std::size_t{16};
             } else {
-                return 8;
+                return std::size_t{8};
             }
         }();
         if (e.kind != wire::event_kind::native ||

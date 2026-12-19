@@ -197,7 +197,9 @@ private:
         std::size_t slot = 0;
         if (planning_) {
             slot = lengths_.size();
-            lengths_.push(0, std::numeric_limits<std::size_t>::max());
+            // The parentheses keep a windows.h max macro from expanding.
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
+            lengths_.push(0, (std::numeric_limits<std::size_t>::max)());
         } else {
             if (next_length_ >= lengths_.size()) {
                 return reject(errc::invalid_state);

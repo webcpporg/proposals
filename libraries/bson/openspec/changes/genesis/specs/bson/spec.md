@@ -181,6 +181,16 @@ allocate from a declared length or recurse over nesting.
 SHALL give exact `encoded_bytes()` intervals and typed accessors that never convert between
 types, and SHALL refuse a temporary document and a temporary owning input at compile time.
 
+With exceptions enabled, `parse_view` SHALL report `allocation_failure` if its
+resource refuses every allocation. With checked MSVC iterators a resource that
+accepts a probe and then refuses the actual proxy can terminate the program.
+
+#### Scenario: B13 Refusing resource
+
+- **GIVEN** exceptions are enabled and a resource refuses every request
+- **WHEN** a caller indexes a complete document with growable records
+- **THEN** the error is `allocation_failure` at offset zero and no view is exposed
+
 #### Scenario: B13 Caller storage
 
 - **GIVEN** too few caller records for a document

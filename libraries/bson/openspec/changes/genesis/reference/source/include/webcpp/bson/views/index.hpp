@@ -22,6 +22,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory_resource>
+#include <new>
 #include <optional>
 #include <ranges>
 #include <span>
@@ -46,18 +47,21 @@ class document_view {
     friend struct detail::index_builder;
 
     byte_view source_;
-    std::pmr::vector<index_record> owned_;
+    // The records the index owns; none over caller storage, where no container
+    // is constructed at all: a debug MSVC container allocates a block through
+    // its allocator whenever it is constructed or moved, even when empty.
+    std::optional<std::pmr::vector<index_record>> owned_;
     index_record const* records_{};
     std::size_t used_{};
 
     document_view(byte_view source, std::pmr::vector<index_record>&& owned) noexcept
         : source_(source),
           owned_(std::move(owned)),
-          records_(owned_.data()),
-          used_(owned_.size()) {}
+          records_(owned_->data()),
+          used_(owned_->size()) {}
 
     document_view(byte_view source, index_record const* fixed, std::size_t used) noexcept
-        : source_(source), owned_(std::pmr::null_memory_resource()), records_(fixed), used_(used) {}
+        : source_(source), records_(fixed), used_(used) {}
 
 public:
     /** Take the index without copying it.
@@ -105,6 +109,17 @@ template <class P>
 concept index_resource = (std::is_pointer_v<P> || std::is_null_pointer_v<P>) &&
                          std::convertible_to<P, std::pmr::memory_resource*>;
 
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+/** Detect a refusing resource before a checked iterator proxy is needed. */
+inline void probe_proxy(std::pmr::memory_resource* resource) {
+    // MSVC allocates this block inside noexcept vector constructors and moves.
+    // A refusal here still reaches the operation's allocation error handler.
+    using proxy = std::_Container_proxy;
+    auto* const block = resource->allocate(sizeof(proxy), alignof(proxy));
+    resource->deallocate(block, sizeof(proxy), alignof(proxy));
+}
+#endif
+
 /** Builds the record table from the recognizer's events. */
 struct index_builder {
     /** Growable records, when the index owns them. */
@@ -133,7 +148,35 @@ struct index_builder {
 
     /** Check and index one document. */
     result<document_view> build(byte_view input, parse_options const& options,
-                                std::pmr::memory_resource* frames) {
+                                std::pmr::memory_resource* frames,
+                                std::pmr::memory_resource* records = nullptr) {
+        if (frames == nullptr) {
+            return diagnostic{.code = make_error_code(errc::invalid_argument), .offset = 0};
+        }
+        std::size_t consumed = 0;
+#ifndef WEBCPP_BSON_NO_EXCEPTIONS
+        try {
+#endif
+            if (records != nullptr) {
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+                probe_proxy(records);
+#endif
+                owned.emplace(records);
+            }
+            return read(input, options, frames, consumed);
+#ifndef WEBCPP_BSON_NO_EXCEPTIONS
+        } catch (std::bad_alloc const&) {
+            return diagnostic{
+                .code = make_error_code(errc::allocation_failure),
+                .offset = consumed,
+            };
+        }
+#endif
+    }
+
+    /** Track the last completed step so a failed allocation has a byte offset. */
+    result<document_view> read(byte_view input, parse_options const& options,
+                               std::pmr::memory_resource* frames, std::size_t& consumed) {
         if (input.size() > format_max_size) {
             return diagnostic{.code = make_error_code(errc::document_too_large), .offset = 0};
         }
@@ -146,7 +189,6 @@ struct index_builder {
         }
         bson::detail::machine m(options, frames);
         bson::detail::small_stack<std::uint32_t, 16> open(frames);
-        std::size_t consumed = 0;
         for (;;) {
             event e;
             auto const r = m.step(input.subspan(consumed), true, e);
@@ -209,7 +251,15 @@ struct index_builder {
             return diagnostic{.code = make_error_code(errc::trailing_data), .offset = consumed};
         }
         if (owned) {
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+            auto* const resource = owned->get_allocator().resource();
+            probe_proxy(resource);
+            document_view document{input, std::move(*owned)};
+            probe_proxy(resource);
+            return document;
+#else
             return document_view{input, std::move(*owned)};
+#endif
         }
         return document_view{input, fixed.data(), used};
     }
@@ -236,8 +286,7 @@ template <stable_byte_range R>
         return diagnostic{.code = make_error_code(errc::invalid_argument), .offset = 0};
     }
     detail::index_builder b;
-    b.owned.emplace(resource);
-    return b.build(borrow(input), options, resource);
+    return b.build(borrow(input), options, resource, resource);
 }
 
 /** Index with default options and a resource.
@@ -254,7 +303,8 @@ template <stable_byte_range R, detail::index_resource P>
 
 /** Index into caller storage without allocating records.
 
-    Nesting beyond 16 levels takes frames from `frames`; pass
+    A document nested 16 levels deep or less allocates nothing at all, from
+    any resource; deeper nesting takes frames from `frames`. Pass
     std::pmr::null_memory_resource() with a max_depth of 16 or less to
     forbid every allocation.
     @tparam R Stable contiguous byte range.

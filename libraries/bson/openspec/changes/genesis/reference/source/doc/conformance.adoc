@@ -59,6 +59,7 @@ counted from the first byte given to the reader.
 |`unknown_field` (37) |A closed record holds an undescribed field. |-
 |`duplicate_key` (38) |A record holds the same field twice. |-
 |`sink_rejected` (39) |The destination refused an element or entry. |-
+|`allocation_failure` (40) |Index record or nesting frame allocation failed. |Bytes consumed through the last completed step.
 |===
 
 [#bson-capabilities]

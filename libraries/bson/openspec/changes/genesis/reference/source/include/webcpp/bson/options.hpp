@@ -44,10 +44,13 @@ struct limits {
     std::size_t max_string_size = format_max_size;
     /** Data bytes of one binary value. */
     std::size_t max_binary_size = format_max_size;
+    // The parentheses keep a windows.h max macro from expanding.
+    // NOLINTBEGIN(readability-redundant-parentheses)
     /** Elements of one document or array. */
-    std::size_t max_elements = std::numeric_limits<std::size_t>::max();
+    std::size_t max_elements = (std::numeric_limits<std::size_t>::max)();
     /** Elements of one root document, nested ones included. */
-    std::size_t max_total_elements = std::numeric_limits<std::size_t>::max();
+    std::size_t max_total_elements = (std::numeric_limits<std::size_t>::max)();
+    // NOLINTEND(readability-redundant-parentheses)
 };
 
 /** How readers treat array keys. */

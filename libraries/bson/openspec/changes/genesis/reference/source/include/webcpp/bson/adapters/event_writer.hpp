@@ -214,7 +214,10 @@ struct event_writer {
         @return Success, unsupported_value, or the encoder's failure.
     */
     result_type integer(bool negative, std::uint64_t argument, std::int64_t subtype) {
-        constexpr auto max64 = static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
+        // The parentheses keep a windows.h max macro from expanding.
+        constexpr auto max64 =
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
+            static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)());
         if (argument > max64) {
             return refuse();
         }
