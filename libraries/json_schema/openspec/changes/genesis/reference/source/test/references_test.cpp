@@ -10,8 +10,11 @@
 #include <webcpp/json_schema.hpp>
 
 #include <boost/core/lightweight_test.hpp>
+#include <boost/json/object.hpp>
 #include <boost/json/parse.hpp>
+#include <boost/json/value.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <iostream>
 #include <string>
@@ -146,6 +149,67 @@ js::result<js::schema> compile(std::string_view schema, const js::compile_option
                   << '\n';
     }
     return compiled;
+}
+
+void fragment_references_obey_the_url_capacity() {
+    constexpr std::string_view base = "https://example.com/";
+    constexpr std::string_view pointer = "#/$defs/";
+    constexpr std::size_t capacity = js::default_traits::url_policy::capacity;
+    for (const std::size_t size : {capacity, capacity + 1}) {
+        const std::string name(size - base.size() - pointer.size(), 'a');
+        const std::string fragment = std::string(pointer) + name;
+        for (const std::string_view keyword : {"$ref", "$dynamicRef"}) {
+            for (const std::string_view prefix : {std::string_view{}, base}) {
+                boost::json::object source;
+                source["$id"] = base;
+                auto& target = source["$defs"].emplace_object()[name].emplace_object();
+                target["type"] = "integer";
+                source[keyword] = std::string(prefix) + fragment;
+                const auto compiled = validator.compile(boost::json::value(std::move(source)));
+                if (size == capacity) {
+                    if (BOOST_TEST(compiled.has_value())) {
+                        BOOST_TEST(valid(*compiled, "1"));
+                        BOOST_TEST(!valid(*compiled, "null"));
+                    }
+                } else if (BOOST_TEST(compiled.has_error())) {
+                    BOOST_TEST(compiled.error().code == js::errc::invalid_uri);
+                    BOOST_TEST_EQ(std::string(compiled.error().where), "/" + std::string(keyword));
+                }
+            }
+        }
+    }
+}
+
+void fragment_references_stay_in_their_resource() {
+    int calls = 0;
+    auto resolve =
+        [&](std::string_view,
+            const boost::json::storage_ptr&) -> boost::system::result<boost::json::value> {
+        ++calls;
+        return boost::system::errc::make_error_code(boost::system::errc::no_such_file_or_directory);
+    };
+    const auto s = compile(R"({
+        "$id": "https://example.com/root",
+        "$ref": "#/$defs/nested",
+        "$defs": {
+            "outer": {"$anchor": "value", "type": "string"},
+            "nested": {
+                "$id": "nested",
+                "$defs": {"inner": {"$dynamicAnchor": "value", "type": "integer"}},
+                "properties": {
+                    "plain": {"$ref": "#value"},
+                    "dynamic": {"$dynamicRef": "#%76alue"}
+                }
+            }
+        }
+    })",
+                           {.resolver = js::resolver_ref(resolve)});
+    BOOST_TEST_EQ(calls, 0);
+    if (s) {
+        BOOST_TEST(valid(*s, R"({"plain": 1, "dynamic": 2})"));
+        BOOST_TEST(!valid(*s, R"({"plain": "x", "dynamic": 2})"));
+        BOOST_TEST(!valid(*s, R"({"plain": 1, "dynamic": "x"})"));
+    }
 }
 
 // A pointer fragment is percent-decoded, then read as a JSON Pointer, then found: each key is
@@ -326,10 +390,10 @@ void bases() {
     const std::string lengthy(5000, 'a');
     refused(R"({"$ref": ")" + lengthy + R"("})", js::errc::invalid_uri, "/$ref",
             lengthy.substr(0, 253) + "...");
-    // A fragment alone needs no resolving, so it has no such bound.
-    BOOST_TEST(compile(R"({"properties": {"a": {"$ref": "#/$defs/)" + lengthy +
-                       R"("}}, "$defs": {")" + lengthy + R"(": {}}})")
-                   .has_value());
+    const std::string fragment = "#/$defs/" + lengthy;
+    refused(R"({"properties": {"a": {"$ref": ")" + fragment + R"("}}, "$defs": {")" + lengthy +
+                R"(": {}}})",
+            js::errc::invalid_uri, "/properties/a/$ref", fragment.substr(0, 253) + "...");
 }
 
 // Where a refusal is: a pointer in the root's resource, and an absolute location in any other, of
@@ -512,6 +576,8 @@ int main() {
     recursion_is_a_loop_of_the_plan();
     bases_resources_and_the_registry();
     the_lookup_order_and_the_resolver();
+    fragment_references_obey_the_url_capacity();
+    fragment_references_stay_in_their_resource();
     pointer_fragments();
     anchors();
     a_pointer_crosses_into_a_resource();

@@ -501,11 +501,6 @@ private:
     result<ir::node_id> target_of(const open_reference& ref) {
         build_.enter(ref.resource);
         const std::string_view written = build_.doc.string(ref.uri);
-        // A fragment alone names the resource it is in, whose URI needs no resolving.
-        if (written.starts_with('#')) {
-            decode_fragment(written.substr(1), fragment_);
-            return node_named(ref, ref.resource, written);
-        }
         const std::string_view base = build_.doc.string(build_.resources[ref.resource].uri);
         if (!Traits::url_policy::resolve(base, written, resolved())) {
             return build_.refusal(errc::invalid_uri, ref.where, written);
@@ -516,6 +511,10 @@ private:
         decode_fragment(
             hash == std::string_view::npos ? std::string_view() : absolute.substr(hash + 1),
             fragment_);
+        // A fragment alone names the current resource without a lookup by URI.
+        if (written.starts_with('#')) {
+            return node_named(ref, ref.resource, written);
+        }
         const auto found = find_or_load(ref, rfc3986::before(absolute, hash));
         if (!found) {
             return found.error();

@@ -7576,6 +7576,9 @@ $G commit -m "json_schema: the official meta-schemas, bundled by a generator who
 >   is linear. The owner decided a bound (2026-12-16): the compile refuses a
 >   chain of more than `max_schema_depth` schemas applied to one value as `schema_too_deep`.
 
+The loader now checks fragment-only references with the URL policy too. They still select the
+current resource directly once the joined URI fits.
+
 After E2.1 and E2.2 are merged.
 
 **Files:**
