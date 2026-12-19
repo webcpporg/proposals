@@ -24,7 +24,10 @@ namespace webcpp::bencode {
 
 /** How a cursor divides one stable buffer into roots. */
 enum class cursor_mode {
-    /** Read one root. The framing in parse_options decides whether bytes may follow it. */
+    /** Read one root.
+
+        The framing in parse_options decides whether bytes may follow it.
+    */
     single,
     /** Read zero or more complete roots back to back until the input ends. */
     sequence

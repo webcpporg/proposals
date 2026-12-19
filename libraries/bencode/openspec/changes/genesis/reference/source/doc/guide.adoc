@@ -96,6 +96,7 @@ throws a Boost.System exception on failure.
 |`parse_view` |Navigating a complete validated document repeatedly |Retain the input and index
 |`views::inspect_view` |Investigating a length such as `03:abc` |Same index contract, flags nonminimal lengths
 |`basic_parser<Handler>` |Processing fragments and custom events |Handler consumes each slice before returning
+|`cursor` |Pulling the events of a complete buffer one at a time, or a sequence of messages |Retain the input. No callback and no dynamic memory
 |`parser_for<T>` |Decoding application records over multiple writes |Destination outlives parser use
 |`parse_into` |Decoding a complete input directly |Caller supplies a separate writable destination
 |===

@@ -62,6 +62,12 @@ b2 libs/bencode/doc
 
 The library test tree includes compile-time constraints, negative builds,
 numeric and allocation checks, fragmented reads, a fuzz smoke test, binary
-interoperability and optional Codecs operations. The collection's published
+interoperability and optional Codecs operations. The cursor is compared
+event for event with `read_all`, at every two-way split with the structural
+parser and with the index, including every prefix and single-byte mutation
+of the fuzz seeds. Typed input through Wire is compared with `parse_into`
+on the mapping fixtures, a seeded generated corpus and every single-byte
+mutation of a nested document. The unchanged example programs of the earlier
+reference are also compiled together in one translation unit. The collection's published
 target matrix is at https://webcpporg.github.io/report/. Treat a missing
 result as unverified.

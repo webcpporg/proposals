@@ -15,3 +15,5 @@ webcpp.example events.cpp ;
 webcpp.example records.cpp ;
 webcpp.example mapping.cpp ;
 webcpp.example codecs.cpp ;
+webcpp.example cursor.cpp ;
+webcpp.example wire.cpp ;
