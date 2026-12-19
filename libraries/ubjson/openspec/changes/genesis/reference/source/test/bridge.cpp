@@ -43,11 +43,13 @@ std::string forward_cursor(ub::byte_view in, code& ec, ub::encode_options o = lo
     writer w{e};
     wire::encoder_visitor<writer> v{w};
     ub::cursor c(in, ec);
-    if (ec)
+    if (ec) {
         return {};
+    }
     wire::drive(c, v, ec);
-    if (!ec && !e.done())
+    if (!ec && !e.done()) {
         ec = ub::errc::incomplete;
+    }
     return out;
 }
 
@@ -59,13 +61,14 @@ std::string forward_parser(ub::byte_view in, code& ec) {
     ub::basic_parser<ub::adapters::wire_handler<wire::encoder_visitor<writer>>> p(
         ub::parse_options{}, wire::encoder_visitor<writer>{w});
     p.write_some(false, in, ec);
-    if (!ec && !e.done())
+    if (!ec && !e.done()) {
         ec = ub::errc::incomplete;
+    }
     return out;
 }
 
 void canonical_inputs() {
-    char const* const cases[] = {
+    constexpr auto cases = std::to_array<char const*>({
         "5a",
         "54",
         "46",
@@ -99,7 +102,7 @@ void canonical_inputs() {
         "7b 23 55 00",
         "5b 55 01 5b 5a 5d 7b 55 00 54 7d 5d",
         "7b 23 55 02 55 01 61 5b 23 55 01 55 07 55 00 7b 55 01 62 46 7d",
-    };
+    });
     for (auto const* c : cases) {
         auto const in = hex(c);
         code ec;
@@ -115,7 +118,10 @@ void canonical_inputs() {
     BOOST_TEST(forward_cursor(hex("64 7f a0 00 01"), refused, {}).empty());
     BOOST_TEST(refused == ub::errc::unsupported_value);
     // The serialized manifest is canonical: counted containers, minimal markers.
-    model::manifest const m{{{"demo", 42}, {"", 1ULL << 63}}, {{"k", "v"}}};
+    model::manifest const m{
+        .files = {{.name = "demo", .size = 42}, {.name = "", .size = 1ULL << 63U}},
+        .tags = {{"k", "v"}},
+    };
     code ec;
     auto const bytes_m = ub::serialize(m, ec);
     BOOST_TEST(forward_cursor(ub::as_bytes(bytes_m), ec) == bytes_m);
@@ -135,24 +141,24 @@ void values_kept_encoding_changed() {
         char const* out;
     };
 
-    row const rows[] = {
+    auto const rows = std::to_array<row>({
         // Non-minimal integers take the smallest marker.
-        {"4c 00 00 00 00 00 00 00 05", "55 05"},
-        {"55 05", "55 05"},
+        {.in = "4c 00 00 00 00 00 00 00 05", .out = "55 05"},
+        {.in = "55 05", .out = "55 05"},
         // An integral H within the generic integer range is an integer event.
-        {"48 55 01 35", "55 05"},
-        {"48 55 02 2d 30", "55 00"},
-        {"48 55 03 2d 31 30", "69 f6"},
+        {.in = "48 55 01 35", .out = "55 05"},
+        {.in = "48 55 02 2d 30", .out = "55 00"},
+        {.in = "48 55 03 2d 31 30", .out = "69 f6"},
         // C is text; no-op bytes are dropped.
-        {"43 61", "53 55 01 61"},
-        {"4e 5b 4e 55 01 4e 5d 4e", "5b 55 01 5d"},
+        {.in = "43 61", .out = "53 55 01 61"},
+        {.in = "4e 5b 4e 55 01 4e 5d 4e", .out = "5b 55 01 5d"},
         // Optimized containers become counted containers with the same elements.
-        {"5b 24 55 23 55 02 01 02", "5b 23 55 02 55 01 55 02"},
-        {"5b 24 5a 23 55 02", "5b 23 55 02 5a 5a"},
-        {"7b 24 69 23 55 01 55 01 61 ff", "7b 23 55 01 55 01 61 69 ff"},
+        {.in = "5b 24 55 23 55 02 01 02", .out = "5b 23 55 02 55 01 55 02"},
+        {.in = "5b 24 5a 23 55 02", .out = "5b 23 55 02 5a 5a"},
+        {.in = "7b 24 69 23 55 01 55 01 61 ff", .out = "7b 23 55 01 55 01 61 69 ff"},
         // Lengths take the smallest marker.
-        {"53 4c 00 00 00 00 00 00 00 01 41", "53 55 01 41"},
-    };
+        {.in = "53 4c 00 00 00 00 00 00 00 01 41", .out = "53 55 01 41"},
+    });
     for (auto const& r : rows) {
         code ec;
         auto const out = forward_cursor(hex(r.in), ec);
@@ -169,7 +175,7 @@ wire::event begin(wire::event_kind k, std::optional<std::uint64_t> n = {}) {
 }
 
 void lossy_forwards() {
-    auto attempt = [](std::vector<wire::event> const& events, code& ec) {
+    auto const attempt = [](std::vector<wire::event> const& events, code& ec) {
         ec.clear();
         std::string out;
         encoder e{sink(out)};
@@ -177,8 +183,9 @@ void lossy_forwards() {
         wire::encoder_visitor<writer> v{w};
         for (auto const& ev : events) {
             v(ev, ec);
-            if (ec)
+            if (ec) {
                 break;
+            }
         }
         return out;
     };
@@ -243,15 +250,16 @@ void lossy_forwards() {
     auto const unbalanced = attempt({begin(end_array)}, ec);
     BOOST_TEST(ec == ub::errc::unexpected_close);
     BOOST_TEST(unbalanced.empty());
-    auto const counted = attempt({begin(begin_array, 1), begin(end_array)}, ec);
+    attempt({begin(begin_array, 1), begin(end_array)}, ec);
     BOOST_TEST(ec == ub::errc::count_mismatch);
 }
 
 /** Overwrite a stack area, as later calls would. */
 [[gnu::noinline]] unsigned clobber() {
-    volatile char area[256];
-    for (auto& c : area)
+    std::array<volatile char, 256> area{};
+    for (auto& c : area) {
         c = 'X';
+    }
     return static_cast<unsigned char>(area[7]);
 }
 
@@ -284,14 +292,16 @@ struct probe {
 
     wire::flow operator()(wire::event const& e, code& ec) {
         ++delivered;
-        if (e.kind == wire::event_kind::text && e.where == wire::position::key)
+        if (e.kind == wire::event_kind::text && e.where == wire::position::key) {
             seen += std::string(wire::as_text(e.data)) + "@" + std::to_string(e.depth) + " ";
+        }
         if (e.kind == wire::event_kind::boolean && e.argument == 0) {
             ec = ub::errc::handler_error;
             return wire::flow::next;
         }
-        if (skip_arrays && e.kind == wire::event_kind::begin_array)
+        if (skip_arrays && e.kind == wire::event_kind::begin_array) {
             return wire::flow::skip;
+        }
         return delivered == stop_after ? wire::flow::stop : wire::flow::next;
     }
 };
@@ -326,8 +336,9 @@ void handler_flow() {
         parser p(ub::parse_options{});
         p.handler().visitor().skip_arrays = true;
         code ec;
-        for (std::size_t i = 0; i < in.size() && !ec && !p.done(); ++i)
+        for (std::size_t i = 0; i < in.size() && !ec && !p.done(); ++i) {
             p.write_some(true, ub::byte_view(in).subspan(i, 1), ec);
+        }
         BOOST_TEST(!ec);
         BOOST_TEST(p.done());
         BOOST_TEST_EQ(p.handler().visitor().seen, "a@1 b@1 ");
@@ -354,7 +365,7 @@ void generic_events_of_the_parser() {
         std::vector<wire::event> events;
         std::vector<std::string> payloads;
 
-        wire::flow operator()(wire::event const& e, code&) {
+        wire::flow operator()(wire::event const& e, code& /*ec*/) {
             events.push_back(e);
             payloads.emplace_back(wire::as_text(e.data));
             return wire::flow::next;
@@ -371,8 +382,9 @@ void generic_events_of_the_parser() {
     auto const& got = p.handler().visitor();
     for (; !c.done(); ++i) {
         auto const e = c.wire_event();
-        if (!BOOST_TEST(i < got.events.size()))
+        if (!BOOST_TEST(i < got.events.size())) {
             break;
+        }
         auto const& g = got.events[i];
         BOOST_TEST(g.kind == e.kind);
         BOOST_TEST(g.where == e.where);

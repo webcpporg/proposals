@@ -26,7 +26,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <format>
 #include <optional>
+#include <print>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -48,7 +50,7 @@ inline std::size_t& support_failures() {
 inline void expect(bool ok, char const* what) {
     if (!ok) {
         ++support_failures();
-        std::fprintf(stderr, "support check failed: %s\n", what);
+        std::println(stderr, "support check failed: {}", what);
     }
 }
 
@@ -60,20 +62,21 @@ inline bool support_ok() {
 inline bytes hex(std::string_view text) {
     bytes out;
     int nibble = -1;
-    for (char c : text) {
-        int v;
-        if (c >= '0' && c <= '9')
+    for (char const c : text) {
+        int v = 0;
+        if (c >= '0' && c <= '9') {
             v = c - '0';
-        else if (c >= 'a' && c <= 'f')
+        } else if (c >= 'a' && c <= 'f') {
             v = c - 'a' + 10;
-        else if (c >= 'A' && c <= 'F')
+        } else if (c >= 'A' && c <= 'F') {
             v = c - 'A' + 10;
-        else
+        } else {
             continue;
+        }
         if (nibble < 0) {
             nibble = v;
         } else {
-            out.push_back(static_cast<std::byte>(nibble * 16 + v));
+            out.push_back(static_cast<std::byte>((nibble * 16) + v));
             nibble = -1;
         }
     }
@@ -83,24 +86,22 @@ inline bytes hex(std::string_view text) {
 /** Spell bytes as lowercase hexadecimal pairs. */
 inline std::string to_hex(ub::byte_view b) {
     std::string out;
-    char buf[4];
-    for (auto x : b) {
-        std::snprintf(buf, sizeof buf, out.empty() ? "%02x" : " %02x",
-                      std::to_integer<unsigned>(x));
-        out += buf;
+    for (auto const x : b) {
+        if (!out.empty()) {
+            out += ' ';
+        }
+        out += std::format("{:02x}", std::to_integer<unsigned>(x));
     }
     return out;
 }
 
 inline std::string quote(std::string_view text) {
     std::string out = "\"";
-    char buf[8];
-    for (unsigned char c : text) {
+    for (unsigned char const c : text) {
         if (c >= 0x20 && c < 0x7f && c != '"' && c != '\\') {
             out += static_cast<char>(c);
         } else {
-            std::snprintf(buf, sizeof buf, "\\x%02x", c);
-            out += buf;
+            out += std::format("\\x{:02x}", c);
         }
     }
     return out + "\"";
@@ -116,18 +117,17 @@ inline std::string container(char open, std::optional<std::uint64_t> count, ub::
         s += '$';
         s += marker_char(type);
     }
-    if (count)
+    if (count) {
         s += "#" + std::to_string(*count);
+    }
     return s;
 }
 
 inline std::string bits_token(ub::marker m, std::uint64_t bits) {
-    char buf[24];
-    if (m == ub::marker::float32)
-        std::snprintf(buf, sizeof buf, "d%08llx", static_cast<unsigned long long>(bits));
-    else
-        std::snprintf(buf, sizeof buf, "D%016llx", static_cast<unsigned long long>(bits));
-    return buf;
+    if (m == ub::marker::float32) {
+        return std::format("d{:08x}", bits);
+    }
+    return std::format("D{:016x}", bits);
 }
 
 class trace_builder {
@@ -135,12 +135,13 @@ class trace_builder {
 
 public:
     void add(std::string const& token) {
-        if (!out_.empty())
+        if (!out_.empty()) {
             out_ += ' ';
+        }
         out_ += token;
     }
 
-    std::string const& str() const { return out_; }
+    [[nodiscard]] std::string const& str() const { return out_; }
 
     void clear() { out_.clear(); }
 };
@@ -161,42 +162,42 @@ struct recorder {
     bool sized{};
     std::size_t begins{}, ends{}, noops{};
 
-    bool on_document_begin(code&) {
+    bool on_document_begin(code& /*ec*/) {
         ++begins;
         return true;
     }
 
-    bool on_document_end(code&) {
+    bool on_document_end(code& /*ec*/) {
         ++ends;
         return true;
     }
 
-    bool on_null(code&) {
+    bool on_null(code& /*ec*/) {
         t.add("Z");
         return true;
     }
 
-    bool on_bool(bool b, code&) {
+    bool on_bool(bool b, code& /*ec*/) {
         t.add(b ? "T" : "F");
         return true;
     }
 
-    bool on_integer(std::int64_t v, ub::marker m, code&) {
+    bool on_integer(std::int64_t v, ub::marker m, code& /*ec*/) {
         t.add(std::string(1, marker_char(m)) + std::to_string(v));
         return true;
     }
 
-    bool on_float32(float f, code&) {
+    bool on_float32(float f, code& /*ec*/) {
         t.add(bits_token(ub::marker::float32, std::bit_cast<std::uint32_t>(f)));
         return true;
     }
 
-    bool on_float64(double d, code&) {
+    bool on_float64(double d, code& /*ec*/) {
         t.add(bits_token(ub::marker::float64, std::bit_cast<std::uint64_t>(d)));
         return true;
     }
 
-    bool on_char(char c, code&) {
+    bool on_char(char c, code& /*ec*/) {
         t.add("C" + std::to_string(static_cast<unsigned char>(c)));
         return true;
     }
@@ -229,45 +230,49 @@ struct recorder {
         return true;
     }
 
-    bool on_string_size(std::size_t n, code&) { return size(n); }
+    bool on_string_size(std::size_t n, code& /*ec*/) { return size(n); }
 
-    bool on_string_part(std::string_view s, std::size_t n, code&) { return part(s, n); }
+    bool on_string_part(std::string_view s, std::size_t n, code& /*ec*/) { return part(s, n); }
 
-    bool on_string(std::string_view s, std::size_t n, code&) { return whole('S', s, n); }
+    bool on_string(std::string_view s, std::size_t n, code& /*ec*/) { return whole('S', s, n); }
 
-    bool on_key_size(std::size_t n, code&) { return size(n); }
+    bool on_key_size(std::size_t n, code& /*ec*/) { return size(n); }
 
-    bool on_key_part(std::string_view s, std::size_t n, code&) { return part(s, n); }
+    bool on_key_part(std::string_view s, std::size_t n, code& /*ec*/) { return part(s, n); }
 
-    bool on_key(std::string_view s, std::size_t n, code&) { return whole('K', s, n); }
+    bool on_key(std::string_view s, std::size_t n, code& /*ec*/) { return whole('K', s, n); }
 
-    bool on_high_precision_size(std::size_t n, code&) { return size(n); }
+    bool on_high_precision_size(std::size_t n, code& /*ec*/) { return size(n); }
 
-    bool on_high_precision_part(std::string_view s, std::size_t n, code&) { return part(s, n); }
+    bool on_high_precision_part(std::string_view s, std::size_t n, code& /*ec*/) {
+        return part(s, n);
+    }
 
-    bool on_high_precision(std::string_view s, std::size_t n, code&) { return whole('H', s, n); }
+    bool on_high_precision(std::string_view s, std::size_t n, code& /*ec*/) {
+        return whole('H', s, n);
+    }
 
-    bool on_array_begin(ub::container_header h, code&) {
+    bool on_array_begin(ub::container_header h, code& /*ec*/) {
         t.add(container('[', h.count, h.type));
         return true;
     }
 
-    bool on_array_end(std::size_t, code&) {
+    bool on_array_end(std::size_t /*count*/, code& /*ec*/) {
         t.add("]");
         return true;
     }
 
-    bool on_object_begin(ub::container_header h, code&) {
+    bool on_object_begin(ub::container_header h, code& /*ec*/) {
         t.add(container('{', h.count, h.type));
         return true;
     }
 
-    bool on_object_end(std::size_t, code&) {
+    bool on_object_end(std::size_t /*count*/, code& /*ec*/) {
         t.add("}");
         return true;
     }
 
-    bool on_noop(code&) {
+    bool on_noop(code& /*ec*/) {
         ++noops;
         return true;
     }
@@ -289,7 +294,7 @@ inline outcome parse_whole(ub::byte_view in, ub::parse_options const& opt = {}) 
 inline std::string token(ub::event const& e) {
     switch (e.kind) {
         case ub::event_kind::null: return "Z";
-        case ub::event_kind::boolean: return e.integer ? "T" : "F";
+        case ub::event_kind::boolean: return (e.integer != 0) ? "T" : "F";
         case ub::event_kind::integer:
             return std::string(1, marker_char(e.type)) + std::to_string(e.integer);
         case ub::event_kind::floating: return bits_token(e.type, e.bits);
@@ -326,6 +331,8 @@ inline outcome cursor_whole(ub::byte_view in, ub::parse_options const& opt = {},
     return o;
 }
 
+// The recursion follows the nesting of a document, which the parse limits bound.
+// NOLINTNEXTLINE(misc-no-recursion)
 inline void walk(ub::views::value_view v, trace_builder& t) {
     using ub::kind;
     switch (v.kind()) {
@@ -337,8 +344,9 @@ inline void walk(ub::views::value_view v, trace_builder& t) {
             return;
         case kind::floating: {
             std::uint64_t bits = 0;
-            for (auto b : v.payload_bytes())
-                bits = (bits << 8) | std::to_integer<std::uint64_t>(b);
+            for (auto const b : v.payload_bytes()) {
+                bits = (bits << 8U) | std::to_integer<std::uint64_t>(b);
+            }
             t.add(bits_token(v.type(), bits));
             return;
         }
@@ -348,17 +356,18 @@ inline void walk(ub::views::value_view v, trace_builder& t) {
         case kind::string: t.add("S" + quote(*v.as_string())); return;
         case kind::high_precision: t.add("H" + quote(*v.as_high_precision())); return;
         case kind::array: {
-            auto a = *v.as_array();
+            auto const a = *v.as_array();
             t.add(container('[',
                             a.counted() ? std::optional<std::uint64_t>(a.size()) : std::nullopt,
                             a.element_type()));
-            for (auto e : a)
+            for (auto const e : a) {
                 walk(e, t);
+            }
             t.add("]");
             return;
         }
         case kind::object: {
-            auto o = *v.as_object();
+            auto const o = *v.as_object();
             t.add(container('{',
                             o.counted() ? std::optional<std::uint64_t>(o.size()) : std::nullopt,
                             o.element_type()));

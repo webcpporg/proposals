@@ -53,8 +53,9 @@ inline constexpr std::string_view webcpp::wire::field_name<&model::file_entry::s
 namespace test {
 
 /** The outcome of one typed read. */
+// The analysis flags the special members of the Boost containers, which may allocate.
 template <class T>
-struct typed {
+struct typed {  // NOLINT(bugprone-exception-escape)
     T value{};
     code error;
     /** Absolute offset of the error where the path reports one: the offending
@@ -78,8 +79,9 @@ typed<T> read_split(ub::byte_view in, std::size_t k, ub::parse_options const& o 
     typed<T> r;
     ub::parser_for<T> parser(o, &r.value, p);
     auto n = parser.write_some(true, in.first(k), r.error);
-    if (!r.error && !parser.done())
+    if (!r.error && !parser.done()) {
         n += parser.write_some(false, in.subspan(n), r.error);
+    }
     r.offset = parser.error_offset();
     if (!r.error) {
         auto const rest = in.subspan(n);
@@ -108,11 +110,13 @@ typed<T> read_cursor(ub::byte_view in, ub::parse_options const& o = {},
     // The reader stops after its root's last event, which the pump consumes:
     // the single-root cursor then checks that only no-op bytes follow.
     webcpp::wire::drive(c, reader, r.error);
-    if (!r.error && (!c.done() || !reader.done()))
+    if (!r.error && (!c.done() || !reader.done())) {
         r.error = ub::errc::incomplete;
+    }
     // A grammar failure is the cursor's; a refusal leaves it on the rejected event.
-    if (r.error)
+    if (r.error) {
         r.offset = c.error() ? c.error_offset() : c.wire_event().offset;
+    }
     return r;
 }
 

@@ -27,6 +27,9 @@
 
 namespace webcpp::ubjson {
 
+// readability-trailing-comma takes the comma after an empty {} argument for a
+// trailing comma of that list.
+// NOLINTBEGIN(readability-trailing-comma)
 /** Decode exactly one root directly into an application destination.
 
     The parser drives wire::typed_reader through adapters::wire_handler; no
@@ -54,15 +57,18 @@ void parse_into(T& out, byte_view input, boost::system::error_code& ec,
                 parse_options const& options = {}, wire::project_options projection = {}) {
     parser_for<T> p(options, &out, projection);
     auto const n = p.write_some(false, input, ec);
-    if (ec)
+    if (ec) {
         return;
+    }
     auto const rest = input.subspan(n);
     if (detail::leading_noops(rest) != rest.size()) {
         ec = make_error_code(errc::trailing_data);
         return;
     }
-    if (!p.done() || !p.handler().visitor().done())
+    auto const& reader = p.handler().visitor();
+    if (!p.done() || !reader.done()) {
         ec = make_error_code(errc::incomplete);
+    }
 }
 
 /** Decode one root held in characters, with the same contract.
@@ -90,6 +96,8 @@ void parse_into(T& out, std::string_view input, boost::system::error_code& ec,
     @param projection Policy for unknown record keys.
 */
 template <adapters::destination T, std::size_t N>
+// A string literal's array keeps its length in its type.
+// NOLINTNEXTLINE(modernize-avoid-c-arrays)
 void parse_into(T& out, char const (&input)[N], boost::system::error_code& ec,
                 parse_options const& options = {}, wire::project_options projection = {}) {
     ubjson::parse_into(out, as_bytes(std::string_view(input, N - 1)), ec, options, projection);
@@ -108,8 +116,9 @@ void parse_into(T& out, byte_view input, parse_options const& options = {},
                 wire::project_options projection = {}) {
     boost::system::error_code ec;
     ubjson::parse_into(out, input, ec, options, projection);
-    if (ec)
+    if (ec) {
         boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+    }
 }
 
 /** Decode one root held in characters, throwing on failure.
@@ -134,11 +143,14 @@ void parse_into(T& out, std::string_view input, parse_options const& options = {
     @param projection Policy for unknown record keys.
 */
 template <adapters::destination T, std::size_t N>
+// A string literal's array keeps its length in its type.
+// NOLINTNEXTLINE(modernize-avoid-c-arrays)
 void parse_into(T& out, char const (&input)[N], parse_options const& options = {},
                 wire::project_options projection = {}) {
     ubjson::parse_into(out, as_bytes(std::string_view(input, N - 1)), options, projection);
 }
 #endif
+// NOLINTEND(readability-trailing-comma)
 
 }  // namespace webcpp::ubjson
 

@@ -14,36 +14,38 @@
 #include <array>
 #include <cstdint>
 
+// LibFuzzer requires this ABI spelling.
+// NOLINTNEXTLINE(readability-identifier-naming)
 extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const*, std::size_t);
 
 namespace {
 
 using namespace test;
 
-std::size_t runs = 0;
-
-void feed(bytes const& in, std::size_t n) {
+void feed(bytes const& in, std::size_t n, std::size_t& runs) {
     ++runs;
     LLVMFuzzerTestOneInput(reinterpret_cast<std::uint8_t const*>(in.data()), n);
 }
 
-void mutate(bytes in) {
-    for (std::size_t n = 0; n <= in.size(); ++n)
-        feed(in, n);
+void mutate(bytes in, std::size_t& runs) {
+    for (std::size_t n = 0; n <= in.size(); ++n) {
+        feed(in, n, runs);
+    }
     static constexpr std::array<std::uint8_t, 26> interesting{
         0x00, 0x01, 0x7f, 0x80, 0xfe, 0xff, 0x5a, 0x4e, 0x54, 0x46, 0x69, 0x55, 0x49,
-        0x6c, 0x4c, 0x64, 0x44, 0x48, 0x43, 0x53, 0x5b, 0x5d, 0x7b, 0x7d, 0x24, 0x23};
+        0x6c, 0x4c, 0x64, 0x44, 0x48, 0x43, 0x53, 0x5b, 0x5d, 0x7b, 0x7d, 0x24, 0x23,
+    };
     for (auto& b : in) {
         auto const old = b;
         if (in.size() <= 12) {
             for (int v = 0; v < 256; ++v) {
                 b = static_cast<std::byte>(v);
-                feed(in, in.size());
+                feed(in, in.size(), runs);
             }
         } else {
-            for (auto v : interesting) {
+            for (auto const v : interesting) {
                 b = static_cast<std::byte>(v);
-                feed(in, in.size());
+                feed(in, in.size(), runs);
             }
         }
         b = old;
@@ -53,10 +55,13 @@ void mutate(bytes in) {
 }  // namespace
 
 int main() {
-    for (auto const& c : valid_cases())
-        mutate(hex(c.input));
-    for (auto const& c : invalid_cases())
-        mutate(hex(c.input));
+    std::size_t runs = 0;
+    for (auto const& c : valid_cases()) {
+        mutate(hex(c.input), runs);
+    }
+    for (auto const& c : invalid_cases()) {
+        mutate(hex(c.input), runs);
+    }
     BOOST_TEST(runs > 50000);
     BOOST_TEST(test::support_ok());
     return boost::report_errors();

@@ -63,7 +63,7 @@ namespace webcpp::ubjson::adapters {
 template <class Encoder>
 struct event_writer {
     /** The encoder's result type. */
-    using result_type = typename Encoder::result_type;
+    using result_type = Encoder::result_type;
 
     /** The borrowed encoder. */
     Encoder& out;
@@ -73,8 +73,9 @@ struct event_writer {
         @return The encoder's result.
     */
     result_type begin_array(std::optional<std::uint64_t> count) {
-        if (out.expects_key())
+        if (out.expects_key()) {
             return refuse();
+        }
         return out.begin_array({count, marker::none});
     }
 
@@ -88,8 +89,9 @@ struct event_writer {
         @return The encoder's result.
     */
     result_type begin_map(std::optional<std::uint64_t> count) {
-        if (out.expects_key())
+        if (out.expects_key()) {
             return refuse();
+        }
         return out.begin_object({count, marker::none});
     }
 
@@ -102,8 +104,9 @@ struct event_writer {
         @return The encoder's result.
     */
     result_type null() {
-        if (out.expects_key())
+        if (out.expects_key()) {
             return refuse();
+        }
         return out.null();
     }
 
@@ -112,8 +115,9 @@ struct event_writer {
         @return The encoder's result.
     */
     result_type boolean(bool value) {
-        if (out.expects_key())
+        if (out.expects_key()) {
             return refuse();
+        }
         return out.boolean(value);
     }
 
@@ -126,28 +130,35 @@ struct event_writer {
         @return The encoder's result.
     */
     result_type integer(bool negative, std::uint64_t argument) {
-        if (out.expects_key())
+        if (out.expects_key()) {
             return refuse();
+        }
+        // The parentheses keep windows.h's max macro out.
+        // NOLINTNEXTLINE(readability-redundant-parentheses)
         constexpr auto top = static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)());
-        if (!negative)
+        if (!negative) {
             return out.integer(argument);
-        if (argument <= top)
+        }
+        if (argument <= top) {
             return out.integer(-static_cast<std::int64_t>(argument) - 1);
+        }
         // -1 - argument is below the int64 range: spell -(argument + 1).
         std::array<char, 24> text{};
         text[0] = '-';
         auto const n = ubjson::detail::spell_unsigned(argument, text.data() + 1);
         std::size_t i = n;
-        for (; i > 0 && text[i] == '9'; --i)
+        for (; i > 0 && text[i] == '9'; --i) {
             text[i] = '0';
+        }
         if (i > 0) {
             ++text[i];
             return out.high_precision(std::string_view(text.data(), n + 1));
         }
         // Every digit carried: argument + 1 is 1 followed by n zeros.
         text[1] = '1';
-        for (std::size_t k = 0; k < n; ++k)
+        for (std::size_t k = 0; k < n; ++k) {
             text[2 + k] = '0';
+        }
         return out.high_precision(std::string_view(text.data(), n + 2));
     }
 
@@ -156,8 +167,9 @@ struct event_writer {
         @return The encoder's result.
     */
     result_type decimal(std::string_view text) {
-        if (out.expects_key())
+        if (out.expects_key()) {
             return refuse();
+        }
         return out.high_precision(text);
     }
 
@@ -167,8 +179,9 @@ struct event_writer {
         @return The encoder's result.
     */
     result_type floating(std::uint8_t width, std::uint64_t bits) {
-        if (out.expects_key() || (width != 32 && width != 64))
+        if (out.expects_key() || (width != 32 && width != 64)) {
             return refuse();
+        }
         return out.floating(width, bits);
     }
 
@@ -185,8 +198,9 @@ struct event_writer {
         @return The encoder's result.
     */
     result_type bytes(wire::byte_view value) {
-        if (out.expects_key())
+        if (out.expects_key()) {
             return refuse();
+        }
         return out.uint8_array(value);
     }
 
@@ -196,10 +210,12 @@ struct event_writer {
         @return The encoder's result.
     */
     result_type native(std::int64_t subtype, wire::byte_view encoding) {
-        if (subtype == static_cast<std::int64_t>(marker::noop))
+        if (subtype == static_cast<std::int64_t>(marker::noop)) {
             return out.noop();
-        if (subtype != static_cast<std::int64_t>(marker::high_precision) || out.expects_key())
+        }
+        if (subtype != static_cast<std::int64_t>(marker::high_precision) || out.expects_key()) {
             return refuse();
+        }
         return out.high_precision(wire::as_text(encoding));
     }
 

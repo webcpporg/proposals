@@ -26,7 +26,9 @@
 #include <forward_list>
 #include <limits>
 #include <map>
+#include <print>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -37,10 +39,13 @@ using model::manifest;
 namespace wire = webcpp::wire;
 namespace mi = boost::multi_index;
 
-std::string const entry_hex =
+constexpr std::string_view entry_hex =
     "7b 23 55 02 55 04 6e 61 6d 65 53 55 04 64 65 6d 6f 55 06 6c 65 6e 67 74 68 55 2a";
-std::string const manifest_hex = "7b 23 55 02 55 05 66 69 6c 65 73 5b 23 55 01 " + entry_hex +
-                                 " 55 04 74 61 67 73 7b 23 55 01 55 01 6b 53 55 01 76";
+
+std::string manifest_hex() {
+    return "7b 23 55 02 55 05 66 69 6c 65 73 5b 23 55 01 " + std::string(entry_hex) +
+           " 55 04 74 61 67 73 7b 23 55 01 55 01 6b 53 55 01 76";
+}
 
 constexpr std::size_t any_offset = static_cast<std::size_t>(-1);
 
@@ -63,28 +68,31 @@ void agree(char const* id, bytes const& in, T const& expected, code want = {},
         ok = BOOST_TEST(viewed.value == expected) && ok;
     } else {
         ok = BOOST_TEST_EQ(pulled.offset, single.offset) && ok;
-        if (at != any_offset)
+        if (at != any_offset) {
             ok = BOOST_TEST_EQ(single.offset, at) && ok;
+        }
     }
     for (std::size_t k = 0; k <= in.size(); ++k) {
         auto const split = read_split<T>(in, k, {}, p);
         ok = BOOST_TEST_EQ(split.error, want) && ok;
-        if (!want)
+        if (!want) {
             ok = BOOST_TEST(split.value == expected) && ok;
-        else
+        } else {
             ok = BOOST_TEST_EQ(split.offset, single.offset) && ok;
+        }
     }
-    if (!ok)
-        std::printf("case %s\n", id);
+    if (!ok) {
+        std::println("case {}", id);
+    }
 }
 
 void exact_bytes() {
     code ec;
-    file_entry const entry{"demo", 42};
+    file_entry const entry{.name = "demo", .size = 42};
     BOOST_TEST_EQ(to_hex(ub::as_bytes(ub::serialize(entry, ec))), entry_hex);
     BOOST_TEST(!ec);
-    manifest const m{{entry}, {{"k", "v"}}};
-    BOOST_TEST_EQ(to_hex(ub::as_bytes(ub::serialize(m, ec))), manifest_hex);
+    manifest const m{.files = {entry}, .tags = {{"k", "v"}}};
+    BOOST_TEST_EQ(to_hex(ub::as_bytes(ub::serialize(m, ec))), manifest_hex());
     BOOST_TEST(!ec);
     // The mission fixture: binary data is the optimized uint8 array.
     std::vector<std::byte> const binary{std::byte{1}, std::byte{2}};
@@ -102,15 +110,23 @@ void exact_bytes() {
 }
 
 void round_trips() {
-    file_entry const entry{"demo", 42};
+    file_entry const entry{.name = "demo", .size = 42};
     agree("entry", hex(entry_hex), entry);
-    manifest const m{{entry, {"", 0}, {"\xc3\xa9t\xc3\xa9", 1ULL << 40}},
-                     {{"k", "v"}, {"", "empty key"}, {"N", "no-op letter"}}};
+    manifest const m{
+        .files =
+            {
+                entry,
+                {.name = "", .size = 0},
+                {.name = "\xc3\xa9t\xc3\xa9", .size = 1ULL << 40U},
+            },
+        .tags = {{"k", "v"}, {"", "empty key"}, {"N", "no-op letter"}},
+    };
     code ec;
     auto const bytes_m = ub::serialize(m, ec);
     BOOST_TEST(!ec);
     agree("manifest", bytes(ub::as_bytes(bytes_m).begin(), ub::as_bytes(bytes_m).end()), m);
-    agree("manifest fixture", hex(manifest_hex), manifest{{entry}, {{"k", "v"}}});
+    agree("manifest fixture", hex(manifest_hex()),
+          manifest{.files = {entry}, .tags = {{"k", "v"}}});
     // The fixture reads as binary and as numbers.
     auto const fixture = hex("5b 24 55 23 55 02 01 02");
     agree("fixture bytes", fixture, std::vector<std::byte>{std::byte{1}, std::byte{2}});
@@ -119,7 +135,7 @@ void round_trips() {
 }
 
 void other_encodings_of_the_same_values() {
-    file_entry const entry{"demo", 42};
+    file_entry const entry{.name = "demo", .size = 42};
     // Unsized object, keys in another order, no-op bytes, a non-minimal length marker.
     agree("unsized",
           hex("7b 4e 55 06 6c 65 6e 67 74 68 4c 00 00 00 00 00 00 00 2a 4e 69 04 6e 61 6d 65 4e "
@@ -136,7 +152,7 @@ void other_encodings_of_the_same_values() {
           entry);
     // A char is a one-character text.
     agree("char name", hex("7b 55 04 6e 61 6d 65 43 61 55 06 6c 65 6e 67 74 68 55 01 7d"),
-          file_entry{"a", 1});
+          file_entry{.name = "a", .size = 1});
     // Optimized containers into dynamic destinations.
     agree("typed object", hex("7b 24 69 23 55 02 55 01 61 ff 55 01 62 01"),
           std::map<std::string, int>{{"a", -1}, {"b", 1}});
@@ -166,7 +182,8 @@ void closed_records() {
         "7b 23 55 03 55 04 6e 61 6d 65 53 55 01 61 55 05 65 78 74 72 61 5b 55 01 7b 7d 5d 55 06 6c "
         "65 6e 67 74 68 55 03");
     agree("unknown", extra, none, ub::errc::unknown_field, {}, 14);
-    agree("ignored", extra, file_entry{"a", 3}, {}, {.unknown = wire::unknown_keys::ignore});
+    agree("ignored", extra, file_entry{.name = "a", .size = 3}, {},
+          {.unknown = wire::unknown_keys::ignore});
     agree("duplicate",
           hex("7b 55 04 6e 61 6d 65 53 55 01 61 55 04 6e 61 6d 65 53 55 01 62 55 06 6c 65 6e 67 74 "
               "68 55 03 7d"),
@@ -175,7 +192,7 @@ void closed_records() {
     agree("name from integer", hex("7b 55 04 6e 61 6d 65 55 01 55 06 6c 65 6e 67 74 68 55 03 7d"),
           none, ub::errc::type_mismatch, {}, 7);
     // A record root is staged: the destination is unchanged after a failure.
-    file_entry kept{"keep", 7};
+    file_entry kept{.name = "keep", .size = 7};
     code ec;
     ub::parse_into(kept, hex("7b 23 55 01 55 04 6e 61 6d 65 53 55 01 61"), ec);
     BOOST_TEST(ec == ub::errc::missing_field);
@@ -196,8 +213,9 @@ void closed_records() {
           ub::errc::incomplete, {}, 5);
     agree("root refused", hex("53 55 03 61 62 63"), std::vector<std::byte>{},
           ub::errc::type_mismatch, {}, 0);
-    agree("trailing", hex(entry_hex + " 5a"), none, ub::errc::trailing_data, {}, 27);
-    agree("trailing no-op", hex(entry_hex + " 4e 4e"), file_entry{"demo", 42});
+    agree("trailing", hex(std::string(entry_hex) + " 5a"), none, ub::errc::trailing_data, {}, 27);
+    agree("trailing no-op", hex(std::string(entry_hex) + " 4e 4e"),
+          file_entry{.name = "demo", .size = 42});
 }
 
 struct small {
@@ -215,7 +233,8 @@ struct wide {
 BOOST_DESCRIBE_STRUCT(wide, (), (s, u))
 
 void integers() {
-    agree("fits", hex("7b 55 02 75 38 55 ff 55 03 69 31 36 49 80 00 7d"), small{255, -32768});
+    agree("fits", hex("7b 55 02 75 38 55 ff 55 03 69 31 36 49 80 00 7d"),
+          small{.u8 = 255, .i16 = -32768});
     agree("u8 overflow", hex("7b 55 02 75 38 49 01 00 55 03 69 31 36 55 00 7d"), small{},
           ub::errc::integer_overflow);
     agree("u8 negative", hex("7b 55 02 75 38 69 ff 55 03 69 31 36 55 00 7d"), small{},
@@ -227,8 +246,13 @@ void integers() {
     agree("float is not an integer", hex("7b 55 02 75 38 64 3f 80 00 00 55 03 69 31 36 55 00 7d"),
           small{}, ub::errc::type_mismatch);
     // The extremes, through H beyond the int64 range.
-    wide const w{(std::numeric_limits<std::int64_t>::min)(),
-                 (std::numeric_limits<std::uint64_t>::max)()};
+    // The parentheses keep windows.h's min and max macros out.
+    // NOLINTBEGIN(readability-redundant-parentheses)
+    wide const w{
+        .s = (std::numeric_limits<std::int64_t>::min)(),
+        .u = (std::numeric_limits<std::uint64_t>::max)(),
+    };
+    // NOLINTEND(readability-redundant-parentheses)
     code ec;
     auto const out = ub::serialize(w, ec);
     BOOST_TEST(!ec);
@@ -246,11 +270,12 @@ void integers() {
               "75 55 00 7d"),
           wide{}, ub::errc::integer_overflow);
     agree("hp exponent integral",
-          hex("7b 55 01 73 48 55 04 2d 31 65 33 55 01 75 48 55 03 31 2e 30 7d"), wide{-1000, 1});
+          hex("7b 55 01 73 48 55 04 2d 31 65 33 55 01 75 48 55 03 31 2e 30 7d"),
+          wide{.s = -1000, .u = 1});
     agree("hp fraction", hex("7b 55 01 73 48 55 03 30 2e 35 55 01 75 55 00 7d"), wide{},
           ub::errc::unsupported_value);
     agree("hp negative zero into unsigned", hex("7b 55 01 73 55 00 55 01 75 48 55 02 2d 30 7d"),
-          wide{0, 0});
+          wide{.s = 0, .u = 0});
     agree("hp negative into unsigned", hex("7b 55 01 73 55 00 55 01 75 48 55 02 2d 31 7d"), wide{},
           ub::errc::integer_overflow);
 }
@@ -268,14 +293,14 @@ BOOST_DESCRIBE_STRUCT(reals, (), (f, d))
 
 void floats() {
     code ec;
-    reals const r{1.5f, -0.0};
+    reals const r{.f = 1.5f, .d = -0.0};
     auto const out = ub::serialize(r, ec);
     BOOST_TEST_EQ(to_hex(ub::as_bytes(out)),
                   "7b 23 55 02 55 01 66 64 3f c0 00 00 55 01 64 44 80 00 00 00 00 00 00 00");
     agree("widths", bytes(ub::as_bytes(out).begin(), ub::as_bytes(out).end()), r);
     // float takes D when exact; double takes d widened exactly.
     agree("narrow exact", hex("7b 55 01 66 44 3f f8 00 00 00 00 00 00 55 01 64 64 3f c0 00 00 7d"),
-          reals{1.5f, 1.5});
+          reals{.f = 1.5f, .d = 1.5});
     agree("narrow inexact",
           hex("7b 55 01 66 44 3f b9 99 99 99 99 99 9a 55 01 64 64 3f c0 00 00 7d"), reals{},
           ub::errc::unsupported_value);
@@ -283,14 +308,20 @@ void floats() {
           hex("7b 55 01 66 44 7f ef ff ff ff ff ff ff 55 01 64 64 3f c0 00 00 7d"), reals{},
           ub::errc::unsupported_value);
     // NaN payloads survive, also a signaling NaN widened from d.
-    reals nan{std::bit_cast<float>(0x7fa00001U), std::bit_cast<double>(0x7ff4000000000001ULL)};
+    reals const nan{
+        .f = std::bit_cast<float>(0x7fa00001U),
+        .d = std::bit_cast<double>(0x7ff4000000000001ULL),
+    };
     ub::encode_options keep;
     keep.non_finite = ub::non_finite::preserve;
     auto const nan_out = ub::serialize(nan, ec, keep);
     BOOST_TEST(!ec);
     agree("nan payload", bytes(ub::as_bytes(nan_out).begin(), ub::as_bytes(nan_out).end()), nan);
     agree("nan widened", hex("7b 55 01 66 64 7f a0 00 01 55 01 64 64 7f a0 00 01 7d"),
-          reals{std::bit_cast<float>(0x7fa00001U), std::bit_cast<double>(0x7ff4000020000000ULL)});
+          reals{
+              .f = std::bit_cast<float>(0x7fa00001U),
+              .d = std::bit_cast<double>(0x7ff4000020000000ULL),
+          });
     agree("nan payload lost",
           hex("7b 55 01 66 44 7f f4 00 00 00 00 00 01 55 01 64 64 7f a0 00 01 7d"), reals{},
           ub::errc::unsupported_value);
@@ -323,15 +354,19 @@ using unique_names = mi::multi_index_container<
 
 void destinations() {
     auto const two =
-        hex("5b 23 55 02 " + entry_hex +
+        hex("5b 23 55 02 " + std::string(entry_hex) +
             " 7b 23 55 02 55 04 6e 61 6d 65 53 55 01 78 55 06 6c 65 6e 67 74 68 55 07");
-    boost::container::vector<file_entry> const want{{"demo", 42}, {"x", 7}};
+    boost::container::vector<file_entry> const want{
+        {.name = "demo", .size = 42},
+        {.name = "x", .size = 7},
+    };
     agree("boost vector", two, want);
     unique_names names;
-    names.push_back({"demo", 42});
-    names.push_back({"x", 7});
+    names.push_back({.name = "demo", .size = 42});
+    names.push_back({.name = "x", .size = 7});
     agree("multi index", two, names);
-    auto const repeated = hex("5b 23 55 02 " + entry_hex + " " + entry_hex);
+    auto const repeated =
+        hex("5b 23 55 02 " + std::string(entry_hex) + " " + std::string(entry_hex));
     agree("multi index duplicate", repeated, unique_names{}, ub::errc::sink_rejected);
     // A sequence root keeps the complete prefix.
     unique_names partial;
@@ -349,13 +384,14 @@ void destinations() {
 
 void incremental_parser() {
     // One-byte writes, then reset for a second root into the same destination.
-    auto const in = hex(manifest_hex);
+    auto const in = hex(manifest_hex());
     manifest out;
     ub::parser_for<manifest> p(ub::parse_options{}, &out);
     code ec;
     std::size_t used = 0;
-    for (std::size_t i = 0; i < in.size() && !ec && !p.done(); ++i)
+    for (std::size_t i = 0; i < in.size() && !ec && !p.done(); ++i) {
         used += p.write_some(true, ub::byte_view(in).subspan(i, 1), ec);
+    }
     BOOST_TEST(!ec);
     BOOST_TEST(p.done());
     BOOST_TEST_EQ(used, in.size());
@@ -369,8 +405,9 @@ void incremental_parser() {
     wide w;
     ub::parser_for<wide> q(ub::parse_options{}, &w);
     auto const hp = hex("7b 55 01 73 48 55 04 2d 31 65 33 55 01 75 48 55 03 31 2e 30 7d");
-    for (std::size_t i = 0; i < hp.size() && !ec; ++i)
+    for (std::size_t i = 0; i < hp.size() && !ec; ++i) {
         q.write_some(i + 1 < hp.size(), ub::byte_view(hp).subspan(i, 1), ec);
+    }
     BOOST_TEST(!ec);
     BOOST_TEST((w == wide{-1000, 1}));
     // A null destination is an argument error.

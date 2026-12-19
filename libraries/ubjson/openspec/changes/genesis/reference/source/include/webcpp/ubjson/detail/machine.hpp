@@ -38,8 +38,9 @@ namespace webcpp::ubjson::detail {
 */
 [[nodiscard]] inline std::int64_t decode_integer(marker m, std::byte const* p) noexcept {
     std::uint64_t v = 0;
-    for (std::size_t i = 0, n = payload_size(m); i < n; ++i)
-        v = (v << 8) | std::to_integer<std::uint8_t>(p[i]);
+    for (std::size_t i = 0, n = payload_size(m); i < n; ++i) {
+        v = (v << 8U) | std::to_integer<std::uint8_t>(p[i]);
+    }
     switch (m) {
         case marker::int8: return static_cast<std::int8_t>(v);
         case marker::uint8: return static_cast<std::int64_t>(v);
@@ -56,8 +57,9 @@ namespace webcpp::ubjson::detail {
 */
 [[nodiscard]] inline std::uint64_t decode_bits(marker m, std::byte const* p) noexcept {
     std::uint64_t v = 0;
-    for (std::size_t i = 0, n = payload_size(m); i < n; ++i)
-        v = (v << 8) | std::to_integer<std::uint8_t>(p[i]);
+    for (std::size_t i = 0, n = payload_size(m); i < n; ++i) {
+        v = (v << 8U) | std::to_integer<std::uint8_t>(p[i]);
+    }
     return v;
 }
 
@@ -175,26 +177,30 @@ private:
         error_ = make_error_code(code);
         error_offset_ = at;
         state_ = state::failed;
-        return {pos_, status::failed};
+        return {.consumed = pos_, .result = status::failed};
     }
 
-    step emit() noexcept { return {pos_, status::event}; }
+    step emit() noexcept { return {.consumed = pos_, .result = status::event}; }
 
     /** The input ran out: ask for more, or fail when no more will come. */
     step starve() noexcept {
-        if (clamped_)
+        if (clamped_) {
             return fail(errc::document_limit_exceeded, total_);
-        if (final_ && (started_ || state_ != state::slot))
+        }
+        if (final_ && (started_ || state_ != state::slot)) {
             return fail(errc::incomplete, total_);
-        return {pos_, status::need_input};
+        }
+        return {.consumed = pos_, .result = status::need_input};
     }
 
     [[nodiscard]] wire::position slot_position() noexcept {
-        if (depth_ == 0)
+        if (depth_ == 0) {
             return wire::position::root;
+        }
         auto const& f = top();
-        if (f.kind == marker::array_begin)
+        if (f.kind == marker::array_begin) {
             return wire::position::element;
+        }
         return f.awaiting_value ? wire::position::value : wire::position::key;
     }
 
@@ -213,8 +219,9 @@ private:
 
     /** Charge values against the root budget. */
     bool charge(std::uint64_t n) noexcept {
-        if (n > limits_.max_values - values_)
+        if (n > limits_.max_values - values_) {
             return false;
+        }
         values_ += static_cast<std::size_t>(n);
         return true;
     }
@@ -227,8 +234,9 @@ private:
         auto& f = top();
         f.awaiting_value = false;
         ++f.count;
-        if (f.counted)
+        if (f.counted) {
             --f.remaining;
+        }
         state_ = state::slot;
     }
 
@@ -244,105 +252,156 @@ private:
 
     /** Admit one more element or pair of an unsized container. */
     outcome admit(parser_frame const& f, std::uint64_t charge_count) noexcept {
-        if (f.count >= limits_.max_container_elements)
+        if (f.count >= limits_.max_container_elements) {
             return fail(errc::element_limit_exceeded, total_);
-        if (!charge(charge_count))
+        }
+        if (!charge(charge_count)) {
             return fail(errc::value_limit_exceeded, total_);
+        }
         return std::nullopt;
     }
 
     outcome slot() {
         if (depth_ == 0) {
-            if (avail() == 0)
-                return starve();
-            auto const b = peek();
-            if (b == marker::noop)
-                return noop();
-            started_ = true;
-            if (!charge(1))
-                return fail(errc::value_limit_exceeded, total_);
-            return start_value(b, false, wire::position::root);
+            return root_slot();
         }
         auto& f = top();
-        if (f.counted && f.remaining == 0)
+        if (f.counted && f.remaining == 0) {
             return close();
+        }
         bool const object = f.kind == marker::object_begin;
-        if (f.type != marker::none)
+        if (f.type != marker::none) {
             return typed_slot(f, object);
-        if (avail() == 0)
+        }
+        if (avail() == 0) {
             return starve();
+        }
         auto const b = peek();
-        if (b == marker::noop)
+        if (b == marker::noop) {
             return noop();
-        if (!object) {
-            if (b == marker::array_end) {
-                if (f.counted)
-                    return fail(errc::unexpected_close, total_);
-                take(1);
-                return close();
-            }
-            if (!f.counted) {
-                if (auto r = admit(f, 1))
-                    return r;
-            }
-            return start_value(b, false, wire::position::element);
         }
-        if (!f.awaiting_value) {
-            if (b == marker::object_end && !f.counted) {
-                take(1);
-                return close();
-            }
-            if (b == marker::object_end || b == marker::array_end)
+        return object ? member_slot(f, b) : element_slot(f, b);
+    }
+
+    /** The root position: no-op bytes, then one value. */
+    outcome root_slot() {
+        if (avail() == 0) {
+            return starve();
+        }
+        auto const b = peek();
+        if (b == marker::noop) {
+            return noop();
+        }
+        started_ = true;
+        if (!charge(1)) {
+            return fail(errc::value_limit_exceeded, total_);
+        }
+        return start_value(b, false, wire::position::root);
+    }
+
+    /** The marker b in an untyped array: its end, or the next element. */
+    outcome element_slot(parser_frame const& f, marker b) {
+        if (b == marker::array_end) {
+            if (f.counted) {
                 return fail(errc::unexpected_close, total_);
-            if (!is_integer_marker(b))
-                return fail(errc::key_expected, total_);
-            if (!f.counted) {
-                if (auto r = admit(f, 2))
-                    return r;
             }
-            return start_key(b);
+            take(1);
+            return close();
         }
-        if (b == marker::object_end)
-            return fail(errc::missing_value, total_);
-        if (b == marker::array_end)
+        if (!f.counted) {
+            if (auto r = admit(f, 1)) {
+                return r;
+            }
+        }
+        return start_value(b, false, wire::position::element);
+    }
+
+    /** The marker b in an untyped object: its end, a key, or the value after a key. */
+    outcome member_slot(parser_frame const& f, marker b) {
+        if (f.awaiting_value) {
+            if (b == marker::object_end) {
+                return fail(errc::missing_value, total_);
+            }
+            if (b == marker::array_end) {
+                return fail(errc::unexpected_close, total_);
+            }
+            return start_value(b, false, wire::position::value);
+        }
+        if (b == marker::object_end && !f.counted) {
+            take(1);
+            return close();
+        }
+        if (b == marker::object_end || b == marker::array_end) {
             return fail(errc::unexpected_close, total_);
-        return start_value(b, false, wire::position::value);
+        }
+        if (!is_integer_marker(b)) {
+            return fail(errc::key_expected, total_);
+        }
+        if (!f.counted) {
+            if (auto r = admit(f, 2)) {
+                return r;
+            }
+        }
+        return start_key(b);
     }
 
     outcome typed_slot(parser_frame& f, bool object) {
         if (object) {
-            if (f.awaiting_value)
-                return start_value(f.type, true, wire::position::value);
-            if (avail() == 0)
-                return starve();
-            auto const b = peek();
-            if (!is_integer_marker(b))
-                return fail(errc::key_expected, total_);
-            return start_key(b);
+            return typed_member_slot(f);
         }
-        auto const size = payload_size(f.type);
-        if (collapse_ && size != variable_size) {
-            // Consume whole elements in bulk; a split element takes the normal path.
-            std::uint64_t k = f.remaining;
-            if (size)
-                k = (std::min<std::uint64_t>)(k, avail() / size);
-            if (k) {
-                auto const bytes = static_cast<std::size_t>(k) * size;
-                if (f.type == marker::character) {
-                    for (std::size_t i = 0; i < bytes; ++i)
-                        if (std::to_integer<std::uint8_t>(in_[pos_ + i]) > 127)
-                            return fail(errc::invalid_char, total_ + i);
-                }
-                take(bytes);
-                f.count += k;
-                f.remaining -= k;
-                if (f.remaining == 0)
-                    return close();
+        if (collapse_ && payload_size(f.type) != variable_size) {
+            if (auto r = collapse(f)) {
+                return r;
             }
-            if (avail() == 0)
-                return starve();
         }
         return start_value(f.type, true, wire::position::element);
+    }
+
+    /** A typed object: a key, or the value of the declared type after it. */
+    outcome typed_member_slot(parser_frame const& f) {
+        if (f.awaiting_value) {
+            return start_value(f.type, true, wire::position::value);
+        }
+        if (avail() == 0) {
+            return starve();
+        }
+        auto const b = peek();
+        if (!is_integer_marker(b)) {
+            return fail(errc::key_expected, total_);
+        }
+        return start_key(b);
+    }
+
+    /** Consume the whole fixed-size elements of a typed array in bulk.
+        @return The step that ends the container or asks for input, or
+        nothing when the next element, split or absent, takes the normal path.
+    */
+    outcome collapse(parser_frame& f) noexcept {
+        auto const size = payload_size(f.type);
+        std::uint64_t k = f.remaining;
+        if (size != 0u) {
+            k = (std::min<std::uint64_t>)(k, avail() / size);
+        }
+        if (k != 0u) {
+            auto const bytes = static_cast<std::size_t>(k) * size;
+            if (f.type == marker::character) {
+                for (std::size_t i = 0; i < bytes; ++i) {
+                    if (std::to_integer<std::uint8_t>(in_[pos_ + i]) > 127) {
+                        return fail(errc::invalid_char, total_ + i);
+                    }
+                }
+            }
+            take(bytes);
+            f.count += k;
+            f.remaining -= k;
+            if (f.remaining == 0) {
+                return close();
+            }
+        }
+        if (avail() == 0) {
+            return starve();
+        }
+        return std::nullopt;
     }
 
     outcome start_key(marker m) noexcept {
@@ -361,16 +420,18 @@ private:
 
     outcome start_value(marker m, bool typed, wire::position where) {
         if (!typed && !is_value_marker(m)) {
-            if (m == marker::array_end || m == marker::object_end)
+            if (m == marker::array_end || m == marker::object_end) {
                 return fail(errc::unexpected_close, total_);
+            }
             return fail(errc::invalid_marker, total_);
         }
         marker_ = m;
         typed_ = typed;
         where_ = where;
         begin_ = total_;
-        if (!typed)
+        if (!typed) {
             take(1);
+        }
         payload_at_ = total_;
         switch (m) {
             case marker::null:
@@ -400,8 +461,9 @@ private:
     /** Copy up to need_ bytes into scratch; true when complete. */
     bool gather() noexcept {
         auto const n = (std::min)(need_ - have_, avail());
-        if (n)
+        if (n != 0u) {
             std::memcpy(scratch_.data() + have_, in_ + pos_, n);
+        }
         take(n);
         have_ += n;
         return have_ == need_;
@@ -413,16 +475,18 @@ private:
             data = byte_view(in_ + pos_, need_);
             take(need_);
         } else {
-            if (!gather())
+            if (!gather()) {
                 return starve();
+            }
             data = byte_view(scratch_.data(), need_);
         }
         if (marker_ == marker::float32 || marker_ == marker::float64) {
             prepare(event_kind::floating).bits = decode_bits(marker_, data.data());
         } else if (marker_ == marker::character) {
             auto const c = std::to_integer<std::uint8_t>(data[0]);
-            if (c > 127)
+            if (c > 127) {
                 return fail(errc::invalid_char, payload_at_);
+            }
             prepare(event_kind::character).integer = c;
         } else {
             prepare(event_kind::integer).integer = decode_integer(marker_, data.data());
@@ -433,11 +497,13 @@ private:
     }
 
     outcome length_marker() noexcept {
-        if (avail() == 0)
+        if (avail() == 0) {
             return starve();
+        }
         auto const m = peek();
-        if (!is_integer_marker(m))
+        if (!is_integer_marker(m)) {
             return fail(errc::invalid_length, total_);
+        }
         length_at_ = total_;
         take(1);
         length_marker_ = m;
@@ -448,37 +514,46 @@ private:
     }
 
     outcome length_payload() {
-        if (!gather())
+        if (!gather()) {
             return starve();
+        }
         auto const v = decode_integer(length_marker_, scratch_.data());
-        if (v < 0)
+        if (v < 0) {
             return fail(errc::negative_length, length_at_);
+        }
         auto const n = static_cast<std::uint64_t>(v);
-        if (purpose_ == purpose::count)
+        if (purpose_ == purpose::count) {
             return counted(n);
+        }
         auto const limit =
             purpose_ == purpose::number ? limits_.max_number_size : limits_.max_string_size;
-        if (n > limit)
+        if (n > limit) {
             return fail(errc::size_limit_exceeded, length_at_);
+        }
         length_ = remaining_ = n;
         payload_at_ = total_;
         state_ = state::text;
         if (purpose_ == purpose::number) {
-            if (n == 0)
+            if (n == 0) {
                 return fail(errc::invalid_number, payload_at_);
+            }
             number_.reset();
             return std::nullopt;
         }
         utf8_.reset();
-        if (n == 0)
+        if (n == 0) {
             return text_event({}, true);
+        }
         return std::nullopt;
     }
 
     outcome text_event(byte_view part, bool last) noexcept {
-        auto const k = purpose_ == purpose::key      ? event_kind::key
-                       : purpose_ == purpose::number ? event_kind::high_precision
-                                                     : event_kind::string;
+        auto k = event_kind::string;
+        if (purpose_ == purpose::key) {
+            k = event_kind::key;
+        } else if (purpose_ == purpose::number) {
+            k = event_kind::high_precision;
+        }
         auto& e = prepare(k);
         e.data = part;
         e.partial = !last;
@@ -500,8 +575,9 @@ private:
         // When no more input can come, the available bytes are still checked and
         // consumed first, so the outcome does not depend on how input was split.
         bool const truncated = remaining_ > avail() && (clamped_ || final_);
-        if (n == 0 && !truncated)
+        if (n == 0 && !truncated) {
             return starve();
+        }
         byte_view const part(in_ + pos_, n);
         bool const number = purpose_ == purpose::number;
         auto const bad = number ? number_.feed(part) : utf8_.feed(part);
@@ -512,24 +588,29 @@ private:
         }
         take(n);
         remaining_ -= n;
-        if (truncated)
+        if (truncated) {
             return starve();
+        }
         bool const last = remaining_ == 0;
         if (last) {
-            if (number && !number_.accepting())
+            if (number && !number_.accepting()) {
                 return fail(errc::invalid_number, total_);
-            if (!number && !utf8_.complete())
+            }
+            if (!number && !utf8_.complete()) {
                 return fail(errc::invalid_utf8, total_ - utf8_.pending());
+            }
         }
         return text_event(part, last);
     }
 
     outcome open(marker m) {
-        if (depth_ >= limits_.max_depth)
+        if (depth_ >= limits_.max_depth) {
             return fail(errc::depth_limit_exceeded, begin_);
+        }
         if (use_fixed_) {
-            if (depth_ == fixed_.size())
+            if (depth_ == fixed_.size()) {
                 return fail(errc::workspace_exhausted, begin_);
+            }
         } else if (depth_ == owned_.size()) {
 #ifndef WEBCPP_UBJSON_NO_EXCEPTIONS
             try {
@@ -552,8 +633,9 @@ private:
     }
 
     outcome header() noexcept {
-        if (avail() == 0)
+        if (avail() == 0) {
             return starve();
+        }
         auto const b = peek();
         if (b == marker::type) {
             take(1);
@@ -569,11 +651,13 @@ private:
     }
 
     outcome header_type() noexcept {
-        if (avail() == 0)
+        if (avail() == 0) {
             return starve();
+        }
         auto const t = peek();
-        if (!is_value_marker(t))
+        if (!is_value_marker(t)) {
             return fail(errc::invalid_container_type, total_);
+        }
         top().type = t;
         take(1);
         state_ = state::header_count;
@@ -581,21 +665,25 @@ private:
     }
 
     outcome header_count() noexcept {
-        if (avail() == 0)
+        if (avail() == 0) {
             return starve();
-        if (peek() != marker::count)
+        }
+        if (peek() != marker::count) {
             return fail(errc::missing_count, total_);
+        }
         take(1);
         state_ = state::count_marker;
         return std::nullopt;
     }
 
     outcome count_marker() noexcept {
-        if (avail() == 0)
+        if (avail() == 0) {
             return starve();
+        }
         auto const m = peek();
-        if (!is_integer_marker(m))
+        if (!is_integer_marker(m)) {
             return fail(errc::invalid_length, total_);
+        }
         length_at_ = total_;
         take(1);
         length_marker_ = m;
@@ -608,11 +696,13 @@ private:
 
     outcome counted(std::uint64_t n) noexcept {
         auto& f = top();
-        if (n > limits_.max_container_elements)
+        if (n > limits_.max_container_elements) {
             return fail(errc::element_limit_exceeded, length_at_);
+        }
         bool const object = f.kind == marker::object_begin;
-        if (n > (limits_.max_values - values_) / (object ? 2 : 1))
+        if (n > (limits_.max_values - values_) / (object ? 2 : 1)) {
             return fail(errc::value_limit_exceeded, length_at_);
+        }
         values_ += static_cast<std::size_t>(n) * (object ? 2 : 1);
         // No check against the remaining input: diagnostics must not depend on
         // how the input is split. A short input fails at its first missing byte.
@@ -668,11 +758,12 @@ private:
                 case state::header_type: r = header_type(); break;
                 case state::header_count: r = header_count(); break;
                 case state::count_marker: r = count_marker(); break;
-                case state::finished: return {pos_, status::complete};
-                case state::failed: return {pos_, status::failed};
+                case state::finished: return {.consumed = pos_, .result = status::complete};
+                case state::failed: return {.consumed = pos_, .result = status::failed};
             }
-            if (r)
+            if (r) {
                 return *r;
+            }
         }
     }
 
@@ -695,10 +786,12 @@ public:
         @return Consumed bytes and the reason for returning.
     */
     step next(byte_view input, bool final) {
-        if (state_ == state::failed)
-            return {0, status::failed};
-        if (state_ == state::finished)
-            return {0, status::complete};
+        if (state_ == state::failed) {
+            return {.consumed = 0, .result = status::failed};
+        }
+        if (state_ == state::finished) {
+            return {.consumed = 0, .result = status::complete};
+        }
         auto const used = total_ - root_;
         auto const budget = limits_.max_document_size > used ? limits_.max_document_size - used : 0;
         clamped_ = input.size() > budget;
@@ -765,8 +858,9 @@ public:
 */
 [[nodiscard]] inline std::size_t leading_noops(byte_view input) noexcept {
     std::size_t n = 0;
-    while (n < input.size() && input[n] == static_cast<std::byte>(marker::noop))
+    while (n < input.size() && input[n] == static_cast<std::byte>(marker::noop)) {
         ++n;
+    }
     return n;
 }
 

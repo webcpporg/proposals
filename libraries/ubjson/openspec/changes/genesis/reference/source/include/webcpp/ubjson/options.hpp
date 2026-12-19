@@ -24,15 +24,15 @@ struct limits {
     /** Maximum number of simultaneously open containers; zero admits scalars only. */
     std::size_t max_depth = 64;
     /** Maximum input bytes of one root, including no-op bytes before it. */
-    std::size_t max_document_size = 64 * 1024 * 1024;
+    std::size_t max_document_size = std::size_t{64} * 1024 * 1024;
     /** Maximum payload bytes of one string or object key. */
-    std::size_t max_string_size = 64 * 1024 * 1024;
+    std::size_t max_string_size = std::size_t{64} * 1024 * 1024;
     /** Maximum text bytes of one high-precision number. */
     std::size_t max_number_size = 4096;
     /** Maximum elements of one array, or pairs of one object, declared or present. */
-    std::size_t max_container_elements = std::size_t{1} << 24;
+    std::size_t max_container_elements = std::size_t{1} << 24U;
     /** Maximum values and keys of one root, including the root and every typed element. */
-    std::size_t max_values = std::size_t{1} << 24;
+    std::size_t max_values = std::size_t{1} << 24U;
 };
 
 /** How a cursor frames its stable input. */
@@ -72,7 +72,7 @@ struct encode_options {
     /** Maximum number of simultaneously open containers. */
     std::size_t max_depth = 64;
     /** Maximum bytes written for one root. */
-    std::size_t max_output_size = 64 * 1024 * 1024;
+    std::size_t max_output_size = std::size_t{64} * 1024 * 1024;
     /** Policy for infinite and NaN values. */
     ubjson::non_finite non_finite = non_finite::reject;
 };

@@ -53,9 +53,11 @@ struct view_binding : wire_binding {
             ec = members.error();
             return;
         }
-        for (auto [key, value] : *members)
-            if (!f(key, value))
+        for (auto [key, value] : *members) {
+            if (!f(key, value)) {
                 return;
+            }
+        }
     }
 
     /** Visit the elements of an array in order; f returns false to stop.
@@ -70,9 +72,11 @@ struct view_binding : wire_binding {
             ec = items.error();
             return;
         }
-        for (auto item : *items)
-            if (!f(item))
+        for (auto const item : *items) {
+            if (!f(item)) {
                 return;
+            }
+        }
     }
 
     /** The element count of an array, a hint for reservation.
@@ -81,7 +85,7 @@ struct view_binding : wire_binding {
     */
     static std::optional<std::size_t> element_count(views::value_view v) noexcept {
         auto items = v.as_array();
-        return items ? std::optional<std::size_t>(items->size()) : std::nullopt;
+        return items ? std::optional<std::size_t>(items.unsafe_value().size()) : std::nullopt;
     }
 
     /** Every UBJSON key is validated UTF-8 text that can name a field.
@@ -94,7 +98,7 @@ struct view_binding : wire_binding {
         @param key Key text borrowed from the input.
         @param out Destination key.
     */
-    static void read_key(std::string_view key, std::string& out, code&) { out.assign(key); }
+    static void read_key(std::string_view key, std::string& out, code& /*ec*/) { out.assign(key); }
 
     /** Convert a leaf exactly, as typed input does.
         @tparam T A leaf of wire_binding.
@@ -108,10 +112,11 @@ struct view_binding : wire_binding {
             assign(v.as_bool(), out, ec);
         } else if constexpr (std::same_as<T, std::byte>) {
             auto const n = v.as_integer<std::uint8_t>();
-            if (!n)
+            if (!n) {
                 ec = n.error();
-            else
+            } else {
                 out = static_cast<std::byte>(*n);
+            }
         } else if constexpr (integer_leaf<T>) {
             assign(v.as_integer<T>(), out, ec);
         } else if constexpr (std::same_as<T, float>) {
@@ -120,10 +125,11 @@ struct view_binding : wire_binding {
             assign(v.as_double(), out, ec);
         } else if constexpr (std::same_as<T, std::string>) {
             auto const text = v.as_string();
-            if (!text)
+            if (!text) {
                 ec = text.error();
-            else
+            } else {
                 out.assign(*text);
+            }
         } else {
             static_assert(binary_leaf<T>);
             read_binary(v, out, ec);
@@ -133,10 +139,11 @@ struct view_binding : wire_binding {
 private:
     template <class R, class T>
     static void assign(R const& result, T& out, code& ec) {
-        if (!result)
+        if (!result) {
             ec = result.error();
-        else
+        } else {
             out = *result;
+        }
     }
 
     /** Copy an optimized uint8 array at once, or check every element of another array. */
@@ -153,8 +160,8 @@ private:
         out.clear();
         // An optimized array of null or boolean values declares elements
         // without payload bytes: its count is only a hint.
-        out.reserve((std::min)(items->size(), std::size_t{1} << 20));
-        for (auto item : *items) {
+        out.reserve((std::min)(items->size(), std::size_t{1} << 20U));
+        for (auto const item : *items) {
             auto const n = item.as_integer<std::uint8_t>();
             if (!n) {
                 ec = n.error();
@@ -207,8 +214,9 @@ template <destination T>
 void project(views::value_view v, T& out, wire::project_options options = {}) {
     boost::system::error_code ec;
     adapters::project(v, out, ec, options);
-    if (ec)
+    if (ec) {
         boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+    }
 }
 #endif
 

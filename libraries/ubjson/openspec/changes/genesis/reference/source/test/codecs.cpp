@@ -44,21 +44,23 @@ std::string text(std::vector<std::uint8_t> const& v) {
 
 void round_trip() {
     ub::format const fmt;
-    file_entry const entry{"demo", 42};
+    file_entry const entry{.name = "demo", .size = 42};
     code ec;
     auto const want = ub::serialize(entry, ec);
     auto const one = codecs::encode(fmt, entry);
-    if (!BOOST_TEST(one.has_value()))
+    if (!BOOST_TEST(one.has_value())) {
         return;
+    }
     BOOST_TEST(text(*one) == want);
     BOOST_TEST_EQ(codecs::encoded_size(fmt, entry), want.size());
     auto const back = codecs::decode<file_entry>(fmt, *one);
     BOOST_TEST(back && *back == entry);
 
-    manifest const m{{entry, {"b", 7}}, {{"k", "v"}}};
+    manifest const m{.files = {entry, {.name = "b", .size = 7}}, .tags = {{"k", "v"}}};
     auto const all = codecs::encode(fmt, m);
-    if (!BOOST_TEST(all.has_value()))
+    if (!BOOST_TEST(all.has_value())) {
         return;
+    }
     BOOST_TEST_EQ(codecs::encoded_size(fmt, m), all->size());
     BOOST_TEST(text(*all) == ub::serialize(m, ec));
     auto const copy = codecs::decode<manifest>(fmt, *all);
@@ -78,13 +80,13 @@ void round_trip() {
 
 void exact_outputs() {
     ub::format const fmt;
-    manifest const m{{{"demo", 42}}, {{"k", "v"}}};
+    manifest const m{.files = {{.name = "demo", .size = 42}}, .tags = {{"k", "v"}}};
     auto const n = codecs::encoded_size(fmt, m);
     std::vector<std::uint8_t> raw(n + 1, 0xcc);
     auto const exact = codecs::encode(fmt, m, std::span<std::uint8_t>(raw));
     BOOST_TEST(exact && *exact == n);
     BOOST_TEST_EQ(raw.back(), 0xcc);
-    std::fill(raw.begin(), raw.end(), 0xcc);
+    std::ranges::fill(raw, 0xcc);
     auto const short_result = codecs::encode(fmt, m, std::span<std::uint8_t>(raw).first(n - 1));
     BOOST_TEST(!short_result && short_result.error() == codecs::error::output_too_small);
     BOOST_TEST(std::ranges::all_of(raw, [](auto x) { return x == 0xcc; }));
@@ -97,14 +99,14 @@ void exact_outputs() {
 void failures() {
     ub::format const fmt;
     // Invalid UTF-8 is refused while sizing and while writing.
-    file_entry const bad{"\xff", 1};
+    file_entry const bad{.name = "\xff", .size = 1};
     BOOST_TEST_EQ(codecs::encoded_size(fmt, bad), 0u);
     auto const refused = codecs::encode(fmt, bad);
     BOOST_TEST(!refused && refused.error() == ub::errc::invalid_utf8);
     // An output budget makes the size unrepresentable.
     ub::format small;
     small.output.max_output_size = 4;
-    file_entry const entry{"demo", 42};
+    file_entry const entry{.name = "demo", .size = 42};
     BOOST_TEST_EQ(codecs::encoded_size(small, entry), (std::numeric_limits<std::size_t>::max)());
     // Decoding is strict: one root, closed records, input budgets.
     code ec;
@@ -117,7 +119,7 @@ void failures() {
     BOOST_TEST(!wrong && wrong.error() == ub::errc::type_mismatch);
     ub::format shallow;
     shallow.limits.max_depth = 1;
-    manifest const m{{entry}, {}};
+    manifest const m{.files = {entry}, .tags = {}};
     auto const nested = ub::serialize(m, ec);
     auto const deep = codecs::decode<manifest>(
         shallow, std::span(reinterpret_cast<std::uint8_t const*>(nested.data()), nested.size()));

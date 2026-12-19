@@ -31,6 +31,54 @@ class utf8_state {
     std::uint8_t lo_{0x80};
     std::uint8_t hi_{0xbf};
 
+    // The index after the whole 8-byte words of ASCII that start at i.
+    static std::size_t ascii_words_end(unsigned char const* p, std::size_t i,
+                                       std::size_t n) noexcept {
+        while (n - i >= 8) {
+            std::uint64_t word = 0;
+            std::memcpy(&word, p + i, 8);
+            if ((word & 0x8080808080808080ULL) != 0u) {
+                break;
+            }
+            i += 8;
+        }
+        return i;
+    }
+
+    // Open a sequence at a byte of 0x80 or more; false when it leads none.
+    bool lead(unsigned c) noexcept {
+        if (c < 0xc2 || c >= 0xf5) {
+            return false;
+        }
+        if (c < 0xe0) {
+            need_ = 1;
+            lo_ = 0x80;
+            hi_ = 0xbf;
+        } else if (c < 0xf0) {
+            need_ = 2;
+            lo_ = c == 0xe0 ? 0xa0 : 0x80;
+            hi_ = c == 0xed ? 0x9f : 0xbf;
+        } else {
+            need_ = 3;
+            lo_ = c == 0xf0 ? 0x90 : 0x80;
+            hi_ = c == 0xf4 ? 0x8f : 0xbf;
+        }
+        seen_ = 1;
+        return true;
+    }
+
+    // Take a continuation byte of the open sequence; false when out of range.
+    bool follow(unsigned c) noexcept {
+        if (c < lo_ || c > hi_) {
+            return false;
+        }
+        lo_ = 0x80;
+        hi_ = 0xbf;
+        --need_;
+        seen_ = (need_ != 0u) ? static_cast<std::uint8_t>(seen_ + 1) : 0;
+        return true;
+    }
+
 public:
     /** Forget a pending sequence. */
     void reset() noexcept { *this = {}; }
@@ -45,49 +93,21 @@ public:
         std::size_t i = 0;
         while (i < n) {
             if (need_ == 0) {
-                while (n - i >= 8) {
-                    std::uint64_t word;
-                    std::memcpy(&word, p + i, 8);
-                    if (word & 0x8080808080808080ULL)
-                        break;
-                    i += 8;
-                }
-                if (i == n)
+                i = ascii_words_end(p, i, n);
+                if (i == n) {
                     break;
-                unsigned const c = p[i];
-                if (c < 0x80) {
+                }
+                if (p[i] < 0x80) {
                     ++i;
                     continue;
                 }
-                if (c < 0xc2)
-                    return i;
-                if (c < 0xe0) {
-                    need_ = 1;
-                    lo_ = 0x80;
-                    hi_ = 0xbf;
-                } else if (c < 0xf0) {
-                    need_ = 2;
-                    lo_ = c == 0xe0 ? 0xa0 : 0x80;
-                    hi_ = c == 0xed ? 0x9f : 0xbf;
-                } else if (c < 0xf5) {
-                    need_ = 3;
-                    lo_ = c == 0xf0 ? 0x90 : 0x80;
-                    hi_ = c == 0xf4 ? 0x8f : 0xbf;
-                } else {
+                if (!lead(p[i])) {
                     return i;
                 }
-                seen_ = 1;
-                ++i;
-            } else {
-                unsigned const c = p[i];
-                if (c < lo_ || c > hi_)
-                    return i;
-                lo_ = 0x80;
-                hi_ = 0xbf;
-                --need_;
-                seen_ = need_ ? static_cast<std::uint8_t>(seen_ + 1) : 0;
-                ++i;
+            } else if (!follow(p[i])) {
+                return i;
             }
+            ++i;
         }
         return no_error;
     }
@@ -107,8 +127,9 @@ public:
 [[nodiscard]] inline std::size_t check_utf8(byte_view text) noexcept {
     utf8_state state;
     auto const bad = state.feed(text);
-    if (bad != no_error)
+    if (bad != no_error) {
         return bad;
+    }
     return state.complete() ? no_error : text.size() - state.pending();
 }
 

@@ -73,11 +73,16 @@ public:
         @return A handle valid while the input and the index storage live.
     */
     [[nodiscard]] value_view root() const& noexcept {
-        return value_view{detail::node{source_, records_, 0, detail::no_element}};
+        return value_view{detail::node{
+            .source = source_,
+            .records = records_,
+            .index = 0,
+            .element = detail::no_element,
+        }};
     }
 
     /** A temporary document cannot lend its index. */
-    value_view root() const&& = delete;
+    [[nodiscard]] value_view root() const&& = delete;
 
     /** Number of index slots in use.
         @return One per value and key, except the elements of optimized
@@ -124,15 +129,17 @@ struct index_builder {
     /** Acquire the next slot, or report why not. */
     errc acquire() {
         if (!owned) {
-            if (used == fixed.size())
+            if (used == fixed.size()) {
                 return errc::workspace_exhausted;
+            }
             fixed[used++] = {};
             return errc::success;
         }
-        if (used == max_slots)
+        if (used == max_slots) {
             return errc::size_limit_exceeded;
+        }
         if (used == owned->capacity()) {
-            auto const grown = used ? used + (std::min)(used, max_slots - used) : initial;
+            auto const grown = (used != 0u) ? used + (std::min)(used, max_slots - used) : initial;
 #ifndef WEBCPP_UBJSON_NO_EXCEPTIONS
             try {
 #endif
@@ -166,8 +173,9 @@ struct index_builder {
             }
             default: break;
         }
-        if (auto const why = acquire(); why != errc::success)
+        if (auto const why = acquire(); why != errc::success) {
             return why;
+        }
         auto& r = slot(used - 1);
         r.begin_ = e.begin;
         r.payload_ = e.payload;
@@ -175,8 +183,8 @@ struct index_builder {
         r.type_ = e.type;
         r.element_type_ = e.element_type;
         r.flags_ = static_cast<std::uint8_t>(
-            (e.kind == event_kind::key ? key_flag : 0) | (e.typed ? typed_flag : 0) |
-            (e.counted ? counted_flag : 0) | (e.integral ? integral_flag : 0));
+            (e.kind == event_kind::key ? key_flag : 0U) | (e.typed ? typed_flag : 0U) |
+            (e.counted ? counted_flag : 0U) | (e.integral ? integral_flag : 0U));
         if (e.kind == event_kind::array_begin || e.kind == event_kind::object_begin) {
             r.next_ = open;
             open = used;
@@ -196,7 +204,7 @@ struct index_builder {
             max_slots = (std::max<std::size_t>)(1, input.size());
             max_slots = (std::min)(max_slots, owned->max_size());
             auto const hint = options.initial_index_capacity;
-            initial = (std::min)(hint ? hint : std::size_t{16}, max_slots);
+            initial = (std::min)((hint != 0u) ? hint : std::size_t{16}, max_slots);
         }
         ubjson::detail::machine m(options.limits, work);
         m.collapse(true);
@@ -205,28 +213,37 @@ struct index_builder {
             auto const s = m.next(input.subspan(pos), true);
             pos += s.consumed;
             using status = ubjson::detail::machine::status;
-            if (s.result == status::failed)
-                return diagnostic{m.error(), m.error_offset()};
-            if (s.result == status::need_input)
-                return diagnostic{make_error_code(errc::incomplete), pos};
-            if (s.result == status::event) {
-                if (auto const why = on(m.current()); why != errc::success)
-                    return diagnostic{make_error_code(why), m.current().begin};
+            if (s.result == status::failed) {
+                return diagnostic{.code = m.error(), .offset = m.error_offset()};
             }
-            if (m.done())
+            if (s.result == status::need_input) {
+                return diagnostic{.code = make_error_code(errc::incomplete), .offset = pos};
+            }
+            if (s.result == status::event) {
+                if (auto const why = on(m.current()); why != errc::success) {
+                    return diagnostic{.code = make_error_code(why), .offset = m.current().begin};
+                }
+            }
+            if (m.done()) {
                 break;
+            }
         }
         pos += ubjson::detail::leading_noops(input.subspan(pos));
-        if (pos != input.size())
-            return diagnostic{make_error_code(errc::trailing_data), pos};
-        if (owned)
+        if (pos != input.size()) {
+            return diagnostic{.code = make_error_code(errc::trailing_data), .offset = pos};
+        }
+        if (owned) {
             return document_view{input, std::move(*owned)};
+        }
         return document_view{input, fixed.data(), used};
     }
 };
 
 }  // namespace detail
 
+// readability-trailing-comma takes the comma after an empty {} argument for a
+// trailing comma of that list.
+// NOLINTBEGIN(readability-trailing-comma)
 /** Index one complete root over stable input, allocating slots from a resource.
 
     The whole input must be one root, optionally surrounded by no-op bytes.
@@ -244,8 +261,9 @@ template <stable_byte_range R>
     R&& input, parse_options const& options = {},
     std::pmr::memory_resource* resource = std::pmr::get_default_resource(),
     std::optional<parser_workspace> work = {}) {
-    if (!resource)
-        return diagnostic{make_error_code(errc::invalid_argument), 0};
+    if (!resource) {
+        return diagnostic{.code = make_error_code(errc::invalid_argument), .offset = 0};
+    }
     detail::index_builder builder;
     builder.owned.emplace(resource);
     return builder.build(byte_view(input), options, work);
@@ -283,6 +301,8 @@ template <stable_byte_range R, detail::index_buffer I>
     builder.fixed = std::span<index_record>(index);
     return builder.build(byte_view(input), options, work);
 }
+
+// NOLINTEND(readability-trailing-comma)
 
 }  // namespace webcpp::ubjson::views
 

@@ -119,6 +119,7 @@ static_assert(boost::system::is_error_code_enum<ub::errc>::value);
 static_assert(static_cast<int>(ub::errc::sink_rejected) == 35);
 
 // The Wire mapping: what is a source and a destination.
+namespace {
 namespace mapping {
 struct entry {
     std::string name;
@@ -144,6 +145,7 @@ BOOST_DESCRIBE_STRUCT(letter, (), (c))
 struct empty {};
 BOOST_DESCRIBE_STRUCT(empty, (), ())
 }  // namespace mapping
+}  // namespace
 
 static_assert(ub::adapters::source<mapping::entry> && ub::adapters::destination<mapping::entry>);
 static_assert(ub::adapters::source<mapping::holder> && ub::adapters::destination<mapping::holder>);

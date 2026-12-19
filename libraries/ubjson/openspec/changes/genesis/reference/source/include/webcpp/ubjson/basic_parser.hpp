@@ -92,24 +92,27 @@ class basic_parser {
             case event_kind::string:
                 if constexpr (requires { handler_.on_string_size(std::size_t{}, ec); }) {
                     if (sized_first &&
-                        !handler_.on_string_size(static_cast<std::size_t>(e.length), ec))
+                        !handler_.on_string_size(static_cast<std::size_t>(e.length), ec)) {
                         return false;
+                    }
                 }
                 return e.partial ? handler_.on_string_part(text, so_far, ec)
                                  : handler_.on_string(text, so_far, ec);
             case event_kind::key:
                 if constexpr (requires { handler_.on_key_size(std::size_t{}, ec); }) {
                     if (sized_first &&
-                        !handler_.on_key_size(static_cast<std::size_t>(e.length), ec))
+                        !handler_.on_key_size(static_cast<std::size_t>(e.length), ec)) {
                         return false;
+                    }
                 }
                 return e.partial ? handler_.on_key_part(text, so_far, ec)
                                  : handler_.on_key(text, so_far, ec);
             default:
                 if constexpr (requires { handler_.on_high_precision_size(std::size_t{}, ec); }) {
                     if (sized_first &&
-                        !handler_.on_high_precision_size(static_cast<std::size_t>(e.length), ec))
+                        !handler_.on_high_precision_size(static_cast<std::size_t>(e.length), ec)) {
                         return false;
+                    }
                 }
                 return e.partial ? handler_.on_high_precision_part(text, so_far, ec)
                                  : handler_.on_high_precision(text, so_far, ec);
@@ -117,10 +120,11 @@ class basic_parser {
     }
 
     bool deliver(event const& e, code& ec) {
-        if constexpr (requires { handler_.on_event(e, ec); })
+        if constexpr (requires { handler_.on_event(e, ec); }) {
             return handler_.on_event(e, ec);
-        else
+        } else {
             return deliver_named(e, ec);
+        }
     }
 
     bool deliver_named(event const& e, code& ec) {
@@ -129,9 +133,10 @@ class basic_parser {
             case event_kind::boolean: return handler_.on_bool(e.integer != 0, ec);
             case event_kind::integer: return handler_.on_integer(e.integer, e.type, ec);
             case event_kind::floating:
-                if (e.type == marker::float32)
+                if (e.type == marker::float32) {
                     return handler_.on_float32(
                         std::bit_cast<float>(static_cast<std::uint32_t>(e.bits)), ec);
+                }
                 return handler_.on_float64(std::bit_cast<double>(e.bits), ec);
             case event_kind::character: return handler_.on_char(static_cast<char>(e.integer), ec);
             case event_kind::string:
@@ -140,22 +145,25 @@ class basic_parser {
             case event_kind::array_begin:
                 return handler_.on_array_begin(
                     container_header{
-                        e.counted ? std::optional<std::uint64_t>(e.length) : std::nullopt,
-                        e.element_type},
+                        .count = e.counted ? std::optional<std::uint64_t>(e.length) : std::nullopt,
+                        .type = e.element_type,
+                    },
                     ec);
             case event_kind::array_end:
                 return handler_.on_array_end(static_cast<std::size_t>(e.length), ec);
             case event_kind::object_begin:
                 return handler_.on_object_begin(
                     container_header{
-                        e.counted ? std::optional<std::uint64_t>(e.length) : std::nullopt,
-                        e.element_type},
+                        .count = e.counted ? std::optional<std::uint64_t>(e.length) : std::nullopt,
+                        .type = e.element_type,
+                    },
                     ec);
             case event_kind::object_end:
                 return handler_.on_object_end(static_cast<std::size_t>(e.length), ec);
             case event_kind::noop:
-                if constexpr (requires { handler_.on_noop(ec); })
+                if constexpr (requires { handler_.on_noop(ec); }) {
                     return handler_.on_noop(ec);
+                }
                 return true;
         }
         return true;
@@ -166,6 +174,49 @@ class basic_parser {
         error_offset_ = at;
         out = error_;
         return consumed;
+    }
+
+    // After one step of the machine: the bytes to report when write_some returns
+    // there, or nothing to step again.
+    std::optional<std::size_t> after_step(detail::machine::status result, bool more,
+                                          std::size_t used, code& ec) {
+        switch (result) {
+            case detail::machine::status::failed:
+                error_ = machine_.error();
+                error_offset_ = machine_.error_offset();
+                ec = error_;
+                return used;
+            case detail::machine::status::need_input:
+                if (!more) {
+                    return refuse(make_error_code(errc::incomplete), machine_.offset(), used, ec);
+                }
+                return used;
+            case detail::machine::status::complete:
+            case detail::machine::status::event: break;
+        }
+        if (result == detail::machine::status::event) {
+            code hc;
+            auto const& e = machine_.current();
+            if (!deliver(e, hc) || hc) {
+                return refuse(hc, e.begin, used, ec);
+            }
+        }
+        if (machine_.done()) {
+            code hc;
+            if (!handler_.on_document_end(hc) || hc) {
+                return refuse(hc, machine_.offset(), used, ec);
+            }
+            done_ = true;
+            return used;
+        }
+        if constexpr (requires {
+                          { std::as_const(handler_).paused() } -> std::convertible_to<bool>;
+                      }) {
+            if (result == detail::machine::status::event && handler_.paused()) {
+                return used;
+            }
+        }
+        return std::nullopt;
     }
 
 public:
@@ -252,50 +303,22 @@ public:
             ec = error_;
             return 0;
         }
-        if (done_)
+        if (done_) {
             return 0;
+        }
         if (!begun_) {
             code hc;
-            if (!handler_.on_document_begin(hc) || hc)
+            if (!handler_.on_document_begin(hc) || hc) {
                 return refuse(hc, machine_.offset(), 0, ec);
+            }
             begun_ = true;
         }
         std::size_t used = 0;
         for (;;) {
             auto const s = machine_.next(data.subspan(used), !more);
             used += s.consumed;
-            switch (s.result) {
-                case detail::machine::status::failed:
-                    error_ = machine_.error();
-                    error_offset_ = machine_.error_offset();
-                    ec = error_;
-                    return used;
-                case detail::machine::status::need_input:
-                    if (!more)
-                        return refuse(make_error_code(errc::incomplete), machine_.offset(), used,
-                                      ec);
-                    return used;
-                case detail::machine::status::complete:
-                case detail::machine::status::event: break;
-            }
-            if (s.result == detail::machine::status::event) {
-                code hc;
-                auto const& e = machine_.current();
-                if (!deliver(e, hc) || hc)
-                    return refuse(hc, e.begin, used, ec);
-            }
-            if (machine_.done()) {
-                code hc;
-                if (!handler_.on_document_end(hc) || hc)
-                    return refuse(hc, machine_.offset(), used, ec);
-                done_ = true;
-                return used;
-            }
-            if constexpr (requires {
-                              { std::as_const(handler_).paused() } -> std::convertible_to<bool>;
-                          }) {
-                if (s.result == detail::machine::status::event && handler_.paused())
-                    return used;
+            if (auto const stop = after_step(s.result, more, used, ec)) {
+                return *stop;
             }
         }
     }
@@ -308,8 +331,8 @@ public:
         @return Bytes consumed.
     */
     std::size_t write_some(bool more, char const* data, std::size_t size, code& ec) {
-        return write_some(more, as_bytes(size ? std::string_view(data, size) : std::string_view{}),
-                          ec);
+        return write_some(
+            more, as_bytes((size != 0u) ? std::string_view(data, size) : std::string_view{}), ec);
     }
 
     /** Consume characters, reporting a standard error code.
@@ -335,8 +358,9 @@ public:
     std::size_t write_some(bool more, byte_view data) {
         code ec;
         auto const n = write_some(more, data, ec);
-        if (ec)
+        if (ec) {
             boost::throw_exception(boost::system::system_error(ec), BOOST_CURRENT_LOCATION);
+        }
         return n;
     }
 #endif

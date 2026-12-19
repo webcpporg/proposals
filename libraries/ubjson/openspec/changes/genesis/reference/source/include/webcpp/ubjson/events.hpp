@@ -143,8 +143,9 @@ struct event {
         keeps its payload).
     */
     [[nodiscard]] double number() const noexcept {
-        if (type == marker::float32)
+        if (type == marker::float32) {
             return std::bit_cast<double>(detail::widen_binary32(static_cast<std::uint32_t>(bits)));
+        }
         return std::bit_cast<double>(bits);
     }
 
@@ -205,8 +206,9 @@ struct event {
             case event_kind::object_begin:
                 w.kind = kind == event_kind::array_begin ? wire::event_kind::begin_array
                                                          : wire::event_kind::begin_map;
-                if (counted)
+                if (counted) {
                     w.count = length;
+                }
                 w.subtype = static_cast<std::int64_t>(element_type);
                 break;
             case event_kind::array_end: w.kind = wire::event_kind::end_array; break;
@@ -222,6 +224,8 @@ struct event {
     /** Convert implicitly, so a native cursor satisfies wire::event_cursor.
         @return to_wire().
     */
+    // Implicit on purpose: wire::event_cursor takes current() as a wire::event.
+    // NOLINTNEXTLINE(misc-explicit-constructor)
     operator wire::event() const noexcept { return to_wire(); }
 };
 

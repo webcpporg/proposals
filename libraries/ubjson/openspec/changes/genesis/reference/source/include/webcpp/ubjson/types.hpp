@@ -189,14 +189,18 @@ inline constexpr std::size_t variable_size = static_cast<std::size_t>(-1);
     @return The canonical marker.
 */
 [[nodiscard]] constexpr marker minimal_integer_marker(std::int64_t value) noexcept {
-    if (value >= 0 && value <= 255)
+    if (value >= 0 && value <= 255) {
         return marker::uint8;
-    if (value >= -128 && value < 0)
+    }
+    if (value >= -128 && value < 0) {
         return marker::int8;
-    if (value >= -32768 && value <= 32767)
+    }
+    if (value >= -32768 && value <= 32767) {
         return marker::int16;
-    if (value >= -2147483648LL && value <= 2147483647LL)
+    }
+    if (value >= -2147483648LL && value <= 2147483647LL) {
         return marker::int32;
+    }
     return marker::int64;
 }
 

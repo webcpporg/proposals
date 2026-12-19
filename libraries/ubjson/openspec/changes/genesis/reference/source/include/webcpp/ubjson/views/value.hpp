@@ -113,9 +113,10 @@ struct node {
 
     /** Offset of the value's first byte. */
     [[nodiscard]] std::size_t begin() const noexcept {
-        if (!synthesized())
+        if (!synthesized()) {
             return record().begin_;
-        return record().payload_ + element * payload_size(record().element_type_);
+        }
+        return record().payload_ + (element * payload_size(record().element_type_));
     }
 
     /** Offset of the value's first payload byte. */
@@ -234,7 +235,7 @@ public:
         @return The half-open interval of its encoding.
     */
     [[nodiscard]] ubjson::source_range source_range() const noexcept {
-        return {n_.begin(), n_.end()};
+        return {.begin = n_.begin(), .end = n_.end()};
     }
 
     /** The original encoding of the value.
@@ -257,8 +258,9 @@ public:
     [[nodiscard]] byte_view payload_bytes() const noexcept {
         auto end = n_.end();
         if ((kind() == kind::array || kind() == kind::object) &&
-            !(n_.flags() & detail::counted_flag))
+            ((n_.flags() & detail::counted_flag) == 0)) {
             --end;
+        }
         return n_.bytes(n_.payload(), end);
     }
 
@@ -266,8 +268,9 @@ public:
         @return The value, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<bool> as_bool() const noexcept {
-        if (!is_bool())
+        if (!is_bool()) {
             return mismatch();
+        }
         return type() == marker::boolean_true;
     }
 
@@ -282,13 +285,16 @@ public:
     */
     template <integer_target T>
     [[nodiscard]] boost::system::result<T> as_integer() const noexcept {
-        if (is_high_precision())
+        if (is_high_precision()) {
             return ubjson::detail::number_to_integer<T>(as_text(payload_bytes()));
-        if (!is_integer())
+        }
+        if (!is_integer()) {
             return mismatch();
+        }
         auto const v = ubjson::detail::decode_integer(type(), payload_bytes().data());
-        if (!std::in_range<T>(v))
+        if (!std::in_range<T>(v)) {
             return make_error_code(errc::integer_overflow);
+        }
         return static_cast<T>(v);
     }
 
@@ -298,14 +304,17 @@ public:
         included); unsupported_value otherwise; type_mismatch for another kind.
     */
     [[nodiscard]] boost::system::result<float> as_float() const noexcept {
-        if (!is_floating())
+        if (!is_floating()) {
             return mismatch();
+        }
         auto const bits = ubjson::detail::decode_bits(type(), payload_bytes().data());
-        if (type() == marker::float32)
+        if (type() == marker::float32) {
             return std::bit_cast<float>(static_cast<std::uint32_t>(bits));
+        }
         auto const narrow = ubjson::detail::exact_binary32(bits);
-        if (!narrow)
+        if (!narrow) {
             return make_error_code(errc::unsupported_value);
+        }
         return std::bit_cast<float>(*narrow);
     }
 
@@ -314,12 +323,14 @@ public:
         NaN keeps its payload); type_mismatch for another kind.
     */
     [[nodiscard]] boost::system::result<double> as_double() const noexcept {
-        if (!is_floating())
+        if (!is_floating()) {
             return mismatch();
+        }
         auto const bits = ubjson::detail::decode_bits(type(), payload_bytes().data());
-        if (type() == marker::float32)
+        if (type() == marker::float32) {
             return std::bit_cast<double>(
                 ubjson::detail::widen_binary32(static_cast<std::uint32_t>(bits)));
+        }
         return std::bit_cast<double>(bits);
     }
 
@@ -327,8 +338,9 @@ public:
         @return The character, at most 127, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<char> as_char() const noexcept {
-        if (!is_char())
+        if (!is_char()) {
             return mismatch();
+        }
         return static_cast<char>(std::to_integer<std::uint8_t>(payload_bytes()[0]));
     }
 
@@ -336,8 +348,9 @@ public:
         @return Validated UTF-8 from the input, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<std::string_view> as_string() const noexcept {
-        if (!is_string() && !is_char())
+        if (!is_string() && !is_char()) {
             return mismatch();
+        }
         return as_text(payload_bytes());
     }
 
@@ -345,8 +358,9 @@ public:
         @return Text accepted by the JSON number grammar, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<std::string_view> as_high_precision() const noexcept {
-        if (!is_high_precision())
+        if (!is_high_precision()) {
             return mismatch();
+        }
         return as_text(payload_bytes());
     }
 
@@ -362,8 +376,9 @@ public:
         @return The element bytes, or type_mismatch for any other value.
     */
     [[nodiscard]] boost::system::result<byte_view> as_binary() const noexcept {
-        if (!is_array() || n_.element_type() != marker::uint8)
+        if (!is_array() || n_.element_type() != marker::uint8) {
             return mismatch();
+        }
         return payload_bytes();
     }
 
@@ -396,6 +411,8 @@ public:
         @return The value, type_mismatch or key_not_found.
     */
     template <std::size_t N>
+    // A string literal's array keeps its length in its type.
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays)
     [[nodiscard]] boost::system::result<value_view> at(char const (&key)[N]) const noexcept {
         return at(std::string_view(key, N - 1));
     }
@@ -409,10 +426,16 @@ class child_iterator {
     node n_{};
 
     [[nodiscard]] node value_node() const noexcept {
-        if constexpr (Pairs)
-            return {n_.source, n_.records, n_.index + 1, no_element};
-        else
+        if constexpr (Pairs) {
+            return {
+                .source = n_.source,
+                .records = n_.records,
+                .index = n_.index + 1,
+                .element = no_element,
+            };
+        } else {
             return n_;
+        }
     }
 
 public:
@@ -512,19 +535,36 @@ public:
         @return Begin iterator.
     */
     [[nodiscard]] iterator begin() const noexcept {
-        if (n_.is_collapsed())
-            return iterator({n_.source, n_.records, n_.index, 0});
-        return iterator({n_.source, n_.records, n_.index + 1, detail::no_element});
+        if (n_.is_collapsed()) {
+            return iterator(
+                {.source = n_.source, .records = n_.records, .index = n_.index, .element = 0});
+        }
+        return iterator({
+            .source = n_.source,
+            .records = n_.records,
+            .index = n_.index + 1,
+            .element = detail::no_element,
+        });
     }
 
     /** Past the last element.
         @return End iterator.
     */
     [[nodiscard]] iterator end() const noexcept {
-        if (n_.is_collapsed())
-            return iterator(
-                {n_.source, n_.records, n_.index, static_cast<std::size_t>(n_.count())});
-        return iterator({n_.source, n_.records, n_.index + n_.subtree(), detail::no_element});
+        if (n_.is_collapsed()) {
+            return iterator({
+                .source = n_.source,
+                .records = n_.records,
+                .index = n_.index,
+                .element = static_cast<std::size_t>(n_.count()),
+            });
+        }
+        return iterator({
+            .source = n_.source,
+            .records = n_.records,
+            .index = n_.index + n_.subtree(),
+            .element = detail::no_element,
+        });
     }
 
     /** Number of elements.
@@ -553,13 +593,17 @@ public:
         @return The element or index_out_of_range.
     */
     [[nodiscard]] boost::system::result<value_view> at(std::size_t index) const noexcept {
-        if (index >= size())
+        if (index >= size()) {
             return make_error_code(errc::index_out_of_range);
-        if (n_.is_collapsed())
-            return value_view({n_.source, n_.records, n_.index, index});
+        }
+        if (n_.is_collapsed()) {
+            return value_view(
+                {.source = n_.source, .records = n_.records, .index = n_.index, .element = index});
+        }
         auto it = begin();
-        for (std::size_t i = 0; i < index; ++i)
+        for (std::size_t i = 0; i < index; ++i) {
             ++it;
+        }
         return *it;
     }
 };
@@ -583,14 +627,24 @@ public:
         @return Begin iterator.
     */
     [[nodiscard]] iterator begin() const noexcept {
-        return iterator({n_.source, n_.records, n_.index + 1, detail::no_element});
+        return iterator({
+            .source = n_.source,
+            .records = n_.records,
+            .index = n_.index + 1,
+            .element = detail::no_element,
+        });
     }
 
     /** Past the last member.
         @return End iterator.
     */
     [[nodiscard]] iterator end() const noexcept {
-        return iterator({n_.source, n_.records, n_.index + n_.subtree(), detail::no_element});
+        return iterator({
+            .source = n_.source,
+            .records = n_.records,
+            .index = n_.index + n_.subtree(),
+            .element = detail::no_element,
+        });
     }
 
     /** Number of members.
@@ -620,9 +674,11 @@ public:
     */
     [[nodiscard]] iterator find(std::string_view key) const noexcept {
         auto const last = end();
-        for (auto it = begin(); it != last; ++it)
-            if ((*it).first == key)
+        for (auto it = begin(); it != last; ++it) {
+            if ((*it).first == key) {
                 return it;
+            }
+        }
         return last;
     }
 
@@ -631,41 +687,49 @@ public:
         @return The value, or key_not_found.
     */
     [[nodiscard]] boost::system::result<value_view> at(std::string_view key) const noexcept {
-        auto it = find(key);
-        if (it == end())
+        auto const it = find(key);
+        if (it == end()) {
             return make_error_code(errc::key_not_found);
+        }
         return (*it).second;
     }
 };
 
 inline boost::system::result<array_view> value_view::as_array() const noexcept {
-    if (!is_array())
+    if (!is_array()) {
         return mismatch();
+    }
     return array_view{n_};
 }
 
 inline boost::system::result<object_view> value_view::as_object() const noexcept {
-    if (!is_object())
+    if (!is_object()) {
         return mismatch();
+    }
     return object_view{n_};
 }
 
 inline boost::system::result<value_view> value_view::at(std::size_t index) const noexcept {
     auto range = as_array();
-    if (!range)
+    if (!range) {
         return range.error();
-    return range->at(index);
+    }
+    return range.unsafe_value().at(index);
 }
 
 inline boost::system::result<value_view> value_view::at(std::string_view key) const noexcept {
     auto range = as_object();
-    if (!range)
+    if (!range) {
         return range.error();
-    return range->at(key);
+    }
+    return range.unsafe_value().at(key);
 }
 
 }  // namespace webcpp::ubjson::views
 
+// The standard lets a program specialize enable_borrowed_range for its own types, which the
+// check of the std namespace cannot tell from a modification.
+// NOLINTNEXTLINE(bugprone-std-namespace-modification,cert-dcl58-cpp)
 namespace std::ranges {
 /** An array view references index storage, not its own. */
 template <>
