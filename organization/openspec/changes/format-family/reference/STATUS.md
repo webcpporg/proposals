@@ -16,6 +16,11 @@ with a fresh generation. There is no separate installable package in this change
   C++23, Boost 1.93.0, Config, Secure, Wire and the Codecs direct destination extension.
 - OpenSpec 1.10.0 validated the organization root with six items passed and zero failures.
 
+The checks were repeated at proposal revision `7de0615`. All nine tests passed
+and the compiler probe accepted the committed family and Wire trees in both
+exception modes. OpenSpec validated six organization items. The repository
+reported 61 proposals, zero problems and 18 passing tool tests.
+
 The checker follows literal header includes and the B2 alias declarations used in the
 reference. It does not preprocess conditional branches or execute B2. The optional compiler
 probe opens the real component namespaces and rejects conflicts with former names and
@@ -43,6 +48,5 @@ python3 -B "$tools/check_family.py" --compiler clang++ \
 ```
 
 The checker also accepts `--source` and `--wire` to inspect staged library roots. It writes
-no library files. Run the repository index and proposal checks together with the other
-changes before recording the task checkboxes. Cross-platform qualification, superproject
+no library files. Repeat the repository index and proposal checks with each set of changes. Cross-platform qualification, superproject
 registration and the incompatible CBOR release remain pending.

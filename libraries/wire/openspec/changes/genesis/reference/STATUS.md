@@ -30,6 +30,21 @@ with and without exceptions. These runs do not establish final matrix coverage.
 Both MSVC 14.3 and 14.5 compiled the C++23 lambda and preprocessor probes in
 both modes. The separate full Windows build still needs a final verdict.
 
+## Cross-format follow-up
+
+The integration sources at `7de0615` passed all four documentation stages
+and the 11 Wire translation units in the macOS lint run. The widened tests
+use a CSV event at 2^32 + 17 and a MessagePack window whose consumer supplies
+an absolute position. The tests exercise crossing the boundary on wasm32
+without constructing a multi-gigabyte input. They also forward optimized
+UBJSON containers to a count-only MessagePack writer and reject definite
+fragments without a count in both CBOR and MessagePack. The focused set
+passed seven registrations per mode on Apple Clang and WASIp2. The two
+conformance programs passed in both modes on Linux GCC 14.
+
+The C++23 language probes are independent of the full Windows suite. Final
+qualification remains open while the platform-specific builds run.
+
 ## Historical qualification before consolidation
 
 ### Core tests and examples

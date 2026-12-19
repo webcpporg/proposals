@@ -7,5 +7,22 @@ The base is Codecs 9b98b9f1f0c97661f8cf8ff72c9808b5ec97cc3b at superproject
 The new test failed to compile on the base because the public operation was absent.
 The working implementation passed the targeted Apple Clang test with exceptions on
 and off, including a non-movable PMR target, text input, configuration precedence,
-a bounded input refusal, partial output and recovery. These runs do not qualify the
-six adapters. The full matrix, documentation and release measurements are pending.
+a bounded input refusal, partial output and recovery.
+
+## Integrated adapters
+
+At Codecs `ccb2035`, the public direct read tests passed on Apple Clang,
+GCC 14 and Clang 18 on Linux, WASIp2, WASIp3 and Emscripten in both modes.
+The tests include constrained exclusions for secret and restricted values.
+The public `own_format` example and the direct read tests passed together on
+Apple Clang and all three Wasm platforms with the integrated source set at
+`7de0615`. All four documentation gates passed for Codecs, Wire and Data Formats.
+
+The [family tests](../../../../../data_formats/openspec/changes/genesis/reference/source/test/reuse.cpp)
+exercise storage and recovery for all six components. The conformance programs
+check independent component targets and exact output with a shared schema.
+The direct hook is optional. A destination can retain its allocator without
+retaining every allocation or every element. The public guarantee covers
+reuse after failure, including when input ends after partial progress.
+
+Final cross-platform checks and release measurements remain open.

@@ -1,10 +1,10 @@
 ## 1. Verify the package boundary
 
-- [ ] 1.1 Reject the old alias tree and exercise negative cases for dependency leaks and duplicate conversion names.
-- [ ] 1.2 Check the actual family headers, Wire headers and B2 targets without generating a second source tree.
-- [ ] 1.3 Compile the public namespace probe in both exception modes.
-- [ ] 1.4 Retire the obsolete generator and its verified output as a unit.
-- [ ] 1.5 Validate this organization change with OpenSpec 1.10.0 and run the repository checks.
+- [x] 1.1 Reject the old alias tree and exercise negative cases for dependency leaks and duplicate conversion names.
+- [x] 1.2 Check the actual family headers, Wire headers and B2 targets without generating a second source tree.
+- [x] 1.3 Compile the public namespace probe in both exception modes.
+- [x] 1.4 Retire the obsolete generator and its verified output as a unit.
+- [x] 1.5 Validate this organization change with OpenSpec 1.10.0 and run the repository checks.
 
 ## 2. Qualify the integration
 

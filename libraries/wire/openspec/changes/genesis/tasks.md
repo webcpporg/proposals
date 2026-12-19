@@ -19,5 +19,6 @@
 
 - [x] 4.1 Six formats through the conformance suite.
 - [ ] 4.2 Qualify the final Wire and unified component revisions on all lanes in both modes.
-- [ ] 4.3 Regenerate the strict reference and check the guide and examples on the final tree.
+- [x] 4.3 Regenerate the strict reference and check the guide and compiled examples.
 - [ ] 4.4 Benchmarks.
+- [ ] 4.5 Repeat the release checks after any further source changes.

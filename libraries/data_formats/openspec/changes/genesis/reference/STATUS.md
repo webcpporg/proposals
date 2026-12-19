@@ -54,6 +54,15 @@ warned about legacy Wasm exception encoding. The C++23 language probes passed
 on MSVC 14.3 and 14.5. Full browser, Windows, sanitizer and lint verdicts on
 the final revisions remain pending.
 
+## Fragment error handling
+
+The new direct writer test initially failed four assertions in each exception
+mode. CBOR and MessagePack wrote a continuation without the required total.
+Both writers now reject an absent count before opening or extending the
+payload. At `7de0615` the focused set passed seven tests per mode on Apple
+Clang and WASIp2. Both bridge and cursor tests passed in each mode on Linux
+GCC 14. The documentation passed all four stages for the same source tree.
+
 ## Compatibility
 
 The owning and direct conversions require the selected Codecs adapter. Record fields may
