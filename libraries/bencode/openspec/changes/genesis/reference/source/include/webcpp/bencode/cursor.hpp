@@ -30,7 +30,7 @@ enum class cursor_mode {
     */
     single,
     /** Read zero or more complete roots back to back until the input ends. */
-    sequence
+    sequence,
 };
 
 namespace detail {
@@ -135,8 +135,9 @@ class basic_cursor {
 
     void start_root() noexcept {
         auto opts = options_;
-        if (mode_ == cursor_mode::sequence)
+        if (mode_ == cursor_mode::sequence) {
             opts.mode = framing::prefix;
+        }
         latch_.base = base_;
         open_ = 0;
         machine_.emplace(latch_, opts, work_, input_.subspan(base_));
@@ -154,26 +155,33 @@ class basic_cursor {
     // end events sit at the depth of its parent.
     void annotate() noexcept {
         auto const type = latch_.current.type;
-        if (type == event_kind::array_end || type == event_kind::dictionary_end)
+        if (type == event_kind::array_end || type == event_kind::dictionary_end) {
             --open_;
+        }
         depth_ = open_;
-        if (type == event_kind::array_begin || type == event_kind::dictionary_begin)
+        if (type == event_kind::array_begin || type == event_kind::dictionary_begin) {
             ++open_;
+        }
         consumed_ = latch_.current.end;
     }
 
     void advance() noexcept {
         for (;;) {
             latch_.held = false;
-            auto step = machine_->pull(input_.subspan(base_));
-            if (!step)
+            // NOLINTNEXTLINE(bugprone-unchecked-optional-access): start_root() engaged it
+            auto const step = machine_->pull(input_.subspan(base_));
+            if (!step) {
                 return reject(step.error());
-            if (latch_.held)
+            }
+            if (latch_.held) {
                 return annotate();
-            if (step->status != parse_status::item_complete)
-                return reject(fail(errc::invalid_state, step->consumed));
+            }
+            auto const& made = step.unsafe_value();
+            if (made.status != parse_status::item_complete) {
+                return reject(fail(errc::invalid_state, made.consumed));
+            }
             // The root is complete and satisfied its framing policy.
-            auto const end = base_ + step->consumed;
+            auto const end = base_ + made.consumed;
             consumed_ = end;
             if (mode_ == cursor_mode::single || end == input_.size()) {
                 done_ = true;
@@ -192,8 +200,9 @@ class basic_cursor {
             start_root();
             advance();
         }
-        if (ec)
+        if (ec != nullptr) {
             *ec = last_error();
+        }
     }
 
     bool settled(code& ec) const noexcept {
@@ -212,7 +221,7 @@ public:
         @param mode One root or a sequence of roots.
     */
     template <stable_byte_range R>
-    explicit basic_cursor(R&& input, parse_options const& options = {},
+    explicit basic_cursor(R&& input, parse_options const& options = parse_options(),
                           cursor_mode mode = cursor_mode::single) noexcept
         : input_(input), options_(options), mode_(mode) {
         prime(nullptr);
@@ -240,7 +249,7 @@ public:
         @param mode One root or a sequence of roots.
     */
     template <stable_byte_range R>
-    basic_cursor(parser_workspace work, R&& input, parse_options const& options = {},
+    basic_cursor(parser_workspace work, R&& input, parse_options const& options = parse_options(),
                  cursor_mode mode = cursor_mode::single) noexcept
         : input_(input), options_(options), mode_(mode), work_(work) {
         prime(nullptr);
@@ -285,8 +294,9 @@ public:
         @param ec Cleared on success or normal exhaustion, otherwise the sticky failure.
     */
     void next(code& ec) noexcept {
-        if (settled(ec))
+        if (settled(ec)) {
             return;
+        }
         advance();
         ec = last_error();
     }
@@ -300,21 +310,25 @@ public:
         @param ec Cleared on success or normal exhaustion, otherwise the sticky failure.
     */
     void skip(code& ec) noexcept {
-        if (settled(ec))
+        if (settled(ec)) {
             return;
+        }
         std::size_t nested = opening(latch_.current.type) ? 1 : 0;
         while (nested != 0) {
             advance();
-            if (done_)
+            if (done_) {
                 break;
+            }
             auto const type = latch_.current.type;
-            if (opening(type))
+            if (opening(type)) {
                 ++nested;
-            else if (closing(type))
+            } else if (closing(type)) {
                 --nested;
+            }
         }
-        if (!done_)
+        if (!done_) {
             advance();
+        }
         ec = last_error();
     }
 
@@ -341,8 +355,9 @@ public:
         @return kind::array or kind::object, or nothing at depth zero.
     */
     [[nodiscard]] std::optional<kind> parent() const noexcept {
-        if (done_ || depth_ == 0)
+        if (done_ || depth_ == 0) {
             return std::nullopt;
+        }
         return work_.frames[depth_ - 1].type;
     }
 

@@ -34,43 +34,57 @@
 #include <unordered_map>
 #include <vector>
 
+// NOLINTNEXTLINE(readability-identifier-naming): renames the example's main
 #define main(...) baseline_inspect(__VA_ARGS__) {
+// NOLINTNEXTLINE(bugprone-suspicious-include): the example program itself is under test
 #include "../example/inspect.cpp"
 return 0;
 }
 #undef main
 
+// NOLINTNEXTLINE(readability-identifier-naming): renames the example's main
 #define main(...) baseline_torrent(__VA_ARGS__) {
+// NOLINTNEXTLINE(bugprone-suspicious-include): the example program itself is under test
 #include "../example/torrent.cpp"
 return 0;
 }
 #undef main
 
+// NOLINTNEXTLINE(readability-identifier-naming): renames the example's main
 #define main(...) baseline_dht(__VA_ARGS__) {
+// NOLINTNEXTLINE(bugprone-suspicious-include): the example program itself is under test
 #include "../example/dht.cpp"
 return 0;
 }
 #undef main
 
+// NOLINTNEXTLINE(readability-identifier-naming): renames the example's main
 #define main(...) baseline_events(__VA_ARGS__) {
+// NOLINTNEXTLINE(bugprone-suspicious-include): the example program itself is under test
 #include "../example/events.cpp"
 return 0;
 }
 #undef main
 
+// NOLINTNEXTLINE(readability-identifier-naming): renames the example's main
 #define main(...) baseline_records(__VA_ARGS__) {
+// NOLINTNEXTLINE(bugprone-suspicious-include): the example program itself is under test
 #include "../example/records.cpp"
 return 0;
 }
 #undef main
 
+// NOLINTNEXTLINE(readability-identifier-naming): renames the example's main
 #define main(...) baseline_mapping(__VA_ARGS__) {
+// NOLINTNEXTLINE(bugprone-suspicious-include): the example program itself is under test
 #include "../example/mapping.cpp"
 return 0;
 }
 #undef main
 
+// NOLINTNEXTLINE(readability-identifier-naming): renames the example's main
 #define main(...) baseline_codecs(__VA_ARGS__) {
+// NOLINTNEXTLINE(bugprone-suspicious-include): the example program itself is under test
 #include "../example/codecs.cpp"
 return 0;
 }

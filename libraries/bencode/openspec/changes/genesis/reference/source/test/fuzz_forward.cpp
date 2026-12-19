@@ -41,33 +41,36 @@ using code = boost::system::error_code;
 using namespace std::literals;
 
 constexpr std::array strings{""sv, "a"sv, "ab"sv, "b"sv, "\0\xff"sv, "zz"sv};
-constexpr std::array decimals{"0"sv,
-                              "-1"sv,
-                              "42"sv,
-                              "18446744073709551616"sv,
-                              "-18446744073709551617"sv,
-                              "-0"sv,
-                              "007"sv,
-                              ""sv,
-                              "-"sv,
-                              "1a"sv,
-                              "+1"sv,
-                              "99999999999999999999999999"sv};
-constexpr auto u64max = (std::numeric_limits<std::uint64_t>::max)();
-constexpr auto i64max = static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)());
+constexpr std::array decimals{
+    "0"sv,
+    "-1"sv,
+    "42"sv,
+    "18446744073709551616"sv,
+    "-18446744073709551617"sv,
+    "-0"sv,
+    "007"sv,
+    ""sv,
+    "-"sv,
+    "1a"sv,
+    "+1"sv,
+    "99999999999999999999999999"sv,
+};
+constexpr auto u64max = std::numeric_limits<std::uint64_t>::max();
+constexpr auto i64max = static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
 constexpr std::array<std::uint64_t, 7> arguments{0, 1, 41, i64max, i64max + 1, u64max - 1, u64max};
 
 /** Decode one event; report whether the writer passes it to the encoder. */
 bool decode(std::uint8_t op, wire::event& e) {
     using enum wire::event_kind;
-    unsigned const arg = op >> 4;
-    auto count = [&]() -> std::optional<std::uint64_t> {
-        if (arg & 1)
-            return arg >> 1;
+    unsigned const arg = op >> 4U;
+    auto const count = [&] -> std::optional<std::uint64_t> {
+        if ((arg & 1U) != 0) {
+            return arg >> 1U;
+        }
         return std::nullopt;
     };
     e = {};
-    switch (op & 0x0f) {
+    switch (op & 0x0FU) {
         case 0:
             e.kind = begin_array;
             e.count = count();
@@ -102,7 +105,7 @@ bool decode(std::uint8_t op, wire::event& e) {
             e = wire::make_bytes(be::as_bytes(strings[arg % strings.size()]));
             e.partial = true;
             return false;
-        default: e.kind = arg & 1 ? native : undefined; return false;
+        default: e.kind = (arg & 1U) != 0 ? native : undefined; return false;
     }
 }
 
@@ -116,29 +119,19 @@ std::vector<std::byte> again(be::byte_view document) {
     code ec;
     be::adapters::wire_cursor events(native, ec);
     wire::encoder_visitor<decltype(writer)> pump{writer};
-    if (ec || wire::drive(events, pump, ec) != wire::drive_status::completed || ec || !out.finish())
+    if (ec || wire::drive(events, pump, ec) != wire::drive_status::completed || ec ||
+        !out.finish()) {
         std::abort();
+    }
     storage.resize(sink.bytes_written());
     return storage;
 }
-}  // namespace
 
-extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size) {
-    if (size == 0 || size > 4096)
-        return 0;
-    be::serialize_options opts;
-    std::size_t capacity = 65536;
-    if (data[0] & 0x80)
-        opts.limits.max_depth = data[0] & 0x07;
-    if (data[0] & 0x40)
-        capacity = 8 * ((data[0] >> 3) & 0x07);
-    std::vector<std::byte> storage(capacity);
-    be::span_sink sink(storage);
-    be::encoder<be::span_sink> out(sink, opts);
-    be::adapters::event_writer<be::span_sink> writer(out);
-
+/** Forward each event of the program; return the encoder's first failure. */
+std::optional<code> run(std::span<std::uint8_t const> program, be::span_sink const& sink,
+                        be::adapters::event_writer<be::span_sink>& writer) {
     std::optional<code> first;
-    for (auto op : std::span(data, size).subspan(1)) {
+    for (auto const op : program) {
         wire::event e{};
         bool const reaches = decode(op, e);
         auto const before = sink.bytes_written();
@@ -146,38 +139,67 @@ extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size
         wire::forward(e, writer, ec);
         if (!reaches) {
             // Refused before the encoder: nothing written, nothing stored.
-            if (ec != wire::errc::unsupported_value || sink.bytes_written() != before)
+            if (ec != wire::errc::unsupported_value || sink.bytes_written() != before) {
                 std::abort();
+            }
             continue;
         }
         if (first) {
             // The first failure is sticky and nothing more is written.
-            if (ec != *first || sink.bytes_written() != before)
+            if (ec != *first || sink.bytes_written() != before) {
                 std::abort();
+            }
             continue;
         }
-        if (ec)
+        if (ec) {
             first = ec;
+        }
     }
+    return first;
+}
+}  // namespace
+
+// NOLINTNEXTLINE(readability-identifier-naming): libFuzzer's name for the target
+extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size) {
+    if (size == 0 || size > 4096) {
+        return 0;
+    }
+    be::serialize_options opts;
+    std::size_t capacity = 65536;
+    if ((data[0] & 0x80U) != 0) {
+        opts.limits.max_depth = data[0] & 0x07U;
+    }
+    if ((data[0] & 0x40U) != 0) {
+        capacity = std::size_t{8} * ((static_cast<unsigned>(data[0]) >> 3U) & 0x07U);
+    }
+    std::vector<std::byte> storage(capacity);
+    be::span_sink sink(storage);
+    be::encoder<be::span_sink> out(sink, opts);
+    be::adapters::event_writer<be::span_sink> writer(out);
+    auto const first = run(std::span(data, size).subspan(1), sink, writer);
 
     auto const finished = out.finish();
     if (first) {
-        if (finished || code(finished.error().code) != *first || out.done())
+        if (finished || code(finished.error().code) != *first || out.done()) {
             std::abort();
+        }
         return 0;
     }
     if (!finished) {
-        if (finished.error().code != be::errc::incomplete_document || out.done())
+        if (finished.error().code != be::errc::incomplete_document || out.done()) {
             std::abort();
+        }
         return 0;
     }
     // A completed program wrote one canonical document that reads back.
     auto const written = std::span(storage).first(sink.bytes_written());
-    if (!out.done() || out.bytes_written() != written.size() || !be::validate_canonical(written))
+    if (!out.done() || out.bytes_written() != written.size() || !be::validate_canonical(written)) {
         std::abort();
+    }
     auto const copy = again(written);
     if (copy.size() != written.size() ||
-        (!copy.empty() && std::memcmp(copy.data(), written.data(), copy.size()) != 0))
+        (!copy.empty() && std::memcmp(copy.data(), written.data(), copy.size()) != 0)) {
         std::abort();
+    }
     return 0;
 }

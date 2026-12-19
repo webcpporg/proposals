@@ -23,11 +23,13 @@
 namespace be = webcpp::bencode;
 namespace wire = webcpp::wire;
 
+namespace {
 struct file_entry {
     std::string name;
     std::uint64_t size{};
 };
 BOOST_DESCRIBE_STRUCT(file_entry, (), (name, size))
+}  // namespace
 
 // One key for every WebCPP format. A Bencode-only name would win over it.
 template <>
@@ -43,8 +45,9 @@ int main() {
     file_entry entry;
     wire::typed_reader<file_entry, be::adapters::wire_binding> reader(entry);
     wire::drive(events, reader, ec);
-    if (ec || !reader.done())
+    if (ec || !reader.done()) {
         return 1;
+    }
     std::cout << "Read " << entry.name << " with " << entry.size << " bytes\n";
 
     // Copy the document event by event into caller storage.
@@ -56,8 +59,9 @@ int main() {
     be::adapters::event_writer writer(out);
     wire::encoder_visitor<decltype(writer)> copy{writer};
     wire::drive(source, copy, ec);
-    if (ec || !out.done())
+    if (ec || !out.done()) {
         return 2;
+    }
     std::cout << "Copied " << be::as_text(be::byte_view(storage).first(sink.bytes_written()))
               << '\n';
 

@@ -72,8 +72,9 @@ def main():
     order = list(data[base][0])
     for label in opts.labels[1:]:
         order += [key for key in data[label][0] if key not in order]
-    rows = [["case", "operation", "label", "runs", "median_us", "min_us", "max_us", "p95_us",
-             "ratio", "round_min", "round_max", "verdict", "new_calls", "peak_bytes"]]
+    rows: list[list[object]] = [
+        ["case", "operation", "label", "runs", "median_us", "min_us", "max_us", "p95_us",
+         "ratio", "round_min", "round_max", "verdict", "new_calls", "peak_bytes"]]
     lines = [f"# Native Bencode comparison against {base}", "",
              "Microseconds per operation. Median, minimum and maximum of the run medians; "
              "p95 over all batch averages. Ratios divide by the baseline, per round and overall. "

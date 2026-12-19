@@ -54,10 +54,14 @@ namespace detail {
 [[nodiscard]] inline wire::event wire_number(std::string_view digits) noexcept {
     wire::event e{};
     bool const negative = !digits.empty() && digits.front() == '-';
-    auto const magnitude = digits.substr(negative ? 1 : 0);
+    auto magnitude = digits;
+    if (negative) {
+        magnitude.remove_prefix(1);
+    }
     auto const* const last = magnitude.data() + magnitude.size();
     std::uint64_t value{};
-    auto const parsed = boost::charconv::from_chars(magnitude.data(), last, value);
+    auto const parsed =
+        boost::charconv::from_chars(magnitude.data(), magnitude.data() + magnitude.size(), value);
     e.kind = wire::event_kind::integer;
     if (parsed.ec == std::errc{} && parsed.ptr == last) {
         // Canonical input has no negative zero, so value >= 1 when negative.
@@ -67,6 +71,8 @@ namespace detail {
     }
     if (negative && magnitude == "18446744073709551616") {
         e.negative = true;
+        // The parentheses keep windows.h's max macro out.
+        // NOLINTNEXTLINE(readability-redundant-parentheses)
         e.argument = (std::numeric_limits<std::uint64_t>::max)();
         return e;
     }
@@ -136,12 +142,13 @@ class wire_cursor {
     void place(wire::event& e) const noexcept {
         auto const& in = *in_;
         e.depth = static_cast<std::uint32_t>(in.depth());
-        if (in.depth() == 0)
+        if (in.depth() == 0) {
             e.where = wire::position::root;
-        else if (in.parent() == kind::object)
+        } else if (in.parent() == kind::object) {
             e.where = wire::position::value;
-        else
+        } else {
             e.where = wire::position::element;
+        }
     }
 
     void structure(wire::event_kind type) noexcept {
@@ -183,8 +190,9 @@ class wire_cursor {
                 return;
             }
             // Every event of a key or byte string carries the length flag.
-            if (in.current().nonminimal)
+            if (in.current().nonminimal) {
                 return reject(errc::non_canonical_encoding, in.current().begin);
+            }
             switch (in.current().type) {
                 case event_kind::document_begin:
                 case event_kind::document_end:
@@ -243,8 +251,9 @@ public:
         @param ec Cleared on success or normal exhaustion, otherwise the sticky failure.
     */
     void next(code& ec) noexcept {
-        if (!done_ && moved())
+        if (!done_ && moved()) {
             reject(errc::invalid_state, in_->consumed());
+        }
         if (done_) {
             ec = last_error();
             return;
@@ -257,17 +266,19 @@ public:
         @param ec Cleared on success or normal exhaustion, otherwise the sticky failure.
     */
     void skip(code& ec) noexcept {
-        if (!done_ && moved())
+        if (!done_ && moved()) {
             reject(errc::invalid_state, in_->consumed());
+        }
         if (done_) {
             ec = last_error();
             return;
         }
         if (current_.kind == wire::event_kind::begin_array ||
-            current_.kind == wire::event_kind::begin_map)
+            current_.kind == wire::event_kind::begin_map) {
             in_->skip(ec);
-        else
+        } else {
             in_->next(ec);
+        }
         fill(ec);
     }
 
@@ -319,7 +330,7 @@ public:
     /** Open a list; Bencode needs no count.
         @return The encoder's result.
     */
-    [[nodiscard]] result<void> begin_array(std::optional<std::uint64_t>) {
+    [[nodiscard]] result<void> begin_array(std::optional<std::uint64_t> /*count*/) {
         return out_->begin_array();
     }
 
@@ -331,7 +342,7 @@ public:
     /** Open a dictionary; Bencode needs no count.
         @return The encoder's result.
     */
-    [[nodiscard]] result<void> begin_map(std::optional<std::uint64_t>) {
+    [[nodiscard]] result<void> begin_map(std::optional<std::uint64_t> /*count*/) {
         return out_->begin_object();
     }
 
@@ -346,13 +357,19 @@ public:
         @return The encoder's result.
     */
     [[nodiscard]] result<void> integer(bool negative, std::uint64_t argument) {
-        if (!negative)
+        if (!negative) {
             return out_->integer(argument);
-        if (argument <= static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)()))
+        }
+        // The parentheses keep windows.h's max macro out.
+        // NOLINTNEXTLINE(readability-redundant-parentheses)
+        if (argument <= static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)())) {
             return out_->integer(-static_cast<std::int64_t>(argument) - 1);
+        }
         // The magnitude argument + 1 lies in (2^63, 2^64] and may not fit 64 bits.
         std::array<char, 22> digits{'-'};
         std::string_view spelling;
+        // The parentheses keep windows.h's max macro out.
+        // NOLINTNEXTLINE(readability-redundant-parentheses)
         if (argument == (std::numeric_limits<std::uint64_t>::max)()) {
             spelling = "-18446744073709551616";
         } else {

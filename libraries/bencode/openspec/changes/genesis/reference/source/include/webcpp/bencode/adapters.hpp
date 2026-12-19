@@ -13,6 +13,7 @@
 #include <webcpp/bencode/adapters/wire.hpp>
 #include <webcpp/bencode/serializer.hpp>
 
+#include <array>
 #include <memory>
 #include <string>
 #include <system_error>
@@ -36,12 +37,14 @@ template <serializable T>
                                     serialize_options options = {}) {
     serializer sr;
     sr.reset(std::addressof(input), options);
-    char buffer[4096];
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init): read() writes what it returns
+    std::array<char, 4096> buffer;
     std::string output;
     while (!sr.done()) {
-        auto chunk = sr.read(buffer, ec);
-        if (ec)
+        auto const chunk = sr.read(buffer.data(), buffer.size(), ec);
+        if (ec) {
             return {};
+        }
         output.append(chunk);
     }
     return output;
@@ -76,8 +79,9 @@ template <serializable T>
 [[nodiscard]] std::string serialize(T const& input, serialize_options options = {}) {
     boost::system::error_code ec;
     auto output = bencode::serialize(input, ec, options);
-    if (ec)
+    if (ec) {
         boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+    }
     return output;
 }
 #endif

@@ -141,8 +141,9 @@ struct schema {
     /** Required keys in wire order. */
     static constexpr auto names = [] {
         std::array<std::string_view, count> result{};
-        for (std::size_t i = 0; i < count; ++i)
+        for (std::size_t i = 0; i < count; ++i) {
             result[i] = layout::declared[order[i]];
+        }
         return result;
     }();
 
@@ -166,8 +167,9 @@ public:
     /** Start or resume work on the current field. */
     template <class M>
     State<M>& get() {
-        if (auto* current = boost::variant2::get_if<State<M>>(&active_))
+        if (auto* current = boost::variant2::get_if<State<M>>(&active_)) {
             return *current;
+        }
         return active_.template emplace<State<M>>();
     }
 

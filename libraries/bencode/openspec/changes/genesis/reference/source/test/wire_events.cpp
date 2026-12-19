@@ -33,26 +33,30 @@ using namespace std::literals;
 static_assert(wire::event_cursor<be::adapters::wire_cursor<64>>);
 static_assert(wire::event_cursor<be::adapters::wire_cursor<0>>);
 
-constexpr auto u64max = (std::numeric_limits<std::uint64_t>::max)();
-constexpr auto i64max = static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)());
+constexpr auto u64max = std::numeric_limits<std::uint64_t>::max();
+constexpr auto i64max = static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
 
 /** Render the observable fields of a generic event. */
 std::string show(wire::event const& e) {
-    static constexpr std::array kinds{"[",         "]",     "{",   "}",   "null",
-                                      "undefined", "bool",  "int", "dec", "float",
-                                      "text",      "bytes", "tag", "ext", "native"};
+    static constexpr std::array kinds{
+        "[",   "]",     "{",    "}",     "null", "undefined", "bool",   "int",
+        "dec", "float", "text", "bytes", "tag",  "ext",       "native",
+    };
     static constexpr std::array places{"root", "element", "key", "value"};
     std::string s = kinds[static_cast<std::size_t>(e.kind)];
     s += ' ';
     s += places[static_cast<std::size_t>(e.where)];
     s += '@' + std::to_string(e.depth) + ' ';
-    if (e.kind == wire::event_kind::integer)
+    if (e.kind == wire::event_kind::integer) {
         s += (e.negative ? "-" : "+") + std::to_string(e.argument);
+    }
     s += be::as_text(e.data);
-    if (e.count)
+    if (e.count) {
         s += '#' + std::to_string(*e.count);
-    if (e.partial)
+    }
+    if (e.partial) {
         s += '~';
+    }
     return s;
 }
 
@@ -63,8 +67,9 @@ std::vector<std::string> generic(std::string_view bytes,
     be::cursor native(be::as_bytes(bytes), opts, mode);
     code ec;
     be::adapters::wire_cursor events(native, ec);
-    for (; !events.done(); events.next(ec))
+    for (; !events.done(); events.next(ec)) {
         out.push_back(show(events.current()));
+    }
     BOOST_TEST(!ec);
     return out;
 }
@@ -111,11 +116,13 @@ void mapping() {
         offsets.push_back(e.offset);
         BOOST_TEST(!e.partial);
         if (e.kind == wire::event_kind::begin_array || e.kind == wire::event_kind::begin_map ||
-            e.kind == wire::event_kind::end_array || e.kind == wire::event_kind::end_map)
+            e.kind == wire::event_kind::end_array || e.kind == wire::event_kind::end_map) {
             BOOST_TEST(!e.count);
-        if (!e.data.empty())
+        }
+        if (!e.data.empty()) {
             BOOST_TEST(e.data.data() >= input.data() &&
                        e.data.data() + e.data.size() <= input.data() + input.size());
+        }
     }
     BOOST_TEST(!ec && offsets.size() == expected.size());
     BOOST_TEST(offsets[0] == 0 && offsets[1] == 1 && offsets[2] == 4 && offsets[3] == 5);
@@ -140,8 +147,9 @@ void key_printing() {
     be::adapters::wire_cursor in(native, ec);
     std::string printed;
     auto printer = [&](wire::event const& e, code&) {
-        if (e.where == wire::position::key)
+        if (e.where == wire::position::key) {
             printed += std::to_string(e.depth) + ":" + std::string(be::as_text(e.data)) + ";";
+        }
         return wire::flow::next;
     };
     BOOST_TEST(wire::drive(in, printer, ec) == wire::drive_status::completed);
@@ -155,7 +163,7 @@ struct target {
     be::encoder<be::span_sink> encoder{sink};
     be::adapters::event_writer<be::span_sink> writer{encoder};
 
-    std::string bytes() const {
+    [[nodiscard]] std::string bytes() const {
         return std::string(be::as_text(be::byte_view(storage).first(sink.bytes_written())));
     }
 };
@@ -176,7 +184,7 @@ constexpr std::array fixtures{
 };
 
 void lossless_forward() {
-    for (auto fixture : fixtures) {
+    for (auto const fixture : fixtures) {
         auto const total = generic(fixture).size();
         // Stop after k events, then resume: the copy is exact for every k.
         for (std::size_t k = 0; k <= total; ++k) {
@@ -186,10 +194,10 @@ void lossless_forward() {
             target out;
             std::size_t delivered = 0;
             auto stopping = [&](wire::event const& e, code& error) {
-                auto action = wire::forward(e, out.writer, error);
+                auto const action = wire::forward(e, out.writer, error);
                 return ++delivered == k ? wire::flow::stop : action;
             };
-            auto first = wire::drive(in, stopping, ec);
+            auto const first = wire::drive(in, stopping, ec);
             BOOST_TEST(!ec);
             // The stop consumes event k, even the last one; k == 0 never stops.
             BOOST_TEST(first ==
@@ -202,84 +210,117 @@ void lossless_forward() {
     }
 }
 
+/** Pump with a stop after event k, then resume with a fresh pump. */
+void stop_and_resume(std::string_view fixture, std::vector<std::string> const& events,
+                     std::size_t k) {
+    be::cursor native(be::as_bytes(fixture));
+    code ec;
+    be::adapters::wire_cursor in(native, ec);
+    std::vector<std::string> seen;
+    auto collect = [&](wire::event const& e, code&) {
+        seen.push_back(show(e));
+        return seen.size() == k ? wire::flow::stop : wire::flow::next;
+    };
+    while (wire::drive(in, collect, ec) == wire::drive_status::stopped) {
+    }
+    BOOST_TEST(!ec && seen == events);
+}
+
+/** Hand off to a new adapter over the same native cursor after k steps. */
+void hand_off(std::string_view fixture, std::vector<std::string> const& events, std::size_t k) {
+    code ec;
+    be::cursor again(be::as_bytes(fixture));
+    be::adapters::wire_cursor before(again, ec);
+    for (std::size_t i = 0; i < k; ++i) {
+        before.next(ec);
+    }
+    be::adapters::wire_cursor after(again, ec);
+    std::vector<std::string> tail;
+    for (; !after.done(); after.next(ec)) {
+        tail.push_back(show(after.current()));
+    }
+    BOOST_TEST(!ec);
+    BOOST_TEST(tail == std::vector<std::string>(events.begin() + static_cast<std::ptrdiff_t>(k),
+                                                events.end()));
+}
+
+/** The index of the event that closes the container opened at event k. */
+std::size_t container_end(std::vector<std::string> const& events, std::size_t k) {
+    std::size_t nested = 0;
+    std::size_t match = k;
+    for (; match < events.size(); ++match) {
+        auto const mark = events[match][0];
+        if (mark == '[' || mark == '{') {
+            ++nested;
+        } else if (mark == ']' || mark == '}') {
+            --nested;
+        }
+        if (nested == 0) {
+            break;
+        }
+    }
+    return match;
+}
+
+/** Skip the value that starts at event k. */
+void skip_at(std::string_view fixture, std::vector<std::string> const& events, std::size_t k) {
+    code ec;
+    be::cursor third(be::as_bytes(fixture));
+    be::adapters::wire_cursor skipping(third, ec);
+    for (std::size_t i = 0; i < k; ++i) {
+        skipping.next(ec);
+    }
+    auto const opened = skipping.current().kind;
+    auto const match =
+        opened == wire::event_kind::begin_array || opened == wire::event_kind::begin_map
+            ? container_end(events, k)
+            : k;
+    skipping.skip(ec);
+    std::vector<std::string> rest;
+    for (; !skipping.done(); skipping.next(ec)) {
+        rest.push_back(show(skipping.current()));
+    }
+    BOOST_TEST(!ec);
+    BOOST_TEST(rest == std::vector<std::string>(
+                           events.begin() + static_cast<std::ptrdiff_t>(match) + 1, events.end()));
+}
+
 void stop_skip_and_handoff() {
-    for (auto fixture : fixtures) {
+    for (auto const fixture : fixtures) {
         auto const events = generic(fixture);
         for (std::size_t k = 0; k <= events.size(); ++k) {
-            // Pump with a stop after event k, then resume with a fresh pump.
-            be::cursor native(be::as_bytes(fixture));
-            code ec;
-            be::adapters::wire_cursor in(native, ec);
-            std::vector<std::string> seen;
-            auto collect = [&](wire::event const& e, code&) {
-                seen.push_back(show(e));
-                return seen.size() == k ? wire::flow::stop : wire::flow::next;
-            };
-            while (wire::drive(in, collect, ec) == wire::drive_status::stopped) {
-            }
-            BOOST_TEST(!ec && seen == events);
-            if (k == events.size())
+            stop_and_resume(fixture, events, k);
+            if (k == events.size()) {
                 continue;
-
-            // Hand off to a new adapter over the same native cursor after k steps.
-            be::cursor again(be::as_bytes(fixture));
-            be::adapters::wire_cursor before(again, ec);
-            for (std::size_t i = 0; i < k; ++i)
-                before.next(ec);
-            be::adapters::wire_cursor after(again, ec);
-            std::vector<std::string> tail;
-            for (; !after.done(); after.next(ec))
-                tail.push_back(show(after.current()));
-            BOOST_TEST(!ec);
-            BOOST_TEST(tail == std::vector<std::string>(
-                                   events.begin() + static_cast<std::ptrdiff_t>(k), events.end()));
-
-            // Skip the value that starts at event k.
-            be::cursor third(be::as_bytes(fixture));
-            be::adapters::wire_cursor skipping(third, ec);
-            for (std::size_t i = 0; i < k; ++i)
-                skipping.next(ec);
-            auto const opened = skipping.current().kind;
-            std::size_t match = k;
-            if (opened == wire::event_kind::begin_array || opened == wire::event_kind::begin_map) {
-                std::size_t nested = 0;
-                for (; match < events.size(); ++match) {
-                    nested += events[match][0] == '[' || events[match][0] == '{';
-                    nested -= events[match][0] == ']' || events[match][0] == '}';
-                    if (nested == 0)
-                        break;
-                }
             }
-            skipping.skip(ec);
-            std::vector<std::string> rest;
-            for (; !skipping.done(); skipping.next(ec))
-                rest.push_back(show(skipping.current()));
-            BOOST_TEST(!ec);
-            BOOST_TEST(rest ==
-                       std::vector<std::string>(
-                           events.begin() + static_cast<std::ptrdiff_t>(match) + 1, events.end()));
+            hand_off(fixture, events, k);
+            skip_at(fixture, events, k);
         }
     }
     // Start inside a document: the adapter resumes at the native position.
     be::cursor native(be::as_bytes(mixed));
     code ec;
-    for (int i = 0; i != 3; ++i)
+    for (int i = 0; i != 3; ++i) {
         native.next(ec);  // document_begin, dictionary_begin, key "a"
-    be::adapters::wire_cursor inside(native, ec);
+    }
+    be::adapters::wire_cursor const inside(native, ec);
     BOOST_TEST(!ec && show(inside.current()) == "[ value@1 ");
 }
 
 void failures() {
-    for (auto [bytes, why] : {std::pair{"d1:ai1e"sv, be::errc::incomplete_document},
-                              std::pair{"d1:b0:1:a0:e"sv, be::errc::unordered_dictionary_keys},
-                              std::pair{"l3:ab"sv, be::errc::incomplete_string},
-                              std::pair{"i1ei2e"sv, be::errc::trailing_data}}) {
+    for (auto [bytes, why] : {
+             std::pair{"d1:ai1e"sv, be::errc::incomplete_document},
+             std::pair{"d1:b0:1:a0:e"sv, be::errc::unordered_dictionary_keys},
+             std::pair{"l3:ab"sv, be::errc::incomplete_string},
+             std::pair{"i1ei2e"sv, be::errc::trailing_data},
+         }) {
         be::cursor native(be::as_bytes(bytes));
         code ec;
         be::adapters::wire_cursor in(native, ec);
         BOOST_TEST(!ec);
-        while (!in.done())
+        while (!in.done()) {
             in.next(ec);
+        }
         BOOST_TEST(ec == why && in.last_error() == why && native.last_error() == why);
         for (int i = 0; i != 2; ++i) {
             ec.clear();
@@ -293,9 +334,9 @@ void failures() {
     // A priming failure reaches both constructors.
     be::cursor empty(be::as_bytes(""));
     code ec;
-    be::adapters::wire_cursor first(empty, ec);
+    be::adapters::wire_cursor const first(empty, ec);
     BOOST_TEST(ec == be::errc::incomplete_document && first.done());
-    be::adapters::wire_cursor second(empty);
+    be::adapters::wire_cursor const second(empty);
     BOOST_TEST(second.done() && second.last_error() == be::errc::incomplete_document);
 }
 
@@ -309,9 +350,14 @@ void canonical_lengths() {
     // The native cursor flags a redundant length zero under inspection. The
     // adapter refuses that string where a strict reader does, with the same
     // code and offset, and keeps the refusal as its own sticky failure.
-    for (auto [bytes, at] : {std::pair{"03:abc"sv, 0u}, std::pair{"05:ab"sv, 0u},
-                             std::pair{"d02:ab01:xe"sv, 1u}, std::pair{"d1:a02:xye"sv, 4u},
-                             std::pair{"li1e000:e"sv, 4u}, std::pair{"le03:abc"sv, 2u}}) {
+    for (auto [bytes, at] : {
+             std::pair{"03:abc"sv, 0u},
+             std::pair{"05:ab"sv, 0u},
+             std::pair{"d02:ab01:xe"sv, 1u},
+             std::pair{"d1:a02:xye"sv, 4u},
+             std::pair{"li1e000:e"sv, 4u},
+             std::pair{"le03:abc"sv, 2u},
+         }) {
         auto const sequence = bytes.starts_with("le");
         auto const mode = sequence ? be::cursor_mode::sequence : be::cursor_mode::single;
         be::cursor flagged(be::as_bytes(bytes), inspection(), mode);
@@ -328,8 +374,9 @@ void canonical_lengths() {
         BOOST_TEST(!flagged.last_error() && !flagged.done());
         auto const own = in.failure();
         BOOST_TEST(own.has_value());
-        if (own)
+        if (own) {
             BOOST_TEST(own->offset.value == at && own->consumed == at);
+        }
         for (int i = 0; i != 2; ++i) {
             ec.clear();
             in.next(ec);
@@ -339,7 +386,7 @@ void canonical_lengths() {
             BOOST_TEST(ec == be::errc::non_canonical_encoding);
         }
         // A strict cursor stops at the same string.
-        be::cursor strict(be::as_bytes(bytes), {}, mode);
+        be::cursor strict(be::as_bytes(bytes), be::parse_options(), mode);
         be::adapters::wire_cursor checked(strict, ec);
         std::size_t strict_events = 0;
         while (!checked.done()) {
@@ -350,17 +397,19 @@ void canonical_lengths() {
         // That failure is the native one, passed through.
         auto const native = checked.failure();
         BOOST_TEST(native.has_value() && strict.failure().has_value());
-        if (native && strict.failure())
+        if (native && strict.failure()) {
             BOOST_TEST(native->offset.value == at && native->code == strict.failure()->code &&
                        native->consumed == strict.failure()->consumed);
+        }
 
         // Forwarding stops before the refused string reaches the encoder.
         be::cursor copy(be::as_bytes(bytes), inspection(), mode);
         be::adapters::wire_cursor source(copy, ec);
         target out;
         wire::encoder_visitor<decltype(out.writer)> pump{out.writer};
-        if (!ec)
+        if (!ec) {
             BOOST_TEST(wire::drive(source, pump, ec) == wire::drive_status::failed);
+        }
         BOOST_TEST(ec == be::errc::non_canonical_encoding);
         // The copy is the exact input before the refused string.
         auto const written = out.bytes();
@@ -368,7 +417,7 @@ void canonical_lengths() {
     }
     // A canonical input reads and forwards identically under inspection.
     BOOST_TEST(generic(mixed, be::cursor_mode::single, inspection()) == generic(mixed));
-    for (auto fixture : fixtures) {
+    for (auto const fixture : fixtures) {
         be::cursor native(be::as_bytes(fixture), inspection());
         code ec;
         be::adapters::wire_cursor in(native, ec);
@@ -384,8 +433,10 @@ void direct_steps() {
     // the adapter's next call, never resolved against a stale event.
     auto const bytes = "d1:ai1e1:bi2ee"sv;
     using step = void (*)(be::adapters::wire_cursor<64>&, code&);
-    for (step call : {+[](be::adapters::wire_cursor<64>& in, code& ec) { in.skip(ec); },
-                      +[](be::adapters::wire_cursor<64>& in, code& ec) { in.next(ec); }}) {
+    for (step call : {
+             +[](be::adapters::wire_cursor<64>& in, code& ec) { in.skip(ec); },
+             +[](be::adapters::wire_cursor<64>& in, code& ec) { in.next(ec); },
+         }) {
         be::cursor native(be::as_bytes(bytes));
         code ec;
         be::adapters::wire_cursor in(native, ec);
@@ -396,16 +447,18 @@ void direct_steps() {
         BOOST_TEST(in.last_error() == be::errc::invalid_state && !native.last_error());
         auto const d = in.failure();
         BOOST_TEST(d.has_value());
-        if (d)
+        if (d) {
             BOOST_TEST(d->offset.value == native.consumed() && d->consumed == native.consumed());
+        }
         ec.clear();
         in.next(ec);
         BOOST_TEST(ec == be::errc::invalid_state);
         // A new adapter takes over at the native current event.
         be::adapters::wire_cursor after(native, ec);
         std::vector<std::string> rest;
-        for (; !after.done(); after.next(ec))
+        for (; !after.done(); after.next(ec)) {
             rest.push_back(show(after.current()));
+        }
         BOOST_TEST(!ec);
         BOOST_TEST(
             (rest == std::vector<std::string>{"bytes key@1 a#1", "int value@1 +1",
@@ -431,16 +484,17 @@ wire::event begin(wire::event_kind kind, std::optional<std::uint64_t> n = {}) {
 
 void writer() {
     using enum wire::event_kind;
-    auto forward_all = [](std::vector<wire::event> const& events, target& out) {
+    auto const forward_all = [](std::vector<wire::event> const& events, target& out) {
         code ec;
         for (auto const& e : events) {
             wire::forward(e, out.writer, ec);
-            if (ec)
+            if (ec) {
                 break;
+            }
         }
         return ec;
     };
-    auto negative = [](std::uint64_t argument) {
+    auto const negative = [](std::uint64_t argument) {
         wire::event e{};
         e.kind = integer;
         e.negative = true;
@@ -453,13 +507,25 @@ void writer() {
     {
         target out;
         // Counts are accepted and ignored; text is written as octets, keys included.
-        auto ec =
-            forward_all({begin(begin_array, 9), wire::make_integer(-5), wire::make_unsigned(u64max),
-                         negative(i64max), negative(i64max + 1), negative(u64max - 1),
-                         negative(u64max), big, begin(begin_map, 1), wire::make_text("k"),
-                         wire::make_text("v"), wire::make_bytes(be::as_bytes("l")),
-                         wire::make_bytes(be::as_bytes("\0"sv)), begin(end_map), begin(end_array)},
-                        out);
+        auto const ec = forward_all(
+            {
+                begin(begin_array, 9),
+                wire::make_integer(-5),
+                wire::make_unsigned(u64max),
+                negative(i64max),
+                negative(i64max + 1),
+                negative(u64max - 1),
+                negative(u64max),
+                big,
+                begin(begin_map, 1),
+                wire::make_text("k"),
+                wire::make_text("v"),
+                wire::make_bytes(be::as_bytes("l")),
+                wire::make_bytes(be::as_bytes("\0"sv)),
+                begin(end_map),
+                begin(end_array),
+            },
+            out);
         BOOST_TEST(!ec);
         BOOST_TEST(out.bytes() ==
                    "li-5ei18446744073709551615ei-9223372036854775808ei-9223372036854775809e"
@@ -478,7 +544,7 @@ void writer() {
     tagged.argument = 1;
     wire::event fragment = wire::make_bytes(be::as_bytes("ab"));
     fragment.partial = true;
-    for (auto kind : {null, undefined, extension, native}) {
+    for (auto const kind : {null, undefined, extension, native}) {
         target out;
         code ec;
         wire::forward(begin(kind), out.writer, ec);
@@ -499,16 +565,21 @@ void writer() {
     wire::event spelled{};
     spelled.kind = decimal;
     spelled.data = be::as_bytes("007"sv);
-    for (auto [events, why] :
-         {std::pair{std::vector<wire::event>{spelled}, be::errc::invalid_integer},
-          std::pair{std::vector<wire::event>{begin(begin_map), wire::make_text("b"),
-                                             wire::make_integer(1), wire::make_text("a")},
-                    be::errc::unordered_dictionary_keys},
-          std::pair{std::vector<wire::event>{begin(begin_map), wire::make_integer(1)},
-                    be::errc::invalid_dictionary_key},
-          std::pair{std::vector<wire::event>{begin(end_map)}, be::errc::invalid_state},
-          std::pair{std::vector<wire::event>{wire::make_integer(1), wire::make_integer(2)},
-                    be::errc::trailing_data}}) {
+    for (const auto& [events, why] : {
+             std::pair{std::vector<wire::event>{spelled}, be::errc::invalid_integer},
+             std::pair{std::vector<wire::event>{
+                           begin(begin_map),
+                           wire::make_text("b"),
+                           wire::make_integer(1),
+                           wire::make_text("a"),
+                       },
+                       be::errc::unordered_dictionary_keys},
+             std::pair{std::vector<wire::event>{begin(begin_map), wire::make_integer(1)},
+                       be::errc::invalid_dictionary_key},
+             std::pair{std::vector<wire::event>{begin(end_map)}, be::errc::invalid_state},
+             std::pair{std::vector<wire::event>{wire::make_integer(1), wire::make_integer(2)},
+                       be::errc::trailing_data},
+         }) {
         target out;
         BOOST_TEST(forward_all(events, out) == why);
     }
