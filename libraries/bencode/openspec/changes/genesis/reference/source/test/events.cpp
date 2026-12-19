@@ -37,35 +37,35 @@ struct recorder {
     std::size_t starts{}, ends{}, declared{}, received{}, final_keys{}, final_strings{};
     std::size_t pairs{}, elements{};
 
-    bool on_document_begin(code&) {
+    bool on_document_begin(code& /*unused*/) {
         ++starts;
         wire.clear();
         decimal.clear();
         return true;
     }
 
-    bool on_document_end(code&) {
+    bool on_document_end(code& /*unused*/) {
         ++ends;
         return true;
     }
 
-    bool on_array_begin(code&) {
+    bool on_array_begin(code& /*unused*/) {
         wire += 'l';
         return true;
     }
 
-    bool on_array_end(std::size_t n, code&) {
+    bool on_array_end(std::size_t n, code& /*unused*/) {
         elements = n;
         wire += 'e';
         return true;
     }
 
-    bool on_dictionary_begin(code&) {
+    bool on_dictionary_begin(code& /*unused*/) {
         wire += 'd';
         return true;
     }
 
-    bool on_dictionary_end(std::size_t n, code&) {
+    bool on_dictionary_end(std::size_t n, code& /*unused*/) {
         pairs = n;
         wire += 'e';
         return true;
@@ -79,39 +79,40 @@ struct recorder {
         return true;
     }
 
-    bool on_key_size(std::size_t n, code&) { return size(n); }
+    bool on_key_size(std::size_t n, code& /*unused*/) { return size(n); }
 
-    bool on_bytes_size(std::size_t n, code&) { return size(n); }
+    bool on_bytes_size(std::size_t n, code& /*unused*/) { return size(n); }
 
     bool fragment(be::byte_view bytes, std::size_t n, bool final) {
         received += bytes.size();
         BOOST_TEST(n == received && n <= declared);
         BOOST_TEST(final == (n == declared));
         BOOST_TEST(!bytes.empty() || (final && n == 0));
-        if (!bytes.empty())
+        if (!bytes.empty()) {
             wire.append(be::as_text(bytes));
+        }
         return true;
     }
 
-    bool on_key_part(be::byte_view bytes, std::size_t n, code&) {
+    bool on_key_part(be::byte_view bytes, std::size_t n, code& /*unused*/) {
         return fragment(bytes, n, false);
     }
 
-    bool on_key(be::byte_view bytes, std::size_t n, code&) {
+    bool on_key(be::byte_view bytes, std::size_t n, code& /*unused*/) {
         ++final_keys;
         return fragment(bytes, n, true);
     }
 
-    bool on_bytes_part(be::byte_view bytes, std::size_t n, code&) {
+    bool on_bytes_part(be::byte_view bytes, std::size_t n, code& /*unused*/) {
         return fragment(bytes, n, false);
     }
 
-    bool on_bytes(be::byte_view bytes, std::size_t n, code&) {
+    bool on_bytes(be::byte_view bytes, std::size_t n, code& /*unused*/) {
         ++final_strings;
         return fragment(bytes, n, true);
     }
 
-    bool on_integer_part(text part, std::size_t n, code&) {
+    bool on_integer_part(text part, std::size_t n, code& /*unused*/) {
         BOOST_TEST(!part.empty());
         decimal.append(part);
         BOOST_TEST(n == decimal.size());
@@ -129,15 +130,15 @@ struct recorder {
         return true;
     }
 
-    bool on_int64(std::int64_t x, text last, std::size_t n, code&) {
+    bool on_int64(std::int64_t x, text last, std::size_t n, code& /*unused*/) {
         return complete(last, n, std::to_string(x));
     }
 
-    bool on_uint64(std::uint64_t x, text last, std::size_t n, code&) {
+    bool on_uint64(std::uint64_t x, text last, std::size_t n, code& /*unused*/) {
         return complete(last, n, std::to_string(x));
     }
 
-    bool on_big_integer(text last, std::size_t n, code&) {
+    bool on_big_integer(text last, std::size_t n, code& /*unused*/) {
         return complete(last, n, "18446744073709551616");
     }
 };
@@ -154,24 +155,28 @@ void partitions(text input) {
         std::size_t first = 0;
         for (std::size_t end = 1; end <= input.size(); ++end) {
             auto const more = end != input.size();
-            if (more && !(mask & (std::size_t{1} << (end - 1))))
+            if (more && ((mask & (std::size_t{1} << (end - 1))) == 0)) {
                 continue;
+            }
             auto piece = std::string(input.substr(first, end - first));
-            auto used = p.write_some(more, piece.data(), piece.size(), ec);
+            auto const used = p.write_some(more, piece.data(), piece.size(), ec);
             piece.assign(piece.size(), '!');
-            if (!BOOST_TEST(!ec && used == piece.size() && p.done() == !more))
+            if (!BOOST_TEST(!ec && used == piece.size() && p.done() == !more)) {
                 return;
+            }
             BOOST_TEST(p.write_some(true, nullptr, 0, ec) == 0 && !ec);
             first = end;
         }
         auto const& h = std::as_const(p).handler();
         BOOST_TEST(h.wire == input && h.starts == mask + 1 && h.ends == h.starts);
-        if (input == "d0:0:e")
+        if (input == "d0:0:e") {
             BOOST_TEST(h.final_keys == h.starts && h.final_strings == h.starts);
+        }
     }
     for (std::size_t cut = 0; cut < input.size(); ++cut) {
         p.reset();
-        BOOST_TEST(p.write_some(true, input.data(), cut, ec) == cut && !ec);
+        auto const head = input.substr(0, cut);
+        BOOST_TEST(p.write_some(true, head.data(), head.size(), ec) == cut && !ec);
         BOOST_TEST(p.write_some(true, nullptr, 0, ec) == 0 && !ec && !p.done());
         BOOST_TEST(p.write_some(false, nullptr, 0, ec) == 0 && !p.done());
         BOOST_TEST(ec == be::errc::incomplete_document || ec == be::errc::incomplete_string);
@@ -204,28 +209,32 @@ void framing() {
     BOOST_TEST(p.write_some(false, "i7e", 3, std_ec) == 3 && !std_ec && p.done());
     BOOST_TEST(p.handler().wire == "i7e");
 
-    auto wire = be::as_bytes("leX");
-    auto strict = be::validate_canonical(wire);
+    auto const wire = be::as_bytes("leX");
+    auto const strict = be::validate_canonical(wire);
     BOOST_TEST(!strict && strict.error().code == be::errc::trailing_data &&
                strict.error().consumed == 2 && strict.error().offset.value == 2);
     auto accept = [](be::event const&) -> be::result<be::flow> { return be::flow::next; };
-    auto prefix = be::read_all(accept, wire, {{}, be::framing::prefix});
+    auto prefix = be::read_all(accept, wire, {.limits = be::limits(), .mode = be::framing::prefix});
     BOOST_TEST(prefix && prefix->consumed == 2);
 }
 
 void keys() {
-    for (auto input : {"d0:0:0:0:e"sv, "d1:b0:1:a0:e"sv,
-                       "d1:\xff"
-                       "0:1:\x80"
-                       "0:e"sv}) {
+    for (auto const input : {
+             "d0:0:0:0:e"sv,
+             "d1:b0:1:a0:e"sv,
+             "d1:\xff"
+             "0:1:\x80"
+             "0:e"sv,
+         }) {
         auto const expected = input[1] == '0' ? be::errc::duplicate_dictionary_key
                                               : be::errc::unordered_dictionary_keys;
-        auto strict = be::validate_canonical(be::as_bytes(input));
+        auto const strict = be::validate_canonical(be::as_bytes(input));
         BOOST_TEST(!strict && strict.error().code == expected);
         parser p({});
         code ec;
-        for (char c : input)
+        for (char const c : input) {
             BOOST_TEST(p.write_some(true, &c, 1, ec) == 1 && !ec);
+        }
         BOOST_TEST(p.done() && p.handler().wire == input && p.handler().pairs == 2);
     }
     BOOST_TEST(
@@ -233,18 +242,21 @@ void keys() {
                                             "0:1:\x80"
                                             "0:e")));
     BOOST_TEST(be::validate_canonical(be::as_bytes("d1:ad0:0:e1:b0:e")));
-    auto duplicate = be::validate_canonical(be::as_bytes("d1:ad0:0:e1:a0:e"));
+    auto const duplicate = be::validate_canonical(be::as_bytes("d1:ad0:0:e1:a0:e"));
     BOOST_TEST(!duplicate && duplicate.error().code == be::errc::duplicate_dictionary_key);
 }
 
 void rejected(text input, std::size_t consumed, be::errc why, be::limits limits = {}) {
-    parser p(be::parse_options{limits});
+    parser p(be::parse_options{.limits = limits});
     for (std::size_t cut = 0; cut <= input.size(); ++cut) {
         p.reset();
         code ec;
-        auto used = p.write_some(true, input.data(), cut, ec);
-        if (!ec)
-            used += p.write_some(false, input.data() + cut, input.size() - cut, ec);
+        auto const head = input.substr(0, cut);
+        auto const tail = input.substr(cut);
+        auto used = p.write_some(true, head.data(), head.size(), ec);
+        if (!ec) {
+            used += p.write_some(false, tail.data(), tail.size(), ec);
+        }
         BOOST_TEST(!p.done() && ec == why && used == consumed);
         BOOST_TEST(p.write_some(false, "le", 2, ec) == 0 && ec == why);
     }
@@ -268,7 +280,7 @@ void limits_and_syntax() {
     rejected("d1:k0:e", 4, token_limit_exceeded, {.max_tokens = 2});
     rejected("l0:0:e", 3, element_limit_exceeded, {.max_array_elements = 1});
     rejected("d0:0:e", 1, element_limit_exceeded, {.max_dictionary_entries = 0});
-    parser p(be::parse_options{{.max_document_size = 3}});
+    parser p(be::parse_options{.limits = {.max_document_size = 3}});
     code ec;
     BOOST_TEST(p.write_some(false, "i12e", 4, ec) == 3 && ec == size_limit_exceeded);
     // The terminator is outside this budget. The digits are still a partial callback.
@@ -277,8 +289,11 @@ void limits_and_syntax() {
     BOOST_TEST(p.write_some(false, "i1eX", 4, ec) == 3 && !ec && p.done());
 }
 
+// Hiding the recorder's size callbacks is the point: the parser must work without them.
 struct no_size_callbacks : recorder {
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method)
     bool on_key_size(std::size_t, code&) = delete;
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method)
     bool on_bytes_size(std::size_t, code&) = delete;
 };
 
@@ -293,18 +308,19 @@ void inspection() {
     unsigned flagged = 0;
     auto inspect = [&](be::event const& e) -> be::result<be::flow> {
         if (e.nonminimal &&
-            (e.type == be::event_kind::key || e.type == be::event_kind::bytes_begin))
+            (e.type == be::event_kind::key || e.type == be::event_kind::bytes_begin)) {
             ++flagged;
+        }
         return be::flow::next;
     };
     BOOST_TEST(be::read_all(inspect, be::as_bytes("d00:00:e"), opts));
     BOOST_TEST(flagged == 2);
 
-    auto spelling = std::to_string((std::numeric_limits<std::size_t>::max)()) + "0:";
+    auto const spelling = std::to_string(std::numeric_limits<std::size_t>::max()) + "0:";
     be::limits bounds;
-    bounds.max_string_size = (std::numeric_limits<std::size_t>::max)();
+    bounds.max_string_size = std::numeric_limits<std::size_t>::max();
     bounds.max_length_digits = spelling.size();
-    auto r = be::validate_canonical(be::as_bytes(spelling), bounds);
+    auto const r = be::validate_canonical(be::as_bytes(spelling), bounds);
     BOOST_TEST(!r && r.error().code == be::errc::integer_overflow &&
                r.error().consumed == spelling.size() - 2);
 }
@@ -322,18 +338,20 @@ void workspace() {
 }
 
 struct stop_on_size : recorder {
-    bool on_key_size(std::size_t, code& ec) {
+    static bool on_key_size(std::size_t /*unused*/, code& ec) {
         ec = be::errc::sink_error;
         return false;
     }
 };
 
 struct stop_on_part : recorder {
-    bool on_bytes_part(be::byte_view, std::size_t, code&) { return false; }
+    static bool on_bytes_part(be::byte_view /*unused*/, std::size_t /*unused*/, code& /*unused*/) {
+        return false;
+    }
 };
 
 struct stop_at_end : recorder {
-    bool on_document_end(code& ec) {
+    static bool on_document_end(code& ec) {
         ec = be::errc::sink_error;
         return true;
     }
@@ -353,22 +371,29 @@ void interruptions() {
                !end.done());
 
     auto stop = [](be::event const&) -> be::result<be::flow> { return be::flow::stop; };
-    auto r = be::read_all(stop, be::as_bytes("le"));
+    auto const r = be::read_all(stop, be::as_bytes("le"));
     BOOST_TEST(!r && r.error().code == be::errc::handler_error && r.error().consumed == 0);
 #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
     auto exhausted = [](be::event const&) -> be::result<be::flow> { throw std::bad_alloc{}; };
-    r = be::read_all(exhausted, be::as_bytes("le"));
-    BOOST_TEST(!r && r.error().code == be::errc::allocation_failure);
+    auto const thrown = be::read_all(exhausted, be::as_bytes("le"));
+    BOOST_TEST(!thrown && thrown.error().code == be::errc::allocation_failure);
 #endif
 }
 }  // namespace
 
 int main() {
-    for (auto input : {"0:"sv, "i-12e"sv, "d0:0:e"sv, "ld1:klee0:e"sv,
-                       "d2:ab2:\0\xff"
-                       "e"sv,
-                       "li0ei-1ee"sv, "10:0123456789"sv})
+    for (auto const input : {
+             "0:"sv,
+             "i-12e"sv,
+             "d0:0:e"sv,
+             "ld1:klee0:e"sv,
+             "d2:ab2:\0\xff"
+             "e"sv,
+             "li0ei-1ee"sv,
+             "10:0123456789"sv,
+         }) {
         partitions(input);
+    }
     framing();
     keys();
     limits_and_syntax();

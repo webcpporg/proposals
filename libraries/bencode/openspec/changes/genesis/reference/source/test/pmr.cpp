@@ -33,8 +33,9 @@ static_assert(!can_parse<resource&> && !can_inspect<resource&>);
 struct tracked final : resource {
     std::size_t live{}, allocations{};
 
+private:
     void* do_allocate(std::size_t n, std::size_t alignment) override {
-        auto p = std::pmr::new_delete_resource()->allocate(n, alignment);
+        auto* p = std::pmr::new_delete_resource()->allocate(n, alignment);
         live += n;
         ++allocations;
         return p;
@@ -46,7 +47,9 @@ struct tracked final : resource {
         std::pmr::new_delete_resource()->deallocate(p, n, alignment);
     }
 
-    bool do_is_equal(resource const& other) const noexcept override { return this == &other; }
+    [[nodiscard]] bool do_is_equal(resource const& other) const noexcept override {
+        return this == &other;
+    }
 };
 
 template <class Result>
@@ -55,28 +58,31 @@ void expect_error(Result const& r, be::errc why) {
 }
 
 void lifetime() {
-    auto wire = be::as_bytes("d1:ali1eee");
+    auto const wire = be::as_bytes("d1:ali1eee");
     tracked memory;
     {
         auto parsed = views::parse_view(wire, &memory);
-        if (!BOOST_TEST(parsed.has_value()))
+        if (!BOOST_TEST(parsed.has_value())) {
             return;
+        }
         BOOST_TEST(memory.live > 0);
-        auto requests = memory.allocations;
-        auto doc = std::move(*parsed);
+        auto const requests = memory.allocations;
+        auto const doc = std::move(*parsed);
         BOOST_TEST(memory.allocations == requests);
-        BOOST_TEST(doc.root().encoded_bytes().data() == wire.data());
+        auto const root = doc.root();
+        BOOST_TEST(root.encoded_bytes().data() == wire.data());
         BOOST_TEST(doc.token_count() == 4);
     }
     BOOST_TEST(memory.live == 0);
     {
         resource* base = &memory;
-        auto legacy = be::as_bytes("03:abc");
+        auto const legacy = be::as_bytes("03:abc");
         BOOST_TEST(!views::parse_view(legacy, base));
         BOOST_TEST(memory.live == 0);
         auto inspected = views::inspect_view(legacy, base);
-        if (!BOOST_TEST(inspected.has_value()))
+        if (!BOOST_TEST(inspected.has_value())) {
             return;
+        }
         BOOST_TEST(memory.live > 0);
         BOOST_TEST(!inspected->root().is_canonical());
         BOOST_TEST(inspected->root().encoded_bytes().data() == legacy.data());
@@ -88,7 +94,7 @@ void lifetime() {
 }
 
 void overloads() {
-    auto input = be::as_bytes("d1:ali1eee");
+    auto const input = be::as_bytes("d1:ali1eee");
     BOOST_TEST(views::parse_view(input, {}));
     BOOST_TEST(views::inspect_view(input, {}));
     resource* null = nullptr;
@@ -98,7 +104,7 @@ void overloads() {
     expect_error(views::inspect_view(input, null), be::errc::invalid_argument);
 
     std::array<views::index_record, 4> slots{};
-    auto short_slots = std::span(slots).first(3);
+    auto const short_slots = std::span(slots).first(3);
     expect_error(views::parse_view(input, short_slots), be::errc::workspace_exhausted);
     expect_error(views::inspect_view(input, short_slots), be::errc::workspace_exhausted);
     BOOST_TEST(views::parse_view(input, slots));
@@ -107,8 +113,10 @@ void overloads() {
     std::array<be::parser_frame, 2> frames{};
     be::parser_workspace shallow{std::span(frames).first(1)};
     tracked memory;
-    expect_error(views::parse_view(input, {}, &memory, shallow), be::errc::workspace_exhausted);
-    expect_error(views::inspect_view(input, slots, {}, shallow), be::errc::workspace_exhausted);
+    expect_error(views::parse_view(input, be::parse_options(), &memory, shallow),
+                 be::errc::workspace_exhausted);
+    expect_error(views::inspect_view(input, slots, be::parse_options(), shallow),
+                 be::errc::workspace_exhausted);
     BOOST_TEST(memory.live == 0);
     be::parser_workspace full{frames};
     BOOST_TEST(views::parse_view(input, slots, {}, full));
@@ -117,7 +125,7 @@ void overloads() {
 }
 
 void bounded() {
-    auto input = be::as_bytes("d1:ali1eee");
+    auto const input = be::as_bytes("d1:ali1eee");
     std::array<std::byte, 2048> storage{};
     std::pmr::monotonic_buffer_resource arena(storage.data(), storage.size(),
                                               std::pmr::null_memory_resource());
@@ -126,8 +134,8 @@ void bounded() {
 #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
     arena.release();  // Both temporary documents have already been destroyed.
     std::pmr::monotonic_buffer_resource tiny(storage.data(), 1, std::pmr::null_memory_resource());
-    auto a = views::parse_view(input, &tiny);
-    auto b = views::inspect_view(input, &tiny);
+    auto const a = views::parse_view(input, &tiny);
+    auto const b = views::inspect_view(input, &tiny);
     expect_error(a, be::errc::allocation_failure);
     expect_error(b, be::errc::allocation_failure);
     BOOST_TEST(!a && a.error().where == be::stage::index);

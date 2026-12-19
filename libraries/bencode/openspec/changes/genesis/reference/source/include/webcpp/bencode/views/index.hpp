@@ -48,26 +48,37 @@ class document_view {
     storage owned_;
 
     document_view(byte_view input, index_record const* fixed, std::size_t used)
-        : table_{input, nullptr, nullptr, fixed}, used_(used) {}
+        : table_{.source = input, .packed = nullptr, .small = nullptr, .wide = fixed},
+          used_(used) {}
 
     // The last two alternatives may coincide on a 32-bit platform.
     template <class Slot>
-    static constexpr std::size_t storage_index = std::same_as<Slot, detail::strict_record>  ? 1
-                                                 : std::same_as<Slot, detail::small_record> ? 2
-                                                                                            : 3;
+    static consteval std::size_t storage_alternative() {
+        if constexpr (std::same_as<Slot, detail::strict_record>) {
+            return 1;
+        } else if constexpr (std::same_as<Slot, detail::small_record>) {
+            return 2;
+        } else {
+            return 3;
+        }
+    }
+
+    template <class Slot>
+    static constexpr std::size_t storage_index = storage_alternative<Slot>();
 
     template <class Slot>
     document_view(byte_view input, std::pmr::vector<Slot>&& records)
-        : table_{input},
+        : table_{.source = input},
           used_(records.size()),
           owned_(std::in_place_index<storage_index<Slot>>, std::move(records)) {
         auto const* data = std::get<storage_index<Slot>>(owned_).data();
-        if constexpr (std::same_as<Slot, detail::strict_record>)
+        if constexpr (std::same_as<Slot, detail::strict_record>) {
             table_.packed = data;
-        else if constexpr (std::same_as<Slot, detail::small_record>)
+        } else if constexpr (std::same_as<Slot, detail::small_record>) {
             table_.small = data;
-        else
+        } else {
             table_.wide = data;
+        }
     }
 
 public:
@@ -85,10 +96,12 @@ public:
      @pre This document has not been moved from.
      @return A handle valid while this document and its storage stay in place.
     */
-    [[nodiscard]] value_view root() const& noexcept { return value_view{{&table_, 0}}; }
+    [[nodiscard]] value_view root() const& noexcept {
+        return value_view{{.records = &table_, .current = 0}};
+    }
 
     /** A temporary document cannot lend a reference to its index. */
-    value_view root() const&& = delete;
+    [[nodiscard]] value_view root() const&& = delete;
 
     /** Measures the index without counting spare capacity.
      @return One record for each value and each key.
@@ -114,7 +127,7 @@ concept index_resource = (std::is_pointer_v<P> || std::is_null_pointer_v<P>) &&
 template <class Slot>
 struct index_builder {
     /** Word used by this record format. */
-    using Word = decltype(Slot::begin_);
+    using word = decltype(Slot::begin_);
     /** Growable storage, disengaged for caller-owned records. */
     std::optional<std::pmr::vector<Slot>> owned;
     /** Current storage, refreshed after every growth. */
@@ -132,6 +145,8 @@ struct index_builder {
     [[nodiscard]] bool has_room() const noexcept
         requires std::same_as<Slot, strict_record>
     {
+        // build_index engages the vector of every strict table.
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
         return used < owned->capacity();
     }
 
@@ -141,34 +156,42 @@ struct index_builder {
     void scalar(std::size_t begin, std::size_t payload, std::size_t end, kind type, bool key)
         requires std::same_as<Slot, strict_record>
     {
-        auto& r = owned->emplace_back();
-        r.begin_ = static_cast<Word>(begin | ((payload - begin) << 26));
-        r.end_ = static_cast<Word>(end);
-        r.link_ = (1u << 3) | (key ? 4u : 0u) | static_cast<Word>(type);
+        // build_index engages the vector of every strict table.
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+        auto& records = *owned;
+        auto& r = records.emplace_back();
+        r.begin_ = static_cast<word>(begin | ((payload - begin) << 26U));
+        r.end_ = static_cast<word>(end);
+        r.link_ = (1U << 3U) | (key ? 4U : 0U) | static_cast<word>(type);
         ++used;
-        slots = *owned;
+        slots = records;
     }
 
     /** Replaces a temporary parent link with a forward jump at completion. */
     void close(event const& e) noexcept {
         auto& r = slots[top - 1];
-        auto const parent = r.link_ >> 3;
-        r.link_ = static_cast<Word>(((used - (top - 1)) << 3) | (r.link_ & 7));
-        r.end_ = static_cast<Word>(e.end);
-        bool container = e.type == event_kind::array_end || e.type == event_kind::dictionary_end;
+        auto const parent = r.link_ >> 3U;
+        r.link_ = static_cast<word>(((used - (top - 1)) << 3U) | (r.link_ & 7U));
+        r.end_ = static_cast<word>(e.end);
+        bool const container =
+            e.type == event_kind::array_end || e.type == event_kind::dictionary_end;
         if constexpr (std::same_as<Slot, strict_record>) {
             if (container) {
-                auto const count = static_cast<Word>(e.count);
-                r.begin_ |= (count & 63u) << 26;
-                r.end_ |= ((count >> 6) & 31u) << 27;
-                r.link_ |= (count >> 11) << 24;
+                auto const count = static_cast<word>(e.count);
+                r.begin_ |= (count & 63U) << 26U;
+                r.end_ |= ((count >> 6U) & 31U) << 27U;
+                r.link_ |= (count >> 11U) << 24U;
             }
         } else {
-            if (container)
-                r.body_ = static_cast<Word>(e.count);
-            constexpr auto none = (std::numeric_limits<Word>::max)();
-            if (parent && r.warning_ != none && slots[parent - 1].warning_ == none)
+            if (container) {
+                r.body_ = static_cast<word>(e.count);
+            }
+            // The parentheses keep windows.h's max macro out.
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
+            constexpr auto none = (std::numeric_limits<word>::max)();
+            if (parent && r.warning_ != none && slots[parent - 1].warning_ == none) {
                 slots[parent - 1].warning_ = r.warning_;
+            }
         }
         top = parent;
     }
@@ -177,13 +200,14 @@ struct index_builder {
     errc open(event const& e, bencode::kind type) {
         if (owned) {
             if (used == owned->capacity()) {
-                if (used >= max_slots)
+                if (used >= max_slots) {
                     return errc::size_limit_exceeded;
+                }
                 // Keep geometric growth inside the slot budget, even when the
                 // last increment is smaller than a doubling. Scalar roots need
                 // exactly one record regardless of their payload length.
                 auto const first = type == kind::array || type == kind::object ? initial : 1;
-                owned->reserve(used ? used + (std::min)(used, max_slots - used) : first);
+                owned->reserve(used != 0 ? used + (std::min)(used, max_slots - used) : first);
             }
             owned->emplace_back();
             slots = *owned;
@@ -192,20 +216,24 @@ struct index_builder {
         }
         auto& r = slots[used++];
         auto const key = e.type == event_kind::key;
-        r.link_ = static_cast<Word>((top << 3) | (key ? 4u : 0u) | static_cast<unsigned>(type));
-        r.begin_ = static_cast<Word>(e.begin);
+        r.link_ = static_cast<word>((top << 3U) | (key ? 4U : 0U) | static_cast<unsigned>(type));
+        r.begin_ = static_cast<word>(e.begin);
         if constexpr (std::same_as<Slot, strict_record>) {
             // A strict decimal header contains at most 20 digits and a colon
             // on the supported targets. Container events have no payload.
-            if (e.payload)
-                r.begin_ |= static_cast<Word>(e.payload - e.begin) << 26;
+            if (e.payload != 0) {
+                r.begin_ |= static_cast<word>(e.payload - e.begin) << 26U;
+            }
         } else {
-            r.body_ = static_cast<Word>(e.payload);
-            r.warning_ = e.nonminimal ? r.begin_ : (std::numeric_limits<Word>::max)();
+            r.body_ = static_cast<word>(e.payload);
+            // The parentheses keep windows.h's max macro out.
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
+            r.warning_ = e.nonminimal ? r.begin_ : (std::numeric_limits<word>::max)();
         }
         top = used;
-        if (key)
+        if (key) {
             close(e);
+        }
         return errc::success;
     }
 
@@ -218,25 +246,31 @@ struct index_builder {
             auto const bytes = (std::min)(input.size(), options.limits.max_document_size);
             max_slots = (std::min)({bytes, options.limits.max_tokens, owned->max_size()});
             auto const hint = options.initial_index_capacity;
-            initial = hint ? (std::min)(hint, max_slots)
-                           : (std::min)({std::size_t{16}, bytes / 2, max_slots});
-            if (initial == 0 && max_slots)
+            initial = hint != 0 ? (std::min)(hint, max_slots)
+                                : (std::min)({std::size_t{16}, bytes / 2, max_slots});
+            if (initial == 0 && max_slots != 0) {
                 initial = 1;
+            }
         }
         auto status = bencode::detail::read_index(*this, input, options, work);
         if (!status) {
             auto error = status.error();
-            if (error.code == errc::allocation_failure)
+            if (error.code == errc::allocation_failure) {
                 error.where = stage::index;
+            }
             return error;
         }
         if (status->status != parse_status::item_complete || top != 0 || used == 0 ||
-            status->consumed != input.size())
+            status->consumed != input.size()) {
             return fail(errc::invalid_state, status->consumed, stage::index);
-        if constexpr (std::same_as<Slot, index_record>) {
-            if (!owned)
-                return document_view{input, slots.data(), used};
         }
+        if constexpr (std::same_as<Slot, index_record>) {
+            if (!owned) {
+                return document_view{input, slots.data(), used};
+            }
+        }
+        // build_index engages the vector of every table it does not take from the caller.
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
         return document_view{input, std::move(*owned)};
     }
 };
@@ -256,8 +290,9 @@ inline result<document_view> build_index(byte_view input, parse_options options,
     auto const tokens = (std::min)(bytes, bounds.max_tokens);
     auto const count =
         (std::min)(tokens, (std::max)(bounds.max_array_elements, bounds.max_dictionary_entries));
-    if (resource && options.policy == parsing_mode::strict && bytes <= strict_record::input_limit &&
-        tokens <= strict_record::token_limit && count <= strict_record::count_limit) {
+    if (resource != nullptr && options.policy == parsing_mode::strict &&
+        bytes <= strict_record::input_limit && tokens <= strict_record::token_limit &&
+        count <= strict_record::count_limit) {
         index_builder<strict_record> builder;
         builder.owned.emplace(resource);
         return builder.build(input, options, work);
@@ -265,17 +300,18 @@ inline result<document_view> build_index(byte_view input, parse_options options,
     if constexpr (sizeof(std::size_t) > sizeof(std::uint32_t)) {
         // Each token consumes at least one byte, even on a truncated input.
         // The all-ones warning sentinel cannot be a first byte of an item.
-        if (resource && bytes <= UINT32_MAX && tokens <= (UINT32_MAX >> 3)) {
+        if (resource != nullptr && bytes <= UINT32_MAX && tokens <= (UINT32_MAX >> 3U)) {
             index_builder<small_record> builder;
             builder.owned.emplace(resource);
             return builder.build(input, options, work);
         }
     }
     index_builder<index_record> builder;
-    if (resource)
+    if (resource != nullptr) {
         builder.owned.emplace(resource);
-    else
+    } else {
         builder.slots = fixed;
+    }
     return builder.build(input, options, work);
 }
 }  // namespace detail
@@ -294,13 +330,15 @@ inline result<document_view> build_index(byte_view input, parse_options options,
 */
 template <stable_byte_range R>
 [[nodiscard]] result<document_view> parse_view(
-    R&& input, parse_options options = {},
+    R&& input, parse_options options = parse_options(),
     std::pmr::memory_resource* resource = std::pmr::get_default_resource(),
     std::optional<parser_workspace> work = {}) {
-    if (!resource)
+    if (!resource) {
         return fail(errc::invalid_argument, 0, stage::index);
-    if (options.mode != framing::document || options.policy != parsing_mode::strict)
+    }
+    if (options.mode != framing::document || options.policy != parsing_mode::strict) {
         return fail(errc::invalid_argument, 0, stage::index);
+    }
     return detail::build_index(byte_view{input}, options, {}, resource, work);
 }
 
@@ -313,7 +351,7 @@ template <stable_byte_range R>
 */
 template <stable_byte_range R, detail::index_resource P>
 [[nodiscard]] result<document_view> parse_view(R&& input, P resource) {
-    return parse_view(std::forward<R>(input), parse_options{}, resource);
+    return parse_view(std::forward<R>(input), parse_options(), resource);
 }
 
 /** Checks and indexes one strict document using only caller and local storage.
@@ -328,10 +366,12 @@ template <stable_byte_range R, detail::index_resource P>
  modified scratch slots but exposes no partial tree.
 */
 template <stable_byte_range R, detail::index_buffer I>
-[[nodiscard]] result<document_view> parse_view(R&& input, I&& index, parse_options options = {},
+[[nodiscard]] result<document_view> parse_view(R&& input, I&& index,
+                                               parse_options options = parse_options(),
                                                std::optional<parser_workspace> work = {}) {
-    if (options.mode != framing::document || options.policy != parsing_mode::strict)
+    if (options.mode != framing::document || options.policy != parsing_mode::strict) {
         return fail(errc::invalid_argument, 0, stage::index);
+    }
     return detail::build_index(byte_view{input}, options, std::span<index_record>{index}, nullptr,
                                work);
 }
@@ -348,13 +388,15 @@ template <stable_byte_range R, detail::index_buffer I>
 */
 template <stable_byte_range R>
 [[nodiscard]] result<document_view> inspect_view(
-    R&& input, parse_options options = {},
+    R&& input, parse_options options = parse_options(),
     std::pmr::memory_resource* resource = std::pmr::get_default_resource(),
     std::optional<parser_workspace> work = {}) {
-    if (!resource)
+    if (!resource) {
         return fail(errc::invalid_argument, 0, stage::index);
-    if (options.mode != framing::document)
+    }
+    if (options.mode != framing::document) {
         return fail(errc::invalid_argument, 0, stage::index);
+    }
     options.policy = parsing_mode::inspect;
     return detail::build_index(byte_view{input}, options, {}, resource, work);
 }
@@ -368,7 +410,7 @@ template <stable_byte_range R>
 */
 template <stable_byte_range R, detail::index_resource P>
 [[nodiscard]] result<document_view> inspect_view(R&& input, P resource) {
-    return inspect_view(std::forward<R>(input), parse_options{}, resource);
+    return inspect_view(std::forward<R>(input), parse_options(), resource);
 }
 
 /** Inspects a whole document with caller-provided index storage.
@@ -382,10 +424,12 @@ template <stable_byte_range R, detail::index_resource P>
  @return A checked borrowed index with subtree markers, or a diagnostic.
 */
 template <stable_byte_range R, detail::index_buffer I>
-[[nodiscard]] result<document_view> inspect_view(R&& input, I&& index, parse_options options = {},
+[[nodiscard]] result<document_view> inspect_view(R&& input, I&& index,
+                                                 parse_options options = parse_options(),
                                                  std::optional<parser_workspace> work = {}) {
-    if (options.mode != framing::document)
+    if (options.mode != framing::document) {
         return fail(errc::invalid_argument, 0, stage::index);
+    }
     options.policy = parsing_mode::inspect;
     return detail::build_index(byte_view{input}, options, std::span<index_record>{index}, nullptr,
                                work);

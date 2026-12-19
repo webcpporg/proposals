@@ -4,9 +4,12 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-// The seven example programs of the approved reference, byte for byte, in
-// one translation unit with the Wire-based headers. Their own registrations
-// also run them against their .expected transcripts.
+// The seven example programs of the approved reference in one translation
+// unit with the Wire-based headers. Since that reference they changed only
+// in the spelling the lint asks for (braces, const locals, internal linkage,
+// parameter names, spelled default arguments, static callbacks that use no
+// state); what they call and what they print stayed the same. Their own
+// registrations also run them against their .expected transcripts.
 //
 // Each program's main becomes an ordinary function whose original body is a
 // nested block, followed here by an explicit return: the programs stay

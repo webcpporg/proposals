@@ -24,19 +24,23 @@
 #endif
 
 namespace {
+// The replaced global allocation functions count every request here.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 thread_local std::size_t attempts{};
 
 void* allocate(std::size_t n, std::size_t alignment = 0) noexcept {
     ++attempts;
     n = (std::max)(n, std::size_t{1});
-    if (!alignment)
+    if (alignment == 0) {
         return std::malloc(n);
+    }
     alignment = (std::max)(alignment, alignof(void*));
 #ifdef _WIN32
     return _aligned_malloc(n, alignment);
 #else
-    if (n > (std::numeric_limits<std::size_t>::max)() - (alignment - 1))
+    if (n > std::numeric_limits<std::size_t>::max() - (alignment - 1)) {
         return nullptr;
+    }
     return std::aligned_alloc(alignment, ((n + alignment - 1) / alignment) * alignment);
 #endif
 }
@@ -50,8 +54,9 @@ void free_aligned(void* p) noexcept {
 }
 
 void* require_block(void* p) {
-    if (p)
+    if (p != nullptr) {
         return p;
+    }
 #ifdef __cpp_exceptions
     throw std::bad_alloc();
 #else
@@ -76,21 +81,21 @@ BOOST_NOINLINE void* operator new[](std::size_t n, std::align_val_t a) {
     return require_block(allocate(n, static_cast<std::size_t>(a)));
 }
 
-BOOST_NOINLINE void* operator new(std::size_t n, std::nothrow_t const&) noexcept {
+BOOST_NOINLINE void* operator new(std::size_t n, std::nothrow_t const& /*unused*/) noexcept {
     return allocate(n);
 }
 
-BOOST_NOINLINE void* operator new[](std::size_t n, std::nothrow_t const&) noexcept {
+BOOST_NOINLINE void* operator new[](std::size_t n, std::nothrow_t const& /*unused*/) noexcept {
     return allocate(n);
 }
 
 BOOST_NOINLINE void* operator new(std::size_t n, std::align_val_t a,
-                                  std::nothrow_t const&) noexcept {
+                                  std::nothrow_t const& /*unused*/) noexcept {
     return allocate(n, static_cast<std::size_t>(a));
 }
 
 BOOST_NOINLINE void* operator new[](std::size_t n, std::align_val_t a,
-                                    std::nothrow_t const&) noexcept {
+                                    std::nothrow_t const& /*unused*/) noexcept {
     return allocate(n, static_cast<std::size_t>(a));
 }
 
@@ -102,43 +107,47 @@ BOOST_NOINLINE void operator delete[](void* p) noexcept {
     std::free(p);
 }
 
-BOOST_NOINLINE void operator delete(void* p, std::size_t) noexcept {
+BOOST_NOINLINE void operator delete(void* p, std::size_t /*unused*/) noexcept {
     std::free(p);
 }
 
-BOOST_NOINLINE void operator delete[](void* p, std::size_t) noexcept {
+BOOST_NOINLINE void operator delete[](void* p, std::size_t /*unused*/) noexcept {
     std::free(p);
 }
 
-BOOST_NOINLINE void operator delete(void* p, std::nothrow_t const&) noexcept {
+BOOST_NOINLINE void operator delete(void* p, std::nothrow_t const& /*unused*/) noexcept {
     std::free(p);
 }
 
-BOOST_NOINLINE void operator delete[](void* p, std::nothrow_t const&) noexcept {
+BOOST_NOINLINE void operator delete[](void* p, std::nothrow_t const& /*unused*/) noexcept {
     std::free(p);
 }
 
-BOOST_NOINLINE void operator delete(void* p, std::align_val_t) noexcept {
+BOOST_NOINLINE void operator delete(void* p, std::align_val_t /*unused*/) noexcept {
     free_aligned(p);
 }
 
-BOOST_NOINLINE void operator delete[](void* p, std::align_val_t) noexcept {
+BOOST_NOINLINE void operator delete[](void* p, std::align_val_t /*unused*/) noexcept {
     free_aligned(p);
 }
 
-BOOST_NOINLINE void operator delete(void* p, std::size_t, std::align_val_t) noexcept {
+BOOST_NOINLINE void operator delete(void* p, std::size_t /*unused*/,
+                                    std::align_val_t /*unused*/) noexcept {
     free_aligned(p);
 }
 
-BOOST_NOINLINE void operator delete[](void* p, std::size_t, std::align_val_t) noexcept {
+BOOST_NOINLINE void operator delete[](void* p, std::size_t /*unused*/,
+                                      std::align_val_t /*unused*/) noexcept {
     free_aligned(p);
 }
 
-BOOST_NOINLINE void operator delete(void* p, std::align_val_t, std::nothrow_t const&) noexcept {
+BOOST_NOINLINE void operator delete(void* p, std::align_val_t /*unused*/,
+                                    std::nothrow_t const& /*unused*/) noexcept {
     free_aligned(p);
 }
 
-BOOST_NOINLINE void operator delete[](void* p, std::align_val_t, std::nothrow_t const&) noexcept {
+BOOST_NOINLINE void operator delete[](void* p, std::align_val_t /*unused*/,
+                                      std::nothrow_t const& /*unused*/) noexcept {
     free_aligned(p);
 }
 
@@ -182,13 +191,15 @@ void integer_case(std::string_view digits, Check check) {
     be::parse_options opts;
     opts.limits.max_integer_digits = 8192;
     auto doc = be::views::parse_view(be::as_bytes(wire), opts);
-    if (!BOOST_TEST(doc.has_value()))
+    if (!BOOST_TEST(doc.has_value())) {
         return;
+    }
     auto const root = doc->root();
     measure(0, [&] {
         value_view const copy = root;
-        if (copy.kind() != be::kind::integer || !copy.is_integer())
+        if (copy.kind() != be::kind::integer || !copy.is_integer()) {
             return false;
+        }
         auto const spelling = copy.get_integer();
         return spelling.data() == wire.data() + 1 && spelling == digits && check(copy);
     });
@@ -198,13 +209,12 @@ template <class T>
 void accepts(std::string_view digits, T expected) {
     integer_case(digits, [&](value_view const& v) {
         auto const n = v.try_to_number<T>();
-        if (!n || *n != expected)
-            return false;
+        bool const exact = n && *n == expected;
 #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
-        if (v.to_number<T>() != expected)
-            return false;
+        return exact && v.to_number<T>() == expected;
+#else
+        return exact;
 #endif
-        return true;
     });
 }
 
@@ -229,8 +239,9 @@ int main() {
 
     // A payload spelling a signed decimal remains a byte string.
     auto text = be::views::parse_view(be::as_bytes("3:-42"));
-    if (!BOOST_TEST(text.has_value()))
+    if (!BOOST_TEST(text.has_value())) {
         return boost::report_errors();
+    }
     auto const non_integer = text->root();
     measure(0, [&] {
         value_view const copy = non_integer;

@@ -72,15 +72,20 @@ private:
     [[nodiscard]] static result<std::size_t> measure(bencode::format const& fmt, T const& x) {
         bencode::count_sink count;
         bencode::encoder writer(count, bencode::serialize_options{fmt.limits});
+        // countable admits a cursor whose call operator is not const: a custom cursor may
+        // keep its position in its own members.
+        // NOLINTNEXTLINE(misc-const-correctness)
         auto cursor = bencode::adapters::detail::counting_cursor(x);
         while (!writer.done()) {
             auto const before = count.bytes_written();
-            auto r = cursor(writer);
-            if (!r && r.error().code != bencode::errc::success)
+            auto const r = cursor(writer);
+            if (!r && r.error().code != bencode::errc::success) {
                 return bencode::make_error_code(r.error().code);
+            }
             // All operations, including an empty byte string, emit a marker.
-            if (!r || count.bytes_written() == before)
+            if (!r || count.bytes_written() == before) {
                 return bencode::make_error_code(bencode::errc::invalid_state);
+            }
         }
         return count.bytes_written();
     }
@@ -93,11 +98,15 @@ public:
     */
     static std::size_t encoded_size(bencode::format const& fmt, T const& x) {
         auto n = measure(fmt, x);
-        if (n)
+        if (n) {
             return *n;
+        }
         if (n.error() == bencode::errc::size_limit_exceeded ||
-            n.error() == bencode::errc::output_limit_exceeded)
+            n.error() == bencode::errc::output_limit_exceeded) {
+            // The parentheses keep windows.h's max macro out.
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
             return (std::numeric_limits<std::size_t>::max)();
+        }
         return 0;
     }
 
@@ -111,19 +120,22 @@ public:
                                                     std::span<std::uint8_t> out) {
         if (out.empty()) {
             // No valid Bencode document is empty. Recover a sizing failure.
-            auto n = measure(fmt, x);
-            if (!n)
+            auto const n = measure(fmt, x);
+            if (!n) {
                 return n.error();
+            }
             return error::output_too_small;
         }
         bencode::serializer writer;
         writer.reset(std::addressof(x), bencode::serialize_options{fmt.limits});
         boost::system::error_code ec;
-        auto bytes = writer.read(reinterpret_cast<char*>(out.data()), out.size(), ec);
-        if (ec)
+        auto const bytes = writer.read(reinterpret_cast<char*>(out.data()), out.size(), ec);
+        if (ec) {
             return ec;
-        if (!writer.done())
+        }
+        if (!writer.done()) {
             return error::output_too_small;
+        }
         return bytes.size();
     }
 
@@ -141,9 +153,11 @@ public:
     {
         T dest{};
         boost::system::error_code ec;
-        bencode::parse_into(dest, std::as_bytes(input), ec, bencode::parse_options{fmt.limits});
-        if (ec)
+        bencode::parse_into(dest, std::as_bytes(input), ec,
+                            bencode::parse_options{.limits = fmt.limits});
+        if (ec) {
             return ec;
+        }
         return dest;
     }
 };

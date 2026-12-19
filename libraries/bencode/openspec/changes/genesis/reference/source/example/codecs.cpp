@@ -13,6 +13,8 @@
 #include <iostream>
 #include <string>
 
+namespace {
+
 struct entry {
     std::string name;
     std::uint64_t length;
@@ -21,15 +23,17 @@ struct entry {
 
 BOOST_DESCRIBE_STRUCT(entry, (), (name, length))
 
+}  // namespace
+
 int main() {
     namespace be = webcpp::bencode;
     namespace codecs = webcpp::codecs;
-    entry const source{std::string("a\0b", 3), 42};
-    auto bytes = codecs::encode(be::format{}, source);
-    if (!bytes || bytes->size() != codecs::encoded_size(be::format{}, source)) {
+    entry const source{.name = std::string("a\0b", 3), .length = 42};
+    auto bytes = codecs::encode(be::format(), source);
+    if (!bytes || bytes->size() != codecs::encoded_size(be::format(), source)) {
         return 1;
     }
-    auto restored = codecs::decode<entry>(be::format{}, *bytes);
+    auto restored = codecs::decode<entry>(be::format(), *bytes);
     if (!restored || *restored != source) {
         return 1;
     }

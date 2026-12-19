@@ -19,84 +19,101 @@ struct sample {
     bool valid;
 };
 
-constexpr sample vectors[]{{"i0e", true},
-                           {"i42e", true},
-                           {"i-42e", true},
-                           {"0:", true},
-                           {"5:hello", true},
-                           {"le", true},
-                           {"de", true},
-                           {"li1ei2ei3ee", true},
-                           {"d1:ai1e1:bi2ee", true},
-                           {"i18446744073709551616e", true},
-                           {"i-9223372036854775809e", true},
-                           {"d4:infod4:name1:xee", true},
-                           {"lll0:eee", true},
-                           {"d0:de1:xlee", true},
-                           {"3:a\0b"sv, true},
-                           {"10:0123456789", true},
-                           {"d1:\x80"
-                            "i0e1:\xff"
-                            "0:e",
-                            true},
-                           {"", false},
-                           {"d", false},
-                           {"l", false},
-                           {"di1ei0ee", false},
-                           {"d1:ae", false},
-                           {"d1:ai1e1:ai2ee", false},
-                           {"d1:bi1e1:ai2ee", false},
-                           {"03:abc", false},
-                           {"i-0e", false},
-                           {"ie", false},
-                           {"i03e", false},
-                           {"i+42e", false},
-                           {"i42", false},
-                           {"i1ei2e", false},
-                           {"1a", false},
-                           {"4:abc", false},
-                           {"18446744073709551616:", false},
-                           {"-1:x", false},
-                           {"i0eX", false}};
+constexpr auto vectors = std::to_array<sample>({
+    {.wire = "i0e", .valid = true},
+    {.wire = "i42e", .valid = true},
+    {.wire = "i-42e", .valid = true},
+    {.wire = "0:", .valid = true},
+    {.wire = "5:hello", .valid = true},
+    {.wire = "le", .valid = true},
+    {.wire = "de", .valid = true},
+    {.wire = "li1ei2ei3ee", .valid = true},
+    {.wire = "d1:ai1e1:bi2ee", .valid = true},
+    {.wire = "i18446744073709551616e", .valid = true},
+    {.wire = "i-9223372036854775809e", .valid = true},
+    {.wire = "d4:infod4:name1:xee", .valid = true},
+    {.wire = "lll0:eee", .valid = true},
+    {.wire = "d0:de1:xlee", .valid = true},
+    {.wire = "3:a\0b"sv, .valid = true},
+    {.wire = "10:0123456789", .valid = true},
+    {
+        .wire = "d1:\x80"
+                "i0e1:\xff"
+                "0:e",
+        .valid = true,
+    },
+    {.wire = "", .valid = false},
+    {.wire = "d", .valid = false},
+    {.wire = "l", .valid = false},
+    {.wire = "di1ei0ee", .valid = false},
+    {.wire = "d1:ae", .valid = false},
+    {.wire = "d1:ai1e1:ai2ee", .valid = false},
+    {.wire = "d1:bi1e1:ai2ee", .valid = false},
+    {.wire = "03:abc", .valid = false},
+    {.wire = "i-0e", .valid = false},
+    {.wire = "ie", .valid = false},
+    {.wire = "i03e", .valid = false},
+    {.wire = "i+42e", .valid = false},
+    {.wire = "i42", .valid = false},
+    {.wire = "i1ei2e", .valid = false},
+    {.wire = "1a", .valid = false},
+    {.wire = "4:abc", .valid = false},
+    {.wire = "18446744073709551616:", .valid = false},
+    {.wire = "-1:x", .valid = false},
+    {.wire = "i0eX", .valid = false},
+});
 
-// Reproduce the bytes using only checked operations on borrowed nodes.
+// Reproduce the bytes using only checked operations on borrowed nodes. Recurses once per
+// nesting level of a vector, a few levels at most.
 template <class Writer>
+// NOLINTNEXTLINE(misc-no-recursion)
 bool replay(bc::views::value_view v, Writer& out) {
-    if (v.is_integer())
+    if (v.is_integer()) {
         return out.integer(v.get_integer()).has_value();
-    if (v.is_byte_string())
+    }
+    if (v.is_byte_string()) {
         return out.bytes(v.payload_bytes()).has_value();
+    }
     if (v.is_array()) {
-        if (!out.begin_array())
+        if (!out.begin_array()) {
             return false;
+        }
         auto array = v.try_as_array();
-        if (!array)
+        if (!array) {
             return false;
-        for (auto child : *array)
-            if (!replay(child, out))
+        }
+        for (auto const child : *array) {
+            if (!replay(child, out)) {
                 return false;
+            }
+        }
         return out.end_array().has_value();
     }
-    if (!out.begin_object())
+    if (!out.begin_object()) {
         return false;
+    }
     auto object = v.try_as_object();
-    if (!object)
+    if (!object) {
         return false;
-    for (auto [key, child] : *object)
-        if (!out.key(key) || !replay(child, out))
+    }
+    for (auto [key, child] : *object) {
+        if (!out.key(key) || !replay(child, out)) {
             return false;
+        }
+    }
     return out.end_object().has_value();
 }
 }  // namespace
 
 int main() {
     for (auto const& [wire, valid] : vectors) {
-        auto input = bc::as_bytes(wire);
+        auto const input = bc::as_bytes(wire);
         auto doc = bc::views::parse_view(input);
         BOOST_TEST(doc.has_value() == valid);
         BOOST_TEST(bc::validate_canonical(input).has_value() == valid);
-        if (!valid || !doc)
+        if (!valid || !doc) {
             continue;
+        }
         for (std::size_t i = 0; i < input.size(); ++i) {
             BOOST_TEST(!bc::validate_canonical(input.first(i)));
             BOOST_TEST(!bc::views::parse_view(input.first(i)));

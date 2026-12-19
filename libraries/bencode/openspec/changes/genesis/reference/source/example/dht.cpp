@@ -19,7 +19,7 @@ int main() {
     std::array<std::byte, 96> output{};
     std::array<std::byte, 3> keys{};
     be::span_sink sink(output);
-    be::encoder writer(sink, {}, be::encoder_workspace{keys});
+    be::encoder writer(sink, be::serialize_options(), be::encoder_workspace{keys});
 
     // BEP 5 ping query. Supply the keys in ascending byte order at each level.
     if (!writer.begin_object() || !writer.key("a") || !writer.begin_object() || !writer.key("id") ||
@@ -29,7 +29,7 @@ int main() {
         !writer.end_object() || !writer.finish()) {
         return 1;
     }
-    auto message = be::byte_view(output).first(sink.bytes_written());
+    auto const message = be::byte_view(output).first(sink.bytes_written());
     auto doc = be::views::parse_view(message);
     if (!doc) {
         return 1;

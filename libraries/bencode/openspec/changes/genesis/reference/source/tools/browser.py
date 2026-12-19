@@ -15,10 +15,16 @@ import shlex
 import subprocess
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+from importlib import import_module
 from importlib.metadata import version
 from pathlib import Path
+from typing import Optional
 
-from playwright.sync_api import Error, sync_playwright
+# Playwright is installed only where browsers run, so it is imported by name, as the
+# superproject's optional plotting modules are.
+_sync_api = import_module("playwright.sync_api")
+Error = _sync_api.Error
+sync_playwright = _sync_api.sync_playwright
 
 SOURCE = Path(__file__).resolve().parents[1]
 MODES = ("on", "off")
@@ -80,6 +86,13 @@ def integration(root):
         raise ValueError(f"Missing Emscripten variant under {root}")
 
 
+def required(text: Optional[str], what: str) -> str:
+    """The text of an element B2's XML report always writes."""
+    if text is None:
+        raise ValueError(f"B2's XML report has a target without its {what}")
+    return text
+
+
 def suite(xml, root):
     """Follow the actual link dependencies, including fuzz.cpp and the throw hook."""
     tests = (SOURCE / "test/Jamfile").read_text()
@@ -93,17 +106,19 @@ def suite(xml, root):
         raise ValueError("Incomplete Bencode test or example registrations")
     targets = {}
     for target in ET.parse(xml).findall("targets/target"):
-        name = target.findtext("name")
+        name = required(target.findtext("name"), "name")
         if not name.endswith((".js", ".o")):
             continue
-        folder = Path(target.findtext("path"))
+        folder = Path(required(target.findtext("path"), "path"))
         if not any(part.startswith("emscripten-") for part in folder.parts):
             continue
         mode = "off" if "exception-handling-off" in folder.parts else "on"
         if (mode, name) in targets:
             raise ValueError(f"Multiple configurations for {mode} {name}")
         path = root.parents[4] / folder / name.split("//")[-1]
-        edges = [d.text for d in target.findall("dependencies/dependency") if d.text.endswith(".o")]
+        dependencies = target.findall("dependencies/dependency")
+        edges = [edge for edge in (required(d.text, "dependency") for d in dependencies)
+                 if edge.endswith(".o")]
         targets[mode, name] = path, edges
     for mode in MODES:
         for group, stems in names.items():

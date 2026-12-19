@@ -74,16 +74,18 @@ void exact_info(auto const& field) {
 }
 
 void check_tree(v::document_view const& doc) {
-    auto root = doc.root();
+    auto const root = doc.root();
     BOOST_TEST(doc.token_count() == 18 && root.encoded_size() == wire.size());
     BOOST_TEST(root.is_canonical() && !root.first_noncanonical());
     auto object = root.try_as_object();
-    if (!BOOST_TEST(object && object->size() == 5))
+    if (!BOOST_TEST(object && object->size() == 5)) {
         return;
+    }
 
     auto field = object->at("info");
-    if (!BOOST_TEST(field.has_value()))
+    if (!BOOST_TEST(field.has_value())) {
         return;
+    }
     exact_info(*field);
     auto pieces = field->at("pieces");
     BOOST_TEST(pieces && be::as_text(pieces->payload_bytes()) == "\0\xff:e"sv);
@@ -91,13 +93,15 @@ void check_tree(v::document_view const& doc) {
     BOOST_TEST(empty && empty->is_byte_string() && empty->payload_bytes().empty());
     BOOST_TEST(empty && empty->encoded_size() == 2 && empty->source_offset().value == 3);
     auto binary = root.at("a\0b");
-    if (!BOOST_TEST(binary && binary->is_array()))
+    if (!BOOST_TEST(binary && binary->is_array())) {
         return;
+    }
     auto a = binary->try_as_array();
-    if (!BOOST_TEST(a && a->size() == 3))
+    if (!BOOST_TEST(a && a->size() == 3)) {
         return;
+    }
     auto it = a->begin();
-    auto first = it++;
+    auto const first = it++;
     BOOST_TEST((*first).payload_bytes().empty() && (*first).is_byte_string());
     BOOST_TEST((*it).try_as_object()->empty());
     BOOST_TEST((*++it).try_as_array()->empty());
@@ -129,15 +133,16 @@ void check_tree(v::document_view const& doc) {
 }
 
 void check_warnings(v::document_view const& doc) {
-    auto root = doc.root();
+    auto const root = doc.root();
     BOOST_TEST(!root.is_canonical() && root.first_noncanonical() == be::byte_offset{1});
     auto d = root.try_as_object();
-    if (!BOOST_TEST(d && d->size() == 2))
+    if (!BOOST_TEST(d && d->size() == 2)) {
         return;
+    }
     auto member = d->begin();
     BOOST_TEST(be::as_text(member.key_node().encoded_bytes()) == "01:a");
     BOOST_TEST(member.key_node().first_noncanonical() == be::byte_offset{1});
-    auto child = (*member).second;
+    auto const child = (*member).second;
     BOOST_TEST(child.first_noncanonical() == be::byte_offset{9});
     BOOST_TEST(child.at(0)->is_canonical());
     BOOST_TEST(be::as_text(child.at(1)->payload_bytes()) == "abc");
@@ -152,34 +157,40 @@ void layouts() {
     auto const src = be::as_bytes(wire);
     auto const irregular = be::as_bytes(legacy);
     auto original = v::parse_view(src);
-    if (!BOOST_TEST(original.has_value()))
+    if (!BOOST_TEST(original.has_value())) {
         return;
-    auto moved = std::move(*original);
+    }
+    auto const moved = std::move(*original);
     check_tree(moved);
     auto inspected = v::inspect_view(src);
-    if (BOOST_TEST(inspected.has_value()))
+    if (BOOST_TEST(inspected.has_value())) {
         check_tree(*inspected);
+    }
     rejects(v::parse_view(irregular), be::errc::non_canonical_encoding);
     auto warning = v::inspect_view(irregular);
-    if (BOOST_TEST(warning.has_value()))
+    if (BOOST_TEST(warning.has_value())) {
         check_warnings(*warning);
+    }
 
     std::array<v::index_record, 18> storage{};
     std::array<be::parser_frame, 3> frames{};
     auto work = be::parser_workspace{frames};
     {
-        auto fixed = v::inspect_view(irregular, storage, {}, work);
-        if (BOOST_TEST(fixed.has_value()))
+        auto fixed = v::inspect_view(irregular, storage, be::parse_options(), work);
+        if (BOOST_TEST(fixed.has_value())) {
             check_warnings(*fixed);
+        }
     }
     {
         // Reusing a fixed table must clear earlier noncanonical markers.
-        auto fixed = v::parse_view(src, storage, {}, work);
-        if (BOOST_TEST(fixed.has_value()))
+        auto fixed = v::parse_view(src, storage, be::parse_options(), work);
+        if (BOOST_TEST(fixed.has_value())) {
             check_tree(*fixed);
+        }
     }
     rejects(v::parse_view(src, std::span(storage).first(17)), be::errc::workspace_exhausted);
-    rejects(v::parse_view(src, storage, {}, be::parser_workspace{std::span(frames).first(2)}),
+    rejects(v::parse_view(src, storage, be::parse_options(),
+                          be::parser_workspace{std::span(frames).first(2)}),
             be::errc::workspace_exhausted);
     rejects(v::inspect_view(irregular, std::span<v::index_record>{}),
             be::errc::workspace_exhausted);
@@ -187,8 +198,9 @@ void layouts() {
 
 void lookup() {
     auto field = v::find_view(be::as_bytes(wire), "info");
-    if (BOOST_TEST(field.has_value()))
+    if (BOOST_TEST(field.has_value())) {
         exact_info(*field);
+    }
     auto nested = v::find_view(be::as_bytes("d1:ad4:info0:e4:infoi42ee"), "info");
     BOOST_TEST(nested && be::as_text(nested->encoded_bytes()) == "i42e");
     auto empty = v::find_view(be::as_bytes(wire), "");
@@ -208,10 +220,12 @@ void lookup() {
 struct meter final : std::pmr::memory_resource {
     std::size_t requests{}, first{}, peak_request{}, live{};
 
+private:
     void* do_allocate(std::size_t n, std::size_t alignment) override {
         auto* p = std::pmr::new_delete_resource()->allocate(n, alignment);
-        if (requests++ == 0)
+        if (requests++ == 0) {
             first = n;
+        }
         peak_request = (std::max)(peak_request, n);
         live += n;
         return p;
@@ -222,7 +236,7 @@ struct meter final : std::pmr::memory_resource {
         std::pmr::new_delete_resource()->deallocate(p, n, alignment);
     }
 
-    bool do_is_equal(std::pmr::memory_resource const& other) const noexcept override {
+    [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& other) const noexcept override {
         return this == &other;
     }
 };
@@ -238,8 +252,9 @@ void initial_capacity() {
     options.initial_index_capacity = 18;
     {
         auto doc = be::parse_view(input, options, &exact);
-        if (BOOST_TEST(doc.has_value()))
+        if (BOOST_TEST(doc.has_value())) {
             check_tree(*doc);
+        }
         BOOST_TEST(exact.requests == 1 && exact.live == 18 * slot);
     }
     BOOST_TEST(exact.live == 0);
@@ -247,20 +262,22 @@ void initial_capacity() {
     meter low;
     options.initial_index_capacity = 1;
     auto grown = be::parse_view(input, options, &low);
-    if (BOOST_TEST(grown.has_value()))
+    if (BOOST_TEST(grown.has_value())) {
         check_tree(*grown);
+    }
     BOOST_TEST(low.first == slot && low.requests > 1);
 
     meter inspection;
     options.initial_index_capacity = 7;
     auto inspected = v::inspect_view(be::as_bytes(legacy), options, &inspection);
-    if (BOOST_TEST(inspected.has_value()))
+    if (BOOST_TEST(inspected.has_value())) {
         check_warnings(*inspected);
+    }
     BOOST_TEST(inspection.requests == 1 && inspection.live == 7 * sizeof(v::detail::small_record));
 
-    options.initial_index_capacity = (std::numeric_limits<std::size_t>::max)();
+    options.initial_index_capacity = std::numeric_limits<std::size_t>::max();
     meter capped;
-    auto large = be::parse_view(input, options, &capped);
+    auto const large = be::parse_view(input, options, &capped);
     BOOST_TEST(large && capped.first == input.size() * slot);
     meter scalar;
     auto one = be::parse_view(be::as_bytes("10:0123456789"), options, &scalar);
@@ -283,8 +300,9 @@ void complete_scalars() {
     options.limits.max_string_size = 10;
     options.initial_index_capacity = 3;
     auto doc = be::parse_view(be::as_bytes(mixed), options);
-    if (!BOOST_TEST(doc && doc->token_count() == 3))
+    if (!BOOST_TEST(doc && doc->token_count() == 3)) {
         return;
+    }
     auto number = doc->root().at(0);
     BOOST_TEST(number && number->is_integer() &&
                number->get_integer() == std::string_view(mixed).substr(2, 4097));
@@ -293,12 +311,13 @@ void complete_scalars() {
                be::as_text(bytes->payload_bytes()) == "012345678e");
 
     // A fast path must report the same failing byte and consumed prefix as the reader.
-    auto reject = [](std::string_view text, be::errc why, std::size_t offset, std::size_t consumed,
-                     be::limits limits = {}) {
-        be::parse_options opts{.limits = limits, .initial_index_capacity = 8};
-        auto result = be::parse_view(be::as_bytes(text), opts);
-        if (!BOOST_TEST(!result))
+    auto const reject = [](std::string_view text, be::errc why, std::size_t offset,
+                           std::size_t consumed, be::limits limits = {}) {
+        be::parse_options const opts{.limits = limits, .initial_index_capacity = 8};
+        auto const result = be::parse_view(be::as_bytes(text), opts);
+        if (!BOOST_TEST(!result)) {
             return;
+        }
         auto const& error = result.error();
         BOOST_TEST(error.code == why && error.where == be::stage::parse);
         BOOST_TEST(error.offset.value == offset && error.consumed == consumed);
@@ -325,13 +344,15 @@ void complete_scalars() {
 
 void budgets() {
     std::string many = "l";
-    for (int i = 0; i < 4095; ++i)
+    for (int i = 0; i < 4095; ++i) {
         many += "0:";
+    }
     many += 'e';
     auto const all = be::as_bytes(many);
     auto packed = v::parse_view(all);
-    if (!BOOST_TEST(packed.has_value()))
+    if (!BOOST_TEST(packed.has_value())) {
         return;
+    }
     auto a = packed->root().try_as_array();
     BOOST_TEST(a && a->size() == 4095 && a->at(4094)->source_offset().value == 8189);
     BOOST_TEST(std::ranges::distance(v::children(packed->root())) == 4095);
@@ -359,7 +380,7 @@ void budgets() {
 
     meter wide;
     options = {};
-    options.limits.max_array_elements = (std::numeric_limits<std::size_t>::max)();
+    options.limits.max_array_elements = std::numeric_limits<std::size_t>::max();
     auto tiny = v::parse_view(be::as_bytes("li1ee"), options, &wide);
     BOOST_TEST(tiny && tiny->token_count() == 2 && wide.peak_request <= 2 * slot);
 
@@ -371,7 +392,7 @@ void budgets() {
     rejects(v::find_view(be::as_bytes(wire), "info", options.limits),
             be::errc::size_limit_exceeded);
 #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
-    auto failed = v::parse_view(all, std::pmr::null_memory_resource());
+    auto const failed = v::parse_view(all, std::pmr::null_memory_resource());
     BOOST_TEST(!failed && failed.error().code == be::errc::allocation_failure &&
                failed.error().where == be::stage::index);
 #endif

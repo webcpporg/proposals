@@ -9,12 +9,15 @@
 
 import argparse
 import html
+from importlib import import_module
 from pathlib import Path
 import re
 
-from pygments import highlight
-from pygments.formatters import HtmlFormatter
-from pygments.lexers import CppLexer
+# Pygments is installed only where the tour is built, so it is imported by name, as the
+# superproject's optional plotting modules are.
+highlight = import_module('pygments').highlight
+HtmlFormatter = import_module('pygments.formatters').HtmlFormatter
+CppLexer = import_module('pygments.lexers').CppLexer
 
 # Each entry gives one responsibility and a concrete condition to check in the code.
 CHAPTERS = {

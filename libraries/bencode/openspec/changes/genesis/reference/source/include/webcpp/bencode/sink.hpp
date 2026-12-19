@@ -71,6 +71,8 @@ public:
      @return Success, or output_limit_exceeded if the sum would overflow.
     */
     [[nodiscard]] result<void> write(byte_view input) noexcept {
+        // The parentheses keep windows.h's max macro out.
+        // NOLINTNEXTLINE(readability-redundant-parentheses)
         if (input.size() > (std::numeric_limits<std::size_t>::max)() - written_) {
             return fail(errc::output_limit_exceeded, written_, stage::serialize);
         }

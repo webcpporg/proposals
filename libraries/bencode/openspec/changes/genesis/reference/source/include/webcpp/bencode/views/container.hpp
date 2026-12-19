@@ -21,8 +21,8 @@ public:
     /** Iterates only the subtree of the selected parent, excluding the parent. */
     template <traversal mode>
     static auto from(value_view parent) noexcept {
-        auto const first = parent.pos_.step();
-        auto const end = parent.pos_.next();
+        auto const first = parent.pos.step();
+        auto const end = parent.pos.next();
         return std::ranges::subrange(cursor<mode>{first, end.current},
                                      cursor<mode>{end, end.current});
     }

@@ -23,12 +23,16 @@
 namespace be = webcpp::bencode;
 namespace mi = boost::multi_index;
 
+namespace {
+
 struct file {
     std::string name;
     std::uint64_t length{};
     bool operator==(file const&) const = default;
 };
 BOOST_DESCRIBE_STRUCT(file, (), (name, length))
+
+}  // namespace
 
 using files = boost::container::vector<file>;
 using index_type = mi::multi_index_container<
@@ -43,58 +47,69 @@ int main() {
     // Read the complete wire directly into a Boost.Container vector.
     files direct;
     be::parse_into(direct, wire, ec);
-    if (ec || direct.size() != 2 || direct.front().name != "b.bin")
+    if (ec || direct.size() != 2 || direct.front().name != "b.bin") {
         return 1;
+    }
 
     // Reuse a navigable subtree, without reading the wire a second time.
     index_type projected;
     {
-        std::string input(wire);
+        std::string const input(wire);
         auto doc = be::views::parse_view(be::as_bytes(input));
-        if (!doc)
+        if (!doc) {
             return 2;
+        }
         be::adapters::project(doc->root(), projected, ec);
-        if (ec)
+        if (ec) {
             return 3;
+        }
     }
-    if (!std::ranges::equal(direct, projected))
+    if (!std::ranges::equal(direct, projected)) {
         return 4;
+    }
 
     // Feed disposable buffers directly into the same destination type.
     index_type streamed;
-    be::parser_for<index_type> p({}, &streamed);
+    be::parser_for<index_type> p(be::parse_options(), &streamed);
     for (std::size_t i = 0; i != wire.size(); ++i) {
-        char c = wire[i];
-        auto n = p.write_some(i + 1 != wire.size(), &c, 1, ec);
-        if (ec || n != 1)
+        char const c = wire[i];
+        auto const n = p.write_some(i + 1 != wire.size(), &c, 1, ec);
+        if (ec || n != 1) {
             return 5;
+        }
     }
-    if (!p.done() || !std::ranges::equal(streamed, direct))
+    if (!p.done() || !std::ranges::equal(streamed, direct)) {
         return 6;
+    }
 
-    auto encoded = be::serialize(streamed, ec);
-    if (ec || encoded != wire)
+    auto const encoded = be::serialize(streamed, ec);
+    if (ec || encoded != wire) {
         return 7;
+    }
     std::cout << encoded << '\n';
 
     // Only the application mutates records. Its first index retains array order.
     auto& by_name = streamed.get<1>();
-    auto pos = by_name.find("a.bin");
-    if (pos == by_name.end() || !by_name.replace(pos, file{"a.bin", 8}))
+    auto const pos = by_name.find("a.bin");
+    if (pos == by_name.end() || !by_name.replace(pos, file{.name = "a.bin", .length = 8})) {
         return 8;
+    }
 
     be::serializer sr;
     sr.reset(&streamed);
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): read() takes the array's capacity from its type
     char buffer[3];
     std::string result;
     while (!sr.done()) {
-        auto chunk = sr.read(buffer, ec);
-        if (ec || chunk.empty())
+        auto const chunk = sr.read(buffer, ec);
+        if (ec || chunk.empty()) {
             return 9;
+        }
         result.append(chunk);
     }
-    if (result != "ld6:lengthi42e4:name5:b.bined6:lengthi8e4:name5:a.binee")
+    if (result != "ld6:lengthi42e4:name5:b.bined6:lengthi8e4:name5:a.binee") {
         return 10;
+    }
     std::cout << result << '\n';
 }
 

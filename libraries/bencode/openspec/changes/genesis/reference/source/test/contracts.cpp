@@ -20,6 +20,8 @@ namespace mi = boost::multi_index;
 using boost::system::error_code;
 using namespace std::string_view_literals;
 
+namespace {
+
 struct file {
     std::string name{"default"};
     std::uint64_t length{1};
@@ -65,19 +67,23 @@ void check_single() {
     file copy;
     {
         auto d = be::views::parse_view(be::as_bytes("d4:infod6:lengthi42e4:name1:xee"));
-        if (!BOOST_TEST(d.has_value()))
+        if (!BOOST_TEST(d.has_value())) {
             return;
+        }
         auto info = d->root().at("info");
-        if (!BOOST_TEST(info.has_value()))
+        if (!BOOST_TEST(info.has_value())) {
             return;
+        }
         be::adapters::project(*info, copy, ec);
         BOOST_TEST(!ec && copy == single);
         auto entries = info->try_as_object();
-        if (!BOOST_TEST(entries.has_value()))
+        if (!BOOST_TEST(entries.has_value())) {
             return;
-        auto it = entries->find("name");
-        if (!BOOST_TEST(it != entries->end()))
+        }
+        auto const it = entries->find("name");
+        if (!BOOST_TEST(it != entries->end())) {
             return;
+        }
         BOOST_TEST(be::as_text((*it).first) == "name");
         BOOST_TEST(be::as_text(it.key_node().encoded_bytes()) == "4:name");
         BOOST_TEST(it.key_node().source_offset().value == 20);
@@ -102,20 +108,23 @@ void check_views() {
     be::byte_view extracted;
     {
         auto doc = be::views::inspect_view(be::as_bytes(wire));
-        if (!BOOST_TEST(doc.has_value()))
+        if (!BOOST_TEST(doc.has_value())) {
             return;
+        }
         auto obj = doc->root().try_as_object();
-        if (!BOOST_TEST(obj.has_value()))
+        if (!BOOST_TEST(obj.has_value())) {
             return;
-        auto it = obj->begin();
+        }
+        auto const it = obj->begin();
         BOOST_TEST(!it.key_node().is_canonical());
         BOOST_TEST(be::as_text(it.key_node().encoded_bytes()) == "03:key");
         BOOST_TEST(be::as_text((*it).first) == "key");
-        auto node = (*it).second;
+        auto const node = (*it).second;
         auto payload = node.try_as_byte_string();
         static_assert(std::same_as<decltype(payload), be::result<be::byte_view>>);
-        if (!BOOST_TEST(payload.has_value()))
+        if (!BOOST_TEST(payload.has_value())) {
             return;
+        }
         extracted = *payload;
         BOOST_TEST(be::as_text(node.encoded_bytes()) == "3:a\0\xff"sv);
         file a;
@@ -134,8 +143,9 @@ void check_insert_and_reset() {
     be::parse_into(out, conflict, ec);
     BOOST_TEST(ec == be::errc::sink_error && out.size() == 1 && out.begin()->length == 1);
     auto doc = be::views::parse_view(be::as_bytes(conflict));
-    if (!BOOST_TEST(doc.has_value()))
+    if (!BOOST_TEST(doc.has_value())) {
         return;
+    }
     be::adapters::project(doc->root(), out, ec);
     BOOST_TEST(ec == be::errc::sink_error && out.size() == 1);
     std::vector<file> vector;
@@ -143,8 +153,8 @@ void check_insert_and_reset() {
     BOOST_TEST(!ec && vector.size() == 2);
     BOOST_TEST(be::serialize(vector, ec) == conflict && !ec);
 
-    be::parser_for<unique_names> p({}, &out);
-    auto used = p.write_some(false, conflict.data(), conflict.size(), ec);
+    be::parser_for<unique_names> p(be::parse_options(), &out);
+    auto const used = p.write_some(false, conflict.data(), conflict.size(), ec);
     BOOST_TEST(used < conflict.size() && ec == be::errc::sink_error && !p.done());
     BOOST_TEST(p.write_some(false, "le", 2, ec) == 0 && ec == be::errc::sink_error);
     p.reset();
@@ -155,6 +165,7 @@ void check_insert_and_reset() {
     BOOST_TEST(p.write_some(false, "le", 2, ec) == 2 && p.done() && !ec);
 
     be::serializer sr;
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): read() takes the array's capacity from its type
     char buf[1];
     sr.reset(&vector);
     BOOST_TEST(sr.read(buf, ec) == "l" && !ec);
@@ -169,14 +180,14 @@ void check_workspace() {
     error_code ec;
     std::array<be::parser_frame, 2> frames{};
     {
-        be::parser_for<decltype(out)> parser(be::parser_workspace{std::span(frames).first(1)}, {},
-                                             &out);
-        auto n = parser.write_some(false, wire.data(), wire.size(), ec);
+        be::parser_for<decltype(out)> parser(be::parser_workspace{std::span(frames).first(1)},
+                                             be::parse_options(), &out);
+        auto const n = parser.write_some(false, wire.data(), wire.size(), ec);
         BOOST_TEST(n < wire.size() && ec == be::errc::workspace_exhausted);
     }
-    be::parser_for<decltype(out)> parser(be::parser_workspace{frames}, {}, &out);
+    be::parser_for<decltype(out)> parser(be::parser_workspace{frames}, be::parse_options(), &out);
     for (int i = 0; i < 2; ++i) {
-        auto n = parser.write_some(false, wire.data(), wire.size(), ec);
+        auto const n = parser.write_some(false, wire.data(), wire.size(), ec);
         BOOST_TEST(n == wire.size() && !ec && parser.done() && out.size() == 1);
         parser.reset();
     }
@@ -197,6 +208,8 @@ void check_workspace() {
     BOOST_TEST(thrown);
 #endif
 }
+
+}  // namespace
 
 int main() {
     check_workspace();

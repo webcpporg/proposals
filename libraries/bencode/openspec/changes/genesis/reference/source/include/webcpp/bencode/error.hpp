@@ -9,6 +9,7 @@
 
 #include <webcpp/bencode/config.hpp>
 
+#include <array>
 #include <boost/system/error_code.hpp>
 #include <string>
 #include <type_traits>
@@ -93,7 +94,7 @@ public:
 
     /** Returns the symbolic identifier or an unknown-code fallback. */
     std::string message(int n) const override {
-        static constexpr char const* names[] = {
+        static constexpr std::array names{
             "success",
             "invalid_token",
             "invalid_integer",
@@ -125,9 +126,10 @@ public:
             "output_limit_exceeded",
             "workspace_exhausted",
         };
-        if (n < 0 || static_cast<std::size_t>(n) >= std::size(names))
+        if (n < 0 || static_cast<std::size_t>(n) >= names.size()) {
             return "unknown_error";
-        return names[n];
+        }
+        return names[static_cast<std::size_t>(n)];
     }
 };
 

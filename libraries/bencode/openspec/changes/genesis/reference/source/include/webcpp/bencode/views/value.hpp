@@ -80,13 +80,13 @@ class strict_record {
 
 public:
     /** Maximum input byte count, including the last delimiter. */
-    static constexpr std::uint32_t input_limit = 1u << 26;
+    static constexpr std::uint32_t input_limit = 1U << 26U;
     /** Greatest one-based parent or subtree jump. */
-    static constexpr std::uint32_t token_limit = (1u << 21) - 1;
+    static constexpr std::uint32_t token_limit = (1U << 21U) - 1;
     /** Greatest representable array length or pair count. */
-    static constexpr std::uint32_t count_limit = (1u << 19) - 1;
+    static constexpr std::uint32_t count_limit = (1U << 19U) - 1;
     /** Mask for the tagged link without the high count bits. */
-    static constexpr std::uint32_t link_mask = (1u << 24) - 1;
+    static constexpr std::uint32_t link_mask = (1U << 24U) - 1;
 };
 
 static_assert(sizeof(strict_record) == 12);
@@ -124,66 +124,88 @@ struct position {
     std::size_t current{};
 
     /** Tagged subtree size for a completed record. */
-    std::size_t link() const noexcept {
-        if (records->packed)
+    [[nodiscard]] std::size_t link() const noexcept {
+        if (records->packed != nullptr) {
             return records->packed[current].link_ & strict_record::link_mask;
-        return records->small ? records->small[current].link_ : records->wide[current].link_;
+        }
+        return records->small != nullptr ? records->small[current].link_
+                                         : records->wide[current].link_;
     }
 
     /** The position following this subtree. */
-    position next() const noexcept { return {records, current + (link() >> 3)}; }
+    [[nodiscard]] position next() const noexcept {
+        return {.records = records, .current = current + (link() >> 3U)};
+    }
 
     /** The next record in preorder. */
-    position step() const noexcept { return {records, current + 1}; }
+    [[nodiscard]] position step() const noexcept {
+        return {.records = records, .current = current + 1};
+    }
 
     /** Whether the current record describes a key. */
-    bool key() const noexcept { return (link() & 4) != 0; }
+    [[nodiscard]] bool key() const noexcept { return (link() & 4U) != 0; }
 
     /** Direct child or pair count of a container. */
-    std::size_t count() const noexcept {
-        if (records->packed) {
+    [[nodiscard]] std::size_t count() const noexcept {
+        if (records->packed != nullptr) {
             auto const& r = records->packed[current];
-            return (r.begin_ >> 26) | ((r.end_ >> 27) << 6) | ((r.link_ >> 24) << 11);
+            return (r.begin_ >> 26U) | ((r.end_ >> 27U) << 6U) | ((r.link_ >> 24U) << 11U);
         }
-        return records->small ? records->small[current].body_ : records->wide[current].body_;
+        return records->small != nullptr ? records->small[current].body_
+                                         : records->wide[current].body_;
     }
 
     /** Wire type of this node. */
-    bencode::kind type() const noexcept { return static_cast<bencode::kind>(link() & 3); }
+    [[nodiscard]] bencode::kind type() const noexcept {
+        return static_cast<bencode::kind>(link() & 3U);
+    }
 
     /** First encoded byte. */
-    std::size_t start() const noexcept {
-        if (records->packed)
+    [[nodiscard]] std::size_t start() const noexcept {
+        if (records->packed != nullptr) {
             return records->packed[current].begin_ & (strict_record::input_limit - 1);
-        return records->small ? records->small[current].begin_ : records->wide[current].begin_;
+        }
+        return records->small != nullptr ? records->small[current].begin_
+                                         : records->wide[current].begin_;
     }
 
     /** End of the original encoding. */
-    std::size_t end() const noexcept {
-        if (records->packed)
-            return records->packed[current].end_ & ((1u << 27) - 1);
-        return records->small ? records->small[current].end_ : records->wide[current].end_;
+    [[nodiscard]] std::size_t end() const noexcept {
+        if (records->packed != nullptr) {
+            return records->packed[current].end_ & ((1U << 27U) - 1);
+        }
+        return records->small != nullptr ? records->small[current].end_
+                                         : records->wide[current].end_;
     }
 
     /** First non-minimal length marker, or the native sentinel. */
-    std::size_t warning() const noexcept {
-        if (records->packed)
+    [[nodiscard]] std::size_t warning() const noexcept {
+        if (records->packed != nullptr) {
             return absent;
-        if (records->small) {
+        }
+        if (records->small != nullptr) {
             auto const w = records->small[current].warning_;
             return w == UINT32_MAX ? absent : w;
         }
         return records->wide[current].warning_;
     }
 
+    /** First payload byte of a byte string or an integer. */
+    [[nodiscard]] std::size_t payload_start() const noexcept {
+        if (records->packed != nullptr) {
+            return start() + (records->packed[current].begin_ >> 26U);
+        }
+        return records->small != nullptr ? records->small[current].body_
+                                         : records->wide[current].body_;
+    }
+
     /** A byte string's payload or the signed decimal inside an integer. */
-    byte_view payload() const noexcept {
+    [[nodiscard]] byte_view payload() const noexcept {
         auto const k = type();
-        if (k != kind::integer && k != kind::byte_string)
+        if (k != kind::integer && k != kind::byte_string) {
             return {};
-        auto const offset = records->packed  ? start() + (records->packed[current].begin_ >> 26)
-                            : records->small ? records->small[current].body_
-                                             : records->wide[current].body_;
+        }
+        auto const offset = payload_start();
         return records->source.subspan(offset, end() - offset - (k == kind::integer ? 1 : 0));
     }
 };
@@ -192,10 +214,10 @@ struct position {
 class node {
 protected:
     /** Position in the checked source and table. */
-    position pos_;
+    position pos;
 
     /** Binds a position published by the index builder. */
-    explicit node(position pos) noexcept : pos_(pos) {}
+    explicit node(position at) noexcept : pos(at) {}
 
     /** Assigns a handle without permitting cross-kind assignment via this base. */
     node& operator=(node const&) = default;
@@ -206,39 +228,40 @@ public:
     /** Returns the first byte including the marker or length.
      @return The absolute byte offset.
     */
-    [[nodiscard]] byte_offset source_offset() const noexcept { return byte_offset{pos_.start()}; }
+    [[nodiscard]] byte_offset source_offset() const noexcept { return byte_offset{pos.start()}; }
 
     /** Locates the item in the original input.
      @return The half-open interval including both container delimiters.
     */
     [[nodiscard]] bencode::source_range source_range() const noexcept {
-        return {source_offset(), byte_offset{pos_.end()}};
+        return {.begin = source_offset(), .end = byte_offset{pos.end()}};
     }
 
     /** Measures the original item.
      @return The original byte count, including non-minimal prefixes.
     */
-    [[nodiscard]] std::size_t encoded_size() const noexcept { return pos_.end() - pos_.start(); }
+    [[nodiscard]] std::size_t encoded_size() const noexcept { return pos.end() - pos.start(); }
 
     /** Borrows the original encoding without rebuilding the item.
      @return A span that depends only on the source once extracted.
     */
     [[nodiscard]] byte_view encoded_bytes() const noexcept {
-        return pos_.records->source.subspan(pos_.start(), encoded_size());
+        return pos.records->source.subspan(pos.start(), encoded_size());
     }
 
     /** Reports whether the entire subtree passed the canonical profile.
      @return True if no irregular length occurs in the subtree.
     */
-    [[nodiscard]] bool is_canonical() const noexcept { return pos_.warning() == absent; }
+    [[nodiscard]] bool is_canonical() const noexcept { return pos.warning() == absent; }
 
     /** Reports the first non-minimal length anywhere inside this item.
      @return Its absolute first byte, or no offset for a canonical item.
     */
     [[nodiscard]] std::optional<byte_offset> first_noncanonical() const noexcept {
-        if (is_canonical())
+        if (is_canonical()) {
             return std::nullopt;
-        return byte_offset{pos_.warning()};
+        }
+        return byte_offset{pos.warning()};
     }
 };
 
@@ -249,7 +272,7 @@ enum class traversal {
     /** One key-value pair per member. */
     pairs,
     /** Every descendant except object keys. */
-    descendants
+    descendants,
 };
 template <traversal>
 class cursor;
@@ -267,13 +290,13 @@ class value_view : public detail::node {
     template <detail::traversal>
     friend class detail::cursor;
 
-    explicit value_view(detail::position pos) noexcept : node(pos) {}
+    explicit value_view(detail::position at) noexcept : node(at) {}
 
 public:
     /** Identifies this value.
      @return One of the four wire kinds.
     */
-    [[nodiscard]] bencode::kind kind() const noexcept { return pos_.type(); }
+    [[nodiscard]] bencode::kind kind() const noexcept { return pos.type(); }
 
     /** Checks for an integer.
      @return True for an integer.
@@ -298,7 +321,7 @@ public:
     /** Extracts scalar content.
      @return Signed decimal, raw bytes or an empty span for either container.
     */
-    [[nodiscard]] byte_view payload_bytes() const noexcept { return pos_.payload(); }
+    [[nodiscard]] byte_view payload_bytes() const noexcept { return pos.payload(); }
 
     /** Borrow the signed decimal in constant time without either wire marker.
         @pre is_integer() is true.
@@ -307,7 +330,7 @@ public:
     */
     [[nodiscard]] std::string_view get_integer() const noexcept {
         BOOST_ASSERT(is_integer());
-        return as_text(pos_.payload());
+        return as_text(pos.payload());
     }
 
     /** Convert the entire integer to T without allocating or changing the view.
@@ -319,20 +342,25 @@ public:
     */
     template <integer_target T>
     [[nodiscard]] boost::system::result<T> try_to_number() const noexcept {
-        if (!is_integer())
+        if (!is_integer()) {
             return make_error_code(errc::type_mismatch);
+        }
         auto const digits = get_integer();
         if constexpr (std::unsigned_integral<T>) {
-            if (digits.front() == '-')
+            if (digits.front() == '-') {
                 return make_error_code(errc::integer_overflow);
+            }
         }
         T value{};
-        auto const end = digits.data() + digits.size();
-        auto const r = boost::charconv::from_chars(digits.data(), end, value, 10);
-        if (r.ec == std::errc::result_out_of_range)
+        auto const* const end = digits.data() + digits.size();
+        auto const r =
+            boost::charconv::from_chars(digits.data(), digits.data() + digits.size(), value, 10);
+        if (r.ec == std::errc::result_out_of_range) {
             return make_error_code(errc::integer_overflow);
-        if (r.ec != std::errc{} || r.ptr != end)
+        }
+        if (r.ec != std::errc{} || r.ptr != end) {
             return make_error_code(errc::type_mismatch);
+        }
         return value;
     }
 
@@ -388,15 +416,17 @@ public:
      @return The associated child or a lookup error.
     */
     template <std::size_t N>
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): a string literal keeps its length in its type
     [[nodiscard]] result<value_view> at(char const (&key)[N]) const noexcept {
         return at(as_bytes(key));
     }
 };
 
 inline result<byte_view> value_view::try_as_byte_string() const noexcept {
-    if (!is_byte_string())
-        return fail(errc::type_mismatch, pos_.start(), stage::index);
-    return pos_.payload();
+    if (!is_byte_string()) {
+        return fail(errc::type_mismatch, pos.start(), stage::index);
+    }
+    return pos.payload();
 }
 
 namespace detail {
@@ -411,8 +441,9 @@ class cursor {
     /** Keys participate in pairs but never appear as independent values. */
     void skip_key() noexcept {
         if constexpr (mode != traversal::pairs) {
-            if (pos_.current != end_ && pos_.key())
+            if (pos_.current != end_ && pos_.key()) {
                 pos_ = pos_.step();
+            }
         }
     }
 
@@ -463,12 +494,13 @@ public:
 
     /** Advances by one value, skipping nested data in constant time. */
     cursor& operator++() noexcept {
-        if constexpr (mode == traversal::pairs)
+        if constexpr (mode == traversal::pairs) {
             pos_ = pos_.step().next();
-        else if constexpr (mode == traversal::descendants)
+        } else if constexpr (mode == traversal::descendants) {
             pos_ = pos_.step();
-        else
+        } else {
             pos_ = pos_.next();
+        }
         skip_key();
         return *this;
     }
@@ -486,7 +518,7 @@ public:
 class array_view : public detail::node, public std::ranges::view_base {
     friend class value_view;
 
-    explicit array_view(detail::position pos) noexcept : node(pos) {}
+    explicit array_view(detail::position at) noexcept : node(at) {}
 
 public:
     /** Independent forward cursor over elements. */
@@ -499,17 +531,17 @@ public:
     /** Returns a cursor to the first child.
      @return Begin position, equal to end for an empty array.
     */
-    [[nodiscard]] iterator begin() const noexcept { return {pos_.step(), pos_.next().current}; }
+    [[nodiscard]] iterator begin() const noexcept { return {pos.step(), pos.next().current}; }
 
     /** Returns the first position beyond the array.
      @return Past-the-end cursor.
     */
-    [[nodiscard]] iterator end() const noexcept { return {pos_.next(), pos_.next().current}; }
+    [[nodiscard]] iterator end() const noexcept { return {pos.next(), pos.next().current}; }
 
     /** Counts immediate children.
      @return The parsed array length.
     */
-    [[nodiscard]] std::size_t size() const noexcept { return pos_.count(); }
+    [[nodiscard]] std::size_t size() const noexcept { return pos.count(); }
 
     /** Checks whether the array has any elements.
      @return True for an empty array.
@@ -521,11 +553,13 @@ public:
      @return The child, or index_out_of_range.
     */
     [[nodiscard]] result<value_view> at(std::size_t index) const noexcept {
-        if (index >= size())
-            return fail(errc::index_out_of_range, pos_.start(), stage::index);
+        if (index >= size()) {
+            return fail(errc::index_out_of_range, pos.start(), stage::index);
+        }
         auto cursor = begin();
-        for (std::size_t i = 0; i < index; ++i)
+        for (std::size_t i = 0; i < index; ++i) {
             ++cursor;
+        }
         return *cursor;
     }
 };
@@ -534,7 +568,7 @@ public:
 class object_view : public detail::node, public std::ranges::view_base {
     friend class value_view;
 
-    explicit object_view(detail::position pos) noexcept : node(pos) {}
+    explicit object_view(detail::position at) noexcept : node(at) {}
 
 public:
     /** Non-owning binary key. */
@@ -551,17 +585,17 @@ public:
     /** Starts iteration.
      @return The first entry, or end if empty.
     */
-    [[nodiscard]] iterator begin() const noexcept { return {pos_.step(), pos_.next().current}; }
+    [[nodiscard]] iterator begin() const noexcept { return {pos.step(), pos.next().current}; }
 
     /** Ends iteration.
      @return Past-the-end cursor.
     */
-    [[nodiscard]] iterator end() const noexcept { return {pos_.next(), pos_.next().current}; }
+    [[nodiscard]] iterator end() const noexcept { return {pos.next(), pos.next().current}; }
 
     /** Counts members.
      @return The validated number of pairs.
     */
-    [[nodiscard]] std::size_t size() const noexcept { return pos_.count(); }
+    [[nodiscard]] std::size_t size() const noexcept { return pos.count(); }
 
     /** Checks whether the object has members.
      @return True for an empty object.
@@ -574,11 +608,13 @@ public:
     */
     [[nodiscard]] iterator find(byte_view key) const noexcept {
         for (auto it = begin(); it != end(); ++it) {
-            auto current = (*it).first;
-            if (byte_less{}(current, key))
+            auto const current = (*it).first;
+            if (byte_less{}(current, key)) {
                 continue;
-            if (byte_less{}(key, current))
+            }
+            if (byte_less{}(key, current)) {
                 break;
+            }
             return it;
         }
         return end();
@@ -596,6 +632,7 @@ public:
      @return A matching cursor or the end cursor.
     */
     template <std::size_t N>
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): a string literal keeps its length in its type
     [[nodiscard]] iterator find(char const (&key)[N]) const noexcept {
         return find(as_bytes(key));
     }
@@ -605,9 +642,10 @@ public:
      @return The associated value, or key_not_found.
     */
     [[nodiscard]] result<value_view> at(byte_view key) const noexcept {
-        auto cursor = find(key);
-        if (cursor == end())
-            return fail(errc::key_not_found, pos_.start(), stage::index);
+        auto const cursor = find(key);
+        if (cursor == end()) {
+            return fail(errc::key_not_found, pos.start(), stage::index);
+        }
         return (*cursor).second;
     }
 
@@ -625,40 +663,49 @@ public:
      @return The associated child or a lookup error.
     */
     template <std::size_t N>
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): a string literal keeps its length in its type
     [[nodiscard]] result<value_view> at(char const (&key)[N]) const noexcept {
         return at(as_bytes(key));
     }
 };
 
 inline result<array_view> value_view::try_as_array() const noexcept {
-    if (!is_array())
-        return fail(errc::type_mismatch, pos_.start(), stage::index);
-    return array_view{pos_};
+    if (!is_array()) {
+        return fail(errc::type_mismatch, pos.start(), stage::index);
+    }
+    return array_view{pos};
 }
 
 inline result<object_view> value_view::try_as_object() const noexcept {
-    if (!is_object())
-        return fail(errc::type_mismatch, pos_.start(), stage::index);
-    return object_view{pos_};
+    if (!is_object()) {
+        return fail(errc::type_mismatch, pos.start(), stage::index);
+    }
+    return object_view{pos};
 }
 
 inline result<value_view> value_view::at(std::size_t index) const noexcept {
     auto range = try_as_array();
-    if (!range)
+    if (!range) {
         return range.error();
-    return range->at(index);
+    }
+    return range.unsafe_value().at(index);
 }
 
 inline result<value_view> value_view::at(byte_view key) const noexcept {
     auto range = try_as_object();
-    if (!range)
+    if (!range) {
         return range.error();
-    return range->at(key);
+    }
+    return range.unsafe_value().at(key);
 }
 
 }  // namespace webcpp::bencode::views
 
+// The standard explicitly permits enable_borrowed_range specializations for
+// program-defined types.
+// NOLINTNEXTLINE(bugprone-std-namespace-modification,cert-dcl58-cpp)
 namespace std::ranges {
+
 template <>
 inline constexpr bool enable_borrowed_range<webcpp::bencode::views::array_view> = true;
 template <>

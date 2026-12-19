@@ -26,7 +26,7 @@ enum class stage {
     /** Map a value to or from an application type. */
     convert,
     /** Deliver an event to a receiver. */
-    handler
+    handler,
 };
 
 /** A self-contained failure that retains neither the source nor its keys. */
@@ -50,7 +50,7 @@ struct diagnostic {
  @return A diagnostic with the supplied reason, position and stage.
 */
 inline diagnostic fail(errc code, std::size_t offset = 0, stage where = stage::parse) noexcept {
-    return {code, byte_offset{offset}, where};
+    return {.code = code, .offset = byte_offset{offset}, .where = where};
 }
 
 /** Handle misuse of a checked accessor on an unsuccessful result.

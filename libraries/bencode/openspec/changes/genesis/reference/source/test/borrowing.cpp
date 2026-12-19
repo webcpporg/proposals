@@ -8,11 +8,12 @@
 #include <webcpp/bencode/basic_parser.hpp>
 #include <webcpp/bencode/views.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <memory_resource>
+#include <print>
 #include <span>
 #include <string>
 #include <string_view>
@@ -32,12 +33,12 @@ constexpr std::size_t tokens = 7;
 struct index_meter final : std::pmr::memory_resource {
     std::size_t allocations{}, live{}, peak{};
 
+private:
     void* do_allocate(std::size_t n, std::size_t alignment) override {
-        auto p = std::pmr::new_delete_resource()->allocate(n, alignment);
+        auto* p = std::pmr::new_delete_resource()->allocate(n, alignment);
         ++allocations;
         live += n;
-        if (live > peak)
-            peak = live;
+        peak = std::max(peak, live);
         return p;
     }
 
@@ -46,7 +47,7 @@ struct index_meter final : std::pmr::memory_resource {
         std::pmr::new_delete_resource()->deallocate(p, n, alignment);
     }
 
-    bool do_is_equal(std::pmr::memory_resource const& other) const noexcept override {
+    [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& other) const noexcept override {
         return this == &other;
     }
 };
@@ -54,76 +55,89 @@ struct index_meter final : std::pmr::memory_resource {
 void check_index(views::document_view const& doc, text input) {
     BOOST_TEST(doc.token_count() == tokens);
     auto blob = doc.root().at("blob");
-    if (!BOOST_TEST(blob.has_value()))
+    if (!BOOST_TEST(blob.has_value())) {
         return;
+    }
     auto bytes = blob->try_as_byte_string();
-    if (!BOOST_TEST(bytes.has_value()))
+    if (!BOOST_TEST(bytes.has_value())) {
         return;
+    }
     BOOST_TEST(bytes->size() == octets);
     BOOST_TEST(bytes->data() == be::as_bytes(input).data() + prefix.size());
     BOOST_TEST(be::as_text(*bytes) == input.substr(prefix.size(), octets));
 
     auto dict = doc.root().at("info");
-    if (!BOOST_TEST(dict.has_value()))
+    if (!BOOST_TEST(dict.has_value())) {
         return;
+    }
     auto number = dict->at("n");
-    if (!BOOST_TEST(number.has_value()))
+    if (!BOOST_TEST(number.has_value())) {
         return;
-    if (!BOOST_TEST(number->is_integer()))
+    }
+    if (!BOOST_TEST(number->is_integer())) {
         return;
+    }
     BOOST_TEST(number->get_integer() == decimal);
     BOOST_TEST(number->get_integer().data() == input.data() + input.find(decimal));
-    auto small = number->try_to_number<std::int64_t>();
+    auto const small = number->try_to_number<std::int64_t>();
     BOOST_TEST(!small && small.error() == be::errc::integer_overflow);
 }
 
 void check_views() {
     std::string input(prefix);
-    for (unsigned i = 0; i < octets; ++i)
+    for (unsigned i = 0; i < octets; ++i) {
         input.push_back(static_cast<char>(i));
-    input.append("4:info").append(info).append("e");
-    auto wire = be::as_bytes(input);
+    }
+    input += "4:info";
+    input += info;
+    input += 'e';
+    auto const wire = be::as_bytes(input);
     std::array<be::parser_frame, 2> frames{};
     be::parser_workspace scratch{frames};
 
-    auto blob = views::find_view(wire, "blob", {}, scratch);
-    if (!BOOST_TEST(blob.has_value()))
+    auto blob = views::find_view(wire, "blob", be::limits(), scratch);
+    if (!BOOST_TEST(blob.has_value())) {
         return;
+    }
     BOOST_TEST(blob->encoded_bytes().size() == 4 + octets);
     BOOST_TEST(blob->encoded_bytes().data() == wire.data() + prefix.size() - 4);
     BOOST_TEST(be::as_text(blob->encoded_bytes().subspan(4)) ==
                text(input).substr(prefix.size(), octets));
 
-    auto raw = views::find_view(wire, "info", {}, scratch);
-    if (!BOOST_TEST(raw.has_value()))
+    auto raw = views::find_view(wire, "info", be::limits(), scratch);
+    if (!BOOST_TEST(raw.has_value())) {
         return;
+    }
     BOOST_TEST(be::as_text(raw->encoded_bytes()) == info);
     BOOST_TEST(raw->encoded_bytes().data() == wire.data() + input.find(info));
     BOOST_TEST(raw->source_range().end.value == wire.size() - 1);
     // A matching early field cannot hide an invalid suffix.
     BOOST_TEST(!views::find_view(wire.first(wire.size() - 1), "blob"));
-    auto shallow =
-        views::find_view(wire, "blob", {}, be::parser_workspace{std::span(frames).first(1)});
+    auto const shallow = views::find_view(wire, "blob", be::limits(),
+                                          be::parser_workspace{std::span(frames).first(1)});
     BOOST_TEST(!shallow && shallow.error().code == be::errc::workspace_exhausted);
 
     std::array<views::index_record, tokens> slots{};
-    auto short_index = views::parse_view(wire, std::span(slots).first(tokens - 1), {}, scratch);
+    auto const short_index =
+        views::parse_view(wire, std::span(slots).first(tokens - 1), be::parse_options(), scratch);
     BOOST_TEST(!short_index && short_index.error().code == be::errc::workspace_exhausted);
-    auto fixed = views::parse_view(wire, slots, {}, scratch);
-    if (!BOOST_TEST(fixed.has_value()))
+    auto fixed = views::parse_view(wire, slots, be::parse_options(), scratch);
+    if (!BOOST_TEST(fixed.has_value())) {
         return;
+    }
     check_index(*fixed, input);
 
     index_meter meter;
     {
-        auto pmr = views::parse_view(wire, {}, &meter, scratch);
-        if (!BOOST_TEST(pmr.has_value()))
+        auto pmr = views::parse_view(wire, be::parse_options(), &meter, scratch);
+        if (!BOOST_TEST(pmr.has_value())) {
             return;
+        }
         check_index(*pmr, input);
         BOOST_TEST(meter.allocations > 0 && meter.peak >= meter.live && meter.live > 0);
-        std::printf(
-            "input=%zu tokens=%zu fixed_slot=%zu fixed_buffer=%zu frames=%zu "
-            "pmr_allocations=%zu pmr_peak=%zu pmr_live=%zu\n",
+        std::println(
+            "input={} tokens={} fixed_slot={} fixed_buffer={} frames={} "
+            "pmr_allocations={} pmr_peak={} pmr_live={}",
             wire.size(), tokens, sizeof(slots[0]), sizeof(slots), sizeof(frames), meter.allocations,
             meter.peak, meter.live);
     }
@@ -142,57 +156,66 @@ struct observer {
 
     explicit observer(std::string& out) : owned(out) {}
 
-    bool on_document_begin(code&) {
+    bool on_document_begin(code& /*unused*/) {
         owned.clear();
         return true;
     }
 
-    bool on_document_end(code&) { return result != projection::pending; }
+    bool on_document_end(code& /*unused*/) const { return result != projection::pending; }
 
-    bool on_array_begin(code&) { return false; }
+    static bool on_array_begin(code& /*unused*/) { return false; }
 
-    bool on_array_end(std::size_t, code&) { return false; }
+    static bool on_array_end(std::size_t /*unused*/, code& /*unused*/) { return false; }
 
-    bool on_dictionary_begin(code&) { return false; }
+    static bool on_dictionary_begin(code& /*unused*/) { return false; }
 
-    bool on_dictionary_end(std::size_t, code&) { return false; }
+    static bool on_dictionary_end(std::size_t /*unused*/, code& /*unused*/) { return false; }
 
-    bool on_key_part(be::byte_view, std::size_t, code&) { return false; }
+    static bool on_key_part(be::byte_view /*unused*/, std::size_t /*unused*/, code& /*unused*/) {
+        return false;
+    }
 
-    bool on_key(be::byte_view, std::size_t, code&) { return false; }
+    static bool on_key(be::byte_view /*unused*/, std::size_t /*unused*/, code& /*unused*/) {
+        return false;
+    }
 
-    bool on_bytes_part(be::byte_view, std::size_t, code&) { return false; }
+    static bool on_bytes_part(be::byte_view /*unused*/, std::size_t /*unused*/, code& /*unused*/) {
+        return false;
+    }
 
-    bool on_bytes(be::byte_view, std::size_t, code&) { return false; }
+    static bool on_bytes(be::byte_view /*unused*/, std::size_t /*unused*/, code& /*unused*/) {
+        return false;
+    }
 
     bool collect(text part, std::size_t n, projection kind) {
         BOOST_TEST(result == projection::pending);
         BOOST_TEST(n == owned.size() + part.size());
         owned.append(part);
         result = kind;
-        if (kind == projection::pending)
+        if (kind == projection::pending) {
             ++parts;
-        else
+        } else {
             final_size = part.size();
+        }
         return true;
     }
 
-    bool on_integer_part(text part, std::size_t n, code&) {
+    bool on_integer_part(text part, std::size_t n, code& /*unused*/) {
         BOOST_TEST(!part.empty());
         return collect(part, n, projection::pending);
     }
 
-    bool on_big_integer(text last, std::size_t n, code&) {
+    bool on_big_integer(text last, std::size_t n, code& /*unused*/) {
         return collect(last, n, projection::big);
     }
 
-    bool on_int64(std::int64_t value, text last, std::size_t n, code&) {
+    bool on_int64(std::int64_t value, text last, std::size_t n, code& /*unused*/) {
         collect(last, n, projection::signed64);
         BOOST_TEST(std::to_string(value) == owned);
         return true;
     }
 
-    bool on_uint64(std::uint64_t value, text last, std::size_t n, code&) {
+    bool on_uint64(std::uint64_t value, text last, std::size_t n, code& /*unused*/) {
         collect(last, n, projection::unsigned64);
         BOOST_TEST(std::to_string(value) == owned);
         return true;
@@ -203,29 +226,31 @@ struct observer {
 void feed(be::basic_parser<observer>& parser, text fragment, bool more) {
     std::string ephemeral(fragment);
     code ec;
-    auto used = parser.write_some(more, ephemeral.data(), ephemeral.size(), ec);
+    auto const used = parser.write_some(more, ephemeral.data(), ephemeral.size(), ec);
     ephemeral.assign(ephemeral.size(), '#');
     BOOST_TEST(!ec && used == fragment.size());
 }
 
 void check_decimal(text digits, projection expected) {
-    std::string wire = "i" + std::string(digits) + "e";
+    std::string const wire = "i" + std::string(digits) + "e";
     std::string owned;
     for (std::size_t cut = 0; cut <= wire.size(); ++cut) {
-        be::basic_parser<observer> parser({}, owned);
+        be::basic_parser<observer> parser(be::parse_options(), owned);
         feed(parser, text(wire).substr(0, cut), true);
         feed(parser, text(wire).substr(cut), false);
         BOOST_TEST(parser.done() && parser.handler().result == expected);
         BOOST_TEST(owned == digits);
-        if (cut == wire.size() - 1)
+        if (cut == wire.size() - 1) {
             BOOST_TEST(parser.handler().final_size == 0);
+        }
     }
     {
-        be::basic_parser<observer> parser({}, owned);
+        be::basic_parser<observer> parser(be::parse_options(), owned);
         for (std::size_t i = 0; i < wire.size(); ++i) {
             feed(parser, text(wire).substr(i, 1), i + 1 != wire.size());
-            if (i <= digits.size())
+            if (i <= digits.size()) {
                 BOOST_TEST(owned == digits.substr(0, i));
+            }
         }
         BOOST_TEST(parser.done() && parser.handler().result == expected);
         BOOST_TEST(parser.handler().parts == digits.size());
@@ -236,7 +261,7 @@ void check_decimal(text digits, projection expected) {
 
 void check_trace() {
     std::string owned;
-    be::basic_parser<observer> parser({}, owned);
+    be::basic_parser<observer> parser(be::parse_options(), owned);
     auto const& h = parser.handler();
     feed(parser, "i", true);
     BOOST_TEST(owned.empty() && h.parts == 0);
@@ -249,9 +274,9 @@ void check_trace() {
 }
 
 void check_limits() {
-    for (text wire : {"i-184467440737095516160e", "i-18446744073709551616"}) {
+    for (text const wire : {"i-184467440737095516160e", "i-18446744073709551616"}) {
         std::string owned;
-        be::basic_parser<observer> parser({}, owned);
+        be::basic_parser<observer> parser(be::parse_options(), owned);
         code ec;
         parser.write_some(false, wire.data(), wire.size(), ec);
         BOOST_TEST(ec == (wire.back() == 'e' ? be::errc::digit_limit_exceeded

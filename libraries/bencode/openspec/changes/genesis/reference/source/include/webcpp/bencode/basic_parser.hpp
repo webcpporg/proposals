@@ -67,12 +67,15 @@ struct named_events {
 
     /** Check the key limit and deliver the optional length notification. */
     be::result<void> start_key(std::size_t size, std::size_t start) {
-        if (size > Handler::max_key_size)
+        if (size > Handler::max_key_size) {
             return be::fail(be::errc::size_limit_exceeded, start);
-        error_code ec;
-        if constexpr (requires { h.on_key_size(size, ec); })
-            if (!h.on_key_size(size, ec) || ec)
+        }
+        if constexpr (requires(error_code& ec) { h.on_key_size(size, ec); }) {
+            error_code ec;
+            if (!h.on_key_size(size, ec) || ec) {
                 return error(ec, start);
+            }
+        }
         return {};
     }
 
@@ -95,10 +98,12 @@ struct named_events {
             }
             case bytes_begin:
                 length = e.count;
-                if (length > Handler::max_bytes_size)
+                if (length > Handler::max_bytes_size) {
                     return be::fail(be::errc::size_limit_exceeded, e.begin);
-                if constexpr (requires { h.on_bytes_size(length, ec); })
+                }
+                if constexpr (requires { h.on_bytes_size(length, ec); }) {
                     ok = h.on_bytes_size(length, ec);
+                }
                 break;
             case bytes_part: {
                 auto const n = e.end - e.payload;
@@ -106,15 +111,17 @@ struct named_events {
                 break;
             }
             case bytes_end:
-                if (length == 0)
+                if (length == 0) {
                     ok = h.on_bytes({}, 0, ec);
+                }
                 break;
             case integer_begin:
             case integer_part:
             case integer_end: return integer(e);
         }
-        if (!ok || ec)
+        if (!ok || ec) {
             return error(ec, e.begin);
+        }
         return be::flow::next;
     }
 };
@@ -147,8 +154,9 @@ class basic_parser {
     static parse_options bounded(parse_options opts) {
         opts.mode = framing::prefix;
         if constexpr (requires { Handler::require_canonical_lengths; }) {
-            if constexpr (Handler::require_canonical_lengths)
+            if constexpr (Handler::require_canonical_lengths) {
                 opts.policy = parsing_mode::strict;
+            }
         }
         auto& l = opts.limits;
         l.max_array_elements = (std::min)(l.max_array_elements, Handler::max_array_size);
@@ -202,7 +210,7 @@ public:
     /** Inspect the parser's handler.
         @return A const reference valid across resets until parser destruction.
     */
-    Handler const& handler() const noexcept { return handler_; }
+    [[nodiscard]] Handler const& handler() const noexcept { return handler_; }
 
     /** Check whether one root has completed.
         @return True after the handler accepts the final callback, until failure or reset.
@@ -244,7 +252,7 @@ public:
             ec = error_;
             return 0;
         }
-        auto input = size ? std::string_view(data, size) : std::string_view{};
+        auto const input = size != 0 ? std::string_view(data, size) : std::string_view{};
         auto step = reader_.consume(as_bytes(input), !more);
         if (!step) {
             auto const& d = step.error();
@@ -268,7 +276,7 @@ public:
     */
     std::size_t write_some(bool more, char const* data, std::size_t size, std::error_code& ec) {
         code tmp;
-        auto n = write_some(more, data, size, tmp);
+        auto const n = write_some(more, data, size, tmp);
         ec = tmp;
         return n;
     }

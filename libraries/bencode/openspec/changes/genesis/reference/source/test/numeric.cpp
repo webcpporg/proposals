@@ -35,13 +35,17 @@ static_assert(!has_throwing_conversion<node>);
 static_assert(has_throwing_conversion<node>);
 #endif
 
+namespace {
+
 template <class T>
 void reject(node v, be::errc expected) {
-    auto result = v.try_to_number<T>();
-    if (!BOOST_TEST(!result))
+    auto const result = v.try_to_number<T>();
+    if (!BOOST_TEST(!result)) {
         return;
+    }
     BOOST_TEST(result.error() == expected);
-    BOOST_TEST(std::string_view(result.error().category().name()) == "webcpp.bencode");
+    auto const error = result.error();
+    BOOST_TEST(std::string_view(error.category().name()) == "webcpp.bencode");
 #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
     bool threw = false;
     try {
@@ -56,12 +60,14 @@ void reject(node v, be::errc expected) {
 template <class T>
 void accept(std::string_view wire, T expected) {
     auto doc = be::views::parse_view(be::as_bytes(wire));
-    if (!BOOST_TEST(doc.has_value()))
+    if (!BOOST_TEST(doc.has_value())) {
         return;
-    auto v = doc->root();
-    if (!BOOST_TEST(v.kind() == be::kind::integer && v.is_integer()))
+    }
+    auto const v = doc->root();
+    if (!BOOST_TEST(v.kind() == be::kind::integer && v.is_integer())) {
         return;
-    auto digits = v.get_integer();
+    }
+    auto const digits = v.get_integer();
     BOOST_TEST(digits.data() == wire.data() + 1 && digits == wire.substr(1, wire.size() - 2));
     auto result = v.try_to_number<T>();
     BOOST_TEST(result && *result == expected);
@@ -75,25 +81,28 @@ void check_kinds() {
     std::string_view detached;
     {
         auto doc = be::views::parse_view(be::as_bytes(input));
-        if (!BOOST_TEST(doc.has_value()))
+        if (!BOOST_TEST(doc.has_value())) {
             return;
-        auto root = doc->root();
+        }
+        auto const root = doc->root();
         auto sig = root.at(std::size_t{0});
         auto text = root.at(1);
         auto huge = root.at(2);
         auto zero = root.at(3);
         auto array = root.at(4);
         auto object = root.at(5);
-        if (!BOOST_TEST(sig && text && huge && zero && array && object))
+        if (!BOOST_TEST(sig && text && huge && zero && array && object)) {
             return;
+        }
         BOOST_TEST(sig->kind() == be::kind::integer && sig->is_integer());
         BOOST_TEST(sig->get_integer() == "-42" && sig->get_integer().data() == input.data() + 2);
         BOOST_TEST(text->kind() == be::kind::byte_string && !text->is_integer());
         BOOST_TEST(be::as_text(text->payload_bytes()) == sig->get_integer());
         BOOST_TEST(array->kind() == be::kind::array && !array->is_integer());
         BOOST_TEST(object->kind() == be::kind::object && !object->is_integer());
-        for (auto v : {*text, *array, *object, root})
+        for (auto const v : {*text, *array, *object, root}) {
             reject<std::int16_t>(v, be::errc::type_mismatch);
+        }
         reject<std::uint64_t>(*sig, be::errc::integer_overflow);
         auto number = sig->try_to_number<std::int16_t>();
         BOOST_TEST(number && *number == -42);
@@ -107,6 +116,8 @@ void check_kinds() {
     BOOST_TEST(detached == "18446744073709551616" && detached.data() == input.data() + 12);
 }
 
+}  // namespace
+
 int main() {
     check_kinds();
     accept<std::int8_t>("i-128e", -128);
@@ -117,11 +128,12 @@ int main() {
     accept<std::int64_t>("i-9223372036854775808e", INT64_MIN);
     accept<std::int64_t>("i9223372036854775807e", INT64_MAX);
     accept<std::uint64_t>("i18446744073709551615e", UINT64_MAX);
-    for (std::string_view invalid : {"i-0e", "i+1e", "i00e", "ie", "i-e", "i1.0e", "i1eX"})
+    for (std::string_view const invalid : {"i-0e", "i+1e", "i00e", "ie", "i-e", "i1.0e", "i1eX"}) {
         BOOST_TEST(!be::views::parse_view(be::as_bytes(invalid)));
+    }
     auto wide = be::views::parse_view(be::as_bytes("i256e"));
     if (BOOST_TEST(wide.has_value())) {
-        auto v = wide->root();
+        auto const v = wide->root();
         reject<std::uint8_t>(v, be::errc::integer_overflow);
         auto n = v.try_to_number<std::uint16_t>();
         BOOST_TEST(n && *n == 256 && v.get_integer() == "256");
