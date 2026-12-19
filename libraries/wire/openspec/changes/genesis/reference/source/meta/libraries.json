@@ -2,7 +2,7 @@
     "key": "wire",
     "name": "wire",
     "authors": [
-        "WebCpp.org"
+        "R"
     ],
     "description": "Format-independent schema, ordering, mapping, visitor, cursor and incremental output contracts for WebCPP data formats.",
     "category": [
