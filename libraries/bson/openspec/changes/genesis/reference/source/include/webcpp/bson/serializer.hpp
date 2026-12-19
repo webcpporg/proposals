@@ -107,6 +107,8 @@ struct serializer_format {
     at a time, with keys, strings and binary data borrowed from the source,
     plus the length table of the plan (one 32-bit entry per document or
     array). The output equals adapters::write into the push encoder.
+    serialize_options::planned_size, when set, receives the exact size of
+    the document during the first read, before most bytes are produced.
 
     Zero capacity while output is pending is wire::errc::insufficient_buffer;
     a read before any reset is invalid_state. A failure persists until reset

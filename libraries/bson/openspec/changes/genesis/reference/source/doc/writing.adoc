@@ -69,8 +69,11 @@ between the passes is detected when a container closes (`invalid_state`),
 never written as a wrong length. Throwing `read` overloads exist when
 exceptions are enabled.
 
-`serialize(value, ec)` returns the complete document as
-`std::vector<std::byte>` through the serializer; `adapters::write(encoder,
+`serialize_options::planned_size`, when set, receives the exact size of
+the document during the first read, so an output can be allocated or a
+length announced (an HTTP `Content-Length`, for example) before the bytes
+follow. `serialize(value, ec)` uses it to return the complete document as a
+`std::vector<std::byte>` allocated once; `adapters::write(encoder,
 value)` writes the same bytes with the push encoder into any seekable sink.
 The tests check that both agree for buffers of 1, 2, 3, 7 and 4096 bytes.
 

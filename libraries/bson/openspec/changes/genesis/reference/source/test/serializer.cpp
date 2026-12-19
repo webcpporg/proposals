@@ -268,6 +268,23 @@ public:
     std::size_t calls_{};
 };
 
+void planned_size() {
+    auto const value = make_bundle();
+    std::size_t planned = 0;
+    bson::serializer sr;
+    sr.reset(&value, {.planned_size = &planned});
+    BOOST_TEST_EQ(planned, 0u);
+    error_code ec;
+    std::array<std::byte, 3> first{};
+    BOOST_TEST_EQ(sr.read(first, ec).size(), 3u);
+    // Known after the first read, before the rest is produced.
+    BOOST_TEST_EQ(planned, pushed(value).size());
+    std::size_t reported = 0;
+    auto const out = bson::serialize(value, ec, {.planned_size = &reported});
+    BOOST_TEST_EQ(reported, out.size());
+    BOOST_TEST(out == pushed(value));
+}
+
 void plan_resource() {
     counting_resource resource;
     auto const value = make_bundle();
@@ -324,6 +341,7 @@ int main() {
     reuse();
     failures();
     changed_source();
+    planned_size();
     plan_resource();
     throwing();
     return boost::report_errors();

@@ -22,6 +22,8 @@
 #include <boost/system/error_code.hpp>
 #include <boost/system/system_error.hpp>
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <memory>
 #include <span>
@@ -32,8 +34,9 @@ namespace webcpp::bson {
 /** Encode one application value as a complete BSON document.
 
     The pull serializer produces the bytes: one sizing pass validates the
-    source and records every length, one writing pass emits the bytes
-    straight into the result, which owns them. Allocation and application exceptions propagate.
+    source, records every length and gives the exact size, and one writing
+    pass emits the bytes straight into the result, allocated once. Allocation and application
+   exceptions propagate.
     @tparam T A described record or a dynamic map.
     @param value Source kept unchanged during the call.
     @param ec Cleared on success, otherwise the first failure.
@@ -43,14 +46,27 @@ namespace webcpp::bson {
 template <adapters::document_source T>
 [[nodiscard]] std::vector<std::byte> serialize(T const& value, boost::system::error_code& ec,
                                                serialize_options const& options = {}) {
+    // The first read runs the sizing plan, which reports the exact size: the
+    // rest is read straight into the result, allocated once.
+    std::size_t planned = 0;
+    auto with_size = options;
+    with_size.planned_size = &planned;
     serializer sr;
-    sr.reset(std::addressof(value), options);
-    // Read straight into the result, doubling its size when it is full.
-    std::vector<std::byte> out(256);
-    std::size_t used = 0;
+    sr.reset(std::addressof(value), with_size);
+    std::array<std::byte, 64> head;
+    auto const first = sr.read(head, ec);
+    if (ec)
+        return {};
+    if (options.planned_size)
+        *options.planned_size = planned;
+    std::vector<std::byte> out(planned);
+    std::copy(first.begin(), first.end(), out.begin());
+    std::size_t used = first.size();
     while (!sr.done()) {
-        if (used == out.size())
-            out.resize(out.size() * 2);
+        if (used == out.size()) {
+            ec = make_error_code(errc::invalid_state);
+            return {};
+        }
         used += sr.read(std::span<std::byte>(out).subspan(used), ec).size();
         if (ec)
             return {};

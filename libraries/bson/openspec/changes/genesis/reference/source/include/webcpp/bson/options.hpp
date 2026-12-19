@@ -113,6 +113,10 @@ struct serialize_options {
         document or array of the output) and of nesting beyond 16 levels;
         null selects std::pmr::get_default_resource(). */
     std::pmr::memory_resource* resource = nullptr;
+    /** When not null, receives the exact size of the document as soon as the
+        serializer's sizing plan has run, during its first read: an output
+        can be allocated, or a length announced, before the bytes follow. */
+    std::size_t* planned_size = nullptr;
 };
 
 /** Root framing of a cursor over a complete buffer. */

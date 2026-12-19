@@ -289,6 +289,8 @@ public:
         planning_ = false;
         planned_ = true;
         done_ = false;
+        if (options_.planned_size)
+            *options_.planned_size = lengths_[0];
         return {};
     }
 
