@@ -8874,6 +8874,24 @@ $G commit -m "json_schema: the default instance depth, measured against the 2020
 
 ### Task E2.11: E2 complete: 2020-12 whole, the reasons cleaned, the page, the merge
 
+> **Done 2026-12-19.** `source/` supersedes the steps below in these points:
+> - recorded again, the list did not change, so `test/known_failures/draft2020-12.json` is not in
+>   the commit; its reasons are `E5: formats`, `E5: other dialects` and the permanent one of
+>   `optional/bignum.json`, which Step 1's expected list leaves out. The runner also loses
+>   `schema_traits`, and `note_failure` and `reason_for` their schema parameter;
+> - `json_schema_annotations.expected` has `properties` first, then `title`: a node annotates its
+>   constants last (E2.8);
+> - the registry, the resolver and the meta-schema check were already on Compiling; the section
+>   References moved from it to `doc/references.adoc`, a chapter after Numbers, with the two
+>   listings;
+> - the merge fast-forwarded the canonical `main` from `8fbc1bc` to `65e0c9d`, after `ids_ok` (13
+>   commits, all signed) and the frozen files unchanged since `contract-1`. It did not rebase the
+>   superproject worktree, which holds the boost-regex-target changes uncommitted; it did not run
+>   the doc build, MrDocs being left to CI (E1.16); and `lint_clean` cannot print `lint: clean`
+>   here, its clang-tidy step finding no compilation database while a library's example needs a
+>   submodule that is absent. clang-tidy ran directly on every changed file, clean, and a script
+>   checked that the page's includes, tags and cross-references resolve.
+
 After E2.10.
 
 **Files:**

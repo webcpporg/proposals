@@ -14,12 +14,13 @@ The library is a local repository, `libs/json_schema` of a superproject worktree
 group 0 (`config.hpp`, `build.jam`, the changelog), E1 (`751bea5`), which the signed tag
 `contract-1` names, and the rule that a limit reached rejects the instance (`8fbc1bc`), which changes
 no frozen file. A second local repository, the canonical one, has the same commits and the tag on
-its `main`, and the worktrees of E2, E3 and E4 clone it on `e2`, `e3` and `e4`. E2's work is on `e2` alone: the URL policy (`8a72436`), the
+its `main`, and the worktrees of E2, E3 and E4 clone it on `e2`, `e3` and `e4`. E2's work, on `e2`: the URL policy (`8a72436`), the
 bundled meta-schemas (`e311eab`), the references (`db32bba`), the dynamic ones (`31f4d35`), the bound
 of a chain (`7685544`), the check against the meta-schemas (`d03aef8`), the custom ones (`a2e23c1`),
 the compatibility keywords (`836d418`), the annotations (`03831fd`), the fixes of task 0.7
-(`2e171c5`), `unevaluated*` (`a0de2a3`) and the measured instance depth (`4784540`). Nothing
-was pushed or published.
+(`2e171c5`), `unevaluated*` (`a0de2a3`), the measured instance depth (`4784540`) and the page of
+2020-12 whole (`65e0c9d`). The canonical `main` was fast-forwarded to `65e0c9d` on 2026-12-19, so E2
+is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 
 | Task | State |
 | --- | --- |
@@ -39,7 +40,8 @@ was pushed or published.
 | E2.8 | done: annotations, but for those of `unevaluated*` (the plan's note says where the code differs) |
 | E2.9 | done: `unevaluatedProperties` and `unevaluatedItems`, by marks the loops leave in their scope (the plan's note says where the code differs) |
 | E2.10 | done: `default_max_depth` measured, 512 and not the 1024 the specification expected (the plan's note gives the table) |
-| E2.11, E3, E4, E5, P | not started |
+| E2.11 | done: the reasons cleaned, the page, the merge (the plan's note says what the merge did not run) |
+| E3, E4, E5, P | not started |
 
 ## What was measured
 
@@ -115,6 +117,11 @@ known failures, the 76 of `unevaluated*` gone, 0 unexpected.
 E2.10, on 2026-12-19, from scratch: native 150, wasip2 148, wasip3 148, Emscripten 147, the `oracle`
 lane, and on GCC 15 the tests `options`, `hostile`, `validate`, `meta_validation` and the probe
 `meta-depth-probe`. The probe ran on wasip2, wasip3, Emscripten and natively.
+
+E2.11, on 2026-12-19, from scratch: native 150, wasip2 148, wasip3 148, Emscripten 147, every lane
+with its 8 examples and the line `suite draft2020-12: 1457 passed, 880 known failures, 0 unexpected,
+0 stale`, the `oracle` lane, and on GCC 15 the examples and `suite-draft2020-12`. The known failures
+are 878 of formats, one of other dialects and the permanent one; every required test passes.
 
 At E1's end the 2020-12 suite runner had 1137 passed, 1200 known failures. The oracle,
 `regex-oracle`, `threads-tsan` and `threads-asan` lanes passed. The lint was clean but for its

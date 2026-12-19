@@ -50,7 +50,7 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [x] 2.8 Annotations (plan: Task E2.8)
 - [x] 2.9 `unevaluated*` with marks, checkpoint and rewind (plan: Task E2.9)
 - [x] 2.10 The measured instance depth (plan: Task E2.10)
-- [ ] 2.11 E2 complete: 2020-12 whole, the reasons cleaned, the page, the merge (plan: Task E2.11)
+- [x] 2.11 E2 complete: 2020-12 whole, the reasons cleaned, the page, the merge (plan: Task E2.11)
 
 ## 3. E3: the message catalogue, the Boost.Locale header, and the proofs of output
 
