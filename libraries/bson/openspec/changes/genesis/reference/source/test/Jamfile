@@ -31,8 +31,9 @@ webcpp.run streaming : streaming.cpp ;
 webcpp.run cursor : cursor.cpp ;
 # Borrowed views: indexes, intervals, accessors, PMR and fixed storage, limits.
 webcpp.run views : views.cpp ;
-# The validating push encoder and its sinks.
-webcpp.run encoder : encoder.cpp ;
+# The validating push encoder and its sinks. Its 16 MiB policy case needs more
+# than Emscripten's fixed default heap of 16 MiB, so the heap may grow there.
+webcpp.run encoder : encoder.cpp : <toolset>emscripten:<linkflags>-sALLOW_MEMORY_GROWTH=1 ;
 # Generated documents: round trips and agreement of parser, cursor and views.
 webcpp.run differential : differential.cpp ;
 # Global allocation counts; it replaces operator new, so it runs natively only.

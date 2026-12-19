@@ -502,9 +502,10 @@ void depth() {
     bson::parse_options o;
     o.limits.max_depth = 100000;
     auto const bomb = nested(20000);
-    BOOST_TEST(via_cursor(bomb, o).ok);
-    BOOST_TEST(via_parser(bomb, o).ok);
-    // The test's own trace walk recurses, so only index this one.
+    auto const cursor = via_cursor(bomb, o);
+    BOOST_TEST(cursor.ok);
+    BOOST_TEST_EQ(via_parser(bomb, o).trace, cursor.trace);
+    BOOST_TEST_EQ(via_view(bomb, o).trace, cursor.trace);
     auto indexed = bson::parse_view(bomb, o);
     require(BOOST_TEST(indexed.has_value()));
     BOOST_TEST_EQ(indexed->record_count(), 20001u);

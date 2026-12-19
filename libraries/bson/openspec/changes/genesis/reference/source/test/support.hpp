@@ -20,8 +20,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
+#include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace webcpp::test {
@@ -392,77 +394,98 @@ inline outcome via_cursor(bson::byte_view input, bson::parse_options const& opti
     return r;
 }
 
-/** Append the logical trace of a view value, recursively. */
-inline void walk(bson::views::value_view v, std::string& trace) {
+/** The trace token of a scalar view value. */
+inline std::string scalar_token(bson::views::value_view v) {
     using bson::element_type;
+    std::uint64_t value = 0;
     switch (v.kind()) {
-        case element_type::document: {
-            token(trace, "{");
-            for (auto [k, child] : *v.as_document()) {
-                token(trace, "k" + quote(k));
-                walk(child, trace);
+        case element_type::int32:
+            value = static_cast<std::uint64_t>(static_cast<std::int64_t>(*v.as_int32()));
+            break;
+        case element_type::int64: value = static_cast<std::uint64_t>(*v.as_int64()); break;
+        case element_type::datetime: value = static_cast<std::uint64_t>(*v.as_datetime()); break;
+        case element_type::timestamp: {
+            auto ts = *v.as_timestamp();
+            value = (static_cast<std::uint64_t>(ts.seconds) << 32) | ts.increment;
+            break;
+        }
+        case element_type::boolean: value = *v.as_bool(); break;
+        default: break;
+    }
+    return scalar_token(v.kind(), value, v.encoded_bytes());
+}
+
+/** Append the logical trace of a view value, with an explicit stack (no recursion). */
+inline void walk(bson::views::value_view root, std::string& trace) {
+    using bson::element_type;
+
+    struct item {
+        std::optional<bson::views::value_view> value;
+        std::string text;
+    };
+
+    std::vector<item> work;
+    work.push_back({root, {}});
+    // Push members so that the first key is taken first.
+    auto members = [&](bson::views::object_view m) {
+        std::vector<std::pair<std::string_view, bson::views::value_view>> all(m.begin(), m.end());
+        for (auto it = all.rbegin(); it != all.rend(); ++it) {
+            work.push_back({it->second, {}});
+            work.push_back({std::nullopt, "k" + quote(it->first)});
+        }
+    };
+    while (!work.empty()) {
+        auto next = std::move(work.back());
+        work.pop_back();
+        if (!next.value) {
+            token(trace, next.text);
+            continue;
+        }
+        auto const v = *next.value;
+        switch (v.kind()) {
+            case element_type::document:
+                token(trace, "{");
+                work.push_back({std::nullopt, "}"});
+                members(*v.as_document());
+                break;
+            case element_type::array: {
+                token(trace, "[");
+                work.push_back({std::nullopt, "]"});
+                std::vector<bson::views::value_view> all(v.as_array()->begin(),
+                                                         v.as_array()->end());
+                for (auto it = all.rbegin(); it != all.rend(); ++it)
+                    work.push_back({*it, {}});
+                break;
             }
-            token(trace, "}");
-            return;
-        }
-        case element_type::array:
-            token(trace, "[");
-            for (auto child : *v.as_array())
-                walk(child, trace);
-            token(trace, "]");
-            return;
-        case element_type::string: token(trace, "s" + quote(*v.as_string())); return;
-        case element_type::javascript: token(trace, "j" + quote(*v.as_javascript())); return;
-        case element_type::symbol: token(trace, "y" + quote(*v.as_symbol())); return;
-        case element_type::binary: {
-            auto b = *v.as_binary();
-            token(trace, "x" + std::to_string(b.subtype) + ":" + to_hex(b.data));
-            return;
-        }
-        case element_type::regex: {
-            auto r = *v.as_regex();
-            token(trace, "r" + quote(r.pattern) + quote(r.options));
-            return;
-        }
-        case element_type::db_pointer: {
-            auto p = *v.as_db_pointer();
-            token(trace, "p" + quote(p.collection) + to_hex(p.id.bytes));
-            return;
-        }
-        case element_type::javascript_with_scope: {
-            auto c = *v.as_code_with_scope();
-            token(trace, "(");
-            token(trace, "c" + quote(c.code));
-            token(trace, "{");
-            for (auto [k, child] : c.scope) {
-                token(trace, "k" + quote(k));
-                walk(child, trace);
+            case element_type::string: token(trace, "s" + quote(*v.as_string())); break;
+            case element_type::javascript: token(trace, "j" + quote(*v.as_javascript())); break;
+            case element_type::symbol: token(trace, "y" + quote(*v.as_symbol())); break;
+            case element_type::binary: {
+                auto b = *v.as_binary();
+                token(trace, "x" + std::to_string(b.subtype) + ":" + to_hex(b.data));
+                break;
             }
-            token(trace, "}");
-            token(trace, ")");
-            return;
-        }
-        default: {
-            auto const raw = v.encoded_bytes();
-            std::uint64_t value = 0;
-            switch (v.kind()) {
-                case element_type::int32:
-                    value = static_cast<std::uint64_t>(static_cast<std::int64_t>(*v.as_int32()));
-                    break;
-                case element_type::int64: value = static_cast<std::uint64_t>(*v.as_int64()); break;
-                case element_type::datetime:
-                    value = static_cast<std::uint64_t>(*v.as_datetime());
-                    break;
-                case element_type::timestamp: {
-                    auto ts = *v.as_timestamp();
-                    value = (static_cast<std::uint64_t>(ts.seconds) << 32) | ts.increment;
-                    break;
-                }
-                case element_type::boolean: value = *v.as_bool(); break;
-                default: break;
+            case element_type::regex: {
+                auto r = *v.as_regex();
+                token(trace, "r" + quote(r.pattern) + quote(r.options));
+                break;
             }
-            token(trace, scalar_token(v.kind(), value, raw));
-            return;
+            case element_type::db_pointer: {
+                auto p = *v.as_db_pointer();
+                token(trace, "p" + quote(p.collection) + to_hex(p.id.bytes));
+                break;
+            }
+            case element_type::javascript_with_scope: {
+                auto c = *v.as_code_with_scope();
+                token(trace, "(");
+                token(trace, "c" + quote(c.code));
+                token(trace, "{");
+                work.push_back({std::nullopt, ")"});
+                work.push_back({std::nullopt, "}"});
+                members(c.scope);
+                break;
+            }
+            default: token(trace, scalar_token(v)); break;
         }
     }
 }
