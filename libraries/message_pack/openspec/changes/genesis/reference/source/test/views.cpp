@@ -229,7 +229,12 @@ void pmr() {
     // A huge claim fails before any record is reserved for it.
     auto const huge = hex("dd ff ff ff ff c0");
     auto const claim = views::parse_view(huge, unlimited(), &memory);
-    BOOST_TEST(claim.error().code == mp::errc::incomplete);
+    BOOST_TEST(!claim.has_value());
+    if (!claim) {
+        auto const expected =
+            sizeof(std::size_t) < 8 ? mp::errc::input_limit_exceeded : mp::errc::incomplete;
+        BOOST_TEST(claim.error().code == expected);
+    }
     BOOST_TEST(memory.largest < 1024);
     BOOST_TEST_EQ(memory.live, 0u);
     // The initial capacity is a hint, never a limit.

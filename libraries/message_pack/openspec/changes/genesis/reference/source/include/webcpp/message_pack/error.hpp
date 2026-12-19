@@ -82,22 +82,20 @@ enum class errc : int {
     workspace_exhausted = 23,
     /** Storage allocation failed. */
     allocation_failure = 24,
-    /** An output destination refused the bytes. */
-    sink_error = 25,
     /** A legal value has no lossless representation in the target. */
-    unsupported_value = 26,
+    unsupported_value = 25,
     /** A closed record lacks a required field. */
-    missing_field = 27,
+    missing_field = 26,
     /** A closed record contains a field it does not describe. */
-    unknown_field = 28,
+    unknown_field = 27,
     /** A map contains the same key twice where keys must be unique. */
-    duplicate_key = 29,
+    duplicate_key = 28,
     /** A destination container refused a complete element or entry. */
-    sink_rejected = 30,
+    sink_rejected = 29,
     /** Map keys violate the order of the deterministic profile. */
-    unordered_keys = 31,
+    unordered_keys = 30,
     /** The source shape cannot be expressed in MessagePack. */
-    unsupported_shape = 32,
+    unsupported_shape = 31,
 };
 
 namespace detail {
@@ -144,7 +142,6 @@ public:
             "invalid_width",
             "workspace_exhausted",
             "allocation_failure",
-            "sink_error",
             "unsupported_value",
             "missing_field",
             "unknown_field",

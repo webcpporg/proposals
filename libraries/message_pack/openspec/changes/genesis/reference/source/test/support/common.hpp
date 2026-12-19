@@ -314,6 +314,17 @@ inline std::string exact(mp::byte_view input, mp::parse_options const& options =
 }
 
 /** Budgets that never bind, to reach the structural checks. */
+/** The failure of a claim that only the remaining bytes refuse on a 64-bit target.
+
+    With unlimited budgets the input budget is SIZE_MAX: where size_t has 32
+    bits (wasm32), a root claiming about 2^32 bytes or members cannot fit the
+    address space, so the input budget refuses it before the remaining bytes do.
+*/
+inline std::string huge_claim_error() {
+    return sizeof(std::size_t) < 8 ? "error:input_limit_exceeded@0" : "error:incomplete@0";
+}
+
+/** Budgets that never stop a test input. */
 inline mp::parse_options unlimited() {
     mp::parse_options o;
     o.max_depth = 1u << 20;

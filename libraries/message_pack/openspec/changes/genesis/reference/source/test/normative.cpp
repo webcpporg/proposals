@@ -534,13 +534,14 @@ void malformed() {
     check({"db ff ff ff ff", "error:payload_limit_exceeded@0"});
     check({"c6 ff ff ff ff", "error:payload_limit_exceeded@0"});
     auto const open = unlimited();
-    check({"dd ff ff ff ff", "error:incomplete@0"}, open);
+    auto const huge = huge_claim_error();
+    check({"dd ff ff ff ff", huge}, open);
     check({"dd 00 00 00 02 c0", "error:incomplete@0"}, open);
-    check({"df 80 00 00 00 c0 c0", "error:incomplete@0"}, open);
-    check({"df ff ff ff ff", "error:incomplete@0"}, open);
-    check({"c9 ff ff ff ff 01", "error:incomplete@0"}, open);
-    check({"db ff ff ff ff", "error:incomplete@0"}, open);
-    check({"c6 ff ff ff ff", "error:incomplete@0"}, open);
+    check({"df 80 00 00 00 c0 c0", huge}, open);
+    check({"df ff ff ff ff", huge}, open);
+    check({"c9 ff ff ff ff 01", huge}, open);
+    check({"db ff ff ff ff", huge}, open);
+    check({"c6 ff ff ff ff", huge}, open);
     // Depth: 100000 nested arrays stop at the budget without touching the stack.
     auto deep = join(repeat(100000, 0x91), hex("c0"));
     auto const t = by_cursor(deep);

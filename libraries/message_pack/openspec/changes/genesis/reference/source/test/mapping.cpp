@@ -592,6 +592,16 @@ void incremental() {
     BOOST_TEST_EQ(wrong.error_offset(), 6u);
 }
 
+/** A category with the identity the library fixes: "message_" in ASCII. */
+class same_identity final : public boost::system::error_category {
+public:
+    constexpr same_identity() noexcept : error_category(0x6d6573736167655fULL) {}
+
+    char const* name() const noexcept override { return "probe"; }
+
+    std::string message(int) const override { return {}; }
+};
+
 void error_domain() {
     using b = adapters::detail::wire_binding;
     BOOST_TEST(b::error(wire::errc::type_mismatch) == mp::errc::type_mismatch);
@@ -609,6 +619,48 @@ void error_domain() {
     BOOST_TEST(b::error(wire::errc::incomplete) == mp::errc::incomplete);
     BOOST_TEST(b::error(wire::errc::unsupported_shape) == mp::errc::unsupported_shape);
     BOOST_TEST(b::error(wire::errc::stopped) == wire::errc::stopped);
+
+    // The category: its name, its fixed identity and one name per stable value.
+    auto const& category = mp::message_pack_category();
+    BOOST_TEST_EQ(std::string_view(category.name()), "webcpp.message_pack");
+    BOOST_TEST(category == same_identity{});
+    BOOST_TEST(mp::make_error_code(mp::errc::success).category() == category);
+    constexpr std::string_view names[] = {"success",
+                                          "incomplete",
+                                          "reserved_marker",
+                                          "invalid_timestamp",
+                                          "trailing_data",
+                                          "depth_limit_exceeded",
+                                          "input_limit_exceeded",
+                                          "payload_limit_exceeded",
+                                          "item_limit_exceeded",
+                                          "element_limit_exceeded",
+                                          "invalid_utf8",
+                                          "type_mismatch",
+                                          "integer_overflow",
+                                          "key_not_found",
+                                          "index_out_of_range",
+                                          "invalid_state",
+                                          "invalid_argument",
+                                          "handler_error",
+                                          "insufficient_buffer",
+                                          "output_limit_exceeded",
+                                          "count_mismatch",
+                                          "length_overflow",
+                                          "invalid_width",
+                                          "workspace_exhausted",
+                                          "allocation_failure",
+                                          "unsupported_value",
+                                          "missing_field",
+                                          "unknown_field",
+                                          "duplicate_key",
+                                          "sink_rejected",
+                                          "unordered_keys",
+                                          "unsupported_shape"};
+    for (std::size_t i = 0; i < std::size(names); ++i)
+        BOOST_TEST_EQ(category.message(static_cast<int>(i)), names[i]);
+    BOOST_TEST_EQ(category.message(static_cast<int>(std::size(names))), "unknown_error");
+    BOOST_TEST_EQ(static_cast<int>(mp::errc::unsupported_shape), 31);
 }
 
 }  // namespace

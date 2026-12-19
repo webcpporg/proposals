@@ -250,20 +250,19 @@ end of the input when a value was expected there. The values are stable.
 |22 |`invalid_width` |The requested wire format cannot hold the value or is not allowed.
 |23 |`workspace_exhausted` |Caller-provided storage is exhausted.
 |24 |`allocation_failure` |Storage allocation failed.
-|25 |`sink_error` |An output destination refused the bytes.
-|26 |`unsupported_value` |A legal value has no lossless representation in the target.
-|27 |`missing_field` |A closed record lacks a required field.
-|28 |`unknown_field` |A closed record contains a field it does not describe.
-|29 |`duplicate_key` |A record repeats a key, or the deterministic profile sees a key twice.
-|30 |`sink_rejected` |A destination container refused a complete element or entry.
-|31 |`unordered_keys` |Map keys violate the order of the deterministic profile.
-|32 |`unsupported_shape` |The source shape cannot be expressed in MessagePack, such as a sequence of unknown size.
+|25 |`unsupported_value` |A legal value has no lossless representation in the target.
+|26 |`missing_field` |A closed record lacks a required field.
+|27 |`unknown_field` |A closed record contains a field it does not describe.
+|28 |`duplicate_key` |A record repeats a key, or the deterministic profile sees a key twice.
+|29 |`sink_rejected` |A destination container refused a complete element or entry.
+|30 |`unordered_keys` |Map keys violate the order of the deterministic profile.
+|31 |`unsupported_shape` |The source shape cannot be expressed in MessagePack, such as a sequence of unknown size.
 |===
 
 The typed mapping reports every condition Wire shares with the MessagePack
 code of the same name; Wire's `stopped`, which has none, stays in the
-`webcpp.wire` category. A sink keeps its own codes: `span_sink` reports Wire's
-`insufficient_buffer`. `wire::forward` refuses an event MessagePack cannot
+`webcpp.wire` category. A sink reports its own codes, which the encoder keeps
+unchanged: `span_sink` reports Wire's `insufficient_buffer`. `wire::forward` refuses an event MessagePack cannot
 represent with Wire's `unsupported_value`.
 
 With exceptions enabled, the overloads of `parse_into`, `adapters::project`,
