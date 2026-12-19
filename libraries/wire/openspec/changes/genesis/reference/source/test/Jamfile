@@ -14,3 +14,5 @@ webcpp.run events : events.cpp ;
 webcpp.run hardening : hardening.cpp ;
 webcpp.run output_contracts : output_contracts.cpp ;
 webcpp.run input_contracts : input_contracts.cpp ;
+webcpp.run canonical_keys : canonical_keys.cpp ;
+webcpp.run fragment_count : fragment_count.cpp ;

@@ -194,9 +194,14 @@ The reader returns `flow::stop` after the event that completes the root, so `dri
 `stopped` and leaves what follows the root in the cursor. An event after completion is
 `invalid_state`.
 
-Record keys are matched in storage sized to the longest described key, without allocation;
-keys longer than every described key can only be unknown. A root sequence or map is cleared at
-the first event and receives each element or entry once it is complete.
+The reader matches a complete record key directly against the borrowed bytes during
+the callback. It saves only the member index. A split key uses fixed storage for
+the longest declared name and one extra byte to signal overflow. A binding can
+validate every fragment, including any suffix beyond that limit. A key longer than
+every declared name is unknown. The caller can recycle the input after each callback.
+
+The default reader clears a root sequence or map at the first event and publishes
+each new element or entry once it is complete.
 
 With `typed_reader<T, Binding, true>` the destination can retain its allocator,
 member buffers and addressable vector elements. Success discards any unused suffix.

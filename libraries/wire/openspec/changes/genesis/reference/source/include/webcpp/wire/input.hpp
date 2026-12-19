@@ -465,7 +465,7 @@ struct input_state<B, T, Reuse> : key_validation<B> {
     };
     /** The current phase. */
     phase state{};
-    /** The key received so far, truncated after longest + 1 bytes. */
+    /** Prefix of a fragmented key, truncated after longest + 1 bytes. */
     std::array<char, longest + 1> key_bytes{};
     /** Length of the stored prefix, saturated one byte beyond the longest name. */
     std::size_t key_size{};
@@ -510,7 +510,9 @@ private:
         if (e.kind != record_key_kind<B>()) {
             return fail_input<B>(ec, errc::type_mismatch);
         }
+        bool const fragmented = key_started || e.partial;
         if (!key_started) {
+            // A rejected key must still prevent a premature end of the record.
             key_size = 0;
             key_started = true;
         }
@@ -522,19 +524,21 @@ private:
                 this->validator = {};
             }
         }
-        // Keys longer than every described name can only be unknown.
-        auto const room = key_bytes.size() - (std::min)(key_size, key_bytes.size());
-        auto const n = (std::min)(room, e.data.size());
-        if (n) {
-            std::memcpy(key_bytes.data() + key_size, e.data.data(), n);
-        }
-        key_size += n;
-        if (e.partial) {
-            return accept::pending;
+        // Borrow complete keys for the lookup. Buffer a split key across events.
+        auto name = as_text(e.data);
+        if (fragmented) {
+            auto const n = (std::min)(key_bytes.size() - key_size, name.size());
+            if (n) {
+                std::memcpy(key_bytes.data() + key_size, e.data.data(), n);
+            }
+            key_size += n;
+            if (e.partial) {
+                return accept::pending;
+            }
+            name = {key_bytes.data(), key_size};
         }
         key_started = false;
-        member = key_size <= longest ? schema::find(std::string_view(key_bytes.data(), key_size))
-                                     : schema::npos;
+        member = name.size() <= longest ? schema::find(name) : schema::npos;
         if (member == schema::npos) {
             if (opt.unknown == unknown_keys::reject) {
                 return fail_input<B>(ec, errc::unknown_field);

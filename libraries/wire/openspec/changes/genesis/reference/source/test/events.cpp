@@ -13,6 +13,7 @@
 #include <boost/describe.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <memory>
@@ -163,6 +164,64 @@ void typed_input_at_every_split() {
         BOOST_TEST(reader.done());
         BOOST_TEST(out == expected);
     }
+}
+
+void record_key_storage() {
+    // Only a fragmented key needs private storage between callbacks.
+    using record = model::file_entry;
+    wire::detail::input_state<toy_binding, record, true> input;
+    record out;
+    error_code ec;
+    auto const pending = [&](wire::event const& e) {
+        BOOST_TEST(input(out, e, ec, {}) == wire::accept::pending);
+        BOOST_TEST(!ec);
+    };
+    pending({.kind = wire::event_kind::begin_map});
+    auto const unused = input.key_bytes;
+    std::string first = "name";
+    pending(wire::make_text(first));
+    BOOST_TEST(input.key_bytes == unused);
+    first.assign(first.size(), 'x');
+    pending(wire::make_text("value"));
+    std::string prefix = "len";
+    auto part = wire::make_text(prefix);
+    part.partial = true;
+    pending(part);
+    prefix.assign(prefix.size(), 'x');
+    pending(wire::make_text("gth"));
+    pending(wire::make_integer(42));
+    BOOST_TEST(input(out, {.kind = wire::event_kind::end_map}, ec, {}) == wire::accept::complete);
+    BOOST_TEST(out.name == "value" && out.size == 42);
+}
+
+struct validating_binding : toy_binding {
+    struct key_state {
+        static bool feed(wire::byte_view name) {
+            return name.empty() || name.front() != std::byte{0xff};
+        }
+
+        static bool finish() { return true; }
+    };
+};
+
+void invalid_key_blocks_publication() {
+    model::file_entry out{.name = "previous", .size = 99};
+    wire::typed_reader<model::file_entry, validating_binding> reader(out);
+    error_code ec;
+    reader({.kind = wire::event_kind::begin_map}, ec);
+    reader(wire::make_text("name"), ec);
+    reader(wire::make_text("new"), ec);
+    reader(wire::make_text("length"), ec);
+    reader(wire::make_integer(42), ec);
+    BOOST_TEST(!ec);
+    reader(wire::make_text("\xff"), ec);
+    BOOST_TEST(ec == wire::errc::invalid_text);
+    ec.clear();
+    // Skipping a rejected key must not publish the staged record.
+    reader({.kind = wire::event_kind::end_map}, ec);
+    BOOST_TEST(ec == wire::errc::type_mismatch);
+    BOOST_TEST(!reader.done());
+    BOOST_TEST(out.name == "previous" && out.size == 99);
 }
 
 struct allocator_probe {
@@ -590,6 +649,8 @@ void bridge() {
 
 int main() {
     typed_input_at_every_split();
+    record_key_storage();
+    invalid_key_blocks_publication();
     allocator_first_construction();
     publish_requires_an_element<false>();
     publish_requires_an_element<true>();

@@ -23,4 +23,5 @@ section describes changes for the next version of the collection.
 * Changed the event bridge to reject non-preferred heads it could not reproduce.
 * Fixed premature completion after a writer refused the first operation of an output traversal.
 * Fixed publication of a missing or previously published element when reusing a vector destination.
+* Matched complete record keys directly in borrowed input and kept private storage for fragments.
 // end::unreleased[]

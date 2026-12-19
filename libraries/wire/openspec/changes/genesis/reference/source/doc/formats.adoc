@@ -107,6 +107,7 @@ Keep Wire free of registration lists and dependencies on the formats or on Codec
 |===
 | Need | Integration
 | Per-value state | Define `leaf_state<T>` and `accept_leaf(state, out, event, ec)`. A fresh state accompanies each leaf. Return `pending` until complete. MessagePack checks the entire string once. UBJSON delivers blocks from an optimized byte array.
+| Record key input | Deliver a complete key as one borrowed event when available. Set `partial` on each nonfinal fragment. A binding that checks text across fragments supplies `key_state` with `feed` and `finish`. The reader also validates keys it will ignore.
 | Field names before values | Accept `begin_record(count, keys)` on the structural writer. The array has static lifetime and contains the resolved names in declaration order. A later field operation follows the selected permutation. CSV can emit a header without visiting values.
 | Long streams | Store the producer's absolute position in `event::offset` as a 64-bit unsigned byte count, even on a 32-bit host.
 | Priming errors | Provide a sticky `error()` accessor. The pump checks it even if `done()` is true before the first event.
