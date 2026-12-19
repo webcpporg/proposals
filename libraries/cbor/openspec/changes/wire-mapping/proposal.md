@@ -30,7 +30,7 @@ None.
 ## Impact
 
 - **Kind:** own, header-only C++23, BSL-1.0, Copyright (c) 2026 WebCpp.org.
-- **Implementation:** [mapping branch](https://github.com/webcpporg/cbor/tree/wire/mapping)
+- **Implementation:** [unified CBOR mapping](https://github.com/webcpporg/proposals/tree/c74940f21e0574e8dbfba1b1ac53f155cc7b8f91/libraries/data_formats/openspec/changes/genesis/reference/source/include/webcpp/data_formats/cbor)
   and [migration record](reference/STATUS.md).
 - **Status:** draft, dependent on Wire, the Codecs extension and the data_formats genesis.
 - **Breaking change:** replace `webcpp::cbor`, the `webcpp/cbor` include root and

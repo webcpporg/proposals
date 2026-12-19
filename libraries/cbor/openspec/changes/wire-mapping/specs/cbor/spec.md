@@ -25,7 +25,7 @@ Integers SHALL convert exactly with `number_out_of_range` beyond the target, flo
 A projection SHALL recurse only per nesting level of the destination type, and a destination seven container levels deep SHALL project, decode and encode with a 64 KiB stack in a debug build on every WebAssembly target.
 
 #### Scenario: The stack canary
-- **WHEN** the test `wire_stack` runs on wasip2, wasip3 and Emscripten with the stack pinned to 64 KiB
+- **WHEN** the test `cbor_wire_stack` runs on wasip2, wasip3 and Emscripten with the stack pinned to 64 KiB
 - **THEN** it passes in both exception modes
 
 ### Requirement: Representation on forwarding

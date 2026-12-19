@@ -14,7 +14,7 @@
 
 - [ ] 3.1 Differential and fuzz smoke tests: cursor, handler, typed parsing, projection and
   Codecs agree, failures included on well-formed input.
-- [ ] 3.2 Exercise the 64 KiB stack canary on all Wasm targets.
+- [x] 3.2 Exercise the 64 KiB stack canary on all Wasm targets.
 - [x] 3.3 Guide page, compiled example, changelog.
 - [x] 3.4 Wire conformance milestone on `codecs::encode` with `/webcpp/data_formats//cbor_codecs` (Wire tree).
 - [ ] 3.5 Verify the final matrix, including Clang 18 on aarch64.

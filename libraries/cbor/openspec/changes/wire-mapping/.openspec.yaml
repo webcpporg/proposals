@@ -7,5 +7,5 @@ webcpp:
   port_of: null
   status: draft
   release: null
-  implementation: https://github.com/webcpporg/cbor/tree/wire/mapping
+  implementation: https://github.com/webcpporg/proposals/tree/c74940f21e0574e8dbfba1b1ac53f155cc7b8f91/libraries/data_formats/openspec/changes/genesis/reference/source/include/webcpp/data_formats/cbor
   decided: null
