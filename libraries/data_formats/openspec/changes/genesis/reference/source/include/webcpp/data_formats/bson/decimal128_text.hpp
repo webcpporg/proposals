@@ -26,10 +26,12 @@
 namespace webcpp::data_formats::bson {
 namespace detail {
 
+/** Four little-endian limbs for a Decimal128 coefficient. */
 using decimal_words = std::array<std::uint32_t, 4>;
 
 // The coefficient fits in 113 bits. Four little-endian limbs work on
 // wasm32 and on compilers without a native 128-bit integer type.
+/** Combine the coefficient with the sign and exponent in BSON byte order. */
 [[nodiscard]] inline decimal128 decimal_pack(decimal_words words, std::uint32_t flags) noexcept {
     words[3] |= flags;
     decimal128 result;
@@ -39,12 +41,14 @@ using decimal_words = std::array<std::uint32_t, 4>;
     return result;
 }
 
+/** Match a special decimal value against its lowercase ASCII spelling. */
 [[nodiscard]] inline bool decimal_word(std::string_view input, std::string_view lower) noexcept {
     return std::ranges::equal(input, lower, [](char a, char b) {
         return a == b || (a >= 'A' && a <= 'Z' && a - 'A' == b - 'a');
     });
 }
 
+/** Consume an optional leading sign and report whether it was negative. */
 inline bool decimal_sign(std::string_view& input) noexcept {
     bool const negative = input.starts_with('-');
     if (negative || input.starts_with('+')) {
@@ -55,14 +59,20 @@ inline bool decimal_sign(std::string_view& input) noexcept {
 
 // Keep at most 34 significant digits. A discarded digit must be zero.
 // Bound the counters so that adding a signed explicit exponent is always safe.
+/** Accumulate an exact coefficient and decimal exponent with bounded counters. */
 struct decimal_digits {
     // Keep a windows.h max macro from expanding.
+    /** Maximum input length that leaves room for signed exponent arithmetic. */
     // NOLINTNEXTLINE(readability-redundant-parentheses)
     static constexpr auto max_input = (std::numeric_limits<std::int64_t>::max)() / 8;
+    /** Significant decimal digits in decreasing order of place value. */
     std::array<unsigned, 34> digits{};
+    /** Number of stored digits, zero for a zero coefficient. */
     std::size_t count{};
+    /** Power of ten applied to the stored coefficient. */
     std::int64_t exponent{};
 
+    /** Read the mantissa and reject any inexact truncation. */
     bool consume(std::string_view& input) noexcept {
         bool point = false;
         bool any = false;
@@ -91,6 +101,7 @@ struct decimal_digits {
         return any;
     }
 
+    /** Apply a signed exponent while checking every remaining character. */
     bool scale(std::string_view input) noexcept {
         if (input.empty()) {
             return true;
@@ -117,6 +128,7 @@ struct decimal_digits {
         return true;
     }
 
+    /** Rescale by exact powers of ten to fit the stored exponent range. */
     bool normalize() noexcept {
         if (count == 0) {
             exponent = std::clamp<std::int64_t>(exponent, -6176, 6111);
@@ -133,6 +145,7 @@ struct decimal_digits {
         return exponent >= -6176 && exponent <= 6111;
     }
 
+    /** Convert the stored decimal digits to a binary integer. */
     [[nodiscard]] decimal_words coefficient() const noexcept {
         decimal_words words{};
         for (std::size_t i = 0; i < count; ++i) {
@@ -147,6 +160,7 @@ struct decimal_digits {
     }
 };
 
+/** Append the canonical finite spelling for the supplied digits and exponent. */
 inline void append_decimal(std::string& out, std::string_view digits, int exponent) {
     int const adjusted = exponent + static_cast<int>(digits.size()) - 1;
     if (exponent > 0 || adjusted < -6) {

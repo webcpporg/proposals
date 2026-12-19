@@ -15,11 +15,11 @@
 
 namespace webcpp::data_formats::csv {
 
-/** Which line breaks end a record outside quotes. Inside quotes CR and LF are always data. */
+/** Which line breaks end a record outside quotes, with quoted CR and LF always treated as data. */
 enum class line_breaks : std::uint8_t {
-    /** Only CR LF, as the RFC 4180 grammar requires. A lone CR or LF is an error. */
+    /** Only CR LF, with a lone CR or LF rejected as required by RFC 4180. */
     crlf,
-    /** CR LF or a lone LF, record by record (LF compatibility). A lone CR stays an error. */
+    /** CR LF or a lone LF, with a lone CR rejected. */
     crlf_or_lf,
 };
 
@@ -39,7 +39,8 @@ enum class header_row : std::uint8_t {
     present,
 };
 
-/** What a UTF-8 byte order mark at offset zero means. U+FEFF elsewhere is ordinary text. */
+/** What a UTF-8 byte order mark at offset zero means, with U+FEFF elsewhere treated as ordinary
+ * text. */
 enum class bom_policy : std::uint8_t {
     /** The mark is an unexpected_bom error. */
     reject,
@@ -89,7 +90,7 @@ enum class duplicate_headers : std::uint8_t {
     allow,
 };
 
-/** How the bytes of a field are checked. Syntax bytes are ASCII in every policy. */
+/** How the bytes of a field are checked under the ASCII syntax rules. */
 enum class text_validation : std::uint8_t {
     /** Strict UTF-8 (no overlong form, surrogate or value above U+10FFFF); the C0 controls
         and DEL are errors except CR and LF inside quotes. */
@@ -227,8 +228,9 @@ struct encode_options {
     line_break terminator = line_break::crlf;
     /** Quoting style. */
     csv::quoting quoting = csv::quoting::minimal;
-    /** Also quote a value with a leading or trailing space or TAB. Without it such a value
-        is written as is, and every reader keeps the spaces. */
+    /** Also quote a value with a leading or trailing space or TAB.
+
+        By default the encoder writes the spaces as given and every reader keeps them. */
     bool quote_padded = false;
 };
 

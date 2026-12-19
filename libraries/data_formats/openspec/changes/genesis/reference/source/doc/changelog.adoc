@@ -14,6 +14,6 @@
 // tag::unreleased[]
 * Added Bencode, CBOR, MessagePack, BSON, UBJSON and CSV with separate headers and build targets.
 * Added incremental parsing, cursors, borrowed views, validating encoders and pull serialization.
-* Connected described records to Wire and complete value conversions to Codecs.
+* Added Wire bindings for described records and optional Codecs adapters for complete value conversions.
 * Added MongoDB Extended JSON input and Decimal128 text conversion for BSON.
 // end::unreleased[]

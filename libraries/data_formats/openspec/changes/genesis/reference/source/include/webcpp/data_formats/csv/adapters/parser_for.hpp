@@ -348,17 +348,13 @@ public:
 /** Fill a row table from native events, with the shared Wire destination rules.
 
     Every record, the header included, is one row: a sequence of fields
-    converted with the leaf grammars. The destination is cleared when the
-    table starts and receives each row once its line break or the end of
-    input arrives, through wire::commit, so a refused insertion is
-    sink_rejected. Text fields stream into their element; other leaves
-    collect their pieces, bounded by the field budget.
-
-    Row tables do not go through wire::typed_reader: the typed reader of a
-    sequence of sequences crashes Clang 18.1 at -O0 on aarch64 (its nested
-    leaf state holds a [[no_unique_address]] std::monostate); the behaviour
-    is the same.
+    converted with the leaf grammars. The incremental parser clears the
+    destination when the table starts and publishes complete rows. Direct
+    input can update existing vector rows and cells in place. A failure can
+    leave an unfinished row and an old suffix. Text fields stream into
+    their element; other leaves collect pieces within the field budget.
     @tparam T Row table destination.
+    @tparam Reuse Allow writes to existing rows and cells.
 */
 template <table_destination T, bool Reuse>
 class into_handler<T, Reuse, true> {
@@ -368,8 +364,8 @@ class into_handler<T, Reuse, true> {
 
     T* out_;
     read_options options_;
-    std::optional<row_type> row_;
-    std::optional<element> cell_;
+    std::optional<wire::sequence_input<T, binding, Reuse>> rows_;
+    wire::sequence_input<row_type, binding, Reuse> cells_;
     std::string scratch_;
     bool done_{};
 
@@ -379,11 +375,14 @@ class into_handler<T, Reuse, true> {
     }
 
     bool field(event const& e, boost::system::error_code& ec) {
+        auto& row = rows_->current(*out_);
         if constexpr (std::same_as<element, std::string>) {
-            if (!cell_) {
-                cell_.emplace();
+            bool const first = !cells_.active();
+            auto& cell = cells_.current(row);
+            if (first) {
+                cell.clear();
             }
-            cell_->append(e.data);
+            cell.append(e.data);
         } else {
             scratch_.append(e.data);
         }
@@ -391,16 +390,13 @@ class into_handler<T, Reuse, true> {
             return true;
         }
         if constexpr (!std::same_as<element, std::string>) {
-            cell_.emplace();
-            auto const r = read_text(scratch_, options_.booleans, *cell_);
+            auto const r = read_text(scratch_, options_.booleans, cells_.current(row));
             scratch_.clear();
             if (r != errc::success) {
                 return fail(ec, r);
             }
         }
-        bool const stored = wire::commit<binding>(*row_, std::move(*cell_), ec);
-        cell_.reset();
-        return stored;
+        return cells_.publish(row, ec);
     }
 
 public:
@@ -423,18 +419,20 @@ public:
                 }
                 done_ = false;
                 scratch_.clear();
-                cell_.reset();
-                wire::start<binding>(*out_);
+                // A parser reset may have interrupted either a row or a field.
+                cells_ = {};
+                rows_.emplace().begin(*out_);
                 return true;
-            case event_kind::row_begin: row_.emplace(); return true;
+            case event_kind::row_begin: cells_.begin(rows_->current(*out_)); return true;
             case event_kind::field_part:
             case event_kind::field_end: return field(e, ec);
-            case event_kind::row_end: {
-                bool const stored = wire::commit<binding>(*out_, std::move(*row_), ec);
-                row_.reset();
-                return stored;
-            }
-            case event_kind::table_end: done_ = true; return true;
+            case event_kind::row_end:
+                cells_.finish(rows_->current(*out_));
+                return rows_->publish(*out_, ec);
+            case event_kind::table_end:
+                rows_->finish(*out_);
+                done_ = true;
+                return true;
         }
         return true;
     }
@@ -491,6 +489,7 @@ using parser_for = basic_parser<adapters::detail::into_handler<T>>;
 
 namespace adapters::detail {
 
+/** Read exactly one root into the destination supplied by Codecs. */
 template <table_destination T, adapters::detail::byte_input R>
 void read_complete(T& out, R const& input, boost::system::error_code& ec,
                    read_options const& options = {}) {

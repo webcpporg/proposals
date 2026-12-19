@@ -17,7 +17,9 @@
 
 namespace webcpp::data_formats::csv {
 
-/** A one-byte element type: a character type or std::byte. */
+/** A one-byte element type: a character type or std::byte.
+    @tparam T Candidate element type.
+*/
 template <class T>
 concept byte_like =
     std::same_as<T, char> || std::same_as<T, unsigned char> || std::same_as<T, signed char> ||

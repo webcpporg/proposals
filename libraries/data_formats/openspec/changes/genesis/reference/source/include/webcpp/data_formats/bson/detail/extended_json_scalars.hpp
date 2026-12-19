@@ -29,6 +29,7 @@
 
 namespace webcpp::data_formats::bson::adapters::detail::extjson {
 
+/** Borrow an object member only if its value is a string. */
 [[nodiscard]] inline std::optional<std::string_view> text_field(boost::json::object const& object,
                                                                 std::string_view key) noexcept {
     auto const* v = object.if_contains(key);
@@ -39,6 +40,7 @@ namespace webcpp::data_formats::bson::adapters::detail::extjson {
     return std::string_view(s.data(), s.size());
 }
 
+/** Read one complete numeric token of the requested type. */
 template <class T>
 [[nodiscard]] std::optional<T> number(std::string_view text) noexcept {
     if (text.empty()) {
@@ -52,6 +54,7 @@ template <class T>
     return value;
 }
 
+/** Read a finite double or a canonical special value. */
 [[nodiscard]] inline std::optional<double> real(std::string_view text) noexcept {
     if (text == "NaN") {
         return std::numeric_limits<double>::quiet_NaN();
@@ -69,6 +72,7 @@ template <class T>
     return parsed;
 }
 
+/** Read a timestamp component in the unsigned 32-bit range. */
 [[nodiscard]] inline std::optional<std::uint32_t> timestamp_part(boost::json::object const& object,
                                                                  std::string_view key) noexcept {
     auto const* v = object.if_contains(key);
@@ -78,6 +82,7 @@ template <class T>
     return static_cast<std::uint32_t>(v->get_int64());
 }
 
+/** Decode the twelve bytes of a hexadecimal ObjectId. */
 [[nodiscard]] inline std::optional<object_id> oid(std::string_view text) {
     using octets = std::array<std::uint8_t, 12>;
     auto const raw = codecs::decode<octets>(codecs::formats::hex, text);
@@ -90,6 +95,7 @@ template <class T>
     return id;
 }
 
+/** Decode a hyphenated UUID in canonical byte order. */
 [[nodiscard]] inline std::optional<std::array<std::uint8_t, 16>> uuid(std::string_view text) {
     if (text.size() != 36) {
         return {};
@@ -113,6 +119,7 @@ template <class T>
     return *raw;
 }
 
+/** Read a UTC designator or a signed offset in minutes. */
 [[nodiscard]] inline std::optional<int> zone_minutes(std::string_view zone) {
     if (zone == "Z") {
         return 0;
@@ -130,6 +137,7 @@ template <class T>
 
 // The relaxed form has an explicit UTC designator or numeric offset and
 // up to three fractional digits. Parse only exact milliseconds.
+/** Convert a checked calendar date and zone to exact Unix milliseconds. */
 [[nodiscard]] inline std::optional<std::int64_t> iso_date(std::string_view s) {
     if (s.size() < 20 || s[4] != '-' || s[7] != '-' || s[10] != 'T' || s[13] != ':' ||
         s[16] != ':') {
@@ -174,6 +182,7 @@ template <class T>
     return instant.time_since_epoch().count();
 }
 
+/** Read a canonical or relaxed Extended JSON date. */
 [[nodiscard]] inline std::optional<std::int64_t> date(boost::json::value const& v) {
     if (auto const* s = v.if_string()) {
         return iso_date({s->data(), s->size()});

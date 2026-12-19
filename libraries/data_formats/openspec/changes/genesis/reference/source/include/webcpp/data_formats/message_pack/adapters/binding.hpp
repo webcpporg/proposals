@@ -329,6 +329,7 @@ private:
 */
 template <text_policy Text>
 struct output_binding : basic_binding<Text> {
+    /** Reject output ranges that cannot supply an element count. */
     static constexpr bool sized_ranges_only = true;
 };
 

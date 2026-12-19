@@ -43,10 +43,12 @@ struct extended_json {
 namespace adapters {
 namespace detail::extjson {
 
+/** Return the error for a malformed type wrapper. */
 [[nodiscard]] inline status invalid() noexcept {
     return make_error_code(errc::invalid_extended_json);
 }
 
+/** Recognize a reserved Extended JSON type wrapper key. */
 [[nodiscard]] inline bool wrapper(std::string_view name) noexcept {
     constexpr auto names = std::to_array<std::string_view>({
         "$numberInt",
@@ -70,6 +72,7 @@ namespace detail::extjson {
     return name.starts_with('$') && std::ranges::find(names, name) != names.end();
 }
 
+/** Walk the temporary tree and emit BSON operations without recursive descent. */
 template <class Sink>
 class writer {
     struct frame {
@@ -300,8 +303,10 @@ class writer {
     }
 
 public:
+    /** Bind the traversal to an existing BSON encoder. */
     explicit writer(encoder<Sink>& out) : out_(out) {}
 
+    /** Emit one root document and confirm encoder completion. */
     status run(json::value& root) {
         if (auto const r = document(root); !r) {
             return r;

@@ -28,7 +28,7 @@ namespace detail {
 struct index_access;
 }  // namespace detail
 
-/** Caller storage for one record of an index. Its contents are private. */
+/** Caller storage for one record of an index. */
 class row_record {
     friend struct detail::index_access;
     std::size_t begin_{};
@@ -42,7 +42,7 @@ public:
     row_record() = default;
 };
 
-/** Caller storage for one field of an index. Its contents are private. */
+/** Caller storage for one field of an index. */
 class field_record {
     friend struct detail::index_access;
     std::size_t begin_{};
@@ -228,21 +228,29 @@ public:
         }
 
         /** Offset an iterator.
+            @param i Iterator to move.
+            @param n Signed displacement.
             @return The moved copy.
         */
         friend iterator operator+(iterator i, difference_type n) noexcept { return i += n; }
 
         /** Offset an iterator.
+            @param n Signed displacement.
+            @param i Iterator to move.
             @return The moved copy.
         */
         friend iterator operator+(difference_type n, iterator i) noexcept { return i += n; }
 
         /** Offset an iterator backward.
+            @param i Iterator to move.
+            @param n Signed displacement.
             @return The moved copy.
         */
         friend iterator operator-(iterator i, difference_type n) noexcept { return i -= n; }
 
         /** Distance between positions.
+            @param a First iterator.
+            @param b Second iterator.
             @return The signed distance.
         */
         friend difference_type operator-(iterator const& a, iterator const& b) noexcept {
@@ -250,6 +258,8 @@ public:
         }
 
         /** Compare positions.
+            @param a First iterator.
+            @param b Second iterator.
             @return True for the same slot.
         */
         friend bool operator==(iterator const& a, iterator const& b) noexcept {
@@ -257,6 +267,8 @@ public:
         }
 
         /** Order positions.
+            @param a First iterator.
+            @param b Second iterator.
             @return The order of the slots.
         */
         friend std::strong_ordering operator<=>(iterator const& a, iterator const& b) noexcept {
@@ -457,21 +469,29 @@ public:
         iterator& operator-=(difference_type n) noexcept { return *this += -n; }
 
         /** Offset an iterator.
+            @param i Iterator to move.
+            @param n Signed displacement.
             @return The moved copy.
         */
         friend iterator operator+(iterator i, difference_type n) noexcept { return i += n; }
 
         /** Offset an iterator.
+            @param n Signed displacement.
+            @param i Iterator to move.
             @return The moved copy.
         */
         friend iterator operator+(difference_type n, iterator i) noexcept { return i += n; }
 
         /** Offset an iterator backward.
+            @param i Iterator to move.
+            @param n Signed displacement.
             @return The moved copy.
         */
         friend iterator operator-(iterator i, difference_type n) noexcept { return i -= n; }
 
         /** Distance between positions.
+            @param a First iterator.
+            @param b Second iterator.
             @return The signed distance.
         */
         friend difference_type operator-(iterator const& a, iterator const& b) noexcept {
@@ -479,6 +499,8 @@ public:
         }
 
         /** Compare positions.
+            @param a First iterator.
+            @param b Second iterator.
             @return True for the same record.
         */
         friend bool operator==(iterator const& a, iterator const& b) noexcept {
@@ -486,6 +508,8 @@ public:
         }
 
         /** Order positions.
+            @param a First iterator.
+            @param b Second iterator.
             @return The order of the records.
         */
         friend std::strong_ordering operator<=>(iterator const& a, iterator const& b) noexcept {

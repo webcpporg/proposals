@@ -305,7 +305,7 @@ public:
         last_empty_ = false;
     }
 
-    /** Start the table. Nothing is written.
+    /** Start the table without writing bytes.
         @return Success, invalid_state for a second table, or the stored failure.
     */
     result_type begin_table() {
@@ -319,7 +319,7 @@ public:
         return {};
     }
 
-    /** Start a record. Nothing is written.
+    /** Start a record without writing bytes.
         @return Success, invalid_state outside a table or inside a record,
         too_many_records, or the stored failure.
     */
@@ -526,7 +526,7 @@ public:
         return end_row();
     }
 
-    /** End the table. Nothing is written.
+    /** End the table without writing bytes.
         @return Success, invalid_state inside a record, missing_header when the
         dialect declares a header and no record was written, empty_table when
         the dialect reads an empty input as one record, or the stored failure.

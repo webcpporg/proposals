@@ -103,6 +103,7 @@ using parser_for = basic_parser<adapters::detail::into_handler<T, Text>>;
 
 namespace adapters::detail {
 
+/** Read exactly one root into the destination supplied by Codecs. */
 template <text_policy Text = text_policy::utf8, adapters::wire_destination<Text> T>
 void read_complete(T& out, byte_view input, boost::system::error_code& ec,
                    parse_options const& options = parse_options(),

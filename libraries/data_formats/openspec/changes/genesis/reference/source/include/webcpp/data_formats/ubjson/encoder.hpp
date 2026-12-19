@@ -449,7 +449,9 @@ public:
                !frames_.back().awaiting_value;
     }
 
-    /** Return the mandatory value marker of an optimized container, or marker::none. */
+    /** Inspect the current container's type.
+        @return The mandatory value marker of an optimized container, or marker::none.
+    */
     [[nodiscard]] marker element_type() const noexcept {
         return frames_.empty() || expects_key() ? marker::none : frames_.back().type;
     }

@@ -218,10 +218,14 @@ namespace detail {
 /** Shared builder for growable and caller-owned index storage. It is a
     consumer of the recognizer's events. */
 struct index_builder {
+    /** Caller storage for record descriptors. */
     std::span<row_record> fixed_rows;
+    /** Caller storage for field descriptors. */
     std::span<field_record> fixed_fields;
+    /** Whether to use only the supplied descriptor spans. */
     bool fixed{};
 
+    /** Translate allocation failures raised by the supplied operation. */
     template <class F>
     static errc guarded(F&& f) noexcept {
 #ifndef WEBCPP_DATA_FORMATS_CSV_NO_EXCEPTIONS
@@ -261,6 +265,7 @@ struct index_builder {
         return *b.doc.owned_;
     }
 
+    /** Start the descriptor for a new record. */
     [[nodiscard]] errc add_row(build_state& b, event const& e) const {
         row_record* slot{};
         if (fixed) {
@@ -280,6 +285,7 @@ struct index_builder {
         return errc::success;
     }
 
+    /** Append the descriptor for a complete field. */
     [[nodiscard]] errc add_field(build_state& b, event const& e) const {
         field_record* slot{};
         if (fixed) {
@@ -300,12 +306,14 @@ struct index_builder {
         return errc::success;
     }
 
+    /** Record the final byte position, field count and line break. */
     void end_row(build_state& b, event const& e) const {
         auto& slot = fixed ? fixed_rows[b.rows - 1] : owned(b).rows.back();
         index_access::close(slot, static_cast<std::size_t>(e.end - length(e.terminator)),
                             static_cast<std::size_t>(e.field), e.terminator);
     }
 
+    /** Publish the descriptor spans and counts in the document. */
     void finish(build_state& b) const {
         b.doc.records_ = b.rows;
         b.doc.fields_ = b.fields;
@@ -318,6 +326,7 @@ struct index_builder {
         }
     }
 
+    /** Apply one native event to the index under construction. */
     [[nodiscard]] errc consume(build_state& b, event const& e) const {
         switch (e.kind) {
             case event_kind::table_begin: b.doc.bom_ = e.bom; break;
@@ -330,6 +339,7 @@ struct index_builder {
         return errc::success;
     }
 
+    /** Build a borrowed document over a complete input. */
     [[nodiscard]] result<document_view> build(std::string_view input, parse_options const& options,
                                               std::pmr::memory_resource* resource) const {
         build_state b{.doc = document_view(), .resource = resource};

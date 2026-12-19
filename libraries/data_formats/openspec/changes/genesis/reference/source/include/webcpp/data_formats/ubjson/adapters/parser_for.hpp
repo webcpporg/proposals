@@ -30,6 +30,7 @@
 // NOLINTBEGIN(readability-trailing-comma)
 namespace webcpp::data_formats::ubjson::adapters::detail {
 
+/** Read exactly one root into the destination supplied by Codecs. */
 template <adapters::destination T>
 void read_complete(T& out, byte_view input, boost::system::error_code& ec,
                    parse_options const& options = {}, wire::project_options projection = {}) {

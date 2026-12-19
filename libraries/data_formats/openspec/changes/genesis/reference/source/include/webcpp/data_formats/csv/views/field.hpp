@@ -119,6 +119,8 @@ public:
         }
 
         /** Compare positions.
+            @param a First iterator.
+            @param b Second iterator.
             @return True for the same piece of the same value, or two ends.
         */
         friend bool operator==(iterator const& a, iterator const& b) noexcept {

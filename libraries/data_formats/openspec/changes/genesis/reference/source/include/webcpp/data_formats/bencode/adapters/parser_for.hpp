@@ -426,6 +426,7 @@ using parser_for = basic_parser<adapters::detail::into_handler<T>>;
 
 namespace adapters::detail {
 
+/** Read exactly one root into the destination supplied by Codecs. */
 template <adapters::detail::destination T>
 void read_complete(T& out, std::string_view input, boost::system::error_code& ec,
                    parse_options const& opts = {}) {

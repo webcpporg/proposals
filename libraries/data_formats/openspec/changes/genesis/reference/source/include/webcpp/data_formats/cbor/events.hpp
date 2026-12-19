@@ -47,6 +47,7 @@ struct event_location {
     /** Physical initial byte of the affected item or encoded chunk. */
     std::size_t item_offset{};
     /** True for an integer, tag or definite length head with an overlong argument.
+
         Other events, including payload fragments and synthetic boundaries, leave this false.
     */
     bool non_preferred{};

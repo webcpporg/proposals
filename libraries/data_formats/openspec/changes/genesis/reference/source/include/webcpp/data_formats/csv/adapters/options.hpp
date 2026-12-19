@@ -33,6 +33,7 @@ struct read_options {
     /** Dialect and budgets of the input; the header is present by default. */
     csv::parse_options parsing{.dialect = table_dialect};
     /** Columns no member describes: unknown_field, or skipped with unknown_keys::ignore.
+
         A missing column is always missing_field. */
     wire::unknown_keys unknown_columns = wire::unknown_keys::reject;
     /** The texts of bool members; without them a bool member is unsupported_value. */
