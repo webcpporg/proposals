@@ -129,7 +129,7 @@ public:
         if (value.size() > bounds.max_string_size) {
             return reject(errc::size_limit_exceeded);
         }
-        auto const first = header_.data();
+        auto* const first = header_.data();
         auto const end = boost::charconv::to_chars(first, first + header_.size() - 1, value.size());
         auto const digits = static_cast<std::size_t>(end.ptr - first);
         if (digits > bounds.max_length_digits) {
@@ -151,7 +151,7 @@ public:
         if (digits.size() > bounds.max_integer_digits) {
             return reject(errc::digit_limit_exceeded);
         }
-        for (auto c : digits) {
+        for (auto const c : digits) {
             if (c < '0' || c > '9') {
                 return reject(errc::invalid_integer);
             }
@@ -163,8 +163,8 @@ public:
     template <byte_sink_for Sink>
     result<void> send(Sink& sink) {
         while (!empty()) {
-            auto part = next_part();
-            auto accepted = sink.write(part);
+            auto const part = next_part();
+            auto const accepted = sink.write(part);
             if (!accepted) {
                 failure_ = accepted.error();
                 if (failure_->code == errc::success) {
@@ -181,7 +181,7 @@ public:
     std::size_t copy_into(buffer output) noexcept {
         std::size_t n{};
         while (!empty() && !output.empty()) {
-            auto part = next_part();
+            auto const part = next_part();
             auto const take = (std::min)(part.size(), output.size());
             std::memcpy(output.data(), part.data(), take);
             advance(take);

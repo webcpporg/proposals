@@ -28,12 +28,16 @@ namespace detail {
 template <class H>
 [[nodiscard]] result<progress> read_index(H& handler, byte_view input, parse_options opts,
                                           std::optional<parser_workspace> work) {
-    auto run = [&](parser_workspace storage) {
+    auto const run = [&](parser_workspace storage) {
         reader<H, true> parser(handler, opts, storage, input);
         return parser.consume(input, true);
     };
-    if (work)
+    if (work) {
         return run(*work);
+    }
+    // The reader writes each frame before it reads it; zeroing 64 frames, 3 KiB on a 64-bit
+    // target, would cost every document.
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
     std::array<parser_frame, 64> frames;
     return run({frames});
 }
@@ -70,6 +74,9 @@ template <event_handler_for H>
 */
 template <event_handler_for H>
 [[nodiscard]] result<progress> read_all(H& handler, byte_view input, parse_options opts = {}) {
+    // The reader writes each frame before it reads it; zeroing 64 frames, 3 KiB on a 64-bit
+    // target, would cost every document.
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
     std::array<parser_frame, 64> frames;
     return read_all(handler, input, opts, {frames});
 }
@@ -85,9 +92,10 @@ template <event_handler_for H>
 [[nodiscard]] inline result<void> validate_canonical(byte_view input, limits bounds,
                                                      parser_workspace work) {
     auto discard = [](event const&) -> result<flow> { return flow::next; };
-    auto outcome = read_all(discard, input, parse_options{bounds}, work);
-    if (!outcome)
+    auto const outcome = read_all(discard, input, parse_options{.limits = bounds}, work);
+    if (!outcome) {
         return outcome.error();
+    }
     return {};
 }
 
@@ -97,7 +105,11 @@ template <event_handler_for H>
  @return Success after the final byte or a diagnostic.
 */
 [[nodiscard]] inline result<void> validate_canonical(byte_view input, limits bounds = {}) {
+    // The reader writes each frame before it reads it; zeroing 64 frames, 3 KiB on a 64-bit
+    // target, would cost every document.
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
     std::array<parser_frame, 64> frames;
+
     return validate_canonical(input, bounds, {frames});
 }
 

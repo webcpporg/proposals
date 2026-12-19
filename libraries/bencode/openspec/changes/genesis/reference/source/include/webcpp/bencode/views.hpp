@@ -46,7 +46,7 @@ public:
      @return Half-open byte interval relative to the input.
     */
     [[nodiscard]] bencode::source_range source_range() const noexcept {
-        return {{begin_}, {begin_ + bytes_.size()}};
+        return {.begin = {begin_}, .end = {begin_ + bytes_.size()}};
     }
 };
 
@@ -67,7 +67,7 @@ struct field_selector {
     errc open(event const& e, kind type) noexcept {
         if (type == kind::object || type == kind::array) {
             ++depth;
-        } else if (e.type == event_kind::key && depth == 1 && !begin &&
+        } else if (e.type == event_kind::key && depth == 1 && begin == 0 &&
                    std::ranges::equal(e.data, wanted)) {
             // The first byte after a key starts its value. Zero is never a legal
             // field offset, even for the empty key.
@@ -78,25 +78,32 @@ struct field_selector {
 
     /** Retain only the end of the selected value. */
     void close(event const& e) noexcept {
-        if (e.type == event_kind::dictionary_end || e.type == event_kind::array_end)
+        if (e.type == event_kind::dictionary_end || e.type == event_kind::array_end) {
             --depth;
-        if (depth == 1 && e.begin == begin)
+        }
+        if (depth == 1 && e.begin == begin) {
             end = e.end;
+        }
     }
 
     /** Publish the borrowed span only after complete validation succeeds. */
     result<encoded_view> find(byte_view input, limits bounds,
                               std::optional<parser_workspace> work) {
-        auto status = bencode::detail::read_index(*this, input, parse_options{bounds}, work);
-        if (!status)
+        auto status =
+            bencode::detail::read_index(*this, input, parse_options{.limits = bounds}, work);
+        if (!status) {
             return status.error();
+        }
         if (status->status != parse_status::item_complete || status->consumed != input.size() ||
-            depth != 0 || input.empty())
+            depth != 0 || input.empty()) {
             return fail(errc::invalid_state, status->consumed, stage::index);
-        if (input.front() != std::byte{'d'})
+        }
+        if (input.front() != std::byte{'d'}) {
             return fail(errc::type_mismatch, 0, stage::index);
-        if (!end)
+        }
+        if (end == 0) {
             return fail(errc::key_not_found, 0, stage::index);
+        }
         return encoded_view(input.subspan(begin, end - begin), begin);
     }
 };
@@ -116,9 +123,9 @@ struct field_selector {
     non-object root or key_not_found for an absent key.
 */
 template <stable_byte_range R>
-[[nodiscard]] result<encoded_view> find_view(R&& input, byte_view key, limits bounds = {},
+[[nodiscard]] result<encoded_view> find_view(R&& input, byte_view key, limits bounds = limits(),
                                              std::optional<parser_workspace> work = {}) {
-    return detail::field_selector{key}.find(byte_view{input}, bounds, work);
+    return detail::field_selector{.wanted = key}.find(byte_view{input}, bounds, work);
 }
 
 /** Find one field by a sized character key, preserving embedded zeroes.
@@ -130,7 +137,8 @@ template <stable_byte_range R>
     @return Borrowed encoded field or a diagnostic.
 */
 template <stable_byte_range R>
-[[nodiscard]] result<encoded_view> find_view(R&& input, std::string_view key, limits bounds = {},
+[[nodiscard]] result<encoded_view> find_view(R&& input, std::string_view key,
+                                             limits bounds = limits(),
                                              std::optional<parser_workspace> work = {}) {
     return find_view(input, as_bytes(key), bounds, work);
 }
@@ -145,7 +153,10 @@ template <stable_byte_range R>
     @return Borrowed encoded field or a diagnostic.
 */
 template <stable_byte_range R, std::size_t N>
-[[nodiscard]] result<encoded_view> find_view(R&& input, char const (&key)[N], limits bounds = {},
+// NOLINTNEXTLINE(modernize-avoid-c-arrays): a string literal keeps its length in its type
+[[nodiscard]] result<encoded_view> find_view(R&& input, char const (&key)[N],
+                                             limits bounds = limits(),
+
                                              std::optional<parser_workspace> work = {}) {
     return find_view(input, as_bytes(key), bounds, work);
 }

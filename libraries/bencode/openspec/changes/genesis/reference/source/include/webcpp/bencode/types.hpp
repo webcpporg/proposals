@@ -32,7 +32,7 @@ enum class kind {
     /** An ordered sequence of values. */
     array,
     /** Unique byte keys in ascending order, each paired with one value. */
-    object
+    object,
 };
 
 /** Integral destination for a Bencode number.
@@ -75,8 +75,11 @@ struct token_index {
 
 /** Half-open source interval, with begin and end in the same input. */
 struct source_range {
-    /** The range includes `begin` and stops just before `end`. */
-    byte_offset begin{}, end{};
+    /** First byte in the range. */
+    byte_offset begin{};
+    /** Position just past the range: the range stops before this byte. */
+    byte_offset end{};
+
     /** Compare both boundaries.
      @return True if the two ranges have identical offsets.
     */
@@ -97,6 +100,7 @@ inline byte_view as_bytes(std::string_view text) noexcept {
  @return A byte span over the original array.
 */
 template <std::size_t N>
+// NOLINTNEXTLINE(modernize-avoid-c-arrays): a string literal keeps its length in its type
 inline byte_view as_bytes(char const (&data)[N]) noexcept {
     return as_bytes(std::string_view(data, N - (data[N - 1] == 0)));
 }
@@ -106,8 +110,9 @@ inline byte_view as_bytes(char const (&data)[N]) noexcept {
  @return An explicitly sized character view of the same bytes.
 */
 inline std::string_view as_text(byte_view input) noexcept {
-    if (input.empty())
+    if (input.empty()) {
         return {};
+    }
     return {reinterpret_cast<char const*>(input.data()), input.size()};
 }
 
@@ -139,10 +144,11 @@ struct byte_less {
      @return True when the first payload precedes the second.
     */
     constexpr bool operator()(byte_view lhs, byte_view rhs) const noexcept {
-        if (std::is_constant_evaluated())
-            return std::lexicographical_compare(lhs.begin(), lhs.end(), rhs.begin(), rhs.end());
+        if (std::is_constant_evaluated()) {
+            return std::ranges::lexicographical_compare(lhs, rhs);
+        }
         auto const n = (std::min)(lhs.size(), rhs.size());
-        auto const order = n ? std::memcmp(lhs.data(), rhs.data(), n) : 0;
+        auto const order = n != 0 ? std::memcmp(lhs.data(), rhs.data(), n) : 0;
         return order < 0 || (order == 0 && lhs.size() < rhs.size());
     }
 };

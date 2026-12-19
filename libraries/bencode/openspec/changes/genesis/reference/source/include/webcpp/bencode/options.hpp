@@ -18,11 +18,11 @@ struct limits {
     /** Maximum number of simultaneously open containers, zero for a scalar root. */
     std::size_t max_depth = 64;
     /** Maximum input bytes consumed by one root, including its markers. */
-    std::size_t max_document_size = 64 * 1024 * 1024;
+    std::size_t max_document_size = std::size_t{64} * 1024 * 1024;
     /** Maximum payload bytes in a single string or dictionary key. */
-    std::size_t max_string_size = 64 * 1024 * 1024;
+    std::size_t max_string_size = std::size_t{64} * 1024 * 1024;
     /** Maximum bytes in the canonical output, including markers and lengths. */
-    std::size_t max_output_size = 64 * 1024 * 1024;
+    std::size_t max_output_size = std::size_t{64} * 1024 * 1024;
     /** Maximum digits in one integer, excluding its sign. */
     std::size_t max_integer_digits = 4096;
     /** Maximum digits in a length field, including any leading zeroes. */
@@ -34,7 +34,7 @@ struct limits {
     /** Maximum number of key and value pairs in each dictionary. */
     std::size_t max_dictionary_entries = 262144;
     /** Maximum bytes the encoder retains for key comparisons across open dictionaries. */
-    std::size_t max_key_bytes = 1024 * 1024;
+    std::size_t max_key_bytes = std::size_t{1024} * 1024;
 };
 
 /** A whole document or the first value in a larger frame. */
@@ -42,14 +42,14 @@ enum class framing {
     /** Require exactly one root and the end of input. */
     document,
     /** Stop at the first complete root and leave any suffix to the caller. */
-    prefix
+    prefix,
 };
 /** Only inspection may retain a redundant length spelling. */
 enum class parsing_mode {
     /** Reject nonminimal lengths as well as invalid values. */
     strict,
     /** Flag redundant length zeroes while still enforcing strict key order. */
-    inspect
+    inspect,
 };
 
 /** Select input budgets, the root boundary and the spelling policy. */

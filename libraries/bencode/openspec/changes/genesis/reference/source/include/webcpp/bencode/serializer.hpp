@@ -67,7 +67,7 @@ class serializer {
 #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
         try {
 #endif
-            auto r = next_(writer_);
+            auto const r = next_(writer_);
             if (auto const& failure = writer_.packet_.failure()) {
                 failure_ = failure->code;
             } else if (!r && r.error().code != errc::success) {
@@ -140,11 +140,11 @@ public:
             ec = errc::invalid_state;
             return {};
         }
-        if (!n || !data) {
-            ec = n ? errc::invalid_argument : errc::insufficient_buffer;
+        if (n == 0 || data == nullptr) {
+            ec = n != 0 ? errc::invalid_argument : errc::insufficient_buffer;
             return {};
         }
-        auto output = std::as_writable_bytes(std::span(data, n));
+        auto const output = std::as_writable_bytes(std::span(data, n));
         auto& packet = writer_.packet_;
         std::size_t count{};
         while (count < n && !done_) {
@@ -172,6 +172,7 @@ public:
      @return The filled prefix of the array, or an empty view on error.
     */
     template <std::size_t N>
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): a caller's array keeps its capacity in its type
     [[nodiscard]] std::string_view read(char (&buf)[N], code& ec) {
         return read(buf, N, ec);
     }
@@ -186,7 +187,7 @@ public:
     */
     [[nodiscard]] std::string_view read(char* data, std::size_t n) {
         code ec;
-        auto chunk = read(data, n, ec);
+        auto const chunk = read(data, n, ec);
         if (ec) {
             boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
         }
@@ -201,6 +202,7 @@ public:
      @return The filled prefix, empty on completion.
     */
     template <std::size_t N>
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): a caller's array keeps its capacity in its type
     [[nodiscard]] std::string_view read(char (&buf)[N]) {
         return read(buf, N);
     }

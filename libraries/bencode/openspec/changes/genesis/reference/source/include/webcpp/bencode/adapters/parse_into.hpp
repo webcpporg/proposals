@@ -53,7 +53,7 @@ struct input_step {
         /** Supply an integer above the signed maximum. */
         unsigned_number,
         /** Report a valid integer outside machine range. */
-        overflow
+        overflow,
     };
 
     /** Current callback operation. */
@@ -80,26 +80,31 @@ struct read_state {
     bool accept(T& out, input_step step, code& ec) {
         using enum input_step::operation;
         if constexpr (number<T>) {
-            auto assign = [&](auto value) {
-                if (!std::in_range<T>(value))
+            auto const assign = [&](auto value) {
+                if (!std::in_range<T>(value)) {
                     return reject(ec, errc::integer_overflow);
+                }
                 out = static_cast<T>(value);
                 return true;
             };
-            if (step.op == signed_number)
+            if (step.op == signed_number) {
                 return assign(static_cast<std::int64_t>(step.count));
-            if (step.op == unsigned_number)
+            }
+            if (step.op == unsigned_number) {
                 return assign(step.count);
-            if (step.op == overflow)
+            }
+            if (step.op == overflow) {
                 return reject(ec, errc::integer_overflow);
+            }
         } else {
             if (step.op == bytes_begin) {
                 out.clear();
                 return false;
             }
             if (step.op == bytes_part || step.op == bytes) {
-                if (!step.text.empty())
+                if (!step.text.empty()) {
                     out.append(step.text);
+                }
                 return step.op == bytes;
             }
         }
@@ -123,7 +128,7 @@ struct read_state<T> {
         /** Check the next key or closing marker. */
         name,
         /** Route events to the active member. */
-        value
+        value,
     };
     /** Current record position. */
     phase state{};
@@ -132,13 +137,14 @@ struct read_state<T> {
     bool accept(T& out, input_step step, code& ec) {
         using enum input_step::operation;
         if (state == phase::open) {
-            if (step.op != object_begin)
+            if (step.op != object_begin) {
                 return reject(ec, errc::type_mismatch);
+            }
             state = phase::name;
         } else if (state == phase::value) {
             layout::visit(out, index, [&](auto& member) {
-                using M = std::remove_reference_t<decltype(member)>;
-                if (child.template get<M>().accept(member, step, ec)) {
+                using member_type = std::remove_reference_t<decltype(member)>;
+                if (child.template get<member_type>().accept(member, step, ec)) {
                     child.finish();
                     ++index;
                     state = phase::name;
@@ -147,18 +153,22 @@ struct read_state<T> {
         } else if (step.op == object_end) {
             return index == layout::count || reject(ec);
         } else {
-            if (index == layout::count)
+            if (index == layout::count) {
                 return reject(ec);
-            auto name = layout::names[index];
+            }
+            auto const name = layout::names[index];
             if (step.op == key_size) {
-                if (step.count != name.size())
+                if (step.count != name.size()) {
                     return reject(ec);
+                }
             } else {
                 if (step.count > name.size() || step.text.size() > step.count ||
-                    name.substr(step.count - step.text.size(), step.text.size()) != step.text)
+                    name.substr(step.count - step.text.size(), step.text.size()) != step.text) {
                     return reject(ec);
-                if (step.op == key)
+                }
+                if (step.op == key) {
                     state = phase::value;
+                }
             }
         }
         return false;
@@ -187,16 +197,19 @@ struct read_state<T> {
     /** Consume one array event and publish only a completed element. */
     bool accept(T& out, input_step step, code& ec, bool prepared = false) {
         if (!open) {
-            if (step.op != input_step::array_begin)
+            if (step.op != input_step::array_begin) {
                 return reject(ec, errc::type_mismatch);
+            }
             open = true;
-            if (!prepared)
+            if (!prepared) {
                 out.clear();
+            }
             return false;
         }
         if (!item) {
-            if (step.op == input_step::array_end)
+            if (step.op == input_step::array_end) {
                 return true;
+            }
             item.emplace();
         }
         if (item->reader.accept(item->value, step, ec)) {
@@ -221,19 +234,37 @@ struct read_state<T> {
     /** Distinguish the first entry from a previous empty key. */
     bool have_previous{};
 
+    /** Collect a key fragment, then check the order of a complete key and stage its value. */
+    bool collect_key(input_step step, code& ec) {
+        if (!step.text.empty()) {
+            current.append(step.text);
+        }
+        if (step.op == input_step::key) {
+            if (have_previous && current <= previous) {
+                return reject(ec, current == previous ? errc::duplicate_dictionary_key
+                                                      : errc::unordered_dictionary_keys);
+            }
+            item.emplace();
+        }
+        return false;
+    }
+
     /** Match a dictionary marker, collect key bytes or advance the mapped value. */
     bool accept(T& out, input_step step, code& ec, bool prepared = false) {
         using enum input_step::operation;
         if (!open) {
-            if (step.op != object_begin)
+            if (step.op != object_begin) {
                 return reject(ec, errc::type_mismatch);
+            }
             open = true;
-            if (!prepared)
+            if (!prepared) {
                 out.clear();
+            }
         } else if (item) {
             if (item->reader.accept(item->value, step, ec)) {
-                if (!detail::insert_entry(out, current, std::move(item->value), ec))
+                if (!detail::insert_entry(out, current, std::move(item->value), ec)) {
                     return false;
+                }
                 previous.swap(current);
                 have_previous = true;
                 item.reset();
@@ -243,14 +274,7 @@ struct read_state<T> {
         } else if (step.op == key_size) {
             current.clear();
         } else {
-            if (!step.text.empty())
-                current.append(step.text);
-            if (step.op == key) {
-                if (have_previous && current <= previous)
-                    return reject(ec, current == previous ? errc::duplicate_dictionary_key
-                                                          : errc::unordered_dictionary_keys);
-                item.emplace();
-            }
+            return collect_key(step, ec);
         }
         return false;
     }
@@ -265,10 +289,13 @@ class into_handler {
     bool done_{};
 
     bool receive(input_step step, code& ec) {
+        // on_document_begin engaged it before the parser delivers any other event.
+        // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+        auto& root = *root_;
         if constexpr (collection) {
-            done_ = root_->accept(*out_, step, ec, true);
-        } else if (root_->reader.accept(root_->value, step, ec)) {
-            done_ = detail::commit(*out_, std::move(root_->value), ec);
+            done_ = root.accept(*out_, step, ec, true);
+        } else if (root.reader.accept(root.value, step, ec)) {
+            done_ = detail::commit(*out_, std::move(root.value), ec);
         }
         return !ec;
     }
@@ -277,6 +304,8 @@ public:
     /** Require canonical lengths even in inspection mode. */
     static constexpr bool require_canonical_lengths = true;
     /** The grammar enforces the configured budgets at every level. */
+    // The parentheses keep windows.h's max macro out.
+    // NOLINTNEXTLINE(readability-redundant-parentheses)
     static constexpr auto max_array_size = (std::numeric_limits<std::size_t>::max)();
     /** Use the configured dictionary budget across different schemas. */
     static constexpr auto max_dictionary_size = max_array_size;
@@ -292,8 +321,9 @@ public:
 
     /** Discard partial conversion state and prepare a fresh destination. */
     bool on_document_begin(code& ec) {
-        if (!out_)
+        if (out_ == nullptr) {
             return reject(ec, errc::invalid_argument);
+        }
         root_.emplace();
         done_ = false;
         detail::start(*out_);
@@ -307,13 +337,17 @@ public:
     bool on_array_begin(code& ec) { return receive({input_step::array_begin}, ec); }
 
     /** Finish a sequence after its final element. */
-    bool on_array_end(std::size_t, code& ec) { return receive({input_step::array_end}, ec); }
+    bool on_array_end(std::size_t /*unused*/, code& ec) {
+        return receive({input_step::array_end}, ec);
+    }
 
     /** Begin a record or dynamic map. */
     bool on_dictionary_begin(code& ec) { return receive({input_step::object_begin}, ec); }
 
     /** Verify the closing dictionary before publication. */
-    bool on_dictionary_end(std::size_t, code& ec) { return receive({input_step::object_end}, ec); }
+    bool on_dictionary_end(std::size_t /*unused*/, code& ec) {
+        return receive({input_step::object_end}, ec);
+    }
 
     /** Check the expected field size or begin a dynamic key. */
     bool on_key_size(std::size_t n, code& ec) { return receive({input_step::key_size, {}, n}, ec); }
@@ -329,33 +363,37 @@ public:
     }
 
     /** Let the parser accumulate the decimal prefix for checked conversion. */
-    bool on_integer_part(std::string_view, std::size_t, code&) { return true; }
+    bool on_integer_part(std::string_view /*unused*/, std::size_t /*unused*/, code& /*unused*/) {
+        return true;
+    }
 
     /** Preserve signed bits for the destination range check. */
-    bool on_int64(std::int64_t n, std::string_view, std::size_t, code& ec) {
+    bool on_int64(std::int64_t n, std::string_view /*unused*/, std::size_t /*unused*/, code& ec) {
         return receive({input_step::signed_number, {}, static_cast<std::uint64_t>(n)}, ec);
     }
 
     /** Pass an unsigned value without narrowing. */
-    bool on_uint64(std::uint64_t n, std::string_view, std::size_t, code& ec) {
+    bool on_uint64(std::uint64_t n, std::string_view /*unused*/, std::size_t /*unused*/, code& ec) {
         return receive({input_step::unsigned_number, {}, n}, ec);
     }
 
     /** Distinguish integer overflow from a mismatched field kind. */
-    bool on_big_integer(std::string_view, std::size_t, code& ec) {
+    bool on_big_integer(std::string_view /*unused*/, std::size_t /*unused*/, code& ec) {
         return receive({input_step::overflow}, ec);
     }
 
     /** Prepare the string without allocating the announced length. */
-    bool on_bytes_size(std::size_t, code& ec) { return receive({input_step::bytes_begin}, ec); }
+    bool on_bytes_size(std::size_t /*unused*/, code& ec) {
+        return receive({input_step::bytes_begin}, ec);
+    }
 
     /** Copy a payload fragment before its input buffer expires. */
-    bool on_bytes_part(byte_view b, std::size_t, code& ec) {
+    bool on_bytes_part(byte_view b, std::size_t /*unused*/, code& ec) {
         return receive({input_step::bytes_part, as_text(b)}, ec);
     }
 
     /** Finish the byte string, including an empty string. */
-    bool on_bytes(byte_view b, std::size_t, code& ec) {
+    bool on_bytes(byte_view b, std::size_t /*unused*/, code& ec) {
         return receive({input_step::bytes, as_text(b)}, ec);
     }
 };
@@ -404,11 +442,13 @@ void parse_into(T& out, std::string_view input, boost::system::error_code& ec,
         return;
     }
     parser_for<T> p(opts, &out);
-    auto n = p.write_some(false, input.data(), input.size(), ec);
-    if (!ec && n != input.size())
+    auto const n = p.write_some(false, input.data(), input.size(), ec);
+    if (!ec && n != input.size()) {
         ec = errc::trailing_data;
-    if (!ec && !p.done())
+    }
+    if (!ec && !p.done()) {
         ec = errc::incomplete_document;
+    }
 }
 
 /** Decode a counted byte span with the same ownership and failure contract.
@@ -433,7 +473,9 @@ void parse_into(T& out, byte_view input, boost::system::error_code& ec,
     @param opts Input budgets with strict document framing.
 */
 template <adapters::detail::destination T, std::size_t N>
+// NOLINTNEXTLINE(modernize-avoid-c-arrays): a string literal keeps its length in its type
 void parse_into(T& out, char const (&input)[N], boost::system::error_code& ec,
+
                 parse_options const& opts = {}) {
     bencode::parse_into(out, bencode::as_bytes(input), ec, opts);
 }
@@ -472,8 +514,9 @@ template <adapters::detail::destination T, class Input>
 void parse_into(T& out, Input const& input, parse_options const& opts = {}) {
     boost::system::error_code ec;
     bencode::parse_into(out, input, ec, opts);
-    if (ec)
+    if (ec) {
         boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+    }
 }
 #endif
 }  // namespace webcpp::bencode

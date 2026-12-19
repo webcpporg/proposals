@@ -44,7 +44,7 @@ enum class event_kind {
     /** An opening dictionary marker. */
     dictionary_begin,
     /** A closing dictionary marker with its pair count. */
-    dictionary_end
+    dictionary_end,
 };
 
 /** A provisional observation that cannot establish document validity on its own. */
@@ -72,7 +72,7 @@ enum class flow {
     /** Accept the event and continue. */
     next,
     /** Stop processing with a terminal handler failure. */
-    stop
+    stop,
 };
 
 /** The next action available to a caller supplying input. */
@@ -80,7 +80,7 @@ enum class parse_status {
     /** Supply more bytes or signal the end of input. */
     need_input,
     /** One root is complete and the selected framing policy was satisfied. */
-    item_complete
+    item_complete,
 };
 
 /** Progress on one call. */
