@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-19
+webcpp:
+  library: message_pack
+  title: "message_pack: MessagePack with one recognizer, push and pull events, borrowed views, a validating encoder and Wire mapping"
+  kind: own
+  port_of: null
+  status: draft
+  release: null
+  implementation: libraries/message_pack/openspec/changes/genesis/reference/source
+  decided: null
