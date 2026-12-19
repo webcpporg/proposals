@@ -71,6 +71,7 @@ static_assert(std::same_as<std::ranges::range_value_t<views::row_range>, views::
 static_assert(std::same_as<std::ranges::range_value_t<views::row_view>, views::field_view>);
 static_assert(std::is_trivially_copyable_v<views::field_view>);
 static_assert(std::is_trivially_copyable_v<views::row_view>);
+static_assert(std::is_trivially_copyable_v<views::value_view>);
 static_assert(std::is_nothrow_move_constructible_v<views::document_view>);
 static_assert(!std::is_copy_constructible_v<views::document_view>);
 static_assert(std::is_default_constructible_v<views::row_record>);
@@ -85,6 +86,7 @@ concept lends = requires(D&& d) {
     std::forward<D>(d).rows();
     std::forward<D>(d).records();
     std::forward<D>(d).header();
+    std::forward<D>(d).root();
 };
 static_assert(lends<views::document_view const&>);
 static_assert(lends<views::document_view&>);

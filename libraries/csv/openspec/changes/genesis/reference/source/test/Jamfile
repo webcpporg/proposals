@@ -18,6 +18,7 @@ webcpp.compile concepts : concepts.cpp ;
 webcpp.compile fuzz : fuzz.cpp ;
 webcpp.compile-fail negative_views_temporary : negative/views_temporary.cpp ;
 webcpp.compile-fail negative_views_owner : negative/views_owner.cpp ;
+webcpp.compile-fail negative_views_root : negative/views_root.cpp ;
 webcpp.compile-fail negative_cursor_temporary : negative/cursor_temporary.cpp ;
 webcpp.compile-fail negative_integer_bool : negative/integer_bool.cpp ;
 webcpp.compile-fail negative_integer_double : negative/integer_double.cpp ;

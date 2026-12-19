@@ -325,6 +325,63 @@ void failures_are_located() {
     BOOST_TEST(csv::parse_view("a\r\nb"sv, o).error().code == csv::errc::too_many_records);
 }
 
+/** A generic walk through the nodes: rows joined by '|', fields by ','. */
+std::string walk(views::value_view const table) {
+    std::string out;
+    for (std::size_t r = 0; r < table.size(); ++r) {
+        if (r != 0) {
+            out += '|';
+        }
+        auto const row = *table.at(r);
+        for (std::size_t f = 0; f < row.size(); ++f) {
+            if (f != 0) {
+                out += ',';
+            }
+            row.at(f)->try_as_field()->append_to(out);
+        }
+    }
+    return out;
+}
+
+void generic_nodes() {
+    auto const in = "\357\273\277h,\"q\"\"\"\r\na,b"sv;
+    csv::parse_options o;
+    o.dialect.bom = csv::bom_policy::strip;
+    auto doc = csv::parse_view(in, o);
+    BOOST_TEST(doc.has_value());
+    auto const root = doc->root();
+    BOOST_TEST(root.kind() == views::node_kind::table);
+    BOOST_TEST(root.is_table());
+    BOOST_TEST_EQ(root.size(), 2u);
+    BOOST_TEST_EQ(walk(root), "h,q\"|a,b");
+    // The table spans its records; the stripped mark is outside.
+    BOOST_TEST_EQ(root.encoded_bytes(), in.substr(3));
+    auto const row = *root.at(0);
+    BOOST_TEST(row.is_row());
+    BOOST_TEST_EQ(row.size(), 2u);
+    BOOST_TEST_EQ(row.encoded_bytes(), "h,\"q\"\"\"\r\n");
+    BOOST_TEST_EQ(row.try_as_row()->index(), 0u);
+    auto const field = *row.at(1);
+    BOOST_TEST(field.is_field());
+    BOOST_TEST(field.kind() == views::node_kind::field);
+    BOOST_TEST_EQ(field.size(), 0u);
+    BOOST_TEST_EQ(field.encoded_bytes(), "\"q\"\"\"");
+    BOOST_TEST_EQ(field.encoded_bytes().data(), in.data() + 5);
+    BOOST_TEST(field.at(0).error() == csv::errc::type_mismatch);
+    BOOST_TEST(root.at(2).error() == csv::errc::index_out_of_range);
+    BOOST_TEST(row.at(2).error() == csv::errc::index_out_of_range);
+    BOOST_TEST(root.try_as_row().error() == csv::errc::type_mismatch);
+    BOOST_TEST(row.try_as_field().error() == csv::errc::type_mismatch);
+    BOOST_TEST(field.try_as_table().error() == csv::errc::type_mismatch);
+    BOOST_TEST_EQ(root.try_as_table()->size(), 2u);
+    // An empty table has no records and no bytes.
+    auto const empty = csv::parse_view(""sv);
+    BOOST_TEST_EQ(empty->root().size(), 0u);
+    BOOST_TEST(empty->root().encoded_bytes().empty());
+    views::value_view const none;
+    BOOST_TEST(none.is_table());
+}
+
 void byte_inputs() {
     std::vector<std::byte> bytes;
     for (char c : "x,y\r\n"sv) {
@@ -352,5 +409,6 @@ int main() {
     lifetime_across_moves();
     failures_are_located();
     byte_inputs();
+    generic_nodes();
     return boost::report_errors();
 }

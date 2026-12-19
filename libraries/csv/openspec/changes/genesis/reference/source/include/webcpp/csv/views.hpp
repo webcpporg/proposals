@@ -12,5 +12,6 @@
 #include <webcpp/csv/views/field.hpp>
 #include <webcpp/csv/views/index.hpp>
 #include <webcpp/csv/views/row.hpp>
+#include <webcpp/csv/views/value.hpp>
 
 #endif  // WEBCPP_CSV_VIEWS_HPP

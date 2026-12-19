@@ -17,6 +17,7 @@
 #include <webcpp/csv/source.hpp>
 #include <webcpp/csv/views/field.hpp>
 #include <webcpp/csv/views/row.hpp>
+#include <webcpp/csv/views/value.hpp>
 
 #include <concepts>
 #include <cstddef>
@@ -90,6 +91,16 @@ public:
 
     /** A temporary document cannot lend its rows. */
     [[nodiscard]] row_range rows() const&& = delete;
+
+    /** The table as one node, every record included, for generic navigation.
+        @return A node of kind table.
+    */
+    [[nodiscard]] value_view root() const& noexcept {
+        return {table_, node_kind::table, 0, records_, 0};
+    }
+
+    /** A temporary document cannot lend its root. */
+    value_view root() const&& = delete;
 
     /** Every record, the header included.
         @return A random access range of rows.
