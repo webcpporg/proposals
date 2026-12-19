@@ -6,11 +6,46 @@
 
 # Cross-format conformance: one application schema through every format.
 # This suite depends on the formats; the Wire core and its own tests do not.
+# Each program names the format targets it uses, so a program of one format
+# compiles without the include paths of the others (see README.md).
 
 import webcpp ;
 
 project : requirements <library>/webcpp/wire//wire ;
 webcpp.targets native emscripten wasip2 wasip3 ;
+
 webcpp.run milestone : milestone.cpp
     : <library>/webcpp/bencode//bencode <library>/webcpp/cbor//wire
       <library>/webcpp/cbor//codecs ;
+
+# One program per format: bytes, typed paths, serializer, order, errors.
+webcpp.run bencode : bencode.cpp : <library>/webcpp/bencode//bencode ;
+webcpp.run cbor : cbor.cpp
+    : <library>/webcpp/cbor//wire <library>/webcpp/cbor//codecs ;
+webcpp.run message_pack : message_pack.cpp
+    : <library>/webcpp/message_pack//message_pack ;
+webcpp.run bson : bson.cpp : <library>/webcpp/bson//bson ;
+webcpp.run ubjson : ubjson.cpp : <library>/webcpp/ubjson//ubjson ;
+webcpp.run csv : csv.cpp : <library>/webcpp/csv//csv ;
+webcpp.compile-fail csv_nested : csv_nested.cpp : <library>/webcpp/csv//csv ;
+
+# Generic algorithms over every cursor, and encoders used as visitors.
+webcpp.run cursors : cursors.cpp
+    : <library>/webcpp/bencode//bencode <library>/webcpp/bson//bson
+      <library>/webcpp/cbor//wire <library>/webcpp/csv//csv
+      <library>/webcpp/message_pack//message_pack
+      <library>/webcpp/ubjson//ubjson ;
+webcpp.run bridge : bridge.cpp
+    : <library>/webcpp/bencode//bencode <library>/webcpp/bson//bson
+      <library>/webcpp/cbor//wire <library>/webcpp/message_pack//message_pack ;
+
+# Dependency isolation: each program links one format and Wire only.
+webcpp.run isolation_bencode : isolation_bencode.cpp
+    : <library>/webcpp/bencode//bencode ;
+webcpp.run isolation_cbor : isolation_cbor.cpp : <library>/webcpp/cbor//wire ;
+webcpp.run isolation_message_pack : isolation_message_pack.cpp
+    : <library>/webcpp/message_pack//message_pack ;
+webcpp.run isolation_bson : isolation_bson.cpp : <library>/webcpp/bson//bson ;
+webcpp.run isolation_ubjson : isolation_ubjson.cpp
+    : <library>/webcpp/ubjson//ubjson ;
+webcpp.run isolation_csv : isolation_csv.cpp : <library>/webcpp/csv//csv ;
