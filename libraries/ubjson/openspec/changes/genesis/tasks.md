@@ -19,7 +19,8 @@
 ## 4. Documentation and qualification
 
 - [x] 4.1 Guide, mapping, errors, limits, specification status, compiled examples with transcripts and the MrDocs reference (`b2 libs/ubjson/doc`).
-- [x] 4.2 Apple Clang, GCC 14 and Clang 18 on Linux, WASIp2 and Emscripten, both exception modes (see reference/STATUS.md).
+- [x] 4.2 Apple Clang, GCC 14 on Linux, WASIp2 and Emscripten, both exception modes (see reference/STATUS.md).
+- [ ] 4.6 Clang 18 on Linux arm64 without the Wire change of O3: the compiler crashes on six source files (four tests, two examples).
 - [x] 4.3 Release benchmark on Apple Clang (bench/README.md).
 - [ ] 4.4 WASIp3, MSVC, browsers and Linux benchmarks.
 - [ ] 4.5 Repository creation, superproject registration, CI and lint after approval.

@@ -123,7 +123,9 @@ Typed parsing fills binary data one element at a time (3.9 ms for 256 KiB on the
 against 3 us for view projection) until Wire offers stateful leaves. The bridge cannot keep an
 optimized container type, because `wire::forward` passes only the count. A root that is both
 malformed and refused by its destination can report either error under fragmentation (acceptance
-never changes). Benchmarks were taken on a loaded machine.
+never changes). Benchmarks were taken on a loaded machine. Clang 18 on arm64 crashes at `-O0`
+on the Wire core's typed input state for sequences and maps of non-integral leaves until Wire
+drops one `[[no_unique_address]]`.
 
 ## Migration
 
@@ -138,8 +140,9 @@ integration stage (Wire mapping, serializer, Codecs, documentation, benchmarks) 
   change owned by the lead; this library is `ubjson`.
 - O3. Wire changes that would remove workarounds: stateful leaf conversion in `typed_reader`
   (binary without per-byte events), the container subtype in `wire::forward` (lossless optimized
-  containers), a priming error visible to `wire::drive`, and serializer steps that write nothing
-  run eagerly after the last byte.
+  containers), a priming error visible to `wire::drive`, serializer steps that write nothing run
+  eagerly after the last byte, exact float narrowing in the generic leaf conversion, and no
+  `[[no_unique_address]]` on the typed input state's `decimal` member (Clang 18 arm64 crash).
 - O4. Should the mapping write counted containers (as now, like jsoncons) or unsized ones (one
   byte smaller for small containers, independent of whether a range knows its size)?
 - O5. Should `std::vector<std::byte>` accept only `[$U#n` on input once Wire allows it?

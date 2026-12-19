@@ -45,9 +45,10 @@ None.
 - **Kind:** own. BSL-1.0, Copyright (c) 2026 WebCpp.org.
 - **Implementation:** [reference implementation](reference/source/). The intended repository is
   webcpporg/ubjson (not created; the owner creates it).
-- **Status:** draft. Local reference with tests and examples on Apple Clang, GCC 14 and Clang 18
-  on Linux, WASIp2 and Emscripten. See [status](reference/STATUS.md) and
-  [verification plan](reference/plan.md).
+- **Status:** draft. Local reference with tests and examples passing on Apple Clang, GCC 14 on
+  Linux, WASIp2 and Emscripten in both exception modes; Clang 18 on Linux arm64 passes with a
+  one-line Wire change and otherwise crashes on six source files. See
+  [status](reference/STATUS.md) and [verification plan](reference/plan.md).
 - **Dependencies:** C++23, Boost 1.93 or newer (System, Container, Describe, Mp11, Variant2,
   Compat, Charconv headers through Wire), WebCPP Config and Wire. The optional `//codecs` target
   adds WebCPP Codecs and Secure.
