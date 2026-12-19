@@ -146,6 +146,70 @@ def check_headers(family, wire):
                 yield f"{adapter}: missing {verb} hook"
 
 
+CPP_TEXT = re.compile(r"""//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'""", re.DOTALL)
+
+
+def test_source(path, keep_literals=False):
+    """Read the test conventions used here, leaving the compiler to check C++ syntax."""
+    if not path.is_file():
+        return ""
+
+    def clean(match):
+        token = match.group()
+        if token.startswith("/"):
+            return " " + "\n" * token.count("\n")
+        return token if keep_literals else '""'
+    return CPP_TEXT.sub(clean, path.read_text(encoding="utf-8"))
+
+
+def function_body(text, name):
+    """The test functions and fixture visitor have unindented closing braces."""
+    match = re.search(rf"^(?:void|int)\s+{name}\s*\([^)]*\)\s*\{{(.*?)^\}}",
+                      text, re.MULTILINE | re.DOTALL)
+    return match[1] if match else ""
+
+
+def conditional(text):
+    return re.search(r"^\s*#\s*(?:if|ifdef|ifndef|elif|elifdef|elifndef|else|endif)\b",
+                     text, re.MULTILINE)
+
+
+def cursor_contracts(path, roots):
+    """Check calls in their test functions, including the different table visitor."""
+    source = test_source(path)
+    aliases = {name: alias for alias, name in re.findall(
+        r"namespace\s+(\w+)\s*=\s*webcpp::data_formats::(\w+)\s*;", source)}
+    entry = function_body(source, "main")
+    if conditional(source):
+        yield "cursors: conditional dispatch"
+    for operation in ("pause_at_every_event", "key_printing", "integer_keys",
+                      "materializing", "row_visiting", "failed_priming", "wide_offset"):
+        if not re.search(rf"^\s*{operation}\(\);", entry, re.MULTILINE):
+            yield f"missing cursor contract {operation}"
+    pause = function_body(source, "pause_at_every_event")
+    keys = function_body(source, "key_printing")
+    materialize = function_body(source, "materializing")
+    for name, root in roots.items():
+        alias = aliases.get(name)
+        if not alias:
+            yield f"{name}: missing cursor contract namespace"
+            continue
+        if name == "bencode":
+            resumed = "compare_resume(paused, direct);" in pause
+        else:
+            resumed = re.search(rf"compare\(std::type_identity<{alias}::[\w:]+>\(\)", pause)
+        if not resumed:
+            yield f"{name}: missing cursor contract for pause and resume"
+        if root == "table":
+            if "wire::drive(c, rows, ec)" not in function_body(source, "row_visiting"):
+                yield f"{name}: missing cursor contract for rows"
+        else:
+            if f"print_keys({alias}_cursor, skip)" not in keys:
+                yield f"{name}: missing cursor contract for keys"
+            if f"materialize<{name}_reader>({alias}_cursor," not in materialize:
+                yield f"{name}: missing cursor contract for materialization"
+
+
 def check_contracts(family, wire):
     """Require exactly one independent fixture and the shared tests for every component."""
     test = family / "test"
@@ -162,7 +226,9 @@ def check_contracts(family, wire):
                          ("Codecs adapters", declared)):
         if names != required:
             yield f"{label} missing {sorted(required - names)}"
-    text = registry.read_text(encoding="utf-8")
+    text = function_body(test_source(registry, keep_literals=True), "each")
+    if conditional(text):
+        yield "fixture registry: conditional dispatch"
     specs = re.findall(r"visit\(contract<df::(\w+)::[\w:]+,\s*root_kind::(\w+)>\s*\{(.*?)\}\);",
                        text, re.DOTALL)
     registered = [name for name, _, _ in specs]
@@ -178,22 +244,39 @@ def check_contracts(family, wire):
         if root not in ("value", "document", "table") or excluded != (root == "table"):
             yield f"{name}: unsupported root or missing exclusion reason"
 
-    jam = (test / "Jamfile").read_text(encoding="utf-8")
-    for suite in ("family_contracts", "reuse"):
-        source = test / f"{suite}.cpp"
-        if not source.is_file() or "formats::each(" not in source.read_text(encoding="utf-8"):
+    jam = re.sub(r"#[^\n]*", "", (test / "Jamfile").read_text(encoding="utf-8"))
+    visitors = {
+        "family_contracts": ("preflight(fixture)", "reference_bytes(fixture)",
+                             "direct_recovery(fixture)"),
+        "reuse": ("check(format)", "check_nested(format)", "check_staged_allocators(format)"),
+    }
+    for suite, calls in visitors.items():
+        entry = function_body(test_source(test / f"{suite}.cpp"), "main")
+        if conditional(entry):
+            yield f"{suite}: conditional dispatch"
+        visitor = re.search(r"formats::each\(\[.*?\{(.*?)^\s*\}\);", entry, re.MULTILINE | re.DOTALL)
+        if not visitor:
             yield f"{suite}: must run every registered format"
+        else:
+            for call in calls:
+                if not re.search(rf"^\s*{re.escape(call)};", visitor[1], re.MULTILINE):
+                    yield f"{suite}: missing shared contract {call}"
         if not re.search(rf"webcpp\.run\s+{suite}\s*:\s*{suite}\.cpp\s*:\s*\$\(contract-libraries\)", jam):
             yield f"{suite}: missing shared test registration"
     integration = wire / "test/conformance"
-    build = (integration / "Jamfile").read_text(encoding="utf-8")
+    build = re.sub(r"#[^\n]*", "", (integration / "Jamfile").read_text(encoding="utf-8"))
+    if not re.search(r"webcpp\.run\s+cursors\s*:\s*cursors\.cpp\b", build):
+        yield "missing cursor contract registration"
+    yield from cursor_contracts(integration / "cursors.cpp", {name: root for name, root, _ in specs})
     for name in sorted(required):
         if f"//{name}_codecs" not in jam:
             yield f"{name}: missing test dependency"
         if not re.search(rf"webcpp\.run\s+{name}\s*:\s*{name}\.cpp", build):
             yield f"{name}: missing specialized conformance program"
         source = integration / f"{name}.cpp"
-        content = source.read_text(encoding="utf-8") if source.is_file() else ""
+        content = function_body(test_source(source), "main")
+        if conditional(content):
+            yield f"{name}: conditional dispatch"
         for operation in ("exact_bytes", "typed_recovery", "events_and_views", "pull_serializer",
                           "ordering", "closed_records_and_overflow"):
             if not re.search(rf"^\s*{operation}\(\);", content, re.MULTILINE):

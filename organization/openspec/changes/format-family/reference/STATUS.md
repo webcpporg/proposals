@@ -27,6 +27,19 @@ probe opens the real component namespaces and rejects conflicts with former name
 conversion overload sets. The [family status](../../../../../libraries/data_formats/openspec/changes/genesis/reference/STATUS.md)
 tracks the separate runtime and platform qualification.
 
+## Dispatch coverage
+
+The initial source checker accepted a removed preflight call, an inactive UBJSON
+fixture and a missing UBJSON key traversal. Regression checks now reject those
+changes in temporary source copies. They also exercise disabled B2 registrations,
+commented calls, missing nested storage checks and missing cursor resume steps.
+The checker follows the test function and visitor conventions in the reference.
+These checks establish that the calls are present. Execution evidence comes from
+the corresponding test programs and profiles.
+
+All 19 checker tests passed. Apple Clang 21 accepted both exception modes in the
+namespace probe on the source trees at `e2decbc2`, using Boost 1.93.0.
+
 ## How to resume
 
 From the proposals repository, run the source checks and their mutation tests.

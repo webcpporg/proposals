@@ -65,6 +65,48 @@ class FamilyTest(unittest.TestCase):
         source.write_text(source.read_text().replace("formats::each(", "formats::one("))
         self.assertIn("must run every registered format", "\n".join(check(self.family, self.wire)))
 
+    def change(self, source, old, new, reason):
+        original = source.read_text(encoding="utf-8")
+        self.assertEqual(original.count(old), 1)
+        source.write_text(original.replace(old, new), encoding="utf-8")
+        try:
+            self.assertIn(reason, "\n".join(check(self.family, self.wire)))
+        finally:
+            source.write_text(original, encoding="utf-8")
+
+    def test_missing_shared_call(self):
+        for call in ("preflight(fixture)", "direct_recovery(fixture)", "reference_bytes(fixture)",
+                     "check(format)", "check_nested(format)", "check_staged_allocators(format)"):
+            with self.subTest(call=call):
+                name = "family_contracts" if "fixture" in call else "reuse"
+                self.change(self.family / "test" / f"{name}.cpp", f"        {call};",
+                            f"        /* {call}; */", "missing shared contract")
+
+    def test_disabled_registration(self):
+        source = self.family / "test/support/formats.hpp"
+        text = source.read_text()
+        begin = text.index("    visit(contract<df::ubjson")
+        end = text.index("    visit(", begin + 1)
+        body = text[begin:end]
+        self.change(source, body, f"#if 0\n{body}#endif\n", "conditional dispatch")
+        self.change(source, body, f"/*\n{body}*/\n", "shared fixture coverage mismatch")
+
+    def test_missing_cursor_steps(self):
+        path = self.wire / "test/conformance/cursors.cpp"
+        for operation in ("print_keys(ub_cursor, skip)", "compare_resume(paused, direct)",
+                          "materialize<message_pack_reader>(mp_cursor, out[2])",
+                          "compare(std::type_identity<csv::wire_cursor>()", "key_printing();"):
+            with self.subTest(operation=operation):
+                self.change(path, operation, "unused", "missing cursor contract")
+
+    def test_commented_specialized_contract(self):
+        self.change(self.wire / "test/conformance/cbor.cpp", "typed_recovery();",
+                    "/*\ntyped_recovery();\n*/", "missing specialized contract typed_recovery")
+
+    def test_disabled_jam_registration(self):
+        self.change(self.family / "test/Jamfile", "webcpp.run family_contracts ",
+                    "# webcpp.run family_contracts ", "missing shared test registration")
+
     def test_transitive_sibling(self):
         self.rejects(self.headers / "csv/config.hpp", "#include <webcpp/data_formats/bson.hpp>",
                      "sibling")
