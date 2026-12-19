@@ -22,6 +22,7 @@
 #include <boost/multi_index/sequenced_index.hpp>
 #include <boost/multi_index_container.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <limits>
@@ -30,6 +31,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace be = webcpp::bencode;
@@ -108,9 +110,10 @@ struct outcome {
 
 /** Fill a destination with wire::typed_reader pumped from the Bencode cursor. */
 template <class T>
-outcome via_cursor(T& out, std::string_view bytes, wire::project_options opt = {}) {
+outcome via_cursor(T& out, std::string_view bytes, wire::project_options opt = {},
+                   be::parse_options const& input = {}) {
     outcome r;
-    be::cursor native(be::as_bytes(bytes));
+    be::cursor native(be::as_bytes(bytes), input);
     be::adapters::wire_cursor events(native, r.ec);
     if (r.ec)
         return r;
@@ -147,6 +150,18 @@ bool mapping_error(code const& ec) {
            ec == be::errc::integer_overflow;
 }
 
+/** The documented differences between the two paths, counted over the whole run. */
+struct divergences {
+    /** The cursor reports key order where parse_into reports a mapping error. */
+    std::size_t key_order{};
+    /** The cursor reports truncation where parse_into reports a mapping error. */
+    std::size_t truncation{};
+    /** Any other difference, which must never happen. */
+    std::size_t other{};
+};
+
+divergences seen;
+
 /** Compare both paths on one input from the same initial destination.
     @return The native error code.
 */
@@ -166,12 +181,21 @@ code agree(T const& initial, std::string_view bytes) {
             BOOST_TEST(native == generic);
         else
             BOOST_TEST(generic == initial);
-    } else {
-        // Documented timing difference: the native handler checks a key or a
-        // string kind from its length prefix, the cursor delivers a value only
-        // after the grammar accepted its whole token and the key order.
-        BOOST_TEST(mapping_error(ec) && !mapping_error(r.ec));
+        return ec;
     }
+    // Documented timing difference: the native handler checks a key or a
+    // string kind from its length prefix, the cursor delivers a value only
+    // after the grammar accepted its whole token and the key order. Only
+    // record roots diverge, and neither path commits a failed record.
+    BOOST_TEST(mapping_error(ec));
+    if (r.ec == be::errc::unordered_dictionary_keys || r.ec == be::errc::duplicate_dictionary_key)
+        ++seen.key_order;
+    else if (r.ec == be::errc::incomplete_document || r.ec == be::errc::incomplete_string)
+        ++seen.truncation;
+    else
+        ++seen.other;
+    BOOST_TEST(native == initial);
+    BOOST_TEST(generic == initial);
     return ec;
 }
 
@@ -305,8 +329,12 @@ void generated_and_mutated() {
                 f.path.push_back(random_bytes(rng, 6));
             value.info.files.push_back(f);
         }
-        for (auto n = rng() % 4; n != 0; --n)
-            value.layers.emplace(random_bytes(rng, 3), random_bytes(rng, 5));
+        for (auto n = rng() % 4; n != 0; --n) {
+            // Named steps fix the order of the generator calls on every compiler.
+            auto key = random_bytes(rng, 3);
+            auto mapped = random_bytes(rng, 5);
+            value.layers.emplace(std::move(key), std::move(mapped));
+        }
         code ec;
         auto bytes = be::serialize(value, ec);
         if (!BOOST_TEST(!ec))
@@ -337,6 +365,62 @@ void generated_and_mutated() {
     }
     BOOST_TEST(mutations > 256 * torrent_wire.size());
 }
+
+void divergence_counts() {
+    // The fixtures, the seeded corpus and the replacements above diverge
+    // only in the documented ways, this many times. A change in either
+    // reader that moves a check shows up here.
+    BOOST_TEST_EQ(seen.key_order, 459u);
+    BOOST_TEST_EQ(seen.truncation, 39u);
+    BOOST_TEST_EQ(seen.other, 0u);
+}
+
+void inspection_policy() {
+    // A cursor with parsing_mode::inspect accepts a redundant length zero.
+    // Every typed path refuses it: parse_into rejects the policy, projection
+    // rejects the flagged subtree and the Wire adapter rejects the string.
+    be::parse_options inspect;
+    inspect.policy = be::parsing_mode::inspect;
+    model::entry const initial{"keep", 7};
+    for (auto [bytes, at] : {std::pair{"d06:lengthi1e4:name1:ae"sv, 1u},
+                             std::pair{"d6:lengthi1e4:name01:ae"sv, 18u}}) {
+        auto native = initial;
+        code ec;
+        be::parse_into(native, bytes, ec, inspect);
+        BOOST_TEST(ec == be::errc::invalid_argument && native == initial);
+        auto doc = be::views::inspect_view(be::as_bytes(bytes));
+        BOOST_TEST(doc.has_value());
+        if (doc) {
+            auto projected = initial;
+            be::adapters::project(doc->root(), projected, ec);
+            BOOST_TEST(ec == be::errc::non_canonical_encoding && projected == initial);
+        }
+        auto generic = initial;
+        auto const r = via_cursor(generic, bytes, {}, inspect);
+        BOOST_TEST(r.ec == be::errc::non_canonical_encoding && generic == initial);
+        // The strict cursor fails at the same string with the same code.
+        auto strict = initial;
+        BOOST_TEST(via_cursor(strict, bytes).ec == be::errc::non_canonical_encoding);
+        be::cursor flagged(be::as_bytes(bytes), inspect);
+        be::adapters::wire_cursor events(flagged, ec);
+        while (!events.done())
+            events.next(ec);
+        BOOST_TEST(ec == be::errc::non_canonical_encoding && events.failure().has_value());
+        if (auto const d = events.failure())
+            BOOST_TEST(d->offset.value == at && d->consumed == at);
+        be::cursor plain(be::as_bytes(bytes));
+        be::adapters::wire_cursor checked(plain, ec);
+        while (!checked.done())
+            checked.next(ec);
+        BOOST_TEST(checked.failure().has_value());
+        if (auto const d = checked.failure())
+            BOOST_TEST(d->offset.value == at);
+    }
+    // Canonical input reads the same under both policies.
+    model::entry out{};
+    BOOST_TEST(!via_cursor(out, "d6:lengthi1e4:name1:ae"sv, {}, inspect).ec);
+    BOOST_TEST((out == model::entry{"a", 1}));
+}
 }  // namespace
 
 int main() {
@@ -346,5 +430,7 @@ int main() {
     open_records();
     sequence_of_roots();
     generated_and_mutated();
+    divergence_counts();
+    inspection_policy();
     return boost::report_errors();
 }
