@@ -1,0 +1,20 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[appendix]
+[#bson-changelog]
+== Changelog
+
+[#bson-changelog-unreleased]
+=== Unreleased
+
+// tag::unreleased[]
+* Added strict BSON 1.1 reading through one resumable recognizer shared by every reader.
+* Added an incremental push parser, a pull cursor and borrowed document views with exact intervals.
+* Added a validating push encoder that backpatches lengths into seekable sinks.
+* Added the Wire binding: typed parsing, view projection, a sized pull serializer and the bridge.
+* Added optional WebCPP Codecs support, compiled examples and native release benchmarks.
+// end::unreleased[]
