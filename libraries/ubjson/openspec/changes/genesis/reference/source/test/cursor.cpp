@@ -16,8 +16,10 @@
 
 #include <boost/describe.hpp>
 
+#include <bit>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace model {
@@ -264,12 +266,59 @@ void wire_projection() {
     BOOST_TEST_EQ(f.width, 32);
     BOOST_TEST_EQ(f.argument, 0x3f800000u);
     BOOST_TEST_EQ(f.number, 1.0);
+    // A signaling NaN widens to double without being quieted.
+    auto snan = first("64 7f a0 00 01");
+    BOOST_TEST_EQ(snan.argument, 0x7fa00001u);
+    BOOST_TEST_EQ(std::bit_cast<std::uint64_t>(snan.number), 0x7ff4000020000000ULL);
     auto ch = first("43 61");
     BOOST_TEST(ch.kind == wire::event_kind::text);
     BOOST_TEST_EQ(wire::as_text(ch.data), "a");
-    auto big = first("48 55 13 39 32 32 33 33 37 32 30 33 36 38 35 34 37 37 35 38 30 38");
-    BOOST_TEST(big.kind == wire::event_kind::decimal);
-    BOOST_TEST_EQ(wire::as_text(big.data), "9223372036854775808");
+
+    // An integral H is a generic integer from -2^64 to 2^64-1, so every
+    // consumer converts it like the integers of other formats; beyond that
+    // range it is a decimal with its spelling.
+    struct integral_case {
+        char const* in;
+        bool negative;
+        std::uint64_t argument;
+    };
+
+    integral_case const integers[] = {
+        {"48 55 01 35", false, 5},
+        {"48 55 02 2d 30", false, 0},
+        {"48 55 02 2d 31", true, 0},
+        {"48 55 13 39 32 32 33 33 37 32 30 33 36 38 35 34 37 37 35 38 30 38", false,
+         9223372036854775808ULL},
+        {"48 55 14 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 35", false,
+         18446744073709551615ULL},
+        {"48 55 15 2d 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 36", true,
+         18446744073709551615ULL},
+    };
+    for (auto const& c : integers) {
+        auto const e = first(c.in);
+        BOOST_TEST(e.kind == wire::event_kind::integer);
+        BOOST_TEST_EQ(e.negative, c.negative);
+        BOOST_TEST_EQ(e.argument, c.argument);
+        BOOST_TEST_EQ(e.data.size(), 0u);
+        BOOST_TEST(!e.count);
+        BOOST_TEST_EQ(e.subtype, 0);
+    }
+    // Wire's generic conversion reads "-0" into an unsigned type, as the UBJSON binding does.
+    auto const zero = wire::to_integer<std::uint32_t>(first("48 55 02 2d 30"));
+    BOOST_TEST(zero.has_value() && *zero == 0u);
+    char const* const decimals[][2] = {
+        {"48 55 14 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 36",
+         "18446744073709551616"},
+        {"48 55 15 2d 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 37",
+         "-18446744073709551617"},
+    };
+    for (auto const& d : decimals) {
+        auto const e = first(d[0]);
+        BOOST_TEST(e.kind == wire::event_kind::decimal);
+        BOOST_TEST_EQ(wire::as_text(e.data), d[1]);
+        BOOST_TEST(e.count && *e.count == std::string_view(d[1]).size());
+        BOOST_TEST(wire::to_integer<std::int64_t>(e).error() == wire::errc::type_mismatch);
+    }
     auto frac = first("48 55 03 31 2e 35");
     BOOST_TEST(frac.kind == wire::event_kind::native);
     BOOST_TEST_EQ(frac.subtype, 'H');

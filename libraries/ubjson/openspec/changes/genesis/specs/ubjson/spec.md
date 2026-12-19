@@ -137,13 +137,15 @@ header is read, so a container without payload bytes cannot exceed them.
 
 The push parser, the cursor, the index builder and typed parsing SHALL step one token machine and
 SHALL accept the same documents with the same errors at the same offsets; the push parser SHALL
-give the same events, error, offset and consumed count for every split of its input.
+give the same complete events (fragments concatenated), error, offset and consumed count for every
+split of its input.
 
 #### Scenario: U12 Every split
 
 - **GIVEN** any vector of the checklist
 - **WHEN** it is written to the push parser in two pieces at every position
-- **THEN** the events, the error, its offset and the consumed count equal those of one write
+- **THEN** the complete events, the error, its offset and the consumed count equal those of one
+  write
 
 ### Requirement: U13 Push parser
 
@@ -264,8 +266,9 @@ complete.
 ### Requirement: U23 Typed paths agree
 
 `parse_into`, `parser_for` at any split, a cursor driving `typed_reader` and `adapters::project`
-SHALL accept the same inputs and produce the same values, and SHALL report the same error for a
-well-formed root.
+SHALL accept the same inputs and produce the same values; `parse_into`, `parser_for` at any split
+and the cursor SHALL report the same error, `parser_for` and the cursor at the same offset, also
+for a root that is both malformed and refused by the destination.
 
 #### Scenario: U23 Random values
 
@@ -273,17 +276,32 @@ well-formed root.
 - **WHEN** each is serialized and read back by every path
 - **THEN** every path returns the original value
 
+#### Scenario: U23 A refused and truncated string
+
+- **GIVEN** a record whose integer member holds the truncated string `53 55 05 68 65`
+- **WHEN** it is read with `parser_for` split at every position
+- **THEN** every split fails with `incomplete` at the end of the input, as one write and the cursor
+  do
+
 ### Requirement: U24 Bridge
 
 The event writer SHALL write the generic events UBJSON represents exactly and SHALL refuse
 undefined, tags, extensions, fragments, floats of width 16 and non-text keys with
-`unsupported_value`, writing nothing; forwarding a cursor over an input in the writer's forms
-SHALL reproduce it byte for byte.
+`unsupported_value`, writing nothing; forwarding a cursor over an input in the writer's forms for
+scalars and containers without an optimized type SHALL reproduce it byte for byte, and any other
+input SHALL keep its values. A cursor SHALL present an integral `H` as an `integer` event from
+-2^64 to 2^64-1 and as a `decimal` event beyond.
 
 #### Scenario: U24 A serialized manifest
 
 - **WHEN** the events of a cursor over a serialized manifest are forwarded into an encoder
 - **THEN** the output equals the input
+
+#### Scenario: U24 Negative zero
+
+- **WHEN** a cursor reads `48 55 02 2d 30`
+- **THEN** its generic event is the integer 0, which Wire's generic conversion reads into an
+  unsigned type, and forwarding it writes `55 00`
 
 ### Requirement: U25 Codecs
 

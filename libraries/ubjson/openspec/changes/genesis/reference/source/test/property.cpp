@@ -14,9 +14,11 @@
 // at a random point, by a cursor driving the typed reader and by view
 // projection, which must all return the original; the serializer with a
 // random chunk size must equal serialize. Each encoding is then mutated at
-// a random byte: parse_into and the cursor must report the same outcome,
-// and projection must agree on acceptance (views check the whole input
-// first, so their first error can be another one) and on the value.
+// a random byte: parse_into, the incremental parser split at the mutated
+// byte and the cursor must report the same outcome (the last two at the
+// same offset), and projection must agree on acceptance (views check the
+// whole input first, so their first error can be another one) and on the
+// value.
 
 #include "model.hpp"
 
@@ -184,19 +186,24 @@ void round_trips_and_mutations() {
         ok = BOOST_TEST(!viewed.error && viewed.value == value) && ok;
         sr.reset(&value, lossless());
         ok = BOOST_TEST(drain(sr, 1 + g.below(64), ec) == text && !ec) && ok;
-        // One mutated byte: the same outcome for the parser and the cursor,
-        // the same acceptance for the views.
+        // One mutated byte: the same outcome for the parser, whole or split
+        // at the mutation, and the cursor, the same acceptance for the views.
         bytes mutated(in.begin(), in.end());
         auto const at = g.below(mutated.size());
         mutated[at] = static_cast<std::byte>(g.below(256));
         auto const mp = read_parse<sample>(mutated);
+        auto const ms = read_split<sample>(mutated, at);
         auto const mc = read_cursor<sample>(mutated);
         auto const mv = read_view<sample>(mutated);
         ok = BOOST_TEST_EQ(mp.error, mc.error) && ok;
+        ok = BOOST_TEST_EQ(ms.error, mc.error) && ok;
+        if (mc.error)
+            ok = BOOST_TEST_EQ(ms.offset, mc.offset) && ok;
         ok = BOOST_TEST_EQ(!mp.error, !mv.error) && ok;
         if (!mp.error) {
             ++accepted_mutations;
-            ok = BOOST_TEST(mp.value == mc.value && mp.value == mv.value) && ok;
+            ok = BOOST_TEST(mp.value == mc.value && mp.value == mv.value && ms.value == mc.value) &&
+                 ok;
         }
         if (!ok) {
             std::printf("seed %llu value %d mutated at %zu: %s\n",

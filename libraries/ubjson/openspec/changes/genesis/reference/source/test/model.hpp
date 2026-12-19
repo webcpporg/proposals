@@ -57,6 +57,9 @@ template <class T>
 struct typed {
     T value{};
     code error;
+    /** Absolute offset of the error where the path reports one: the offending
+        byte, the rejected value, or the first byte after the root. */
+    std::size_t offset{};
 };
 
 /** parse_into over the whole input. */
@@ -77,10 +80,14 @@ typed<T> read_split(ub::byte_view in, std::size_t k, ub::parse_options const& o 
     auto n = parser.write_some(true, in.first(k), r.error);
     if (!r.error && !parser.done())
         n += parser.write_some(false, in.subspan(n), r.error);
+    r.offset = parser.error_offset();
     if (!r.error) {
         auto const rest = in.subspan(n);
-        if (ub::detail::leading_noops(rest) != rest.size())
+        auto const noops = ub::detail::leading_noops(rest);
+        if (noops != rest.size()) {
             r.error = ub::errc::trailing_data;
+            r.offset = n + noops;
+        }
     }
     return r;
 }
@@ -93,14 +100,19 @@ typed<T> read_cursor(ub::byte_view in, ub::parse_options const& o = {},
     // wire::drive cannot see a failure while priming: a failed cursor is
     // simply done. The constructor overload with an error code reports it.
     ub::cursor c(in, r.error, o);
-    if (r.error)
+    if (r.error) {
+        r.offset = c.error_offset();
         return r;
+    }
     ub::adapters::typed_reader<T> reader(r.value, p);
     // The reader stops after its root's last event, which the pump consumes:
     // the single-root cursor then checks that only no-op bytes follow.
     webcpp::wire::drive(c, reader, r.error);
     if (!r.error && (!c.done() || !reader.done()))
         r.error = ub::errc::incomplete;
+    // A grammar failure is the cursor's; a refusal leaves it on the rejected event.
+    if (r.error)
+        r.offset = c.error() ? c.error_offset() : c.wire_event().offset;
     return r;
 }
 

@@ -10,6 +10,7 @@
 #include <webcpp/ubjson/config.hpp>
 
 #include <webcpp/ubjson/detail/ieee.hpp>
+#include <webcpp/ubjson/detail/number.hpp>
 #include <webcpp/ubjson/types.hpp>
 
 #include <webcpp/wire/event.hpp>
@@ -20,6 +21,41 @@
 #include <optional>
 
 namespace webcpp::ubjson {
+
+namespace detail {
+
+/** Give a high-precision number its generic kind.
+
+    A complete number with an integral spelling is an `integer` when its
+    value lies from -2^64 to 2^64-1, the range of every format's generic
+    integers ("-0" is zero), and a `decimal` beyond it. Any other number, and
+    a fragment, is `native` with subtype `'H'`. A decimal or native event
+    keeps the text and length already in `data` and `count`; an integer has
+    neither.
+    @param w Generic event holding the text in `data`; its kind and
+    subtype are set, and for an integer its sign and argument.
+    @param complete Whether `data` is the whole number.
+    @param integral Whether the whole number has neither fraction nor exponent.
+*/
+inline void project_number(wire::event& w, bool complete, bool integral) noexcept {
+    w.subtype = 0;
+    if (complete && integral) {
+        if (auto const value = to_generic_integer(as_text(w.data))) {
+            w.kind = wire::event_kind::integer;
+            w.negative = value->negative;
+            w.argument = value->argument;
+            w.data = {};
+            w.count.reset();
+        } else {
+            w.kind = wire::event_kind::decimal;
+        }
+        return;
+    }
+    w.kind = wire::event_kind::native;
+    w.subtype = static_cast<std::int64_t>(marker::high_precision);
+}
+
+}  // namespace detail
 
 /** The native events of the token machine, one per call at most. */
 enum class event_kind : std::uint8_t {
@@ -116,8 +152,9 @@ struct event {
 
         Z, T, F, integers, floats, strings, keys and containers map to their
         generic kinds; a container's optimized type becomes `subtype`. C is a
-        one-character text. A complete H with an integral spelling is a
-        `decimal`; any other H, and every fragment of a fragmented H, is
+        one-character text. A complete H with an integral spelling is an
+        `integer` from -2^64 to 2^64-1 and a `decimal` (its text in `data`)
+        beyond; any other H, and every fragment of a fragmented H, is
         `native` with subtype `'H'` and its text in `data`. A no-op is
         `native` with subtype `'N'`; Wire consumers never receive one from a
         cursor.
@@ -160,14 +197,9 @@ struct event {
                 w.count = length;
                 break;
             case event_kind::high_precision:
-                if (integral && first() && !partial) {
-                    w.kind = wire::event_kind::decimal;
-                } else {
-                    w.kind = wire::event_kind::native;
-                    w.subtype = static_cast<std::int64_t>(marker::high_precision);
-                }
                 w.data = data;
                 w.count = length;
+                detail::project_number(w, first() && !partial, integral);
                 break;
             case event_kind::array_begin:
             case event_kind::object_begin:

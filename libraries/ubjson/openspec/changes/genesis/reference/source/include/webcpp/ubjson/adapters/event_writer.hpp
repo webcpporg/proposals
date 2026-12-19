@@ -48,13 +48,16 @@ namespace webcpp::ubjson::adapters {
     and numbers and keeps its UBJSON codes.
 
     Forwarding the events of a UBJSON cursor reproduces its input byte for
-    byte when the input uses this writer's forms: the smallest integer
-    markers, S strings, d and D floats, H only beyond the int64 range or for
-    non-integral numbers, unsized or counted containers without an optimized
-    type, and no no-op bytes. The generic begin event does not carry an
-    optimized type to the writer, so an optimized container is written as a
-    counted container with the same elements, and C becomes a one-character
-    S: the values are kept, the encoding changes.
+    byte when the input uses the forms this writer gives to scalars and
+    plain containers: the smallest integer markers, S strings, d and D
+    floats, H only beyond the int64 range or for non-integral numbers,
+    unsized or counted containers without an optimized type, and no no-op
+    bytes. The generic begin event does not carry an optimized type to the
+    writer, so an optimized container, including the `[$U#n` that bytes()
+    writes, comes back as a counted container with the same elements; an
+    integral H within the generic integer range takes the smallest integer
+    marker, and C becomes a one-character S: the values are kept, the
+    encoding changes.
     @tparam Encoder A ubjson::encoder.
 */
 template <class Encoder>

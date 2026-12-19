@@ -83,7 +83,7 @@ int main() {
     // end::views[]
 
     // A count larger than the budget is refused when the header is read,
-    // before any element: 2^31 nulls from 9 bytes.
+    // before any element: 2^31-1 nulls from 9 bytes.
     std::string const many("[$Z#l\x7f\xff\xff\xff", 9);
     auto const huge = ub::parse_view(ub::as_bytes(many));
     std::printf("huge count: %s at %zu\n", huge.error().code.message().c_str(),

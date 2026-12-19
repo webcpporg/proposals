@@ -23,8 +23,6 @@
 
 #include <concepts>
 #include <cstddef>
-#include <cstdint>
-#include <memory>
 #include <optional>
 #include <string>
 #include <type_traits>
@@ -38,17 +36,22 @@ namespace webcpp::ubjson::adapters {
     its offset, position and depth; no-op bytes deliver nothing. A
     high-precision number split across writes is joined first, in storage
     bounded by limits::max_number_size, and delivered whole, so its kind
-    (decimal for an integral spelling, otherwise native `H`) and every
-    conversion never depend on fragmentation. Strings and keys keep their
-    fragments, as partial text events.
+    (integer or decimal for an integral spelling, otherwise native `H`) and
+    every conversion never depend on fragmentation. Strings and keys keep
+    their fragments, as partial text events.
 
     The visitor's flow is honored: flow::skip on a begin event consumes the
     container and its end without delivering them, across any number of
     writes; flow::stop suspends the write after that event (write_some
     returns the bytes consumed so far, and the next call resumes). A
     visitor error stops the parser with that error, sticky, at the offset
-    of the rejected event. Payload slices borrow the current write's input
-    and expire when the visitor returns.
+    of the rejected event. An error on a fragment is held until the last
+    fragment of that string or key: the rest is checked by the grammar but
+    not delivered, so a payload that turns out malformed or truncated
+    reports its grammar error, and the outcome is the same for every split
+    of the input and for a cursor, which delivers whole values. Payload
+    slices borrow the current write's input and expire when the visitor
+    returns.
 
     A visitor with `restart()` is re-armed at the start of every root, so a
     reset parser can read a new root into the same visitor.
@@ -61,6 +64,7 @@ class wire_handler {
 
     Visitor visitor_;
     std::string number_;
+    code held_;
     std::size_t skipping_{};
     bool paused_{};
 
@@ -103,6 +107,7 @@ public:
     */
     bool on_document_begin(code&) {
         number_.clear();
+        held_.clear();
         skipping_ = 0;
         paused_ = false;
         if constexpr (requires { visitor_.restart(); })
@@ -124,6 +129,14 @@ public:
         paused_ = false;
         if (e.kind == event_kind::noop)
             return true;
+        if (held_) {
+            // Only the rest of the refused string or key can follow its fragment.
+            if (e.partial)
+                return true;
+            ec = held_;
+            held_.clear();
+            return false;
+        }
         if (skipping_ != 0) {
             if (opens(e))
                 ++skipping_;
@@ -142,19 +155,18 @@ public:
             generic.partial = false;
             generic.data = as_bytes(number_);
             generic.offset = e.begin;
-            if (e.integral) {
-                generic.kind = wire::event_kind::decimal;
-                generic.subtype = 0;
-            } else {
-                generic.kind = wire::event_kind::native;
-                generic.subtype = static_cast<std::int64_t>(marker::high_precision);
-            }
+            ubjson::detail::project_number(generic, true, e.integral);
         } else {
             generic = e.to_wire();
         }
         auto const action = visitor_(generic, ec);
-        if (ec)
-            return false;
+        if (ec) {
+            if (!e.partial)
+                return false;
+            held_ = ec;
+            ec.clear();
+            return true;
+        }
         if (action == wire::flow::skip && opens(e))
             skipping_ = 1;
         else if (action == wire::flow::stop)

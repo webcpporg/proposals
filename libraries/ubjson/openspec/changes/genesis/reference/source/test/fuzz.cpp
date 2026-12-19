@@ -7,9 +7,10 @@
 // A libFuzzer entry: the parser (whole and split), the cursor and the views
 // read the same bytes and must agree on acceptance, events, errors and
 // offsets; every indexed value must lie inside the input. Typed reading
-// into several destinations must agree too: parse_into and a cursor
-// driving the typed reader report the same outcome, and view projection
-// the same acceptance and value. Any disagreement aborts.
+// into several destinations must agree too: parse_into, parser_for split
+// at several points and a cursor driving the typed reader report the same
+// outcome and offset, and view projection the same acceptance and value.
+// Any disagreement aborts.
 
 #include "model.hpp"
 
@@ -58,9 +59,9 @@ std::size_t walk(ub::views::value_view v, ub::byte_view in) {
     return n;
 }
 
-/** Typed reading agrees: grammar_ok tells whether the root is well formed. */
+/** Typed reading agrees on acceptance, values, errors and their offsets. */
 template <class T>
-void typed_agreement(ub::byte_view in, ub::parse_options const& o, bool grammar_ok) {
+void typed_agreement(ub::byte_view in, ub::parse_options const& o) {
     auto const p = read_parse<T>(in, o);
     auto const c = read_cursor<T>(in, o);
     auto const v = read_view<T>(in, o);
@@ -68,16 +69,20 @@ void typed_agreement(ub::byte_view in, ub::parse_options const& o, bool grammar_
     check(!p.error == !v.error);
     if (!p.error)
         check(p.value == c.value && p.value == v.value);
-    // Splitting never changes acceptance or the value. It changes no code
-    // for a well-formed root either; a malformed one can fail first on a
-    // fragment the destination refuses, because fragments are delivered as
-    // they arrive while a final write reports the truncation first.
-    auto const s = read_split<T>(in, in.size() / 3, o);
-    check(!s.error == !p.error);
-    if (grammar_ok)
+    // Splitting never changes the outcome: a refused fragment is reported
+    // only once its value is known to be well formed, as the cursor does.
+    auto const whole = read_split<T>(in, 0, o);
+    check(whole.error == p.error);
+    if (p.error)
+        check(whole.offset == c.offset);
+    for (auto const k : {in.size() / 3, in.size() / 2, in.size() - in.size() / 4}) {
+        auto const s = read_split<T>(in, k, o);
         check(s.error == p.error);
-    if (!p.error)
-        check(s.value == p.value);
+        if (p.error)
+            check(s.offset == whole.offset);
+        else
+            check(s.value == p.value);
+    }
 }
 
 }  // namespace
@@ -120,11 +125,10 @@ extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size
         check(doc.has_value());
         check(walk(doc->root(), in) >= 1);
     }
-    // Typed reading agrees across every input path.
-    bool const grammar_ok = !k.error || k.error == ub::errc::trailing_data;
-    typed_agreement<model::manifest>(in, small, grammar_ok);
-    typed_agreement<std::vector<std::byte>>(in, small, grammar_ok);
-    typed_agreement<std::map<std::string, std::vector<std::int64_t>>>(in, small, grammar_ok);
-    typed_agreement<std::vector<std::string>>(in, small, grammar_ok);
+    // Typed reading agrees across every input path and every split.
+    typed_agreement<model::manifest>(in, small);
+    typed_agreement<std::vector<std::byte>>(in, small);
+    typed_agreement<std::map<std::string, std::vector<std::int64_t>>>(in, small);
+    typed_agreement<std::vector<std::string>>(in, small);
     return 0;
 }

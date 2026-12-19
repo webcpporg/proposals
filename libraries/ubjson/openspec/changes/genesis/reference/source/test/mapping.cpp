@@ -42,13 +42,18 @@ std::string const entry_hex =
 std::string const manifest_hex = "7b 23 55 02 55 05 66 69 6c 65 73 5b 23 55 01 " + entry_hex +
                                  " 55 04 74 61 67 73 7b 23 55 01 55 01 6b 53 55 01 76";
 
-/** Every input path reads the same value, or fails with the same error. */
+constexpr std::size_t any_offset = static_cast<std::size_t>(-1);
+
+/** Every input path reads the same value, or fails with the same error;
+    parser_for at every split and the cursor also report it at the same
+    offset, which equals `at` when given. */
 template <class T>
 void agree(char const* id, bytes const& in, T const& expected, code want = {},
-           wire::project_options p = {}) {
+           wire::project_options p = {}, std::size_t at = any_offset) {
     auto const whole = read_parse<T>(in, {}, p);
     auto const pulled = read_cursor<T>(in, {}, p);
     auto const viewed = read_view<T>(in, {}, p);
+    auto const single = read_split<T>(in, 0, {}, p);
     bool ok = BOOST_TEST_EQ(whole.error, want);
     ok = BOOST_TEST_EQ(pulled.error, want) && ok;
     ok = BOOST_TEST_EQ(viewed.error, want) && ok;
@@ -56,12 +61,18 @@ void agree(char const* id, bytes const& in, T const& expected, code want = {},
         ok = BOOST_TEST(whole.value == expected) && ok;
         ok = BOOST_TEST(pulled.value == expected) && ok;
         ok = BOOST_TEST(viewed.value == expected) && ok;
+    } else {
+        ok = BOOST_TEST_EQ(pulled.offset, single.offset) && ok;
+        if (at != any_offset)
+            ok = BOOST_TEST_EQ(single.offset, at) && ok;
     }
     for (std::size_t k = 0; k <= in.size(); ++k) {
         auto const split = read_split<T>(in, k, {}, p);
         ok = BOOST_TEST_EQ(split.error, want) && ok;
         if (!want)
             ok = BOOST_TEST(split.value == expected) && ok;
+        else
+            ok = BOOST_TEST_EQ(split.offset, single.offset) && ok;
     }
     if (!ok)
         std::printf("case %s\n", id);
@@ -150,11 +161,11 @@ void other_encodings_of_the_same_values() {
 void closed_records() {
     file_entry const none{};
     agree("missing", hex("7b 23 55 01 55 04 6e 61 6d 65 53 55 04 64 65 6d 6f"), none,
-          ub::errc::missing_field);
+          ub::errc::missing_field, {}, 0);
     auto const extra = hex(
         "7b 23 55 03 55 04 6e 61 6d 65 53 55 01 61 55 05 65 78 74 72 61 5b 55 01 7b 7d 5d 55 06 6c "
         "65 6e 67 74 68 55 03");
-    agree("unknown", extra, none, ub::errc::unknown_field);
+    agree("unknown", extra, none, ub::errc::unknown_field, {}, 14);
     agree("ignored", extra, file_entry{"a", 3}, {}, {.unknown = wire::unknown_keys::ignore});
     agree("duplicate",
           hex("7b 55 04 6e 61 6d 65 53 55 01 61 55 04 6e 61 6d 65 53 55 01 62 55 06 6c 65 6e 67 74 "
@@ -162,7 +173,7 @@ void closed_records() {
           none, ub::errc::duplicate_key);
     agree("record from array", hex("5b 5d"), none, ub::errc::type_mismatch);
     agree("name from integer", hex("7b 55 04 6e 61 6d 65 55 01 55 06 6c 65 6e 67 74 68 55 03 7d"),
-          none, ub::errc::type_mismatch);
+          none, ub::errc::type_mismatch, {}, 7);
     // A record root is staged: the destination is unchanged after a failure.
     file_entry kept{"keep", 7};
     code ec;
@@ -171,8 +182,21 @@ void closed_records() {
     BOOST_TEST((kept == file_entry{"keep", 7}));
     // A malformed input is reported by the grammar, not as a mapping error.
     agree("truncated", hex("7b 23 55 02 55 04 6e 61 6d 65 53 55 04 64 65"), none,
-          ub::errc::incomplete);
-    agree("trailing", hex(entry_hex + " 5a"), none, ub::errc::trailing_data);
+          ub::errc::incomplete, {}, 15);
+    // Also when the destination refuses the malformed value: a refusal of a
+    // fragment waits for the value's last fragment, so no split reports it.
+    std::string const length_key = "7b 23 55 02 55 06 6c 65 6e 67 74 68 ";
+    agree("refused and truncated", hex(length_key + "53 55 05 68 65"), none, ub::errc::incomplete,
+          {}, 17);
+    agree("refused and bad utf8", hex(length_key + "53 55 03 68 65 ff"), none,
+          ub::errc::invalid_utf8, {}, 17);
+    agree("refused", hex(length_key + "53 55 02 68 65 55 04 6e 61 6d 65 53 55 01 61"), none,
+          ub::errc::type_mismatch, {}, 12);
+    agree("root refused and truncated", hex("53 55 03 61 62"), std::vector<std::byte>{},
+          ub::errc::incomplete, {}, 5);
+    agree("root refused", hex("53 55 03 61 62 63"), std::vector<std::byte>{},
+          ub::errc::type_mismatch, {}, 0);
+    agree("trailing", hex(entry_hex + " 5a"), none, ub::errc::trailing_data, {}, 27);
     agree("trailing no-op", hex(entry_hex + " 4e 4e"), file_entry{"demo", 42});
 }
 

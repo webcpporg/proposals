@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <string_view>
 #include <type_traits>
 #include <utility>
@@ -256,6 +257,42 @@ template <class T>
             return make_error_code(errc::integer_overflow);
         return static_cast<T>(-static_cast<T>(magnitude - 1) - 1);
     }
+}
+
+/** An integer in the range of a generic integer event, -2^64 to 2^64-1. */
+struct generic_integer {
+    /** The value is -1 - argument when true, else argument. */
+    bool negative{};
+    /** The event's argument. */
+    std::uint64_t argument{};
+};
+
+/** Read an integral spelling as a generic integer event would carry it.
+    @param text Characters of a valid JSON number without fraction or
+    exponent, an optional minus sign and digits.
+    @return The sign and argument (zero for "-0"), or nothing beyond the
+    range from -2^64 to 2^64-1.
+*/
+[[nodiscard]] inline std::optional<generic_integer> to_generic_integer(
+    std::string_view text) noexcept {
+    bool const negative = !text.empty() && text.front() == '-';
+    auto digits = text.substr(negative ? 1 : 0);
+    digits.remove_prefix((std::min)(digits.find_first_not_of('0'), digits.size()));
+    constexpr auto top = (std::numeric_limits<std::uint64_t>::max)();
+    std::uint64_t magnitude = 0;
+    for (char const c : digits) {
+        auto const d = static_cast<unsigned>(c - '0');
+        if (magnitude > (top - d) / 10) {
+            // Only -2^64 has a magnitude beyond 64 bits and an argument within them.
+            if (negative && digits == "18446744073709551616")
+                return generic_integer{true, top};
+            return std::nullopt;
+        }
+        magnitude = magnitude * 10 + d;
+    }
+    if (!negative || magnitude == 0)
+        return generic_integer{false, magnitude};
+    return generic_integer{true, magnitude - 1};
 }
 
 /** Spell an unsigned value in decimal.

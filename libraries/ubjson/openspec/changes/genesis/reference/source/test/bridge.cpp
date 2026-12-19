@@ -79,11 +79,14 @@ void canonical_inputs() {
         "6c 80 00 00 00",
         "4c 00 00 00 00 80 00 00 00",
         "4c 80 00 00 00 00 00 00 00",
-        // H beyond the int64 range, both signs, and a non-integral spelling.
+        // H beyond the int64 range, both signs (generic integers), beyond
+        // 64 bits (decimals), and a non-integral spelling (native H).
         "48 55 13 39 32 32 33 33 37 32 30 33 36 38 35 34 37 37 35 38 30 38",
         "48 55 14 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 35",
         "48 55 15 2d 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 36",
         "48 55 14 2d 39 32 32 33 33 37 32 30 33 36 38 35 34 37 37 35 38 30 39",
+        "48 55 14 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 36",
+        "48 55 15 2d 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 37",
         "48 55 06 31 2e 35 65 2d 33",
         "64 3f 80 00 00",
         "44 80 00 00 00 00 00 00 00",
@@ -117,6 +120,13 @@ void canonical_inputs() {
     auto const bytes_m = ub::serialize(m, ec);
     BOOST_TEST(forward_cursor(ub::as_bytes(bytes_m), ec) == bytes_m);
     BOOST_TEST(!ec);
+    // Binary data is the exception: wire::forward passes no optimized type
+    // to the writer, so the serializer's [$U#n comes back as a counted array.
+    auto const binary = ub::serialize(std::vector<std::vector<std::byte>>{{std::byte{1}}}, ec);
+    BOOST_TEST_EQ(to_hex(ub::as_bytes(binary)), "5b 23 55 01 5b 24 55 23 55 01 01");
+    BOOST_TEST_EQ(to_hex(ub::as_bytes(forward_cursor(ub::as_bytes(binary), ec))),
+                  "5b 23 55 01 5b 23 55 01 55 01");
+    BOOST_TEST(!ec);
 }
 
 void values_kept_encoding_changed() {
@@ -129,8 +139,10 @@ void values_kept_encoding_changed() {
         // Non-minimal integers take the smallest marker.
         {"4c 00 00 00 00 00 00 00 05", "55 05"},
         {"55 05", "55 05"},
-        // An integral H within int64 is a decimal event, written as H again.
-        {"48 55 01 35", "48 55 01 35"},
+        // An integral H within the generic integer range is an integer event.
+        {"48 55 01 35", "55 05"},
+        {"48 55 02 2d 30", "55 00"},
+        {"48 55 03 2d 31 30", "69 f6"},
         // C is text; no-op bytes are dropped.
         {"43 61", "53 55 01 61"},
         {"4e 5b 4e 55 01 4e 5d 4e", "5b 55 01 5d"},
@@ -218,6 +230,15 @@ void lossy_forwards() {
     all_nines.argument = 9999999999999999999ULL;
     BOOST_TEST_EQ(to_hex(ub::as_bytes(attempt({all_nines}, ec))),
                   "48 55 15 2d 31 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30 30");
+    // A native no-op is written as N, wherever the grammar admits one.
+    wire::event noop{};
+    noop.kind = native;
+    noop.subtype = 'N';
+    auto const kept = attempt(
+        {begin(begin_map), noop, wire::make_text("a"), noop, wire::make_integer(1), begin(end_map)},
+        ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(to_hex(ub::as_bytes(kept)), "7b 4e 55 01 61 4e 55 01 7d");
     // The encoder still checks the sequence and keeps its codes.
     auto const unbalanced = attempt({begin(end_array)}, ec);
     BOOST_TEST(ec == ub::errc::unexpected_close);

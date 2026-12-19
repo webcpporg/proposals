@@ -30,10 +30,15 @@ drift); a recursive descent reader (unbounded stack, no suspension).
 
 ### D2. Outcomes never depend on fragmentation
 
-The same input split anywhere gives the same events, error, offset and consumed count. A final
-write checks the available bytes of a truncated string before reporting `incomplete`, and the
-valid prefix of a failing payload counts as consumed. Rejected: comparing a declared count with
-the remaining input (the error would depend on the split).
+The same input split anywhere gives the push parser the same complete events, error, offset and
+consumed count; only the fragments of strings, keys and numbers differ, and before an error a
+split input may have delivered fragments of the failing payload. A final write checks the
+available bytes of a truncated string before reporting `incomplete`, and the valid prefix of a
+failing payload counts as consumed. Typed parsing holds a destination's refusal of a fragment
+until the value's last fragment, so a truncated or invalid payload reports its grammar error and
+every split gives the same error at the same offset as one write and as the cursor. Rejected:
+comparing a declared count with the remaining input (the error would depend on the split);
+reporting a refused fragment at once (the error would depend on the split).
 
 ### D3. Budgets count logical values
 
@@ -85,9 +90,12 @@ default (silent loss); writing the bits by default (against the text).
 
 `H` follows the JSON number grammar; the spelling is kept by views; integer conversion is exact by
 value (`1.0e1` is 10, `0.5` is `unsupported_value`, beyond the type is `integer_overflow`).
-Generic events carry an integral spelling as `decimal` and any other as `native` `H`; the parser
-bridge joins a fragmented number before delivering it. Rejected: rounding through double;
-classifying `H` by spelling only.
+Generic events carry an integral spelling as an `integer` from -2^64 to 2^64-1 (`-0` is 0), as a
+`decimal` beyond, as Wire defines it, and any other spelling as `native` `H`; the parser bridge
+joins a fragmented number before delivering it. Forwarding therefore writes an in-range integral
+`H` with the smallest integer marker. Rejected: rounding through double; classifying `H` by
+spelling only; a `decimal` for every integral spelling (in-range values would need a decimal
+reader in every consumer, and Wire's generic conversion refuses `-0` for unsigned types).
 
 ### D11. The Wire mapping
 
@@ -121,9 +129,9 @@ configurable. Rejected: jsoncons' depth 1024 and no string limit.
 
 Typed parsing fills binary data one element at a time (3.9 ms for 256 KiB on the measured Mac,
 against 3 us for view projection) until Wire offers stateful leaves. The bridge cannot keep an
-optimized container type, because `wire::forward` passes only the count. A root that is both
-malformed and refused by its destination can report either error under fragmentation (acceptance
-never changes). Benchmarks were taken on a loaded machine. Clang 18 on arm64 crashes at `-O0`
+optimized container type, because `wire::forward` passes only the count, so binary data written
+as `[$U#n` comes back as a counted array of `U` values. Benchmarks were taken on a loaded
+machine. Clang 18 on arm64 crashes at `-O0`
 on the Wire core's typed input state for sequences and maps of non-integral leaves until Wire
 drops one `[[no_unique_address]]`.
 

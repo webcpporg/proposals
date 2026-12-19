@@ -81,18 +81,22 @@ include::{examples}/manifest.cpp[tag=project,indent=0]
 include::{examples}/manifest.expected[]
 ----
 
-All three paths accept the same inputs and produce the same values and the
-same errors for a well-formed root (tests `mapping` at every split,
-`property`, `fuzz_smoke`). Records are closed: a missing, unknown or
-repeated key is `missing_field`, `unknown_field` or `duplicate_key`, unless
+All three paths accept the same inputs and produce the same values (tests
+`mapping` at every split, `property`, `fuzz_smoke`). `parse_into`,
+`parser_for` at any split and the cursor also report the same error, the
+last two at the same offset: they meet the values in the same order. The
+parser delivers string and key fragments as they arrive, but when the
+destination refuses a fragment the error waits for the value's last
+fragment, so a payload that turns out truncated or invalid reports its
+grammar error whatever the split, as the cursor does. `parse_view`
+validates the whole input before projecting, so it reports a grammar error
+even after a value the destination would refuse. Records are closed: a
+missing, unknown or repeated key is `missing_field`, `unknown_field` or
+`duplicate_key`, unless
 `wire::project_options{.unknown = wire::unknown_keys::ignore}` skips unknown
 keys. A record or scalar root is assigned only when complete; a sequence or
 map root is cleared first and can keep a prefix of complete entries after a
-failure. When a root is both malformed and refused by the destination,
-`parse_into` reports whichever it meets first: the incremental parser
-delivers string fragments as they arrive, so the code can depend on the
-split while acceptance never does, and `parse_view` validates the whole
-input before projecting.
+failure.
 
 A record's binary member is filled one element at a time by typed parsing:
 the typed reader's leaf conversion has no per-value state, so a `+[$U#n+`
@@ -117,15 +121,18 @@ be reproducible.
 Each native event maps to `wire::event` (`event::to_wire()`): `Z T F`,
 integers, floats (width and bits), strings and keys (text), and containers
 (the declared count, and the optimized type in `subtype`). `C` is a
-one-character text. A high-precision number with an integral spelling is a
-`decimal` event; any other is `native` with subtype `'H'`. No-op bytes reach
-no Wire consumer.
+one-character text. A high-precision number with an integral spelling is an
+`integer` event when its value lies from -2^64^ to 2^64^-1, the range of
+every format's generic integers, so `"-0"` reads as 0 everywhere, and a
+`decimal` event with its spelling beyond that range; any other `H` is
+`native` with subtype `'H'`. No-op bytes reach no Wire consumer.
 
 `adapters::event_writer` writes generic events into the encoder for
 `wire::forward`. It declares what UBJSON represents exactly: counted or
 unsized containers, null, booleans, integers of any sign and 64-bit
 argument (`H` below -2^63^ or above 2^63^-1), decimals, floats of width 32 and
-64, text, byte strings (as `+[$U#n+`) and native `H`. Undefined, tags,
+64, text, byte strings (as `+[$U#n+`), native `H` and native `N` (a no-op
+byte). Undefined, tags,
 extensions, fragments, floats of width 16, other native subtypes and
 anything but text at a key position are refused with
 `wire::errc::unsupported_value`, writing nothing.
@@ -141,12 +148,15 @@ include::{examples}/bridge.expected[]
 ----
 
 Forwarding a cursor reproduces its input byte for byte when the input uses
-the writer's forms: the smallest integer markers, `S`, `d` and `D`, `H` only
-beyond the int64 range or for non-integral numbers, containers without an
-optimized type, no no-op byte. The serializer's output is such an input.
-Other inputs keep their values: the generic begin event does not carry the
-optimized type to a writer, so an optimized container becomes a counted one,
-and `C` becomes a one-character `S`.
+the forms the writer gives to scalars and plain containers: the smallest
+integer markers, `S`, `d` and `D`, `H` only beyond the int64 range or for
+non-integral numbers, containers without an optimized type, no no-op byte.
+The serializer's output is such an input unless it holds binary data. Other
+inputs keep their values: the generic begin event does not carry the
+optimized type to a writer, so an optimized container becomes a counted
+one, `+[$U#n+` included (the form `bytes()` and the serializer write for
+binary data); an integral `H` within the generic integer range takes the
+smallest integer marker; and `C` becomes a one-character `S`.
 
 [#ubjson-codecs]
 === WebCPP Codecs

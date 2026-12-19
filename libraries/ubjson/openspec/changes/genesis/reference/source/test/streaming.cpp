@@ -8,11 +8,15 @@
 // every truncation of every fixture, one-byte and empty writes, the suffix
 // after a completed root, reset, sticky errors, explicit fail and handler
 // failures. Fragments of strings, keys and numbers concatenate to the
-// logical payload (the recorder checks every fragment).
+// logical payload (the recorder checks every fragment). Also the raw
+// on_event hook (no-op bytes included, named callbacks bypassed) and the
+// paused() hook.
 
 #include "vectors.hpp"
 
+#include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -92,17 +96,11 @@ void every_truncation(char const* id, ub::byte_view in) {
 void fixtures() {
     for (auto const& c : valid_cases()) {
         auto const in = hex(c.input);
-        if (in.size() > 64)
-            continue;
         every_split(c.id, in);
         every_truncation(c.id, in);
     }
-    for (auto const& c : invalid_cases()) {
-        auto const in = hex(c.input);
-        if (in.size() > 64)
-            continue;
-        every_split(c.id, in);
-    }
+    for (auto const& c : invalid_cases())
+        every_split(c.id, hex(c.input));
 }
 
 void fragments() {
@@ -127,6 +125,109 @@ void fragments() {
     p.write_some(false, ub::byte_view(bad).subspan(5), ec);
     BOOST_TEST(ec == ub::errc::invalid_utf8);
     BOOST_TEST_EQ(p.error_offset(), 5u);
+}
+
+/** Receives native events through on_event; the inherited named callbacks
+    record into the trace and count no-op bytes, so they must stay silent. */
+struct raw : recorder {
+    std::vector<ub::event> events;
+    std::string text_seen;
+    std::size_t pause_every{};
+
+    bool on_event(ub::event const& e, code&) {
+        events.push_back(e);
+        if (e.kind == ub::event_kind::string || e.kind == ub::event_kind::key)
+            text_seen.append(ub::as_text(e.data));
+        return true;
+    }
+
+    bool paused() const { return pause_every != 0 && events.size() % pause_every == 0; }
+};
+
+void raw_events() {
+    // No-op bytes before the root, at a key position and between a key and its value.
+    auto const in = hex("4e 7b 4e 55 01 61 4e 53 55 02 68 69 7d 4e");
+
+    struct expected {
+        ub::event_kind kind;
+        webcpp::wire::position where;
+        std::uint32_t depth;
+        std::size_t begin;
+        std::size_t end;
+    };
+    using enum ub::event_kind;
+    using webcpp::wire::position;
+    expected const want[] = {
+        {noop, position::root, 0, 0, 1},        {object_begin, position::root, 0, 1, 2},
+        {noop, position::key, 1, 2, 3},         {key, position::key, 1, 3, 6},
+        {noop, position::value, 1, 6, 7},       {string, position::value, 1, 7, 12},
+        {object_end, position::root, 0, 1, 13},
+    };
+    ub::basic_parser<raw> p(ub::parse_options{});
+    code ec;
+    // The root ends the write; the no-op after it is left to the caller.
+    BOOST_TEST_EQ(p.write_some(false, in, ec), in.size() - 1);
+    BOOST_TEST(!ec);
+    BOOST_TEST(p.done());
+    auto const& h = p.handler();
+    BOOST_TEST_EQ(h.t.str(), "");
+    BOOST_TEST_EQ(h.noops, 0u);
+    BOOST_TEST_EQ(h.begins, 1u);
+    BOOST_TEST_EQ(h.ends, 1u);
+    BOOST_TEST_EQ(h.text_seen, "ahi");
+    if (BOOST_TEST_EQ(h.events.size(), std::size(want))) {
+        for (std::size_t i = 0; i < std::size(want); ++i) {
+            auto const& e = h.events[i];
+            BOOST_TEST(e.kind == want[i].kind);
+            BOOST_TEST(e.where == want[i].where);
+            BOOST_TEST_EQ(e.depth, want[i].depth);
+            BOOST_TEST_EQ(e.begin, want[i].begin);
+            BOOST_TEST_EQ(e.end, want[i].end);
+            BOOST_TEST(!e.partial);
+        }
+    }
+    // One-byte writes deliver fragments, and every no-op still arrives.
+    ub::basic_parser<raw> q(ub::parse_options{});
+    for (std::size_t i = 0; i + 1 < in.size() && !ec && !q.done(); ++i)
+        q.write_some(true, ub::byte_view(in).subspan(i, 1), ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST(q.done());
+    BOOST_TEST_EQ(q.handler().text_seen, "ahi");
+    BOOST_TEST_EQ(q.handler().events.size(), std::size(want) + 1);
+    BOOST_TEST_EQ(q.handler().t.str(), "");
+}
+
+void pausing() {
+    // paused() suspends the write after each event; the next call resumes.
+    auto const in = hex("5b 4e 55 01 53 55 02 68 69 5d");
+    ub::basic_parser<raw> p(ub::parse_options{});
+    p.handler().pause_every = 1;
+    code ec;
+    std::size_t at = 0;
+    std::vector<std::size_t> steps;
+    while (!p.done() && !ec && steps.size() < 16) {
+        auto const n = p.write_some(false, ub::byte_view(in).subspan(at), ec);
+        steps.push_back(n);
+        at += n;
+    }
+    BOOST_TEST(!ec);
+    BOOST_TEST(p.done());
+    BOOST_TEST_EQ(at, in.size());
+    // [, N, U1, S"hi", ]: one event per call, each returning its bytes.
+    BOOST_TEST((steps == std::vector<std::size_t>{1, 1, 2, 5, 1}));
+    BOOST_TEST_EQ(p.handler().events.size(), 5u);
+    // Pausing every second event splits the same input into three calls.
+    ub::basic_parser<raw> q(ub::parse_options{});
+    q.handler().pause_every = 2;
+    at = 0;
+    std::size_t calls = 0;
+    while (!q.done() && !ec && calls < 16) {
+        at += q.write_some(false, ub::byte_view(in).subspan(at), ec);
+        ++calls;
+    }
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(calls, 3u);
+    BOOST_TEST_EQ(at, in.size());
 }
 
 void suffix_and_reset() {
@@ -290,6 +391,8 @@ void throwing() {
 int main() {
     fixtures();
     fragments();
+    raw_events();
+    pausing();
     suffix_and_reset();
     sticky_errors();
     explicit_fail();
