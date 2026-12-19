@@ -14,6 +14,7 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/describe.hpp>
 
+#include <array>
 #include <cstdint>
 #include <list>
 #include <map>
@@ -51,18 +52,33 @@ struct tracked_values : std::pmr::vector<int> {
 
 template <class Format>
 void check_staged_allocators(Format const& format) {
-    std::map<std::string, std::vector<std::vector<int>>> const input{{"x", {{1, 2}}}};
+    std::map<std::string, std::vector<int>> const input{{"x", {1, 2}}};
     auto const bytes = codecs::encode(format, input);
     if (!BOOST_TEST(bytes.has_value())) {
         return;
     }
     std::pmr::monotonic_buffer_resource pool;
-    std::pmr::map<std::string, std::pmr::list<tracked_values>> out(&pool);
+    std::pmr::map<std::string, tracked_values> out(&pool);
     if (!BOOST_TEST(codecs::decode_into(format, *bytes, out).has_value()) ||
-        !BOOST_TEST(out.size() == 1 && out.begin()->second.size() == 1)) {
+        !BOOST_TEST(out.size() == 1)) {
         return;
     }
-    auto const& values = out.begin()->second.front();
+    auto const& values = out.begin()->second;
+    BOOST_TEST(values.origin == &pool);
+    BOOST_TEST(values.get_allocator().resource() == &pool);
+    BOOST_TEST(values.size() == 2 && values[0] == 1 && values[1] == 2);
+}
+
+void check_list_allocator() {
+    // MessagePack [[1, 2]] reaches the checked insertion path for a non-vector sequence.
+    constexpr std::array<std::uint8_t, 4> input{0x91, 0x92, 0x01, 0x02};
+    std::pmr::monotonic_buffer_resource pool;
+    std::pmr::list<tracked_values> out(&pool);
+    auto const result = codecs::decode_into(df::message_pack::formats::message_pack, input, out);
+    if (!BOOST_TEST(result.has_value() && out.size() == 1)) {
+        return;
+    }
+    auto const& values = out.front();
     BOOST_TEST(values.origin == &pool);
     BOOST_TEST(values.get_allocator().resource() == &pool);
     BOOST_TEST(values.size() == 2 && values[0] == 1 && values[1] == 2);
@@ -141,5 +157,6 @@ int main() {
     check_staged_allocators(df::cbor::format{});
     check_staged_allocators(df::ubjson::format{});
     check_staged_allocators(df::bencode::format{});
+    check_list_allocator();
     return boost::report_errors();
 }

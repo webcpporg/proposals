@@ -178,6 +178,36 @@ void interrupted_sequence() {
     BOOST_TEST(!ec && out == (std::vector<std::string>{"complete"}));
 }
 
+void insertion_only_elements() {
+    // A checked sequence can append an element without assigning it.
+    struct values : std::vector<std::uint64_t> {
+        values() = default;
+        values(values&&) = default;
+        values& operator=(values&&) = delete;
+    };
+    using enum wire::event_kind;
+    vector_cursor in({
+        begin(begin_map),
+        wire::make_text("items"),
+        begin(begin_array),
+        begin(begin_array),
+        begin(begin_array),
+        wire::make_unsigned(7),
+        end(end_array),
+        end(end_array),
+        end(end_array),
+        end(end_map),
+    });
+    std::map<std::string, std::vector<std::vector<values>>> out;
+    wire::typed_reader<decltype(out), toy_binding, true> reader(out);
+    error_code ec;
+    wire::drive(in, reader, ec);
+    BOOST_TEST(!ec && reader.done());
+    BOOST_TEST(out.size() == 1 && out.begin()->second.size() == 1 &&
+               out.begin()->second.front().size() == 1 &&
+               out.begin()->second.front().front() == std::vector<std::uint64_t>{7});
+}
+
 void per_value_state() {
     vector_cursor in(split_texts(manifest_events(), 1));
     model::manifest out;
@@ -481,6 +511,7 @@ void bridge() {
 int main() {
     typed_input_at_every_split();
     interrupted_sequence();
+    insertion_only_elements();
     per_value_state();
     closed_records();
     pump_stop_and_resume();

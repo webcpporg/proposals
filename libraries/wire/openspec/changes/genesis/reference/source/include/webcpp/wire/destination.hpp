@@ -62,6 +62,16 @@ void start(T& out) {
     }
 }
 
+namespace detail {
+
+/** An element that can start empty with the destination's allocator. */
+template <class V, class A>
+concept allocator_input =
+    std::uses_allocator_v<V, A> && (std::constructible_from<V, std::allocator_arg_t, A const&> ||
+                                    std::constructible_from<V, A const&>);
+
+}  // namespace detail
+
 /** Construct a pending key, value or sequence element in its destination's allocator.
 
     Use standard allocator-aware construction when the container supplies
@@ -75,7 +85,9 @@ void start(T& out) {
 */
 template <class V, class T>
 V& stage_element(std::optional<V>& pending, T const& out) {
-    if constexpr (requires { requires std::uses_allocator_v<V, decltype(out.get_allocator())>; }) {
+    if constexpr (requires {
+                      requires detail::allocator_input<V, decltype(out.get_allocator())>;
+                  }) {
         auto const allocator = out.get_allocator();
         return std::apply([&](auto const&... args) -> V& { return pending.emplace(args...); },
                           std::uses_allocator_construction_args<V>(allocator));

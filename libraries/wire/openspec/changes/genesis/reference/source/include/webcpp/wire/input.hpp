@@ -300,7 +300,7 @@ struct input_state<B, T, Reuse> {
     /** Checked insertion or direct use of the next vector element. */
     sequence_input<T, B, Reuse> element;
     /** The input state of the element under construction. */
-    input_state<B, value_type, Reuse> child{};
+    std::optional<input_state<B, value_type, Reuse>> child;
 
     /** Offer one event to the sequence. */
     accept operator()(T& out, event const& e, boost::system::error_code& ec,
@@ -318,14 +318,15 @@ struct input_state<B, T, Reuse> {
             open = true;
             return accept::pending;
         }
-        if (!element.active() && e.kind == event_kind::end_array) {
+        if (!child && e.kind == event_kind::end_array) {
             element.finish(out);
             open = false;
             return accept::complete;
         }
-        auto const r = child(element.current(out), e, ec, opt);
+        auto& current = child ? *child : child.emplace();
+        auto const r = current(element.current(out), e, ec, opt);
         if (r == accept::complete) {
-            child = {};
+            child.reset();
             if (!element.publish(out, ec)) {
                 return accept::failed;
             }
@@ -345,8 +346,6 @@ struct input_state<B, T, Reuse> {
     using mapped_type = T::mapped_type;
     /** Whether the begin event was seen. */
     bool open{};
-    /** Whether the key of the current entry is complete. */
-    bool in_value{};
     /** The key of the current entry, staged until the entry is complete. */
     std::optional<key_type> key;
     /** The value of the current entry, staged until it is complete. */
@@ -354,7 +353,7 @@ struct input_state<B, T, Reuse> {
     /** The input state of the key under construction. */
     input_state<B, key_type, Reuse> key_state{};
     /** The input state of the value under construction. */
-    input_state<B, mapped_type, Reuse> value_state{};
+    std::optional<input_state<B, mapped_type, Reuse>> value_state;
 
     /** Offer one event to the map. */
     accept operator()(T& out, event const& e, boost::system::error_code& ec,
@@ -370,18 +369,16 @@ struct input_state<B, T, Reuse> {
             open = true;
             return accept::pending;
         }
-        if (!in_value) {
-            if (!key) {
-                if (e.kind == event_kind::end_map) {
-                    open = false;
-                    return accept::complete;
-                }
-                wire::stage_element(key, out);
+        if (!value_state) {
+            if (!key && e.kind == event_kind::end_map) {
+                open = false;
+                return accept::complete;
             }
-            auto const r = key_state(*key, e, ec, opt);
+            auto& current = key ? *key : wire::stage_element(key, out);
+            auto const r = key_state(current, e, ec, opt);
             if (r == accept::complete) {
                 key_state = {};
-                in_value = true;
+                value_state.emplace();
                 wire::stage_element(value, out);
                 return accept::pending;
             }
@@ -391,12 +388,11 @@ struct input_state<B, T, Reuse> {
         if (!key || !value) {
             return fail_input<B>(ec, errc::invalid_state);
         }
-        auto const r = value_state(*value, e, ec, opt);
+        auto const r = (*value_state)(*value, e, ec, opt);
         if (r != accept::complete) {
             return r;
         }
-        value_state = {};
-        in_value = false;
+        value_state.reset();
         bool const stored = wire::insert_entry<B>(out, std::move(*key), std::move(*value), ec);
         key.reset();
         value.reset();
