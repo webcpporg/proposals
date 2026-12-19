@@ -155,7 +155,7 @@ public:
         row_range const records(table_, first_, count_);
         auto const first = records[0].terminated_bytes();
         auto const last = records[count_ - 1].terminated_bytes();
-        return {first.data(), static_cast<std::size_t>(last.data() + last.size() - first.data())};
+        return {first.begin(), last.end()};
     }
 };
 

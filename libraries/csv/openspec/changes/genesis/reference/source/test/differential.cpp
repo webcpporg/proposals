@@ -11,15 +11,46 @@
 // 2. Random byte strings from a CSV-heavy alphabet under random dialects:
 //    the push parser (whole, byte by byte, random splits), the cursor and
 //    the views agree on acceptance, values, raw slices and failure positions.
+// 3. Random typed tables of described records under random dialects:
+//    serialize, the serializer at random buffer sizes and Codecs write the
+//    same text, and parse_into (whole and split), parse_view + project and
+//    Codecs read back the same records, bit for bit.
 
 #include "harness.hpp"
 
+#include <webcpp/csv/codecs.hpp>
+
+#include <boost/describe.hpp>
+
 #include <algorithm>
 #include <array>
+#include <bit>
+#include <cmath>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <vector>
+
+namespace {
+namespace model {
+
+struct sample {
+    std::string text;
+    std::int64_t count{};
+    double ratio{};
+    std::uint8_t small{};
+
+    bool operator==(sample const& o) const {
+        return text == o.text && count == o.count &&
+               std::bit_cast<std::uint64_t>(ratio) == std::bit_cast<std::uint64_t>(o.ratio) &&
+               small == o.small;
+    }
+};
+BOOST_DESCRIBE_STRUCT(sample, (), (text, count, ratio, small))
+
+}  // namespace model
+}  // namespace
 
 namespace csv = webcpp::csv;
 using boost::system::error_code;
@@ -216,10 +247,76 @@ void readers_agree() {
     BOOST_TEST(accepted < 2700u);
 }
 
+void typed_round_trips() {
+    generator g{seed ^ 2U};
+    using rows = std::vector<model::sample>;
+    std::size_t checked = 0;
+    for (int round = 0; round < 400; ++round) {
+        csv::write_options w;
+        w.encoding = random_writer(g);
+        rows source;
+        for (auto n = g.below(6); n > 0; --n) {
+            auto ratio = std::bit_cast<double>(g.next());
+            if (std::isnan(ratio)) {
+                ratio = std::copysign(std::numeric_limits<double>::quiet_NaN(), ratio);
+            }
+            source.push_back({
+                .text = random_value(g, w.encoding),
+                .count = static_cast<std::int64_t>(g.next()),
+                .ratio = g.coin() ? ratio : static_cast<double>(g.below(1000)) / 8,
+                .small = static_cast<std::uint8_t>(g.next()),
+            });
+        }
+        error_code ec;
+        auto const text = csv::serialize(source, ec, w);
+        if (!BOOST_TEST(!ec)) {
+            continue;
+        }
+        // The serializer at a random buffer size, and Codecs, write the same text.
+        csv::serializer sr;
+        sr.reset(&source, w);
+        std::string pulled;
+        std::vector<char> buffer(1 + g.below(9));
+        while (!sr.done() && !ec) {
+            pulled.append(sr.read(buffer.data(), buffer.size(), ec));
+        }
+        BOOST_TEST_EQ(pulled, text);
+        csv::format fmt;
+        fmt.read.parsing = {.dialect = w.encoding.dialect, .limits = w.encoding.limits};
+        fmt.write = w;
+        auto const coded = webcpp::codecs::encode(fmt, source);
+        BOOST_TEST(coded && *coded == text);
+        // Every typed reader reads the records back.
+        rows into;
+        csv::parse_into(into, text, ec, fmt.read);
+        BOOST_TEST(!ec);
+        BOOST_TEST(into == source);
+        rows projected;
+        auto doc = csv::parse_view(text, fmt.read.parsing);
+        if (BOOST_TEST(doc.has_value())) {
+            csv::adapters::project(*doc, projected, ec, fmt.read);
+            BOOST_TEST(!ec);
+            BOOST_TEST(projected == source);
+        }
+        auto const decoded = webcpp::codecs::decode<rows>(fmt, text);
+        BOOST_TEST(decoded && *decoded == source);
+        rows split;
+        csv::parser_for<rows> p(fmt.read.parsing, &split, fmt.read);
+        auto const k = g.below(text.size() + 1);
+        p.write_some(true, text.data(), k, ec);
+        p.write_some(false, text.data() + k, text.size() - k, ec);
+        BOOST_TEST(!ec);
+        BOOST_TEST(split == source);
+        ++checked;
+    }
+    BOOST_TEST_EQ(checked, 400u);
+}
+
 }  // namespace
 
 int main() {
     encoded_tables_read_back();
     readers_agree();
+    typed_round_trips();
     return boost::report_errors();
 }

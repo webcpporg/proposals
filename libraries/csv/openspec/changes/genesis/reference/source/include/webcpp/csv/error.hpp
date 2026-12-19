@@ -110,6 +110,10 @@ enum class errc : int {
     unsupported_charset = 39,
     /** A row or field position is outside the table. */
     index_out_of_range = 40,
+    /** A one-record destination or source meets a table with another number of data records. */
+    record_count_mismatch = 41,
+    /** An RFC 7111 fragment identifier does not follow its grammar. */
+    invalid_fragment = 42,
 };
 
 namespace detail {
@@ -167,6 +171,8 @@ public:
             "invalid_media_type",
             "unsupported_charset",
             "index_out_of_range",
+            "record_count_mismatch",
+            "invalid_fragment",
         });
         if (n < 0 || static_cast<std::size_t>(n) >= names.size()) {
             return "unknown_error";

@@ -10,9 +10,12 @@
 #include <webcpp/csv.hpp>
 
 #include <webcpp/wire/cursor.hpp>
+#include <webcpp/wire/input.hpp>
 #include <webcpp/wire/sink.hpp>
+#include <webcpp/wire/visitor.hpp>
 
 #include <cstddef>
+#include <cstdint>
 #include <ranges>
 #include <span>
 #include <string>
@@ -36,10 +39,16 @@ struct handler {
     bool on_field(std::string_view, std::size_t, boost::system::error_code&);
 };
 
+struct native {
+    bool on_event(csv::event const&, boost::system::error_code&);
+};
+
 }  // namespace
 
 // Readers.
 static_assert(csv::parser_handler<handler>);
+static_assert(csv::named_handler<handler> && !csv::event_handler<handler>);
+static_assert(csv::parser_handler<native> && csv::event_handler<native>);
 static_assert(!std::is_copy_constructible_v<csv::basic_parser<handler>>);
 static_assert(wire::event_cursor<csv::wire_cursor>);
 static_assert(!std::is_copy_constructible_v<csv::cursor>);
@@ -102,7 +111,14 @@ static_assert(!indexable<std::vector<std::byte>>);
 static_assert(std::is_constructible_v<csv::cursor, std::string&, boost::system::error_code&>);
 static_assert(!std::is_constructible_v<csv::cursor, std::string, boost::system::error_code&>);
 
-// Writers.
+// Writers. An lvalue sink is referenced, an rvalue handle is held, so an
+// encoder over a handle moves and returns by value.
+static_assert(std::same_as<decltype(csv::encoder(std::declval<csv::span_sink&>())),
+                           csv::encoder<csv::span_sink&>>);
+static_assert(
+    std::same_as<decltype(csv::encoder(wire::packet_sink{})), csv::encoder<wire::packet_sink>>);
+static_assert(std::is_move_constructible_v<csv::encoder<wire::packet_sink>>);
+static_assert(std::is_move_constructible_v<csv::encoder<csv::span_sink&>>);
 static_assert(csv::byte_sink<csv::string_sink>);
 static_assert(csv::byte_sink<csv::span_sink>);
 static_assert(csv::byte_sink<csv::count_sink>);
@@ -117,6 +133,28 @@ static_assert(csv::validate(csv::dialect{.delimiter = '"'}) == csv::errc::invali
 static_assert(csv::validate(csv::encode_options{.terminator = csv::line_break::lf}) ==
               csv::errc::invalid_dialect);
 static_assert(csv::length(csv::terminator::crlf) == 2);
+static_assert(csv::table_dialect.header == csv::header_row::present);
+static_assert(csv::read_options{}.parsing.dialect.header == csv::header_row::present);
+static_assert(csv::write_options{}.encoding.dialect.header == csv::header_row::present);
+static_assert(csv::media_type_of(csv::table_dialect) == "text/csv; charset=utf-8; header=present");
+
+// The Wire binding: leaves, no dynamic map key, no empty record.
+namespace ad = csv::adapters::detail;
+static_assert(ad::wire_binding::leaf<std::string> && ad::wire_binding::leaf<std::int8_t>);
+static_assert(ad::wire_binding::leaf<std::uint64_t> && ad::wire_binding::leaf<double>);
+static_assert(ad::wire_binding::leaf<float> && ad::wire_binding::leaf<bool>);
+static_assert(!ad::wire_binding::leaf<char> && !ad::wire_binding::leaf<std::string_view>);
+static_assert(!ad::wire_binding::leaf<std::vector<std::byte>> &&
+              !ad::wire_binding::leaf<long double>);
+static_assert(!ad::wire_binding::map_key<std::string>);
+static_assert(csv::floating_target<float> && !csv::floating_target<long double>);
+// Generic events, typed readers and the serializer.
+static_assert(
+    wire::visitor<wire::typed_reader<std::vector<std::vector<std::string>>, ad::wire_binding>>);
+static_assert(csv::event_handler<csv::adapters::wire_handler<
+                  wire::typed_reader<std::vector<std::vector<std::string>>, ad::wire_binding>>>);
+static_assert(!std::is_copy_constructible_v<csv::serializer>);
+static_assert(std::is_move_constructible_v<ad::serializer_format::pull_encoder>);
 
 int main() {
     return 0;

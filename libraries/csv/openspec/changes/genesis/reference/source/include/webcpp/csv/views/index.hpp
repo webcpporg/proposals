@@ -21,6 +21,7 @@
 
 #include <concepts>
 #include <cstddef>
+#include <memory>
 #include <memory_resource>
 #include <new>
 #include <optional>
@@ -66,15 +67,43 @@ class document_view {
 
 public:
     /** Transfer the index; rows and fields taken earlier stay valid.
+
+        The storage and its memory resource move with the index, so no slot is
+        copied. The source is left empty.
         @param other Document to transfer.
     */
-    document_view(document_view&& other) noexcept = default;
+    document_view(document_view&& other) noexcept
+        : table_(other.table_),
+          records_(other.records_),
+          fields_(other.fields_),
+          bom_(other.bom_),
+          owned_rows_(std::move(other.owned_rows_)),
+          owned_fields_(std::move(other.owned_fields_)) {
+        other.table_.rows = nullptr;
+        other.table_.fields = nullptr;
+        other.records_ = 0;
+        other.fields_ = 0;
+    }
 
-    /** Transfer the index into this document.
+    /** Transfer the index into this document; rows and fields taken from other stay valid.
+
+        The storage and its memory resource move with the index, even when the
+        two documents use different resources, so no slot is copied or
+        reallocated. Rows taken from this document before the assignment
+        become invalid. The source is left empty.
         @param other Document to transfer.
         @return This document.
     */
-    document_view& operator=(document_view&& other) noexcept = default;
+    document_view& operator=(document_view&& other) noexcept {
+        if (this != &other) {
+            std::destroy_at(this);
+            std::construct_at(this, std::move(other));
+        }
+        return *this;
+    }
+
+    /** Release the index storage. */
+    ~document_view() = default;
 
     /** A document is never copied implicitly. */
     document_view(document_view const&) = delete;
@@ -100,7 +129,7 @@ public:
     }
 
     /** A temporary document cannot lend its root. */
-    value_view root() const&& = delete;
+    [[nodiscard]] value_view root() const&& = delete;
 
     /** Every record, the header included.
         @return A random access range of rows.

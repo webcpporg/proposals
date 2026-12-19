@@ -6,6 +6,11 @@
 
 project /webcpp/csv ;
 
-# Header only. Boost.Charconv converts integer fields without a locale.
+# Header only. Boost.Charconv converts numeric fields without a locale; its
+# floating overloads link the compiled library.
 alias csv : : : : <include>include <library>/webcpp/config//config <library>/webcpp/wire//wire
     <library>/webcpp//boost_charconv <library>/boost//headers ;
+
+# Optional whole-value integration with WebCPP Codecs; the core target
+# has no Codecs dependency.
+alias codecs : : : : <library>csv <library>/webcpp/codecs//codecs ;

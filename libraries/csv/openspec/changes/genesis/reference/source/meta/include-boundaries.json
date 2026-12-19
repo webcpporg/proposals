@@ -6,6 +6,9 @@
                 "include/webcpp/csv/*.hpp",
                 "include/webcpp/csv/*/*.hpp"
             ],
+            "except": [
+                "include/webcpp/csv/codecs.hpp"
+            ],
             "must-not-include": [
                 "boost/json",
                 "webcpp/codecs",
@@ -38,7 +41,7 @@
             "must-not-include": [
                 "webcpp/csv/encoder.hpp",
                 "webcpp/csv/serializer.hpp",
-                "webcpp/csv/adapters.hpp"
+                "webcpp/csv/adapters"
             ],
             "why": "The recognizer, the parser, the cursor and the borrowed index are usable without writers or typed adapters."
         }

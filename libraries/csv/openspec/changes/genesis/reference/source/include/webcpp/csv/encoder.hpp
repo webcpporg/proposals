@@ -27,6 +27,7 @@
 #include <initializer_list>
 #include <memory_resource>
 #include <string_view>
+#include <type_traits>
 
 namespace webcpp::csv {
 
@@ -49,17 +50,26 @@ namespace webcpp::csv {
     beyond `limits`. The first failure is kept until reset(); output written
     before it stays in the sink and should be discarded. A field written in
     pieces is always quoted, because its content is unknown in advance.
-    @tparam Sink A byte_sink; field text goes through write_borrowed when the
-    sink has it.
+
+    The encoder holds its sink the way Wire sinks are meant to be held: an
+    lvalue sink is referenced (the caller keeps it alive and inspects it),
+    and a handle such as wire::packet_sink or an append_sink passed as an
+    rvalue is copied in, so that the encoder moves and returns by value.
+    Class template argument deduction selects a reference for an lvalue and a
+    value for an rvalue.
+    @tparam Sink A byte_sink, or an lvalue reference to one; field text goes
+    through write_borrowed when the sink has it.
 */
-template <byte_sink Sink>
+template <class Sink>
+    requires byte_sink<std::remove_reference_t<Sink>>
 class encoder {
     using code = boost::system::error_code;
     using result_type = boost::system::result<void>;
+    using sink_type = std::remove_reference_t<Sink>;
 
     enum class phase : std::uint8_t { idle, table, row, part, done };
 
-    Sink* sink_;
+    Sink sink_;
     encode_options options_;
     detail::header_names header_;
     code error_;
@@ -136,7 +146,7 @@ class encoder {
             return true;
         }
         code ec;
-        sink_->write(wire::as_bytes(s), ec);
+        sink_.write(wire::as_bytes(s), ec);
         if (ec) {
             error_ = ec;
             return false;
@@ -151,10 +161,10 @@ class encoder {
             return true;
         }
         code ec;
-        if constexpr (wire::borrowing_sink<Sink>) {
-            sink_->write_borrowed(wire::as_bytes(s), ec);
+        if constexpr (wire::borrowing_sink<sink_type>) {
+            sink_.write_borrowed(wire::as_bytes(s), ec);
         } else {
-            sink_->write(wire::as_bytes(s), ec);
+            sink_.write(wire::as_bytes(s), ec);
         }
         if (ec) {
             error_ = ec;
@@ -234,17 +244,27 @@ class encoder {
 
 public:
     /** Bind a sink.
-        @param sink Destination kept alive while the encoder writes.
+        @param sink A sink handle, or a reference to a sink kept alive while the encoder writes.
         @param options Dialect, budgets and writing style; invalid options fail every call.
         @param resource Resource for the header names, kept alive by the caller.
     */
-    explicit encoder(Sink& sink, encode_options const& options = encode_options(),
+    explicit encoder(Sink sink, encode_options const& options = encode_options(),
                      std::pmr::memory_resource* resource = std::pmr::get_default_resource())
-        : sink_(&sink), options_(options), header_(resource) {
+        : sink_(static_cast<Sink&&>(sink)), options_(options), header_(resource) {
         if (auto const e = validate(options_); e != errc::success) {
             error_ = make_error_code(e);
         }
     }
+
+    /** The sink.
+        @return The held handle, or the referenced sink.
+    */
+    [[nodiscard]] sink_type& sink() noexcept { return sink_; }
+
+    /** The sink.
+        @return The held handle, or the referenced sink.
+    */
+    [[nodiscard]] sink_type const& sink() const noexcept { return sink_; }
 
     /** The options in effect.
         @return The options given at construction.
@@ -523,6 +543,24 @@ public:
         return {};
     }
 };
+
+/** An lvalue sink is referenced: the caller keeps it alive and inspects it.
+    @tparam S Sink type.
+*/
+template <class S>
+encoder(S&) -> encoder<S&>;
+
+/** An lvalue sink is referenced, with options.
+    @tparam S Sink type.
+*/
+template <class S>
+encoder(S&, encode_options const&) -> encoder<S&>;
+
+/** An lvalue sink is referenced, with options and a memory resource.
+    @tparam S Sink type.
+*/
+template <class S>
+encoder(S&, encode_options const&, std::pmr::memory_resource*) -> encoder<S&>;
 
 }  // namespace webcpp::csv
 

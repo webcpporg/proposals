@@ -9,9 +9,9 @@
 
 #include <webcpp/csv/config.hpp>
 
+#include <webcpp/csv/detail/number.hpp>
 #include <webcpp/csv/error.hpp>
 
-#include <boost/charconv/from_chars.hpp>
 #include <boost/system/result.hpp>
 
 #include <algorithm>
@@ -25,20 +25,6 @@
 #include <string_view>
 #include <system_error>
 #include <type_traits>
-
-namespace webcpp::csv {
-
-/** An integer type a field converts to: every integral type except bool and the
-    character types, which need an application convention.
-    @tparam T Candidate type.
-*/
-template <class T>
-concept integer_target =
-    std::integral<T> && std::same_as<T, std::remove_cv_t<T>> && !std::same_as<T, bool> &&
-    !std::same_as<T, char> && !std::same_as<T, wchar_t> && !std::same_as<T, char8_t> &&
-    !std::same_as<T, char16_t> && !std::same_as<T, char32_t>;
-
-}  // namespace webcpp::csv
 
 namespace webcpp::csv::views {
 
@@ -305,35 +291,57 @@ public:
     */
     template <integer_target T>
     [[nodiscard]] boost::system::result<T> try_to_integer() const noexcept {
+        // A digit or a sign is never a quote, so a doubled quote is no integer.
         if (escapes_ != 0) {
             return make_error_code(errc::type_mismatch);
         }
-        auto const text = content();
-        bool const negative = !text.empty() && text.front() == '-';
-        auto const digits = negative ? std::string_view(text.data() + 1, text.size() - 1) : text;
-        if (digits.empty() ||
-            !std::ranges::all_of(digits, [](char c) { return c >= '0' && c <= '9'; })) {
-            return make_error_code(errc::type_mismatch);
-        }
-        if constexpr (std::is_unsigned_v<T>) {
-            if (negative) {
-                if (std::ranges::all_of(digits, [](char c) { return c == '0'; })) {
-                    return T{0};
-                }
-                return make_error_code(errc::integer_overflow);
-            }
-        }
         T value{};
-        char const* const first = text.data();
-        char const* const last = first + text.size();
-        auto const r = boost::charconv::from_chars(first, last, value, 10);
-        if (r.ec == std::errc::result_out_of_range) {
-            return make_error_code(errc::integer_overflow);
-        }
-        if (r.ec != std::errc{} || r.ptr != last) {
-            return make_error_code(errc::type_mismatch);
+        if (auto const e = csv::detail::parse_integer(content(), value); e != errc::success) {
+            return make_error_code(e);
         }
         return value;
+    }
+
+    /** Convert the whole value to a floating value, correctly rounded.
+
+        The grammar is Boost.Charconv's general format without `+`, space or
+        locale, plus the exact spellings `inf`, `-inf`, `nan` and `-nan`.
+        @tparam T float or double.
+        @return The value, type_mismatch for other text, or unsupported_value
+        for a magnitude T cannot hold.
+    */
+    template <floating_target T>
+    [[nodiscard]] boost::system::result<T> try_to_floating() const noexcept {
+        if (escapes_ != 0) {
+            return make_error_code(errc::type_mismatch);
+        }
+        T value{};
+        if (auto const e = csv::detail::parse_floating(content(), value); e != errc::success) {
+            return make_error_code(e);
+        }
+        return value;
+    }
+
+    /** Convert the whole value to bool through explicit spellings.
+        @param spellings The texts of true and false, compared as exact bytes.
+        @return The value, type_mismatch for another text, unsupported_value
+        without spellings, or invalid_argument for an invalid pair.
+    */
+    [[nodiscard]] boost::system::result<bool> try_to_bool(
+        bool_text const& spellings) const noexcept {
+        if (auto const e = csv::detail::validate(spellings); e != errc::success) {
+            return make_error_code(e);
+        }
+        if (spellings.true_text.empty()) {
+            return make_error_code(errc::unsupported_value);
+        }
+        if (equals(spellings.true_text)) {
+            return true;
+        }
+        if (equals(spellings.false_text)) {
+            return false;
+        }
+        return make_error_code(errc::type_mismatch);
     }
 
 #ifndef WEBCPP_CSV_NO_EXCEPTIONS

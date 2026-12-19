@@ -6,7 +6,7 @@
 
 import webcpp ;
 
-project : requirements <library>/webcpp/csv//csv ;
+project : requirements <library>/webcpp/csv//csv <library>/webcpp/csv//codecs ;
 webcpp.targets native emscripten wasip2 wasip3 ;
 webcpp.headers-alone csv : ../include ;
 
@@ -24,6 +24,12 @@ webcpp.compile-fail negative_integer_bool : negative/integer_bool.cpp ;
 webcpp.compile-fail negative_integer_double : negative/integer_double.cpp ;
 webcpp.compile-fail negative_encoder_sink : negative/encoder_sink.cpp ;
 webcpp.compile-fail negative_field_mutation : negative/field_mutation.cpp ;
+webcpp.compile-fail negative_manifest : negative/manifest.cpp ;
+webcpp.compile-fail negative_bytes_member : negative/bytes_member.cpp ;
+webcpp.compile-fail negative_nested_record : negative/nested_record.cpp ;
+webcpp.compile-fail negative_map_root : negative/map_root.cpp ;
+webcpp.compile-fail negative_optional_member : negative/optional_member.cpp ;
+webcpp.compile-fail negative_event_writer_number : negative/event_writer_number.cpp ;
 webcpp.run grammar : grammar.cpp ;
 webcpp.run streaming : streaming.cpp ;
 webcpp.run cursor : cursor.cpp ;
@@ -31,3 +37,8 @@ webcpp.run views : views.cpp ;
 webcpp.run encoder : encoder.cpp ;
 webcpp.run differential : differential.cpp ;
 webcpp.run fuzz_smoke : fuzz_smoke.cpp fuzz.cpp ;
+webcpp.run mapping : mapping.cpp ;
+webcpp.run serializer : serializer.cpp ;
+webcpp.run bridge : bridge.cpp ;
+webcpp.run codecs : codecs.cpp ;
+webcpp.run interop : interop.cpp ;

@@ -50,12 +50,15 @@ struct field_info {
     Every callback returns false or sets the error code to stop the parse
     with a sticky failure. A piece expires when its callback returns. The
     optional `on_field_end(field_info const&, error_code&)` follows each
-    `on_field` with the raw coordinates of the field.
+    `on_field` with the raw coordinates of the field. The optional
+    `bool take_pause()` is asked after every successful callback: true
+    pauses the parse right after that event, and the handler clears its
+    request when it answers.
     @tparam H Handler type.
 */
 template <class H>
-concept parser_handler = requires(H& h, std::string_view s, std::size_t n, std::uint64_t i,
-                                  boost::system::error_code& ec) {
+concept named_handler = requires(H& h, std::string_view s, std::size_t n, std::uint64_t i,
+                                 boost::system::error_code& ec) {
     { h.on_table_begin(ec) } -> std::convertible_to<bool>;
     { h.on_table_end(i, ec) } -> std::convertible_to<bool>;
     { h.on_row_begin(i, ec) } -> std::convertible_to<bool>;
@@ -64,6 +67,24 @@ concept parser_handler = requires(H& h, std::string_view s, std::size_t n, std::
     { h.on_field(s, n, ec) } -> std::convertible_to<bool>;
 };
 
+/** A receiver of the native events of basic_parser, each with all its coordinates.
+
+    `on_event(event const&, error_code&)` receives every event in input
+    order, as the cursor presents them; the event and its piece expire when
+    the call returns. A handler with on_event receives no named callback.
+    @tparam H Handler type.
+*/
+template <class H>
+concept event_handler = requires(H& h, event const& e, boost::system::error_code& ec) {
+    { h.on_event(e, ec) } -> std::convertible_to<bool>;
+};
+
+/** A handler of basic_parser: named callbacks or native events.
+    @tparam H Handler type.
+*/
+template <class H>
+concept parser_handler = named_handler<H> || event_handler<H>;
+
 /** Deliver incremental CSV events to named callbacks without building a value.
 
     The parser owns its handler and steps the shared recognizer: any split
@@ -71,13 +92,18 @@ concept parser_handler = requires(H& h, std::string_view s, std::size_t n, std::
     same failure at the same position. Callback spans expire when the
     callback returns. A table ends only with the last write (`more` false);
     once done, a write consumes nothing and leaves any suffix to the caller.
-    The first failure persists until reset() or fail().
+    The first failure persists until reset() or fail(). A handler that asks
+    for a pause stops a write right after an event; the write returns the
+    bytes consumed through that event and the next write resumes with the
+    following bytes, delivering no event twice.
 
     Callbacks, in order: `on_table_begin(ec)`; per record
     `on_row_begin(row, ec)`, per field zero or more
     `on_field_part(piece, n, ec)` and one `on_field(piece, n, ec)` where `n`
     counts the unescaped bytes of the field so far, this piece included,
     then `on_row_end(row, fields, ec)`; finally `on_table_end(records, ec)`.
+    A handler with `on_event` receives the same events as native event
+    structures instead, offsets and indices included.
     @tparam Handler Receiver satisfying parser_handler.
 */
 template <parser_handler Handler>
@@ -90,6 +116,14 @@ class basic_parser {
     bool done_{};
 
     bool deliver(event const& e, code& ec) {
+        if constexpr (event_handler<Handler>) {
+            return handler_.on_event(e, ec);
+        } else {
+            return deliver_named(e, ec);
+        }
+    }
+
+    bool deliver_named(event const& e, code& ec) {
         switch (e.kind) {
             case event_kind::table_begin: return handler_.on_table_begin(ec);
             case event_kind::row_begin: return handler_.on_row_begin(e.row, ec);
@@ -204,8 +238,9 @@ public:
 
     /** Consume a chunk of the table.
 
-        Every byte of a chunk is consumed unless a failure occurs. A chunk may
-        be empty. Bytes the recognizer holds across chunks are copied.
+        Every byte of a chunk is consumed unless a failure occurs or the
+        handler pauses. A chunk may be empty. Bytes the recognizer holds
+        across chunks are copied.
         @param more False if this is the last chunk.
         @param data Chunk borrowed only during this call.
         @param size Byte count, embedded zeroes included.
@@ -246,6 +281,11 @@ public:
             if (machine_.finished()) {
                 done_ = true;
                 return total;
+            }
+            if constexpr (requires { handler_.take_pause(); }) {
+                if (handler_.take_pause()) {
+                    return total;
+                }
             }
         }
     }

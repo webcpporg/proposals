@@ -23,6 +23,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <memory_resource>
 #include <string_view>
 
@@ -125,9 +126,25 @@ public:
     /** A cursor is not copy-assigned. */
     cursor& operator=(cursor const&) = delete;
     /** Transfer the reading position; events of the source stay valid. */
-    cursor(cursor&&) = default;
-    /** Transfer the reading position. */
-    cursor& operator=(cursor&&) = default;
+    cursor(cursor&&) noexcept = default;
+
+    /** Transfer the reading position.
+
+        The header names move with their memory resource, so nothing is
+        copied or allocated, whatever resource this cursor used before.
+        @param other Cursor to transfer.
+        @return This cursor.
+    */
+    cursor& operator=(cursor&& other) noexcept {
+        if (this != &other) {
+            std::destroy_at(this);
+            std::construct_at(this, std::move(other));
+        }
+        return *this;
+    }
+
+    /** Release the header names. */
+    ~cursor() = default;
 
     /** Whether no event is left, after the last one or after a failure.
         @return True when exhausted or failed.

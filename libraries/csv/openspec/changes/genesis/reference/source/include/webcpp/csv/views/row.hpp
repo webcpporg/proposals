@@ -18,6 +18,7 @@
 #include <compare>
 #include <cstddef>
 #include <iterator>
+#include <optional>
 #include <ranges>
 #include <string_view>
 
@@ -275,6 +276,16 @@ public:
         @return True for record 0 of a table read with a header.
     */
     [[nodiscard]] bool is_header() const noexcept { return table_.header && index_ == 0; }
+
+    /** The header record of the row's table.
+        @return Record 0 when the table was read with a header, otherwise nothing.
+    */
+    [[nodiscard]] std::optional<row_view> header() const noexcept {
+        if (!table_.header) {
+            return std::nullopt;
+        }
+        return row_view(table_, 0);
+    }
 
     /** Number of fields, one at least.
         @return The count.
