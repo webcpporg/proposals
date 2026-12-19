@@ -147,6 +147,7 @@ class basic_parser {
                 if (!handler_.on_field(e.data, e.size, ec) || ec) {
                     return false;
                 }
+                // An else, not a return after the branch, which MSVC's C4702 calls unreachable.
                 if constexpr (requires {
                                   handler_.on_field_end(std::declval<field_info const&>(), ec);
                               }) {
@@ -161,8 +162,9 @@ class basic_parser {
                             .header = e.header,
                         },
                         ec);
+                } else {
+                    return true;
                 }
-                return true;
             }
             case event_kind::row_end: return handler_.on_row_end(e.row, e.field, ec);
             case event_kind::table_end: return handler_.on_table_end(e.size, ec);
