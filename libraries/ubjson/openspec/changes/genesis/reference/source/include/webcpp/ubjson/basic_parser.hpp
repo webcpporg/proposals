@@ -161,10 +161,13 @@ class basic_parser {
             case event_kind::object_end:
                 return handler_.on_object_end(static_cast<std::size_t>(e.length), ec);
             case event_kind::noop:
+                // The else keeps MSVC from finding the second return unreachable (C4702)
+                // in a handler that declares on_noop.
                 if constexpr (requires { handler_.on_noop(ec); }) {
                     return handler_.on_noop(ec);
+                } else {
+                    return true;
                 }
-                return true;
         }
         return true;
     }

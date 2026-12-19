@@ -108,6 +108,17 @@ template <class P>
 concept index_resource = (std::is_pointer_v<P> || std::is_null_pointer_v<P>) &&
                          std::convertible_to<P, std::pmr::memory_resource*>;
 
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+/** Detect a refusing resource before a checked iterator proxy is needed. */
+inline void probe_proxy(std::pmr::memory_resource* resource) {
+    // MSVC allocates this block inside noexcept vector constructors and moves.
+    // A refusal here still reaches the operation's allocation error handler.
+    using proxy = std::_Container_proxy;
+    auto* const block = resource->allocate(sizeof(proxy), alignof(proxy));
+    resource->deallocate(block, sizeof(proxy), alignof(proxy));
+}
+#endif
+
 /** The event consumer that writes one slot per indexed value and key. */
 struct index_builder {
     /** Growable slots from a memory resource, when used. */
@@ -233,7 +244,15 @@ struct index_builder {
             return diagnostic{.code = make_error_code(errc::trailing_data), .offset = pos};
         }
         if (owned) {
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+            auto* const resource = owned->get_allocator().resource();
+            probe_proxy(resource);
+            document_view document{input, std::move(*owned)};
+            probe_proxy(resource);
+            return document;
+#else
             return document_view{input, std::move(*owned)};
+#endif
         }
         return document_view{input, fixed.data(), used};
     }
@@ -264,9 +283,23 @@ template <stable_byte_range R>
     if (!resource) {
         return diagnostic{.code = make_error_code(errc::invalid_argument), .offset = 0};
     }
+    byte_view const bytes(input);
     detail::index_builder builder;
-    builder.owned.emplace(resource);
-    return builder.build(byte_view(input), options, work);
+#ifndef WEBCPP_UBJSON_NO_EXCEPTIONS
+    try {
+#endif
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+        detail::probe_proxy(resource);
+#endif
+        builder.owned.emplace(resource);
+        return builder.build(bytes, options, work);
+#ifndef WEBCPP_UBJSON_NO_EXCEPTIONS
+    } catch (std::bad_alloc const&) {
+        // Slot growth has its own diagnostic at the token that exhausted the resource.
+        return diagnostic{.code = make_error_code(errc::allocation_failure),
+                          .offset = builder.owned ? bytes.size() : 0};
+    }
+#endif
 }
 
 /** Index one root with default options and a caller-selected resource.
@@ -281,7 +314,7 @@ template <stable_byte_range R, detail::index_resource P>
     return parse_view(std::forward<R>(input), parse_options{}, resource);
 }
 
-/** Index one root into caller storage, without allocating.
+/** Index one root without allocating index records.
 
     The index uses only the given slots and, unless a workspace is given,
     nesting frames that grow on demand.

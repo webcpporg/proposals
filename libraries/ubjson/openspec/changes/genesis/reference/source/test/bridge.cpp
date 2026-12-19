@@ -15,6 +15,8 @@
 
 #include <webcpp/wire/bridge.hpp>
 
+#include <boost/config.hpp>
+
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -254,8 +256,9 @@ void lossy_forwards() {
     BOOST_TEST(ec == ub::errc::count_mismatch);
 }
 
-/** Overwrite a stack area, as later calls would. */
-[[gnu::noinline]] unsigned clobber() {
+/** Overwrite a stack area, as later calls would. BOOST_NOINLINE spells noinline for every
+    compiler; MSVC does not know [[gnu::noinline]] (C5030). */
+BOOST_NOINLINE unsigned clobber() {
     std::array<volatile char, 256> area{};
     for (auto& c : area) {
         c = 'X';
@@ -308,9 +311,10 @@ struct probe {
 
 void handler_flow() {
     auto const in = hex("7b 55 01 61 5b 55 01 7b 55 01 78 5a 7d 5d 55 01 62 54 7d");
-    using parser = ub::basic_parser<ub::adapters::wire_handler<probe>>;
+    // Not named parser: that would hide test::parser (MSVC C4459).
+    using probe_parser = ub::basic_parser<ub::adapters::wire_handler<probe>>;
     {
-        parser p(ub::parse_options{});
+        probe_parser p(ub::parse_options{});
         code ec;
         p.write_some(false, in, ec);
         BOOST_TEST(!ec);
@@ -318,7 +322,7 @@ void handler_flow() {
     }
     {
         // flow::stop suspends after the event; each call resumes with the next one.
-        parser p(ub::parse_options{});
+        probe_parser p(ub::parse_options{});
         p.handler().visitor().stop_after = 3;
         code ec;
         auto const n = p.write_some(false, in, ec);
@@ -333,7 +337,7 @@ void handler_flow() {
     }
     {
         // flow::skip consumes the array and its end, across one-byte writes.
-        parser p(ub::parse_options{});
+        probe_parser p(ub::parse_options{});
         p.handler().visitor().skip_arrays = true;
         code ec;
         for (std::size_t i = 0; i < in.size() && !ec && !p.done(); ++i) {
@@ -346,7 +350,7 @@ void handler_flow() {
     }
     {
         // A visitor error is sticky, at the offset of the rejected event.
-        parser p(ub::parse_options{});
+        probe_parser p(ub::parse_options{});
         code ec;
         auto const bad = hex("5b 54 46 5d");
         p.write_some(false, bad, ec);
