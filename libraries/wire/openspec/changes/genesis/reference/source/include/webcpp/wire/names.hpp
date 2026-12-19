@@ -38,10 +38,23 @@ namespace detail {
 /** The format-specific override of a member key, or a null view. */
 template <class Binding, auto Member>
 consteval std::string_view format_override() noexcept {
-    if constexpr (requires { Binding::template override_name<Member>; })
+    if constexpr (requires { Binding::template override_name<Member>; }) {
         return Binding::template override_name<Member>;
-    else
+    } else {
         return {};
+    }
+}
+
+/** The key of a described member, in the precedence resolved_name documents. */
+template <class Binding, class D>
+consteval std::string_view resolve_name() noexcept {
+    if (format_override<Binding, D::pointer>().data() != nullptr) {
+        return format_override<Binding, D::pointer>();
+    }
+    if (field_name<D::pointer>.data() != nullptr) {
+        return field_name<D::pointer>;
+    }
+    return std::string_view(D::name);
 }
 
 }  // namespace detail
@@ -55,10 +68,7 @@ consteval std::string_view format_override() noexcept {
     @tparam D Boost.Describe member descriptor.
 */
 template <class Binding, class D>
-inline constexpr std::string_view resolved_name =
-    detail::format_override<Binding, D::pointer>().data()
-        ? detail::format_override<Binding, D::pointer>()
-        : (field_name<D::pointer>.data() ? field_name<D::pointer> : std::string_view(D::name));
+inline constexpr std::string_view resolved_name = detail::resolve_name<Binding, D>();
 
 /** The order of record keys on the wire, selectable at run time. */
 enum class key_order : std::uint8_t {

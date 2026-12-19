@@ -3,11 +3,7 @@
         {
             "headers": [
                 "include/webcpp/wire.hpp",
-                "include/webcpp/wire/*.hpp",
-                "include/webcpp/wire/*/*.hpp"
-            ],
-            "except": [
-                "include/webcpp/wire/codecs.hpp"
+                "include/webcpp/wire/*.hpp"
             ],
             "must-not-include": [
                 "webcpp/bencode",

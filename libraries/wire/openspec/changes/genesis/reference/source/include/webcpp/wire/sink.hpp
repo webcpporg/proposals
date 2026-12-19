@@ -111,7 +111,8 @@ public:
     [[nodiscard]] std::size_t position() const noexcept { return written_; }
 
     /** Patching a count changes nothing. */
-    void patch(std::size_t, byte_view, boost::system::error_code&) noexcept {}
+    void patch(std::size_t /*at*/, byte_view /*input*/,
+               boost::system::error_code& /*ec*/) noexcept {}
 };
 
 /** Append to a growable container of bytes or characters.
@@ -126,8 +127,8 @@ public:
     explicit append_sink(Container& out) noexcept : out_(std::addressof(out)) {}
 
     /** Append a whole span; allocation failures propagate as exceptions. */
-    void write(byte_view input, boost::system::error_code&) {
-        using value_type = typename Container::value_type;
+    void write(byte_view input, boost::system::error_code& /*ec*/) {
+        using value_type = Container::value_type;
         auto const* first = reinterpret_cast<value_type const*>(input.data());
         out_->insert(out_->end(), first, first + input.size());
     }
@@ -184,16 +185,18 @@ class packet {
 
 public:
     /** Copy a span into the packet. */
-    void write(byte_view input, boost::system::error_code&) {
+    void write(byte_view input, boost::system::error_code& /*ec*/) {
         if (input.empty()) {
             return;
         }
         if (input.size() <= inline_capacity - inline_used_) {
             std::memcpy(inline_.data() + inline_used_, input.data(), input.size());
-            segments_.push_back({.kind = where::inline_bytes,
-                                 .offset = inline_used_,
-                                 .size = input.size(),
-                                 .data = nullptr});
+            segments_.push_back({
+                .kind = where::inline_bytes,
+                .offset = inline_used_,
+                .size = input.size(),
+                .data = nullptr,
+            });
             inline_used_ += input.size();
         } else {
             auto const at = overflow_.size();
@@ -205,7 +208,7 @@ public:
     }
 
     /** Reference stable payload until it is delivered. */
-    void write_borrowed(byte_view input, boost::system::error_code&) {
+    void write_borrowed(byte_view input, boost::system::error_code& /*ec*/) {
         if (input.empty()) {
             return;
         }
@@ -259,10 +262,10 @@ struct packet_sink {
     packet* target;
 
     /** Copy a span. */
-    void write(byte_view input, boost::system::error_code& ec) { target->write(input, ec); }
+    void write(byte_view input, boost::system::error_code& ec) const { target->write(input, ec); }
 
     /** Borrow stable payload. */
-    void write_borrowed(byte_view input, boost::system::error_code& ec) {
+    void write_borrowed(byte_view input, boost::system::error_code& ec) const {
         target->write_borrowed(input, ec);
     }
 

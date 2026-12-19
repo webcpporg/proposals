@@ -20,6 +20,7 @@
 namespace wire = webcpp::wire;
 using namespace std::string_view_literals;
 
+namespace {
 namespace model {
 struct file_entry {
     std::string name;
@@ -53,6 +54,7 @@ struct cycle {
 };
 BOOST_DESCRIBE_STRUCT(cycle, (), (children))
 }  // namespace model
+}  // namespace
 
 template <>
 inline constexpr std::string_view webcpp::wire::field_name<&model::file_entry::size> = "length";
@@ -87,19 +89,20 @@ template <>
 constexpr std::string_view renaming::override_name<&model::file_entry::size> = "len";
 
 int main() {
-    using S = wire::record_schema<model::file_entry, plain>;
-    static_assert(S::count == 2);
-    static_assert(S::declared[0] == "name" && S::declared[1] == "length");
-    static_assert(S::unique);
+    using schema = wire::record_schema<model::file_entry, plain>;
+    static_assert(schema::count == 2);
+    static_assert(schema::declared[0] == "name" && schema::declared[1] == "length");
+    static_assert(schema::unique);
     // Bencode order: "length" < "name". Deterministic CBOR order: "name" (4) < "length" (6).
-    static_assert(S::permutation(wire::key_order::bytewise)[0] == 1);
-    static_assert(S::permutation(wire::key_order::length_first)[0] == 0);
-    static_assert(S::permutation(wire::key_order::declaration)[0] == 0);
-    static_assert(S::find("length") == 1 && S::find("name") == 0 && S::find("size") == S::npos);
+    static_assert(schema::permutation(wire::key_order::bytewise)[0] == 1);
+    static_assert(schema::permutation(wire::key_order::length_first)[0] == 0);
+    static_assert(schema::permutation(wire::key_order::declaration)[0] == 0);
+    static_assert(schema::find("length") == 1 && schema::find("name") == 0 &&
+                  schema::find("size") == schema::npos);
 
     // Precedence: a format override, then the shared name, then the identifier.
-    using R = wire::record_schema<model::file_entry, renaming>;
-    static_assert(R::declared[1] == "len");
+    using renamed = wire::record_schema<model::file_entry, renaming>;
+    static_assert(renamed::declared[1] == "len");
 
     // A post-rename collision makes the schema ineligible.
     static_assert(!wire::record_schema<model::collides, plain>::unique);
@@ -109,12 +112,14 @@ int main() {
     static_assert(wire::destination_for<std::map<std::string, model::file_entry>, plain>);
 
     // Embedded zeroes, an explicit empty name and high bytes keep their meaning.
-    using K = wire::record_schema<model::keys, plain>;
-    static_assert(K::declared[0].size() == 3 && K::declared[1].empty() && K::declared[1].data());
-    constexpr auto& bytewise = K::permutation(wire::key_order::bytewise);
-    static_assert(K::declared[bytewise[0]].empty());
-    static_assert(K::declared[bytewise[2]] == "\xff"sv);
-    static_assert(K::find(""sv) == 1 && K::find("a\0b"sv) == 0 && K::find("a"sv) == K::npos);
+    using key_schema = wire::record_schema<model::keys, plain>;
+    static_assert(key_schema::declared[0].size() == 3 && key_schema::declared[1].empty() &&
+                  key_schema::declared[1].data() != nullptr);
+    constexpr auto const& bytewise = key_schema::permutation(wire::key_order::bytewise);
+    static_assert(key_schema::declared[bytewise[0]].empty());
+    static_assert(key_schema::declared[bytewise[2]] == "\xff"sv);
+    static_assert(key_schema::find(""sv) == 1 && key_schema::find("a\0b"sv) == 0 &&
+                  key_schema::find("a"sv) == key_schema::npos);
 
     // Private described members, cycles and unsupported leaves are rejected.
     static_assert(!wire::source_for<model::hidden, plain>);
@@ -122,6 +127,6 @@ int main() {
     static_assert(!wire::source_for<std::vector<double>, plain>);
     static_assert(!wire::source_for<std::map<int, int>, plain>);
 
-    BOOST_TEST_EQ(S::find("length"), 1u);
+    BOOST_TEST_EQ(schema::find("length"), 1u);
     return boost::report_errors();
 }

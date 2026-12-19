@@ -33,10 +33,11 @@ template <class B>
 [[nodiscard]] boost::system::error_code failure(errc code) {
     if constexpr (requires {
                       { B::error(code) } -> std::convertible_to<boost::system::error_code>;
-                  })
+                  }) {
         return B::error(code);
-    else
+    } else {
         return make_error_code(code);
+    }
 }
 
 /** Prepare a root collection for input. Records and scalars are staged.
@@ -49,8 +50,9 @@ template <class B>
 */
 template <class B, class T>
 void start(T& out) {
-    if constexpr (sequence_for<T, B> || map_for<T, B>)
+    if constexpr (sequence_for<T, B> || map_for<T, B>) {
         out.clear();
+    }
 }
 
 /** Insert a complete map entry and report a refused insertion.
@@ -68,8 +70,9 @@ void start(T& out) {
 template <class B, fillable_map T>
 bool insert_entry(T& out, typename T::key_type&& key, typename T::mapped_type&& value,
                   boost::system::error_code& ec) {
-    if (out.emplace(std::move(key), std::move(value)).second)
+    if (out.emplace(std::move(key), std::move(value)).second) {
         return true;
+    }
     ec = failure<B>(errc::sink_rejected);
     return false;
 }
@@ -99,7 +102,7 @@ bool commit(T& out, V&& v, boost::system::error_code& ec) {
                 return false;
             }
         }
-        auto const append = [&]() -> bool {
+        auto const append = [&] -> bool {
             using response = decltype(out.push_back(std::forward<V>(v)));
             if constexpr (std::is_void_v<response>) {
                 out.push_back(std::forward<V>(v));
@@ -112,8 +115,9 @@ bool commit(T& out, V&& v, boost::system::error_code& ec) {
         };
         if constexpr (std::ranges::sized_range<T const>) {
             auto const before = std::ranges::size(std::as_const(out));
-            if (append() && std::ranges::size(std::as_const(out)) > before)
+            if (append() && std::ranges::size(std::as_const(out)) > before) {
                 return true;
+            }
         } else if (append()) {
             return true;
         }

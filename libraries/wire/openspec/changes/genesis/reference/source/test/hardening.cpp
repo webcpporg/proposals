@@ -24,6 +24,7 @@
 namespace wire = webcpp::wire;
 using boost::system::error_code;
 
+namespace {
 namespace model {
 struct no_default {
     explicit no_default(int v) : value(v) {}
@@ -55,8 +56,6 @@ struct pair {
 BOOST_DESCRIBE_STRUCT(pair, (), (a, b))
 }  // namespace model
 
-namespace {
-
 /** A map that cannot be cleared. */
 struct frozen_map : std::map<std::string, int> {
     void clear() = delete;
@@ -70,7 +69,7 @@ struct proxy_sequence : std::vector<int> {
 
     response push_back(int v) {
         std::vector<int>::push_back(v);
-        return {true};
+        return {1};
     }
 };
 
@@ -119,9 +118,11 @@ struct view_binding : binding {
             ec = wire::errc::type_mismatch;
             return;
         }
-        for (std::size_t i = 0; i < v.keys.size(); ++i)
-            if (!f(v.keys[i], v.values[i]))
+        for (std::size_t i = 0; i < v.keys.size(); ++i) {
+            if (!f(v.keys[i], v.values[i])) {
                 return;
+            }
+        }
     }
 
     template <class F>
@@ -130,22 +131,25 @@ struct view_binding : binding {
             ec = wire::errc::type_mismatch;
             return;
         }
-        for (auto const& x : v.elements)
-            if (!f(x))
+        for (auto const& x : v.elements) {
+            if (!f(x)) {
                 return;
+            }
+        }
     }
 
     static std::optional<std::string_view> record_key(std::string const& k) { return k; }
 
-    static void read_key(std::string const& k, std::string& out, error_code&) { out = k; }
+    static void read_key(std::string const& k, std::string& out, error_code& /*ec*/) { out = k; }
 
     template <class T>
     static void read_leaf(node const& v, T& out, error_code& ec) {
         if constexpr (std::same_as<T, int>) {
-            if (v.type != node::kind::integer)
+            if (v.type != node::kind::integer) {
                 ec = wire::errc::type_mismatch;
-            else
+            } else {
                 out = v.value;
+            }
         } else {
             ec = wire::errc::type_mismatch;
         }
@@ -196,7 +200,8 @@ void empty_records() {
     wire::project<view_binding<false>>(one, out, ec, {.unknown = wire::unknown_keys::ignore});
     BOOST_TEST(!ec);
     // Typed input and output of an empty record.
-    wire::event open{}, close{};
+    wire::event open{};
+    wire::event close{};
     open.kind = wire::event_kind::begin_map;
     close.kind = wire::event_kind::end_map;
     wire::typed_reader<model::empty, binding> reader(out);
@@ -207,48 +212,50 @@ void empty_records() {
 }
 
 void hostile_size_hint() {
-    // A declared count of 2^40 elements must not be reserved before the elements exist.
+    // A declared count of 2^40 elements, 2^30 where std::size_t has 32 bits, must not be
+    // reserved before the elements exist.
     node array{};
     array.type = node::kind::array;
-    array.elements = {integer(1), integer(2)};
-    array.declared = std::size_t{1} << 40;
+    array.elements.push_back(integer(1));
+    array.elements.push_back(integer(2));
+    array.declared = std::size_t{1} << (sizeof(std::size_t) == 4 ? 30U : 40U);
     std::vector<int> out;
     error_code ec;
     wire::project<view_binding<false>>(array, out, ec);
     BOOST_TEST(!ec);
     BOOST_TEST(out == (std::vector<int>{1, 2}));
-    BOOST_TEST_LE(out.capacity(), (std::size_t{1} << 20) / sizeof(int));
+    BOOST_TEST_LE(out.capacity(), (std::size_t{1} << 20U) / sizeof(int));
 }
 
 #ifndef WEBCPP_WIRE_NO_EXCEPTIONS
 struct throwing_encoder {
-    bool done() const { return false; }
+    [[nodiscard]] static bool done() { return false; }
 };
 
 struct throwing_writer {
     throwing_encoder& e;
 
     template <class... A>
-    bool begin_record(A&&...) {
+    bool begin_record(A&&... /*count*/) {
         throw std::runtime_error("application failure");
     }
 
-    bool field(std::string_view) { return true; }
+    static bool field(std::string_view /*key*/) { return true; }
 
-    bool end_record() { return true; }
+    static bool end_record() { return true; }
 
-    bool begin_sequence(std::optional<std::size_t>) { return true; }
+    static bool begin_sequence(std::optional<std::size_t> /*size*/) { return true; }
 
-    bool end_sequence() { return true; }
+    static bool end_sequence() { return true; }
 
-    bool begin_map(std::optional<std::size_t>) { return true; }
+    static bool begin_map(std::optional<std::size_t> /*size*/) { return true; }
 
-    bool end_map() { return true; }
+    static bool end_map() { return true; }
 
-    bool map_key(std::string const&) { return true; }
+    static bool map_key(std::string const& /*key*/) { return true; }
 
     template <class T>
-    bool leaf(T const&) {
+    bool leaf(T const& /*value*/) {
         return true;
     }
 };
@@ -260,17 +267,21 @@ struct throwing_format {
 
     using pull_encoder = throwing_encoder;
 
-    static throwing_encoder make_encoder(wire::packet&, options_type) { return {}; }
+    static throwing_encoder make_encoder(wire::packet& /*packet*/, options_type /*options*/) {
+        return {};
+    }
+
     template <class E>
     using writer = throwing_writer;
 
-    static error_code error_of(bool) { return wire::errc::invalid_state; }
+    static error_code error_of(bool /*result*/) { return wire::errc::invalid_state; }
 };
 
 void throwing_step_unbinds() {
-    model::pair const value{1, 2};
+    model::pair const value{.a = 1, .b = 2};
     wire::basic_serializer<throwing_format> sr;
     sr.reset(&value);
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): the overload under test takes a caller's array
     char buffer[8];
     error_code ec;
     BOOST_TEST_THROWS(sr.read(buffer, ec), std::runtime_error);

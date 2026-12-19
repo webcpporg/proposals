@@ -34,10 +34,11 @@ template <class W>
 [[nodiscard]] key_order record_order_of(W const& w) noexcept {
     if constexpr (requires {
                       { w.record_order() } -> std::convertible_to<key_order>;
-                  })
+                  }) {
         return w.record_order();
-    else
+    } else {
         return key_order::declaration;
+    }
 }
 
 namespace detail {
@@ -50,22 +51,24 @@ concept sorting_writer = requires(W const& w, K const& a, K const& b) {
 
 template <class W, class K>
 bool sorts_map_keys(W const& w) {
-    if constexpr (!sorting_writer<W, K>)
+    if constexpr (!sorting_writer<W, K>) {
         return false;
-    else if constexpr (requires {
-                           { w.sort_map_keys() } -> std::convertible_to<bool>;
-                       })
+    } else if constexpr (requires {
+                             { w.sort_map_keys() } -> std::convertible_to<bool>;
+                         }) {
         return w.sort_map_keys();
-    else
+    } else {
         return true;
+    }
 }
 
 template <class R>
 std::optional<std::size_t> size_hint(R const& r) {
-    if constexpr (std::ranges::sized_range<R const>)
+    if constexpr (std::ranges::sized_range<R const>) {
         return static_cast<std::size_t>(std::ranges::size(r));
-    else
+    } else {
         return std::nullopt;
+    }
 }
 
 template <class T, class B>
@@ -84,18 +87,34 @@ class member_state {
 public:
     template <class M>
     output_state<M, B>& get() {
-        if (auto* current = boost::variant2::get_if<output_state<M, B>>(&active_))
+        if (auto* current = boost::variant2::get_if<output_state<M, B>>(&active_)) {
             return *current;
+        }
         return active_.template emplace<output_state<M, B>>();
     }
 
     void finish() { active_.template emplace<0>(); }
 };
 
+/** Run a continuation when a writer accepted an operation, and return the writer's result.
+
+    The result is a parameter, so returning it moves it, whatever its type.
+    @param status The writer's result, contextually convertible to bool.
+    @param then Continuation run only when status reports success.
+    @return status.
+*/
+template <class S, class F>
+S on_success(S status, F&& then) {
+    if (status) {
+        std::forward<F>(then)();
+    }
+    return status;
+}
+
 /** A scalar leaf is submitted in a single step. */
 template <class T, class B>
 struct output_state {
-    bool active() const noexcept { return false; }
+    [[nodiscard]] bool active() const noexcept { return false; }
 
     template <class W>
     auto operator()(T const& value, W& w) {
@@ -110,26 +129,22 @@ struct output_state<T, B> {
     std::optional<std::ranges::iterator_t<T const>> position;
     [[no_unique_address]] output_state<std::ranges::range_value_t<T const>, B> child;
 
-    bool active() const noexcept { return position.has_value(); }
+    [[nodiscard]] bool active() const noexcept { return position.has_value(); }
 
     template <class W>
     auto operator()(T const& items, W& w) {
         if (!position) {
-            auto status = w.begin_sequence(size_hint(items));
-            if (status)
-                position.emplace(std::ranges::begin(items));
-            return status;
+            return on_success(w.begin_sequence(size_hint(items)),
+                              [&] { position.emplace(std::ranges::begin(items)); });
         }
         if (*position == std::ranges::end(items)) {
-            auto status = w.end_sequence();
-            if (status)
-                position.reset();
-            return status;
+            return on_success(w.end_sequence(), [&] { position.reset(); });
         }
-        auto status = child(**position, w);
-        if (status && !child.active())
-            ++*position;
-        return status;
+        return on_success(child(**position, w), [&] {
+            if (!child.active()) {
+                ++*position;
+            }
+        });
     }
 };
 
@@ -143,54 +158,55 @@ struct output_state<T, B> {
     enum class step { start, key, value } state{};
     [[no_unique_address]] output_state<typename T::mapped_type, B> child;
 
-    bool active() const noexcept { return state != step::start; }
+    [[nodiscard]] bool active() const noexcept { return state != step::start; }
 
     template <class W>
     auto operator()(T const& items, W& w) {
-        using K = typename T::key_type;
         if (!active()) {
-            auto status = w.begin_map(size_hint(items));
-            if (!status)
-                return status;
-            order.clear();
-            if constexpr (std::ranges::sized_range<T const>)
-                order.reserve(std::ranges::size(items));
-            for (auto const& item : items)
-                order.push_back(std::addressof(item));
-            if constexpr (sorting_writer<W, K>) {
-                if (sorts_map_keys<W, K>(w)) {
-                    auto less = [&w](entry const* a, entry const* b) {
-                        return w.map_key_less(a->first, b->first);
-                    };
-                    if (!std::is_sorted(order.begin(), order.end(), less))
-                        std::sort(order.begin(), order.end(), less);
-                }
-            }
-            index = 0;
-            state = step::key;
-            return status;
+            return on_success(w.begin_map(size_hint(items)), [&] { collect(items, w); });
         }
         if (index == order.size()) {
-            auto status = w.end_map();
-            if (status) {
+            return on_success(w.end_map(), [&] {
                 order.clear();
                 state = step::start;
-            }
-            return status;
+            });
         }
         auto const& item = *order[index];
         if (state == step::key) {
-            auto status = w.map_key(item.first);
-            if (status)
-                state = step::value;
-            return status;
+            return on_success(w.map_key(item.first), [&] { state = step::value; });
         }
-        auto status = child(item.second, w);
-        if (status && !child.active()) {
-            ++index;
-            state = step::key;
+        return on_success(child(item.second, w), [&] {
+            if (!child.active()) {
+                ++index;
+                state = step::key;
+            }
+        });
+    }
+
+private:
+    // Borrow every entry, in the writer's order when it sorts keys, and expect the first key.
+    template <class W>
+    void collect(T const& items, W& w) {
+        using key_type = T::key_type;
+        order.clear();
+        if constexpr (std::ranges::sized_range<T const>) {
+            order.reserve(std::ranges::size(items));
         }
-        return status;
+        for (auto const& item : items) {
+            order.push_back(std::addressof(item));
+        }
+        if constexpr (sorting_writer<W, key_type>) {
+            if (sorts_map_keys<W, key_type>(w)) {
+                auto less = [&w](entry const* a, entry const* b) {
+                    return w.map_key_less(a->first, b->first);
+                };
+                if (!std::is_sorted(order.begin(), order.end(), less)) {
+                    std::sort(order.begin(), order.end(), less);
+                }
+            }
+        }
+        index = 0;
+        state = step::key;
     }
 };
 
@@ -204,45 +220,37 @@ struct output_state<T, B> {
     std::size_t index{};
     enum class step { start, key, value } state{};
 
-    bool active() const noexcept { return state != step::start; }
+    [[nodiscard]] bool active() const noexcept { return state != step::start; }
 
     template <class W>
     auto operator()(T const& item, W& w) {
         if (!active()) {
-            auto status = w.begin_record(layout::count);
-            if (status) {
+            return on_success(w.begin_record(layout::count), [&] {
                 order = &layout::permutation(record_order_of(w));
                 index = 0;
                 state = step::key;
-            }
-            return status;
+            });
         }
         if (index == layout::count) {
-            auto status = w.end_record();
-            if (status)
-                state = step::start;
-            return status;
+            return on_success(w.end_record(), [&] { state = step::start; });
         }
         if constexpr (layout::count == 0) {
             std::unreachable();  // index == count was handled above
         } else {
             auto const member = (*order)[index];
             if (state == step::key) {
-                auto status = w.field(layout::declared[member]);
-                if (status)
-                    state = step::value;
-                return status;
+                return on_success(w.field(layout::declared[member]), [&] { state = step::value; });
             }
             return layout::visit(item, member, [&](auto const& field) {
-                using M = std::remove_cvref_t<decltype(field)>;
-                auto& cursor = child.template get<M>();
-                auto status = cursor(field, w);
-                if (status && !cursor.active()) {
-                    child.finish();
-                    ++index;
-                    state = step::key;
-                }
-                return status;
+                using field_type = std::remove_cvref_t<decltype(field)>;
+                auto& cursor = child.template get<field_type>();
+                return on_success(cursor(field, w), [&] {
+                    if (!cursor.active()) {
+                        child.finish();
+                        ++index;
+                        state = step::key;
+                    }
+                });
             });
         }
     }

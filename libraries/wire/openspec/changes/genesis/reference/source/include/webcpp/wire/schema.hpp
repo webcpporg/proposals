@@ -59,33 +59,38 @@ struct record_schema {
 private:
     static constexpr std::array<std::size_t, count> sorted(key_order order) {
         std::array<std::size_t, count> p{};
-        for (std::size_t i = 0; i < count; ++i)
+        for (std::size_t i = 0; i < count; ++i) {
             p[i] = i;
+        }
         // A stable insertion sort: std::stable_sort is not constexpr before C++26.
         for (std::size_t i = 1; i < count; ++i) {
             auto const item = p[i];
             auto j = i;
-            for (; j > 0 && key_less(order, declared[item], declared[p[j - 1]]); --j)
+            for (; j > 0 && key_less(order, declared[item], declared[p[j - 1]]); --j) {
                 p[j] = p[j - 1];
+            }
             p[j] = item;
         }
         return p;
     }
 
-    static constexpr std::array<std::array<std::size_t, count>, key_order_count> orders_ = [] {
+    static constexpr std::array<std::array<std::size_t, count>, key_order_count> orders = [] {
         std::array<std::array<std::size_t, count>, key_order_count> all{};
-        for (std::size_t o = 0; o < key_order_count; ++o)
+        for (std::size_t o = 0; o < key_order_count; ++o) {
             all[o] = sorted(static_cast<key_order>(o));
+        }
         return all;
     }();
 
 public:
     /** True when no two members resolve to the same key. */
     static constexpr bool unique = [] {
-        auto const& p = orders_[static_cast<std::size_t>(key_order::bytewise)];
-        for (std::size_t i = 1; i < count; ++i)
-            if (declared[p[i - 1]] == declared[p[i]])
+        auto const& p = orders[static_cast<std::size_t>(key_order::bytewise)];
+        for (std::size_t i = 1; i < count; ++i) {
+            if (declared[p[i - 1]] == declared[p[i]]) {
                 return false;
+            }
+        }
         return true;
     }();
 
@@ -95,7 +100,7 @@ public:
     */
     [[nodiscard]] static constexpr std::array<std::size_t, count> const& permutation(
         key_order order) noexcept {
-        return orders_[static_cast<std::size_t>(order)];
+        return orders[static_cast<std::size_t>(order)];
     }
 
     /** Find the declaration index of a key in O(log n) comparisons.
@@ -103,17 +108,20 @@ public:
         @return The member index, or npos.
     */
     [[nodiscard]] static constexpr std::size_t find(std::string_view key) noexcept {
-        auto const& p = orders_[static_cast<std::size_t>(key_order::bytewise)];
-        std::size_t lo = 0, hi = count;
+        auto const& p = orders[static_cast<std::size_t>(key_order::bytewise)];
+        std::size_t lo = 0;
+        std::size_t hi = count;
         while (lo < hi) {
-            auto const mid = lo + (hi - lo) / 2;
+            auto const mid = lo + ((hi - lo) / 2);
             auto const c = compare_bytes(declared[p[mid]], key);
-            if (c == 0)
+            if (c == 0) {
                 return p[mid];
-            if (c < 0)
+            }
+            if (c < 0) {
                 lo = mid + 1;
-            else
+            } else {
                 hi = mid;
+            }
         }
         return npos;
     }
@@ -130,8 +138,8 @@ public:
         requires std::same_as<std::remove_cvref_t<U>, T> && (count > 0)
     static decltype(auto) visit(U& record, std::size_t index, F&& f) {
         return boost::mp11::mp_with_index<count>(index, [&](auto i) -> decltype(auto) {
-            using D = boost::mp11::mp_at<members, decltype(i)>;
-            return f(record.*D::pointer);
+            using descriptor = boost::mp11::mp_at<members, decltype(i)>;
+            return f(record.*descriptor::pointer);
         });
     }
 };
@@ -140,10 +148,11 @@ namespace detail {
 
 template <class B>
 consteval bool allows_empty_records() {
-    if constexpr (requires { B::allow_empty_records; })
+    if constexpr (requires { B::allow_empty_records; }) {
         return B::allow_empty_records;
-    else
+    } else {
         return true;
+    }
 }
 
 template <class B, class T>
@@ -153,11 +162,15 @@ consteval bool is_leaf() {
 
 template <class B, class K>
 consteval bool is_map_key() {
-    if constexpr (requires { B::template map_key<K>; })
+    if constexpr (requires { B::template map_key<K>; }) {
         return B::template map_key<K>;
-    else
+    } else {
         return false;
+    }
 }
+
+template <class T, class B, bool Read, class Path>
+consteval bool supported_shape();
 
 }  // namespace detail
 
@@ -174,60 +187,90 @@ consteval bool is_map_key() {
 */
 template <class T, class B, bool Read, class Path = boost::mp11::mp_list<>>
 consteval bool supported() {
+    if constexpr (!std::same_as<T, std::remove_cvref_t<T>> ||
+                  boost::mp11::mp_contains<Path, T>::value) {
+        return false;
+    } else {
+        return detail::supported_shape<T, B, Read, boost::mp11::mp_push_back<Path, T>>();
+    }
+}
+
+namespace detail {
+
+/** Whether a described record has the shape every binding requires.
+
+    The same rules for output and input, as the Bencode reference had them,
+    so adding Wire never changes which overloads a type selects: no described
+    bases, no union, default construction, move construction and assignment,
+    public members only and unique resolved keys.
+    @tparam T Described record.
+    @tparam B Format binding.
+*/
+template <class T, class B>
+consteval bool record_shape() {
     namespace bd = boost::describe;
     namespace mp = boost::mp11;
-    using path = mp::mp_push_back<Path, T>;
-    if constexpr (!std::same_as<T, std::remove_cvref_t<T>> || mp::mp_contains<Path, T>::value) {
+    if constexpr (!bd::has_describe_bases<T>::value || std::is_union_v<T> ||
+                  !std::default_initializable<T> || !std::is_move_assignable_v<T> ||
+                  !std::is_move_constructible_v<T>) {
         return false;
-    } else if constexpr (detail::is_leaf<B, T>()) {
+    } else {
+        using all = bd::describe_members<T, bd::mod_any_access | bd::mod_any_member>;
+        using bases = bd::describe_bases<T, bd::mod_any_access>;
+        using schema = record_schema<T, B>;
+        return mp::mp_empty<bases>::value && mp::mp_size<all>::value == schema::count &&
+               schema::unique && (schema::count != 0 || allows_empty_records<B>());
+    }
+}
+
+/** Check a type that is neither cv-qualified nor on its own path of enclosing types.
+    @tparam T Candidate type.
+    @tparam B Format binding.
+    @tparam Read True for input, false for output.
+    @tparam Path The enclosing types, T last.
+*/
+template <class T, class B, bool Read, class Path>
+consteval bool supported_shape() {
+    if constexpr (is_leaf<B, T>()) {
         return !Read || (std::default_initializable<T> && std::is_move_assignable_v<T>);
     } else if constexpr (described<T>) {
-        // The same rules for output and input, as the Bencode reference had them,
-        // so adding Wire never changes which overloads a type selects.
-        if constexpr (!bd::has_describe_bases<T>::value || std::is_union_v<T> ||
-                      !std::default_initializable<T> || !std::is_move_assignable_v<T> ||
-                      !std::is_move_constructible_v<T>) {
+        if constexpr (!record_shape<T, B>()) {
             return false;
         } else {
-            using all = bd::describe_members<T, bd::mod_any_access | bd::mod_any_member>;
-            using bases = bd::describe_bases<T, bd::mod_any_access>;
-            using schema = record_schema<T, B>;
-            if constexpr (!mp::mp_empty<bases>::value || mp::mp_size<all>::value != schema::count ||
-                          !schema::unique ||
-                          (schema::count == 0 && !detail::allows_empty_records<B>())) {
-                return false;
-            } else {
-                bool ok = true;
-                // Keep cv-qualification: const and volatile members are rejected.
-                mp::mp_for_each<public_members<T>>([&](auto d) {
-                    using M = std::remove_reference_t<decltype(std::declval<T&>().*d.pointer)>;
-                    ok = ok && supported<M, B, Read, path>();
-                });
-                return ok;
-            }
+            bool ok = true;
+            // Keep cv-qualification: const and volatile members are rejected.
+            boost::mp11::mp_for_each<public_members<T>>([&](auto d) {
+                using member_type =
+                    std::remove_reference_t<decltype(std::declval<T&>().*d.pointer)>;
+                ok = ok && supported<member_type, B, Read, Path>();
+            });
+            return ok;
         }
     } else if constexpr (dynamic_map<T>) {
-        using K = typename T::key_type;
-        using M = typename T::mapped_type;
-        if constexpr (!unique_map<T> || !detail::is_map_key<B, K>()) {
+        using key_type = T::key_type;
+        using mapped_type = T::mapped_type;
+        if constexpr (!unique_map<T> || !is_map_key<B, key_type>()) {
             return false;
         } else if constexpr (Read) {
-            return std::default_initializable<K> && std::move_constructible<K> &&
-                   std::default_initializable<M> && std::move_constructible<M> &&
-                   supported<M, B, Read, path>();
+            return std::default_initializable<key_type> && std::move_constructible<key_type> &&
+                   std::default_initializable<mapped_type> &&
+                   std::move_constructible<mapped_type> && supported<mapped_type, B, Read, Path>();
         } else {
-            return supported<M, B, Read, path>();
+            return supported<mapped_type, B, Read, Path>();
         }
     } else if constexpr (sequence_range<T>) {
-        using V = std::ranges::range_value_t<T const>;
-        if constexpr (Read && !fillable_sequence<T>)
+        using value_type = std::ranges::range_value_t<T const>;
+        if constexpr (Read && !fillable_sequence<T>) {
             return false;
-        else
-            return supported<V, B, Read, path>();
+        } else {
+            return supported<value_type, B, Read, Path>();
+        }
     } else {
         return false;
     }
 }
+
+}  // namespace detail
 
 /** A value with a finite, unambiguous output mapping to the binding's format. */
 template <class T, class B>

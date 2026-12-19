@@ -8,5 +8,6 @@ project /webcpp/wire ;
 
 # The core: schema, ordering, destinations, traversal, projection, events and
 # streaming contracts. It depends on no concrete format.
-# Integer conversions of Boost.Charconv are header-only: no compiled library is linked.
+# Integer conversions of Boost.Charconv are header-only: no compiled library
+# is linked.
 alias wire : : : : <include>include <library>/webcpp/config//config <library>/boost//headers ;
