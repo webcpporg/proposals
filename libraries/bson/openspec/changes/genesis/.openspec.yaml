@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-19
+webcpp:
+  library: bson
+  title: "bson: strict BSON 1.1 reading, exact views, validating encoders and Wire mapping"
+  kind: own
+  port_of: null
+  status: draft
+  release: null
+  implementation: libraries/bson/openspec/changes/genesis/reference/source
+  decided: null
