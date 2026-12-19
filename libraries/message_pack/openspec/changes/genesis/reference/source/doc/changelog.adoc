@@ -15,4 +15,5 @@
 * Added a resumable MessagePack recognizer with push parsing, pull cursors, borrowed views and a validating encoder.
 * Added timestamp extension helpers with checked nanoseconds and seconds.
 * Added typed mapping through Wire with parse_into, projection, a pull serializer and optional Codecs support.
+* Fixed allocation failure reporting for refusing index and key resources with MSVC debug iterators.
 // end::unreleased[]

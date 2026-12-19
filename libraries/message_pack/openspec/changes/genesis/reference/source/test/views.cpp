@@ -8,6 +8,7 @@
 // accessors, ranges, lookups by any key, PMR and fixed record storage, and
 // budgets.
 
+#include "support/bookkeeping.hpp"
 #include "support/common.hpp"
 
 #include <boost/core/lightweight_test.hpp>
@@ -198,7 +199,8 @@ void scalars() {
     BOOST_TEST_EQ(v[0].size(), 0u);
 }
 
-/** A resource that counts its live bytes and requests. */
+/** A resource that counts its live bytes, and the requests other than a standard container's own
+    bookkeeping (support/bookkeeping.hpp). */
 struct tracked final : std::pmr::memory_resource {
     std::size_t live{};
     std::size_t requests{};
@@ -206,9 +208,11 @@ struct tracked final : std::pmr::memory_resource {
 
 private:
     void* do_allocate(std::size_t n, std::size_t alignment) override {
-        ++requests;
         live += n;
-        largest = (std::max)(largest, n);
+        if (!is_bookkeeping(n, alignment)) {
+            ++requests;
+            largest = (std::max)(largest, n);
+        }
         return std::pmr::new_delete_resource()->allocate(n, alignment);
     }
 
@@ -253,6 +257,15 @@ void pmr() {
     }
     BOOST_TEST(memory.largest < 1024);
     BOOST_TEST_EQ(memory.live, 0u);
+    // Nothing at all is taken before the first record, not even a container's bookkeeping.
+    block_counter untouched;
+    BOOST_TEST(!views::parse_view(huge, unlimited(), &untouched));
+    BOOST_TEST_EQ(untouched.blocks(), 0u);
+#ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
+    auto const refused = views::parse_view(input, std::pmr::null_memory_resource());
+    BOOST_TEST(refused.error().code == mp::errc::allocation_failure);
+    BOOST_TEST_EQ(refused.error().offset, 0u);
+#endif
     // The initial capacity is a hint, never a limit.
     mp::parse_options hinted;
     hinted.initial_index_capacity = 2;
@@ -285,6 +298,22 @@ void fixed_storage() {
     BOOST_TEST(views::parse_view(input, exact, {}, mp::parser_workspace{enough}).has_value());
     std::vector<views::index_record> records(6);
     BOOST_TEST(views::parse_view(input, records).has_value());
+    // Caller records take nothing from any resource, and neither does moving the document: no
+    // standard container is constructed, for which a debug MSVC STL would allocate bookkeeping.
+    block_counter watched;
+    auto* const previous = std::pmr::set_default_resource(&watched);
+    {
+        std::array<views::index_record, 6> slots{};
+        auto kept =
+            views::parse_view(input, slots, mp::parse_options(), mp::parser_workspace{enough});
+        if (BOOST_TEST(kept.has_value())) {
+            auto const moved = std::move(*kept);
+            BOOST_TEST_EQ(moved.record_count(), 6u);
+            BOOST_TEST_EQ(*moved.root().at(1)->at(1)->as_int64(), 3);
+        }
+    }
+    std::pmr::set_default_resource(previous);
+    BOOST_TEST_EQ(watched.blocks(), 0u);
 }
 
 void budgets_and_framing() {

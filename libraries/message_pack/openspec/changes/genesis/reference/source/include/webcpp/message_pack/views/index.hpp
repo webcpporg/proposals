@@ -27,6 +27,7 @@
 #include <span>
 #include <type_traits>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace webcpp::message_pack::views {
@@ -47,27 +48,27 @@ class document_view {
     template <class>
     friend struct detail::index_builder;
 
+    using compact_records = std::pmr::vector<detail::compact_record>;
+    using wide_records = std::pmr::vector<index_record>;
+
     detail::table table_{};
     std::size_t used_{};
-    std::pmr::vector<detail::compact_record> compact_;
-    std::pmr::vector<index_record> wide_;
+    // The records the document owns, or none when it binds caller storage. No standard container
+    // exists without records: the debug MSVC STL allocates bookkeeping through a container's
+    // allocator whenever one is constructed or moved, so caller storage would allocate.
+    std::variant<std::monostate, compact_records, wide_records> owned_;
 
-    document_view(byte_view input, std::pmr::vector<detail::compact_record>&& records)
-        : used_(records.size()), compact_(std::move(records)) {
+    document_view(byte_view input, compact_records&& records) : used_(records.size()) {
         table_.source = input;
-        table_.compact = compact_.data();
+        table_.compact = owned_.emplace<compact_records>(std::move(records)).data();
     }
 
-    document_view(byte_view input, std::pmr::vector<index_record>&& records)
-        : used_(records.size()), wide_(std::move(records)) {
+    document_view(byte_view input, wide_records&& records) : used_(records.size()) {
         table_.source = input;
-        table_.wide = wide_.data();
+        table_.wide = owned_.emplace<wide_records>(std::move(records)).data();
     }
 
-    document_view(byte_view input, index_record const* fixed, std::size_t used)
-        : used_(used),
-          compact_(std::pmr::null_memory_resource()),
-          wide_(std::pmr::null_memory_resource()) {
+    document_view(byte_view input, index_record const* fixed, std::size_t used) : used_(used) {
         table_.source = input;
         table_.wide = fixed;
     }
@@ -172,8 +173,11 @@ struct index_builder {
     /** Word of the record type. */
     using word = decltype(Slot::begin_);
 
-    /** Growable storage, or null for caller slots. */
-    std::pmr::vector<Slot>* owned{};
+    /** Resource of growable storage, or null for caller slots. */
+    std::pmr::memory_resource* resource{};
+    /** Growable storage, created with the first record: nothing is allocated before it, not even
+        the bookkeeping that the debug MSVC STL allocates for each container it constructs. */
+    std::optional<std::pmr::vector<Slot>> owned{};
     /** Caller slots. */
     std::span<Slot> fixed{};
     /** Records written. */
@@ -195,7 +199,7 @@ struct index_builder {
         @return success, workspace_exhausted or allocation_failure.
     */
     errc acquire() {
-        if (owned == nullptr) {
+        if (resource == nullptr) {
             if (used == fixed.size()) {
                 return errc::workspace_exhausted;
             }
@@ -205,6 +209,12 @@ struct index_builder {
 #ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
         try {
 #endif
+            if (!owned) {
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+                message_pack::detail::probe_proxy(resource);
+#endif
+                owned.emplace(resource);
+            }
             if (used == owned->capacity()) {
                 owned->reserve((used != 0u) ? used + (std::min)(used, max_slots - used) : initial);
             }
@@ -286,7 +296,14 @@ struct index_builder {
             return diagnostic{.code = make_error_code(errc::trailing_data), .offset = position};
         }
         if (owned) {
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+            message_pack::detail::probe_proxy(resource);
+            document_view document(input, std::move(*owned));
+            message_pack::detail::probe_proxy(resource);
+            return document;
+#else
             return document_view(input, std::move(*owned));
+#endif
         }
         if constexpr (std::same_as<Slot, index_record>) {
             return document_view(input, fixed.data(), used);
@@ -303,14 +320,12 @@ inline result<document_view> build_index(byte_view input, parse_options const& o
                                          std::optional<parser_workspace> work) {
     if (resource != nullptr) {
         if (std::in_range<std::uint32_t>(input.size())) {
-            std::pmr::vector<compact_record> records(resource);
             index_builder<compact_record> builder;
-            builder.owned = &records;
+            builder.resource = resource;
             return builder.build(input, options, work);
         }
-        std::pmr::vector<index_record> records(resource);
         index_builder<index_record> builder;
-        builder.owned = &records;
+        builder.resource = resource;
         return builder.build(input, options, work);
     }
     index_builder<index_record> builder;
@@ -342,7 +357,28 @@ template <stable_byte_range R>
         return result<document_view>(
             diagnostic{.code = make_error_code(errc::invalid_argument), .offset = 0});
     }
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+    byte_view const bytes(input);
+#ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
+    try {
+#endif
+        auto outcome = detail::build_index(bytes, options, {}, resource, work);
+        if (outcome) {
+            // Converting the base result to parse_result moves the document once more.
+            message_pack::detail::probe_proxy(resource);
+        }
+        return outcome;
+#ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
+    } catch (std::bad_alloc const&) {
+        return result<document_view>(diagnostic{
+            .code = make_error_code(errc::allocation_failure),
+            .offset = bytes.size(),
+        });
+    }
+#endif
+#else
     return detail::build_index(byte_view(input), options, {}, resource, work);
+#endif
 }
 
 /** Index a document with default options and a borrowed memory resource.

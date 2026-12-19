@@ -15,13 +15,28 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <memory_resource>
 #include <optional>
 #include <ranges>
 #include <span>
 #include <string_view>
 #include <type_traits>
+#include <vector>
 
 namespace webcpp::message_pack {
+
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+namespace detail {
+/** Detect a refusing resource before a checked iterator proxy is needed. */
+inline void probe_proxy(std::pmr::memory_resource* resource) {
+    // MSVC allocates this block inside noexcept vector constructors and moves.
+    // A refusal here still reaches the operation's allocation error handler.
+    using proxy = std::_Container_proxy;
+    auto* const block = resource->allocate(sizeof(proxy), alignof(proxy));
+    resource->deallocate(block, sizeof(proxy), alignof(proxy));
+}
+}  // namespace detail
+#endif
 
 /** Borrowed read-only octets, the same type as webcpp::wire::byte_view. */
 using wire::byte_view;
