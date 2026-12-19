@@ -9,12 +9,14 @@
 
 #include <webcpp/message_pack/config.hpp>
 
+#include <webcpp/message_pack/adapters.hpp>
 #include <webcpp/message_pack/basic_parser.hpp>
 #include <webcpp/message_pack/cursor.hpp>
 #include <webcpp/message_pack/encoder.hpp>
 #include <webcpp/message_pack/error.hpp>
 #include <webcpp/message_pack/events.hpp>
 #include <webcpp/message_pack/options.hpp>
+#include <webcpp/message_pack/serializer.hpp>
 #include <webcpp/message_pack/sink.hpp>
 #include <webcpp/message_pack/timestamp.hpp>
 #include <webcpp/message_pack/types.hpp>

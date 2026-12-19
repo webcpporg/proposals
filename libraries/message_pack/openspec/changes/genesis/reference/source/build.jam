@@ -9,3 +9,5 @@ project /webcpp/message_pack ;
 # The core: recognizer, push parser, pull cursor, views and encoder.
 alias message_pack : : : : <include>include <library>/webcpp/config//config
     <library>/webcpp/wire//wire <library>/boost//headers ;
+# The optional Codecs integration: include webcpp/message_pack/codecs.hpp.
+alias codecs : : : : <library>message_pack <library>/webcpp/codecs//codecs ;

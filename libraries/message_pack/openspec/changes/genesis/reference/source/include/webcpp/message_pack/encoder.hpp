@@ -9,6 +9,7 @@
 
 #include <webcpp/message_pack/config.hpp>
 
+#include <webcpp/message_pack/detail/float.hpp>
 #include <webcpp/message_pack/detail/utf8.hpp>
 #include <webcpp/message_pack/error.hpp>
 #include <webcpp/message_pack/events.hpp>
@@ -99,28 +100,6 @@ namespace detail {
     return value >= -2147483648LL ? format::int32 : format::int64;
 }
 
-/** The binary32 bits of a double that binary32 represents exactly, if any.
-    @param value A binary64 value.
-    @return True and the bits when narrowing loses nothing, NaN payloads included.
-*/
-[[nodiscard]] inline bool narrow_exactly(double value, std::uint32_t& out) noexcept {
-    auto const bits = std::bit_cast<std::uint64_t>(value);
-    auto const sign = static_cast<std::uint32_t>(bits >> 63) << 31;
-    if (std::isnan(value)) {
-        if ((bits & 0x1fffffffULL) != 0)
-            return false;
-        out = sign | 0x7f800000u | static_cast<std::uint32_t>((bits >> 29) & 0x7fffffULL);
-        return true;
-    }
-    if (std::isfinite(value) && std::fabs(value) > (std::numeric_limits<float>::max)())
-        return false;
-    auto const narrow = static_cast<float>(value);
-    if (static_cast<double>(narrow) != value)
-        return false;
-    out = std::bit_cast<std::uint32_t>(narrow);
-    return true;
-}
-
 }  // namespace detail
 
 /** Write MessagePack through a sink, validating every operation.
@@ -137,8 +116,10 @@ namespace detail {
     integer preferring the uint family; an overload taking a format writes
     exactly that format when it can hold the value. float32() and float64()
     keep their width; floating(double) picks the smaller exact width. Under
-    encoding_profile::deterministic, only minimal formats are accepted and
-    the keys of every map must strictly increase by their encoded bytes.
+    encoding_profile::deterministic, only minimal integer, str, bin, ext,
+    array and map formats are accepted (a float keeps the width the caller
+    chose) and the keys of every map must strictly increase by their
+    encoded bytes.
 
     The encoder holds its sink as Wire's sinks are meant to be held: a
     handle such as append_sink or wire::packet_sink is copied in, so the
@@ -905,6 +886,19 @@ public:
         if (!complete_)
             return reject(errc::incomplete);
         return {};
+    }
+
+    /** Stop the encoder with a failure found outside it, such as by a mapping.
+
+        The failure is kept like one the encoder found itself: later
+        operations return it until reset(). An earlier failure wins.
+        @param ec The reason; an empty code selects invalid_argument.
+        @return The first failure.
+    */
+    status fail(code ec) {
+        if (!error_)
+            error_ = ec ? ec : make_error_code(errc::invalid_argument);
+        return error_;
     }
 
     /** The first failure.

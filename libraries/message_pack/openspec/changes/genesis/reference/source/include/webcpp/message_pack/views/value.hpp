@@ -9,6 +9,7 @@
 
 #include <webcpp/message_pack/config.hpp>
 
+#include <webcpp/message_pack/detail/float.hpp>
 #include <webcpp/message_pack/detail/utf8.hpp>
 #include <webcpp/message_pack/error.hpp>
 #include <webcpp/message_pack/events.hpp>
@@ -18,11 +19,9 @@
 #include <boost/system/result.hpp>
 
 #include <bit>
-#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
-#include <limits>
 #include <optional>
 #include <ranges>
 #include <string_view>
@@ -332,17 +331,17 @@ public:
             message_pack::detail::load_be(head.data() + 1, head.size() - 1)};
     }
 
-    /** Read a float as a double, widening binary32 exactly.
-        @return The value, or type_mismatch. Use as_float_bits() to keep the
-        exact bits of a binary32 NaN.
+    /** Read a float as a double, widening binary32 bit for bit.
+        @return The value, a binary32 NaN keeping its sign, quiet bit and
+        payload, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<double> as_double() const noexcept {
         auto const bits = as_float_bits();
         if (!bits)
             return bits.error();
         if (bits->width == 32)
-            return static_cast<double>(
-                std::bit_cast<float>(static_cast<std::uint32_t>(bits->bits)));
+            return std::bit_cast<double>(
+                message_pack::detail::widen_binary32(static_cast<std::uint32_t>(bits->bits)));
         return std::bit_cast<double>(bits->bits);
     }
 
@@ -357,21 +356,10 @@ public:
             return bits.error();
         if (bits->width == 32)
             return std::bit_cast<float>(static_cast<std::uint32_t>(bits->bits));
-        auto const value = std::bit_cast<double>(bits->bits);
-        if (std::isnan(value)) {
-            // Keep sign, quiet bit and payload when the low 29 payload bits are zero.
-            if ((bits->bits & 0x1fffffffULL) != 0)
-                return make_error_code(errc::unsupported_value);
-            auto const sign = static_cast<std::uint32_t>(bits->bits >> 63) << 31;
-            auto const payload = static_cast<std::uint32_t>((bits->bits >> 29) & 0x7fffffULL);
-            return std::bit_cast<float>(sign | 0x7f800000u | payload);
-        }
-        if (std::isfinite(value) && std::fabs(value) > (std::numeric_limits<float>::max)())
+        std::uint32_t narrow = 0;
+        if (!message_pack::detail::narrow_exactly(std::bit_cast<double>(bits->bits), narrow))
             return make_error_code(errc::unsupported_value);
-        auto const narrow = static_cast<float>(value);
-        if (static_cast<double>(narrow) != value)
-            return make_error_code(errc::unsupported_value);
-        return narrow;
+        return std::bit_cast<float>(narrow);
     }
 
     /** Borrow the bytes of a str without validating them.

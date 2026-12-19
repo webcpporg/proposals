@@ -6,7 +6,9 @@
 
 import webcpp ;
 
-project : requirements <library>/webcpp/message_pack//message_pack ;
+# The optional Codecs header is compiled alone too, so every test sees its target.
+project : requirements <library>/webcpp/message_pack//message_pack
+    <library>/webcpp/message_pack//codecs ;
 webcpp.targets native emscripten wasip2 wasip3 ;
 webcpp.headers-alone message_pack : ../include ;
 
@@ -25,6 +27,10 @@ webcpp.compile-fail negative_integer_bool : negative/integer_bool.cpp ;
 webcpp.compile-fail negative_integer_char : negative/integer_char.cpp ;
 webcpp.compile-fail negative_view_bool : negative/view_bool.cpp ;
 webcpp.compile-fail negative_sink_concept : negative/sink_concept.cpp ;
+webcpp.compile-fail negative_mapping_char : negative/mapping_char.cpp ;
+webcpp.compile-fail negative_mapping_multimap : negative/mapping_multimap.cpp ;
+webcpp.compile-fail negative_mapping_float_key : negative/mapping_float_key.cpp ;
+webcpp.compile-fail negative_mapping_view_temporary : negative/mapping_view_temporary.cpp ;
 webcpp.run normative : normative.cpp ;
 webcpp.run streaming : streaming.cpp ;
 webcpp.run cursor : cursor.cpp ;
@@ -33,6 +39,11 @@ webcpp.run encoder : encoder.cpp ;
 webcpp.run timestamp : timestamp.cpp ;
 webcpp.run differential : differential.cpp ;
 webcpp.run allocation : allocation.cpp : : native ;
+webcpp.run mapping : mapping.cpp ;
+webcpp.run serializer : serializer.cpp ;
+webcpp.run bridge : bridge.cpp ;
+webcpp.run property : property.cpp ;
+webcpp.run codecs : codecs.cpp ;
 webcpp.compile fuzz : fuzz.cpp ;
 webcpp.run fuzz_smoke : fuzz_smoke.cpp fuzz.cpp ;
 webcpp.compile fuzz_encoder : fuzz_encoder.cpp ;

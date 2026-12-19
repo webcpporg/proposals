@@ -15,6 +15,8 @@
 #include <webcpp/message_pack/options.hpp>
 #include <webcpp/message_pack/types.hpp>
 
+#include <webcpp/wire/cursor.hpp>
+
 #include <boost/system/error_code.hpp>
 
 #include <cstddef>

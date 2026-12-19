@@ -9,6 +9,7 @@
 
 #include <webcpp/message_pack/config.hpp>
 
+#include <webcpp/message_pack/detail/float.hpp>
 #include <webcpp/message_pack/error.hpp>
 #include <webcpp/message_pack/types.hpp>
 
@@ -20,7 +21,6 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <type_traits>
 #include <utility>
 
@@ -124,12 +124,15 @@ struct event {
         return format == message_pack::format::float32 ? 32 : 64;
     }
 
-    /** The value of a floating event as a double, binary32 widened.
-        @return The value; NaN payload bits are kept in `bits`, not here.
+    /** The value of a floating event as a double, binary32 widened exactly.
+
+        The widening is bit for bit, so a binary32 NaN keeps its sign, quiet
+        bit and payload; `bits` still holds the original pattern.
+        @return The value.
     */
     [[nodiscard]] double number() const noexcept {
         if (format == message_pack::format::float32)
-            return static_cast<double>(std::bit_cast<float>(static_cast<std::uint32_t>(bits)));
+            return std::bit_cast<double>(detail::widen_binary32(static_cast<std::uint32_t>(bits)));
         return std::bit_cast<double>(bits);
     }
 
@@ -138,7 +141,11 @@ struct event {
         nil is null, str is text, bin is bytes and ext is an extension with
         its signed type in `subtype`. An integer keeps its sign as Wire's
         `negative` with `argument` equal to -1 - value. A float keeps its
-        width and raw bits. Positions, depth, counts and offsets carry over.
+        width and raw bits. A str, bin or ext fragment keeps `partial`, its
+        total length in `count` and, in `argument`, the number of payload
+        bytes delivered before it (zero for a whole value), which the typed
+        mapping uses to assemble fragments. Positions, depth and offsets
+        carry over.
         @return The generic event, borrowing the same payload.
     */
     [[nodiscard]] wire::event to_wire() const noexcept {
@@ -171,6 +178,7 @@ struct event {
                          : kind == event_kind::bin ? wire::event_kind::bytes
                                                    : wire::event_kind::extension;
                 e.subtype = ext_type;
+                e.argument = fragment_offset;
                 e.data = data;
                 e.count = size;
                 break;

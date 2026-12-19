@@ -2,7 +2,7 @@
     "key": "message_pack",
     "name": "message_pack",
     "authors": [
-        "WebCpp.org"
+        "R"
     ],
     "description": "MessagePack with a resumable recognizer, push parsing, pull cursors, borrowed views and a validating encoder.",
     "category": [

@@ -58,10 +58,28 @@ struct parse_options {
 enum class encoding_profile : std::uint8_t {
     /** Minimal widths unless a width is requested; map keys in call order. */
     general,
-    /** Library policy, not part of the specification: minimal widths only,
-        and the keys of every map strictly increasing by their encoded bytes
-        (unsigned bytewise, a prefix first), which also makes keys unique. */
+    /** Library policy, not part of the specification: minimal integer, str,
+        bin, ext, array and map formats only (a float keeps the width the
+        caller chose), and the keys of every map strictly increasing by
+        their encoded bytes (unsigned bytewise, a prefix first), which also
+        makes keys unique. */
     deterministic,
+};
+
+/** How the typed mapping treats the bytes of a str.
+
+    The specification lets a str hold any bytes and leaves their handling
+    to the implementation. Native events, views and the encoder always pass
+    them through unchanged; this policy only concerns std::string in the
+    typed mapping.
+*/
+enum class text_policy : std::uint8_t {
+    /** A std::string must hold well-formed UTF-8, in both directions;
+        anything else is invalid_utf8. */
+    utf8,
+    /** Opt-in: a std::string holds the bytes of a str unchecked, for data
+        that stores binary in str (as writers older than 2013 did). */
+    opaque,
 };
 
 /** Budgets and policies of the encoder. */
