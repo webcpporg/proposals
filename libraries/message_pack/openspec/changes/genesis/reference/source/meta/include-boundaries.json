@@ -1,0 +1,50 @@
+{
+    "boundaries": [
+        {
+            "headers": [
+                "include/webcpp/message_pack.hpp",
+                "include/webcpp/message_pack/*.hpp",
+                "include/webcpp/message_pack/*/*.hpp"
+            ],
+            "except": [
+                "include/webcpp/message_pack/codecs.hpp"
+            ],
+            "must-not-include": [
+                "boost/json",
+                "boost/asio",
+                "boost/beast",
+                "boost/cobalt",
+                "webcpp/codecs",
+                "webcpp/crypto",
+                "webcpp/hash",
+                "webcpp/document",
+                "webcpp/bencode",
+                "webcpp/cbor",
+                "webcpp/bson",
+                "webcpp/ubjson",
+                "webcpp/csv",
+                "filesystem",
+                "msgpack"
+            ],
+            "why": "Only the optional Codecs adapter imports Codecs. Transports, documents, other formats and the reference implementations belong to applications and tests."
+        },
+        {
+            "headers": [
+                "include/webcpp/message_pack/detail/machine.hpp",
+                "include/webcpp/message_pack/basic_parser.hpp",
+                "include/webcpp/message_pack/cursor.hpp",
+                "include/webcpp/message_pack/views.hpp",
+                "include/webcpp/message_pack/views/*.hpp"
+            ],
+            "must-not-include": [
+                "webcpp/message_pack/encoder.hpp",
+                "webcpp/message_pack/sink.hpp",
+                "webcpp/wire/output.hpp",
+                "webcpp/wire/input.hpp",
+                "webcpp/wire/serializer.hpp",
+                "webcpp/wire/project.hpp"
+            ],
+            "why": "The recognizer, the parser, the cursor and the borrowed index are usable without the writer and without the typed mapping."
+        }
+    ]
+}
