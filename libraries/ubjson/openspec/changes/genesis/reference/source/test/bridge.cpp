@@ -15,6 +15,8 @@
 
 #include <webcpp/wire/bridge.hpp>
 
+#include <boost/config.hpp>
+
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -254,8 +256,9 @@ void lossy_forwards() {
     BOOST_TEST(ec == ub::errc::count_mismatch);
 }
 
-/** Overwrite a stack area, as later calls would. */
-[[gnu::noinline]] unsigned clobber() {
+/** Overwrite a stack area, as later calls would. BOOST_NOINLINE spells noinline for every
+    compiler; MSVC does not know [[gnu::noinline]] (C5030). */
+BOOST_NOINLINE unsigned clobber() {
     std::array<volatile char, 256> area{};
     for (auto& c : area) {
         c = 'X';
