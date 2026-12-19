@@ -1,7 +1,10 @@
 # Format family reference status
 
-18 December 2026. Local draft, not proposed. `tools/family.py` generates the facade in
-`source/` with the family `grammars` and the entry `ubson`. On Apple Clang 21 (Xcode SDK 27.3),
-C++23 and Boost 1.93.0, with exceptions on and off: `alias_bencode`, `alias_cbor`,
-`bencode_units` and the expected failure `negative_reopen_alias` pass. The other four entries
-wait for their libraries' references.
+19 December 2026. Local draft, not proposed. `tools/family.py` generates the facade in
+`source/` with the family `grammars` and the entry `ubson` (an alias of `webcpp::ubjson`). On
+Apple Clang 21 (Xcode SDK 27.3), C++23 and Boost 1.93.0, with exceptions on and off, all eight
+registrations pass: `alias_bencode`, `alias_cbor`, `alias_message_pack`, `alias_bson`,
+`alias_ubson`, `alias_csv` (each also checks that no other format's configuration header was
+included), `bencode_units` (a specialization through the alias, two translation units) and the
+expected failure `negative_reopen_alias`. The libraries were the local references of the Wire
+work units.

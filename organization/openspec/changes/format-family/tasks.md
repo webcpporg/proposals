@@ -7,7 +7,7 @@
 - [x] 2.1 Generate the facade tree and its tests from one table.
 - [x] 2.2 Check alias identity, specialization through the alias in two translation units,
   header isolation and the refusal to reopen an alias for bencode and cbor.
-- [ ] 2.3 Repeat 2.2 for message_pack, bson, ubjson and csv when their references build.
+- [x] 2.3 Repeat 2.2 for message_pack, bson, ubjson and csv.
 
 ## 3. After acceptance
 
