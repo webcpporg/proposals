@@ -1,0 +1,367 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+// Format-independent contracts: the cursor pump, skipping, positions, typed
+// input from fragmented events, the pull serializer engine and the bridge.
+
+#include <webcpp/wire.hpp>
+
+#include <boost/core/lightweight_test.hpp>
+#include <boost/describe.hpp>
+
+#include <array>
+#include <cstdint>
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace wire = webcpp::wire;
+using boost::system::error_code;
+using namespace std::string_view_literals;
+
+namespace model {
+struct file_entry {
+    std::string name;
+    std::uint64_t size{};
+    bool operator==(file_entry const&) const = default;
+};
+BOOST_DESCRIBE_STRUCT(file_entry, (), (name, size))
+
+struct manifest {
+    std::vector<file_entry> files;
+    std::map<std::string, std::string> tags;
+    bool operator==(manifest const&) const = default;
+};
+BOOST_DESCRIBE_STRUCT(manifest, (), (files, tags))
+}  // namespace model
+
+template <>
+inline constexpr std::string_view webcpp::wire::field_name<&model::file_entry::size> = "length";
+
+namespace {
+
+/** A toy binding: text strings, 64-bit integers, text keys. */
+struct toy_binding {
+    template <class T>
+    static constexpr bool leaf = std::same_as<T, std::string> || std::same_as<T, std::uint64_t> ||
+                                 std::same_as<T, std::int64_t>;
+    template <class K>
+    static constexpr bool map_key = std::same_as<K, std::string>;
+};
+
+/** A cursor over recorded events, primed at construction. */
+class vector_cursor {
+    std::vector<wire::event> events_;
+    std::size_t at_{};
+
+public:
+    explicit vector_cursor(std::vector<wire::event> events) : events_(std::move(events)) {}
+    bool done() const { return at_ == events_.size(); }
+    wire::event current() const { return events_[at_]; }
+    void next(error_code&) { ++at_; }
+};
+
+wire::event begin(wire::event_kind kind, std::optional<std::uint64_t> n = {}) {
+    wire::event e{};
+    e.kind = kind;
+    e.count = n;
+    return e;
+}
+
+wire::event end(wire::event_kind kind) {
+    wire::event e{};
+    e.kind = kind;
+    return e;
+}
+
+/** Events of the manifest {"files":[{"name":"demo","length":42}],"tags":{"k":"v"}}. */
+std::vector<wire::event> manifest_events() {
+    using enum wire::event_kind;
+    return {begin(begin_map),         wire::make_text("files"), begin(begin_array),
+            begin(begin_map),         wire::make_text("length"), wire::make_unsigned(42),
+            wire::make_text("name"),  wire::make_text("demo"),   end(end_map),
+            end(end_array),           wire::make_text("tags"),   begin(begin_map),
+            wire::make_text("k"),     wire::make_text("v"),      end(end_map),
+            end(end_map)};
+}
+
+/** Split every text event at byte k into two fragments. */
+std::vector<wire::event> split_texts(std::vector<wire::event> const& in, std::size_t k) {
+    std::vector<wire::event> out;
+    for (auto const& e : in) {
+        if (e.kind == wire::event_kind::text && k <= e.data.size()) {
+            auto first = e, second = e;
+            first.data = e.data.first(k);
+            first.partial = true;
+            second.data = e.data.subspan(k);
+            out.push_back(first);
+            out.push_back(second);
+        } else {
+            out.push_back(e);
+        }
+    }
+    return out;
+}
+
+model::manifest const expected{{{"demo", 42}}, {{"k", "v"}}};
+
+void typed_input_at_every_split() {
+    for (std::size_t k = 0; k <= 6; ++k) {
+        vector_cursor in(split_texts(manifest_events(), k));
+        model::manifest out{};
+        wire::typed_reader<model::manifest, toy_binding> reader(out);
+        error_code ec;
+        auto status = wire::drive(in, reader, ec);
+        BOOST_TEST(!ec);
+        BOOST_TEST(status == wire::drive_status::stopped);
+        BOOST_TEST(reader.done());
+        BOOST_TEST(out == expected);
+    }
+}
+
+void closed_records() {
+    using enum wire::event_kind;
+    auto run = [](std::vector<wire::event> events, wire::project_options opt = {}) {
+        vector_cursor in(std::move(events));
+        model::file_entry out{"keep", 7};
+        wire::typed_reader<model::file_entry, toy_binding> reader(out, opt);
+        error_code ec;
+        wire::drive(in, reader, ec);
+        return std::pair{ec, out};
+    };
+    auto [missing, untouched] = run({begin(begin_map), wire::make_text("name"),
+                                     wire::make_text("x"), end(end_map)});
+    BOOST_TEST(missing == wire::errc::missing_field);
+    // A record root is staged: the destination is unchanged after a failure.
+    BOOST_TEST(untouched == (model::file_entry{"keep", 7}));
+    auto [unknown, _1] = run({begin(begin_map), wire::make_text("other"), wire::make_unsigned(1),
+                              end(end_map)});
+    BOOST_TEST(unknown == wire::errc::unknown_field);
+    auto [dup, _2] = run({begin(begin_map), wire::make_text("name"), wire::make_text("a"),
+                          wire::make_text("name"), wire::make_text("b"), end(end_map)});
+    BOOST_TEST(dup == wire::errc::duplicate_key);
+    auto [ignored, value] =
+        run({begin(begin_map), wire::make_text("extra"), begin(begin_array),
+             wire::make_unsigned(1), end(end_array), wire::make_text("name"),
+             wire::make_text("a"), wire::make_text("length"), wire::make_unsigned(3), end(end_map)},
+            {.unknown = wire::unknown_keys::ignore});
+    BOOST_TEST(!ignored);
+    BOOST_TEST(value == (model::file_entry{"a", 3}));
+    wire::event big{};
+    big.kind = wire::event_kind::integer;
+    big.negative = true;
+    big.argument = 0;
+    auto [negative, _3] = run({begin(begin_map), wire::make_text("name"), wire::make_text("a"),
+                               wire::make_text("length"), big, end(end_map)});
+    BOOST_TEST(negative == wire::errc::integer_overflow);
+    wire::event dec{};
+    dec.kind = wire::event_kind::decimal;
+    dec.data = wire::as_bytes("18446744073709551616");
+    auto [overflow, _4] = run({begin(begin_map), wire::make_text("name"), wire::make_text("a"),
+                               wire::make_text("length"), dec, end(end_map)});
+    BOOST_TEST(overflow == wire::errc::integer_overflow);
+}
+
+void pump_stop_and_resume() {
+    auto events = manifest_events();
+    vector_cursor in(events);
+    std::vector<wire::event_kind> seen;
+    std::size_t stops = 0;
+    auto visitor = [&](wire::event const& e, error_code&) {
+        seen.push_back(e.kind);
+        return seen.size() % 3 == 0 ? wire::flow::stop : wire::flow::next;
+    };
+    error_code ec;
+    wire::drive_status status;
+    while ((status = wire::drive(in, visitor, ec)) == wire::drive_status::stopped)
+        ++stops;
+    BOOST_TEST(status == wire::drive_status::completed);
+    BOOST_TEST_EQ(stops, events.size() / 3);
+    BOOST_TEST_EQ(seen.size(), events.size());
+    for (std::size_t i = 0; i < events.size(); ++i)
+        BOOST_TEST(seen[i] == events[i].kind);
+}
+
+void pump_skip_and_failure() {
+    vector_cursor in(manifest_events());
+    std::size_t delivered = 0;
+    auto skipper = [&](wire::event const& e, error_code&) {
+        ++delivered;
+        return e.kind == wire::event_kind::begin_array ? wire::flow::skip : wire::flow::next;
+    };
+    error_code ec;
+    BOOST_TEST(wire::drive(in, skipper, ec) == wire::drive_status::completed);
+    // The array and its six inner events are consumed without delivery.
+    BOOST_TEST_EQ(delivered, manifest_events().size() - 7);
+    vector_cursor again(manifest_events());
+    auto failing = [](wire::event const& e, error_code& ec) {
+        if (e.kind == wire::event_kind::integer)
+            ec = wire::errc::stopped;
+        return wire::flow::next;
+    };
+    BOOST_TEST(wire::drive(again, failing, ec) == wire::drive_status::failed);
+    BOOST_TEST(ec == wire::errc::stopped);
+    BOOST_TEST(again.current().kind == wire::event_kind::integer);
+}
+
+void positions() {
+    wire::position_tracker track;
+    std::vector<wire::position> where;
+    for (auto e : manifest_events()) {
+        track.annotate(e);
+        where.push_back(e.where);
+    }
+    using enum wire::position;
+    std::vector<wire::position> const want{root,  key,   value, element, key,   value,
+                                           key,   value, element, value, key,   value,
+                                           key,   value, value, root};
+    BOOST_TEST(where == want);
+}
+
+/** A toy encoder without separators: [ ] arrays, { } maps, "s" strings, #n numbers. */
+struct toy_encoder {
+    wire::packet_sink sink;
+    std::size_t open{};
+    bool started{};
+    bool done() const { return started && open == 0; }
+    bool put(std::string_view s) {
+        error_code ec;
+        sink.write(wire::as_bytes(s), ec);
+        return !ec;
+    }
+    bool borrow(std::string_view s) {
+        error_code ec;
+        sink.write_borrowed(wire::as_bytes(s), ec);
+        return !ec;
+    }
+};
+
+struct toy_writer {
+    toy_encoder& e;
+    bool begin(char c) {
+        e.started = true;
+        ++e.open;
+        return e.put(std::string_view(&c, 1));
+    }
+    bool end(char c) {
+        --e.open;
+        return e.put(std::string_view(&c, 1));
+    }
+    bool begin_record(std::size_t) { return begin('{'); }
+    bool field(std::string_view k) { return e.put("\"") && e.borrow(k) && e.put("\":"); }
+    bool end_record() { return end('}'); }
+    bool begin_sequence(std::optional<std::size_t>) { return begin('['); }
+    bool end_sequence() { return end(']'); }
+    bool begin_map(std::optional<std::size_t>) { return begin('{'); }
+    bool end_map() { return end('}'); }
+    bool map_key(std::string const& k) { return field(k); }
+    template <class T>
+    bool leaf(T const& v) {
+        e.started = true;
+        if constexpr (std::same_as<T, std::string>)
+            return e.put("\"") && e.borrow(v) && e.put("\"");
+        else
+            return e.put("#" + std::to_string(v));
+    }
+};
+
+struct toy_format {
+    using binding = toy_binding;
+    struct options_type {};
+    using pull_encoder = toy_encoder;
+    static toy_encoder make_encoder(wire::packet& p, options_type) { return {{&p}}; }
+    template <class E>
+    using writer = toy_writer;
+    static error_code error_of(bool) { return wire::errc::invalid_state; }
+};
+
+std::string drain(wire::basic_serializer<toy_format>& sr, std::size_t chunk) {
+    std::string out;
+    std::vector<char> buffer(chunk);
+    error_code ec;
+    while (!sr.done()) {
+        auto part = sr.read(buffer.data(), buffer.size(), ec);
+        BOOST_TEST(!ec);
+        if (ec)
+            break;
+        out.append(part);
+    }
+    return out;
+}
+
+void serializer_engine() {
+    wire::basic_serializer<toy_format> sr;
+    error_code ec;
+    char none[1];
+    BOOST_TEST(sr.read(none, 1, ec).empty());
+    BOOST_TEST(ec == wire::errc::invalid_state);
+    sr.reset(&expected);
+    BOOST_TEST(sr.read(none, 0, ec).empty());
+    BOOST_TEST(ec == wire::errc::insufficient_buffer);
+    auto const whole = drain(sr, 4096);
+    BOOST_TEST_EQ(whole, R"({"files":[{"name":"demo""length":#42}]"tags":{"k":"v"}})");
+    for (std::size_t chunk : {1u, 2u, 3u, 7u}) {
+        sr.reset(&expected);
+        BOOST_TEST_EQ(drain(sr, chunk), whole);
+    }
+    // Reuse for a different object; reads after completion return nothing.
+    model::file_entry const other{"x", 1};
+    wire::basic_serializer<toy_format> sr2;
+    sr2.reset(&other);
+    BOOST_TEST_EQ(drain(sr2, 1), R"({"name":"x""length":#1})");
+    BOOST_TEST(sr2.read(none, 1, ec).empty());
+    BOOST_TEST(!ec);
+}
+
+struct strict_writer {
+    std::vector<std::string> log;
+    bool begin_array(std::optional<std::uint64_t> n) {
+        if (!n)
+            return false;
+        log.push_back("[" + std::to_string(*n));
+        return true;
+    }
+    bool end_array() {
+        log.push_back("]");
+        return true;
+    }
+    bool integer(bool negative, std::uint64_t a) {
+        log.push_back(negative ? "-" + std::to_string(a) : std::to_string(a));
+        return true;
+    }
+    error_code error_of(bool) const { return wire::errc::unsupported_shape; }
+};
+
+void bridge() {
+    strict_writer w;
+    error_code ec;
+    wire::encoder_visitor<strict_writer> v{w};
+    v(begin(wire::event_kind::begin_array, 1), ec);
+    v(wire::make_integer(-5), ec);
+    v(end(wire::event_kind::end_array), ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST(w.log == (std::vector<std::string>{"[1", "-4", "]"}));
+    v(wire::make_text("lossy"), ec);
+    BOOST_TEST(ec == wire::errc::unsupported_value);
+    ec.clear();
+    v(begin(wire::event_kind::begin_array), ec);
+    BOOST_TEST(ec == wire::errc::unsupported_shape);
+}
+
+}  // namespace
+
+int main() {
+    typed_input_at_every_split();
+    closed_records();
+    pump_stop_and_resume();
+    pump_skip_and_failure();
+    positions();
+    serializer_engine();
+    bridge();
+    return boost::report_errors();
+}

@@ -10,3 +10,4 @@ project : requirements <library>/webcpp/wire//wire ;
 webcpp.targets native emscripten wasip2 wasip3 ;
 webcpp.headers-alone wire : ../include ;
 webcpp.run schema : schema.cpp ;
+webcpp.run events : events.cpp ;
