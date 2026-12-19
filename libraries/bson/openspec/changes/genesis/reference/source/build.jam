@@ -8,3 +8,4 @@ project /webcpp/bson ;
 
 alias bson : : : : <include>include <library>/webcpp/config//config <library>/webcpp/wire//wire
     <library>/boost//headers ;
+alias codecs : : : : <library>bson <library>/webcpp/codecs//codecs ;

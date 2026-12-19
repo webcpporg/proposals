@@ -9,12 +9,15 @@
 
 #include <webcpp/bson/config.hpp>
 
+#include <webcpp/bson/adapters.hpp>
 #include <webcpp/bson/basic_parser.hpp>
 #include <webcpp/bson/cursor.hpp>
 #include <webcpp/bson/encoder.hpp>
 #include <webcpp/bson/error.hpp>
 #include <webcpp/bson/events.hpp>
 #include <webcpp/bson/options.hpp>
+#include <webcpp/bson/pull_encoder.hpp>
+#include <webcpp/bson/serializer.hpp>
 #include <webcpp/bson/sink.hpp>
 #include <webcpp/bson/types.hpp>
 #include <webcpp/bson/views.hpp>

@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <limits>
+#include <memory_resource>
 
 namespace webcpp::bson {
 
@@ -86,6 +87,31 @@ struct parse_options {
 struct encode_options {
     /** Logical budgets for the produced root. */
     bson::limits limits{};
+};
+
+/** The order of dynamic map entries on typed output.
+
+    Record fields always follow their declaration order: BSON field order is
+    meaningful, so the library never sorts it.
+*/
+enum class map_order : unsigned char {
+    /** The map's own iteration order. */
+    iteration,
+    /** Keys compared as unsigned bytes, a shorter key first when it is a
+        prefix: a deterministic profile for unordered maps. */
+    bytewise,
+};
+
+/** Output options of the typed writers, the pull serializer and serialize(). */
+struct serialize_options {
+    /** Logical budgets for the produced root. */
+    bson::limits limits{};
+    /** Order of dynamic map entries. */
+    bson::map_order maps = map_order::iteration;
+    /** Resource of the serializer's sizing plan (one 32-bit length per
+        document or array of the output) and of nesting beyond 16 levels;
+        null selects std::pmr::get_default_resource(). */
+    std::pmr::memory_resource* resource = nullptr;
 };
 
 /** Root framing of a cursor over a complete buffer. */

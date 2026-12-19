@@ -51,6 +51,11 @@ inline std::vector<bytes> valid_fixtures() {
                                               elem(0x0f, "inner", code_with_scope("", doc({})))}))),
              elem(0x10, "z", i32(std::numeric_limits<std::int32_t>::min()))}),
         doc({elem(0x10, "dup", i32(1)), elem(0x10, "dup", i32(2)), elem(0x0a, "", {})}),
+        // The shared manifest shape, so typed paths see a matching document.
+        doc({elem(0x04, "files",
+                  doc({elem(0x03, "0",
+                            doc({elem(0x02, "name", str("a")), elem(0x12, "length", le(1, 8))}))})),
+             elem(0x03, "tags", doc({elem(0x02, "k", str("v"))}))}),
     };
 }
 

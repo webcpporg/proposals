@@ -302,6 +302,15 @@ public:
     */
     [[nodiscard]] code error() const noexcept { return failure_; }
 
+    /** Whether the next operation must be key(): the innermost open value is
+        a document whose last key, if any, already has its value.
+        @return True inside a document waiting for a key.
+    */
+    [[nodiscard]] bool expects_key() const noexcept {
+        return !frames_.empty() && frames_.top().kind == frame_kind::document &&
+               !frames_.top().key_pending;
+    }
+
     /** Report the first failure or an unfinished root.
         @return Success when exactly one complete root was written, otherwise
         the failure or incomplete_document.

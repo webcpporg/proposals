@@ -6,8 +6,11 @@
 
 // Fuzz entry: the parser (whole and split), the cursor and the views read the
 // same bytes and must agree; accepted input keeps every interval inside the
-// input and re-encodes canonically. Any disagreement aborts.
+// input and re-encodes canonically; the generic bridge copies canonical
+// input exactly; parse_into and project agree on typed destinations. Any
+// disagreement aborts.
 
+#include "model.hpp"
 #include "support.hpp"
 
 #include <webcpp/bson.hpp>
@@ -16,6 +19,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <map>
+#include <string>
+#include <vector>
 
 namespace {
 
@@ -36,6 +42,41 @@ void within(bson::views::value_view v, bson::byte_view input) {
         for (auto [k, child] : code->scope)
             within(child, input);
     }
+}
+
+/** parse_into and parse_view with project give the same verdict and value. */
+template <class T>
+void typed(bson::byte_view input, bson::parse_options const& o, webcpp::wire::project_options m) {
+    T direct{};
+    error_code a;
+    bson::parse_into(direct, input, a, o, m);
+    auto doc = bson::parse_view(input, o);
+    if (!doc) {
+        // A malformed document fails both ways with the reader's code.
+        if (!a || a != doc.error().code)
+            std::abort();
+        return;
+    }
+    T projected{};
+    error_code b;
+    bson::adapters::project(doc->root(), projected, b, m);
+    if (a != b || (!a && !(direct == projected)))
+        std::abort();
+}
+
+/** Copy accepted input through generic events into the encoder. */
+std::vector<std::byte> bridge(bson::byte_view input, bson::parse_options const& o, error_code& ec) {
+    std::vector<std::byte> out;
+    bson::append_sink<std::vector<std::byte>> sink(out);
+    bson::encoder<bson::append_sink<std::vector<std::byte>>> e(sink);
+    bson::adapters::event_writer<bson::append_sink<std::vector<std::byte>>> w{e};
+    bson::adapters::encoder_visitor<decltype(w)> v{w};
+    bson::wire_cursor in(input, ec, o);
+    if (!ec)
+        webcpp::wire::drive(in, v, ec);
+    if (!ec && !e.done())
+        std::abort();
+    return out;
 }
 
 void check(bson::byte_view input, bson::parse_options const& o) {
@@ -78,8 +119,14 @@ void check(bson::byte_view input, bson::parse_options const& o) {
         std::abort();
     bson::parse_options sorted = o;
     sorted.regex_options = bson::regex_option_policy::sorted;
-    if (o.array_keys == bson::array_key_policy::strict && via_cursor(input, sorted).ok &&
-        !std::equal(once.begin(), once.end(), input.begin(), input.end()))
+    bool const canonical =
+        o.array_keys == bson::array_key_policy::strict && via_cursor(input, sorted).ok;
+    if (canonical && !std::equal(once.begin(), once.end(), input.begin(), input.end()))
+        std::abort();
+    // The generic bridge copies canonical input exactly; it may refuse only
+    // what the encoder refuses (unsorted regex options).
+    auto const copied = bridge(input, o, ec);
+    if (canonical && (ec || !std::equal(copied.begin(), copied.end(), input.begin(), input.end())))
         std::abort();
 }
 
@@ -91,7 +138,10 @@ extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size
     auto const input = bson::byte_view(reinterpret_cast<std::byte const*>(data), size);
     bson::parse_options o;
     check(input, o);
+    typed<model::manifest>(input, o, {.unknown = webcpp::wire::unknown_keys::ignore});
+    typed<std::map<std::string, std::int64_t>>(input, o, {});
     o.array_keys = bson::array_key_policy::accept;
     check(input, o);
+    typed<model::manifest>(input, o, {});
     return 0;
 }

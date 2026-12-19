@@ -114,8 +114,19 @@ enum class errc : int {
     workspace_exhausted = 33,
     /** A parser handler returned false without setting an error code. */
     handler_error = 34,
-    /** A legal value has no lossless representation in the target. */
+    /** A legal value has no lossless representation in the target: an
+        unsigned integer above the int64 maximum, a generic event BSON cannot
+        express, or a BSON value the destination type cannot hold. */
     unsupported_value = 35,
+    /** A closed record lacks a field it describes. */
+    missing_field = 36,
+    /** A closed record holds a field it does not describe. */
+    unknown_field = 37,
+    /** A record holds the same field name twice. */
+    duplicate_key = 38,
+    /** The destination refused a complete element or entry: a unique map or
+        index already holds an equivalent key, or a bounded container is full. */
+    sink_rejected = 39,
 };
 
 namespace detail {
@@ -168,6 +179,10 @@ public:
             "workspace_exhausted",
             "handler_error",
             "unsupported_value",
+            "missing_field",
+            "unknown_field",
+            "duplicate_key",
+            "sink_rejected",
         };
         if (n < 0 || static_cast<std::size_t>(n) >= std::size(names))
             return "unknown_error";

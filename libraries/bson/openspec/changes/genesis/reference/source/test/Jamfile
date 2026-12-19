@@ -6,7 +6,8 @@
 
 import webcpp ;
 
-project : requirements <library>/webcpp/bson//bson ;
+# The optional Codecs target is a requirement so that codecs.hpp is checked alone too.
+project : requirements <library>/webcpp/bson//bson <library>/webcpp/bson//codecs ;
 webcpp.targets native emscripten wasip2 wasip3 ;
 webcpp.headers-alone bson : ../include ;
 
@@ -21,6 +22,10 @@ webcpp.compile-fail negative_cursor_temporary : negative/cursor_temporary.cpp ;
 webcpp.compile-fail negative_forward_sink : negative/forward_sink.cpp ;
 webcpp.compile-fail negative_mutable_key : negative/mutable_key.cpp ;
 webcpp.compile-fail negative_integer_bool : negative/integer_bool.cpp ;
+webcpp.compile-fail negative_sequence_root : negative/sequence_root.cpp ;
+webcpp.compile-fail negative_float_field : negative/float_field.cpp ;
+webcpp.compile-fail negative_integer_key : negative/integer_key.cpp ;
+webcpp.compile-fail negative_char_array_input : negative/char_array_input.cpp ;
 
 # Normative grammar: every type, every boundary, every error with its offset.
 webcpp.run grammar : grammar.cpp ;
@@ -35,6 +40,17 @@ webcpp.run views : views.cpp ;
 webcpp.run encoder : encoder.cpp : <toolset>emscripten:<linkflags>-sALLOW_MEMORY_GROWTH=1 ;
 # Generated documents: round trips and agreement of parser, cursor and views.
 webcpp.run differential : differential.cpp ;
+# The Wire binding: shared records through every typed path, exact bytes,
+# closed records, ranges, text and bytes, Boost destinations.
+webcpp.run mapping : mapping.cpp ;
+# The pull serializer: buffer sizes, zero capacity, reuse, sticky failures.
+webcpp.run serializer : serializer.cpp ;
+# Generic events into the push encoder: exact copies and refusals.
+webcpp.run bridge : bridge.cpp ;
+# Typed properties over deterministic random values.
+webcpp.run property : property.cpp ;
+# The optional WebCPP Codecs integration.
+webcpp.run codecs : codecs.cpp ;
 # Global allocation counts; it replaces operator new, so it runs natively only.
 webcpp.run allocation : allocation.cpp : : native ;
 # Fuzz entries, built alone, and their deterministic smoke runs.

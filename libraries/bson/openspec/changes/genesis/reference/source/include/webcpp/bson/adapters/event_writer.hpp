@@ -1,0 +1,401 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+#ifndef WEBCPP_BSON_ADAPTERS_EVENT_WRITER_HPP
+#define WEBCPP_BSON_ADAPTERS_EVENT_WRITER_HPP
+
+#include <webcpp/bson/config.hpp>
+
+#include <webcpp/bson/cursor.hpp>
+#include <webcpp/bson/encoder.hpp>
+#include <webcpp/bson/error.hpp>
+#include <webcpp/bson/events.hpp>
+#include <webcpp/bson/types.hpp>
+
+#include <webcpp/wire/bridge.hpp>
+#include <webcpp/wire/bytes.hpp>
+#include <webcpp/wire/event.hpp>
+#include <webcpp/wire/visitor.hpp>
+
+#include <boost/system/error_code.hpp>
+#include <boost/system/result.hpp>
+
+#include <bit>
+#include <cstddef>
+#include <cstdint>
+#include <cstring>
+#include <limits>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
+
+namespace webcpp::bson::adapters {
+
+namespace detail {
+
+/** The content of a BSON string encoding (int32 n, n - 1 bytes, 0x00) filling all of b. */
+inline std::optional<std::string_view> string_encoding(byte_view b) noexcept {
+    if (b.size() < 5)
+        return std::nullopt;
+    auto const n = bson::detail::load_i32(b.data());
+    if (n < 1 || static_cast<std::size_t>(n) != b.size() - 4 || b.back() != std::byte{0})
+        return std::nullopt;
+    return as_text(b.subspan(4, b.size() - 5));
+}
+
+/** Write the native events of a cursor, from its current event to its end, into an encoder.
+
+    Values are written exactly as read: regex options in their encoded order
+    (the encoder refuses unsorted ones rather than repairing them), binary
+    subtype 0x02 through its inner payload, deprecated types as themselves.
+    @param in Primed cursor.
+    @param out Encoder positioned where the first event belongs.
+    @return Success, or the cursor's or the encoder's first failure.
+*/
+template <class Sink>
+boost::system::result<void> replay(cursor& in, encoder<Sink>& out) {
+    std::string pattern;
+    std::string collection;
+    boost::system::error_code ec;
+    while (!in.done()) {
+        auto const& e = in.current();
+        boost::system::result<void> r;
+        switch (e.kind) {
+            case event_kind::document_begin: r = out.begin_document(); break;
+            case event_kind::document_end: r = out.end_document(); break;
+            case event_kind::array_begin: r = out.begin_array(); break;
+            case event_kind::array_end: r = out.end_array(); break;
+            case event_kind::key: r = out.key(e.text()); break;
+            case event_kind::scalar:
+                switch (e.type) {
+                    case element_type::float64: r = out.float64(e.number()); break;
+                    case element_type::int32: r = out.int32(e.int32()); break;
+                    case element_type::int64: r = out.int64(e.int64()); break;
+                    case element_type::datetime: r = out.datetime(e.int64()); break;
+                    case element_type::timestamp: r = out.timestamp(e.timestamp()); break;
+                    case element_type::boolean: r = out.boolean(e.boolean()); break;
+                    case element_type::null: r = out.null(); break;
+                    case element_type::undefined: r = out.undefined(); break;
+                    case element_type::min_key: r = out.min_key(); break;
+                    case element_type::max_key: r = out.max_key(); break;
+                    case element_type::object_id: r = out.object_id(e.object_id()); break;
+                    default: r = out.decimal128(e.decimal128()); break;
+                }
+                break;
+            case event_kind::text:
+                switch (e.type) {
+                    case element_type::string: r = out.string(e.text()); break;
+                    case element_type::javascript: r = out.javascript(e.text()); break;
+                    case element_type::symbol: r = out.symbol(e.text()); break;
+                    default: r = out.begin_code_with_scope(e.text()); break;
+                }
+                break;
+            case event_kind::binary: r = out.binary(e.data, e.subtype); break;
+            case event_kind::regex_pattern: pattern.assign(e.text()); break;
+            case event_kind::regex_options: r = out.regex(pattern, e.text()); break;
+            case event_kind::db_pointer_namespace: collection.assign(e.text()); break;
+            case event_kind::db_pointer_id: r = out.db_pointer(collection, e.object_id()); break;
+            case event_kind::code_with_scope_begin: break;
+            case event_kind::code_with_scope_end: r = out.end_code_with_scope(); break;
+        }
+        if (!r)
+            return r;
+        in.next(ec);
+        if (ec)
+            return ec;
+    }
+    if (auto const failure = in.error())
+        return failure;
+    return {};
+}
+
+}  // namespace detail
+
+/** Write generic events into the push encoder, for wire::forward and adapters::forward.
+
+    It declares exactly the operations BSON represents: maps and arrays
+    (documents and arrays, any declared count), null, undefined, booleans,
+    integers in the int64 range, 64-bit floats with their raw bits, complete
+    text (an element name where the encoder expects a key, otherwise a
+    string), complete bytes (binary subtype 0x00), extensions with a type
+    code from 1 to 255 (binary of that subtype, the inner payload for 0x02)
+    and native events whose type code is a BSON type byte and whose data is
+    that value's exact encoding, as wire_cursor produces them. Anything else
+    is refused with unsupported_value and nothing is written: a fragment, a
+    tag, a decimal integer beyond 64 bits, an integer outside int64, a float
+    of another width, an extension outside 1..255, a native event of another
+    type code or with a malformed encoding. Native events carry no format
+    identity, so a foreign native event whose code is also a BSON type byte
+    is accepted only when its data is a valid encoding of that type.
+
+    An integer goes to int32 when its event's `subtype` is 0x10 and to int64
+    when it is 0x12 (refused when it does not fit int32), so forwarding a
+    wire_cursor through adapters::forward reproduces canonical input
+    exactly. Without a BSON type byte, as through plain wire::forward, which
+    does not pass the subtype, an integer takes the smallest of int32 and
+    int64 that holds it. The encoder checks the sequence: a misplaced event
+    is refused with the encoder's own error.
+    @tparam Sink A seekable sink.
+*/
+template <class Sink>
+struct event_writer {
+    /** The result of every operation. */
+    using result_type = boost::system::result<void>;
+
+    /** The borrowed encoder. */
+    encoder<Sink>& out;
+
+    /** Open an array. */
+    result_type begin_array(std::optional<std::uint64_t>) { return out.begin_array(); }
+
+    /** Close an array. */
+    result_type end_array() { return out.end_array(); }
+
+    /** Open a document. */
+    result_type begin_map(std::optional<std::uint64_t>) { return out.begin_document(); }
+
+    /** Close a document. */
+    result_type end_map() { return out.end_document(); }
+
+    /** Write null. */
+    result_type null() { return out.null(); }
+
+    /** Write undefined. */
+    result_type undefined() { return out.undefined(); }
+
+    /** Write a boolean. */
+    result_type boolean(bool value) { return out.boolean(value); }
+
+    /** Write an integer without a BSON type byte: int32 when it fits, else int64. */
+    result_type integer(bool negative, std::uint64_t argument) {
+        return integer(negative, argument, 0);
+    }
+
+    /** Write an integer with the type byte of its source event.
+        @param negative The value is -1 - argument when true.
+        @param argument Magnitude as in wire::event.
+        @param type 0x10 for int32, 0x12 for int64, anything else for the smallest.
+        @return Success, unsupported_value, or the encoder's failure.
+    */
+    result_type integer(bool negative, std::uint64_t argument, std::int64_t type) {
+        constexpr auto max64 =
+            static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)());
+        if (argument > max64)
+            return refuse();
+        auto const v = negative ? -static_cast<std::int64_t>(argument) - 1
+                                : static_cast<std::int64_t>(argument);
+        bool const fits32 = std::in_range<std::int32_t>(v);
+        if (type == static_cast<std::int64_t>(element_type::int64))
+            return out.int64(v);
+        if (type == static_cast<std::int64_t>(element_type::int32) && !fits32)
+            return refuse();
+        return fits32 ? out.int32(static_cast<std::int32_t>(v)) : out.int64(v);
+    }
+
+    /** Write a 64-bit float with its raw bits; other widths are refused. */
+    result_type floating(std::uint8_t width, std::uint64_t bits) {
+        if (width != 64)
+            return refuse();
+        return out.float64(std::bit_cast<double>(bits));
+    }
+
+    /** Write an element name where a key is expected, otherwise a string. */
+    result_type text(std::string_view value) {
+        return out.expects_key() ? out.key(value) : out.string(value);
+    }
+
+    /** Write generic binary data. */
+    result_type bytes(wire::byte_view value) { return out.binary(value); }
+
+    /** Write binary data of a subtype from 1 to 255. */
+    result_type extension(std::int64_t subtype, wire::byte_view data) {
+        if (subtype < 1 || subtype > 255)
+            return refuse();
+        return out.binary(data, static_cast<std::uint8_t>(subtype));
+    }
+
+    /** Write a BSON value from its exact encoding.
+        @param type A BSON type byte.
+        @param encoding The value's bytes, without type byte and key.
+        @return Success, unsupported_value, or the encoder's failure.
+    */
+    result_type native(std::int64_t type, wire::byte_view encoding) {
+        auto const size = encoding.size();
+        auto const* p = encoding.data();
+        switch (type) {
+            case 0x01:
+                if (size != 8)
+                    return refuse();
+                return out.float64(std::bit_cast<double>(bson::detail::load_le<std::uint64_t>(p)));
+            case 0x02:
+            case 0x0d:
+            case 0x0e: {
+                auto const s = detail::string_encoding(encoding);
+                if (!s)
+                    return refuse();
+                if (type == 0x02)
+                    return out.string(*s);
+                return type == 0x0d ? out.javascript(*s) : out.symbol(*s);
+            }
+            case 0x06: return size ? refuse() : out.undefined();
+            case 0x07: {
+                if (size != 12)
+                    return refuse();
+                bson::object_id id;
+                std::memcpy(id.bytes.data(), p, 12);
+                return out.object_id(id);
+            }
+            case 0x08:
+                if (size != 1 || static_cast<std::uint8_t>(p[0]) > 1)
+                    return refuse();
+                return out.boolean(p[0] != std::byte{0});
+            case 0x09:
+                if (size != 8)
+                    return refuse();
+                return out.datetime(
+                    static_cast<std::int64_t>(bson::detail::load_le<std::uint64_t>(p)));
+            case 0x0a: return size ? refuse() : out.null();
+            case 0x0b: {
+                // Two cstrings filling the encoding exactly.
+                auto const text = as_text(encoding);
+                auto const first = text.find('\0');
+                if (first == std::string_view::npos || first + 1 >= text.size() ||
+                    text.back() != '\0')
+                    return refuse();
+                auto const options = text.substr(first + 1, text.size() - first - 2);
+                if (options.find('\0') != std::string_view::npos)
+                    return refuse();
+                return out.regex(text.substr(0, first), options);
+            }
+            case 0x0c: {
+                if (size < 17)
+                    return refuse();
+                auto const s = detail::string_encoding(encoding.first(size - 12));
+                if (!s)
+                    return refuse();
+                bson::object_id id;
+                std::memcpy(id.bytes.data(), p + size - 12, 12);
+                return out.db_pointer(*s, id);
+            }
+            case 0x0f: return code_with_scope(encoding);
+            case 0x10:
+                if (size != 4)
+                    return refuse();
+                return out.int32(bson::detail::load_i32(p));
+            case 0x11: {
+                if (size != 8)
+                    return refuse();
+                auto const v = bson::detail::load_le<std::uint64_t>(p);
+                return out.timestamp(
+                    {static_cast<std::uint32_t>(v), static_cast<std::uint32_t>(v >> 32)});
+            }
+            case 0x12:
+                if (size != 8)
+                    return refuse();
+                return out.int64(
+                    static_cast<std::int64_t>(bson::detail::load_le<std::uint64_t>(p)));
+            case 0x13: {
+                if (size != 16)
+                    return refuse();
+                bson::decimal128 d;
+                std::memcpy(d.bytes.data(), p, 16);
+                return out.decimal128(d);
+            }
+            case 0x7f: return size ? refuse() : out.max_key();
+            case 0xff: return size ? refuse() : out.min_key();
+            default: return refuse();
+        }
+    }
+
+    /** The error code of a failed result.
+        @param result A failed result.
+        @return Its code.
+    */
+    [[nodiscard]] boost::system::error_code error_of(result_type const& result) const {
+        return result.error();
+    }
+
+private:
+    static result_type refuse() { return make_error_code(errc::unsupported_value); }
+
+    /** A code with scope: int32 total, the code string, the scope document. */
+    result_type code_with_scope(wire::byte_view encoding) {
+        auto const size = encoding.size();
+        if (size < 14 || bson::detail::load_i32(encoding.data()) != static_cast<std::int64_t>(size))
+            return refuse();
+        auto const n = bson::detail::load_i32(encoding.data() + 4);
+        if (n < 1 || static_cast<std::size_t>(n) > size - 8 - 5)
+            return refuse();
+        auto const code =
+            detail::string_encoding(encoding.subspan(4, 4 + static_cast<std::size_t>(n)));
+        if (!code)
+            return refuse();
+        auto const scope = encoding.subspan(8 + static_cast<std::size_t>(n));
+        boost::system::error_code ec;
+        cursor in(scope, ec);
+        if (ec)
+            return refuse();
+        if (auto r = out.begin_code_with_scope(*code); !r)
+            return r;
+        // A malformed scope is refused; an encoder failure keeps its own code.
+        if (auto r = detail::replay(in, out); !r)
+            return in.error() ? refuse() : r;
+        return out.end_code_with_scope();
+    }
+};
+
+/** Forward one generic event to a BSON event writer, keeping int32 and int64 apart.
+
+    An integer event goes to the writer's three-argument integer() with its
+    `subtype`, so a BSON type byte from wire_cursor survives; every other
+    event goes through wire::forward. A refusal is reported as
+    bson::errc::unsupported_value.
+    @tparam W An event writer.
+    @param e Event to forward.
+    @param w Event writer.
+    @param ec Set on refusal or encoder failure.
+    @return wire::flow::next.
+*/
+template <class W>
+wire::flow forward(wire::event const& e, W& w, boost::system::error_code& ec) {
+    if constexpr (requires { w.integer(e.negative, e.argument, e.subtype); }) {
+        if (e.kind == wire::event_kind::integer && !e.partial) {
+            auto r = w.integer(e.negative, e.argument, e.subtype);
+            if (!r)
+                ec = w.error_of(r);
+            return wire::flow::next;
+        }
+    }
+    auto const flow = wire::forward(e, w, ec);
+    if (ec == wire::errc::unsupported_value)
+        ec = make_error_code(errc::unsupported_value);
+    return flow;
+}
+
+/** Present an event writer as a visitor that keeps BSON integer types.
+
+    Use it with wire::drive to copy a cursor into an encoder.
+    @tparam W An event writer.
+*/
+template <class W>
+struct encoder_visitor {
+    /** The borrowed event writer. */
+    W& writer;
+
+    /** Forward one event.
+        @param e Event.
+        @param ec Set on refusal or encoder failure.
+        @return wire::flow::next.
+    */
+    wire::flow operator()(wire::event const& e, boost::system::error_code& ec) {
+        return adapters::forward(e, writer, ec);
+    }
+};
+
+}  // namespace webcpp::bson::adapters
+
+#endif  // WEBCPP_BSON_ADAPTERS_EVENT_WRITER_HPP

@@ -210,6 +210,15 @@ struct timestamp {
     friend constexpr bool operator==(timestamp const&, timestamp const&) = default;
 };
 
+/** A UTC datetime: signed milliseconds since the Unix epoch, as encoded. */
+struct utc_datetime {
+    /** Milliseconds since 1970-01-01T00:00:00Z, negative before it. */
+    std::int64_t milliseconds{};
+
+    /** Compare the instants. */
+    friend constexpr bool operator==(utc_datetime const&, utc_datetime const&) = default;
+};
+
 /** A regular expression borrowed from its encoding. */
 struct regex_view {
     /** The pattern, without its terminator. */
