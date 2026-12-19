@@ -91,6 +91,61 @@ for example in a round trip from CBOR. The alternative is to refuse text
 with `unsupported_value` and leave the conversion to the application. The
 current behavior is documented and tested; it stays until the owner rules.
 
+## Lint qualification
+
+Local revision on branch `wire/q2-bencode-lint`, 19 December 2026, on top
+of `1bbded7`. Nothing is pushed. The earlier lint pass fixed the files
+changed since `e150b5c`; this one fixes the files that had not changed
+since the approved reference, so the whole library passes the lint of the
+pinned superproject: clang-tidy of wasi-sdk 34 over the compilation
+database of `tools/lint/compile_commands.py`, with and without exceptions,
+clang-format, the pattern rules of `lint.sh` and `tools/lint/rules.py`, and
+Pyright 1.1.414. The [lint qualification](qualification/lint/README.md)
+records how each ran and what it found.
+
+- At `1bbded7` clang-tidy reported 951 distinct findings in 41 files of the
+  library. At `69ddbdd` it reports none there, and every other rule is
+  clean: the changelog line about the browser comparison starts with a
+  listed verb, three fluent chains of the tests are broken up, and the
+  browser and source tour tools import their optional modules by name.
+- Seven findings remain in headers of other libraries that Bencode's
+  translation units include: three in Config, which the `#elifdef` patch on
+  `wire/config-lint` covers, two in Secure, and two in the Wire core,
+  `event.hpp:183` (the parentheses that keep the `windows.h` max macro
+  out, which need a suppression) and `output.hpp:200` (a comparator that can
+  be `auto const`). They are left to their owners.
+- No public name, signature, error code, registration or scenario binding
+  changed. A suppression remains, with its reason, in 41 places where the
+  check is wrong for this code. The examples keep their transcripts;
+  [`test/baseline.cpp`](source/test/baseline.cpp) now says which spelling
+  of the seven approved programs changed.
+- Three release comparisons on Apple Clang at `-O3`, nine and fifteen
+  rounds with a second copy of the base as a noise control, keep every
+  operation within noise, with identical heap counts. The release code of
+  the benchmark differs from the base only in six instantiations of
+  `integer_projection` and one select of `serializer::read`.
+
+| Lane, debug B2, C++23, Boost 1.93.0, at `69ddbdd` | Exceptions on | Exceptions off |
+|---|---:|---:|
+| Apple Clang 21.0.0, macOS 27.0 arm64 | 71/71 | 72/72 |
+| GCC 14.2, Linux arm64 | 71/71 | 72/72 |
+| Clang 18.1.3, Linux arm64 | 71/71 | 72/72 |
+| WASIp2, wasi-sdk 34.0, Wasmtime 47.0.3 | 70/70 | 71/71 |
+| WASIp3, wasi-sdk 34.0, Wasmtime 47.0.3 | 70/70 | 71/71 |
+| Emscripten 6.0.11, Node.js 26.13.0 | 70/70 | 71/71 |
+
+All lanes used the Wire headers of `1bbded7`
+([lanes](qualification/lint/lanes.csv)); Clang 18 passes now that the Wire
+core carries its crash fix. B2 built the manual on a git checkout of
+`69ddbdd`: the documentation check, the strict MrDocs reference, the
+Asciidoctor conversion and the rendered check passed. `trace.py`,
+`matrix_test.py`, the strict validation of OpenSpec 1.10.0 and
+`tools/proposals.py check` pass.
+
+Not rerun for this revision: MSVC, the browsers, the sanitizers, the
+property run and the Linux benchmark. `test/config.cpp` now uses C++23's
+`#elifdef`, as the Config patch does, which MSVC has yet to confirm.
+
 ## Progress by task
 
 | Task | Work in this reference | Remaining review |
