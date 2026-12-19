@@ -35,6 +35,8 @@ webcpp.run views : views.cpp ;
 webcpp.run encoder : encoder.cpp ;
 # Generated documents: round trips and agreement of parser, cursor and views.
 webcpp.run differential : differential.cpp ;
+# Global allocation counts; it replaces operator new, so it runs natively only.
+webcpp.run allocation : allocation.cpp : : native ;
 # Fuzz entries, built alone, and their deterministic smoke runs.
 webcpp.compile fuzz : fuzz.cpp ;
 webcpp.compile fuzz_encoder : fuzz_encoder.cpp ;
