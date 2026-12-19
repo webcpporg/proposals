@@ -27,6 +27,7 @@
 namespace webcpp::wire {
 
 /** The record key order a writer selects, declaration order by default.
+    @tparam W Structural writer type, which may declare `record_order()`.
     @param w Structural writer.
     @return The policy for the current output.
 */
@@ -49,6 +50,7 @@ concept sorting_writer = requires(W const& w, K const& a, K const& b) {
     { w.map_key_less(a, b) } -> std::convertible_to<bool>;
 };
 
+/** Whether a writer sorts the keys of dynamic maps: it may declare when it does. */
 template <class W, class K>
 bool sorts_map_keys(W const& w) {
     if constexpr (!sorting_writer<W, K>) {
@@ -62,6 +64,7 @@ bool sorts_map_keys(W const& w) {
     }
 }
 
+/** The size of a sized range, nullopt for another. */
 template <class R>
 std::optional<std::size_t> size_hint(R const& r) {
     if constexpr (std::ranges::sized_range<R const>) {
@@ -85,6 +88,7 @@ class member_state {
         active_;
 
 public:
+    /** The state of a member of type M, replacing the state of another member. */
     template <class M>
     output_state<M, B>& get() {
         if (auto* current = boost::variant2::get_if<output_state<M, B>>(&active_)) {
@@ -93,6 +97,7 @@ public:
         return active_.template emplace<output_state<M, B>>();
     }
 
+    /** Drop the state of the member that completed. */
     void finish() { active_.template emplace<0>(); }
 };
 
@@ -114,8 +119,10 @@ S on_success(S status, F&& then) {
 /** A scalar leaf is submitted in a single step. */
 template <class T, class B>
 struct output_state {
+    /** Whether a submitted leaf left work: never. */
     [[nodiscard]] bool active() const noexcept { return false; }
 
+    /** Submit the leaf. */
     template <class W>
     auto operator()(T const& value, W& w) {
         return w.leaf(value);
@@ -126,11 +133,15 @@ struct output_state {
 template <class T, class B>
     requires sequence_for<T, B>
 struct output_state<T, B> {
+    /** The current element, engaged between the begin and the end operations. */
     std::optional<std::ranges::iterator_t<T const>> position;
+    /** The state of the current element. */
     [[no_unique_address]] output_state<std::ranges::range_value_t<T const>, B> child;
 
+    /** Whether the sequence is open. */
     [[nodiscard]] bool active() const noexcept { return position.has_value(); }
 
+    /** Submit the next operation of the sequence. */
     template <class W>
     auto operator()(T const& items, W& w) {
         if (!position) {
@@ -152,14 +163,30 @@ struct output_state<T, B> {
 template <class T, class B>
     requires map_for<T, B>
 struct output_state<T, B> {
+    /** The entry type of the map. */
     using entry = std::ranges::range_value_t<T const>;
+    /** Borrowed entries in output order. */
     boost::container::vector<entry const*> order;
+    /** The position of the current entry in order. */
     std::size_t index{};
-    enum class step { start, key, value } state{};
+    /** What the map submits next. */
+    enum class step {
+        /** The begin operation. */
+        start,
+        /** The key of the current entry, or the end operation. */
+        key,
+        /** The value of the current entry. */
+        value,
+    };
+    /** The current step. */
+    step state{};
+    /** The state of the current value. */
     [[no_unique_address]] output_state<typename T::mapped_type, B> child;
 
+    /** Whether the map is open. */
     [[nodiscard]] bool active() const noexcept { return state != step::start; }
 
+    /** Submit the next operation of the map. */
     template <class W>
     auto operator()(T const& items, W& w) {
         if (!active()) {
@@ -197,7 +224,7 @@ private:
         }
         if constexpr (sorting_writer<W, key_type>) {
             if (sorts_map_keys<W, key_type>(w)) {
-                auto less = [&w](entry const* a, entry const* b) {
+                auto const less = [&w](entry const* a, entry const* b) {
                     return w.map_key_less(a->first, b->first);
                 };
                 if (!std::is_sorted(order.begin(), order.end(), less)) {
@@ -214,14 +241,30 @@ private:
 template <class T, class B>
     requires record_for<T, B>
 struct output_state<T, B> {
+    /** The record's schema under the binding. */
     using layout = record_schema<T, B>;
+    /** The state of the active member. */
     member_state<T, B> child;
+    /** The permutation of the writer's key order. */
     std::array<std::size_t, layout::count> const* order{};
+    /** The position of the current member in order. */
     std::size_t index{};
-    enum class step { start, key, value } state{};
+    /** What the record submits next. */
+    enum class step {
+        /** The begin operation. */
+        start,
+        /** The key of the current member, or the end operation. */
+        key,
+        /** The value of the current member. */
+        value,
+    };
+    /** The current step. */
+    step state{};
 
+    /** Whether the record is open. */
     [[nodiscard]] bool active() const noexcept { return state != step::start; }
 
+    /** Submit the next operation of the record. */
     template <class W>
     auto operator()(T const& item, W& w) {
         if (!active()) {
@@ -278,6 +321,7 @@ struct output_state<T, B> {
     `sort_map_keys()` select the order.
     @tparam T Supported source type.
     @tparam B Format binding.
+    @see "Output traversal"
 */
 template <class T, class B>
     requires source_for<T, B>
@@ -293,6 +337,7 @@ public:
     explicit output_traversal(T const& source) noexcept : source_(std::addressof(source)) {}
 
     /** Submit the next operation.
+        @tparam W Structural writer type.
         @param w Structural writer.
         @return The writer's result for the submitted operation.
     */

@@ -76,8 +76,11 @@ enum class key_order : std::uint8_t {
     declaration,
     /** Compare keys as unsigned octets (Bencode). */
     bytewise,
-    /** Shorter keys first, then unsigned octets. For definite text keys in
-        preferred serialization this equals both deterministic CBOR orders. */
+    /** Shorter keys first, then unsigned octets.
+
+        For definite text keys in preferred serialization this equals both
+        deterministic CBOR orders.
+    */
     length_first,
 };
 

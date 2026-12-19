@@ -16,12 +16,17 @@ views and error codes, and supplies a small binding. Wire provides:
 - `basic_serializer`, sinks and `forward`: incremental output into caller buffers and
   loss-checked bridges between formats.
 
+Bencode, CBOR, MessagePack, BSON, UBJSON and CSV are built on it. The guide (`doc/`) explains
+each part with a compiled example from `example/`, lists the numbered guarantees, describes
+how to add a format and records what each format needed from Wire.
+
 ## Build
 
 Place this tree at `libs/wire` in the webcpp superproject, with Boost 1.93 or newer.
 
 ```bash
-b2 -a toolset=clang exception-handling=on,off libs/wire/test libs/wire/example
+b2 exception-handling=on,off libs/wire/test libs/wire/example
+b2 libs/wire/doc
 ```
 
-`libs/wire/test/conformance` runs one schema through every available format and needs them.
+`libs/wire/test/conformance` runs one schema through every format and needs them.

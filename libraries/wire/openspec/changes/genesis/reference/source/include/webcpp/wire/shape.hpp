@@ -19,7 +19,9 @@
 
 namespace webcpp::wire {
 
-/** A type whose public data members are listed with Boost.Describe. */
+/** A type whose public data members are listed with Boost.Describe.
+    @tparam T Candidate type.
+*/
 template <class T>
 concept described = boost::describe::has_describe_members<T>::value;
 
@@ -27,13 +29,19 @@ concept described = boost::describe::has_describe_members<T>::value;
 
     The traversal of a source is repeatable and never yields proxies, so a
     writer can retain element addresses while the source stays unchanged.
+    @tparam T Candidate range type.
 */
 template <class T>
 concept stable_range =
     std::ranges::forward_range<T const> && std::same_as<std::ranges::range_reference_t<T const>,
                                                         std::ranges::range_value_t<T const> const&>;
 
-/** Insertion responses whose success convention the algorithms understand. */
+/** Insertion responses whose success convention the algorithms understand.
+
+    void means success, a bool reports it, and a pair-like response reports
+    it in its `second` member, as `std::set::insert` does.
+    @tparam R Response type of an insertion.
+*/
 template <class R>
 concept insertion_result = std::same_as<R, void> || std::same_as<R, bool> || requires(R&& r) {
     { r.second } -> std::same_as<bool&>;
@@ -44,6 +52,7 @@ concept insertion_result = std::same_as<R, void> || std::same_as<R, bool> || req
     Output borrows `entry.first` and `entry.second`. Input inserts complete
     entries with `emplace` and checks the reported insertion, so a unique
     index never discards an equivalent key silently.
+    @tparam T Candidate container type.
 */
 template <class T>
 concept dynamic_map = !described<T> && stable_range<T> && requires {
@@ -60,6 +69,7 @@ concept dynamic_map = !described<T> && stable_range<T> && requires {
     never depends on the direction. Multimaps are excluded in both
     directions: their output could repeat a key, and their input could not
     report a duplicate.
+    @tparam T Candidate container type.
 */
 template <class T>
 concept unique_map = dynamic_map<T> && requires(T& out, T::key_type k, T::mapped_type v) {
@@ -67,15 +77,21 @@ concept unique_map = dynamic_map<T> && requires(T& out, T::key_type k, T::mapped
     { out.emplace(std::move(k), std::move(v)).second } -> std::convertible_to<bool>;
 };
 
-/** A dynamic map that input can fill: every unique map can. */
+/** A dynamic map that input can fill: every unique map can.
+    @tparam T Candidate container type.
+*/
 template <class T>
 concept fillable_map = unique_map<T>;
 
-/** A range denoting an encoded sequence, excluding records and maps. */
+/** A range denoting an encoded sequence, excluding records and maps.
+    @tparam T Candidate range type.
+*/
 template <class T>
 concept sequence_range = !described<T> && !requires { typename T::mapped_type; } && stable_range<T>;
 
-/** A sequence that input can fill in traversal order. */
+/** A sequence that input can fill in traversal order.
+    @tparam T Candidate container type.
+*/
 template <class T>
 concept fillable_sequence =
     sequence_range<T> && std::default_initializable<std::ranges::range_value_t<T const>> &&
@@ -85,7 +101,9 @@ concept fillable_sequence =
         { out.push_back(std::move(value)) } -> insertion_result;
     };
 
-/** A contiguous container of octets, usable as an encoded byte string. */
+/** A contiguous container of octets, usable as an encoded byte string.
+    @tparam T Candidate container type.
+*/
 template <class T>
 concept byte_container =
     std::ranges::contiguous_range<T const> && std::ranges::sized_range<T const> &&

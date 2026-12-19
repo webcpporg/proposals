@@ -46,6 +46,9 @@ concept event_cursor = requires(C& c, C const& cc, boost::system::error_code& ec
 
 /** Skip the subtree of the current begin event with the cursor's own skip
     when it has one, otherwise by counting nested begin and end events.
+
+    On a scalar event it advances by one event.
+    @tparam C Cursor type.
     @param c Cursor whose current event opens a container, or a scalar.
     @param ec Set on failure.
 */
@@ -84,10 +87,13 @@ enum class drive_status : std::uint8_t {
     returns, so resuming never redelivers it. flow::skip on a begin event
     consumes the subtree. A visitor error leaves the cursor on the rejected
     event and is returned unchanged.
+    @tparam C Cursor type.
+    @tparam V Visitor type.
     @param in Primed cursor.
     @param out Visitor.
     @param ec Clear on entry; set on failure.
     @return Why the pump returned.
+    @see "Events and cursors"
 */
 template <event_cursor C, visitor V>
 drive_status drive(C& in, V& out, boost::system::error_code& ec) {
@@ -159,7 +165,9 @@ public:
     /** Forget all state. */
     void reset() noexcept { stack_.clear(); }
 
-    /** Current nesting depth. */
+    /** Current nesting depth.
+        @return The number of containers open after the last annotated event.
+    */
     [[nodiscard]] std::size_t depth() const noexcept { return stack_.size(); }
 };
 

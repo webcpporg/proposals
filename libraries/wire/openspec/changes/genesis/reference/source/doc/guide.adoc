@@ -16,28 +16,68 @@ Wire holds no grammar. Each format keeps its token recognizer, framing, length r
 canonical rules, native events, native views and error codes. A format supplies a small
 _binding_ that says which {cpp} types are its leaves, how a view is navigated and how a writer
 is driven. Wire contains no concrete format, no document model, no JSON storage, no transport
-and no runtime, and builds without any of them.
+and no runtime, and builds without any of them. Six formats use it: Bencode, CBOR, MessagePack,
+BSON, UBJSON and CSV.
+
+Wire provides, each in a header of its own under `webcpp/wire/`:
+
+* the schema of a described record: its keys, their precedence and its key orders
+  (`schema.hpp`, `names.hpp`, `shape.hpp`);
+* a resumable output traversal that drives a format's writer one operation at a time, and a
+  pull serializer built on it (`output.hpp`, `serializer.hpp`, `sink.hpp`);
+* projection of a format's view into application values (`project.hpp`, `destination.hpp`);
+* generic events, the cursor contract, a pump, and typed input from events (`event.hpp`,
+  `cursor.hpp`, `visitor.hpp`, `input.hpp`);
+* a loss-checked bridge from events into a format's encoder (`bridge.hpp`);
+* the shared error conditions (`error.hpp`).
+
+`webcpp/wire.hpp` includes them all. Most applications include a format's header instead,
+which brings the parts of Wire that format uses.
 
 [#wire-quick-start]
 == Quick start
 
-Describe the record, rename a member once for every format, and inspect the key orders a format
-can choose:
+Use a {cpp}23 compiler and Boost 1.93. Place this library at `libs/wire` in the WebCPP
+superproject. Wire is header only; its target `/webcpp/wire//wire` supplies `webcpp/wire.hpp`.
+Build and run the first example with the superproject's B2:
+
+[source,bash]
+----
+b2 libs/wire/example//schema.output
+----
+
+Describe a record and rename one of its members once, for every format:
 
 [source,cpp]
 ----
-include::{examples}/schema.cpp[tag=program,indent=0]
+include::{examples}/schema.cpp[tag=record,indent=0]
 ----
 
-Output:
+A binding states which leaves a format admits, and may rename a member again for that format
+alone:
 
+[source,cpp]
+----
+include::{examples}/schema.cpp[tag=binding,indent=0]
+----
+
+The schema holds every key order a writer can select, computed at compile time:
+
+[source,cpp]
+----
+include::{examples}/schema.cpp[tag=orders,indent=0]
+----
+
+The example prints the keys of each binding in each order, then looks a member up:
+
+[listing]
 ----
 include::{examples}/schema.expected[]
 ----
 
-Bencode writes `d6:lengthi42e4:name4:demoe` (unsigned byte order) and deterministic CBOR writes
-`a2 64 6e 61 6d 65 64 64 65 6d 6f 66 6c 65 6e 67 74 68 18 2a` (length first) for the same
-`file_entry{"demo", 42}`; both are recovered from their views by the same projection
+Bencode writes `d6:lengthi42e4:name4:demoe` (keys in unsigned byte order) and deterministic CBOR
+writes `a2 64 6e 61 6d 65 64 64 65 6d 6f 66 6c 65 6e 67 74 68 18 2a` (shorter keys first) for
+the same `file_entry{"demo", 42}`; both are recovered from their views by the same projection
 (`test/conformance/milestone.cpp`).
 
 [#wire-decisions]
@@ -47,210 +87,14 @@ Bencode writes `d6:lengthi42e4:name4:demoe` (unsigned byte order) and determinis
 |===
 | You want | Use | Cost
 | Every event, no materialization | the format's `basic_parser` with your handler | No allocation; spans live for one callback
-| To step through events yourself | the format's cursor, `wire::drive` | Stable input; one event at a time
+| To step through events yourself | the format's cursor and `wire::drive` | Stable input; one event at a time
 | One top-level field | the format's selection (for example Bencode `views::find_view`) | No index
 | Repeated navigation | the format's views (an index over stable input) | Index storage from a memory resource or fixed storage
 | Lazy access with late errors | CBOR item views | Errors surface where you read
-| An application value directly from bytes | the format's `parse_into` (Bencode) or `wire::typed_reader` driven by the parser | No index; destination storage only
-| An application value from an existing view | `adapters::project`, `wire::project` | No reparse; destination storage only
+| An application value directly from bytes | the format's `parse_into`, or `wire::typed_reader` driven by its cursor | No index; destination storage only
+| An application value from an existing view | the format's `adapters::project`, built on `wire::project` | No reparse; destination storage only
 | A container of your choice | any destination meeting the concepts, including Boost.MultiIndex | Refused insertions are errors
-| Push output | the format's encoder with `wire::output_traversal` | Caller sink
-| Output into caller buffers | `wire::basic_serializer` through the format's serializer | One encoder operation in flight
+| Push output | the format's encoder, driven by `wire::output_traversal` | Caller sink
+| Output into caller buffers | the format's serializer, built on `wire::basic_serializer` | One encoder operation in flight
+| One format's events in another format | `wire::forward` or `wire::encoder_visitor` with the target's event writer | No intermediate document; lossy events refused
 |===
-
-[#wire-schema]
-== Schema, names and orders
-
-`wire::record_schema<T, Binding>` lists the public members described for `T` in declaration
-order and resolves each key with a fixed precedence:
-
-. the format's own override (for Bencode `adapters::field_name<&T::m>`, for CBOR
-  `cbor::adapters::field_name<&T::m>`), if it is not a null view;
-. `wire::field_name<&T::m>`, if it is not a null view;
-. the described identifier.
-
-An explicit empty name and names containing zero bytes keep their meaning where the format
-admits them. Keys are checked for uniqueness after resolution; a collision makes the record
-ineligible, so overloads that need it disappear at compile time.
-
-The schema stores one permutation per `wire::key_order`: `declaration`, `bytewise` (unsigned
-bytes, then length) and `length_first` (shorter keys first, then bytes). Writers select one at
-run time; nothing sorts record keys while writing. For definite text keys in preferred form,
-`length_first` is the order of both RFC 8949 deterministic CBOR profiles. Dynamic maps are sorted
-only when the writer asks, through pointers to the map's stable entries, never by mutating the
-map.
-
-A described record must have only public data members, no described bases and no union; type
-cycles are rejected. A binding may forbid empty records (Bencode does).
-
-[#wire-output]
-== Output
-
-`wire::output_traversal<T, Binding>` borrows a source and, on each call, submits exactly one
-operation to a structural writer: `begin_record(count)`, `field(key)`, `end_record()`,
-`begin_sequence(size)`, `end_sequence()`, `begin_map(size)`, `map_key(key)`, `end_map()` or
-`leaf(value)`. Sizes are known for records and sized ranges, so count-prefixed formats need no
-staging. A failed operation does not advance the traversal. The writer may expose
-`record_order()`, `map_key_less(a, b)` and `sort_map_keys()`.
-
-The traversal stores the state of the active record member only, one iterator per open
-sequence and the ordered entry pointers of each open map (O(n) pointers, O(n log n) comparisons
-when unsorted). It never builds a document or a textual intermediate. Keep the source alive and
-unchanged until the traversal completes.
-
-`wire::basic_serializer<Format>` turns any format's encoder into a pull serializer:
-
-* `reset(&source, options)` binds a stable source and writes nothing;
-* `read(buffer, ec)` writes only produced bytes, may split a token between reads, reports a
-  zero-sized buffer as `insufficient_buffer`, and returns nothing after completion;
-* the first failure persists until `reset` and invalidates every byte produced before it.
-
-The serializer holds one encoder operation at a time in a packet: small writes inline, larger
-ones in a buffer bounded by one operation, and payload borrowed from the source when the encoder
-lends it. Formats whose lengths precede their content provide a checked sizing pass over the
-repeatable source.
-
-[#wire-projection]
-== Projection
-
-`wire::project<Binding>(node, out, ec)` fills a destination from a view node. It only navigates
-the view: it never reparses or re-encodes. A binding visits elements and entries with callbacks,
-so a lazily checked view reports a malformed descendant during projection. Records are closed:
-missing, unknown and repeated keys are errors, unless `project_options{.unknown =
-wire::unknown_keys::ignore}` skips unknown entries. When a binding guarantees unique keys in a
-canonical order (strict Bencode views), records are matched by position in O(n).
-
-A root sequence or map is cleared and receives each complete entry; a failure can leave a
-prefix of complete entries. A record or scalar is assigned only after it converted completely.
-Use staging and swap, or a transaction, when atomicity matters.
-
-[#wire-events]
-== Events and cursors
-
-`wire::event` is the generic projection of a format's native events: kind, position (root,
-element, key, value), depth, integer sign and argument (the range -2^64 to 2^64-1), floating
-width, bits and value, a borrowed payload with a `partial` flag for fragments, a declared count,
-a subtype and the source offset. A value without a generic model is a `native` event carrying
-the format's type code and encoding; native events keep full fidelity in every format.
-
-Every cursor follows one contract:
-
-* it is primed by its constructor: unless `done()`, `current()` is the first event;
-* `current()` stays valid until `next` or `skip`, and borrows only the cursor's stable input;
-* `next(ec)` advances by one event; exhaustion makes `done()` true with no error;
-* the first failure is sticky.
-
-`wire::drive(cursor, visitor, ec)` delivers each event once. A visitor returning `flow::stop`
-consumed the event: `drive` advances past it and returns `stopped`, and the next call resumes
-with the following event. `flow::skip` on a begin event consumes the whole subtree. A visitor
-error leaves the cursor on the rejected event.
-
-[source,cpp]
-----
-include::{examples}/pump.cpp[tag=program,indent=0]
-----
-
-Output:
-
-----
-include::{examples}/pump.expected[]
-----
-
-`wire::position_tracker` computes positions for formats whose maps alternate keys and values
-(CBOR, MessagePack); a key keeps its kind, so an integer key is never presented as text.
-
-[#wire-typed-input]
-== Typed input
-
-`wire::typed_reader<T, Binding>` is a visitor that fills a destination from events without an
-index. Record keys are matched in storage sized to the longest described key, without
-allocation; string and key fragments may split anywhere; integers are range checked
-(`integer_overflow` is distinct from `type_mismatch`, also for decimal spellings beyond 64 bits);
-floating values convert only when exact. Commit timing is the projection's.
-
-[#wire-bridge]
-== Bridges between formats
-
-`wire::forward(event, writer, ec)` and `wire::encoder_visitor` write events into a format's
-encoder. A writer declares only the operations its format represents exactly. An event the
-writer lacks, a fragment, a count the writer requires but the source does not give, or a value
-outside the target's domain is `unsupported_value`, and nothing is written for it.
-
-[#wire-errors]
-== Errors
-
-Wire reports shared conditions through the binding's `error(errc)`, so each format keeps its
-documented codes. Conditions a format has no code for use the `webcpp.wire` category:
-
-[cols="1,3",options="header"]
-|===
-| `wire::errc` | Meaning
-| `type_mismatch` | The encoded kind cannot initialize the destination type.
-| `integer_overflow` | An integer is outside the destination's range.
-| `missing_field` | A closed record lacks a required key.
-| `unknown_field` | A closed record has a key it does not describe.
-| `duplicate_key` | A record or map repeats a key.
-| `sink_rejected` | The destination refused a complete element or entry.
-| `unsupported_value` | A legal value has no lossless representation in the target.
-| `invalid_text` | Text is not valid in the required encoding.
-| `invalid_state` | An operation is invalid in the object's state.
-| `insufficient_buffer` | The output storage cannot hold the next step.
-| `output_limit_exceeded` | The output would exceed a configured or representable size.
-| `unordered_keys` | Map keys violate the profile's order.
-| `incomplete` | The input ended inside a value.
-| `stopped` | A consumer stopped on purpose.
-| `unsupported_shape` | The source shape cannot be expressed by the format.
-|===
-
-[#wire-resources]
-== Resources
-
-* Schema data is computed at compile time.
-* Output: one state per open container, the active member's state, and O(n) pointers per open
-  sorted map. Allocation and iterator exceptions propagate.
-* Projection and typed input: the destination's own storage and one staged element per open
-  container; record key matching allocates nothing.
-* Serializer: one encoder operation (inline bytes, an overflow buffer bounded by the largest
-  operation, borrowed payload).
-
-[#wire-comparison]
-== Relation to Serde, jsoncons and Boost.JSON
-
-Wire resembles these designs in its interfaces; it reuses Boost implementations only where they
-are public:
-
-* Serde separates the data model from formats and lets formats ask for the shape they need.
-  Wire keeps that split (bindings, schema) but adds what Serde does not provide: indexed views,
-  resumable byte parsers and pull serializers. No format must implement a deserialize-any.
-* jsoncons offers visitors, pull cursors and encoders over a virtual visitor and a JSON-shaped
-  event set. Wire's visitors and cursors are static, events are a projection with native events
-  kept per format, and typed traits never materialize a temporary document.
-* Boost.JSON's `basic_parser` handler style and its pull `serializer` (`reset`, `read`, `done`)
-  shaped the formats' push parsers and `wire::basic_serializer`. Boost.JSON's grammar and
-  `value` storage are not used. Wire uses Boost.Describe, Boost.Mp11, Boost.Variant2,
-  Boost.Container, Boost.Compat, Boost.Charconv and Boost.System directly.
-
-[#wire-new-format]
-== Adding a format
-
-A format adds, in its own library:
-
-. a resumable machine returning at most one native event per step, shared by its push parser,
-  cursor, index builder and typed parsing;
-. native views over stable input and a validating encoder;
-. a binding: leaves, map keys, error translation, projection callbacks and a structural writer;
-. the mapping of its native events to `wire::event` and an event writer for `wire::forward`;
-. a format description for `wire::basic_serializer`;
-. conformance registrations in `test/conformance`.
-
-Nothing in Wire names a format. The record of what each of the six formats needed from Wire is
-in the qualification notes of this proposal.
-
-[#wire-limitations]
-== Limitations
-
-* Optional members, variants, tuples and described bases are not mapped automatically; use a
-  format's events or views, or a custom cursor.
-* Record keys are strings. Formats with other key kinds map them in dynamic maps only.
-* Generic events cost a projection per event on cross-format paths; format-native paths are
-  unaffected.

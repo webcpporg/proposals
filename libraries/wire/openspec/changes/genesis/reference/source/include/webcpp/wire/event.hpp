@@ -32,11 +32,17 @@ namespace webcpp::wire {
     the format's own type code and carries its encoded bytes.
 */
 enum class event_kind : std::uint8_t {
-    /** Open a sequence. `count` is the declared element count when known. */
+    /** Open a sequence.
+
+        `count` is the declared element count when known.
+    */
     begin_array,
     /** Close the innermost sequence. */
     end_array,
-    /** Open a map or record. `count` is the declared pair count when known. */
+    /** Open a map or record.
+
+        `count` is the declared pair count when known.
+    */
     begin_map,
     /** Close the innermost map or record. */
     end_map,

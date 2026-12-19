@@ -28,7 +28,10 @@ namespace webcpp::wire {
 
 /** Policy for keys a closed record does not describe. */
 enum class unknown_keys : unsigned char {
-    /** Report unknown_field. Nothing is dropped silently. */
+    /** Report unknown_field.
+
+        Nothing is dropped silently.
+    */
     reject,
     /** Skip the entry after checking that its key is admissible. */
     ignore,
@@ -42,6 +45,7 @@ struct project_options {
 
 namespace detail {
 
+/** The key order a binding's strict views guarantee for records, or nullopt. */
 template <class B>
 consteval std::optional<key_order> canonical_record_order() {
     if constexpr (requires { B::canonical_record_order; }) {
@@ -51,6 +55,7 @@ consteval std::optional<key_order> canonical_record_order() {
     }
 }
 
+/** Whether a binding checked its element counts against the input, false by default. */
 template <class B>
 consteval bool validated_counts() {
     if constexpr (requires { B::validated_counts; }) {
@@ -232,10 +237,11 @@ void project_node(Node const& v, T& out, project_options const& opt,
 /** Project a borrowed view node into an application destination.
 
     The algorithm only navigates the view, so it never reparses or
-    re-encodes. A binding supplies, for its node type, `each_element(node, f,
-    ec)` and `each_entry(node, f, ec)` (which set ec for a kind mismatch or a
-    lazily detected malformation, and stop when f returns false),
-    `record_key(key)`, `read_key(key, out, ec)` and `read_leaf(node, out, ec)`.
+    re-encodes. A binding supplies, for its node type,
+    `each_element(node, f, ec)` and `each_entry(node, f, ec)` (which set ec for
+    a kind mismatch or a lazily detected malformation, and stop when f returns
+    false), `record_key(key)`, `read_key(key, out, ec)` and
+    `read_leaf(node, out, ec)`.
     It may declare `canonical_record_order` with `entry_count(node)` when its
     strict views guarantee unique keys in that order, and `element_count`,
     which reserves at most 1 MiB of elements unless the binding declares
@@ -244,10 +250,13 @@ void project_node(Node const& v, T& out, project_options const& opt,
     at a time, so a failure can leave a prefix. A record or scalar is assigned
     only after the whole value converted.
     @tparam B Format binding.
+    @tparam Node View node type the binding navigates.
+    @tparam T Destination type.
     @param v Node of a live view, kept stable and disjoint from out.
     @param out Destination.
     @param ec Cleared on success, otherwise the first failure.
     @param opt Projection policy.
+    @see "Projection"
 */
 template <class B, class Node, class T>
     requires destination_for<T, B>

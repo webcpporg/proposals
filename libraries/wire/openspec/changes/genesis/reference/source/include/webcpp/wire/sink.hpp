@@ -30,6 +30,7 @@ namespace webcpp::wire {
 
     A failed write commits none of the span. The span is borrowed only
     during the call.
+    @tparam S Sink type.
 */
 template <class S>
 concept byte_sink = requires(S& s, byte_view b, boost::system::error_code& ec) { s.write(b, ec); };
@@ -38,13 +39,16 @@ concept byte_sink = requires(S& s, byte_view b, boost::system::error_code& ec) {
 
     The caller guarantees that a borrowed span stays alive and unchanged
     until the sink has delivered it.
+    @tparam S Sink type.
 */
 template <class S>
 concept borrowing_sink =
     byte_sink<S> &&
     requires(S& s, byte_view b, boost::system::error_code& ec) { s.write_borrowed(b, ec); };
 
-/** A sink that can overwrite bytes it already accepted (length backpatching). */
+/** A sink that can overwrite bytes it already accepted (length backpatching).
+    @tparam S Sink type.
+*/
 template <class S>
 concept seekable_sink =
     byte_sink<S> && requires(S& s, std::size_t at, byte_view b, boost::system::error_code& ec) {
@@ -63,7 +67,10 @@ public:
     */
     explicit span_sink(std::span<std::byte> target) noexcept : target_(target) {}
 
-    /** Copy a whole span or report insufficient_buffer, leaving the target intact. */
+    /** Copy a whole span or report insufficient_buffer, leaving the target intact.
+        @param input Bytes to append.
+        @param ec Set to insufficient_buffer when the rest of the storage is too small.
+    */
     void write(byte_view input, boost::system::error_code& ec) noexcept {
         if (input.size() > target_.size() - written_) {
             ec = make_error_code(errc::insufficient_buffer);
@@ -75,10 +82,16 @@ public:
         written_ += input.size();
     }
 
-    /** Bytes accepted so far. */
+    /** Bytes accepted so far.
+        @return The size of the filled prefix.
+    */
     [[nodiscard]] std::size_t position() const noexcept { return written_; }
 
-    /** Overwrite accepted bytes at an offset. */
+    /** Overwrite accepted bytes at an offset.
+        @param at Offset of the first byte to overwrite.
+        @param input Replacement bytes, all inside the filled prefix.
+        @param ec Set to invalid_state when the range leaves the filled prefix.
+    */
     void patch(std::size_t at, byte_view input, boost::system::error_code& ec) noexcept {
         if (at > written_ || input.size() > written_ - at) {
             ec = make_error_code(errc::invalid_state);
@@ -89,7 +102,9 @@ public:
         }
     }
 
-    /** The filled prefix. */
+    /** The filled prefix.
+        @return The bytes written so far, at the start of the target.
+    */
     [[nodiscard]] std::span<std::byte> written() const noexcept { return target_.first(written_); }
 };
 
@@ -98,7 +113,10 @@ class count_sink {
     std::size_t written_{};
 
 public:
-    /** Add a span length, reporting output_limit_exceeded on overflow. */
+    /** Add a span length, reporting output_limit_exceeded on overflow.
+        @param input Bytes to count; they are not read.
+        @param ec Set to output_limit_exceeded when the count would overflow.
+    */
     void write(byte_view input, boost::system::error_code& ec) noexcept {
         if (input.size() > std::numeric_limits<std::size_t>::max() - written_) {
             ec = make_error_code(errc::output_limit_exceeded);
@@ -107,7 +125,9 @@ public:
         written_ += input.size();
     }
 
-    /** Bytes counted so far. */
+    /** Bytes counted so far.
+        @return The sum of the accepted span sizes.
+    */
     [[nodiscard]] std::size_t position() const noexcept { return written_; }
 
     /** Patching a count changes nothing. */
@@ -123,20 +143,30 @@ class append_sink {
     Container* out_;
 
 public:
-    /** Bind a container kept alive during writing. */
+    /** Bind a container kept alive during writing.
+        @param out Container that receives the bytes.
+    */
     explicit append_sink(Container& out) noexcept : out_(std::addressof(out)) {}
 
-    /** Append a whole span; allocation failures propagate as exceptions. */
+    /** Append a whole span; allocation failures propagate as exceptions.
+        @param input Bytes to append.
+    */
     void write(byte_view input, boost::system::error_code& /*ec*/) {
         using value_type = Container::value_type;
         auto const* first = reinterpret_cast<value_type const*>(input.data());
         out_->insert(out_->end(), first, first + input.size());
     }
 
-    /** Bytes in the container. */
+    /** Bytes in the container.
+        @return The container's size.
+    */
     [[nodiscard]] std::size_t position() const noexcept { return out_->size(); }
 
-    /** Overwrite bytes already appended. */
+    /** Overwrite bytes already appended.
+        @param at Offset of the first byte to overwrite.
+        @param input Replacement bytes, all inside the container.
+        @param ec Set to invalid_state when the range leaves the container.
+    */
     void patch(std::size_t at, byte_view input, boost::system::error_code& ec) noexcept {
         if (at > out_->size() || input.size() > out_->size() - at) {
             ec = make_error_code(errc::invalid_state);
@@ -184,7 +214,9 @@ class packet {
     }
 
 public:
-    /** Copy a span into the packet. */
+    /** Copy a span into the packet.
+        @param input Bytes to copy; an empty span adds nothing.
+    */
     void write(byte_view input, boost::system::error_code& /*ec*/) {
         if (input.empty()) {
             return;
@@ -207,7 +239,9 @@ public:
         total_ += input.size();
     }
 
-    /** Reference stable payload until it is delivered. */
+    /** Reference stable payload until it is delivered.
+        @param input Bytes that stay alive and unchanged until copy_into delivered them.
+    */
     void write_borrowed(byte_view input, boost::system::error_code& /*ec*/) {
         if (input.empty()) {
             return;
@@ -217,10 +251,14 @@ public:
         total_ += input.size();
     }
 
-    /** Whether every accepted byte was delivered. */
+    /** Whether every accepted byte was delivered.
+        @return True when no byte is pending.
+    */
     [[nodiscard]] bool empty() const noexcept { return current_ == segments_.size(); }
 
-    /** Total bytes accepted since construction, for size accounting. */
+    /** Total bytes accepted since construction, for size accounting.
+        @return The sum of every write since the packet was built.
+    */
     [[nodiscard]] std::size_t position() const noexcept { return total_; }
 
     /** Deliver as many pending bytes as fit, then recycle storage when drained.
@@ -261,15 +299,23 @@ struct packet_sink {
     /** The packet owned by the serializer. */
     packet* target;
 
-    /** Copy a span. */
+    /** Copy a span.
+        @param input Bytes to copy.
+        @param ec Passed to the packet, which reports no error.
+    */
     void write(byte_view input, boost::system::error_code& ec) const { target->write(input, ec); }
 
-    /** Borrow stable payload. */
+    /** Borrow stable payload.
+        @param input Bytes that stay alive and unchanged until the packet delivered them.
+        @param ec Passed to the packet, which reports no error.
+    */
     void write_borrowed(byte_view input, boost::system::error_code& ec) const {
         target->write_borrowed(input, ec);
     }
 
-    /** Bytes accepted so far. */
+    /** Bytes accepted so far.
+        @return The packet's position.
+    */
     [[nodiscard]] std::size_t position() const noexcept { return target->position(); }
 };
 

@@ -173,10 +173,12 @@ bool forward_value(event const& e, W& w, boost::system::error_code& ec) {
     is std::optional: a writer that needs a count refuses nullopt. An event
     the writer lacks, a fragment (`partial`), or a value outside the target's
     domain is reported as unsupported_value and nothing is written for it.
+    @tparam W Event writer type.
     @param e Event to forward.
     @param w Event writer.
     @param ec Set on refusal or encoder failure.
     @return flow::next.
+    @see "Bridges between formats"
 */
 template <class W>
 flow forward(event const& e, W& w, boost::system::error_code& ec) {
@@ -197,7 +199,11 @@ struct encoder_visitor {
     /** The borrowed event writer. */
     W& writer;
 
-    /** Forward one event with loss checking. */
+    /** Forward one event with loss checking.
+        @param e Event to forward.
+        @param ec Set on refusal or encoder failure.
+        @return flow::next, so a pump continues until the cursor ends or ec is set.
+    */
     flow operator()(event const& e, boost::system::error_code& ec) {
         return wire::forward(e, writer, ec);
     }

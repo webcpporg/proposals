@@ -41,6 +41,10 @@ using byte_view = std::span<std::byte const>;
     This is the order of Bencode dictionary keys and of the byte-wise
     comparison used by deterministic encodings. It never depends on the
     signedness of char.
+    @param a First string.
+    @param b Second string.
+    @return The order of a relative to b: the first differing byte decides,
+        compared as unsigned, else the shorter string comes first.
 */
 [[nodiscard]] constexpr std::strong_ordering compare_bytes(std::string_view a,
                                                            std::string_view b) noexcept {
@@ -57,12 +61,20 @@ using byte_view = std::span<std::byte const>;
 
 /** Strict weak order over unsigned octets. */
 struct byte_less {
-    /** Compare two character spans as unsigned octets. */
+    /** Compare two character spans as unsigned octets.
+        @param a First string.
+        @param b Second string.
+        @return True if a precedes b in the order of compare_bytes.
+    */
     [[nodiscard]] constexpr bool operator()(std::string_view a, std::string_view b) const noexcept {
         return compare_bytes(a, b) < 0;
     }
 
-    /** Compare two byte spans as unsigned octets. */
+    /** Compare two byte spans as unsigned octets.
+        @param a First octets.
+        @param b Second octets.
+        @return True if a precedes b in the order of compare_bytes.
+    */
     [[nodiscard]] bool operator()(byte_view a, byte_view b) const noexcept {
         return compare_bytes(as_text(a), as_text(b)) < 0;
     }
