@@ -146,9 +146,64 @@ def check_headers(family, wire):
                 yield f"{adapter}: missing {verb} hook"
 
 
+def check_contracts(family, wire):
+    """Require exactly one independent fixture and the shared tests for every component."""
+    test = family / "test"
+    registry = test / "support/formats.hpp"
+    if not registry.is_file():
+        yield "missing shared fixture registry"
+        return
+    declared = {name.removesuffix("_codecs") for name in targets(family)
+                if name.endswith("_codecs")}
+    headers = {path.stem for path in (family / "include/webcpp/data_formats").glob("*.hpp")
+               if path.stem != "config"}
+    required = declared | headers | set(FORMATS)
+    for label, names in (("format inventory", set(FORMATS)), ("component headers", headers),
+                         ("Codecs adapters", declared)):
+        if names != required:
+            yield f"{label} missing {sorted(required - names)}"
+    text = registry.read_text(encoding="utf-8")
+    specs = re.findall(r"visit\(contract<df::(\w+)::[\w:]+,\s*root_kind::(\w+)>\s*\{(.*?)\}\);",
+                       text, re.DOTALL)
+    registered = [name for name, _, _ in specs]
+    if sorted(registered) != sorted(required):
+        yield f"shared fixture coverage mismatch: {sorted(registered)} expected {sorted(required)}"
+    for name, root, body in specs:
+        if f'.name = "{name}"' not in body:
+            yield f"{name}: fixture identity mismatch"
+        for member in ("bytes", "invalid"):
+            if not re.search(rf'\.{member}\s*=\s*"[^"]+', body):
+                yield f"{name}: missing literal {member} fixture"
+        excluded = re.search(r'\.nested_exclusion\s*=\s*"[^"]+', body) is not None
+        if root not in ("value", "document", "table") or excluded != (root == "table"):
+            yield f"{name}: unsupported root or missing exclusion reason"
+
+    jam = (test / "Jamfile").read_text(encoding="utf-8")
+    for suite in ("family_contracts", "reuse"):
+        source = test / f"{suite}.cpp"
+        if not source.is_file() or "formats::each(" not in source.read_text(encoding="utf-8"):
+            yield f"{suite}: must run every registered format"
+        if not re.search(rf"webcpp\.run\s+{suite}\s*:\s*{suite}\.cpp\s*:\s*\$\(contract-libraries\)", jam):
+            yield f"{suite}: missing shared test registration"
+    integration = wire / "test/conformance"
+    build = (integration / "Jamfile").read_text(encoding="utf-8")
+    for name in sorted(required):
+        if f"//{name}_codecs" not in jam:
+            yield f"{name}: missing test dependency"
+        if not re.search(rf"webcpp\.run\s+{name}\s*:\s*{name}\.cpp", build):
+            yield f"{name}: missing specialized conformance program"
+        source = integration / f"{name}.cpp"
+        content = source.read_text(encoding="utf-8") if source.is_file() else ""
+        for operation in ("exact_bytes", "typed_recovery", "events_and_views", "pull_serializer",
+                          "ordering", "closed_records_and_overflow"):
+            if not re.search(rf"^\s*{operation}\(\);", content, re.MULTILINE):
+                yield f"{name}: missing specialized contract {operation}"
+
+
 def check(family, wire):
     """Collect actionable errors for the actual include and target graphs."""
-    return sorted([*check_headers(family, wire), *check_targets(family, wire)])
+    return sorted([*check_headers(family, wire), *check_targets(family, wire),
+                   *check_contracts(family, wire)])
 
 
 def compile_surface(compiler, family, wire, includes):

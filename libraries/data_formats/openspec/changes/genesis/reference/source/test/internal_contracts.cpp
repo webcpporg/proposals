@@ -94,7 +94,7 @@ class resource_spy final : public std::pmr::memory_resource {
         std::pmr::new_delete_resource()->deallocate(p, bytes, alignment);
     }
 
-    bool do_is_equal(std::pmr::memory_resource const& other) const noexcept override {
+    [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& other) const noexcept override {
         return this == &other;
     }
 
@@ -114,6 +114,8 @@ void stack_ownership() {
         source.push(33, 3);
         BOOST_TEST_EQ(memory.live, 3 * sizeof(std::uint32_t));
         stack moved(std::move(source));
+        // The stack explicitly promises an empty, reusable source after transfer.
+        // NOLINTNEXTLINE(bugprone-use-after-move)
         BOOST_TEST(source.empty());
         source.push(44, 3);
         BOOST_TEST_EQ(source.top(), 44u);
@@ -201,8 +203,17 @@ void fragment_mapping() {
 void floating_point_bits() {
     namespace mp = df::message_pack::detail;
     namespace ub = df::ubjson::detail;
-    for (auto const bits : {0u, 0x80000000u, 0x00000001u, 0x007fffffu, 0x00800000u, 0x7f7fffffu,
-                            0xff800000u, 0x7f800000u, 0xffc12345u}) {
+    for (auto const bits : {
+             0u,
+             0x80000000u,
+             0x00000001u,
+             0x007fffffu,
+             0x00800000u,
+             0x7f7fffffu,
+             0xff800000u,
+             0x7f800000u,
+             0xffc12345u,
+         }) {
         auto const wide = mp::widen_binary32(bits);
         BOOST_TEST_EQ(wide, ub::widen_binary32(bits));
         std::uint32_t out{};
@@ -218,24 +229,32 @@ void floating_point_bits() {
     }
 }
 
+bool valid_prefix(unsigned first, unsigned second, unsigned count) {
+    constexpr std::array minimum{0u, 0u, 0x80u, 0x800u, 0x10000u};
+    auto scalar = ((first & (0x7fu >> count)) * 64) + (second & 63u);
+    for (unsigned i = 2; i < count; ++i) {
+        scalar *= 64;
+    }
+    return first >= 0xc2 && first <= 0xf4 && second >= 128 && second < 192 &&
+           scalar >= minimum[count] && scalar <= 0x10ffff && (scalar < 0xd800 || scalar > 0xdfff);
+}
+
 // Use scalar ranges as the oracle for two-byte prefixes of every multibyte form.
 void text_boundaries() {
     static_assert(df::detail::valid_utf8_text("\0\xf4\x8f\xbf\xbf"sv));
     static_assert(!df::detail::valid_utf8_text("\xed\xa0\x80"sv));
     for (unsigned first = 128; first < 256; ++first) {
         for (unsigned second = 0; second < 256; ++second) {
-            auto const count = first < 224 ? 2u : (first < 240 ? 3u : 4u);
-            std::array const data{static_cast<std::byte>(first), static_cast<std::byte>(second),
-                                  std::byte{0x80}, std::byte{0x80}};
-            auto scalar = (first & (0x7fu >> count)) * 64 + (second & 63u);
-            for (unsigned i = 2; i < count; ++i) {
-                scalar *= 64;
-            }
-            auto const minimum = count == 2 ? 0x80u : (count == 3 ? 0x800u : 0x10000u);
-            auto const valid = first >= 0xc2 && first <= 0xf4 && second >= 128 && second < 192 &&
-                               scalar >= minimum && scalar <= 0x10ffff &&
-                               (scalar < 0xd800 || scalar > 0xdfff);
-            BOOST_TEST(df::detail::valid_utf8_units(data.data(), count) == valid);
+            auto const count =
+                2u + static_cast<unsigned>(first >= 224) + static_cast<unsigned>(first >= 240);
+            std::array const data{
+                static_cast<std::byte>(first),
+                static_cast<std::byte>(second),
+                std::byte{0x80},
+                std::byte{0x80},
+            };
+            BOOST_TEST(df::detail::valid_utf8_units(data.data(), count) ==
+                       valid_prefix(first, second, count));
             BOOST_TEST(!df::detail::valid_utf8_units(data.data(), count - 1));
         }
     }

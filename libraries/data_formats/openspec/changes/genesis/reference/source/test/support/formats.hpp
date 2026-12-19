@@ -1,0 +1,86 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+#ifndef WEBCPP_DATA_FORMATS_TEST_SUPPORT_FORMATS_HPP
+#define WEBCPP_DATA_FORMATS_TEST_SUPPORT_FORMATS_HPP
+
+#include <webcpp/data_formats/bencode/codecs.hpp>
+#include <webcpp/data_formats/bson/codecs.hpp>
+#include <webcpp/data_formats/cbor/adapters/wire/codecs.hpp>
+#include <webcpp/data_formats/csv/codecs.hpp>
+#include <webcpp/data_formats/message_pack/codecs.hpp>
+#include <webcpp/data_formats/ubjson/codecs.hpp>
+
+#include <string_view>
+
+namespace webcpp::test::formats {
+
+enum class root_kind {
+    value,
+    document,
+    table,
+};
+
+// Reference encodings for a record with a name and an unsigned 64-bit length.
+// A table represents the record as one row. BSON uses a root document.
+template <class Format, root_kind Root>
+struct contract {
+    using format_type = Format;
+    static constexpr auto root = Root;
+    std::string_view name;
+    std::string_view bytes;
+    std::string_view invalid;
+    std::string_view nested_exclusion{};
+};
+
+// This is the only list used by the shared C++ contract suites. Every entry
+// reaches every visitor. The family checker compares it with the build graph.
+template <class Visit>
+void each(Visit&& visit) {
+    using namespace std::string_view_literals;
+    namespace df = webcpp::data_formats;
+    visit(contract<df::bencode::format, root_kind::value>{
+        .name = "bencode",
+        .bytes = "d6:lengthi42e4:name4:demoe"sv,
+        .invalid = "d6:lengthi42e4:name4:dem"sv,
+    });
+    visit(contract<df::cbor::format, root_kind::value>{
+        .name = "cbor",
+        .bytes = "\xa2\x64name\x64"
+                 "demo\x66length\x18\x2a"sv,
+        .invalid = "\xa2\x64name\x64"
+                   "demo\x66length\x18"sv,
+    });
+    visit(contract<df::message_pack::formats::message_pack_t, root_kind::value>{
+        .name = "message_pack",
+        .bytes = "\x82\xa4name\xa4"
+                 "demo\xa6length\x2a"sv,
+        .invalid = "\x82\xa4name\xa4"
+                   "demo\xa6length\xcd\x01"sv,
+    });
+    visit(contract<df::bson::format, root_kind::document>{
+        .name = "bson",
+        .bytes = "\x24\0\0\0\x02name\0\x05\0\0\0demo\0\x12length\0\x2a\0\0\0\0\0\0\0\0"sv,
+        .invalid = "\x24\0\0\0\x02name\0\x05\0\0\0demo\0\x12length\0\x2a\0\0\0\0\0\0\0!"sv,
+    });
+    visit(contract<df::ubjson::format, root_kind::value>{
+        .name = "ubjson",
+        .bytes = "{#U\x02U\x04nameSU\x04"
+                 "demoU\x06lengthU\x2a"sv,
+        .invalid = "{#U\x02U\x04nameSU\x04"
+                   "demoU\x06lengthU"sv,
+    });
+    visit(contract<df::csv::format, root_kind::table>{
+        .name = "csv",
+        .bytes = "name,length\r\ndemo,42\r\n"sv,
+        .invalid = "name,length\r\ndemo,x\r\n"sv,
+        .nested_exclusion = "CSV rows have scalar columns. A nested record or map is not a cell.",
+    });
+}
+
+}  // namespace webcpp::test::formats
+
+#endif  // WEBCPP_DATA_FORMATS_TEST_SUPPORT_FORMATS_HPP

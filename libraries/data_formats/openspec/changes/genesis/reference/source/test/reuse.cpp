@@ -4,12 +4,7 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-#include <webcpp/data_formats/bencode/codecs.hpp>
-#include <webcpp/data_formats/bson/codecs.hpp>
-#include <webcpp/data_formats/cbor/adapters/wire/codecs.hpp>
-#include <webcpp/data_formats/csv/codecs.hpp>
-#include <webcpp/data_formats/message_pack/codecs.hpp>
-#include <webcpp/data_formats/ubjson/codecs.hpp>
+#include "support/formats.hpp"
 
 #include <boost/core/lightweight_test.hpp>
 #include <boost/describe.hpp>
@@ -141,22 +136,18 @@ void check(Format const& format) {
 }  // namespace
 
 int main() {
-    check(df::bencode::format{});
-    check(df::bson::format{});
-    check(df::cbor::format{});
-    check(df::csv::format{});
-    check(df::message_pack::formats::message_pack);
-    check(df::ubjson::format{});
-    check_nested(df::message_pack::formats::message_pack);
-    check_nested(df::bson::format{});
-    check_nested(df::cbor::format{});
-    check_nested(df::ubjson::format{});
-    check_nested(df::bencode::format{});
-    check_staged_allocators(df::message_pack::formats::message_pack);
-    check_staged_allocators(df::bson::format{});
-    check_staged_allocators(df::cbor::format{});
-    check_staged_allocators(df::ubjson::format{});
-    check_staged_allocators(df::bencode::format{});
+    namespace formats = webcpp::test::formats;
+    formats::each([]<class Case>(Case const& fixture) {
+        typename Case::format_type const format{};
+        check(format);
+        if constexpr (Case::root == formats::root_kind::table) {
+            BOOST_TEST(!fixture.nested_exclusion.empty());
+        } else {
+            BOOST_TEST(fixture.nested_exclusion.empty());
+            check_nested(format);
+            check_staged_allocators(format);
+        }
+    });
     check_list_allocator();
     return boost::report_errors();
 }

@@ -31,7 +31,7 @@ webcpp.run internal_contracts : internal_contracts.cpp :
     <library>/webcpp/data_formats//bencode
     <library>/webcpp/data_formats//csv ;
 
-webcpp.run reuse : reuse.cpp :
+local contract-libraries =
     <library>/webcpp/data_formats//bencode_codecs
     <library>/webcpp/data_formats//bson_codecs
     <library>/webcpp/data_formats//cbor_codecs
@@ -39,6 +39,9 @@ webcpp.run reuse : reuse.cpp :
     <library>/webcpp/data_formats//csv_codecs
     <library>/webcpp/data_formats//message_pack_codecs
     <library>/webcpp/data_formats//ubjson_codecs ;
+
+webcpp.run reuse : reuse.cpp : $(contract-libraries) ;
+webcpp.run family_contracts : family_contracts.cpp : $(contract-libraries) ;
 
 build-project bencode ;
 build-project cbor ;

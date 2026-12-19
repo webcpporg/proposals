@@ -25,7 +25,10 @@ BOOST_DESCRIBE_STRUCT(book, (), (title, cents))
 int main() {
     namespace codecs = webcpp::codecs;
     auto const format = webcpp::data_formats::message_pack::formats::message_pack;
-    std::vector<book> const books{{"Tides", 1250}, {"Birds", 975}};
+    std::vector<book> const books{
+        {.title = "Tides", .cents = 1250},
+        {.title = "Birds", .cents = 975},
+    };
     auto const packet = codecs::encode(format, books);
     if (!packet) {
         return 1;

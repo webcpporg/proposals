@@ -26,6 +26,11 @@ class FamilyTest(unittest.TestCase):
         self.family = self.root / "data_formats"
         self.wire = self.root / "wire"
         self.headers = self.family / "include/webcpp/data_formats"
+        for path in ("Jamfile", "family_contracts.cpp", "reuse.cpp", "support/formats.hpp"):
+            destination = self.family / "test" / path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(FAMILY / "test" / path, destination)
+        shutil.copytree(WIRE / "test/conformance", self.wire / "test/conformance")
 
     def rejects(self, path, addition, message):
         with path.open("a", encoding="utf-8") as target:
@@ -34,6 +39,31 @@ class FamilyTest(unittest.TestCase):
 
     def test_reference(self):
         self.assertEqual(check(self.family, self.wire), [])
+
+    def test_new_unregistered_component(self):
+        self.rejects(self.family / "build.jam", "alias extra_codecs : extra ;",
+                     "shared fixture coverage mismatch")
+
+    def test_fixture_with_wrong_name(self):
+        source = self.family / "test/support/formats.hpp"
+        source.write_text(source.read_text().replace('.name = "cbor"', '.name = "csv"'))
+        self.assertIn("fixture identity mismatch", "\n".join(check(self.family, self.wire)))
+
+    def test_unexplained_exclusion(self):
+        source = self.family / "test/support/formats.hpp"
+        source.write_text(source.read_text().replace(".nested_exclusion =", ".exclusion ="))
+        self.assertIn("missing exclusion reason", "\n".join(check(self.family, self.wire)))
+
+    def test_disabled_contract(self):
+        source = self.wire / "test/conformance/csv.cpp"
+        source.write_text(source.read_text().replace("typed_recovery();", ""))
+        self.assertIn("missing specialized contract typed_recovery",
+                      "\n".join(check(self.family, self.wire)))
+
+    def test_missing_visitor(self):
+        source = self.family / "test/reuse.cpp"
+        source.write_text(source.read_text().replace("formats::each(", "formats::one("))
+        self.assertIn("must run every registered format", "\n".join(check(self.family, self.wire)))
 
     def test_transitive_sibling(self):
         self.rejects(self.headers / "csv/config.hpp", "#include <webcpp/data_formats/bson.hpp>",

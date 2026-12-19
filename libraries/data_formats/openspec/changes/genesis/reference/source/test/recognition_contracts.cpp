@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory_resource>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -43,7 +44,8 @@ void handler_boundary() {
     using kind = be::event_kind;
     auto const input = be::as_bytes("i7e");
     scripted_handler handler;
-    be::detail::reader<scripted_handler> reader(handler, {}, {}, input);
+    be::detail::reader<scripted_handler> reader(handler, be::parse_options(),
+                                                be::parser_workspace(), input);
     auto const first = reader.consume(input, true);
     BOOST_TEST(!first && first.error().code == be::errc::handler_error);
     BOOST_TEST(!reader.consume(input, true));
@@ -53,8 +55,10 @@ void handler_boundary() {
     handler.trace.clear();
     reader.reset();
     BOOST_TEST(reader.consume(input, true));
-    std::vector const full{kind::document_begin, kind::integer_begin, kind::integer_part,
-                           kind::integer_end, kind::document_end};
+    std::vector const full{
+        kind::document_begin, kind::integer_begin, kind::integer_part,
+        kind::integer_end,    kind::document_end,
+    };
     BOOST_TEST(handler.trace == full);
 }
 
@@ -96,7 +100,7 @@ void header_budget() {
 void split_document_length() {
     namespace bson = df::bson;
     using status = bson::detail::step_status;
-    bson::detail::machine reader({}, std::pmr::null_memory_resource());
+    bson::detail::machine reader(bson::parse_options(), std::pmr::null_memory_resource());
     bson::event event;
     constexpr std::array<std::byte, 5> empty{std::byte{5}};
     bson::byte_view const bytes(empty);
@@ -108,14 +112,19 @@ void split_document_length() {
     }
     auto const head = reader.step(bytes.subspan(3), true, event);
     BOOST_TEST(head.status == status::event && head.consumed == 1);
+    BOOST_TEST(event.kind == bson::event_kind::document_begin);
+    BOOST_TEST_EQ(event.length, 5u);
     auto const end = reader.step(bytes.last(1), true, event);
     BOOST_TEST(end.status == status::event && end.consumed == 1);
+    BOOST_TEST(event.kind == bson::event_kind::document_end);
+    BOOST_TEST_EQ(event.length, 5u);
     BOOST_TEST(reader.done());
     BOOST_TEST_EQ(reader.position(), bytes.size());
     reader.restart();
     BOOST_TEST(reader.at_root());
     auto const bad = reader.step(bytes.first(4), true, event);
     BOOST_TEST(bad.status == status::failed);
+    BOOST_TEST(reader.error() == bson::errc::document_overrun);
     BOOST_TEST_EQ(reader.error_offset(), bytes.size());
     BOOST_TEST_EQ(reader.step(bytes, true, event).consumed, 0u);
     reader.reset();
@@ -135,12 +144,17 @@ void partial_number() {
     BOOST_TEST_EQ(reader.position(), 52u);
     auto const suffix = reader.next(bytes.last(1), true);
     BOOST_TEST(suffix.what == outcome::event && suffix.completes_root && suffix.consumed == 1);
+    BOOST_TEST(reader.current().kind == mp::event_kind::integer);
+    BOOST_TEST(!reader.current().negative);
+    BOOST_TEST_EQ(reader.current().bits, 258u);
     BOOST_TEST_EQ(reader.current().offset, 50u);
     BOOST_TEST(reader.next(bytes, true).what == outcome::complete);
     BOOST_TEST_EQ(reader.position(), 53u);
     reader.reset(53);
     BOOST_TEST(reader.next(bytes.first(2), true).what == outcome::failed);
+    BOOST_TEST(reader.error() == mp::errc::incomplete);
     auto const offset = reader.error_offset();
+    BOOST_TEST_EQ(offset, 53u);
     auto const refused = reader.next(bytes, true);
     BOOST_TEST(refused.what == outcome::failed && refused.consumed == 0);
     BOOST_TEST_EQ(reader.error_offset(), offset);
@@ -173,7 +187,7 @@ void bulk_bytes() {
 
 void reset_after_quote() {
     namespace csv = df::csv;
-    csv::detail::machine reader({}, std::pmr::null_memory_resource());
+    csv::detail::machine reader(csv::parse_options(), std::pmr::null_memory_resource());
     auto input = "\"open"sv;
     for (int calls = 0; calls < 12 && !reader.failed(); ++calls) {
         auto const part = reader.next(input, true);
@@ -185,12 +199,15 @@ void reset_after_quote() {
     }
     BOOST_TEST(reader.failed());
     auto const code = reader.failure().code;
+    BOOST_TEST(code == csv::errc::unterminated_quote);
+    BOOST_TEST_EQ(reader.failure().where.offset, 0u);
     auto const refused = reader.next("ok", true);
     BOOST_TEST(refused.what == csv::detail::signal::error && refused.consumed == 0);
     BOOST_TEST(reader.failure().code == code);
     reader.reset();
     BOOST_TEST(!reader.failed() && !reader.finished());
     BOOST_TEST_EQ(reader.location().offset, 0u);
+    std::string recovered;
     input = "ok\r\n"sv;
     for (int calls = 0; calls < 12 && !reader.finished(); ++calls) {
         auto const part = reader.next(input, true);
@@ -198,8 +215,13 @@ void reset_after_quote() {
             BOOST_ERROR("valid record failed after reset");
             return;
         }
+        if (reader.current().kind == csv::event_kind::field_part ||
+            reader.current().kind == csv::event_kind::field_end) {
+            recovered += reader.current().data;
+        }
         input.remove_prefix(part.consumed);
     }
+    BOOST_TEST_EQ(recovered, "ok");
     BOOST_TEST(input.empty() && reader.finished());
 }
 

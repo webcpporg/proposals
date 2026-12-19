@@ -114,6 +114,17 @@ b2 -a exception-handling=on,off libs/data_formats/test libs/data_formats/example
 b2 -a exception-handling=on libs/data_formats/doc
 ----
 
+Every format enters the same contract tests through
+`test/support/formats.hpp`. The registry supplies one valid reference
+encoding and one malformed input independently of the writers.
+`test/family_contracts.cpp` checks the owning and direct operations,
+all smaller output spans, recovery, input lifetime and numeric overflow.
+A forwarding codec with a dispatch counter exercises the two Codecs
+preconditions without requiring an oversize input. `test/reuse.cpp`
+checks pointers, capacity, allocator selection and nested storage.
+CSV uses a row with scalar columns. Its nested record and map exclusion
+has an explicit reason in the registry.
+
 Two suites exercise components independently of the public conversions.
 `test/recognition_contracts.cpp` supplies a scripted handler and a checked
 byte source. It verifies exactly how much input a recognizer consumes
