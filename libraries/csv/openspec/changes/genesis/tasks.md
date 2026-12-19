@@ -23,5 +23,7 @@
 - [x] 4.1 Apple Clang, GCC 14 and Clang 18 on Linux, WASIp2, WASIp3 and Emscripten; both
   exception modes; examples with transcripts.
 - [x] 4.2 Guide, examples and release measurements on Apple Clang.
-- [ ] 4.3 MSVC and browser lanes; the MrDocs reference.
-- [ ] 4.4 Owner decisions O1 to O8.
+- [x] 4.3 Fixes of the independent review with regression tests; every lane, a sanitizer lane
+  and a libFuzzer session run again.
+- [ ] 4.4 MSVC and browser lanes; the MrDocs reference.
+- [ ] 4.5 Owner decisions O1 to O8.

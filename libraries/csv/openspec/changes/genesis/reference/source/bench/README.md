@@ -38,26 +38,28 @@ line breaks: 1,202,413 and 1,395,309 bytes.
 
 | Operation | What one run does |
 |---|---|
-| `parser_events` | `basic_parser` with a counting handler over the whole table in one write |
-| `parser_events_4k` | the same in writes of 4,096 bytes |
-| `cursor_native` | `csv::cursor`, counting field_end events (the direct loop) |
-| `cursor_wire_drive` | `csv::wire_cursor` pumped by `wire::drive` into a counting visitor (the shared Wire path) |
-| `view_index` | `parse_view` with the default memory resource |
-| `view_fixed` | `parse_view` into caller storage |
-| `parse_into` | the table into `std::vector<item>` through `wire::typed_reader` |
-| `project` | `adapters::project` of a prebuilt index into `std::vector<item>` (the index is not timed) |
-| `encoder_native` | the native encoder, field by field, numbers formatted by the caller (the direct loop) |
-| `write_wire` | `adapters::write`: the shared Wire traversal into the same encoder and sink |
-| `serialize` | `csv::serialize`, through the pull serializer |
-| `serializer_4k` | `csv::serializer` read into a 4,096-byte buffer |
-| `codecs_encode` | `codecs::encode`: an exact counting pass, then the write |
-| `round_trip` | `serialize` then `parse_into` |
+| `parser_events` | 696.1 | 86.4 | 614.7 | 113.5 |
+| `parser_events_4k` | 628.6 | 95.6 | 585.4 | 119.2 |
+| `cursor_native` | 594.2 | 101.2 | 570.7 | 122.2 |
+| `cursor_wire_drive` | 509.9 | 117.9 | 481.8 | 144.8 |
+| `view_index` | 530.8 | 113.3 | 550.1 | 126.8 |
+| `view_fixed` | 584.2 | 102.9 | 577.6 | 120.8 |
+| `parse_into` | 333.3 | 180.4 | 317.9 | 219.4 |
+| `project` | 943.2 | 63.7 | 865.2 | 80.6 |
+| `encoder_native` | 461.9 | 130.2 | 468.1 | 149.0 |
+| `write_wire` | 420.3 | 143.0 | 432.8 | 161.2 |
+| `serialize` | 365.0 | 164.7 | 389.4 | 179.2 |
+| `serializer_4k` | 377.9 | 159.1 | 375.2 | 185.9 |
+| `codecs_encode` | 260.6 | 230.7 | 269.8 | 258.6 |
+| `round_trip` | 174.9 | 343.8 | 178.4 | 391.0 |
 
 ## Results
 
 Apple M5 Max, macOS 27.0, Apple clang 21.0.0 (clang-2100.5.3.3), measured on
-2026-12-19. Each figure is the median of 7 batches of at least 50 ms. The raw
-file is `results/apple-clang-21-m5max.csv`.
+2026-12-19 after the review fixes. Each figure is the median of 7 batches of
+at least 50 ms. The raw file is `results/apple-clang-21-m5max.csv`, the second
+of three consecutive runs, which agreed within 13% for every operation. The
+machine was shared with other work, so the figures carry that noise.
 
 | Operation | plain MB/s | plain ns/row | quoted MB/s | quoted ns/row |
 |---|---:|---:|---:|---:|
@@ -82,12 +84,12 @@ they were not measured for this proposal.
 ## Reading the numbers
 
 - The Wire cursor takes about 17% more time than the native cursor on the
-  plain table (171 against 146 ns per row): it unescapes no field there, so the
+  plain table (118 against 101 ns per row): it unescapes no field there, so the
   difference is the generic event and the pump.
 - The typed paths do the conversions the native loops leave to the caller:
   `parse_into` converts two numbers per row and copies two strings, so it
-  runs at about 245 MB/s against 440 MB/s for the bare events.
-- `write_wire` takes 12% more time than `encoder_native` on the plain table
-  and 2% more on the quoted one; `serialize` adds the serializer's packet.
+  runs at about 333 MB/s against 696 MB/s for the bare events.
+- `write_wire` takes 10% more time than `encoder_native` on the plain table
+  and 8% more on the quoted one; `serialize` adds the serializer's packet.
 - `codecs_encode` writes the table twice, once to count and once to store,
   as the Codecs contract asks.
