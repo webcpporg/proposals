@@ -75,13 +75,13 @@ Wire codes `unsupported_value` and `insufficient_buffer`.
 |`max_document_size` |64 MiB |input bytes of one root, no-op bytes before it included
 |`max_string_size` |64 MiB |a string or key length, when the length is read
 |`max_number_size` |4096 |a high-precision length, when the length is read
-|`max_container_elements` |2^24 |a declared count when the header is read; present elements as they arrive
-|`max_values` |2^24 |values and keys of one root, every typed element included
+|`max_container_elements` |2^24^ |a declared count when the header is read; present elements as they arrive
+|`max_values` |2^24^ |values and keys of one root, every typed element included
 |===
 
 Budgets count logical values, never payload bytes: `+[$Z#n+` has no payload,
 so its count is charged when its header is read, and 13 bytes cannot claim
-2^63 nulls. Every check uses overflow-safe arithmetic, and no buffer is
+2^63^ nulls. Every check uses overflow-safe arithmetic, and no buffer is
 reserved from a declared count: lengths are only compared with budgets and
 consumed as bytes arrive. The encoder has `encode_options::max_depth` and
 `max_output_size`.

@@ -157,9 +157,10 @@ optimized array of a fixed-size type (`Z T F i U I l L d D C`), which are
 addressed arithmetically: a binary payload or a large array of nulls costs
 one slot. Every other slot covers at least one input byte, so an index never
 has more slots than its input has bytes. Slots come from a
-`std::pmr::memory_resource` or from caller storage (`parse_view(input,
-slots)`, which never allocates and reports `workspace_exhausted`); nesting
-frames come from a small inline buffer or from a caller `parser_workspace`.
+`std::pmr::memory_resource` or from caller storage
+(`parse_view(input, slots)`, which never allocates and reports
+`workspace_exhausted`); nesting frames come from a small inline buffer or
+from a caller `parser_workspace`.
 The input and the index must outlive every view: `root()` is deleted on an
 rvalue document, and a temporary owning input is refused at compile time.
 

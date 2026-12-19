@@ -124,7 +124,7 @@ no Wire consumer.
 `adapters::event_writer` writes generic events into the encoder for
 `wire::forward`. It declares what UBJSON represents exactly: counted or
 unsized containers, null, booleans, integers of any sign and 64-bit
-argument (`H` below -2^63 or above 2^63-1), decimals, floats of width 32 and
+argument (`H` below -2^63^ or above 2^63^-1), decimals, floats of width 32 and
 64, text, byte strings (as `+[$U#n+`) and native `H`. Undefined, tags,
 extensions, fragments, floats of width 16, other native subtypes and
 anything but text at a key position are refused with
