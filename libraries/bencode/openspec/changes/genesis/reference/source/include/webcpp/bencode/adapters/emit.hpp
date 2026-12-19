@@ -36,20 +36,28 @@ struct wire_writer {
 
     /** Open a described record. */
     result<void> begin_record(std::size_t) { return out.begin_object(); }
+
     /** Write a record key. */
     result<void> field(std::string_view name) { return out.key(name); }
+
     /** Close a described record. */
     result<void> end_record() { return out.end_object(); }
+
     /** Open a list. */
     result<void> begin_sequence(std::optional<std::size_t>) { return out.begin_array(); }
+
     /** Close a list. */
     result<void> end_sequence() { return out.end_array(); }
+
     /** Open a dynamic dictionary. */
     result<void> begin_map(std::optional<std::size_t>) { return out.begin_object(); }
+
     /** Close a dynamic dictionary. */
     result<void> end_map() { return out.end_object(); }
+
     /** Write a dynamic binary key. */
     result<void> map_key(std::string const& key) { return out.key(key); }
+
     /** Write an integer or an octet string. */
     template <class T>
     result<void> leaf(T const& value) {
@@ -58,8 +66,10 @@ struct wire_writer {
         else
             return out.bytes(as_bytes(value));
     }
+
     /** Bencode dictionaries are in unsigned byte order. */
     static constexpr wire::key_order record_order() noexcept { return wire::key_order::bytewise; }
+
     /** Sort dynamic keys as unsigned bytes. */
     static bool map_key_less(std::string const& a, std::string const& b) noexcept {
         return wire::compare_bytes(a, b) < 0;

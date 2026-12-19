@@ -21,6 +21,8 @@ The recorded application timings predate the
 <<bencode-mapping,nested record and map support>>. They describe the
 flat-record builds identified in the measurement archive. They do not
 measure the cost of sorting dynamic keys or converting nested records.
+They also predate the <<bencode-cursor,pull cursor>> and its rows in the
+native suite, `cursor` and `cursor_typed`.
 
 [#bencode-browser-benchmarks]
 === WebTorrent and WebAssembly

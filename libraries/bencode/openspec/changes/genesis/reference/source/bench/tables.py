@@ -12,9 +12,10 @@ from collections import defaultdict
 from pathlib import Path
 
 GROUPS = {
-    "Read the wire": ["view", "lt_view", "view_fixed", "events", "events_64"],
+    "Read the wire": ["view", "lt_view", "view_fixed", "events", "events_64", "cursor"],
     "Borrow one encoded field": ["find_view", "view_and_find"],
-    "Build typed records": ["parse_into", "parser_for_64", "codecs_decode", "view_and_project"],
+    "Build typed records": ["parse_into", "parser_for_64", "cursor_typed", "codecs_decode",
+                            "view_and_project"],
     "Project an existing index": ["project_only"],
     "Write from typed records": ["serialize", "codecs_encode", "serializer_64"],
 }

@@ -26,6 +26,7 @@
             "headers": [
                 "include/webcpp/bencode/views/*.hpp",
                 "include/webcpp/bencode/basic_parser.hpp",
+                "include/webcpp/bencode/cursor.hpp",
                 "include/webcpp/bencode/validate.hpp"
             ],
             "must-not-include": [

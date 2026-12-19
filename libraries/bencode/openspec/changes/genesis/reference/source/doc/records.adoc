@@ -59,6 +59,19 @@ their described names. The wire names determine canonical order, so
 `file list` precedes `name`, and the new map key `env` precedes `team`
 regardless of hash table iteration order.
 
+[#bencode-names]
+==== Name precedence
+
+A record key is resolved once, at compile time, before ordering and collision
+detection. A non-null `adapters::field_name<&T::m>` wins. Otherwise a non-null
+`webcpp::wire::field_name<&T::m>` applies, the name shared by every WebCPP
+format. Otherwise the described identifier is the key. An explicit empty view
+is a name, so `""sv` selects an empty key even when a shared name exists.
+A losing name is an ordinary unknown key on input. Both specialization points
+are inline variables. Declare each specialization in a header included by
+every translation unit that uses the type, so that all of them see the same
+key.
+
 [#bencode-schema]
 === Record and destination requirements
 
@@ -66,9 +79,9 @@ Describe each record once. The member names can include arbitrary bytes.
 Use a counted string view for embedded zeroes. An explicit empty string literal
 selects a zero-length key. The default null view keeps the described name.
 The same mapping applies to `parse_into`,
-`parser_for<T>`, `adapters::project`, `serialize`, `serializer` and
-<<bencode-codecs,WebCPP Codecs>>. Combine the following types at any
-level of a finite schema.
+`parser_for<T>`, `adapters::project`, `serialize`, `serializer`,
+<<bencode-codecs,WebCPP Codecs>> and the <<bencode-wire,shared Wire
+algorithms>>. Combine the following types at any level of a finite schema.
 
 [cols="1,2,3",options="header"]
 |===
@@ -129,6 +142,103 @@ A zero-sized pending read reports `insufficient_buffer` and can be retried.
 Discard the entire message after a fatal error. Cursor construction and
 retained key storage may allocate. Application or allocation exceptions can
 propagate even with an error-code overload. Reset after an adapter exception.
+
+[#bencode-wire]
+== Share the mapping with WebCPP Wire
+
+The typed adapters are built on `webcpp::wire`, the format-independent
+mapping library. Wire discovers the described members, resolves their names,
+precomputes the key orders and implements the destination policies, the
+output traversal and the projection. `adapters::wire_binding` supplies the
+Bencode parts: integer and `std::string` leaves, byte string keys, unsigned
+byte key order, nonempty records and the Bencode error codes. The public
+names, the `bencode_cursor` protocol and every documented error code are
+those of the earlier reference. `parse_into` and `parser_for<T>` keep their
+own handler, which matches record keys fragment by fragment in canonical
+order without buffering them.
+
+The same binding connects Bencode to any Wire algorithm. The example fills a
+record with `wire::typed_reader` from a cursor, copies the document through
+`wire::forward` into an encoder and shows a refused event.
+
+[source,cpp]
+----
+include::{examples}/wire.cpp[tag=program,indent=0]
+----
+
+[listing]
+----
+include::{examples}/wire.expected[]
+----
+
+`adapters::wire_cursor` borrows a `cursor` and presents it as a
+`wire::event_cursor`. It allocates nothing and copies no payload.
+
+[cols="1,2",options="header"]
+|===
+|Native events |Generic event
+|`dictionary_begin`, `dictionary_end` |`begin_map`, `end_map`, without a count
+|`array_begin`, `array_end` |`begin_array`, `end_array`, without a count
+|`key` |`bytes` at position `key`
+|`bytes_begin` through `bytes_end` |One `bytes` event with the whole payload and its length as count
+|`integer_begin` through `integer_end` |One `integer` event for every value from -2^64^ to 2^64^ - 1, otherwise one `decimal` event with the exact spelling
+|`document_begin`, `document_end` |Nothing. Each root value has position `root` and depth zero.
+|===
+
+No generic event is partial. Offsets and payloads are those of the native
+events, so they stay valid with the input. The adapter reports the native
+cursor's end, failure and Bencode error code. It can start at any native
+event, so an application may step the native cursor and then hand over to
+a new adapter. Once an adapter is in use, the native cursor must not be
+stepped directly: the adapter's next `next` or `skip` then fails with
+`invalid_state` instead of acting on a stale event.
+
+Generic events carry no length spelling, so the adapter accepts canonical
+lengths only. Over a cursor with `parsing_mode::inspect`, a key or byte
+string whose length has a redundant leading zero fails with
+`non_canonical_encoding` at the start of the string, where a strict reader
+fails. `parse_into` refuses the inspection policy and `adapters::project`
+refuses a flagged subtree, so no typed path accepts such input, and
+forwarding never rewrites it into a different encoding. The adapter keeps
+this failure, like the native one, and `failure()` reports its offset.
+
+`adapters::event_writer` wraps a push `encoder` for `wire::forward` and
+`wire::encoder_visitor`. It declares only what Bencode represents exactly:
+containers with any count, integers, exact decimals, byte strings and text.
+A byte string becomes a key whenever the encoder expects one, which
+`encoder::expects_key()` reports. Text is written as the byte string of its
+octets, because Bencode has a single string kind: the difference between text
+and bytes does not survive a round trip. Null, booleans, floating values,
+tags, extensions, native values and fragments are refused with
+`wire::errc::unsupported_value` before the encoder sees them. The encoder
+still checks key order, nesting, budgets and decimal spelling and reports
+Bencode codes. Forwarding the generic events of a canonical document
+reproduces it byte for byte, even when the pump stops and resumes.
+
+`wire::typed_reader<T, adapters::wire_binding>` driven by the cursor fills
+the same destinations with the same error codes as `parse_into` on the
+mapping fixtures. The checked differences come from the two readers:
+
+* The cursor checks key order like the index. An unordered or repeated key
+  in a record fails with `unordered_dictionary_keys` or
+  `duplicate_dictionary_key`, where `parse_into` reports `conversion_failed`.
+* `parse_into` checks a key or a string kind from its length prefix. The
+  cursor delivers a value only after its whole token was read. When that token
+  is also truncated, `parse_into` reports the mapping error and the cursor
+  the truncation.
+* `parse_into` clears a root sequence or map at document start. The typed
+  reader clears it at its first event, so an input that fails before its
+  first value leaves the destination untouched.
+* Only the typed reader can skip unknown record keys, with
+  `wire::unknown_keys::ignore`. The skipped value is still checked.
+
+The differential test counts the first two differences over its fixtures,
+its seeded corpus and every single-byte replacement of a nested document:
+459 key-order cases and 39 truncation cases. It fails on any other
+difference and on a destination that either path changed.
+
+Choose `parse_into` for decoding, and the Wire path to combine Bencode with
+generic algorithms or other formats.
 
 [#bencode-codecs]
 == Use WebCPP Codecs

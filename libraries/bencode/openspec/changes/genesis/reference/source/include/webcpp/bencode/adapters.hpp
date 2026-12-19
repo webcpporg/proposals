@@ -10,6 +10,7 @@
 
 #include <webcpp/bencode/adapters/parse_into.hpp>
 #include <webcpp/bencode/adapters/project.hpp>
+#include <webcpp/bencode/adapters/wire.hpp>
 #include <webcpp/bencode/serializer.hpp>
 
 #include <memory>

@@ -8,6 +8,7 @@
 set -euo pipefail
 : "${BOOST:?Set BOOST to the extracted Boost 1.93.0 release}"
 : "${WEBCPP:?Set WEBCPP to the WebCPP superproject}"
+: "${WIRE:?Set WIRE to the Wire source directory with include/}"
 : "${CXX:=g++}"
 out=${1:?Pass an output directory}
 mode=${2:-run}
@@ -18,7 +19,7 @@ cd "$(dirname "$0")"
 grep -q '^#define BOOST_VERSION 109300$' "$BOOST/boost/version.hpp"
 flags=(-std=c++23 -O2 -DNDEBUG -ffunction-sections -fdata-sections -Wl,--gc-sections
        -I../include -I"$WEBCPP/libs/config/include" -I"$WEBCPP/libs/codecs/include"
-       -I"$WEBCPP/libs/secure/include" -isystem "$BOOST")
+       -I"$WEBCPP/libs/secure/include" -I"$WIRE/include" -isystem "$BOOST")
 peer=()
 version=none
 if [[ -n ${LIBTORRENT:-} ]]; then
@@ -40,6 +41,7 @@ fi
     printf '\n'
     sha256sum native.cpp cases.hpp heap.cpp tables.py run.sh
     find ../include -name '*.hpp' -print0 | sort -z | xargs -0 sha256sum
+    find "$WIRE/include" -name '*.hpp' -print0 | sort -z | xargs -0 sha256sum
 } >"$out/environment.txt"
 "$CXX" "${flags[@]}" native.cpp "${peer[@]}" -o "$out/native"
 "$CXX" "${flags[@]}" -DCOUNT_HEAP native.cpp heap.cpp "${peer[@]}" -o "$out/heap"

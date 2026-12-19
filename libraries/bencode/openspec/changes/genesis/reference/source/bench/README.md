@@ -7,11 +7,13 @@ are valid canonical Bencode. The benchmark uses no intermediate Bencode DOM.
 ## Reproduce
 
 Run from this directory with GCC, Python 3, Bash and an extracted Boost 1.93.0.
-Use absolute paths to the WebCPP superproject and Boost release. A clean output
+Use absolute paths to the WebCPP superproject, the Wire source directory (the
+one that holds `include/webcpp/wire`) and the Boost release. A clean output
 directory keeps each experiment independent.
 
 ```sh
 export WEBCPP=/path/to/webcpp
+export WIRE=/path/to/wire/source
 export BOOST=/path/to/boost_1_93_0
 export CXX=g++
 bash run.sh /tmp/bencode-check --check
@@ -59,11 +61,17 @@ schema examples, not protocol-valid torrent files or DHT packets.
 * **find_view** validates and selects the encoded `payload` field directly.
   **view_and_find** builds the index first, then locates the same field.
   The root of `records` is an array, so both object-only rows are omitted.
+* **cursor** pulls every native event of the stable buffer with `cursor`
+  and counts tokens and payload bytes like the event handler. It checks key
+  order, unlike **events**.
 * **parse_into**, **parser_for_64**, **codecs_decode** and **view_and_project**
   construct an owning typed destination from the same wire data. The second
   operation receives fragments of at most 64 bytes. A small record fits in
   one such fragment. **project_only** starts with an existing index and
-  excludes the cost and storage of that index.
+  excludes the cost and storage of that index. **cursor_typed** fills the
+  same destination with the shared `wire::typed_reader`, pumped from the
+  cursor through `adapters::wire_cursor`. It compares the native direct
+  handler with the format-independent Wire path.
 * **serialize** and **codecs_encode** each produce a complete owning buffer.
   **serializer_64** drains a fresh serializer through a 64-byte scratch
   buffer. It excludes the cost of collecting that output into a second buffer.
@@ -116,3 +124,30 @@ for n in 2 3 4 5; do
 done
 python3 -B guide.py "$out" ../doc/measurements.adoc
 ```
+
+## Compare release builds of several trees
+
+`compare.sh` builds `native` and `heap` for several reference source trees
+with the same release flags, `-std=c++23 -O3 -DNDEBUG` with section garbage
+collection, and the same inputs. It verifies every build, records the heap
+counts once, then runs the timing program of each tree once per round, in a
+rotating order, for `RUNS` rounds (five by default). Before each run it waits
+up to `IDLE_WAIT` seconds for the one-minute load average to fall below
+`IDLE_LOAD`, and it records the load before and after each run in `runs.csv`.
+`compare.py` takes the median of the 31 batch averages of each run, reports
+the median, minimum and maximum of those run medians and the pooled p95, and
+divides each tree by the first one round by round. A row is marked slower or
+faster only when every round differs by more than 3% in the same direction.
+A change in heap calls or peak bytes is marked separately.
+
+```sh
+export WEBCPP=/path/to/webcpp BOOST=/path/to/boost_1_93_0
+export WIRE=/path/to/wire/source RUNS=5 IDLE_LOAD=8 IDLE_WAIT=120
+bash compare.sh /tmp/bencode-ab baseline=/path/to/old/source unit=/path/to/new/source
+```
+
+Trees that predate `cursor` simply lack its rows. On macOS the script uses
+Apple Clang through `xcrun` and `-Wl,-dead_strip`. The operating system
+chooses the core for each run; interleaving the trees spreads that choice
+and other load over all of them. Report the load column with the results.
+

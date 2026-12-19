@@ -355,6 +355,17 @@ public:
         return started_ && depth_ == 0 && packet_.empty() && !packet_.failure();
     }
 
+    /** Tests whether the next operation must be a key or the end of an object.
+
+     A generic forwarder uses this to route one byte string either to key()
+     or to bytes(). It reflects accepted operations only.
+     @return True when the innermost open container is an object without a
+     pending key, false at the root, in an array or after a key.
+    */
+    [[nodiscard]] bool expects_key() const noexcept {
+        return depth_ != 0 && frames_[depth_ - 1].object && !frames_[depth_ - 1].awaiting_value;
+    }
+
     /** Reports a missing root, unfinished container or the first prior failure.
      @return Success for exactly one complete root, or a diagnostic.
     */

@@ -17,6 +17,11 @@
 #include <optional>
 #include <webcpp/bencode/events.hpp>
 
+namespace webcpp::bencode {
+template <std::size_t Frames>
+class basic_cursor;
+}  // namespace webcpp::bencode
+
 namespace webcpp::bencode::detail {
 
 /** A grammar position shared by all reader specializations. */
@@ -494,8 +499,15 @@ class reader {
         }
     }
 
+    // Pull is a compile-time switch: the legacy readers never test it.
+    template <bool Pull = false>
     void consume_steps(byte_view input) {
         while (!error_) {
+            if constexpr (Pull) {
+                // Suspend between two steps once the receiver holds an event.
+                if (handler_.holding())
+                    break;
+            }
             auto const part = input.subspan(total_ - call_start_);
             if (state_ == state::complete) {
                 if (!part.empty() && options_.mode == framing::document) {
@@ -523,6 +535,40 @@ class reader {
             }
             step(part.first((std::min)(part.size(), room)));
         }
+    }
+
+    // The pull cursor is the only client of the private resumable step.
+    template <std::size_t Frames>
+    friend class bencode::basic_cursor;
+
+    /** Resume over one complete stable input until the receiver holds one event.
+
+        The same transitions, limits and diagnostics as consume() apply, and
+        each step still emits at most one event. The receiver latches each
+        event and returns flow::next; the reader suspends between two steps
+        instead of asking the receiver to stop, so the receiver contract of
+        consume() is unchanged. Every call passes the same input, which is
+        final: an empty remainder inside a value is a truncation error.
+        @param input The whole root input, starting at the root's first byte.
+        @return Bytes accepted so far and whether the root is complete, or
+        the sticky first diagnostic.
+    */
+    [[nodiscard]] result<progress> pull(byte_view input) {
+        if (error_)
+            return *error_;
+        if (active_) {
+            reject(errc::invalid_state, total_);
+            return *error_;
+        }
+        active_ = true;
+        final_ = true;
+        consume_steps<true>(input);
+        active_ = false;
+        if (error_)
+            return *error_;
+        auto const status =
+            state_ == state::complete ? parse_status::item_complete : parse_status::need_input;
+        return progress{total_ - call_start_, status};
     }
 
 public:

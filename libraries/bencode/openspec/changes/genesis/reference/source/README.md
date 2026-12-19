@@ -9,10 +9,12 @@ reference uses Boost 1.93 or newer. It implements the Bencode grammar locally.
 | Validate and navigate stable bytes with a fixed memory budget | `views::parse_view` | [Inspect a file entry](example/inspect.cpp) |
 | Extract the original bytes for an info hash | `views::find_view` | [Read and update a torrent](example/torrent.cpp) |
 | Handle fragments as they arrive | `basic_parser<Handler>` | [Stream a byte string](example/events.cpp) |
+| Pull events from a complete buffer or a sequence of messages | `cursor` | [Walk a query and its reply](example/cursor.cpp) |
 | Send a nested message into a caller buffer | `encoder` and `span_sink` | [Construct a DHT ping](example/dht.cpp) |
 | Edit data in application-owned containers | `parse_into`, `parser_for<T>`, `adapters::project`, `serialize` | [Boost.Container and Boost.MultiIndex](example/records.cpp) |
 | Convert nested records, renamed fields and binary-key maps | Boost.Describe and `adapters::field_name` | [Read and edit a manifest](example/mapping.cpp) |
 | Integrate with WebCPP Codecs | `encode` and `decode<T>` | [Binary round trip](example/codecs.cpp) |
+| Use generic WebCPP Wire algorithms | `adapters::wire_cursor`, `adapters::event_writer` | [Read and copy through Wire](example/wire.cpp) |
 
 Use `<webcpp/bencode.hpp>` with the B2 target `/webcpp/bencode//bencode`.
 The optional `<webcpp/bencode/codecs.hpp>` uses `/webcpp/bencode//codecs`.
