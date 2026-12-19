@@ -49,8 +49,8 @@ outside the typed mapping. This change preserves the grammar, limits and diagnos
 - **D8. Priming failures remain observable.** Construction and reset report a priming error.
   The generic driver must inspect the cursor's sticky error before reporting completion.
 - **D9. Forwarding preserves representation.** The writer accepts complete supported events
-  and fragments it can reproduce. The mapping branch can currently normalize non-preferred
-  heads. Preserve head information in Wire and refuse a conversion that would lose it.
+  and fragments it can reproduce. The unified adapter marks non-preferred
+  heads. The bridge refuses the event before the writer can shorten the head.
   Reject unrepresentable decimals and extensions with `unsupported_value`.
 - **D10. The serializer borrows.** `basic_encoder` lends caller string payload to a sink that
   satisfies `borrowing_sink_for`. The serializer's packet sink references it until delivered
@@ -69,14 +69,15 @@ outside the typed mapping. This change preserves the grammar, limits and diagnos
 - Clang 18.1 on aarch64 crashes at `-O0` in GlobalISel on Wire's `input_state` (a
   `[[no_unique_address]]` member). Dropping that attribute in Wire fixes it.
 
-## Required Wire follow-up
+## Wire contracts used by this binding
 
-- `record_key(key, ec)`, so a binding can report its own code for a key it cannot read without
-  checking every key twice.
-- An optional encoded head width (or a `preferred` flag) on `wire::event`, so `wire::forward`
-  can refuse or reproduce a non-preferred head.
-- A sticky `error()` in `wire::event_cursor` that `wire::drive` checks before it reports
-  `completed`.
+- `record_key(key, ec)` propagates a key error at the point of access. An eager
+  validation pass would visit keys twice and change when errors surface.
+- `wire::event::non_preferred` marks overlong argument encodings. The bridge
+  refuses them before presenting the event to the writer. Retaining a flag is
+  sufficient because this binding never requests exact re-emission of a wide head.
+- `wire::drive` checks the cursor's sticky `error()` even on the first call.
+  A priming failure therefore remains visible to generic consumers.
 
 ## Migration
 
