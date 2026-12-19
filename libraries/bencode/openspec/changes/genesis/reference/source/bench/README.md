@@ -7,11 +7,13 @@ are valid canonical Bencode. The benchmark uses no intermediate Bencode DOM.
 ## Reproduce
 
 Run from this directory with GCC, Python 3, Bash and an extracted Boost 1.93.0.
-Use absolute paths to the WebCPP superproject and Boost release. A clean output
+Use absolute paths to the WebCPP superproject, the Wire source directory (the
+one that holds `include/webcpp/wire`) and the Boost release. A clean output
 directory keeps each experiment independent.
 
 ```sh
 export WEBCPP=/path/to/webcpp
+export WIRE=/path/to/wire/source
 export BOOST=/path/to/boost_1_93_0
 export CXX=g++
 bash run.sh /tmp/bencode-check --check
