@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <print>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace bson = webcpp::bson;
@@ -23,13 +24,13 @@ namespace {
 
 // Native BSON types map to their own C++ types in records.
 struct event_record {
-    bson::object_id _id;
+    bson::object_id id;
     bson::utc_datetime at;
     bson::timestamp op;
     bson::decimal128 price;
     std::vector<std::byte> payload;
 };
-BOOST_DESCRIBE_STRUCT(event_record, (), (_id, at, op, price, payload))
+BOOST_DESCRIBE_STRUCT(event_record, (), (id, at, op, price, payload))
 
 char const* name_of(bson::element_type t) {
     switch (t) {
@@ -49,6 +50,10 @@ char const* name_of(bson::element_type t) {
 }
 
 }  // namespace
+
+// MongoDB names a document's identifier "_id": BSON's own field name wins.
+template <>
+inline constexpr std::string_view webcpp::bson::adapters::field_name<&event_record::id> = "_id";
 
 int main() {
     // Write a document of native types with the push encoder.
@@ -112,7 +117,7 @@ int main() {
     std::println("record, closed: {}", ec.message());
     auto const only = bson::serialize(
         event_record{
-            ._id = id,
+            .id = id,
             .at = {1700000000000},
             .op = {.increment = 3, .seconds = 1700000000},
             .price = price,
@@ -121,7 +126,7 @@ int main() {
         ec);
     bson::parse_into(record, only, ec);
     std::println("record, own bytes: {}, at {}, op {}, equal ids {:d}", ec ? ec.message() : "ok",
-                 record.at.milliseconds, record.op.seconds, record._id == id);
+                 record.at.milliseconds, record.op.seconds, record.id == id);
 }
 
 // end::program[]

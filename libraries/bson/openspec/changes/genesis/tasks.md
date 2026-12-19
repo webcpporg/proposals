@@ -24,7 +24,8 @@
 - [x] 4.3 Examples with transcripts, guide and reference pages, README, AGENTS and changelog.
 - [x] 4.4 Native release benchmarks on Apple Clang (bench).
 - [x] 4.5 Lanes: Apple Clang, GCC 14 on Linux, WASIp2, WASIp3 and Emscripten, both exception modes.
-- [ ] 4.6 Lane: Clang 18 on Linux passes only with a one-line Wire fix for a compiler crash (see status).
-- [ ] 4.7 Lanes: MSVC, Chrome and Firefox; the clang-tidy lint.
+- [x] 4.6 Lane: Clang 18 on Linux, both exception modes (passes since Wire fixed the compiler crash).
+- [ ] 4.7 Lanes: MSVC, Chrome and Firefox.
 - [ ] 4.8 Cross-format conformance suite with the other Wire formats (owned by the Wire lead).
 - [ ] 4.9 Owner rulings on the open questions O2 to O6 (Wire resolved O1).
+- [x] 4.10 The lint: clang-format, clang-tidy with and without exceptions and the pattern rules report nothing in this library's files (see status).

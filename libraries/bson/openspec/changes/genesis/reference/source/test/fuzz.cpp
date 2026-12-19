@@ -179,6 +179,7 @@ void check(bson::byte_view input, bson::parse_options const& o) {
 
 }  // namespace
 
+// NOLINTNEXTLINE(readability-identifier-naming): libFuzzer's name for the target
 extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size) {
     if (size > 65536) {
         return 0;
