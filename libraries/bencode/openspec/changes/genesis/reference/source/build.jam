@@ -6,5 +6,6 @@
 
 project /webcpp/bencode ;
 
-alias bencode : : : : <include>include <library>/webcpp/config//config <library>/boost//headers ;
+alias bencode : : : : <include>include <library>/webcpp/config//config <library>/webcpp/wire//wire
+    <library>/boost//headers ;
 alias codecs : : : : <library>bencode <library>/webcpp/codecs//codecs ;
