@@ -322,7 +322,7 @@ void lifetime_across_moves() {
 }
 
 void failures_are_located() {
-    auto r = csv::parse_view("a,b\r\nc,d\r\n\"e"sv);
+    auto const r = csv::parse_view("a,b\r\nc,d\r\n\"e"sv);
     BOOST_TEST(!r);
     BOOST_TEST(r.error().code == csv::errc::unterminated_quote);
     BOOST_TEST((r.error().where == csv::position{10, 2, 0}));
