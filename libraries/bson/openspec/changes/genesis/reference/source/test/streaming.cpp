@@ -276,6 +276,55 @@ void explicit_fail() {
     BOOST_TEST(ec == bson::errc::handler_error);
 }
 
+// A handler with on_reset() is told of every reset() and of nothing else, so
+// per-root state never leaks into the next root.
+struct resetting_handler : trace_handler {
+    std::size_t resets{};
+
+    void on_reset() noexcept {
+        ++resets;
+        trace.clear();
+        text.clear();
+        pattern.clear();
+        collection.clear();
+        calls = 0;
+    }
+};
+
+void reset_notifies_handler() {
+    auto const input = valid_fixtures()[3];
+    auto const whole = via_parser(input);
+    bson::basic_parser<resetting_handler> p({});
+    BOOST_TEST_EQ(p.handler().resets, 0u);
+    error_code ec;
+    p.write_some(true, part(input, 0, 9), ec);
+    BOOST_TEST(!ec);
+    p.fail(bson::errc::unsupported_value);
+    BOOST_TEST_EQ(p.handler().resets, 0u);
+    p.reset();
+    BOOST_TEST_EQ(p.handler().resets, 1u);
+    BOOST_TEST(p.handler().trace.empty());
+    p.write_some(false, input, ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(p.handler().trace, whole.trace);
+    p.reset();
+    BOOST_TEST_EQ(p.handler().resets, 2u);
+    p.write_some(false, input, ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(p.handler().trace, whole.trace);
+    // A handler failure, then reset: the next root is traced from the start.
+    p.reset();
+    p.handler().fail_at = 2;
+    p.write_some(false, input, ec);
+    BOOST_TEST(ec == errc::unsupported_value);
+    p.handler().fail_at = 0;
+    p.reset();
+    BOOST_TEST_EQ(p.handler().resets, 4u);
+    p.write_some(false, input, ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(p.handler().trace, whole.trace);
+}
+
 // A handler stops the parser at any callback, with its code or handler_error.
 void handler_failure() {
     for (auto const& input : valid_fixtures()) {
@@ -349,6 +398,7 @@ int main() {
     broken_splits();
     policies_at_every_split();
     explicit_fail();
+    reset_notifies_handler();
     handler_failure();
     nesting_resource();
     return boost::report_errors();

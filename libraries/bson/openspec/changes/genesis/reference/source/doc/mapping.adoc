@@ -33,8 +33,9 @@ or a dynamic map as the root and refuse anything else at compile time;
 |dynamic map with `std::string` keys |document; a key with 0x00 is `embedded_null` |document
 |===
 
-`float` has no BSON width and is excluded at compile time, as are maps whose
-keys are not `std::string`. Nothing converts between integers and doubles
+`float` has no BSON width and is excluded at compile time, as are the
+character types (`char`, `wchar_t`, `char8_t`, `char16_t`, `char32_t`: text
+is `std::string`) and maps whose keys are not `std::string`. Nothing converts between integers and doubles
 (`type_mismatch`), an integer outside its destination is
 `integer_overflow`, text is never bytes and bytes are never text, and only
 binary subtype 0x00 is a byte vector. Names resolve with a fixed
@@ -56,7 +57,7 @@ receives complete entries one at a time.
 |===
 |Operation |What it does
 |`parse_into(out, input, ec)` |Strict single document, decoded straight into `out` by the push parser driving a `wire::typed_reader`: no index, no copy of the document. Malformed input is reported as malformed even when the destination refused an earlier value.
-|`parser_for<T>` |The same typed reading fed in fragments of any size.
+|`parser_for<T>` |The same typed reading fed in fragments of any size; `reset()` readies it for the next root after a success or any failure.
 |`parse_view(input)` and `adapters::project(value, out, ec)` |Navigate a validated index, then convert any value of it, without reparsing.
 |`serialize(value, ec)` |The complete document through the pull serializer.
 |`serializer` |The pull serializer, for caller buffers.

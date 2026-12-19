@@ -20,10 +20,14 @@ after it belong to the caller. The first error is kept until `reset()` or
 the parser (`handler_error` when the code is clear). A `_part` callback
 receives a fragment and more follow; the callback without the suffix
 receives the last fragment, which may be empty. `on_text_size` and
-`on_binary_size` are optional and detected with `requires`.
+`on_binary_size` are optional and detected with `requires`, as is
+`on_reset() noexcept`, which `reset()` calls so that a handler keeping state
+per root starts the next root clean, whatever ended the previous one.
 
 `parser_for<T>` is a parser whose handler fills an application value as
-fragments arrive (see <<bson-mapping>>).
+fragments arrive (see <<bson-mapping>>). After a success, a refusal, a
+malformation or `fail()`, `reset()` readies it for the next root with the
+same destination.
 
 `cursor` reads a complete buffer. It is primed by its constructor:
 `current()` is the first event unless `done()`. `next(ec)` advances,

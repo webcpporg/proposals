@@ -16,9 +16,16 @@
 // decimal128-7.json hold only decimal text parse errors and are not read.
 //
 // Checks: every canonical encoding is accepted by the parser, the cursor and
-// the views with one trace and re-encoded bit for bit; degenerate encodings
-// are accepted by the documented lenient policies and re-encode canonically;
-// every decode error is rejected identically by the three readers.
+// the views with one trace and re-encoded bit for bit; every decode error is
+// rejected identically by the three readers. Of the four degenerate
+// encodings, three are arrays with keys other than "0", "1", ...: the strict
+// default refuses them with invalid_array_key, the lenient array-key policy
+// reads them, and the encoder writes them back canonically. The fourth is a
+// regex whose options are unsorted: the default policy preserves options as
+// read, the sorted policy refuses them with unsorted_regex_options, and the
+// library has no canonicalising path (its encoder refuses unsorted options);
+// the canonical form is produced by the test's re-encoder, which sorts and
+// de-duplicates the options as a set before writing.
 
 #include "build.hpp"
 #include "support.hpp"
@@ -61,6 +68,7 @@ struct tally {
     std::size_t converted{};
     std::size_t decode_errors{};
     std::size_t strict_refusals{};
+    std::size_t unsorted_options{};
     std::map<std::string, std::size_t> codes;
 };
 
@@ -114,6 +122,15 @@ void valid_case(std::string const& where, json::object const& c, tally& t) {
         if (!strict.ok) {
             BOOST_TEST(strict.code == bson::errc::invalid_array_key);
             ++t.strict_refusals;
+        } else {
+            // Accepted by default: only the regex options differ from the
+            // canonical form, and the sorted policy says so.
+            bson::parse_options sorted;
+            sorted.regex_options = bson::regex_option_policy::sorted;
+            auto const refused = via_cursor(degenerate, sorted);
+            BOOST_TEST(!refused.ok);
+            BOOST_TEST(refused.code == bson::errc::unsorted_regex_options);
+            ++t.unsorted_options;
         }
     }
     if (auto const v = text_of(c, "converted_bson"); !v.empty()) {
@@ -180,8 +197,11 @@ int main(int argc, char** argv) {
     BOOST_TEST_EQ(t.degenerate, 4u);
     BOOST_TEST_EQ(t.converted, 11u);
     BOOST_TEST_EQ(t.strict_refusals, 3u);
-    std::printf("corpus: %zu valid, %zu degenerate, %zu converted, %zu decode errors\n", t.valid,
-                t.degenerate, t.converted, t.decode_errors);
+    BOOST_TEST_EQ(t.unsorted_options, 1u);
+    std::printf(
+        "corpus: %zu valid, %zu degenerate (%zu array keys, %zu unsorted regex options), "
+        "%zu converted, %zu decode errors\n",
+        t.valid, t.degenerate, t.strict_refusals, t.unsorted_options, t.converted, t.decode_errors);
     for (auto const& [code, n] : t.codes)
         std::printf("  %-32s %zu\n", code.c_str(), n);
     return boost::report_errors();

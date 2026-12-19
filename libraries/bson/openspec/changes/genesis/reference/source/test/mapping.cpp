@@ -431,6 +431,16 @@ void collections() {
     error_code ec;
     BOOST_TEST(bson::serialize(counts{{std::string("a\0b", 3), 1}}, ec).empty());
     BOOST_TEST(ec == errc::embedded_null);
+    // Nested too: a manifest tag is an element name of an embedded document.
+    model::manifest const nested{{{"a", 1}}, {{std::string("t\0", 2), "v"}}};
+    BOOST_TEST(bson::serialize(nested, ec).empty());
+    BOOST_TEST(ec == errc::embedded_null);
+    bytes pushed;
+    bson::append_sink<bytes> sink(pushed);
+    bson::encoder<bson::append_sink<bytes>> e(sink);
+    auto const written = bson::adapters::write(e, nested);
+    BOOST_TEST(!written);
+    BOOST_TEST(e.error() == errc::embedded_null);
     BOOST_TEST(bson::serialize(counts{{"\xc3", 1}}, ec).empty());
     BOOST_TEST(ec == errc::invalid_utf8);
 }
@@ -454,6 +464,132 @@ void boost_destinations() {
     BOOST_TEST(read_all(repeated, cat) == errc::sink_rejected);
 }
 
+/** Feed a whole document to a typed parser after reset() and check the stored value. */
+template <class T>
+void read_after_reset(bson::parser_for<T>& p, T const& out, bytes const& input, T const& expected) {
+    p.reset();
+    BOOST_TEST(!p.handler().done());
+    error_code ec;
+    BOOST_TEST_EQ(p.write_some(false, input, ec), input.size());
+    BOOST_TEST(!ec);
+    BOOST_TEST(p.done());
+    BOOST_TEST(p.handler().done());
+    BOOST_TEST(out == expected);
+}
+
+// A typed parser is reusable after reset(), whatever ended the previous root:
+// each root starts from a clean nesting count, scope count and reader.
+void parser_reuse() {
+    model::file_entry const expected{"good", 7};
+    auto const good = entry("good", 7);
+    wire::project_options const ignore{.unknown = wire::unknown_keys::ignore};
+    error_code ec;
+
+    // A success, then another root.
+    {
+        model::file_entry out;
+        bson::parser_for<model::file_entry> p({}, &out);
+        p.write_some(false, entry("first", 1), ec);
+        BOOST_TEST(!ec);
+        BOOST_TEST(out == (model::file_entry{"first", 1}));
+        read_after_reset(p, out, good, expected);
+    }
+    // A refusal at the root and one two levels down.
+    {
+        model::file_entry out;
+        bson::parser_for<model::file_entry> p({}, &out);
+        p.write_some(false,
+                     doc({elem(0x02, "name", str("x")), elem(0x10, "zzz", i32(1)),
+                          elem(0x12, "length", le(1, 8))}),
+                     ec);
+        BOOST_TEST(ec == errc::unknown_field);
+        read_after_reset(p, out, good, expected);
+    }
+    {
+        model::manifest out;
+        bson::parser_for<model::manifest> p({}, &out);
+        auto const files = doc(
+            {elem(0x03, "0", doc({elem(0x02, "name", str("a")), elem(0x02, "extra", str("b"))}))});
+        p.write_some(false, doc({elem(0x04, "files", files), elem(0x03, "tags", doc({}))}), ec);
+        BOOST_TEST(ec == errc::unknown_field);
+        model::manifest const value{{{"a.bin", 1}}, {{"k", "v"}}};
+        read_after_reset(p, out,
+                         doc({elem(0x04, "files", doc({elem(0x03, "0", entry("a.bin", 1))})),
+                              elem(0x03, "tags", doc({elem(0x02, "k", str("v"))}))}),
+                         value);
+    }
+    // A malformation inside a code with scope, whose contents are hidden from
+    // the reader: the boolean of the scope is 5.
+    {
+        model::file_entry out;
+        bson::parser_for<model::file_entry> p({}, &out, ignore);
+        p.write_some(false,
+                     doc({elem(0x0f, "w", code_with_scope("", doc({elem(0x08, "b", byte1(5))})))}),
+                     ec);
+        BOOST_TEST(ec == errc::invalid_boolean);
+        read_after_reset(p, out, good, expected);
+    }
+    // fail() at every byte of a document with nesting and a code with scope.
+    auto const nested =
+        doc({elem(0x03, "skip", doc({elem(0x04, "a", doc({elem(0x10, "0", i32(1))}))})),
+             elem(0x0f, "w", code_with_scope("f", doc({elem(0x03, "s", doc({}))}))),
+             elem(0x02, "name", str("n")), elem(0x12, "length", le(3, 8))});
+    for (std::size_t k = 0; k < nested.size(); ++k) {
+        model::file_entry out;
+        bson::parser_for<model::file_entry> p({}, &out, ignore);
+        BOOST_TEST_EQ(p.write_some(true, bson::byte_view(nested).first(k), ec), k);
+        BOOST_TEST(!ec);
+        p.fail(errc::unsupported_value);
+        BOOST_TEST_EQ(p.write_some(false, nested, ec), 0u);
+        BOOST_TEST(ec == errc::unsupported_value);
+        read_after_reset(p, out, nested, model::file_entry{"n", 3});
+        read_after_reset(p, out, good, expected);
+    }
+    // A map root after a failed one holds the new entries only.
+    {
+        counts out;
+        bson::parser_for<counts> p({}, &out);
+        p.write_some(false, doc({elem(0x10, "a", i32(1)), elem(0x02, "b", str("x"))}), ec);
+        BOOST_TEST(ec == errc::type_mismatch);
+        read_after_reset(p, out, doc({elem(0x10, "c", i32(3))}), counts{{"c", 3}});
+    }
+}
+
+// The throwing forms report the error codes of the error_code forms.
+void throwing() {
+#ifndef WEBCPP_BSON_NO_EXCEPTIONS
+    auto const input = entry("demo", 42);
+    std::string const text(reinterpret_cast<char const*>(input.data()), input.size());
+    model::file_entry out;
+    bson::parse_into(out, input);
+    BOOST_TEST(out == (model::file_entry{"demo", 42}));
+    out = {};
+    bson::parse_into(out, std::string_view(text));
+    BOOST_TEST(out == (model::file_entry{"demo", 42}));
+    auto const doc_view = bson::parse_view(input).value();
+    out = {};
+    bson::adapters::project(doc_view.root(), out);
+    BOOST_TEST(out == (model::file_entry{"demo", 42}));
+    auto const unknown = doc({elem(0x02, "name", str("x")), elem(0x10, "zzz", i32(1))});
+    std::string const unknown_text(reinterpret_cast<char const*>(unknown.data()), unknown.size());
+    auto code_of = [](auto&& f) {
+        try {
+            f();
+        } catch (boost::system::system_error const& e) {
+            return e.code();
+        }
+        return error_code{};
+    };
+    BOOST_TEST(code_of([&] { bson::parse_into(out, unknown); }) == errc::unknown_field);
+    BOOST_TEST(code_of([&] { bson::parse_into(out, std::string_view(unknown_text)); }) ==
+               errc::unknown_field);
+    auto const unknown_view = bson::parse_view(unknown).value();
+    BOOST_TEST(code_of([&] { bson::adapters::project(unknown_view.root(), out); }) ==
+               errc::unknown_field);
+    BOOST_TEST(out == (model::file_entry{"demo", 42}));
+#endif
+}
+
 }  // namespace
 
 int main() {
@@ -466,5 +602,7 @@ int main() {
     native_leaves();
     collections();
     boost_destinations();
+    parser_reuse();
+    throwing();
     return boost::report_errors();
 }

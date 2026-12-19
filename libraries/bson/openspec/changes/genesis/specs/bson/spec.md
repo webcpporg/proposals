@@ -220,7 +220,10 @@ strings, `std::vector<std::byte>` to binary subtype 0x00, signed integers up to 
 int32, 64-bit signed integers and unsigned integers up to 32 bits to int64, `std::uint64_t` to
 int64 with `unsupported_value` above the int64 maximum, `double` to double, and maps with
 `std::string` keys to documents. Reading SHALL be exact and range checked, records SHALL be
-closed, and a refused insertion SHALL be reported. A root SHALL be a document at compile time.
+closed, and a refused insertion SHALL be reported. A root SHALL be a document at compile time;
+`float`, the character types and maps without `std::string` keys SHALL be refused at compile
+time. Element names written from map keys SHALL be refused with `embedded_null` when they hold
+0x00, at any depth.
 
 #### Scenario: B16 The shared file entry
 
@@ -239,13 +242,22 @@ closed, and a refused insertion SHALL be reported. A root SHALL be a document at
 
 `parse_into` SHALL decode one complete document directly through the parser, SHALL report
 malformed input as malformed even after the destination refused a value, and `parser_for<T>`
-SHALL accept the same input in fragments.
+SHALL accept the same input in fragments. After `reset()`, a `parser_for<T>` SHALL read its next
+root as a fresh parser would, whatever ended the previous root.
 
 #### Scenario: B17 Malformation after a refusal
 
 - **GIVEN** a document whose unknown first name precedes an int32 that overruns the document
 - **WHEN** `parse_into` reads it into a closed record
 - **THEN** the error is `element_overrun`
+
+#### Scenario: B17 Reuse after a failure
+
+- **GIVEN** a `parser_for<file_entry>` stopped by a refusal, by a malformation inside a code with
+  scope, or by `fail()` at any byte of a nested document
+- **WHEN** it is reset and fed a valid document
+- **THEN** the error is clear, the parser and its handler are done, and the destination holds
+  the new document
 
 ### Requirement: B18 Generic events and the bridge
 

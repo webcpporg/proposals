@@ -56,9 +56,13 @@ namespace webcpp::bson {
     without the suffix receives the last fragment, which may be empty.
     Optional callbacks, detected with `requires`: `on_text_size(element_type,
     std::size_t, ec)` before the first fragment of a string, code, symbol or
-    namespace, and `on_binary_size(std::size_t, std::uint8_t subtype, ec)`
-    before the first fragment of binary data. Fragments are provisional: a
-    later error invalidates everything delivered for the document.
+    namespace, `on_binary_size(std::size_t, std::uint8_t subtype, ec)`
+    before the first fragment of binary data, and `on_reset() noexcept`,
+    called by reset(). A new root starts only after construction or reset(),
+    so a handler that keeps state per root (nesting, a partial value) clears
+    it in on_reset() and begins every root clean, whether the previous root
+    completed, failed or was abandoned. Fragments are provisional: a later
+    error invalidates everything delivered for the document.
     @tparam Handler Receiver of the named callbacks.
 */
 template <class Handler>
@@ -197,12 +201,20 @@ public:
     */
     [[nodiscard]] std::size_t position() const noexcept { return machine_.position(); }
 
-    /** Forget the input, the failure and completion; keep the handler. */
+    /** Forget the input, the failure and completion; keep the handler.
+
+        A handler providing `on_reset() noexcept` is told, so it can forget
+        the state of the previous root.
+    */
     void reset() noexcept {
         machine_.reset();
         error_.clear();
         error_offset_ = 0;
         done_ = false;
+        if constexpr (requires { handler_.on_reset(); }) {
+            static_assert(noexcept(handler_.on_reset()), "on_reset() must be noexcept");
+            handler_.on_reset();
+        }
     }
 
     /** Stop the parser with an error until reset.

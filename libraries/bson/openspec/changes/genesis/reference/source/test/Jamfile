@@ -16,16 +16,20 @@ webcpp.compile config_no_exceptions : config.cpp : <exception-handling>off ;
 webcpp.compile config_all_off : config.cpp : <define>WEBCPP_NO_EXCEPTIONS <define>WEBCPP_TEST_BSON_ALL_OFF ;
 webcpp.compile config_developer_defined : config.cpp : <define>WEBCPP_BSON_NO_EXCEPTIONS <define>WEBCPP_TEST_BSON_DEVELOPER_DEFINED ;
 webcpp.compile ranges : ranges.cpp ;
+webcpp.compile concepts : concepts.cpp ;
 webcpp.compile-fail negative_view_temporary : negative/view_temporary.cpp ;
 webcpp.compile-fail negative_view_owner : negative/view_owner.cpp ;
 webcpp.compile-fail negative_cursor_temporary : negative/cursor_temporary.cpp ;
+webcpp.compile-fail negative_wire_cursor_temporary : negative/wire_cursor_temporary.cpp ;
 webcpp.compile-fail negative_forward_sink : negative/forward_sink.cpp ;
 webcpp.compile-fail negative_mutable_key : negative/mutable_key.cpp ;
 webcpp.compile-fail negative_integer_bool : negative/integer_bool.cpp ;
 webcpp.compile-fail negative_sequence_root : negative/sequence_root.cpp ;
 webcpp.compile-fail negative_float_field : negative/float_field.cpp ;
+webcpp.compile-fail negative_char_field : negative/char_field.cpp ;
 webcpp.compile-fail negative_integer_key : negative/integer_key.cpp ;
 webcpp.compile-fail negative_char_array_input : negative/char_array_input.cpp ;
+webcpp.compile-fail negative_char_array_throwing : negative/char_array_throwing.cpp ;
 
 # Normative grammar: every type, every boundary, every error with its offset.
 webcpp.run grammar : grammar.cpp ;

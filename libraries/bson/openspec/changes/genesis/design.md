@@ -98,8 +98,13 @@ small unsigned values as int32 (a type that depends on the value); mapping `floa
 
 `parse_into` drives `wire::typed_reader` from the parser's named callbacks, with no index. When
 the destination refuses a value, the rest of the input is validated without delivery so that
-malformed input is always reported as malformed. Rejected: indexing first (extra pass and
-memory); reporting whichever error comes first (the error would depend on the destination).
+malformed input is always reported as malformed. The handler's nesting count, hidden scope count
+and reader belong to one root; `basic_parser::reset()` calls an optional `on_reset() noexcept`
+of its handler, which clears them, so a `parser_for<T>` is reusable after a success, a refusal, a
+malformation or `fail()`. Rejected: indexing first (extra pass and memory); reporting whichever
+error comes first (the error would depend on the destination); a separate root-begin callback
+(the handler would keep stale state, and report a stale `done()`, until the next root's first
+event).
 
 ### D11. The bridge keeps BSON integer types
 

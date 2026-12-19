@@ -234,6 +234,33 @@ void misuse() {
             return e.key(std::string_view("a\0b", 3));
         },
         errc::embedded_null);
+    // The same in an embedded document and in the scope of a code with scope.
+    expect_refusal(
+        [](enc& e) {
+            (void)e.begin_document();
+            (void)e.key("d");
+            (void)e.begin_document();
+            return e.key(std::string_view("a\0b", 3));
+        },
+        errc::embedded_null);
+    expect_refusal(
+        [](enc& e) {
+            (void)e.begin_document();
+            (void)e.key("a");
+            (void)e.begin_array();
+            (void)e.begin_document();
+            return e.key(std::string_view("\0", 1));
+        },
+        errc::embedded_null);
+    expect_refusal(
+        [](enc& e) {
+            (void)e.begin_document();
+            (void)e.key("w");
+            (void)e.begin_code_with_scope("f");
+            (void)e.begin_document();
+            return e.key(std::string_view("x\0", 2));
+        },
+        errc::embedded_null);
     expect_refusal(
         [](enc& e) {
             (void)e.begin_document();

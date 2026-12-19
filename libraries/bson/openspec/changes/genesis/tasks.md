@@ -1,7 +1,7 @@
 ## 1. Recognizer and readers
 
 - [x] 1.1 One resumable recognizer with bounds before content, fragments and an explicit stack (test grammar, streaming).
-- [x] 1.2 Push parser with named callbacks, size callbacks, sticky errors, fail and reset (test streaming).
+- [x] 1.2 Push parser with named callbacks, size callbacks, sticky errors, fail and reset; reset notifies a handler with on_reset (test streaming).
 - [x] 1.3 Cursor with single and sequence framing, skip and sticky failures; wire_cursor for Wire (test cursor).
 - [x] 1.4 Views over PMR and caller storage with exact intervals and lifetime refusals (test views, negative tests).
 
@@ -12,7 +12,7 @@
 
 ## 3. Wire binding
 
-- [x] 3.1 Binding, structural writer, typed parsing through the parser, projection and serialize (test mapping).
+- [x] 3.1 Binding, structural writer, typed parsing through the parser, projection and serialize; parser_for reusable after any failure; compile-time exclusions (tests mapping, concepts, negative tests).
 - [x] 3.2 Event writer, adapters::forward and lossless copies of canonical input (test bridge).
 - [x] 3.3 Typed properties over random values with recorded seeds (tests property, differential).
 - [x] 3.4 Optional Codecs adapter and target `//codecs` (test codecs).

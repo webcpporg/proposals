@@ -29,10 +29,14 @@ the example `mapping`. Removing `[[no_unique_address]]` from that member of
 ## Oracle
 
 With `WEBCPP_BSON_CORPUS` pointing at the MongoDB BSON corpus (commit `49d9ac2`), the Apple Clang
-run of the test `corpus` accepted all 731 valid cases (4 degenerate with the lenient array-key
-policy, 11 converted) with identical traces from the parser, the cursor and the views and bit-exact
-re-encoding, and rejected all 75 decode errors with the same error and offset from all three. The
-other lanes ran without the corpus and report it skipped.
+run of the test `corpus` accepted all 731 valid cases and their 11 converted forms with identical
+traces from the parser, the cursor and the views, re-encoded every canonical form bit for bit,
+and rejected all 75 decode errors with the same error and offset from all three. Of the 4
+degenerate forms, the 3 arrays with non-canonical keys are refused by the strict default and read
+with the lenient array-key policy; the regex with unsorted options is read by the default
+policy, which preserves options, and refused by `regex_option_policy::sorted`. The library has no
+path that reorders regex options: the canonical re-encoding of that case comes from the test's
+re-encoder, which sorts them. The other lanes ran without the corpus and report it skipped.
 
 ## Documentation and measurements
 

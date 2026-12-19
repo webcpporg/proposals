@@ -47,7 +47,10 @@ namespace webcpp::bson::adapters::detail {
     native leaves read; regex, DBPointer, JavaScript, symbol and code with
     scope carry no data, because no leaf reads them. The code and scope of a
     code with scope are validated by the parser and never delivered. Keys
-    and strings keep their fragments, so input may be split anywhere.
+    and strings keep their fragments, so input may be split anywhere. The
+    nesting count, the hidden scope count and the typed reader belong to one
+    root: on_reset() clears them, so a parser reset after a success, a
+    refusal, a malformation or fail() reads its next root from a clean state.
     @tparam T A document destination.
 */
 template <document_destination T>
@@ -151,9 +154,21 @@ public:
         : out_(out), mapping_(mapping) {}
 
     /** Whether the root value is complete and stored.
-        @return True after the root document's end.
+        @return True after the root document's end, until the parser resets.
     */
     [[nodiscard]] bool done() const noexcept { return done_; }
+
+    /** Forget the previous root, called by basic_parser::reset().
+
+        The destination keeps what the previous root stored; the next root
+        assigns a record when it completes and clears a map when it starts.
+    */
+    void on_reset() noexcept {
+        reader_.reset();
+        depth_ = 0;
+        hidden_ = 0;
+        done_ = false;
+    }
 
     /** Open the root, a document value or a scope. */
     bool on_document_begin(std::size_t, code& ec) { return open(wire::event_kind::begin_map, ec); }
@@ -333,7 +348,9 @@ namespace webcpp::bson {
     then feed it with write_some(); it stops at the end of the root document.
     Each root starts a fresh typed reader: a record root is assigned when its
     document closes, a map root is cleared at its start and receives each
-    complete entry. The handler's done() reports a stored root.
+    complete entry. The handler's done() reports a stored root. After a
+    success, a refusal, a malformation or fail(), reset() makes the parser
+    ready for the next root with the same destination.
     @tparam T A described record or a dynamic map.
 */
 template <adapters::document_destination T>
@@ -404,6 +421,16 @@ template <class T, std::size_t N>
 void parse_into(T&, char const (&)[N], boost::system::error_code&, parse_options const& = {},
                 wire::project_options = {}) = delete;
 
+/** A character array is refused without an error code too, for the same reason.
+
+    Declared in both exception modes, so the refusal never depends on them.
+    @tparam T Destination type.
+    @tparam N Array extent.
+*/
+template <class T, std::size_t N>
+void parse_into(T&, char const (&)[N], parse_options const& = {},
+                wire::project_options = {}) = delete;
+
 #ifndef WEBCPP_BSON_NO_EXCEPTIONS
 /** Decode one complete BSON document, throwing boost::system::system_error on failure.
     @tparam T A described record or a dynamic map.
@@ -419,6 +446,20 @@ void parse_into(T& out, byte_view input, parse_options const& options = {},
     bson::parse_into(out, input, ec, options, mapping);
     if (ec)
         boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+}
+
+/** Decode one complete BSON document held in characters, throwing
+    boost::system::system_error on failure.
+    @tparam T A described record or a dynamic map.
+    @param out Destination kept disjoint from the input.
+    @param input One complete document, embedded zeroes included.
+    @param options Limits and reading policies.
+    @param mapping Policy for unknown record keys.
+*/
+template <adapters::document_destination T>
+void parse_into(T& out, std::string_view input, parse_options const& options = {},
+                wire::project_options mapping = {}) {
+    bson::parse_into(out, as_bytes(input), options, mapping);
 }
 #endif
 

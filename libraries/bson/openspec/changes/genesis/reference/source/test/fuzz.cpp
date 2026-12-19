@@ -7,8 +7,9 @@
 // Fuzz entry: the parser (whole and split), the cursor and the views read the
 // same bytes and must agree; accepted input keeps every interval inside the
 // input and re-encodes canonically; the generic bridge copies canonical
-// input exactly; parse_into and project agree on typed destinations. Any
-// disagreement aborts.
+// input exactly; parse_into and project agree on typed destinations; a typed
+// parser that read any prefix of the input, then reset, reads a valid
+// document exactly. Any disagreement aborts.
 
 #include "model.hpp"
 #include "support.hpp"
@@ -61,6 +62,25 @@ void typed(bson::byte_view input, bson::parse_options const& o, webcpp::wire::pr
     error_code b;
     bson::adapters::project(doc->root(), projected, b, m);
     if (a != b || (!a && !(direct == projected)))
+        std::abort();
+}
+
+/** Whatever a typed parser read before, reset() makes its next root exact. */
+template <class T>
+void reused(bson::byte_view input, bson::parse_options const& o, webcpp::wire::project_options m,
+            std::vector<std::byte> const& valid, T const& expected) {
+    T out{};
+    bson::parser_for<T> p(o, &out, m);
+    error_code ec;
+    auto const half = input.size() / 2;
+    auto const n = p.write_some(true, input.first(half), ec);
+    if (!ec)
+        p.write_some(false, input.subspan(n), ec);
+    p.reset();
+    if (p.handler().done())
+        std::abort();
+    p.write_some(false, valid, ec);
+    if (ec || !p.done() || !p.handler().done() || !(out == expected))
         std::abort();
 }
 
@@ -140,6 +160,13 @@ extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size
     check(input, o);
     typed<model::manifest>(input, o, {.unknown = webcpp::wire::unknown_keys::ignore});
     typed<std::map<std::string, std::int64_t>>(input, o, {});
+    static model::manifest const expected{{{"a", 1}}, {{"k", "v"}}};
+    static auto const valid = [] {
+        error_code ec;
+        return bson::serialize(expected, ec);
+    }();
+    reused(input, o, {.unknown = webcpp::wire::unknown_keys::ignore}, valid, expected);
+    reused(input, o, {}, valid, expected);
     o.array_keys = bson::array_key_policy::accept;
     check(input, o);
     typed<model::manifest>(input, o, {});

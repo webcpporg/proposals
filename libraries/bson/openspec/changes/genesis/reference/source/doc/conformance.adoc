@@ -137,11 +137,16 @@ The mission fixture `{"a": int32(42)}` is `0c 00 00 00 10 61 00 2a 00 00 00
 [#bson-interoperability]
 === Interoperability
 
-The readers accept every canonical, degenerate (with the lenient array-key
-policy) and converted encoding of the MongoDB BSON corpus at commit
-`49d9ac24315a5d4b3d0ab367bdc42b4374dd5e6d` and reject each of its 75 decode
-errors identically from all three readers; canonical encodings re-encode
-bit for bit. The corpus is licensed CC BY-NC-SA 3.0 US, so it is not part of
+The readers accept every canonical and converted encoding of the MongoDB
+BSON corpus at commit `49d9ac24315a5d4b3d0ab367bdc42b4374dd5e6d`, and its
+four degenerate encodings: three arrays with non-canonical keys, read with
+the lenient array-key policy, and one regex with unsorted options, which the
+default policy preserves and `regex_option_policy::sorted` refuses. They
+reject each of its 75 decode errors identically from all three readers.
+Canonical encodings re-encode bit for bit. The degenerate arrays re-encode
+canonically because writers generate array keys; the library has no path
+that reorders regex options, so the canonical form of the degenerate regex
+comes from the test's re-encoder, which sorts them. The corpus is licensed CC BY-NC-SA 3.0 US, so it is not part of
 this library: the test `corpus` reads it from the directory named by the
 environment variable `WEBCPP_BSON_CORPUS` and reports itself skipped when
 the variable is not set. Every fixture of the test suite is written from the

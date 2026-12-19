@@ -203,6 +203,7 @@ void failures() {
     sticky(shapes::wide{std::uint64_t{1} << 63}, errc::unsupported_value);
     sticky(shapes::note{"\xc3\x28"}, errc::invalid_utf8);
     sticky(std::map<std::string, int>{{std::string("a\0", 2), 1}}, errc::embedded_null);
+    sticky(model::manifest{{{"a", 1}}, {{std::string("t\0", 2), "v"}}}, errc::embedded_null);
     bson::limits small;
     small.max_document_size = 20;
     sticky(model::file_entry{"a long enough name", 1}, errc::document_too_large, {.limits = small});
