@@ -18,12 +18,13 @@ counts once); examples are the transcripts B2 compared, both modes together.
 | WASIp3, wasi-sdk 34.0, Wasmtime 47.0.3 | 60/60 | 61/61 | 10/10 |
 | Emscripten 6.0.11, Node | 60/60 | 61/61 | 10/10 |
 
-Every lane ran from scratch (`b2 -a`) against the Wire reference of the same date, and the report
-of each passed. The allocation test runs natively only: it replaces `operator new`. The test
-`corpus` runs on every lane. Built separately with Apple Clang at `-O1` under AddressSanitizer and
-UndefinedBehaviorSanitizer, the 14 test programs other than `allocation` pass in both exception
-modes with no report, `corpus` reading the committed corpus. Clang 18.1 passes since Wire commit
-5d8dcf8 removed the `[[no_unique_address]]` member on which it crashed.
+Every lane ran from scratch (`b2 -a`) against the Wire reference of the same date, after the MSVC
+fixes below, and the report of each passed. The allocation test runs natively only: it replaces
+`operator new`. The test `corpus` runs on every lane. Built separately with Apple Clang at `-O1`
+under AddressSanitizer and UndefinedBehaviorSanitizer, the 14 test programs other than
+`allocation` pass in both exception modes with no report, `corpus` reading the committed corpus.
+Clang 18.1 passes since Wire commit 5d8dcf8 removed the `[[no_unique_address]]` member on which it
+crashed.
 
 ## Lint
 
@@ -31,9 +32,52 @@ clang-format and clang-tidy of wasi-sdk 34 (Clang 23.1.0), with `tools/lint/lint
 over the compilation database `tools/lint/compile_commands.py` writes from B2's dry runs on the
 four targets (each translation unit with and without exceptions, the aggregate of the public
 headers and each public header alone), and the lint's pattern rules and Pyright: no finding in
-this library's files. clang-tidy still reports five findings in headers of Config (three
-`#elifdef` forms) and Wire (a redundant parenthesis, a lambda that can be `const`), which their
-owners fix.
+this library's files. With Config and Secure taken from their lint branches (which spell
+single-macro conditions with `#elifdef`) and the Wire reference of the same date, clang-tidy
+reports no finding in their headers either.
+
+## MSVC
+
+The first MSVC 14.3 and 14.5 lanes (x64 debug, Boost 1.93, `/W4 /WX`, both exception modes) ran an
+earlier snapshot of this reference: 37 of 61 tests passed with exceptions and 38 of 62 without,
+and no example ran, mostly because of a warning in a header every program includes. Each finding
+is fixed below; the MSVC rerun is pending.
+
+- C4333 in `detail::store_le`, reached from the pull encoder's single-byte writes: it shifted a
+  1-byte value right by 8. A 1-byte value is now stored without a shift.
+- A library defect: over caller storage, `document_view` built an empty `std::pmr::vector` over
+  `std::pmr::null_memory_resource()`. A debug MSVC container allocates a proxy through its
+  allocator whenever it is constructed or moved, so `parse_view` into fixed storage threw
+  `std::bad_alloc` in a `noexcept` constructor and ended the program. The owned records are now
+  an optional vector, built only when the index owns them, and the test `views` checks that
+  fixed storage takes nothing from the frames resource, the default resource or the null
+  resource, when the document is built or moved, and that nothing throws.
+- The test `views` counted those proxies among a resource's allocations: its counts now leave
+  out a standard container's own block, measured once in
+  [test/bookkeeping.hpp](source/test/bookkeeping.hpp) as Codecs, Document and Trystero do, and
+  stay as asserted on the other standard libraries.
+- The allocation test called `std::aligned_alloc`, which MSVC lacks: the aligned forms of its
+  replaced allocation functions use `_aligned_malloc` and `_aligned_free` on Windows, as
+  Bencode's allocation test does. Its resource drew from `std::pmr::new_delete_resource()`, which
+  under `/MDd` lives in the runtime DLL beyond the replaced `operator new`: it now draws from the
+  replaced `operator new` itself, releasing through the unsized aligned form, which the standard
+  library also declares under Clang 18, so both counts see every block.
+- C4996 on `std::getenv` in the test `corpus`: the corpus directory variable is read with
+  `_dupenv_s` under MSVC; no warning is disabled.
+
+The library was searched for further instances: there is no other shift of a possibly 1-byte
+value, environment read, `aligned_alloc` or standard container over a null resource, no `u8`
+literal or non-ASCII source byte, no plain `if` on a constant, no statement after an
+`if constexpr` that returns, no unknown attribute, and no comparison of mixed signedness that
+Clang's `-Wsign-compare` sees or that involves a `numeric_limits` bound. The other
+exact allocation counts (the allocation and streaming tests') involve no standard container, or
+see its block on both sides. Locals hiding other declarations were searched with Clang's
+`-Wshadow-all`, GCC's `-Wshadow` and a walk of Clang's syntax trees of every test and example;
+none of the kinds MSVC reported in the other libraries was found. Three changes are
+precautions: two parameterless lambdas with a trailing return type (`[&] -> std::size_t`, a C++23
+form that no MSVC lane has compiled yet) now deduce it; six `std::numeric_limits<T>::max()` calls
+in the headers are parenthesised against a `windows.h` `max` macro, as the Wire core does; and a
+test loop variable named `round`, which hides the C library's function, is renamed.
 
 ## Oracle
 
@@ -59,5 +103,6 @@ other builds; [the results](source/bench/README.md) give the numbers and their l
 
 ## Pending
 
-MSVC, Chrome and Firefox lanes; the cross-format conformance suite (owned by the Wire lead); the
-owner's rulings on the open questions O2 to O6 of the [design](../design.md).
+The MSVC 14.3 and 14.5 rerun after the fixes above; the Chrome and Firefox lanes; the cross-format
+conformance suite (owned by the Wire lead); the owner's rulings on the open questions O2 to O6 of
+the [design](../design.md).
