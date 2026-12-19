@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-19
+webcpp:
+  library: ubjson
+  title: "ubjson: Universal Binary JSON Draft 12 with streaming events, borrowed views and the Wire mapping"
+  kind: own
+  port_of: null
+  status: draft
+  release: null
+  implementation: libraries/ubjson/openspec/changes/genesis/reference/source
+  decided: null

@@ -1,0 +1,43 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+import webcpp ;
+
+# Every test sees the optional Codecs target, so codecs.hpp also compiles
+# alone; only codecs.cpp and the headers-alone check of codecs.hpp use it.
+project : requirements <library>/webcpp/ubjson//ubjson <library>/webcpp/ubjson//codecs ;
+webcpp.targets native emscripten wasip2 wasip3 ;
+webcpp.headers-alone ubjson : ../include ;
+
+webcpp.compile config : config.cpp ;
+webcpp.compile config_no_exceptions : config.cpp : <exception-handling>off ;
+webcpp.compile config_all_off : config.cpp : <define>WEBCPP_NO_EXCEPTIONS <define>WEBCPP_TEST_UBJSON_ALL_OFF ;
+webcpp.compile config_developer_defined : config.cpp : <define>WEBCPP_UBJSON_NO_EXCEPTIONS <define>WEBCPP_TEST_UBJSON_DEVELOPER_DEFINED ;
+webcpp.compile concepts : concepts.cpp ;
+webcpp.compile fuzz : fuzz.cpp ;
+webcpp.compile-fail negative_view_temporary : negative/view_temporary.cpp ;
+webcpp.compile-fail negative_document_rvalue : negative/document_rvalue.cpp ;
+webcpp.compile-fail negative_cursor_temporary : negative/cursor_temporary.cpp ;
+webcpp.compile-fail negative_integer_bool : negative/integer_bool.cpp ;
+webcpp.compile-fail negative_encoder_char : negative/encoder_char.cpp ;
+webcpp.compile-fail negative_encoder_bool : negative/encoder_bool.cpp ;
+webcpp.compile-fail negative_mapping_char : negative/mapping_char.cpp ;
+webcpp.compile-fail negative_mapping_collision : negative/mapping_collision.cpp ;
+webcpp.compile-fail negative_mapping_multimap : negative/mapping_multimap.cpp ;
+webcpp.run grammar : grammar.cpp ;
+webcpp.run streaming : streaming.cpp ;
+webcpp.run cursor : cursor.cpp ;
+webcpp.run views : views.cpp ;
+webcpp.run encoder : encoder.cpp ;
+webcpp.run allocation : allocation.cpp : : native ;
+webcpp.run differential : differential.cpp ;
+webcpp.run fuzz_smoke : fuzz_smoke.cpp fuzz.cpp ;
+webcpp.run fuzz_encoder : fuzz_encoder.cpp ;
+webcpp.run mapping : mapping.cpp ;
+webcpp.run serializer : serializer.cpp ;
+webcpp.run bridge : bridge.cpp ;
+webcpp.run property : property.cpp ;
+webcpp.run codecs : codecs.cpp ;
