@@ -27,7 +27,7 @@ namespace webcpp::test {
 
 /** Valid documents, each small enough for exhaustive splitting. */
 inline std::vector<bytes> valid_fixtures() {
-    bytes const id = hex("56e1fc72e0c917e9c4714161");
+    bytes const id = hex("0102030405060708090a0b0c");
     return {
         hex("0c 00 00 00 10 61 00 2a 00 00 00 00"),
         doc({}),
@@ -64,6 +64,7 @@ struct broken {
 /** Malformed inputs whose root length covers the input exactly or overruns it. */
 inline std::vector<broken> broken_fixtures() {
     using bson::errc;
+    auto const scope = doc({elem(0x10, "m", i32(2)), elem(0x10, "n", i32(3))});
     return {
         {hex("ffffffff 10 6100 2a000000 00"), errc::negative_length, 0},
         {hex("04000000 10 6100 2a000000 00"), errc::document_too_short, 0},
@@ -74,17 +75,21 @@ inline std::vector<broken> broken_fixtures() {
         {hex("0c000000 14 6100 2a000000 00"), errc::unknown_element_type, 4},
         {hex("0c000000 10 616161616161 00"), errc::unterminated_cstring, 5},
         {hex("14000000 03 6100 0d000000 10 6100 2a000000 00 00"), errc::document_overrun, 7},
-        {hex("1000000002610004000000616263FF00"), errc::unterminated_string, 14},
-        {hex("0E00000002610002000000E90000"), errc::invalid_utf8, 11},
-        {hex("13000000057800060000000203000000FFFF00"), errc::invalid_old_binary_length, 12},
-        {hex("090000000862000200"), errc::invalid_boolean, 7},
-        {hex("280000000F6100000000000500000061626364001300000010780001000000107900010000000000"),
+        {doc({elem(0x02, "q", cat({i32(4), raw("xyz\x01")}))}), errc::unterminated_string, 14},
+        {doc({elem(0x02, "q", str("\xe9"))}), errc::invalid_utf8, 11},
+        {doc({elem(0x05, "z", cat({i32(6), byte1(2), i32(3), hex("1234")}))}),
+         errc::invalid_old_binary_length, 12},
+        {doc({elem(0x08, "t", byte1(3))}), errc::invalid_boolean, 7},
+        {cat({i32(40), byte1(0x0f), cstr("w"), i32(0), str("efgh"), scope, byte1(0)}),
          errc::invalid_code_with_scope_length, 7},
-        {hex("280000000F61001F0000000500000061626364001300000010780001000000107900010000000000"),
+        {cat({i32(40), byte1(0x0f), cstr("w"), i32(31), str("efgh"), scope, byte1(0)}),
          errc::document_overrun, 20},
-        {hex("100000000B61006162630069006D0000"), errc::unknown_element_type, 13},
-        {hex("1A0000000C610002000000E90056E1FC72E0C917E9C471416100"), errc::invalid_utf8, 11},
-        {hex("140000000461000B0000001030000A0000000000"), errc::element_overrun, 14},
+        {cat({i32(16), byte1(0x0b), cstr("r"), cstr("xyz"), cstr("s"), cstr("x"), byte1(0)}),
+         errc::unknown_element_type, 13},
+        {doc({elem(0x0c, "p", cat({str("\xe9"), hex("0102030405060708090a0b0c")}))}),
+         errc::invalid_utf8, 11},
+        {doc({elem(0x04, "v", cat({i32(11), elem(0x10, "0", i32(7)), byte1(0)}))}),
+         errc::element_overrun, 14},
         {hex("0d000000 04 6100 05000000 01 00"), errc::invalid_terminator, 11},
         {hex("08000000 0a ff00 00"), errc::invalid_utf8, 5},
     };

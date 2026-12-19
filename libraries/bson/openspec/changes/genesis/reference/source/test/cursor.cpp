@@ -314,7 +314,7 @@ void wire_drive() {
     // The regex's native data is its exact encoding: both cstrings.
     BOOST_TEST_EQ(ke[2].subtype, 0x0b);
     BOOST_TEST_EQ(to_hex(ke[2].data), to_hex(cat({cstr("^ab\xc3\xa9"), cstr("ix")})));
-    BOOST_TEST_EQ(to_hex(ke[4].data), to_hex(cat({str("db.c"), hex("56e1fc72e0c917e9c4714161")})));
+    BOOST_TEST_EQ(to_hex(ke[4].data), to_hex(cat({str("db.c"), hex("0102030405060708090a0b0c")})));
     BOOST_TEST_EQ(to_hex(ke[6].data), to_hex(str("f()")));
     BOOST_TEST_EQ(ke[8].subtype, 0x0e);
 

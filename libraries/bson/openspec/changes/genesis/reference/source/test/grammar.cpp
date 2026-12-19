@@ -126,14 +126,14 @@ void fixture_malformations() {
     expect_error({}, errc::incomplete_document, 0);
     expect_error(hex("0500"), errc::incomplete_document, 0);
     expect_error(hex("05000000"), errc::document_overrun, 0);
-    expect_error(hex("0500000001"), errc::invalid_terminator, 4);
-    expect_error(hex("07000000000000"), errc::unexpected_terminator, 4);
-    expect_error(hex("07000000800000"), errc::unknown_element_type, 4);
+    expect_error(cat({i32(5), byte1(0x7e)}), errc::invalid_terminator, 4);
+    expect_error(cat({i32(8), byte1(0), raw("zz"), byte1(0)}), errc::unexpected_terminator, 4);
+    expect_error(cat({i32(8), byte1(0x20), raw("zz"), byte1(0)}), errc::unknown_element_type, 4);
 }
 
 // Every element type of BSON 1.1 in one document, read by all three readers.
 void every_type() {
-    bytes const id = hex("56e1fc72e0c917e9c4714161");
+    bytes const id = hex("0102030405060708090a0b0c");
     bytes const dec = hex("01000000000000000000000000004030");
     auto const input = doc({
         elem(0x01, "d", le(std::bit_cast<std::uint64_t>(1.5), 8)),
@@ -161,9 +161,9 @@ void every_type() {
     });
     std::string const trace =
         R"({ k"d" d000000000000f83f k"s" s"a\x00b\xc3\xa9" k"o" { k"n" null } )"
-        R"(k"a" [ i-1 true ] k"b" x128:0102 k"u" undefined k"i" o56e1fc72e0c917e9c4714161 )"
+        R"(k"a" [ i-1 true ] k"b" x128:0102 k"u" undefined k"i" o0102030405060708090a0b0c )"
         R"(k"f" false k"t" t-284643869501 k"z" null k"r" r"^a.c$""imx" )"
-        R"t(k"p" p"db.coll"56e1fc72e0c917e9c4714161 k"j" j"f()" k"y" y"sym" )t"
+        R"t(k"p" p"db.coll"0102030405060708090a0b0c k"j" j"f()" k"y" y"sym" )t"
         R"(k"w" ( c"x+1" { k"x" i1 } ) k"n" i-2147483648 k"T" T42,123456789 )"
         R"(k"l" l9223372036854775807 k"D" D01000000000000000000000000004030 )"
         R"(k"m" minkey k"M" maxkey } )";
@@ -238,13 +238,18 @@ void strings() {
     expect_trace(doc({elem(0x02, "a", str("\xe2\x98\x86"))}), R"({ k"a" s"\xe2\x98\x86" } )");
     expect_trace(doc({elem(0x02, "a", str(std::string_view("ab\0bab\0babab", 12)))}),
                  R"({ k"a" s"ab\x00bab\x00babab" } )");
-    expect_error(hex("0C0000000261000000000000"), errc::invalid_string_length, 7);
-    expect_error(hex("0C000000026100FFFFFFFF00"), errc::negative_length, 7);
-    expect_error(hex("10000000026100050000006200620000"), errc::element_overrun, 7);
-    expect_error(hex("120000000200FFFFFF00666F6F6261720000"), errc::element_overrun, 6);
-    expect_error(hex("1000000002610004000000616263FF00"), errc::unterminated_string, 14);
-    expect_error(hex("0E00000002610001000000000000"), errc::unexpected_terminator, 12);
-    expect_error(hex("0E00000002610002000000E90000"), errc::invalid_utf8, 11);
+    // Length 0 and -1, a length that takes the terminator, a length beyond
+    // the document, a last byte other than 0x00, a 0x00 after an empty string
+    // and a lone lead byte.
+    expect_error(doc({elem(0x02, "q", i32(0))}), errc::invalid_string_length, 7);
+    expect_error(doc({elem(0x02, "q", i32(-1))}), errc::negative_length, 7);
+    expect_error(doc({elem(0x02, "q", cat({i32(4), raw("xyz")}))}), errc::element_overrun, 7);
+    expect_error(doc({elem(0x02, "", cat({i32(0x00ffffff), raw("hello"), byte1(0)}))}),
+                 errc::element_overrun, 6);
+    expect_error(doc({elem(0x02, "q", cat({i32(4), raw("xyz\x01")}))}), errc::unterminated_string,
+                 14);
+    expect_error(doc({elem(0x02, "q", cat({str(""), byte1(0)}))}), errc::unexpected_terminator, 12);
+    expect_error(doc({elem(0x02, "q", str("\xe9"))}), errc::invalid_utf8, 11);
     // Overlong, surrogate, beyond U+10FFFF, stray continuation, truncated.
     for (std::string_view bad :
          {"\xc0\x80", "\xed\xa0\x80", "\xf4\x90\x80\x80", "\x80", "\xe2\x98"}) {
@@ -266,7 +271,9 @@ void keys() {
     expect_error(doc({elem(0x0a, "\xff", {})}), errc::invalid_utf8, 5);
     expect_error(doc({elem(0x0a, "a\xc3", {})}), errc::invalid_utf8, 6);
     // A key written with an embedded zero leaves a 0x00 type byte early.
-    expect_error(hex("0D000000107800000100000000"), errc::unexpected_terminator, 11);
+    // Key "k\0": the int32 is read one byte early and its last byte is 0x00.
+    expect_error(cat({i32(13), byte1(0x10), raw("k"), byte1(0), byte1(0), i32(1), byte1(0)}),
+                 errc::unexpected_terminator, 11);
 }
 
 // Arrays: keys "0", "1", ... in strict mode; any keys with the accept policy.
@@ -302,11 +309,17 @@ void arrays() {
     }
     // Strict keys still need their terminator, before the array's end.
     expect_error(hex("0e000000 04 6100 06000000 0a 30 00"), errc::unterminated_cstring, 12);
-    // Array framing errors (corpus array.json).
-    expect_error(hex("140000000461000D0000001030000A0000000000"), errc::document_overrun, 7);
-    expect_error(hex("140000000461000B0000001030000A0000000000"), errc::element_overrun, 14);
-    expect_error(hex("1A00000004666F6F00100000000230000500000062617A000000"), errc::element_overrun,
-                 16);
+    // An array that takes its parent's terminator; one a byte short, whose
+    // declared last byte is 0x00 by accident (only the value bound catches
+    // it); a string that takes the array's terminator.
+    expect_error(doc({elem(0x04, "v", cat({i32(13), elem(0x10, "0", i32(7)), byte1(0)}))}),
+                 errc::document_overrun, 7);
+    expect_error(doc({elem(0x04, "v", cat({i32(11), elem(0x10, "0", i32(7)), byte1(0)}))}),
+                 errc::element_overrun, 14);
+    expect_error(
+        doc({elem(0x04, "bar",
+                  cat({i32(16), byte1(2), cstr("0"), i32(5), raw("qux"), byte1(0), byte1(0)}))}),
+        errc::element_overrun, 16);
 }
 
 // Binary: subtypes, zero length, the old subtype 0x02 and its inner length.
@@ -317,46 +330,54 @@ void binaries() {
         expect_trace(input, R"({ k"x" x)" + std::to_string(subtype) + R"(:deadbeef } )");
     }
     // Subtype 0x02 holds an inner length; the value is the inner payload.
-    auto const old = hex("13000000 05 7800 06000000 02 02000000 FFFF 00");
-    expect_trace(old, R"({ k"x" x2:ffff } )");
+    auto const old_binary = [](std::int64_t inner) {
+        return doc({elem(0x05, "z", cat({i32(6), byte1(2), i32(inner), hex("1234")}))});
+    };
+    auto const old = old_binary(2);
+    expect_trace(old, R"({ k"z" x2:1234 } )");
     error_code ec;
     BOOST_TEST(reencode(old, ec) == old);
-    expect_error(hex("13000000057800060000000203000000FFFF00"), errc::invalid_old_binary_length,
-                 12);
-    expect_error(hex("13000000057800060000000201000000FFFF00"), errc::invalid_old_binary_length,
-                 12);
-    expect_error(hex("130000000578000600000002FFFFFFFFFFFF00"), errc::invalid_old_binary_length,
-                 12);
+    for (std::int64_t inner : {3, 1, -1, 6})
+        expect_error(old_binary(inner), errc::invalid_old_binary_length, 12);
     expect_error(doc({elem(0x05, "x", cat({i32(3), byte1(2), hex("aabbcc")}))}),
                  errc::invalid_old_binary_length, 12);
-    expect_error(hex("0D000000057800FFFFFFFF0000"), errc::negative_length, 7);
-    expect_error(hex("1D000000057800FF0000000573FFD26444B34C6990E8E7D1DFC035D400"),
-                 errc::element_overrun, 7);
+    expect_error(doc({elem(0x05, "z", cat({i32(-1), byte1(0)}))}), errc::negative_length, 7);
+    expect_error(
+        doc({elem(0x05, "z", cat({i32(255), byte1(5), hex("00112233445566778899aabbccddeeff")}))}),
+        errc::element_overrun, 7);
 }
 
 // Booleans are exactly 0x00 or 0x01.
 void booleans() {
-    expect_trace(hex("090000000862000100"), R"({ k"b" true } )");
-    expect_trace(hex("090000000862000000"), R"({ k"b" false } )");
-    expect_error(hex("090000000862000200"), errc::invalid_boolean, 7);
-    expect_error(hex("09000000086200FF00"), errc::invalid_boolean, 7);
+    expect_trace(doc({elem(0x08, "t", byte1(1))}), R"({ k"t" true } )");
+    expect_trace(doc({elem(0x08, "t", byte1(0))}), R"({ k"t" false } )");
+    for (unsigned b : {0x03u, 0x80u})
+        expect_error(doc({elem(0x08, "t", byte1(b))}), errc::invalid_boolean, 7);
 }
 
 // Fixed-width values must end before the terminator.
 void fixed_widths() {
-    expect_error(hex("0C0000000961001234567800"), errc::element_overrun, 7);
-    expect_error(hex("090000001061000500"), errc::element_overrun, 7);
-    expect_error(hex("0C0000001261001234567800"), errc::element_overrun, 7);
-    expect_error(hex("0f0000001161002A00000015CD5B00"), errc::element_overrun, 7);
-    expect_error(hex("0B0000000164000000F03F00"), errc::element_overrun, 7);
-    expect_error(hex("1200000007610056E1FC72E0C917E9C471"), errc::document_overrun, 0);
+    // Each declares a length that ends the payload early.
+    expect_error(cat({i32(12), byte1(0x09), cstr("t"), hex("01020304"), byte1(0)}),
+                 errc::element_overrun, 7);
+    expect_error(cat({i32(9), byte1(0x10), cstr("i"), hex("0700"), byte1(0)}),
+                 errc::element_overrun, 7);
+    expect_error(cat({i32(12), byte1(0x12), cstr("l"), hex("0a0b0c0d"), byte1(0)}),
+                 errc::element_overrun, 7);
+    expect_error(cat({i32(15), byte1(0x11), cstr("s"), hex("01000000020000"), byte1(0)}),
+                 errc::element_overrun, 7);
+    expect_error(cat({i32(11), byte1(0x01), cstr("f"), hex("0000e03f"), byte1(0)}),
+                 errc::element_overrun, 7);
+    // The input ends inside an ObjectId: the root declares more than exists.
+    expect_error(cat({i32(18), byte1(0x07), cstr("o"), hex("0102030405060708090a")}),
+                 errc::document_overrun, 0);
     expect_error(hex("17000000 13 6400 00000000000000000000000000000000"), errc::element_overrun,
                  7);
 }
 
 // Regex: two cstrings; option order preserved, or required sorted by policy.
 void regexes() {
-    expect_trace(hex("0A0000000B6100000000"), R"({ k"a" r"""" } )");
+    expect_trace(doc({elem(0x0b, "r", cat({cstr(""), cstr("")}))}), R"({ k"r" r"""" } )");
     auto const unsorted = doc({elem(0x0b, "a", cat({cstr("abc"), cstr("mix")}))});
     expect_trace(unsorted, R"({ k"a" r"abc""mix" } )");
     bson::parse_options sorted;
@@ -367,8 +388,12 @@ void regexes() {
     expect_trace(doc({elem(0x0b, "a", cat({cstr("abc"), cstr("imsux")}))}),
                  R"({ k"a" r"abc""imsux" } )", sorted);
     // A 0x00 inside the pattern or the options shows up as a bad type byte.
-    expect_error(hex("0F0000000B610061006300696D0000"), errc::unknown_element_type, 11);
-    expect_error(hex("100000000B61006162630069006D0000"), errc::unknown_element_type, 13);
+    expect_error(
+        cat({i32(15), byte1(0x0b), cstr("r"), cstr("x"), cstr("y"), raw("im"), byte1(0), byte1(0)}),
+        errc::unknown_element_type, 11);
+    expect_error(
+        cat({i32(16), byte1(0x0b), cstr("r"), cstr("xyz"), cstr("s"), cstr("x"), byte1(0)}),
+        errc::unknown_element_type, 13);
     // Both cstrings end before the terminator.
     expect_error(hex("0a000000 0b 6100 6162 00"), errc::unterminated_cstring, 7);
     expect_error(hex("0b000000 0b 6100 6100 69 00"), errc::unterminated_cstring, 9);
@@ -378,46 +403,47 @@ void regexes() {
 
 // DBPointer (deprecated): a namespace string and 12 bytes.
 void db_pointers() {
-    expect_trace(hex("1A0000000C610002000000620056E1FC72E0C917E9C471416100"),
-                 R"({ k"a" p"b"56e1fc72e0c917e9c4714161 } )");
-    expect_error(hex("1A0000000C6100FFFFFFFF620056E1FC72E0C917E9C471416100"), errc::negative_length,
+    bytes const id = hex("0102030405060708090a0b0c");
+    auto const pointer = [](bytes const& payload) { return doc({elem(0x0c, "p", payload)}); };
+    expect_trace(pointer(cat({str("n"), id})), R"({ k"p" p"n"0102030405060708090a0b0c } )");
+    expect_error(pointer(cat({i32(-1), cstr("n"), id})), errc::negative_length, 7);
+    expect_error(pointer(cat({i32(0), cstr("n"), id})), errc::invalid_string_length, 7);
+    expect_error(pointer(cat({i32(2), raw("nn"), id})), errc::unterminated_string, 12);
+    // An ObjectId of 7 and of 11 bytes: the namespace bound includes the 12 bytes.
+    expect_error(pointer(cat({str("xy"), hex("01020304050607")})), errc::element_overrun, 7);
+    expect_error(pointer(cat({str("xy"), hex("0102030405060708090a0b")})), errc::element_overrun,
                  7);
-    expect_error(hex("1A0000000C610000000000620056E1FC72E0C917E9C471416100"),
-                 errc::invalid_string_length, 7);
-    expect_error(hex("1A0000000C610002000000626256E1FC72E0C917E9C471416100"),
-                 errc::unterminated_string, 12);
-    expect_error(hex("160000000C61000300000061620056E1FC72E0C91700"), errc::element_overrun, 7);
-    expect_error(hex("1A0000000C61000300000061620056E1FC72E0C917E9C4716100"), errc::element_overrun,
-                 7);
-    expect_error(hex("1A0000000C610002000000E90056E1FC72E0C917E9C471416100"), errc::invalid_utf8,
-                 11);
+    expect_error(pointer(cat({str("\xe9"), id})), errc::invalid_utf8, 11);
 }
 
 // Code with scope: total length consistency C1 to C5 (spec note 4.15).
 void code_with_scope_rules() {
-    expect_trace(hex("160000000F61000E0000000100000000050000000000"), R"({ k"a" ( c"" { } ) } )");
-    auto const t = [](char const* total) {
-        return hex(std::string("280000000F6100") + total +
-                   "0500000061626364001300000010780001000000107900010000000000");
+    expect_trace(doc({elem(0x0f, "w", code_with_scope("", doc({})))}), R"({ k"w" ( c"" { } ) } )");
+    // A 40-byte document: total 32 = 4 + str("efgh") 9 + a 19-byte scope.
+    auto const scope = doc({elem(0x10, "m", i32(2)), elem(0x10, "n", i32(3))});
+    auto const t = [&](std::int64_t total) {
+        return cat({i32(40), byte1(0x0f), cstr("w"), i32(total), str("efgh"), scope, byte1(0)});
     };
-    expect_trace(t("20000000"), R"({ k"a" ( c"abcd" { k"x" i1 k"y" i1 } ) } )");
-    expect_error(t("00000000"), errc::invalid_code_with_scope_length, 7);
-    expect_error(t("FFFFFFFF"), errc::negative_length, 7);
-    expect_error(hex("160000000F61000D0000000100000000050000000000"),
+    expect_trace(t(32), R"({ k"w" ( c"efgh" { k"m" i2 k"n" i3 } ) } )");
+    expect_error(t(0), errc::invalid_code_with_scope_length, 7);
+    expect_error(t(-1), errc::negative_length, 7);
+    expect_error(cat({i32(22), byte1(0x0f), cstr("w"), i32(13), str(""), doc({}), byte1(0)}),
                  errc::invalid_code_with_scope_length, 7);
-    expect_error(t("1F000000"), errc::document_overrun, 20);
-    expect_error(t("21000000"), errc::element_overrun, 7);
-    expect_error(t("FF000000"), errc::element_overrun, 7);
-    auto const s = [](char const* length) {
-        return hex(std::string("280000000F610020000000") + length +
-                   "61626364001300000010780001000000107900010000000000");
+    expect_error(t(31), errc::document_overrun, 20);
+    expect_error(t(33), errc::element_overrun, 7);
+    expect_error(t(255), errc::element_overrun, 7);
+    auto const s = [&](std::int64_t length) {
+        return cat({i32(40), byte1(0x0f), cstr("w"), i32(32), i32(length), raw("efgh"), byte1(0),
+                    scope, byte1(0)});
     };
-    expect_error(s("04000000"), errc::unterminated_string, 18);
-    expect_error(s("06000000"), errc::unterminated_string, 20);
-    expect_error(s("FFFFFFFF"), errc::negative_length, 11);
-    expect_error(s("FF000000"), errc::element_overrun, 11);
-    expect_error(hex("1C0000000F001500000001000000000C000000020000000000000000"),
-                 errc::invalid_string_length, 21);
+    expect_error(s(4), errc::unterminated_string, 18);
+    expect_error(s(6), errc::unterminated_string, 20);
+    expect_error(s(-1), errc::negative_length, 11);
+    expect_error(s(255), errc::element_overrun, 11);
+    // The scope is validated like any document: here its string has length 0.
+    expect_error(cat({i32(29), byte1(0x0f), cstr("c"), i32(21), str(""),
+                      cat({i32(12), byte1(2), cstr(""), i32(0), byte1(0), byte1(0)}), byte1(0)}),
+                 errc::invalid_string_length, 22);
     // A scope that ends before the declared total.
     auto const short_scope =
         cat({hex("17000000 0F 6100"), i32(15), str(""), doc({}), byte1(0), byte1(0)});
@@ -427,17 +453,26 @@ void code_with_scope_rules() {
     expect_error(no_room, errc::invalid_code_with_scope_length, 7);
 }
 
-// Embedded documents (corpus document.json).
+// Embedded documents.
 void documents() {
-    expect_trace(hex("0D000000037800050000000000"), R"({ k"x" { } } )");
-    expect_error(hex("1800000003666F6F000F0000001062617200FFFFFF7F0000"), errc::document_overrun,
-                 9);
+    expect_trace(doc({elem(0x03, "e", doc({}))}), R"({ k"e" { } } )");
+    // A child that takes its parent's terminator.
+    expect_error(
+        doc({elem(0x03, "qux", cat({i32(15), elem(0x10, "baz", i32(0x7fffffff)), byte1(0)}))}),
+        errc::document_overrun, 9);
     // The boolean would occupy the inner terminator: a value overrun, found first.
-    expect_error(hex("1500000003666F6F000A0000000862617200010000"), errc::element_overrun, 18);
-    expect_error(hex("1C00000003666F6F001200000002626172000500000062617A000000"),
-                 errc::element_overrun, 18);
-    expect_error(hex("150000000378000D00000010610000010000000000"), errc::unexpected_terminator,
-                 18);
+    expect_error(
+        doc({elem(0x03, "qux", cat({i32(10), byte1(8), cstr("zap"), byte1(1), byte1(0)}))}),
+        errc::element_overrun, 18);
+    expect_error(
+        doc({elem(0x03, "qux",
+                  cat({i32(18), byte1(2), cstr("zap"), i32(5), raw("abc"), byte1(0), byte1(0)}))}),
+        errc::element_overrun, 18);
+    // An inner key written as "b\0".
+    expect_error(cat({i32(21), byte1(3), cstr("y"),
+                      cat({i32(13), byte1(0x10), raw("b"), byte1(0), byte1(0), i32(1), byte1(0)}),
+                      byte1(0)}),
+                 errc::unexpected_terminator, 18);
     expect_error(doc({elem(0x03, "a", hex("04000000 00"))}), errc::document_too_short, 7);
     expect_error(doc({elem(0x03, "a", hex("ffffffff 00"))}), errc::negative_length, 7);
     expect_error(hex("0a000000 03 6100 0500 00"), errc::element_overrun, 7);

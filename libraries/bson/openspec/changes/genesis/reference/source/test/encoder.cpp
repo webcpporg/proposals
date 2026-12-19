@@ -48,7 +48,7 @@ void fixture_a42() {
 
 // Every operation, checked against the fixture builder's bytes.
 void every_operation() {
-    bytes const id = hex("56e1fc72e0c917e9c4714161");
+    bytes const id = hex("0102030405060708090a0b0c");
     bson::object_id oid;
     std::copy(id.begin(), id.end(), oid.bytes.begin());
     bson::decimal128 dec;

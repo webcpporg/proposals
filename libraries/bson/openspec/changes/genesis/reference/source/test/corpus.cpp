@@ -4,12 +4,21 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-// The MongoDB BSON corpus (test/external/bson-corpus, read here with
-// Boost.JSON, a test-only dependency): every canonical encoding is accepted by
-// the parser, the cursor and the views with one trace and re-encoded bit for
-// bit; degenerate encodings are accepted by the documented lenient policies
-// and re-encode canonically; every decode error is rejected identically by
-// the three readers.
+// An optional external oracle: the MongoDB BSON corpus, read at run time with
+// Boost.JSON (a test-only dependency). The corpus is licensed CC BY-NC-SA 3.0
+// US, so no part of it is copied into this tree: the test reads the directory
+// named by its first argument or by the environment variable
+// WEBCPP_BSON_CORPUS, and reports itself skipped when neither is set.
+//
+// Source: https://github.com/mongodb/specifications, directory
+// source/bson-corpus/tests, commit 49d9ac24315a5d4b3d0ab367bdc42b4374dd5e6d.
+// Adaptation: none of the files is modified; decimal128-6.json and
+// decimal128-7.json hold only decimal text parse errors and are not read.
+//
+// Checks: every canonical encoding is accepted by the parser, the cursor and
+// the views with one trace and re-encoded bit for bit; degenerate encodings
+// are accepted by the documented lenient policies and re-encode canonically;
+// every decode error is rejected identically by the three readers.
 
 #include "build.hpp"
 #include "support.hpp"
@@ -22,15 +31,12 @@
 
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 #include <map>
 #include <sstream>
 #include <string>
 #include <string_view>
-
-#ifndef WEBCPP_TEST_BSON_CORPUS
-#error "test/Jamfile defines WEBCPP_TEST_BSON_CORPUS, the corpus directory"
-#endif
 
 namespace {
 
@@ -130,8 +136,8 @@ void error_case(std::string const& where, json::object const& c, tally& t) {
     ++t.codes[k.code.message()];
 }
 
-void run_file(std::string_view name, tally& t) {
-    auto const path = std::string(WEBCPP_TEST_BSON_CORPUS) + "/" + std::string(name);
+void run_file(std::string const& directory, std::string_view name, tally& t) {
+    auto const path = directory + "/" + std::string(name);
     auto const text = read_file(path);
     error_code ec;
     auto const doc = json::parse(text, ec);
@@ -157,10 +163,17 @@ void run_file(std::string_view name, tally& t) {
 
 }  // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    char const* directory = argc > 1 ? argv[1] : std::getenv("WEBCPP_BSON_CORPUS");
+    if (!directory || !*directory) {
+        std::printf(
+            "corpus: skipped (pass the bson-corpus/tests directory as the first argument "
+            "or set WEBCPP_BSON_CORPUS)\n");
+        return 0;
+    }
     tally t;
     for (auto name : files)
-        run_file(name, t);
+        run_file(directory, name, t);
     // The inventory of the corpus at 49d9ac2 without decimal128-6 and -7.
     BOOST_TEST_EQ(t.valid, 731u);
     BOOST_TEST_EQ(t.decode_errors, 75u);
