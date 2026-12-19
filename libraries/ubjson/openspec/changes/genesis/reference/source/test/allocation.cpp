@@ -8,11 +8,19 @@
 // Bounded paths never allocate: an index into caller slots with caller
 // frames, a parser and a cursor nesting within their inline frames or a
 // caller workspace, and an encoder writing into caller storage.
+//
+// Under MSVC's debug runtime (/MDd) the memory resources of std::pmr live in
+// the runtime DLL, whose calls to operator new the replacement here never
+// sees. So the bounded paths also run with a counting default resource, and
+// the growable index is given a counting resource of the test's own: both
+// take their blocks from the C heap and count on every platform.
 
 #include "support.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <memory_resource>
 #include <new>
 #include <string>
 
@@ -24,6 +32,26 @@ namespace {
 // The replaced operator new counts into it: it cannot reach anything else.
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 std::size_t allocations = 0;
+
+/** A block of the C heap aligned to `alignment`, or null. */
+void* allocate_aligned(std::size_t n, std::size_t alignment) noexcept {
+    n = (std::max)(n, std::size_t{1});
+    alignment = (std::max)(alignment, alignof(void*));
+#ifdef _WIN32
+    return _aligned_malloc(n, alignment);
+#else
+    return std::aligned_alloc(alignment, (n + alignment - 1) / alignment * alignment);
+#endif
+}
+
+/** Give back a block of allocate_aligned. */
+void free_aligned(void* p) noexcept {
+#ifdef _WIN32
+    _aligned_free(p);
+#else
+    std::free(p);
+#endif
+}
 }  // namespace
 
 // The standard library declares the replaceable allocation functions with parameter names
@@ -51,25 +79,14 @@ void operator delete(void* p, std::size_t /*size*/) noexcept {
 // NOLINTNEXTLINE(readability-inconsistent-declaration-parameter-name)
 void* operator new(std::size_t n, std::align_val_t alignment) {
     ++allocations;
-    auto const a = static_cast<std::size_t>(alignment);
-#ifdef _WIN32
-    if (void* p = _aligned_malloc((n != 0u) ? n : 1, a)) {
+    if (void* p = allocate_aligned(n, static_cast<std::size_t>(alignment))) {
         return p;
     }
-#else
-    if (void* p = std::aligned_alloc(a, (((n != 0u) ? n : 1) + a - 1) / a * a)) {
-        return p;
-    }
-#endif
     std::abort();
 }
 
 void operator delete(void* p, std::align_val_t /*alignment*/) noexcept {
-#ifdef _WIN32
-    _aligned_free(p);
-#else
-    std::free(p);
-#endif
+    free_aligned(p);
 }
 
 void operator delete(void* p, std::size_t /*size*/, std::align_val_t a) noexcept {
@@ -131,6 +148,51 @@ struct quiet {
 };
 
 // NOLINTEND(readability-convert-member-functions-to-static)
+
+/** A memory resource that counts its blocks and takes them from the C heap,
+    never through operator new, so that the global count does not see them. */
+class counting_resource final : public std::pmr::memory_resource {
+public:
+    /** Blocks allocated so far. */
+    std::size_t blocks{};
+    /** Blocks not yet given back. */
+    std::size_t live{};
+
+private:
+    void* do_allocate(std::size_t n, std::size_t alignment) override {
+        ++blocks;
+        ++live;
+        if (void* p = allocate_aligned(n, alignment)) {
+            return p;
+        }
+        std::abort();
+    }
+
+    void do_deallocate(void* p, std::size_t /*n*/, std::size_t /*alignment*/) override {
+        --live;
+        free_aligned(p);
+    }
+
+    [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& other) const noexcept override {
+        return this == &other;
+    }
+};
+
+/** Make a resource the default one for a scope. */
+class default_resource {
+    std::pmr::memory_resource* previous_;
+
+public:
+    explicit default_resource(std::pmr::memory_resource* r)
+        : previous_(std::pmr::set_default_resource(r)) {}
+
+    default_resource(default_resource const&) = delete;
+    default_resource& operator=(default_resource const&) = delete;
+    default_resource(default_resource&&) = delete;
+    default_resource& operator=(default_resource&&) = delete;
+
+    ~default_resource() { std::pmr::set_default_resource(previous_); }
+};
 
 bytes nested(std::size_t depth) {
     bytes in;
@@ -202,20 +264,42 @@ void bounded_paths() {
         BOOST_TEST(!e.error());
     }
     BOOST_TEST_EQ(allocations, before);
+}
 
-    // A growable index allocates, from its resource only.
-    before = allocations;
+/** A growable index allocates, from its resource only: the one given, else the default one. */
+void growable_index() {
+    auto const doc = hex("7b 55 01 61 5b 24 55 23 55 02 01 02 55 01 62 53 55 02 68 69 7d");
+    counting_resource given;
+    auto const before = allocations;
     {
+        auto const view = ub::parse_view(doc, &given);
+        BOOST_TEST(view.has_value());
+    }
+    BOOST_TEST(given.blocks > 0);
+    BOOST_TEST_EQ(given.live, 0u);
+    BOOST_TEST_EQ(allocations, before);
+    counting_resource implicit;
+    {
+        default_resource const scope(&implicit);
         auto const view = ub::parse_view(doc);
         BOOST_TEST(view.has_value());
     }
-    BOOST_TEST(allocations > before);
+    BOOST_TEST(implicit.blocks > 0);
+    BOOST_TEST_EQ(implicit.live, 0u);
+    BOOST_TEST_EQ(allocations, before);
 }
 
 }  // namespace
 
 int main() {
-    bounded_paths();
+    // What the bounded paths might take from std::pmr is counted as well.
+    counting_resource fallback;
+    {
+        default_resource const scope(&fallback);
+        bounded_paths();
+    }
+    BOOST_TEST_EQ(fallback.blocks, 0u);
+    growable_index();
     BOOST_TEST(test::support_ok());
     return boost::report_errors();
 }
