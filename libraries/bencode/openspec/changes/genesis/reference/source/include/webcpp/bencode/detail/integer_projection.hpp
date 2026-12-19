@@ -14,7 +14,6 @@
 #include <boost/charconv/from_chars.hpp>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <string_view>
 #include <system_error>
 #include <webcpp/bencode/events.hpp>
@@ -49,9 +48,8 @@ struct integer_projection {
                 std::uint64_t v{};
                 auto const r = boost::charconv::from_chars(first, end, v);
                 if (r.ec == std::errc{} && r.ptr == end) {
-                    // The parentheses keep windows.h's max macro out.
-                    // NOLINTNEXTLINE(readability-redundant-parentheses)
-                    if (v <= (std::numeric_limits<std::int64_t>::max)()) {
+                    // Both sides unsigned: MSVC rejects a mixed comparison (C4018).
+                    if (v <= std::uint64_t{INT64_MAX}) {
                         return h.on_int64(static_cast<std::int64_t>(v), last, n, ec);
                     }
                     return h.on_uint64(v, last, n, ec);
