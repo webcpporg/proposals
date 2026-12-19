@@ -241,7 +241,7 @@ public:
     */
     std::string_view read(char* data, std::size_t n) {
         code ec;
-        auto chunk = read(data, n, ec);
+        auto const chunk = read(data, n, ec);
         if (ec) {
             boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
         }
