@@ -74,7 +74,11 @@ The [release comparison](qualification/wire/README.md) uses Apple Clang at
 projection and output of many records are 8 to 26 percent slower than the
 approved reference. Both slowdowns already exist at `8c375a8` and disappear
 when only the earlier projection or output header is restored, so they come
-from the Wire projection and output traversal, not from the cursor.
+from the Wire projection and output traversal, not from the cursor. A
+[second comparison](qualification/wire/fix-comparison.md) keeps every row
+within noise after the review fixes, with unchanged heap use. The Linux
+benchmark script now takes the Wire source too; its `--check` mode passed
+with GCC 14.2.
 
 Not rerun for this revision: the browsers, the sanitizers over the whole
 suite, the property run, the Linux benchmark, the view study and MSVC.
