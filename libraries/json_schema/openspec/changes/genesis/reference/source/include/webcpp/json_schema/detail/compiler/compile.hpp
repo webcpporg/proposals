@@ -14,6 +14,7 @@
 #include <webcpp/json_schema/config.hpp>
 
 #include <webcpp/json_schema/detail/compiler/cycles.hpp>
+#include <webcpp/json_schema/detail/compiler/evaluated.hpp>
 #include <webcpp/json_schema/detail/compiler/opcode.hpp>
 #include <webcpp/json_schema/detail/compiler/plan.hpp>
 #include <webcpp/json_schema/detail/json/pointer.hpp>
@@ -83,7 +84,10 @@ namespace webcpp::json_schema::detail {
  with a `type_guard`. The keywords that one instruction serves (`properties`, `patternProperties`
  and `additionalProperties`; `prefixItems` and `items`; `if`, `then` and `else`; `contains`,
  `minContains` and `maxContains`) are lowered together, where the first of them stands, and their
- subschemas reach their blocks in the order the keywords stand.
+ subschemas reach their blocks in the order the keywords stand. `unevaluatedProperties` and
+ `unevaluatedItems` are lowered after every other keyword of their node, since they read what the
+ others evaluated; a node in their scope (@ref evaluated_scopes) gets loops that mark what they
+ evaluate and an `anyOf` that runs every alternative.
 
  Every table, and every scratch one, is allocated through the traits' allocator; a pattern is
  compiled once for each distinct text, looked up by an ordered map, never a hash.
@@ -136,6 +140,7 @@ public:
           names_(rebind<std::pair<std::uint32_t, std::uint32_t>>(allocator)),
           patterns_(rebind<std::pair<std::uint32_t, std::uint32_t>>(allocator)),
           dynamic_anchors_(rebind<dynamic_anchor>(allocator)),
+          scopes_(document, allocator),
           where_(rebind<char>(allocator)) {}
 
     /**
@@ -168,7 +173,8 @@ public:
 
     /**
      Lowers the node of the block `index`: `fail` for the schema `false`, each keyword in IR order,
-     the annotations that are constants, in IR order, then `ret`.
+     but `unevaluatedProperties` and `unevaluatedItems`, which follow them, the annotations that
+     are constants, in IR order, then `ret`.
 
      @param index The block, reserved.
      @return Nothing, or @ref errc::invalid_regex for a pattern the regex policy refuses, `where`
@@ -178,6 +184,7 @@ public:
         const ir::node_id node = plan_.blocks[index].node;
         const std::uint32_t first = next_index(plan_.code, 0);
         lowered_groups_ = {};
+        scope_ = scopes_.of(node);
         if (document_.at(node).kind == ir::node_kind::never_valid) {
             emit({.op = opcode::fail});
         }
@@ -186,6 +193,9 @@ public:
             if (auto r = lower_keyword(node, k); !r) {
                 return r;
             }
+        }
+        for (const ir::keyword& k : keywords) {
+            lower_unevaluated(node, k);
         }
         for (const ir::keyword& k : keywords) {
             lower_annotation(node, k);
@@ -432,6 +442,43 @@ private:
         }
     }
 
+    /**
+     `unevaluatedProperties` and `unevaluatedItems`: their loop, guarded by `object` or `array`,
+     which marks every member or item after it when the node is reached from the scope of another
+     of its kind.
+    */
+    void lower_unevaluated(ir::node_id node, const ir::keyword& k) {
+        const bool properties = k.kind == ir::keyword_kind::unevaluated_properties;
+        if (!properties && k.kind != ir::keyword_kind::unevaluated_items) {
+            return;
+        }
+        const std::uint32_t at = locate(node, k);
+        const std::uint32_t b = block_of(child_of(k));
+        const std::uint8_t scope = properties ? properties_scope : items_scope;
+        emit_guarded(properties ? ir::type_set::object : ir::type_set::array,
+                     {
+                         .op = properties ? opcode::loop_unevaluated_properties
+                                          : opcode::loop_unevaluated_items,
+                         .flags = nested(scope),
+                         .a = b,
+                         .location = at,
+                     });
+    }
+
+    /**
+     @ref flag_bit when the node being lowered is reached from another node's scope of `scope`'s
+     kind; else 0.
+    */
+    [[nodiscard]] std::uint8_t nested(std::uint8_t scope) const noexcept {
+        const unsigned shifted = static_cast<unsigned>(scope) << nested_shift;
+        return (static_cast<unsigned>(scope_) & shifted) != 0 ? flag_bit : std::uint8_t{0};
+    }
+
+    /** @ref flag_bit when the node being lowered is in a scope of `scope`'s kind; else 0. */
+    [[nodiscard]] std::uint8_t marks(std::uint8_t scope) const noexcept {
+        return (scope_ & scope) != 0 ? flag_bit : std::uint8_t{0};
+    }
+
     /** Emits the `annotate` of `k` with `flags`, its value the id `value`. */
     template <class Id>
     void emit_annotation(ir::node_id node, const ir::keyword& k, std::uint8_t flags, Id value) {
@@ -565,7 +612,10 @@ private:
                                            });
     }
 
-    /** `allOf`, `anyOf` and `oneOf`: the children's blocks in the operands. */
+    /**
+     `allOf`, `anyOf` and `oneOf`: the children's blocks in the operands; an `anyOf` in the scope
+     of an `unevaluated*` runs every alternative.
+    */
     void lower_list(ir::node_id node, const ir::keyword& k) {
         using kind = ir::keyword_kind;
         opcode op = opcode::one_of;
@@ -580,6 +630,7 @@ private:
         const std::uint32_t first = reserve_blocks(children);
         emit({
             .op = op,
+            .flags = op == opcode::any_of && scope_ != 0 ? flag_bit : std::uint8_t{0},
             .a = first,
             .b = static_cast<std::uint32_t>(children.size()),
             .location = at,
@@ -793,6 +844,7 @@ private:
         append_pairs(patterns_);
         emit_guarded(ir::type_set::object, {
                                                .op = opcode::loop_properties,
+                                               .flags = marks(properties_scope),
                                                .a = name_table,
                                                .b = pattern_table,
                                                .location = at,
@@ -861,8 +913,13 @@ private:
             prefix = append(0U);
         }
         const std::uint32_t at = locate(node, *first_present(node, row));
-        emit_guarded(ir::type_set::array,
-                     {.op = opcode::loop_items, .a = prefix, .b = rest, .location = at});
+        emit_guarded(ir::type_set::array, {
+                                              .op = opcode::loop_items,
+                                              .flags = marks(items_scope),
+                                              .a = prefix,
+                                              .b = rest,
+                                              .location = at,
+                                          });
     }
 
     /**
@@ -890,6 +947,9 @@ private:
         std::uint8_t flags = maximum == nullptr ? std::uint8_t{0} : flag_bit;
         if (payload.annotates_items) {
             flags |= second_flag_bit;
+            if (marks(items_scope) != 0) {
+                flags |= third_flag_bit;
+            }
         }
         emit_guarded(ir::type_set::array, {
                                               .op = opcode::loop_contains,
@@ -1104,6 +1164,10 @@ private:
     table<std::pair<std::uint32_t, std::uint32_t>> patterns_;
     /** The document's dynamic anchors, in the plan's order, once a reference looks one up. */
     table<dynamic_anchor> dynamic_anchors_;
+    /** The nodes in the scope of an `unevaluated*`. */
+    evaluated_scopes<Traits> scopes_;
+    /** The scopes of the node being lowered. */
+    std::uint8_t scope_ = 0;
     /** The location of what is refused, spelled. */
     basic_string<Traits> where_;
 };

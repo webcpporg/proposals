@@ -168,7 +168,6 @@ void the_official_suite() {
     const std::filesystem::path tests =
         std::filesystem::path(WEBCPP_TEST_JSON_SCHEMA_TEST_SUITE) / "annotations" / "tests";
     int assertions = 0;
-    int skipped = 0;
     for (const auto& entry : std::filesystem::directory_iterator(tests)) {
         const auto file = boost::json::parse(webcpp::test::suite::read_file(entry.path()));
         const auto& whole = file.as_object();
@@ -178,17 +177,11 @@ void the_official_suite() {
             if (compatibility != nullptr && !admits_all(compatibility->as_string(), 2020)) {
                 continue;
             }
-            if (boost::json::serialize(o.at("schema")).find("unevaluated") != std::string::npos) {
-                ++skipped;
-                continue;
-            }
             assertions += run_case(o);
         }
     }
-    std::printf("annotation suite: %d assertions, %d cases skipped until unevaluated*\n",
-                assertions, skipped);
-    BOOST_TEST_EQ(assertions, 44);
-    BOOST_TEST_EQ(skipped, 18);
+    std::printf("annotation suite: %d assertions\n", assertions);
+    BOOST_TEST_EQ(assertions, 84);
 }
 
 // ---- what the suite leaves out

@@ -259,7 +259,9 @@ private:
             case opcode::loop_property_names:
             case opcode::loop_dependent_schemas:
             case opcode::loop_items:
-            case opcode::loop_contains: write_loop_words(in); return;
+            case opcode::loop_contains:
+            case opcode::loop_unevaluated_properties:
+            case opcode::loop_unevaluated_items: write_loop_words(in); return;
             case opcode::annotate: write_annotation_words(in); return;
             default: return;
         }
@@ -349,10 +351,26 @@ private:
         for (std::uint32_t i = 0; i < in.b; ++i) {
             append_block(plan_.operands[in.a + i]);
         }
+        if (in.op == opcode::any_of && (in.flags & flag_bit) != 0) {
+            out_.append(" exhaustive");
+        }
     }
 
-    /** The words of the five loops; `dependentSchemas` writes each name as a JSON string. */
+    /**
+     The words of the seven loops; `dependentSchemas` writes each name as a JSON string, and a loop
+     that marks what it evaluates ends with `marks`.
+    */
     void write_loop_words(const instruction& in) {
+        write_loop_operands(in);
+        const bool marks = in.op == opcode::loop_contains ? (in.flags & third_flag_bit) != 0
+                                                          : (in.flags & flag_bit) != 0;
+        if (marks) {
+            out_.append(" marks");
+        }
+    }
+
+    /** The operands of a loop. */
+    void write_loop_operands(const instruction& in) {
         switch (in.op) {
             case opcode::loop_properties:
                 out_.append(" names");

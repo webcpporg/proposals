@@ -473,6 +473,77 @@ void names_are_json_strings_and_the_location_is_stable() {
                   "  0 ret\n");
 }
 
+// The nodes in the scope of an unevaluated keyword mark what they evaluate, its anyOf runs every
+// alternative, and the loop over what is unevaluated comes last; a node outside marks nothing.
+void unevaluated_marks_its_scope() {
+    const std::string_view schema = R"({
+        "properties": {"a": true},
+        "anyOf": [{"prefixItems": [true]}, {"contains": true}],
+        "not": {"properties": {"n": true}},
+        "unevaluatedProperties": false,
+        "unevaluatedItems": false
+    })";
+    BOOST_TEST_EQ(plan(schema),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard object 1 ; urn:webcpp:root#/properties\n"
+                  "  1 loop_properties names 1 patterns 0 additional none marks ; "
+                  "urn:webcpp:root#/properties\n"
+                  "  2 any_of 2 3 exhaustive ; urn:webcpp:root#/anyOf\n"
+                  "  3 not 4 ; urn:webcpp:root#/not\n"
+                  "  4 type_guard object 1 ; urn:webcpp:root#/unevaluatedProperties\n"
+                  "  5 loop_unevaluated_properties 5 ; urn:webcpp:root#/unevaluatedProperties\n"
+                  "  6 type_guard array 1 ; urn:webcpp:root#/unevaluatedItems\n"
+                  "  7 loop_unevaluated_items 6 ; urn:webcpp:root#/unevaluatedItems\n"
+                  "  8 ret\n"
+                  "block 1 urn:webcpp:root#/properties/a\n"
+                  "  0 ret\n"
+                  "block 2 urn:webcpp:root#/anyOf/0\n"
+                  "  0 type_guard array 1 ; urn:webcpp:root#/anyOf/0/prefixItems\n"
+                  "  1 loop_items prefix 1 rest none marks ; urn:webcpp:root#/anyOf/0/prefixItems\n"
+                  "  2 ret\n"
+                  "block 3 urn:webcpp:root#/anyOf/1\n"
+                  "  0 type_guard array 1 ; urn:webcpp:root#/anyOf/1/contains\n"
+                  "  1 loop_contains 8 min 1 max none indices marks ; "
+                  "urn:webcpp:root#/anyOf/1/contains\n"
+                  "  2 ret\n"
+                  "block 4 urn:webcpp:root#/not\n"
+                  "  0 type_guard object 1 ; urn:webcpp:root#/not/properties\n"
+                  "  1 loop_properties names 1 patterns 0 additional none ; "
+                  "urn:webcpp:root#/not/properties\n"
+                  "  2 ret\n"
+                  "block 5 urn:webcpp:root#/unevaluatedProperties\n"
+                  "  0 fail\n"
+                  "  1 ret\n"
+                  "block 6 urn:webcpp:root#/unevaluatedItems\n"
+                  "  0 fail\n"
+                  "  1 ret\n"
+                  "block 7 urn:webcpp:root#/anyOf/0/prefixItems/0\n"
+                  "  0 ret\n"
+                  "block 8 urn:webcpp:root#/anyOf/1/contains\n"
+                  "  0 ret\n"
+                  "block 9 urn:webcpp:root#/not/properties/n\n"
+                  "  0 ret\n");
+    // a nested unevaluatedProperties marks every member for the outer one
+    const std::string_view nested =
+        R"({"allOf": [{"unevaluatedProperties": true}], "unevaluatedProperties": false})";
+    BOOST_TEST_EQ(plan(nested),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 all_of 1 ; urn:webcpp:root#/allOf\n"
+                  "  1 type_guard object 1 ; urn:webcpp:root#/unevaluatedProperties\n"
+                  "  2 loop_unevaluated_properties 2 ; urn:webcpp:root#/unevaluatedProperties\n"
+                  "  3 ret\n"
+                  "block 1 urn:webcpp:root#/allOf/0\n"
+                  "  0 type_guard object 1 ; urn:webcpp:root#/allOf/0/unevaluatedProperties\n"
+                  "  1 loop_unevaluated_properties 3 marks ; "
+                  "urn:webcpp:root#/allOf/0/unevaluatedProperties\n"
+                  "  2 ret\n"
+                  "block 2 urn:webcpp:root#/unevaluatedProperties\n"
+                  "  0 fail\n"
+                  "  1 ret\n"
+                  "block 3 urn:webcpp:root#/allOf/0/unevaluatedProperties\n"
+                  "  0 ret\n");
+}
+
 }  // namespace
 
 int main() {
@@ -500,5 +571,6 @@ int main() {
     pattern_properties_alone();
     fused_locations_ignore_member_order();
     names_are_json_strings_and_the_location_is_stable();
+    unevaluated_marks_its_scope();
     return boost::report_errors();
 }

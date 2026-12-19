@@ -218,6 +218,10 @@ webcpp.run hostile : hostile_test.cpp : $(.deep) ;
 webcpp.run annotations : annotations_test.cpp
   : <library>/webcpp/third_party//json-schema-test-suite ;
 
+# unevaluatedProperties and unevaluatedItems, by marks that a failed branch
+# takes back.
+webcpp.run unevaluated : unevaluated_test.cpp ;
+
 # The official meta-schemas, text in headers that meta_schemas/generate.py
 # writes from the files fetched beside it. The own lane oracle checks that the
 # committed headers are what the script writes.

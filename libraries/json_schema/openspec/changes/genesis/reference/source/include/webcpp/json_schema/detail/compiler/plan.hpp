@@ -37,6 +37,9 @@ inline constexpr std::uint8_t flag_bit = 1;
 /** The second bit of an instruction's `flags`, for an opcode that documents two. */
 inline constexpr std::uint8_t second_flag_bit = 2;
 
+/** The third bit of an instruction's `flags`, for an opcode that documents three. */
+inline constexpr std::uint8_t third_flag_bit = 4;
+
 /** One instruction: its opcode, its operands as @ref opcode says, and its keyword's location. */
 struct instruction {
     /** What it does. */

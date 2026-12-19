@@ -45,6 +45,7 @@
 #include <compare>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory_resource>
 #include <new>
 #include <optional>
@@ -123,8 +124,9 @@ struct machine_options {
 
  It runs on an explicit stack of frames, one per block being run, and no depth of the schema or of
  the instance reaches the C++ stack: an applicator pushes its child's frame and waits, and gets the
- child's verdict when the child's block returns. Its frames, its two paths, its scope and its bits
- start in inline buffers (32 frames, 64 tokens, 16 resources, 256 bits), as does the one name
+ child's verdict when the child's block returns. Its frames, its two paths, its scope, its marks and
+ its bits start in inline buffers (32 frames, 64 tokens, 16 resources, 16 marks, 256 bits), as
+ does the one name
  `propertyNames` reads at a time (@ref name_inline_bytes), and grow in the validation's resource
  past them, so a run over an instance nesting at most 32 levels allocates nothing but what a
  pattern's search asks.
@@ -135,6 +137,11 @@ struct machine_options {
  subschemas'. It annotates after everything that can fail in a block, each loop the values it
  computed as it ends, and nothing where the sink has a `wants_annotations` that says it would keep
  none, nor on a name `propertyNames` reads, which is no value of the instance.
+
+ In the scope of an `unevaluated*` (evaluated.hpp), a loop marks the members or items it evaluated,
+ on a stack of marks that a frame ending invalid, a frame that descended into the instance, and
+ `not` take back to where they began: so `unevaluatedProperties` and `unevaluatedItems` read the
+ marks their own block left on their instance. A plan without them marks nothing.
 
  A run that reaches a limit, the depth of the instance or the steps of a pattern's search, cannot
  tell what is past it. Without records it ends there, the instance invalid. With records it goes on,
@@ -177,6 +184,7 @@ public:
           instance_path_(std::pmr::polymorphic_allocator<path_token>(&resource)),
           evaluation_path_(std::pmr::polymorphic_allocator<path_token>(&resource)),
           scope_(std::pmr::polymorphic_allocator<ir::resource_id>(&resource)),
+          marks_(std::pmr::polymorphic_allocator<evaluated_mark>(&resource)),
           names_(std::pmr::polymorphic_allocator<std::string_view>(&resource)),
           name_kinds_(std::pmr::polymorphic_allocator<std::uint8_t>(&resource)),
           indices_(std::pmr::polymorphic_allocator<std::size_t>(&resource)),
@@ -281,6 +289,22 @@ private:
     /** The bit of a name's kind that says its member passed, kept for the keyword's annotation. */
     static constexpr std::uint8_t evaluated_bit = 4;
 
+    /** The bits of one word of the set of what is evaluated, built on `indices_`. */
+    static constexpr std::size_t word_bits = std::numeric_limits<std::size_t>::digits;
+
+    /**
+     The members or items `from` to before `through` of a frame's instance are evaluated.
+
+     Tip: it names no instance, since a frame that runs on a member or an item takes its marks back
+     as it ends: every mark above a frame's start is on that frame's instance.
+    */
+    struct evaluated_mark {
+        /** The first member's or item's index. */
+        std::size_t from = 0;
+        /** The index past the last. */
+        std::size_t through = 0;
+    };
+
     /** A block being run, and the state of the instruction it waits in. */
     struct frame {
         /** The block. */
@@ -295,6 +319,8 @@ private:
         std::uint32_t instance_path_size = 0;
         /** The evaluation path's size before this frame's tokens. */
         std::uint32_t evaluation_path_size = 0;
+        /** The marks' size when it began: a loop over what is unevaluated reads the marks above. */
+        std::size_t marks = 0;
         /** Whether the block holds so far. */
         bool valid = true;
         /** Whether it entered its resource into the dynamic scope, which its end leaves. */
@@ -373,7 +399,9 @@ private:
             case opcode::loop_property_names:
             case opcode::loop_dependent_schemas:
             case opcode::loop_items:
-            case opcode::loop_contains: return step_loop(top, in, child);
+            case opcode::loop_contains:
+            case opcode::loop_unevaluated_properties:
+            case opcode::loop_unevaluated_items: return step_loop(top, in, child);
             case opcode::annotate: return step_annotate(top, in);
             default: return step_assertion(top, in);
         }
@@ -723,12 +751,14 @@ private:
     }
 
     /**
-     `not`: its subschema's records are discarded whatever its verdict (P4).
+     `not`: its subschema's records are discarded whatever its verdict (P4), and its marks, since
+     it evaluates nothing.
     */
     next step_not(std::size_t top, const instruction& in, std::optional<bool> child) {
         if (!child) {
             start(top);
             checkpoint(top);
+            frames_[top].second = marks_.size();
             return push_child(top, {
                                        .block = in.a,
                                        .instance = frames_[top].instance,
@@ -738,6 +768,7 @@ private:
                                    });
         }
         discard(top);
+        marks_.resize(static_cast<std::size_t>(frames_[top].second));
         if (*child) {
             fail_at(top, keyword_of(in.location), error_kind::not_schema, {});
         }
@@ -838,7 +869,10 @@ private:
             case opcode::loop_property_names: return step_property_names(top, in, child);
             case opcode::loop_dependent_schemas: return step_dependent_schemas(top, in, child);
             case opcode::loop_items: return step_items(top, in, child);
-            default: return step_contains(top, in, child);
+            case opcode::loop_contains: return step_contains(top, in, child);
+            case opcode::loop_unevaluated_properties:
+                return step_unevaluated_properties(top, in, child);
+            default: return step_unevaluated_items(top, in, child);
         }
     }
 
@@ -871,6 +905,10 @@ private:
             }
             if (stops(top)) {  // a pattern's search reached its limit
                 return finish(top, next::stop);
+            }
+            // a member none matched is evaluated when additionalProperties applies to it
+            if ((in.flags & flag_bit) != 0 && (f.matched || plan_.operands[in.b] != no_block)) {
+                mark_evaluated(top, f.cursor, f.cursor + 1);
             }
             ++f.cursor;  // every target of this member ran
             f.count = 0;
@@ -1160,7 +1198,20 @@ private:
             }
             annotate_items(top, prefix, in.b != no_block);
         }
+        mark_items(top, in, prefix);
         return finish(top, stops(top) ? next::stop : next::advance);
+    }
+
+    /**
+     In the scope of an `unevaluatedItems`, marks the items `loop_items` applied a block to: the
+     prefix, or every item when it has an `items` block.
+    */
+    void mark_items(std::size_t top, const instruction& in, std::size_t prefix) {
+        if ((in.flags & flag_bit) == 0) {
+            return;
+        }
+        const std::size_t size = frames_[top].instance->get_array().size();
+        mark_evaluated(top, 0, in.b != no_block ? size : std::min(prefix, size));
     }
 
     /**
@@ -1213,11 +1264,15 @@ private:
             if ((in.flags & second_flag_bit) != 0 && annotates(top)) {
                 indices_.push_back(static_cast<std::size_t>(f.cursor - 1));
             }
+            if ((in.flags & third_flag_bit) != 0) {
+                mark_evaluated(top, f.cursor - 1, f.cursor);
+            }
         } else if (child) {
             discard(top);
         }
         if constexpr (!Sink::records) {
-            if (const auto decided = contains_decided(top, bounds)) {
+            if (const auto decided =
+                    contains_decided(top, bounds, (in.flags & third_flag_bit) != 0)) {
                 return finish(top, *decided);
             }
         }
@@ -1237,15 +1292,16 @@ private:
 
     /**
      Without records, whether `contains` is decided before its last item: failed past `maxContains`,
-     passed at `minContains` without a maximum.
+     passed at `minContains` without a maximum, unless it marks every item it matched.
     */
-    std::optional<next> contains_decided(std::size_t top, const contains_bounds& bounds) noexcept {
+    std::optional<next> contains_decided(std::size_t top, const contains_bounds& bounds,
+                                         bool marks) noexcept {
         frame& f = frames_[top];
         if (bounds.bounded && f.count > bounds.maximum) {
             f.valid = false;
             return next::stop;
         }
-        if (!bounds.bounded && f.count >= bounds.minimum) {
+        if (!marks && !bounds.bounded && f.count >= bounds.minimum) {
             return next::advance;
         }
         return std::nullopt;
@@ -1272,6 +1328,163 @@ private:
         if ((in.flags & second_flag_bit) != 0 && f.count >= bounds.minimum && !exceeded &&
             annotates(top)) {
             annotate_list(top, *keyword_of(in.location), indices_, f.indices);
+        }
+        return finish(top, stops(top) ? next::stop : next::advance);
+    }
+
+    // ---- what is evaluated
+
+    /**
+     Marks the members or items `from` to before `through` of the top frame's instance as evaluated,
+     joined to the frame's last mark when it ends where they begin.
+    */
+    void mark_evaluated(std::size_t top, std::size_t from, std::size_t through) {
+        if (marks_.size() > frames_[top].marks && marks_.back().through == from) {
+            marks_.back().through = through;
+            return;
+        }
+        marks_.push_back({.from = from, .through = through});
+    }
+
+    /**
+     Builds on `indices_`, from the waiting instruction's start, one bit per member or item of the
+     top frame's instance, of `size`: whether a mark the frame's block left covers it.
+    */
+    void gather_evaluated(std::size_t top, std::size_t size) {
+        const frame& f = frames_[top];
+        indices_.resize(f.indices + ((size + word_bits - 1) / word_bits), 0);
+        for (std::size_t m = f.marks; m < marks_.size(); ++m) {
+            const evaluated_mark& e = marks_[m];
+            for (std::size_t i = e.from; i < std::min(e.through, size); ++i) {
+                indices_[f.indices + (i / word_bits)] |= std::size_t{1} << (i % word_bits);
+            }
+        }
+    }
+
+    /** Moves the cursor past the members or items `gather_evaluated` found evaluated. */
+    void skip_evaluated(std::size_t top, std::size_t size) noexcept {
+        frame& f = frames_[top];
+        while (f.cursor < size) {
+            const auto i = static_cast<std::size_t>(f.cursor);
+            if (((indices_[f.indices + (i / word_bits)] >> (i % word_bits)) & 1U) == 0) {
+                return;
+            }
+            ++f.cursor;
+        }
+    }
+
+    /**
+     `unevaluatedProperties`: its block on each member no mark of the node covers, then, when it
+     is in the scope of another, a mark of every member.
+    */
+    next step_unevaluated_properties(std::size_t top, const instruction& in,
+                                     std::optional<bool> child) {
+        frame& f = frames_[top];
+        const boost::json::object& members = f.instance->get_object();
+        if (!child) {
+            gather_evaluated(top, members.size());
+        } else {
+            const std::string_view key = member_at(members, f.cursor - 1).key();
+            if (!*child) {
+                f.valid = false;
+                if (stops(top)) {
+                    return finish(top, next::stop);
+                }
+                if constexpr (Sink::records) {
+                    names_.push_back(key);
+                    name_kinds_.push_back(0);
+                }
+            } else if (annotates(top)) {
+                names_.push_back(key);
+                name_kinds_.push_back(evaluated_bit);
+            }
+        }
+        skip_evaluated(top, members.size());
+        if (f.cursor < members.size()) {
+            const auto& member = member_at(members, f.cursor++);
+            return push_child(
+                top, {
+                         .block = in.a,
+                         .instance = &member.value(),
+                         .source = keyword_of(in.location),
+                         .member = std::nullopt,
+                         .at = path_token{.name = member.key(), .index = 0, .is_index = false},
+                     });
+        }
+        if constexpr (Sink::records) {
+            report_unevaluated(top, *keyword_of(in.location));
+        }
+        if ((in.flags & flag_bit) != 0) {
+            mark_evaluated(top, 0, members.size());
+        }
+        return finish(top, stops(top) ? next::stop : next::advance);
+    }
+
+    /**
+     For `unevaluatedProperties`: an error that names the members that failed its block, or, when
+     none did, its annotation, the names it was applied to.
+    */
+    void report_unevaluated(std::size_t top, const ir::keyword& k) {
+        const frame& f = frames_[top];
+        const std::size_t end = names_.size();
+        const auto gather = [&](std::uint8_t kind) {
+            for (std::size_t i = f.names; i < end; ++i) {
+                if (name_kinds_[f.kinds + (i - f.names)] == kind) {
+                    const std::string_view name = names_[i];
+                    names_.push_back(name);
+                }
+            }
+        };
+        gather(0);
+        if (names_.size() != end) {
+            fail_at(top, &k, error_kind::unevaluated_properties, names_since(end));
+        } else if (annotates(top)) {
+            gather(evaluated_bit);
+            annotate_list(top, k, names_, end);
+        }
+        names_.resize(end);
+    }
+
+    /**
+     `unevaluatedItems`: its block on each item no mark of the node covers, then, when it is in the
+     scope of another, a mark of every item; it annotates `true` when it was applied to one.
+    */
+    next step_unevaluated_items(std::size_t top, const instruction& in, std::optional<bool> child) {
+        frame& f = frames_[top];
+        const boost::json::array& items = f.instance->get_array();
+        if (!child) {
+            gather_evaluated(top, items.size());
+        } else {
+            f.second = 1;  // applied to an item
+            if (!*child) {
+                f.valid = false;
+                if (stops(top)) {
+                    return finish(top, next::stop);
+                }
+                ++f.count;
+            }
+        }
+        skip_evaluated(top, items.size());
+        if (f.cursor < items.size()) {
+            const std::uint64_t i = f.cursor++;
+            return push_child(top, {
+                                       .block = in.a,
+                                       .instance = &items[static_cast<std::size_t>(i)],
+                                       .source = keyword_of(in.location),
+                                       .member = std::nullopt,
+                                       .at = path_token{.name = {}, .index = i, .is_index = true},
+                                   });
+        }
+        if constexpr (Sink::records) {
+            const ir::keyword& k = *keyword_of(in.location);
+            if (f.count != 0) {
+                fail_at(top, &k, error_kind::unevaluated_items, {.value = f.count});
+            } else if (f.second != 0 && annotates(top)) {
+                annotate_at(top, k, boost::json::value(true));
+            }
+        }
+        if ((in.flags & flag_bit) != 0) {
+            mark_evaluated(top, 0, items.size());
         }
         return finish(top, stops(top) ? next::stop : next::advance);
     }
@@ -1445,6 +1658,7 @@ private:
             .depth = depth,
             .instance_path_size = instance_size,
             .evaluation_path_size = evaluation_size,
+            .marks = marks_.size(),
             .scoped = enter_scope(plan_.blocks[block]),
         });
         if constexpr (Sink::records) {
@@ -1478,10 +1692,16 @@ private:
         return true;
     }
 
-    /** Pops the top frame, and returns its verdict. */
+    /**
+     Pops the top frame, and returns its verdict. The marks it left go with it when it failed, or
+     when it ran on a member or an item, where none of its parent's loops looks.
+    */
     bool pop_frame() {
         const frame& f = frames_.back();
         const bool valid = f.valid;
+        if (!valid || (frames_.size() > 1 && frames_[frames_.size() - 2].instance != f.instance)) {
+            marks_.resize(f.marks);
+        }
         if constexpr (Sink::records) {
             sink_.leave(context_of(f), valid);
         }
@@ -1723,6 +1943,8 @@ private:
     inline_stack<path_token, 64> evaluation_path_;
     /** The dynamic scope: the resources with a dynamic anchor being applied, outermost first. */
     inline_stack<ir::resource_id, 16> scope_;
+    /** What the frames in the scope of an `unevaluated*` evaluated, and did not take back. */
+    inline_stack<evaluated_mark, 16> marks_;
     /** The names an applicator's error lists, each one's on top of its children's. */
     inline_stack<std::string_view, 8> names_;
     /** For `loop_properties`, which keyword each of its names belongs to, and @ref evaluated_bit.

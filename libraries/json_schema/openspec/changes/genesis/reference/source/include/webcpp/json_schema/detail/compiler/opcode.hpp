@@ -71,7 +71,10 @@ enum class opcode : std::uint8_t {
     assert_dependent_required = 17,
     /** `allOf`: the blocks, `a` the first in `operands` and `b` their count. */
     all_of = 18,
-    /** `anyOf`: as @ref all_of. */
+    /**
+     `anyOf`: as @ref all_of; `flags` bit 0, whether every alternative runs, also after one passed:
+     in the scope of an `unevaluated*`, whose marks the passing ones all leave.
+    */
     any_of = 19,
     /** `oneOf`: as @ref all_of. */
     one_of = 20,
@@ -86,7 +89,8 @@ enum class opcode : std::uint8_t {
      `properties`, `patternProperties` and `additionalProperties`, one loop over the members: `a`
      the index in `operands` of the name table, its count then its (name, block) pairs sorted by
      the names' bytes; `b` the index of the additional block, then the pattern table's count and
-     its (regex, block) pairs in source order.
+     its (regex, block) pairs in source order. `flags` bit 0, whether it marks each member a block
+     was applied to as evaluated, in the scope of an `unevaluatedProperties`.
     */
     loop_properties = 23,
     /** `propertyNames`: `a` the block. */
@@ -95,13 +99,15 @@ enum class opcode : std::uint8_t {
     loop_dependent_schemas = 25,
     /**
      `prefixItems` and `items`, one loop over the items: `a` the index in `operands` of the
-     prefix's count, then its blocks; `b` the block of the items after it.
+     prefix's count, then its blocks; `b` the block of the items after it. `flags` bit 0, whether it
+     marks the items it applied a block to as evaluated, in the scope of an `unevaluatedItems`.
     */
     loop_items = 26,
     /**
      `contains`, with `minContains` and `maxContains`: `a` the block; `b` the index in `operands`
-     of the minimum's two words, then the maximum's; `flags` bit 0, whether there is a maximum, and
-     bit 1, whether it annotates the items it matched.
+     of the minimum's two words, then the maximum's; `flags` bit 0, whether there is a maximum,
+     bit 1, whether it annotates the items it matched, and bit 2, whether it marks them as
+     evaluated, in the scope of an `unevaluatedItems`, and so runs on every item.
     */
     loop_contains = 27,
     /** `$ref`, and a `$dynamicRef` that is one: `a` the target's block, on the same instance. */
@@ -120,6 +126,15 @@ enum class opcode : std::uint8_t {
      @note The applicators whose annotation is computed have none: their own instructions annotate.
     */
     annotate = 32,
+    /**
+     `unevaluatedProperties`: `a` the block, applied to each member no mark covers, the marks being
+     those the node's own keywords and its in-place subschemas left since its block began; `flags`
+     bit 0, whether it then marks every member as evaluated, in the scope of another
+     `unevaluatedProperties`.
+    */
+    loop_unevaluated_properties = 34,
+    /** `unevaluatedItems`: as @ref loop_unevaluated_properties, over the items. */
+    loop_unevaluated_items = 35,
 };
 
 /**
@@ -162,6 +177,8 @@ constexpr std::string_view opcode_name(opcode op) noexcept {
         case opcode::jump: return "jump";
         case opcode::dynamic_jump: return "dynamic_jump";
         case opcode::annotate: return "annotate";
+        case opcode::loop_unevaluated_properties: return "loop_unevaluated_properties";
+        case opcode::loop_unevaluated_items: return "loop_unevaluated_items";
     }
     return "unknown";
 }

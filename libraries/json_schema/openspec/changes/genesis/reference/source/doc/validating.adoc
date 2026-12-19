@@ -12,7 +12,8 @@ disagree:
 
 * `is_valid(instance)` answers the verdict and records nothing: a node stops
   at its first failing keyword, `allOf` at its first failing subschema,
-  `anyOf` at its first passing one and `oneOf` at its second;
+  `anyOf` at its first passing one, unless an `unevaluated*` reads what its
+  alternatives evaluate, and `oneOf` at its second;
 * `validate(instance)` evaluates every branch in full and answers an
   outcome, which holds every error that counts, in evaluation order, a
   keyword's own error after its subschemas'.
@@ -86,6 +87,12 @@ be none
 
 | `contains`
 | on an array, the indices of the items that match, which may be none
+
+| `unevaluatedProperties`
+| on an object, the names of the members it was applied to, which may be none
+
+| `unevaluatedItems`
+| `true`, when it was applied to an item
 |===
 
 A node annotates after its subschemas, its own constants last. The
@@ -93,5 +100,24 @@ annotations of a node that fails are dropped, with those of everything in it,
 so an invalid instance has none. Nothing is annotated on a name
 `propertyNames` checks, since a name is no value of the instance. `$comment`
 is never an annotation.
+
+[#json_schema-unevaluated]
+=== `unevaluatedProperties` and `unevaluatedItems`
+
+They apply their schema to what the rest of their schema object left
+unevaluated. A member or an item is evaluated when `properties`,
+`patternProperties`, `additionalProperties`, `prefixItems`, `items`, `contains`
+or another `unevaluated*` was applied to it, in the same schema object or in a
+subschema applied to the same value through `allOf`, `anyOf`, `oneOf`, `if`,
+`then`, `else`, `dependentSchemas`, `$ref` or `$dynamicRef`, and that subschema
+passed. Nothing evaluated under `not` counts, nor what the schema objects
+around them or inside a member evaluated. They work whether annotations are
+collected or not.
+
+A schema without them pays nothing for them. With them, `is_valid` runs every
+alternative of an `anyOf` and every item of a `contains` that they read, and a
+loop over an object or an array of more than 512 members or items (256 on a
+32-bit target) takes a set of what is evaluated from the validation's
+allocator.
 
 One compiled schema validates on any number of threads at once.
