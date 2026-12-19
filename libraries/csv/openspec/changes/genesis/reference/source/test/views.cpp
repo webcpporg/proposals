@@ -403,7 +403,9 @@ void byte_inputs() {
     // A string literal means its characters, without the final zero.
     auto literal = csv::parse_view("p,q");
     BOOST_TEST(literal && literal->rows()[0][1].encoded_bytes() == "q");
-    std::u8string u8 = u8"é,z";
+    // A universal character name keeps the source ASCII: MSVC reads a source without /utf-8 in
+    // its code page, where the two bytes of U+00E9 would be two characters.
+    std::u8string u8 = u8"\u00e9,z";
     BOOST_TEST(csv::parse_view(u8)->rows()[0][0].equals("\xC3\xA9"));
 }
 
