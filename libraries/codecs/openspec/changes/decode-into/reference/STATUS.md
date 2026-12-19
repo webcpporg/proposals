@@ -9,6 +9,24 @@ The working implementation passed the targeted Apple Clang test with exceptions 
 and off, including a non-movable PMR target, text input, configuration precedence,
 a bounded input refusal, partial output and recovery.
 
+## Standalone reference
+
+[Direct decoding into an existing object](decode_into.cpp) implements
+`value_codec::decode_into` for an application-defined format using
+[Codecs at 35871d37](https://github.com/webcpporg/codecs/tree/35871d37a46521287f9c72400947221c6a96ec56).
+A non-movable batch owns a vector on a caller-selected memory resource.
+The example accepts counted input. The format limit rejects seven bytes
+before dispatch and preserves the previous readings. A truncated final
+reading fails inside the hook. This particular hook retains the complete
+prefix. Callers in general must treat the destination as partially modified
+after dispatch. A successful retry reuses this batch's allocation, capacity
+and resource.
+
+Apple Clang 21 passed the example with exceptions enabled and disabled.
+Both transcripts read `Recovered 3 readings in the original buffer`.
+The example needs Codecs, Config and Secure. It uses no format component
+or Wire.
+
 ## Value output size regression
 
 On the staged family at `e2decbc2` and Codecs `ccb2035`, a refused output
