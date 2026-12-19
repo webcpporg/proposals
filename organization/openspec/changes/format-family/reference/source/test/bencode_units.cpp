@@ -10,7 +10,7 @@
 
 #include <boost/core/lightweight_test.hpp>
 
-namespace be = webcpp::grammars::bencode;
+namespace be = webcpp::data_formats::bencode;
 
 int main() {
     app::file_entry const value{"demo", 42};

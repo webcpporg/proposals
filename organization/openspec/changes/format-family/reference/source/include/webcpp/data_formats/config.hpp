@@ -4,9 +4,9 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-#ifndef WEBCPP_GRAMMARS_CONFIG_HPP
-#define WEBCPP_GRAMMARS_CONFIG_HPP
+#ifndef WEBCPP_DATA_FORMATS_CONFIG_HPP
+#define WEBCPP_DATA_FORMATS_CONFIG_HPP
 
 #include <webcpp/config.hpp>
 
-#endif  // WEBCPP_GRAMMARS_CONFIG_HPP
+#endif  // WEBCPP_DATA_FORMATS_CONFIG_HPP

@@ -4,29 +4,29 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-// The grammars spelling of csv names the same entities and imports no other format.
+// The data_formats spelling of csv names the same entities and imports no other format.
 
-#include <webcpp/grammars/csv.hpp>
+#include <webcpp/data_formats/csv.hpp>
 
 #ifdef WEBCPP_BENCODE_CONFIG_HPP
-#error <webcpp/grammars/csv.hpp> imported bencode
+#error <webcpp/data_formats/csv.hpp> imported bencode
 #endif
 #ifdef WEBCPP_CBOR_CONFIG_HPP
-#error <webcpp/grammars/csv.hpp> imported cbor
+#error <webcpp/data_formats/csv.hpp> imported cbor
 #endif
 #ifdef WEBCPP_MESSAGE_PACK_CONFIG_HPP
-#error <webcpp/grammars/csv.hpp> imported message_pack
+#error <webcpp/data_formats/csv.hpp> imported message_pack
 #endif
 #ifdef WEBCPP_BSON_CONFIG_HPP
-#error <webcpp/grammars/csv.hpp> imported bson
+#error <webcpp/data_formats/csv.hpp> imported bson
 #endif
 #ifdef WEBCPP_UBJSON_CONFIG_HPP
-#error <webcpp/grammars/csv.hpp> imported ubjson
+#error <webcpp/data_formats/csv.hpp> imported ubjson
 #endif
 
 #include <type_traits>
 
-namespace fam = webcpp::grammars::csv;
+namespace fam = webcpp::data_formats::csv;
 
 static_assert(std::is_same_v<fam::errc, ::webcpp::csv::errc>);
 

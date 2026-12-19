@@ -4,24 +4,24 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-#ifndef WEBCPP_GRAMMARS_BSON_HPP
-#define WEBCPP_GRAMMARS_BSON_HPP
+#ifndef WEBCPP_DATA_FORMATS_CSV_HPP
+#define WEBCPP_DATA_FORMATS_CSV_HPP
 
-#include <webcpp/grammars/config.hpp>
+#include <webcpp/data_formats/config.hpp>
 
-#include <webcpp/bson.hpp>
+#include <webcpp/csv.hpp>
 
-namespace webcpp::grammars {
+namespace webcpp::data_formats {
 
-/** The bson library under the grammars family spelling.
+/** The csv library under the data_formats family spelling.
 
-    A namespace alias: every symbol keeps its single owner, ::webcpp::bson.
+    A namespace alias: every symbol keeps its single owner, ::webcpp::csv.
     Argument-dependent lookup, specializations and diagnostics name the owner.
     An alias cannot be reopened: declare specializations with a qualified
     name, for example through this alias, never by reopening the namespace.
 */
-namespace bson = ::webcpp::bson;
+namespace csv = ::webcpp::csv;
 
-}  // namespace webcpp::grammars
+}  // namespace webcpp::data_formats
 
-#endif  // WEBCPP_GRAMMARS_BSON_HPP
+#endif  // WEBCPP_DATA_FORMATS_CSV_HPP

@@ -4,29 +4,29 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-// The grammars spelling of bson names the same entities and imports no other format.
+// The data_formats spelling of bson names the same entities and imports no other format.
 
-#include <webcpp/grammars/bson.hpp>
+#include <webcpp/data_formats/bson.hpp>
 
 #ifdef WEBCPP_BENCODE_CONFIG_HPP
-#error <webcpp/grammars/bson.hpp> imported bencode
+#error <webcpp/data_formats/bson.hpp> imported bencode
 #endif
 #ifdef WEBCPP_CBOR_CONFIG_HPP
-#error <webcpp/grammars/bson.hpp> imported cbor
+#error <webcpp/data_formats/bson.hpp> imported cbor
 #endif
 #ifdef WEBCPP_MESSAGE_PACK_CONFIG_HPP
-#error <webcpp/grammars/bson.hpp> imported message_pack
+#error <webcpp/data_formats/bson.hpp> imported message_pack
 #endif
 #ifdef WEBCPP_UBJSON_CONFIG_HPP
-#error <webcpp/grammars/bson.hpp> imported ubjson
+#error <webcpp/data_formats/bson.hpp> imported ubjson
 #endif
 #ifdef WEBCPP_CSV_CONFIG_HPP
-#error <webcpp/grammars/bson.hpp> imported csv
+#error <webcpp/data_formats/bson.hpp> imported csv
 #endif
 
 #include <type_traits>
 
-namespace fam = webcpp::grammars::bson;
+namespace fam = webcpp::data_formats::bson;
 
 static_assert(std::is_same_v<fam::errc, ::webcpp::bson::errc>);
 

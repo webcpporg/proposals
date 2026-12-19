@@ -4,17 +4,17 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-#ifndef WEBCPP_GRAMMARS_HPP
-#define WEBCPP_GRAMMARS_HPP
+#ifndef WEBCPP_DATA_FORMATS_HPP
+#define WEBCPP_DATA_FORMATS_HPP
 
 /** @file
-    The grammars family groups WebCPP's data formats under one spelling.
+    The data_formats family groups WebCPP's data formats under one spelling.
 
     This convenience header deliberately includes no format: including one
     format must never import the others. Include the header of each format
-    you use, for example <webcpp/grammars/bencode.hpp>.
+    you use, for example <webcpp/data_formats/bencode.hpp>.
 */
 
-#include <webcpp/grammars/config.hpp>
+#include <webcpp/data_formats/config.hpp>
 
-#endif  // WEBCPP_GRAMMARS_HPP
+#endif  // WEBCPP_DATA_FORMATS_HPP

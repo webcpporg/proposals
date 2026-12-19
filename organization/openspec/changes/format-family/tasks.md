@@ -1,7 +1,6 @@
 ## 1. Decide
 
-- [x] 1.0 The owner decided O3 (`ubjson`) on 2026-12-19.
-- [ ] 1.1 The owner decides O1 and O2.
+- [x] 1.1 The owner decided O1 (a grouped spelling), O2 (`data_formats`) and O3 (`ubjson`) on 2026-12-19.
 
 ## 2. Reference
 

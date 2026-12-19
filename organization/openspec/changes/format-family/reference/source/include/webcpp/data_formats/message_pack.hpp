@@ -4,16 +4,16 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-#ifndef WEBCPP_GRAMMARS_MESSAGE_PACK_HPP
-#define WEBCPP_GRAMMARS_MESSAGE_PACK_HPP
+#ifndef WEBCPP_DATA_FORMATS_MESSAGE_PACK_HPP
+#define WEBCPP_DATA_FORMATS_MESSAGE_PACK_HPP
 
-#include <webcpp/grammars/config.hpp>
+#include <webcpp/data_formats/config.hpp>
 
 #include <webcpp/message_pack.hpp>
 
-namespace webcpp::grammars {
+namespace webcpp::data_formats {
 
-/** The message_pack library under the grammars family spelling.
+/** The message_pack library under the data_formats family spelling.
 
     A namespace alias: every symbol keeps its single owner, ::webcpp::message_pack.
     Argument-dependent lookup, specializations and diagnostics name the owner.
@@ -22,6 +22,6 @@ namespace webcpp::grammars {
 */
 namespace message_pack = ::webcpp::message_pack;
 
-}  // namespace webcpp::grammars
+}  // namespace webcpp::data_formats
 
-#endif  // WEBCPP_GRAMMARS_MESSAGE_PACK_HPP
+#endif  // WEBCPP_DATA_FORMATS_MESSAGE_PACK_HPP

@@ -6,13 +6,13 @@
 
 import webcpp ;
 
-project : requirements <library>/webcpp/grammars//grammars ;
+project : requirements <library>/webcpp/data_formats//data_formats ;
 webcpp.targets native emscripten wasip2 wasip3 ;
-webcpp.run alias_bencode : alias_bencode.cpp : <library>/webcpp/grammars//bencode ;
-webcpp.run alias_cbor : alias_cbor.cpp : <library>/webcpp/grammars//cbor ;
-webcpp.run alias_message_pack : alias_message_pack.cpp : <library>/webcpp/grammars//message_pack ;
-webcpp.run alias_bson : alias_bson.cpp : <library>/webcpp/grammars//bson ;
-webcpp.run alias_ubjson : alias_ubjson.cpp : <library>/webcpp/grammars//ubjson ;
-webcpp.run alias_csv : alias_csv.cpp : <library>/webcpp/grammars//csv ;
-webcpp.run bencode_units : bencode_units.cpp bencode_second_unit.cpp : <library>/webcpp/grammars//bencode ;
-webcpp.compile-fail negative_reopen_alias : negative/reopen_alias.cpp : <library>/webcpp/grammars//bencode ;
+webcpp.run alias_bencode : alias_bencode.cpp : <library>/webcpp/data_formats//bencode ;
+webcpp.run alias_cbor : alias_cbor.cpp : <library>/webcpp/data_formats//cbor ;
+webcpp.run alias_message_pack : alias_message_pack.cpp : <library>/webcpp/data_formats//message_pack ;
+webcpp.run alias_bson : alias_bson.cpp : <library>/webcpp/data_formats//bson ;
+webcpp.run alias_ubjson : alias_ubjson.cpp : <library>/webcpp/data_formats//ubjson ;
+webcpp.run alias_csv : alias_csv.cpp : <library>/webcpp/data_formats//csv ;
+webcpp.run bencode_units : bencode_units.cpp bencode_second_unit.cpp : <library>/webcpp/data_formats//bencode ;
+webcpp.compile-fail negative_reopen_alias : negative/reopen_alias.cpp : <library>/webcpp/data_formats//bencode ;

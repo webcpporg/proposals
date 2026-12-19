@@ -4,24 +4,24 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-#ifndef WEBCPP_GRAMMARS_CSV_HPP
-#define WEBCPP_GRAMMARS_CSV_HPP
+#ifndef WEBCPP_DATA_FORMATS_CBOR_HPP
+#define WEBCPP_DATA_FORMATS_CBOR_HPP
 
-#include <webcpp/grammars/config.hpp>
+#include <webcpp/data_formats/config.hpp>
 
-#include <webcpp/csv.hpp>
+#include <webcpp/cbor.hpp>
 
-namespace webcpp::grammars {
+namespace webcpp::data_formats {
 
-/** The csv library under the grammars family spelling.
+/** The cbor library under the data_formats family spelling.
 
-    A namespace alias: every symbol keeps its single owner, ::webcpp::csv.
+    A namespace alias: every symbol keeps its single owner, ::webcpp::cbor.
     Argument-dependent lookup, specializations and diagnostics name the owner.
     An alias cannot be reopened: declare specializations with a qualified
     name, for example through this alias, never by reopening the namespace.
 */
-namespace csv = ::webcpp::csv;
+namespace cbor = ::webcpp::cbor;
 
-}  // namespace webcpp::grammars
+}  // namespace webcpp::data_formats
 
-#endif  // WEBCPP_GRAMMARS_CSV_HPP
+#endif  // WEBCPP_DATA_FORMATS_CBOR_HPP

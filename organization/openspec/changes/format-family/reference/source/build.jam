@@ -4,15 +4,15 @@
 # accompanying file LICENSE_1_0.txt or copy at
 # https://www.boost.org/LICENSE_1_0.txt)
 
-project /webcpp/grammars ;
+project /webcpp/data_formats ;
 
 # The family itself depends on no format.
-alias grammars : : : : <include>include <library>/webcpp/config//config ;
+alias data_formats : : : : <include>include <library>/webcpp/config//config ;
 
 # One target per format: a program that uses one format links only that one.
-alias bencode : : : : <library>grammars <library>/webcpp/bencode//bencode ;
-alias cbor : : : : <library>grammars <library>/webcpp/cbor//cbor ;
-alias message_pack : : : : <library>grammars <library>/webcpp/message_pack//message_pack ;
-alias bson : : : : <library>grammars <library>/webcpp/bson//bson ;
-alias ubjson : : : : <library>grammars <library>/webcpp/ubjson//ubjson ;
-alias csv : : : : <library>grammars <library>/webcpp/csv//csv ;
+alias bencode : : : : <library>data_formats <library>/webcpp/bencode//bencode ;
+alias cbor : : : : <library>data_formats <library>/webcpp/cbor//cbor ;
+alias message_pack : : : : <library>data_formats <library>/webcpp/message_pack//message_pack ;
+alias bson : : : : <library>data_formats <library>/webcpp/bson//bson ;
+alias ubjson : : : : <library>data_formats <library>/webcpp/ubjson//ubjson ;
+alias csv : : : : <library>data_formats <library>/webcpp/csv//csv ;

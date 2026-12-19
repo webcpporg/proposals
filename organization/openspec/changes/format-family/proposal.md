@@ -2,7 +2,7 @@
 
 WebCPP gains six data format libraries that share the Wire mapping library: bencode, cbor,
 message_pack, bson, ubjson and csv. Users asked for one grouped spelling, for example
-`webcpp::grammars::bencode`, so that the formats are easy to discover together. The current
+`webcpp::data_formats::bencode`, so that the formats are easy to discover together. The current
 rules forbid it: the top-level namespace and include root belong to libraries with a repository
 of their own, a library does not re-export names, and moved or old names leave no alias. A
 grouped spelling therefore needs an explicit organization decision.
@@ -16,8 +16,8 @@ grouped spelling therefore needs an explicit organization decision.
 - Give the family one b2 target per entry, so a program that uses one format links only that
   format. The family's convenience header includes no format, as codecs' does.
 - Generate the family from a table, so a different family name or entry spelling is a
-  regeneration, not an edit. The local reference uses the family `grammars`, pending the owner's
-  decision, and the entry `ubjson` for Universal Binary JSON, as the owner decided on 2026-12-19.
+  regeneration, not an edit. The reference uses the family `data_formats` and the entry `ubjson`
+  for Universal Binary JSON, both decided by the owner on 2026-12-19.
 
 ## Capabilities
 

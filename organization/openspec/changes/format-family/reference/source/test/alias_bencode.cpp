@@ -4,29 +4,29 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-// The grammars spelling of bencode names the same entities and imports no other format.
+// The data_formats spelling of bencode names the same entities and imports no other format.
 
-#include <webcpp/grammars/bencode.hpp>
+#include <webcpp/data_formats/bencode.hpp>
 
 #ifdef WEBCPP_CBOR_CONFIG_HPP
-#error <webcpp/grammars/bencode.hpp> imported cbor
+#error <webcpp/data_formats/bencode.hpp> imported cbor
 #endif
 #ifdef WEBCPP_MESSAGE_PACK_CONFIG_HPP
-#error <webcpp/grammars/bencode.hpp> imported message_pack
+#error <webcpp/data_formats/bencode.hpp> imported message_pack
 #endif
 #ifdef WEBCPP_BSON_CONFIG_HPP
-#error <webcpp/grammars/bencode.hpp> imported bson
+#error <webcpp/data_formats/bencode.hpp> imported bson
 #endif
 #ifdef WEBCPP_UBJSON_CONFIG_HPP
-#error <webcpp/grammars/bencode.hpp> imported ubjson
+#error <webcpp/data_formats/bencode.hpp> imported ubjson
 #endif
 #ifdef WEBCPP_CSV_CONFIG_HPP
-#error <webcpp/grammars/bencode.hpp> imported csv
+#error <webcpp/data_formats/bencode.hpp> imported csv
 #endif
 
 #include <type_traits>
 
-namespace fam = webcpp::grammars::bencode;
+namespace fam = webcpp::data_formats::bencode;
 
 static_assert(std::is_same_v<fam::errc, ::webcpp::bencode::errc>);
 

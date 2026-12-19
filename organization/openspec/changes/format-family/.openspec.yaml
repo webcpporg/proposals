@@ -2,7 +2,7 @@ schema: spec-driven
 created: 2026-12-18
 webcpp:
   library: organization
-  title: "organization: allow a format family facade of namespace aliases"
+  title: "organization: group the data format libraries under webcpp::data_formats"
   kind: organization
   port_of: null
   status: draft

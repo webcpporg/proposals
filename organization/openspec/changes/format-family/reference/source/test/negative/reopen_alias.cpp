@@ -6,9 +6,9 @@
 
 // A namespace alias cannot be reopened; specializations use qualified names.
 
-#include <webcpp/grammars/bencode.hpp>
+#include <webcpp/data_formats/bencode.hpp>
 
-namespace webcpp::grammars::bencode {
+namespace webcpp::data_formats::bencode {
 int reopened = 0;
 }
 

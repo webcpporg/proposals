@@ -4,10 +4,10 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-#ifndef WEBCPP_GRAMMARS_TEST_BENCODE_UNITS_HPP
-#define WEBCPP_GRAMMARS_TEST_BENCODE_UNITS_HPP
+#ifndef WEBCPP_DATA_FORMATS_TEST_BENCODE_UNITS_HPP
+#define WEBCPP_DATA_FORMATS_TEST_BENCODE_UNITS_HPP
 
-#include <webcpp/grammars/bencode.hpp>
+#include <webcpp/data_formats/bencode.hpp>
 
 #include <boost/describe.hpp>
 
@@ -27,7 +27,7 @@ BOOST_DESCRIBE_STRUCT(file_entry, (), (name, size))
 // A specialization declared through the family alias is the owner's specialization.
 template <>
 inline constexpr std::string_view
-    webcpp::grammars::bencode::adapters::field_name<&app::file_entry::size> = "length";
+    webcpp::data_formats::bencode::adapters::field_name<&app::file_entry::size> = "length";
 
 std::string encode_in_second_unit(app::file_entry const& value);
 

@@ -4,16 +4,16 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-#ifndef WEBCPP_GRAMMARS_UBJSON_HPP
-#define WEBCPP_GRAMMARS_UBJSON_HPP
+#ifndef WEBCPP_DATA_FORMATS_UBJSON_HPP
+#define WEBCPP_DATA_FORMATS_UBJSON_HPP
 
-#include <webcpp/grammars/config.hpp>
+#include <webcpp/data_formats/config.hpp>
 
 #include <webcpp/ubjson.hpp>
 
-namespace webcpp::grammars {
+namespace webcpp::data_formats {
 
-/** The ubjson library under the grammars family spelling.
+/** The ubjson library under the data_formats family spelling.
 
     A namespace alias: every symbol keeps its single owner, ::webcpp::ubjson.
     Argument-dependent lookup, specializations and diagnostics name the owner.
@@ -22,6 +22,6 @@ namespace webcpp::grammars {
 */
 namespace ubjson = ::webcpp::ubjson;
 
-}  // namespace webcpp::grammars
+}  // namespace webcpp::data_formats
 
-#endif  // WEBCPP_GRAMMARS_UBJSON_HPP
+#endif  // WEBCPP_DATA_FORMATS_UBJSON_HPP
