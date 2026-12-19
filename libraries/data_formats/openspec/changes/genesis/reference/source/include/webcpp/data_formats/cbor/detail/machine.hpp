@@ -444,6 +444,7 @@ class machine {
     }
 
 public:
+    /** Starts a new traversal with the supplied limits and validation policy. */
     explicit machine(read_options options) : options_(options) {}
 
     // Suppress destructive moves. The phase and its active frames form one snapshot.
@@ -451,10 +452,11 @@ public:
     // Neither that branch nor an element exception is possible here.
     static_assert(std::is_nothrow_copy_constructible_v<frame> &&
                   std::is_nothrow_copy_assignable_v<frame>);
-    // NOLINTNEXTLINE(bugprone-exception-escape)
-    machine(machine const&) noexcept = default;
-    // NOLINTNEXTLINE(bugprone-exception-escape)
-    machine& operator=(machine const&) noexcept = default;
+    /** Copies the current phase together with its active frames and input position. */
+    machine(machine const&) noexcept = default;  // NOLINT(bugprone-exception-escape)
+
+    /** Replaces the entire traversal state while preserving the source snapshot. */
+    machine& operator=(machine const&) noexcept = default;  // NOLINT(bugprone-exception-escape)
 
     /** Absolute physical position, including completed sequence roots. */
     [[nodiscard]] std::size_t offset() const noexcept { return offset_; }
