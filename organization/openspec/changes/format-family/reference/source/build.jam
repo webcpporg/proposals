@@ -14,5 +14,5 @@ alias bencode : : : : <library>grammars <library>/webcpp/bencode//bencode ;
 alias cbor : : : : <library>grammars <library>/webcpp/cbor//cbor ;
 alias message_pack : : : : <library>grammars <library>/webcpp/message_pack//message_pack ;
 alias bson : : : : <library>grammars <library>/webcpp/bson//bson ;
-alias ubson : : : : <library>grammars <library>/webcpp/ubjson//ubjson ;
+alias ubjson : : : : <library>grammars <library>/webcpp/ubjson//ubjson ;
 alias csv : : : : <library>grammars <library>/webcpp/csv//csv ;

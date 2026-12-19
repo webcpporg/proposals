@@ -4,7 +4,8 @@ Six format libraries follow the organization's convention: namespace `webcpp::<n
 `<webcpp/<name>.hpp>`, target `/webcpp/<name>//<name>`. The formats share the Wire library for
 schema, ordering, mapping, events and incremental output. A grouped spelling was requested with
 two settings: the family name (`grammars` for this run) and the spelling of the Universal Binary
-JSON entry (`ubson`, read as UBJSON Draft 12, not BSON and not BJData).
+JSON entry. A first run used `ubson`, read as UBJSON Draft 12 (not BSON, not BJData); the owner
+then chose `ubjson` (2026-12-19).
 
 ## Goals and non-goals
 
@@ -41,8 +42,8 @@ other format's configuration guard.
 ### D4. Generated and reversible
 
 `reference/tools/family.py --family <name> --ub-entry <spelling> <dir>` writes the tree and its
-tests. Choosing `formats` instead of `grammars`, or `ubjson` instead of `ubson`, is a
-regeneration. Removing the family removes one library and changes no format.
+tests. Choosing `formats` instead of `grammars` is a regeneration; the switch from `ubson` to
+`ubjson` was one. Removing the family removes one library and changes no format.
 
 ## Naming comparison
 
@@ -67,4 +68,5 @@ Nothing migrates. Rollback deletes the family library.
 
 - O1. Does the owner want a grouped C++ spelling, or documentation-only grouping?
 - O2. Which family name: `formats` (recommended) or `grammars`?
-- O3. Which spelling for Universal Binary JSON: `ubjson` (the format's name, recommended) or `ubson`?
+- O3. Resolved by the owner on 2026-12-19: the Universal Binary JSON entry is spelled `ubjson`,
+  the format's name.

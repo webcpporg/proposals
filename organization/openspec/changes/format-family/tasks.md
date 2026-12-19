@@ -1,6 +1,7 @@
 ## 1. Decide
 
-- [ ] 1.1 Owner decides O1 to O3.
+- [x] 1.0 The owner decided O3 (`ubjson`) on 2026-12-19.
+- [ ] 1.1 The owner decides O1 and O2.
 
 ## 2. Reference
 

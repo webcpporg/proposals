@@ -6,27 +6,27 @@
 
 // The grammars spelling of ubjson names the same entities and imports no other format.
 
-#include <webcpp/grammars/ubson.hpp>
+#include <webcpp/grammars/ubjson.hpp>
 
 #ifdef WEBCPP_BENCODE_CONFIG_HPP
-#error <webcpp/grammars/ubson.hpp> imported bencode
+#error <webcpp/grammars/ubjson.hpp> imported bencode
 #endif
 #ifdef WEBCPP_CBOR_CONFIG_HPP
-#error <webcpp/grammars/ubson.hpp> imported cbor
+#error <webcpp/grammars/ubjson.hpp> imported cbor
 #endif
 #ifdef WEBCPP_MESSAGE_PACK_CONFIG_HPP
-#error <webcpp/grammars/ubson.hpp> imported message_pack
+#error <webcpp/grammars/ubjson.hpp> imported message_pack
 #endif
 #ifdef WEBCPP_BSON_CONFIG_HPP
-#error <webcpp/grammars/ubson.hpp> imported bson
+#error <webcpp/grammars/ubjson.hpp> imported bson
 #endif
 #ifdef WEBCPP_CSV_CONFIG_HPP
-#error <webcpp/grammars/ubson.hpp> imported csv
+#error <webcpp/grammars/ubjson.hpp> imported csv
 #endif
 
 #include <type_traits>
 
-namespace fam = webcpp::grammars::ubson;
+namespace fam = webcpp::grammars::ubjson;
 
 static_assert(std::is_same_v<fam::errc, ::webcpp::ubjson::errc>);
 

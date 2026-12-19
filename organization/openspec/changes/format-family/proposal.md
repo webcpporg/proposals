@@ -16,8 +16,8 @@ grouped spelling therefore needs an explicit organization decision.
 - Give the family one b2 target per entry, so a program that uses one format links only that
   format. The family's convenience header includes no format, as codecs' does.
 - Generate the family from a table, so a different family name or entry spelling is a
-  regeneration, not an edit. The local reference uses the family `grammars` and the entry
-  `ubson` for Universal Binary JSON, both pending the owner's decision.
+  regeneration, not an edit. The local reference uses the family `grammars`, pending the owner's
+  decision, and the entry `ubjson` for Universal Binary JSON, as the owner decided on 2026-12-19.
 
 ## Capabilities
 

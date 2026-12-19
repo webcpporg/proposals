@@ -4,8 +4,8 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-#ifndef WEBCPP_GRAMMARS_UBSON_HPP
-#define WEBCPP_GRAMMARS_UBSON_HPP
+#ifndef WEBCPP_GRAMMARS_UBJSON_HPP
+#define WEBCPP_GRAMMARS_UBJSON_HPP
 
 #include <webcpp/grammars/config.hpp>
 
@@ -20,8 +20,8 @@ namespace webcpp::grammars {
     An alias cannot be reopened: declare specializations with a qualified
     name, for example through this alias, never by reopening the namespace.
 */
-namespace ubson = ::webcpp::ubjson;
+namespace ubjson = ::webcpp::ubjson;
 
 }  // namespace webcpp::grammars
 
-#endif  // WEBCPP_GRAMMARS_UBSON_HPP
+#endif  // WEBCPP_GRAMMARS_UBJSON_HPP

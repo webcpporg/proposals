@@ -166,7 +166,7 @@ int main() {{}}
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--family", default="grammars")
-    cli.add_argument("--ub-entry", default="ubson")
+    cli.add_argument("--ub-entry", default="ubjson")
     cli.add_argument("out", type=Path)
     opts = cli.parse_args()
     family, upper = opts.family, opts.family.upper()
