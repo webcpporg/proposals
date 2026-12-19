@@ -21,6 +21,7 @@
 #include <boost/system/error_code.hpp>
 #include <boost/system/result.hpp>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
@@ -139,12 +140,19 @@ namespace detail {
     encoding_profile::deterministic, only minimal formats are accepted and
     the keys of every map must strictly increase by their encoded bytes.
 
-    A sink failure is reported with the sink's own error code. Str, bin and
-    ext payloads reach a borrowing sink through write_borrowed, so the
-    caller keeps them alive until the sink has delivered them.
-    @tparam Sink A webcpp::wire::byte_sink, borrowed for the encoder's lifetime.
+    The encoder holds its sink as Wire's sinks are meant to be held: a
+    handle such as append_sink or wire::packet_sink is copied in, so the
+    encoder can be moved and returned by value; a reference type such as
+    `span_sink&` binds a sink the caller keeps alive and inspects. Class
+    template argument deduction selects a reference for an lvalue sink and
+    a value for an rvalue one. A sink failure is reported with the sink's
+    own error code. Str, bin and ext payloads reach a borrowing sink through
+    write_borrowed, so the caller keeps them alive until the sink has
+    delivered them.
+    @tparam Sink A webcpp::wire::byte_sink type, or a reference to one.
 */
-template <byte_sink Sink>
+template <class Sink>
+    requires byte_sink<Sink>
 class encoder {
     using code = boost::system::error_code;
     using status = boost::system::result<void>;
@@ -160,7 +168,7 @@ class encoder {
         bool has_previous{};
     };
 
-    Sink* sink_;
+    Sink sink_;
     encode_options options_;
     boost::container::small_vector<frame, 16> frames_{};
     std::pmr::vector<std::byte> owned_keys_;
@@ -282,15 +290,15 @@ class encoder {
         try {
 #endif
             if (!head.empty())
-                sink_->write(head, ec);
+                sink_.write(head, ec);
             if (!ec && !payload.empty()) {
                 if constexpr (wire::borrowing_sink<Sink>) {
                     if (borrow)
-                        sink_->write_borrowed(payload, ec);
+                        sink_.write_borrowed(payload, ec);
                     else
-                        sink_->write(payload, ec);
+                        sink_.write(payload, ec);
                 } else {
-                    sink_->write(payload, ec);
+                    sink_.write(payload, ec);
                 }
             }
 #ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
@@ -510,21 +518,21 @@ class encoder {
 
 public:
     /** An encoder that grows retained key storage from a memory resource.
-        @param sink Destination, alive as long as the encoder.
+        @param sink The sink handle, or a reference to a sink alive as long as the encoder.
         @param options Profile, policies and budgets.
         @param resource Allocator of the retained keys of the deterministic profile.
     */
-    explicit encoder(Sink& sink, encode_options const& options = {},
+    explicit encoder(Sink sink, encode_options const& options = {},
                      std::pmr::memory_resource* resource = std::pmr::get_default_resource())
-        : sink_(&sink), options_(options), owned_keys_(resource) {}
+        : sink_(static_cast<Sink&&>(sink)), options_(options), owned_keys_(resource) {}
 
     /** An encoder that retains keys only in caller storage.
-        @param sink Destination, alive as long as the encoder.
+        @param sink The sink handle, or a reference to a sink alive as long as the encoder.
         @param options Profile, policies and budgets.
         @param workspace Key storage, alive as long as the encoder.
     */
-    encoder(Sink& sink, encode_options const& options, encoder_workspace workspace)
-        : sink_(&sink),
+    encoder(Sink sink, encode_options const& options, encoder_workspace workspace)
+        : sink_(static_cast<Sink&&>(sink)),
           options_(options),
           owned_keys_(std::pmr::null_memory_resource()),
           fixed_keys_(workspace.keys),
@@ -536,10 +544,20 @@ public:
     /** Encoders are not copied. */
     encoder& operator=(encoder const&) = delete;
 
-    /** Transfer an encoder, keeping its sink.
+    /** Transfer an encoder with its sink and state.
         @param other The source, left unusable.
     */
-    encoder(encoder&& other) noexcept = default;
+    encoder(encoder&& other) = default;
+
+    /** The sink.
+        @return The held handle, or the referenced sink.
+    */
+    [[nodiscard]] std::remove_reference_t<Sink>& sink() noexcept { return sink_; }
+
+    /** The sink.
+        @return The held handle, or the referenced sink.
+    */
+    [[nodiscard]] std::remove_reference_t<Sink> const& sink() const noexcept { return sink_; }
 
     /** Forget the root, the progress and the first failure; the sink keeps what it accepted. */
     void reset() noexcept { restart(); }
@@ -904,6 +922,30 @@ public:
     */
     [[nodiscard]] std::size_t depth() const noexcept { return frames_.size(); }
 };
+
+/** An lvalue sink is referenced: the caller keeps it alive and inspects it.
+    @tparam S Sink type.
+*/
+template <class S>
+encoder(S&) -> encoder<S&>;
+
+/** An lvalue sink is referenced, with options.
+    @tparam S Sink type.
+*/
+template <class S>
+encoder(S&, encode_options const&) -> encoder<S&>;
+
+/** An lvalue sink is referenced, with options and a memory resource.
+    @tparam S Sink type.
+*/
+template <class S>
+encoder(S&, encode_options const&, std::pmr::memory_resource*) -> encoder<S&>;
+
+/** An lvalue sink is referenced, with options and key storage.
+    @tparam S Sink type.
+*/
+template <class S>
+encoder(S&, encode_options const&, encoder_workspace) -> encoder<S&>;
 
 }  // namespace webcpp::message_pack
 

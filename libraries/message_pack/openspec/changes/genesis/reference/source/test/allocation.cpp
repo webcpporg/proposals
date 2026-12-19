@@ -171,7 +171,7 @@ void writers() {
     std::array<std::byte, 256> storage{};
     BOOST_TEST_EQ(counted([&] {
                       mp::span_sink sink(storage);
-                      mp::encoder<mp::span_sink> e(sink);
+                      mp::encoder e(sink);
                       (void)e.begin_map(2);
                       (void)e.str("name");
                       (void)e.str("demo");
@@ -187,7 +187,7 @@ void writers() {
                       mp::span_sink sink(storage);
                       mp::encode_options det;
                       det.profile = mp::encoding_profile::deterministic;
-                      mp::encoder<mp::span_sink> e(sink, det, mp::encoder_workspace{keys});
+                      mp::encoder e(sink, det, mp::encoder_workspace{keys});
                       (void)e.begin_map(2);
                       (void)e.str("a");
                       (void)e.nil();

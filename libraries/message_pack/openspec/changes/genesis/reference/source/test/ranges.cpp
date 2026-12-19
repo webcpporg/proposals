@@ -79,6 +79,18 @@ static_assert(mp::byte_sink<mp::append_sink<std::string>>);
 static_assert(mp::byte_sink<wire::packet_sink>);
 static_assert(wire::borrowing_sink<wire::packet_sink>);
 
+// Encoders reference an lvalue sink and hold an rvalue one, so they move freely.
+static_assert(std::same_as<decltype(mp::encoder(std::declval<mp::span_sink&>())),
+                           mp::encoder<mp::span_sink&>>);
+static_assert(std::same_as<decltype(mp::encoder(std::declval<mp::count_sink>())),
+                           mp::encoder<mp::count_sink>>);
+static_assert(
+    std::same_as<decltype(mp::encoder(std::declval<mp::count_sink&>(), mp::encode_options{})),
+                 mp::encoder<mp::count_sink&>>);
+static_assert(std::move_constructible<mp::encoder<wire::packet_sink>>);
+static_assert(std::move_constructible<mp::encoder<mp::span_sink&>>);
+static_assert(!std::copy_constructible<mp::encoder<wire::packet_sink>>);
+
 // Integers: every integral type except bool and the character types.
 template <class T>
 concept encodable = requires(mp::encoder<mp::count_sink>& e, T v) { e.integer(v); };

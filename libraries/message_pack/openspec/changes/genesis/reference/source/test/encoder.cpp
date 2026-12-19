@@ -470,7 +470,7 @@ void budgets_and_sinks() {
     // A sink refusal keeps the sink's own code and writes nothing of the token.
     std::array<std::byte, 3> storage{};
     mp::span_sink small(storage);
-    mp::encoder<mp::span_sink> fixed(small);
+    mp::encoder fixed(small);
     BOOST_TEST(fixed.begin_array(2).has_value());
     auto const refused = fixed.str("abc");
     BOOST_TEST(refused.error() == webcpp::wire::errc::insufficient_buffer);
@@ -479,7 +479,7 @@ void budgets_and_sinks() {
     BOOST_TEST(small.position() >= 1 && small.position() <= 2);
     // Counting, then writing into exactly sized storage.
     mp::count_sink counter;
-    mp::encoder<mp::count_sink> measure(counter);
+    mp::encoder measure(counter);
     auto const document = [](auto& e) {
         (void)e.begin_map(1);
         (void)e.str("k");
@@ -490,7 +490,7 @@ void budgets_and_sinks() {
     BOOST_TEST(measure.done());
     std::vector<std::byte> exact(counter.position());
     mp::span_sink into(exact);
-    mp::encoder<mp::span_sink> writer(into);
+    mp::encoder writer(into);
     document(writer);
     BOOST_TEST(writer.done());
     BOOST_TEST_EQ(hex_of(exact), "81a16bc40576616c7565");
@@ -510,6 +510,24 @@ void budgets_and_sinks() {
     auto const n = packet.copy_into(drained);
     BOOST_TEST_EQ(n, 102u);
     BOOST_TEST_EQ(hex_of(mp::byte_view(drained).first(2)), "d964");
+    // An encoder over a handle moves and returns by value, as a pull serializer needs.
+    webcpp::wire::packet later;
+    auto make = [&] {
+        return mp::encoder<webcpp::wire::packet_sink>(webcpp::wire::packet_sink{&later});
+    };
+    auto moved = make();
+    BOOST_TEST(moved.begin_array(1).has_value());
+    auto relocated = std::move(moved);
+    BOOST_TEST(relocated.integer(7).has_value());
+    BOOST_TEST(relocated.end_array().has_value() && relocated.done());
+    std::array<std::byte, 8> pulled{};
+    BOOST_TEST_EQ(later.copy_into(pulled), 2u);
+    BOOST_TEST_EQ(hex_of(mp::byte_view(pulled).first(2)), "9107");
+    // A sink held by value is reachable through the encoder.
+    std::array<std::byte, 4> owned_storage{};
+    mp::encoder owning{mp::span_sink(owned_storage)};
+    BOOST_TEST(owning.nil().has_value());
+    BOOST_TEST_EQ(owning.sink().position(), 1u);
 }
 
 void compatibility_and_utf8() {
