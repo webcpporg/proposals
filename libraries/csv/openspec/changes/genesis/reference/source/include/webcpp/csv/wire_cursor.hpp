@@ -46,16 +46,20 @@ class wire_cursor {
     std::pmr::string scratch_;
     wire::event current_{};
 
-    std::uint32_t base_depth() const noexcept { return in_.frame() == framing::table ? 1 : 0; }
+    [[nodiscard]] std::uint32_t base_depth() const noexcept {
+        return in_.frame() == framing::table ? 1 : 0;
+    }
 
     void load(boost::system::error_code& ec) {
         current_ = {};
-        if (in_.done())
+        if (in_.done()) {
             return;
+        }
         while (in_.current().kind == event_kind::field_part) {
             in_.next(ec);
-            if (ec)
+            if (ec) {
                 return;
+            }
         }
         auto const& e = in_.current();
         current_.offset = static_cast<std::size_t>(e.offset);
@@ -73,7 +77,8 @@ class wire_cursor {
                 current_.kind = e.kind == event_kind::row_begin ? wire::event_kind::begin_array
                                                                 : wire::event_kind::end_array;
                 current_.depth = base_depth();
-                current_.where = current_.depth ? wire::position::element : wire::position::root;
+                current_.where =
+                    (current_.depth != 0u) ? wire::position::element : wire::position::root;
                 break;
             case event_kind::field_part:
             case event_kind::field_end: {
@@ -105,12 +110,13 @@ public:
         @param resource Resource for the header names and the unescaping scratch.
     */
     template <stable_input R>
-    wire_cursor(R&& input, boost::system::error_code& ec, parse_options const& options = {},
-                framing frame = framing::table,
+    wire_cursor(R&& input, boost::system::error_code& ec,
+                parse_options const& options = parse_options(), framing frame = framing::table,
                 std::pmr::memory_resource* resource = std::pmr::get_default_resource())
         : in_(std::forward<R>(input), ec, options, frame, resource), scratch_(resource) {
-        if (!ec)
+        if (!ec) {
             load(ec);
+        }
     }
 
     /** Whether no event is left.
@@ -128,8 +134,9 @@ public:
     */
     void next(boost::system::error_code& ec) {
         in_.next(ec);
-        if (!ec)
+        if (!ec) {
             load(ec);
+        }
     }
 
     /** Consume the current row or table with its end, or the current field.
@@ -137,8 +144,9 @@ public:
     */
     void skip(boost::system::error_code& ec) {
         in_.skip(ec);
-        if (!ec)
+        if (!ec) {
             load(ec);
+        }
     }
 
     /** The native cursor underneath, positioned on the current event.

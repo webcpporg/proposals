@@ -36,6 +36,7 @@ public:
     std::size_t allocations{};
     std::size_t live{};
 
+private:
     void* do_allocate(std::size_t n, std::size_t a) override {
         ++allocations;
         live += n;
@@ -47,48 +48,49 @@ public:
         upstream_->deallocate(p, n, a);
     }
 
-    bool do_is_equal(std::pmr::memory_resource const& o) const noexcept override {
+    [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& o) const noexcept override {
         return this == &o;
     }
 };
 
 /** Refuses every allocation, to prove a path allocates through another resource. */
 class refusing_resource : public std::pmr::memory_resource {
-    void* do_allocate(std::size_t, std::size_t) override {
+    void* do_allocate(std::size_t /*unused*/, std::size_t /*unused*/) override {
         BOOST_ERROR("unexpected allocation from the default resource");
         return std::pmr::new_delete_resource()->allocate(1);
     }
 
-    void do_deallocate(void* p, std::size_t, std::size_t) override {
+    void do_deallocate(void* p, std::size_t /*unused*/, std::size_t /*unused*/) override {
         std::pmr::new_delete_resource()->deallocate(p, 1);
     }
 
-    bool do_is_equal(std::pmr::memory_resource const& o) const noexcept override {
+    [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& o) const noexcept override {
         return this == &o;
     }
 };
 
 void exact_intervals() {
-    std::string_view const inputs[] = {
+    auto const inputs = std::to_array<std::string_view>({
         "a,\"b,b\",\"c\"\"d\"\r\n",
         "name,length\r\ndemo,42\r\n",
         "\"aaa\",\"b\r\nbb\",\"ccc\"\r\nzzz,yyy,xxx",
         ",\r\n\"\",\"\"\"\"\r\n\"x\"\"\"\"y\",",
         "\xE2\x82\xAC,\"\xC3\xA9\"\r\n",
-    };
-    for (auto in : inputs) {
+    });
+    for (auto const in : inputs) {
         auto doc = csv::parse_view(in);
         BOOST_TEST(doc.has_value());
-        if (!doc)
+        if (!doc) {
             continue;
+        }
         BOOST_TEST_EQ(doc->encoded_bytes().data(), in.data());
         std::size_t covered = 0;
-        for (auto row : doc->records()) {
+        for (auto const row : doc->records()) {
             BOOST_TEST_EQ(row.offset(), covered);
             BOOST_TEST_EQ(row.encoded_bytes().data(), in.data() + row.offset());
             covered += row.terminated_bytes().size();
             std::size_t at = row.offset();
-            for (auto f : row) {
+            for (auto const f : row) {
                 BOOST_TEST_EQ(f.offset(), at);
                 BOOST_TEST_EQ(f.encoded_bytes(), in.substr(f.offset(), f.encoded_bytes().size()));
                 BOOST_TEST_EQ(f.encoded_bytes().data(), in.data() + f.offset());
@@ -113,8 +115,9 @@ void values_and_chunks() {
     BOOST_TEST_EQ(row[2].size(), 4u);
     BOOST_TEST(!row[2].contiguous());
     std::vector<std::string_view> pieces;
-    for (auto p : row[2].chunks())
+    for (auto const p : row[2].chunks()) {
         pieces.push_back(p);
+    }
     BOOST_TEST((pieces == std::vector<std::string_view>{"x", "\"y", "\""}));
     std::array<char, 8> scratch{};
     BOOST_TEST_EQ(*row[2].value(scratch), "x\"y\"");
@@ -135,7 +138,7 @@ void values_and_chunks() {
     std::string joined;
     row[2].append_to(joined);
     BOOST_TEST_EQ(joined, "x\"y\"");
-    views::field_view none;
+    views::field_view const none;
     BOOST_TEST(none.empty());
     BOOST_TEST(!none.is_quoted());
 }
@@ -161,8 +164,9 @@ void ranges_and_access() {
     BOOST_TEST(rows[0].at(1)->equals("1"));
     auto const column = *doc->column("v");
     std::int64_t sum = 0;
-    for (auto r : rows)
+    for (auto const r : rows) {
         sum += *r[column].try_to_integer<std::int64_t>();
+    }
     BOOST_TEST_EQ(sum, 6);
     auto const big = std::ranges::count_if(
         rows, [&](views::row_view r) { return *r[column].try_to_integer<int>() >= 2; });
@@ -174,7 +178,7 @@ void ranges_and_access() {
                  });
     BOOST_TEST((std::vector<std::string>(names.begin(), names.end()) ==
                 std::vector<std::string>{"a", "b", "c"}));
-    auto fields = rows[1];
+    auto const fields = rows[1];
     BOOST_TEST_EQ(std::ranges::distance(fields), 2);
     BOOST_TEST((*(fields.end() - 1)).equals("2"));
     // Without a header there is no header and rows() is every record.
@@ -193,7 +197,7 @@ void integers() {
         storage = text;
         auto doc = csv::parse_view(storage);
         BOOST_TEST(doc.has_value());
-        auto row = doc->rows()[0];
+        auto const row = doc->rows()[0];
         return row[0];
     };
     // The document dies, the field view only borrows the input.
@@ -208,12 +212,12 @@ void integers() {
                   (std::numeric_limits<std::int64_t>::min)());
     BOOST_TEST_EQ(*parse("127").try_to_integer<std::int8_t>(), 127);
     BOOST_TEST_EQ(*parse("-128").try_to_integer<std::int8_t>(), -128);
-    auto overflow = [&](std::string_view t, auto zero) {
-        auto r = parse(t).try_to_integer<decltype(zero)>();
+    auto const overflow = [&](std::string_view t, auto zero) {
+        auto const r = parse(t).try_to_integer<decltype(zero)>();
         return !r && r.error() == csv::errc::integer_overflow;
     };
-    auto mismatch = [&](std::string_view t, auto zero) {
-        auto r = parse(t).try_to_integer<decltype(zero)>();
+    auto const mismatch = [&](std::string_view t, auto zero) {
+        auto const r = parse(t).try_to_integer<decltype(zero)>();
         return !r && r.error() == csv::errc::type_mismatch;
     };
     BOOST_TEST(overflow("18446744073709551616", std::uint64_t{}));
@@ -269,15 +273,16 @@ void memory_resources() {
         BOOST_TEST(fixed->rows()[1][1].equals("e"));
         BOOST_TEST(names.allocations > 0u);
         // No header, no allocation at all.
-        auto fixed_plain = csv::parse_view(in, rows, fields, {}, std::pmr::null_memory_resource());
+        auto fixed_plain = csv::parse_view(in, rows, fields, csv::parse_options(),
+                                           std::pmr::null_memory_resource());
         BOOST_TEST(fixed_plain.has_value());
         BOOST_TEST_EQ(fixed_plain->rows().size(), 3u);
         // Exhausted caller storage.
-        auto few_rows = csv::parse_view(in, std::span(rows).first(2), fields, o, &names);
+        auto const few_rows = csv::parse_view(in, std::span(rows).first(2), fields, o, &names);
         BOOST_TEST(few_rows.error().code == csv::errc::workspace_exhausted);
         BOOST_TEST_EQ(few_rows.error().where.offset, 17u);
         BOOST_TEST_EQ(few_rows.error().where.row, 2u);
-        auto few_fields = csv::parse_view(in, rows, std::span(fields).first(5), o, &names);
+        auto const few_fields = csv::parse_view(in, rows, std::span(fields).first(5), o, &names);
         BOOST_TEST(few_fields.error().code == csv::errc::workspace_exhausted);
         BOOST_TEST_EQ(few_fields.error().where.offset, 19u);
 #ifndef WEBCPP_CSV_NO_EXCEPTIONS
@@ -285,7 +290,7 @@ void memory_resources() {
         std::array<std::byte, 64> tiny{};
         std::pmr::monotonic_buffer_resource starved(tiny.data(), tiny.size(),
                                                     std::pmr::null_memory_resource());
-        auto none = csv::parse_view(in, o, &starved);
+        auto const none = csv::parse_view(in, o, &starved);
         BOOST_TEST(none.error().code == csv::errc::allocation_failure);
 #endif
     }
@@ -303,7 +308,7 @@ void lifetime_across_moves() {
     BOOST_TEST(row[1].equals("d"));
     BOOST_TEST(range[0][0].equals("a"));
     BOOST_TEST(moved.rows()[0][1].equals("b"));
-    views::document_view assigned = std::move(moved);
+    views::document_view const assigned = std::move(moved);
     BOOST_TEST(assigned.rows()[1][0].equals("c"));
 }
 
@@ -322,11 +327,12 @@ void failures_are_located() {
 
 void byte_inputs() {
     std::vector<std::byte> bytes;
-    for (char c : "x,y\r\n"sv)
+    for (char c : "x,y\r\n"sv) {
         bytes.push_back(static_cast<std::byte>(c));
+    }
     auto doc = csv::parse_view(bytes);
     BOOST_TEST(doc && doc->rows()[0][1].equals("y"));
-    std::span<std::byte const> span(bytes);
+    std::span<std::byte const> const span(bytes);
     BOOST_TEST(csv::parse_view(span).has_value());
     // A string literal means its characters, without the final zero.
     auto literal = csv::parse_view("p,q");

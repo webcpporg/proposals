@@ -87,8 +87,9 @@ void fixture_f1() {
         BOOST_TEST_EQ(row.terminated_bytes(), in);
         BOOST_TEST(row.terminator() == csv::terminator::crlf);
         std::vector<std::string_view> pieces;
-        for (auto piece : row[2].chunks())
+        for (auto const piece : row[2].chunks()) {
             pieces.push_back(piece);
+        }
         BOOST_TEST((pieces == std::vector<std::string_view>{"c", "\"d"}));
         BOOST_TEST_EQ(pieces[1].data(), in.data() + 11);
     }
@@ -97,12 +98,14 @@ void fixture_f1() {
     accept(in.substr(0, 0), {});
     accept(in.substr(0, 1), {{"a"}});
     accept(in.substr(0, 2), {{"a", ""}});
-    for (std::size_t l = 3; l <= 6; ++l)
+    for (std::size_t l = 3; l <= 6; ++l) {
         reject(in.substr(0, l), csv::errc::unterminated_quote, 2);
+    }
     accept(in.substr(0, 7), {{"a", "b,b"}});
     accept(in.substr(0, 8), {{"a", "b,b", ""}});
-    for (std::size_t l : {9u, 10u, 12u, 13u})
+    for (std::size_t const l : {9u, 10u, 12u, 13u}) {
         reject(in.substr(0, l), csv::errc::unterminated_quote, 8);
+    }
     accept(in.substr(0, 11), {{"a", "b,b", "c"}});
     accept(in.substr(0, 14), f1);
     reject(in.substr(0, 15), csv::errc::bare_cr, 14);
@@ -173,21 +176,21 @@ void rfc_examples() {
            {{"aaa", "bbb", "ccc"}, {"zzz", "yyy", "xxx"}});
     accept("\"aaa\",\"b\r\nbb\",\"ccc\"\r\nzzz,yyy,xxx",
            {{"aaa", "b\r\nbb", "ccc"}, {"zzz", "yyy", "xxx"}});
-    accept("\"aaa\",\"b\"\"bb\",\"ccc\"", {{"aaa", "b\"bb", "ccc"}});
+    accept(R"("aaa","b""bb","ccc")", {{"aaa", "b\"bb", "ccc"}});
 }
 
 // spec-csv section 12, X-01 to X-37.
 void conformance_fixtures() {
-    accept("", {});                                                    // X-01
-    accept("\r\n", {{""}});                                            // X-02
-    accept("a", {{"a"}});                                              // X-03
-    accept("a\r\n", {{"a"}});                                          // X-04
-    accept("a\r\n\r\n", {{"a"}, {""}});                                // X-05
-    accept("a,", {{"a", ""}});                                         // X-06
-    accept(",", {{"", ""}});                                           // X-07
-    accept("\"\"", {{""}});                                            // X-08
-    accept("\"\"\"\"", {{"\""}});                                      // X-09
-    accept("\"aaa\",\"b\"\"bb\",\"ccc\"", {{"aaa", "b\"bb", "ccc"}});  // X-10
+    accept("", {});                                               // X-01
+    accept("\r\n", {{""}});                                       // X-02
+    accept("a", {{"a"}});                                         // X-03
+    accept("a\r\n", {{"a"}});                                     // X-04
+    accept("a\r\n\r\n", {{"a"}, {""}});                           // X-05
+    accept("a,", {{"a", ""}});                                    // X-06
+    accept(",", {{"", ""}});                                      // X-07
+    accept("\"\"", {{""}});                                       // X-08
+    accept(R"("""")", {{"\""}});                                  // X-09
+    accept(R"("aaa","b""bb","ccc")", {{"aaa", "b\"bb", "ccc"}});  // X-10
     accept("\"aaa\",\"b\r\nbb\",\"ccc\"\r\nzzz,yyy,xxx",
            {{"aaa", "b\r\nbb", "ccc"}, {"zzz", "yyy", "xxx"}});  // X-11
     accept("\"a\nb\"", {{"a\nb"}});                              // X-12
@@ -213,30 +216,16 @@ void conformance_fixtures() {
     strip.dialect.bom = csv::bom_policy::strip;
     auto keep = csv::parse_options{};
     keep.dialect.bom = csv::bom_policy::accept;
-    reject(
-        "\xEF\xBB\xBF"
-        "a",
-        csv::errc::unexpected_bom, 0);  // X-26
-    accept(
-        "\xEF\xBB\xBF"
-        "a",
-        {{"a"}}, strip);
-    accept(
-        "\xEF\xBB\xBF"
-        "a",
-        {{"\xEF\xBB\xBF"
-          "a"}},
-        keep);
+    reject("\357\273\277a", csv::errc::unexpected_bom, 0);  // X-26
+    accept("\357\273\277a", {{"a"}}, strip);
+    accept("\357\273\277a", {{"\357\273\277a"}}, keep);
     reject("\xEF\xBB\xBF\"a\"", csv::errc::unexpected_bom, 0);  // X-27
     accept("\xEF\xBB\xBF\"a\"", {{"a"}}, strip);
     reject("\xEF\xBB\xBF\"a\"", csv::errc::quote_in_unquoted_field, 3, keep);
     accept("\xEF\xBC\x81", {{"\xEF\xBC\x81"}});  // X-28
     accept("\xEF\xBC\x81", {{"\xEF\xBC\x81"}}, strip);
-    reject("a,b\r\nc", csv::errc::field_count_mismatch, 6);  // X-29
-    reject(
-        "a\x7F"
-        "b",
-        csv::errc::control_character, 1);                                // X-30
+    reject("a,b\r\nc", csv::errc::field_count_mismatch, 6);              // X-29
+    reject("a\177b", csv::errc::control_character, 1);                   // X-30
     reject("a\0b"sv, csv::errc::control_character, 1);                   // X-31
     reject("h,h\r\n1,2\r\n", csv::errc::duplicate_header, 2, header());  // X-32
     accept("h,\r\n1,2\r\n", {{"h", ""}, {"1", "2"}}, header());          // X-33
@@ -244,11 +233,8 @@ void conformance_fixtures() {
     accept("\r\nh\r\n1\r\n", {{""}, {"h"}, {"1"}}, header());            // X-35
     // X-36 and X-37: every split of a byte order mark and of a sequence is
     // covered by the one-byte reading of read_all.
-    accept(
-        "\xEF\xBB\xBF"
-        "a,b",
-        {{"a", "b"}}, strip);                    // X-36
-    accept("\xE2\x82\xAC", {{"\xE2\x82\xAC"}});  // X-37
+    accept("\357\273\277a,b", {{"a", "b"}}, strip);  // X-36
+    accept("\xE2\x82\xAC", {{"\xE2\x82\xAC"}});      // X-37
 }
 
 void dialects() {
@@ -263,13 +249,13 @@ void dialects() {
     single.dialect.quote = '\'';
     accept("'a,''b',\"c", {{"a,'b", "\"c"}}, single);
     reject("a'b", csv::errc::quote_in_unquoted_field, 1, single);
-    for (char bad : {'"', 'a', '0', ' ', '\r', '\n', '\0', '\x80'}) {
+    for (char const bad : {'"', 'a', '0', ' ', '\r', '\n', '\0', '\x80'}) {
         auto o = csv::parse_options{};
         o.dialect.delimiter = bad;
         reject("a", csv::errc::invalid_dialect, 0, o);
         BOOST_TEST(csv::validate(o.dialect) == csv::errc::invalid_dialect);
     }
-    for (char bad : {',', 'x', '\t', ' '}) {
+    for (char const bad : {',', 'x', '\t', ' '}) {
         auto o = csv::parse_options{};
         o.dialect.quote = bad;
         BOOST_TEST(csv::validate(o.dialect) == csv::errc::invalid_dialect);
@@ -355,17 +341,11 @@ void dialects() {
     accept("\"\xEF\xBB\xBF\"", {{"\xEF\xBB\xBF"}});
     {
         error_code ec;
-        csv::cursor c(
-            "\xEF\xBB\xBF"
-            "a"sv,
-            ec, strip);
+        csv::cursor const c("\357\273\277a"sv, ec, strip);
         BOOST_TEST(!ec);
         BOOST_TEST(c.current().bom);
         BOOST_TEST_EQ(c.current().offset, 3u);
-        auto doc = csv::parse_view(
-            "\xEF\xBB\xBF"
-            "a"sv,
-            strip);
+        auto doc = csv::parse_view("\357\273\277a"sv, strip);
         BOOST_TEST(doc && doc->has_bom());
         BOOST_TEST_EQ(doc->rows()[0][0].offset(), 3u);
     }
@@ -400,7 +380,7 @@ void utf8() {
 }
 
 void budgets() {
-    auto with = [](auto f) {
+    auto const with = [](auto f) {
         csv::parse_options o;
         f(o.limits);
         return o;
@@ -411,12 +391,9 @@ void budgets() {
     reject("abcd,e", csv::errc::field_limit_exceeded, 3, field3);
     accept("\"a\",bc", {{"a", "bc"}}, field3);
     reject("\"ab\"", csv::errc::field_limit_exceeded, 3, field3);
-    reject("\"\"\"\"", csv::errc::field_limit_exceeded, 3, field3);
+    reject(R"("""")", csv::errc::field_limit_exceeded, 3, field3);
     accept("abc\r\nxyz", {{"abc"}, {"xyz"}}, field3);
-    reject(
-        "\xE2\x82\xAC"
-        "a",
-        csv::errc::field_limit_exceeded, 3, field3);
+    reject("\342\202\254a", csv::errc::field_limit_exceeded, 3, field3);
     auto const field0 = with([](csv::limits& l) { l.max_field_bytes = 0; });
     accept(",\r\n,", {{"", ""}, {"", ""}}, field0);
     reject("a", csv::errc::field_limit_exceeded, 0, field0);
@@ -455,7 +432,7 @@ void budgets() {
     names.dialect.header = csv::header_row::present;
     accept("ab,cd\r\nlong,value", {{"ab", "cd"}, {"long", "value"}}, names);
     reject("ab,cde\r\n", csv::errc::header_limit_exceeded, 5, names);
-    accept("\"a\"\"\",b", {{"a\"", "b"}}, names);
+    accept(R"("a""",b)", {{"a\"", "b"}}, names);
 }
 
 void positions() {

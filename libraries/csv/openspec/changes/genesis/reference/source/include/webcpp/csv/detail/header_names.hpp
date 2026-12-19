@@ -78,8 +78,9 @@ public:
         @return header_limit_exceeded, allocation_failure or success.
     */
     errc append(std::string_view piece, std::uint64_t limit) noexcept {
-        if (piece.size() > limit || bytes_.size() > limit - piece.size())
+        if (piece.size() > limit || bytes_.size() > limit - piece.size()) {
             return errc::header_limit_exceeded;
+        }
         return guarded([&] { bytes_.insert(bytes_.end(), piece.begin(), piece.end()); });
     }
 
@@ -126,16 +127,19 @@ public:
         std::optional<std::size_t> found;
         ec = guarded([&] {
             std::pmr::vector<std::size_t> order(size(), bytes_.get_allocator());
-            for (std::size_t i = 0; i < order.size(); ++i)
+            for (std::size_t i = 0; i < order.size(); ++i) {
                 order[i] = i;
-            std::sort(order.begin(), order.end(), [this](std::size_t a, std::size_t b) {
-                auto const x = (*this)[a], y = (*this)[b];
+            }
+            std::ranges::sort(order, [this](std::size_t a, std::size_t b) {
+                auto const x = (*this)[a];
+                auto const y = (*this)[b];
                 return x != y ? x < y : a < b;
             });
             for (std::size_t i = 1; i < order.size(); ++i) {
                 if ((*this)[order[i - 1]] == (*this)[order[i]] && order[i - 1] < order[i] &&
-                    (!found || order[i] < *found))
+                    (!found || order[i] < *found)) {
                     found = order[i];
+                }
             }
         });
         return found;

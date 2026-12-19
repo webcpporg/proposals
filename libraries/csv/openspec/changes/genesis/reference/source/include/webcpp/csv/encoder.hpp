@@ -21,6 +21,7 @@
 #include <boost/system/result.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -77,53 +78,63 @@ class encoder {
         return error_;
     }
 
-    bool header_row() const noexcept {
+    [[nodiscard]] bool header_row() const noexcept {
         return rows_ == 0 && options_.dialect.header == header_row::present;
     }
 
-    std::uint64_t quotes_in(std::string_view s) const noexcept {
+    [[nodiscard]] std::uint64_t quotes_in(std::string_view s) const noexcept {
         return static_cast<std::uint64_t>(std::ranges::count(s, options_.dialect.quote));
     }
 
-    bool needs_quotes(std::string_view v) const noexcept {
+    [[nodiscard]] bool needs_quotes(std::string_view v) const noexcept {
         auto const& d = options_.dialect;
-        if (options_.quoting == quoting::all)
+        if (options_.quoting == quoting::all) {
             return true;
-        for (char c : v)
-            if (c == d.delimiter || c == d.quote || c == '\r' || c == '\n')
+        }
+        for (char const c : v) {
+            if (c == d.delimiter || c == d.quote || c == '\r' || c == '\n') {
                 return true;
-        if (rows_ == 0 && fields_ == 0 && v.starts_with("\xEF\xBB\xBF"))
+            }
+        }
+        if (rows_ == 0 && fields_ == 0 && v.starts_with("\xEF\xBB\xBF")) {
             return true;
+        }
         if (options_.quote_padded && !v.empty()) {
             auto const is_pad = [](char c) { return c == ' ' || c == '\t'; };
-            if (is_pad(v.front()) || is_pad(v.back()))
+            if (is_pad(v.front()) || is_pad(v.back())) {
                 return true;
+            }
         }
         return false;
     }
 
     // Check the budgets of `cost` more bytes in the record and the output.
-    errc budget(std::uint64_t cost) const noexcept {
+    [[nodiscard]] errc budget(std::uint64_t cost) const noexcept {
         auto const& l = options_.limits;
-        if (cost > l.max_record_bytes || record_bytes_ > l.max_record_bytes - cost)
+        if (cost > l.max_record_bytes || record_bytes_ > l.max_record_bytes - cost) {
             return errc::record_limit_exceeded;
-        if (cost > l.max_input_bytes || written_ > l.max_input_bytes - cost)
+        }
+        if (cost > l.max_input_bytes || written_ > l.max_input_bytes - cost) {
             return errc::output_limit_exceeded;
+        }
         return errc::success;
     }
 
     // Checks every field shares before its first byte.
-    errc admit_field() const noexcept {
-        if (fields_ >= options_.limits.max_fields)
+    [[nodiscard]] errc admit_field() const noexcept {
+        if (fields_ >= options_.limits.max_fields) {
             return errc::too_many_fields;
-        if (options_.dialect.ragged == ragged_rows::reject && rows_ > 0 && fields_ >= expected_)
+        }
+        if (options_.dialect.ragged == ragged_rows::reject && rows_ > 0 && fields_ >= expected_) {
             return errc::field_count_mismatch;
+        }
         return errc::success;
     }
 
     bool put(std::string_view s) {
-        if (s.empty())
+        if (s.empty()) {
             return true;
+        }
         code ec;
         sink_->write(wire::as_bytes(s), ec);
         if (ec) {
@@ -136,13 +147,15 @@ class encoder {
     }
 
     bool lend(std::string_view s) {
-        if (s.empty())
+        if (s.empty()) {
             return true;
+        }
         code ec;
-        if constexpr (wire::borrowing_sink<Sink>)
+        if constexpr (wire::borrowing_sink<Sink>) {
             sink_->write_borrowed(wire::as_bytes(s), ec);
-        else
+        } else {
             sink_->write(wire::as_bytes(s), ec);
+        }
         if (ec) {
             error_ = ec;
             return false;
@@ -158,46 +171,59 @@ class encoder {
         auto const q = options_.dialect.quote;
         while (!v.empty()) {
             auto const cut = v.find(q);
-            if (cut == std::string_view::npos)
+            if (cut == std::string_view::npos) {
                 return lend(v);
-            if (!lend(v.substr(0, cut + 1)) || !put(std::string_view(&q, 1)))
+            }
+            if (!lend(v.substr(0, cut + 1)) || !put(std::string_view(&q, 1))) {
                 return false;
+            }
             v.remove_prefix(cut + 1);
         }
         return true;
     }
 
     errc keep_name(std::string_view piece, bool complete) {
-        if (!header_row())
+        if (!header_row()) {
             return errc::success;
+        }
         if (auto const e = header_.append(piece, options_.limits.max_header_bytes);
-            e != errc::success)
+            e != errc::success) {
             return e;
+        }
         return complete ? header_.finish(written_) : errc::success;
     }
 
     result_type write_field(std::string_view value) {
-        if (auto const e = admit_field(); e != errc::success)
+        if (auto const e = admit_field(); e != errc::success) {
             return refuse(e);
+        }
         detail::utf8_state u{};
-        if (auto const t = detail::check_text(value, options_.dialect, u); t.code != errc::success)
+        if (auto const t = detail::check_text(value, options_.dialect, u);
+            t.code != errc::success) {
             return refuse(t.code);
-        if (u.need)
+        }
+        if (u.need != 0u) {
             return refuse(errc::invalid_utf8);
+        }
         bool const quoted = needs_quotes(value);
         auto const raw = quoted ? value.size() + quotes_in(value) + 2 : value.size();
-        if (raw > options_.limits.max_field_bytes)
+        if (raw > options_.limits.max_field_bytes) {
             return refuse(errc::field_limit_exceeded);
-        if (auto const e = budget(raw + (fields_ > 0 ? 1 : 0)); e != errc::success)
+        }
+        if (auto const e = budget(raw + (fields_ > 0 ? 1 : 0)); e != errc::success) {
             return refuse(e);
-        if (auto const e = keep_name(value, true); e != errc::success)
+        }
+        if (auto const e = keep_name(value, true); e != errc::success) {
             return refuse(e);
+        }
         auto const q = std::string_view(&options_.dialect.quote, 1);
-        if (fields_ > 0 && !put(std::string_view(&options_.dialect.delimiter, 1)))
+        if (fields_ > 0 && !put(std::string_view(&options_.dialect.delimiter, 1))) {
             return error_;
+        }
         if (quoted) {
-            if (!put(q) || !escaped(value) || !put(q))
+            if (!put(q) || !escaped(value) || !put(q)) {
                 return error_;
+            }
         } else if (!lend(value)) {
             return error_;
         }
@@ -212,11 +238,12 @@ public:
         @param options Dialect, budgets and writing style; invalid options fail every call.
         @param resource Resource for the header names, kept alive by the caller.
     */
-    explicit encoder(Sink& sink, encode_options const& options = {},
+    explicit encoder(Sink& sink, encode_options const& options = encode_options(),
                      std::pmr::memory_resource* resource = std::pmr::get_default_resource())
         : sink_(&sink), options_(options), header_(resource) {
-        if (auto const e = validate(options_); e != errc::success)
+        if (auto const e = validate(options_); e != errc::success) {
             error_ = make_error_code(e);
+        }
     }
 
     /** The options in effect.
@@ -248,8 +275,9 @@ public:
     void reset() noexcept {
         header_.clear();
         error_.clear();
-        if (auto const e = validate(options_); e != errc::success)
+        if (auto const e = validate(options_); e != errc::success) {
             error_ = make_error_code(e);
+        }
         phase_ = phase::idle;
         rows_ = fields_ = expected_ = written_ = record_bytes_ = part_bytes_ = 0;
         utf8_ = {};
@@ -260,10 +288,12 @@ public:
         @return Success, invalid_state for a second table, or the stored failure.
     */
     result_type begin_table() {
-        if (error_)
+        if (error_) {
             return error_;
-        if (phase_ != phase::idle)
+        }
+        if (phase_ != phase::idle) {
             return refuse(errc::invalid_state);
+        }
         phase_ = phase::table;
         return {};
     }
@@ -273,12 +303,15 @@ public:
         too_many_records, or the stored failure.
     */
     result_type begin_row() {
-        if (error_)
+        if (error_) {
             return error_;
-        if (phase_ != phase::table)
+        }
+        if (phase_ != phase::table) {
             return refuse(errc::invalid_state);
-        if (rows_ >= options_.limits.max_records)
+        }
+        if (rows_ >= options_.limits.max_records) {
             return refuse(errc::too_many_records);
+        }
         phase_ = phase::row;
         fields_ = 0;
         record_bytes_ = 0;
@@ -291,28 +324,37 @@ public:
         @return Success or the first failure.
     */
     result_type field(std::string_view value) {
-        if (error_)
+        if (error_) {
             return error_;
-        if (phase_ == phase::row)
+        }
+        if (phase_ == phase::row) {
             return write_field(value);
-        if (phase_ != phase::part)
+        }
+        if (phase_ != phase::part) {
             return refuse(errc::invalid_state);
+        }
         if (auto const t = detail::check_text(value, options_.dialect, utf8_);
-            t.code != errc::success)
+            t.code != errc::success) {
             return refuse(t.code);
-        if (utf8_.need)
+        }
+        if (utf8_.need != 0u) {
             return refuse(errc::invalid_utf8);
+        }
         auto const raw = value.size() + quotes_in(value) + 1;
         if (raw > options_.limits.max_field_bytes ||
-            part_bytes_ > options_.limits.max_field_bytes - raw)
+            part_bytes_ > options_.limits.max_field_bytes - raw) {
             return refuse(errc::field_limit_exceeded);
-        if (auto const e = budget(raw); e != errc::success)
+        }
+        if (auto const e = budget(raw); e != errc::success) {
             return refuse(e);
-        if (auto const e = keep_name(value, true); e != errc::success)
+        }
+        if (auto const e = keep_name(value, true); e != errc::success) {
             return refuse(e);
+        }
         auto const q = std::string_view(&options_.dialect.quote, 1);
-        if (!escaped(value) || !put(q))
+        if (!escaped(value) || !put(q)) {
             return error_;
+        }
         last_empty_ = false;
         ++fields_;
         phase_ = phase::row;
@@ -324,44 +366,54 @@ public:
         @return Success or the first failure.
     */
     result_type field_part(std::string_view piece) {
-        if (error_)
+        if (error_) {
             return error_;
-        if (phase_ != phase::row && phase_ != phase::part)
+        }
+        if (phase_ != phase::row && phase_ != phase::part) {
             return refuse(errc::invalid_state);
+        }
         bool const first = phase_ == phase::row;
         if (first) {
-            if (auto const e = admit_field(); e != errc::success)
+            if (auto const e = admit_field(); e != errc::success) {
                 return refuse(e);
+            }
             utf8_ = {};
             part_bytes_ = 0;
         }
         auto state = utf8_;
         if (auto const t = detail::check_text(piece, options_.dialect, state);
-            t.code != errc::success)
+            t.code != errc::success) {
             return refuse(t.code);
+        }
         auto const opening = first ? 1 + (fields_ > 0 ? 1 : 0) : 0;
         auto const raw = piece.size() + quotes_in(piece);
         // The field keeps room for its closing quote.
         auto const before = first ? std::uint64_t{1} : part_bytes_;
         auto const& max = options_.limits.max_field_bytes;
-        if (raw + 1 > max || before > max - raw - 1)
+        if (raw + 1 > max || before > max - raw - 1) {
             return refuse(errc::field_limit_exceeded);
-        if (auto const e = budget(raw + opening); e != errc::success)
+        }
+        if (auto const e = budget(raw + opening); e != errc::success) {
             return refuse(e);
-        if (auto const e = keep_name(piece, false); e != errc::success)
+        }
+        if (auto const e = keep_name(piece, false); e != errc::success) {
             return refuse(e);
+        }
         utf8_ = state;
         auto const q = std::string_view(&options_.dialect.quote, 1);
         if (first) {
-            if (fields_ > 0 && !put(std::string_view(&options_.dialect.delimiter, 1)))
+            if (fields_ > 0 && !put(std::string_view(&options_.dialect.delimiter, 1))) {
                 return error_;
-            if (!put(q))
+            }
+            if (!put(q)) {
                 return error_;
+            }
             part_bytes_ = 1;
             phase_ = phase::part;
         }
-        if (!escaped(piece))
+        if (!escaped(piece)) {
             return error_;
+        }
         part_bytes_ += raw;
         return {};
     }
@@ -371,9 +423,11 @@ public:
         @return Success or the first failure.
     */
     result_type fields(std::initializer_list<std::string_view> values) {
-        for (auto v : values)
-            if (auto r = field(v); !r)
+        for (auto const v : values) {
+            if (auto r = field(v); !r) {
                 return r;
+            }
+        }
         return {};
     }
 
@@ -382,21 +436,27 @@ public:
         invalid_state, a budget error or the stored failure.
     */
     result_type end_row() {
-        if (error_)
+        if (error_) {
             return error_;
-        if (phase_ != phase::row)
+        }
+        if (phase_ != phase::row) {
             return refuse(errc::invalid_state);
-        if (fields_ == 0)
+        }
+        if (fields_ == 0) {
             return refuse(errc::empty_row);
+        }
         auto const& d = options_.dialect;
-        if (d.ragged == ragged_rows::reject && rows_ > 0 && fields_ != expected_)
+        if (d.ragged == ragged_rows::reject && rows_ > 0 && fields_ != expected_) {
             return refuse(errc::field_count_mismatch);
+        }
         if (header_row() && d.duplicates == duplicate_headers::reject) {
             errc e{};
-            if (header_.duplicate(e))
+            if (header_.duplicate(e)) {
                 return refuse(errc::duplicate_header);
-            if (e != errc::success)
+            }
+            if (e != errc::success) {
                 return refuse(e);
+            }
         }
         // An empty last field writes nothing; it needs quotes when it is the only
         // field (a blank line) or when the dialect rejects a trailing delimiter.
@@ -404,19 +464,24 @@ public:
             last_empty_ && (fields_ == 1 || d.terminal == terminal_empty::reject);
         std::string_view const eol = options_.terminator == line_break::crlf ? "\r\n" : "\n";
         auto const extra = (close_empty ? 2 : 0) + eol.size();
-        if (close_empty && 2 > options_.limits.max_field_bytes)
+        if (close_empty && 2 > options_.limits.max_field_bytes) {
             return refuse(errc::field_limit_exceeded);
-        if (auto const e = budget(extra); e != errc::success)
-            return refuse(e);
-        if (close_empty) {
-            char const pair[2] = {d.quote, d.quote};
-            if (!put(std::string_view(pair, 2)))
-                return error_;
         }
-        if (!put(eol))
+        if (auto const e = budget(extra); e != errc::success) {
+            return refuse(e);
+        }
+        if (close_empty) {
+            std::array<char, 2> const pair{d.quote, d.quote};
+            if (!put(std::string_view(pair.data(), pair.size()))) {
+                return error_;
+            }
+        }
+        if (!put(eol)) {
             return error_;
-        if (rows_ == 0)
+        }
+        if (rows_ == 0) {
             expected_ = fields_;
+        }
         ++rows_;
         phase_ = phase::table;
         return {};
@@ -427,10 +492,12 @@ public:
         @return Success or the first failure.
     */
     result_type row(std::initializer_list<std::string_view> values) {
-        if (auto r = begin_row(); !r)
+        if (auto r = begin_row(); !r) {
             return r;
-        if (auto r = fields(values); !r)
+        }
+        if (auto r = fields(values); !r) {
             return r;
+        }
         return end_row();
     }
 
@@ -440,14 +507,18 @@ public:
         the dialect reads an empty input as one record, or the stored failure.
     */
     result_type end_table() {
-        if (error_)
+        if (error_) {
             return error_;
-        if (phase_ != phase::table)
+        }
+        if (phase_ != phase::table) {
             return refuse(errc::invalid_state);
-        if (rows_ == 0 && options_.dialect.header == header_row::present)
+        }
+        if (rows_ == 0 && options_.dialect.header == header_row::present) {
             return refuse(errc::missing_header);
-        if (rows_ == 0 && options_.dialect.empty == empty_input::one_empty_field)
+        }
+        if (rows_ == 0 && options_.dialect.empty == empty_input::one_empty_field) {
             return refuse(errc::empty_table);
+        }
         phase_ = phase::done;
         return {};
     }

@@ -15,6 +15,7 @@
 #include "harness.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -33,20 +34,20 @@ struct generator {
 
     std::uint64_t next() {
         std::uint64_t z = (state += 0x9E3779B97F4A7C15ull);
-        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
-        z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
-        return z ^ (z >> 31);
+        z = (z ^ (z >> 30U)) * 0xBF58476D1CE4E5B9ull;
+        z = (z ^ (z >> 27U)) * 0x94D049BB133111EBull;
+        return z ^ (z >> 31U);
     }
 
     std::size_t below(std::size_t n) { return static_cast<std::size_t>(next() % n); }
 
-    bool coin() { return (next() & 1) != 0; }
+    bool coin() { return (next() & 1U) != 0; }
 };
 
 csv::encode_options random_writer(generator& g) {
     csv::encode_options o;
-    static constexpr char delimiters[] = {',', ';', '\t', '|'};
-    static constexpr char quotes[] = {'"', '\''};
+    static constexpr std::array delimiters{',', ';', '\t', '|'};
+    static constexpr std::array quotes{'"', '\''};
     o.dialect.delimiter = delimiters[g.below(4)];
     o.dialect.quote = quotes[g.below(2)];
     if (g.coin()) {
@@ -65,25 +66,27 @@ csv::encode_options random_writer(generator& g) {
 }
 
 std::string random_value(generator& g, csv::encode_options const& o) {
-    std::string const tokens[] = {"a",
-                                  "b",
-                                  " ",
-                                  std::string(1, o.dialect.delimiter),
-                                  std::string(1, o.dialect.quote),
-                                  "\r",
-                                  "\n",
-                                  "\r\n",
-                                  "\xC3\xA9",
-                                  "\xE2\x82\xAC",
-                                  "\xF0\x9F\x98\x80",
-                                  "\xEF\xBB\xBF",
-                                  "=",
-                                  "-",
-                                  "7",
-                                  "\"",
-                                  "'",
-                                  ",",
-                                  "\t"};
+    auto const tokens = std::to_array<std::string>({
+        "a",
+        "b",
+        " ",
+        std::string(1, o.dialect.delimiter),
+        std::string(1, o.dialect.quote),
+        "\r",
+        "\n",
+        "\r\n",
+        "\xC3\xA9",
+        "\xE2\x82\xAC",
+        "\xF0\x9F\x98\x80",
+        "\xEF\xBB\xBF",
+        "=",
+        "-",
+        "7",
+        "\"",
+        "'",
+        ",",
+        "\t",
+    });
     std::size_t const usable = o.dialect.text == csv::text_validation::utf8_controls
                                    ? std::size(tokens)
                                    : std::size(tokens) - 1;
@@ -92,13 +95,15 @@ std::string random_value(generator& g, csv::encode_options const& o) {
     for (std::size_t i = 0; i < n; ++i) {
         auto const& t = tokens[g.below(usable)];
         if (t == "\t" && o.dialect.delimiter != '\t' &&
-            o.dialect.text != csv::text_validation::utf8_controls)
+            o.dialect.text != csv::text_validation::utf8_controls) {
             continue;
+        }
         v += t;
     }
-    if (o.dialect.text == csv::text_validation::utf8 && v.find('\t') != std::string::npos &&
-        o.dialect.delimiter != '\t')
+    if (o.dialect.text == csv::text_validation::utf8 && v.contains('\t') &&
+        o.dialect.delimiter != '\t') {
         v.clear();
+    }
     return v;
 }
 
@@ -110,24 +115,27 @@ void encoded_tables_read_back() {
         auto const columns = 1 + g.below(4);
         auto rows = g.below(6);
         bool const header = o.dialect.header == csv::header_row::present;
-        if (header && rows == 0)
+        if (header && rows == 0) {
             rows = 1;
+        }
         table t;
         for (std::size_t r = 0; r < rows; ++r) {
             t.emplace_back();
             for (std::size_t c = 0; c < columns; ++c) {
                 auto v = random_value(g, o);
-                if (header && r == 0)
-                    v = std::to_string(c) + v;  // unique names
+                if (header && r == 0) {
+                    v.insert(0, std::to_string(c));  // unique names
+                }
                 t.back().push_back(v);
             }
         }
         error_code ec;
         auto const out = test::encode(t, o, ec);
         BOOST_TEST(!ec);
-        if (ec)
+        if (ec) {
             continue;
-        csv::parse_options const read{o.dialect, o.limits};
+        }
+        csv::parse_options const read{.dialect = o.dialect, .limits = o.limits};
         auto const back = test::read_all(out, read);
         BOOST_TEST(!back.ec);
         if (test::values(back) != t) {
@@ -135,9 +143,10 @@ void encoded_tables_read_back() {
             continue;
         }
         std::vector<std::size_t> splits;
-        for (auto n = g.below(4); n > 0; --n)
+        for (auto n = g.below(4); n > 0; --n) {
             splits.push_back(1 + g.below(out.size() + 1));
-        std::sort(splits.begin(), splits.end());
+        }
+        std::ranges::sort(splits);
         BOOST_TEST_EQ(test::parse_chunks(out, splits, read, g.coin()), back);
         ++checked;
     }
@@ -169,33 +178,36 @@ csv::parse_options random_reader(generator& g) {
 }
 
 void readers_agree() {
-    generator g{seed ^ 1};
-    std::string const alphabet[] = {"a",
-                                    ",",
-                                    "\"",
-                                    "\r",
-                                    "\n",
-                                    "\r\n",
-                                    " ",
-                                    "\t",
-                                    "\xC3",
-                                    "\xA9",
-                                    "\xEF\xBB\xBF",
-                                    "\xEF",
-                                    std::string(1, '\0'),
-                                    "\"\"",
-                                    "b"};
+    generator g{seed ^ 1U};
+    auto const alphabet = std::to_array<std::string>({
+        "a",
+        ",",
+        "\"",
+        "\r",
+        "\n",
+        "\r\n",
+        " ",
+        "\t",
+        "\xC3",
+        "\xA9",
+        "\xEF\xBB\xBF",
+        "\xEF",
+        std::string(1, '\0'),
+        "\"\"",
+        "b",
+    });
     std::size_t accepted = 0;
     for (int round = 0; round < 3000; ++round) {
         auto const o = random_reader(g);
         std::string in;
-        for (auto n = g.below(16); n > 0; --n)
+        for (auto n = g.below(16); n > 0; --n) {
             in += alphabet[g.below(std::size(alphabet))];
+        }
         auto const all = test::read_all(in, o);
         accepted += all.ec ? 0 : 1;
         for (int k = 0; k < 3; ++k) {
             std::vector<std::size_t> splits{1 + g.below(in.size() + 1), 1 + g.below(in.size() + 1)};
-            std::sort(splits.begin(), splits.end());
+            std::ranges::sort(splits);
             BOOST_TEST_EQ(test::parse_chunks(in, splits, o, k == 1), all);
         }
     }

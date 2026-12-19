@@ -50,7 +50,12 @@ enum class terminator : std::uint8_t {
     @return 0, 1 or 2.
 */
 [[nodiscard]] constexpr std::uint64_t length(terminator t) noexcept {
-    return t == terminator::crlf ? 2 : t == terminator::lf ? 1 : 0;
+    switch (t) {
+        case terminator::crlf: return 2;
+        case terminator::lf: return 1;
+        case terminator::none: return 0;
+    }
+    return 0;
 }
 
 /** One native event, valid until the producer advances.

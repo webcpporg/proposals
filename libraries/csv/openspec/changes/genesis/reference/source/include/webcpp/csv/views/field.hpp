@@ -72,8 +72,9 @@ public:
                 chunk_ = rest_;
                 rest_ = {};
             } else {
-                chunk_ = rest_.substr(0, cut);
-                rest_ = rest_.substr(cut + 1);
+                chunk_ = rest_;
+                chunk_.remove_suffix(rest_.size() - cut);
+                rest_.remove_prefix(cut + 1);
             }
         }
 
@@ -96,11 +97,13 @@ public:
         */
         iterator(std::string_view content, char quote) noexcept
             : rest_(content), quote_(quote), end_(content.empty()) {
-            if (end_)
+            if (end_) {
                 return;
+            }
             take(0);
-            if (chunk_.empty())
+            if (chunk_.empty()) {
                 take(1);
+            }
         }
 
         /** The current piece.
@@ -112,10 +115,11 @@ public:
             @return This iterator.
         */
         iterator& operator++() noexcept {
-            if (rest_.empty())
+            if (rest_.empty()) {
                 end_ = true;
-            else
+            } else {
                 take(1);
+            }
             return *this;
         }
 
@@ -132,8 +136,9 @@ public:
             @return True for the same piece of the same value, or two ends.
         */
         friend bool operator==(iterator const& a, iterator const& b) noexcept {
-            if (a.end_ || b.end_)
+            if (a.end_ || b.end_) {
                 return a.end_ == b.end_;
+            }
             return a.chunk_.data() == b.chunk_.data() && a.chunk_.size() == b.chunk_.size();
         }
     };
@@ -155,7 +160,7 @@ public:
     /** Past the last piece.
         @return The end iterator.
     */
-    [[nodiscard]] iterator end() const noexcept { return {}; }
+    [[nodiscard]] static iterator end() noexcept { return {}; }
 };
 
 /** One field of a table, borrowing only the input bytes.
@@ -212,7 +217,7 @@ public:
         @return Borrowed input bytes.
     */
     [[nodiscard]] std::string_view content() const noexcept {
-        return is_quoted() ? raw_.substr(1, raw_.size() - 2) : raw_;
+        return is_quoted() ? std::string_view(raw_.data() + 1, raw_.size() - 2) : raw_;
     }
 
     /** Unescaped size in bytes, in constant time.
@@ -229,8 +234,9 @@ public:
         @return The value, or nothing when a doubled quote occurs.
     */
     [[nodiscard]] std::optional<std::string_view> contiguous() const noexcept {
-        if (escapes_ != 0)
+        if (escapes_ != 0) {
             return std::nullopt;
+        }
         return content();
     }
 
@@ -245,13 +251,15 @@ public:
     */
     [[nodiscard]] boost::system::result<std::string_view> value(
         std::span<char> scratch) const noexcept {
-        if (escapes_ == 0)
+        if (escapes_ == 0) {
             return content();
+        }
         auto const n = size();
-        if (scratch.size() < n)
+        if (scratch.size() < n) {
             return make_error_code(errc::insufficient_buffer);
+        }
         std::size_t at = 0;
-        for (auto piece : chunks()) {
+        for (auto const piece : chunks()) {
             std::memcpy(scratch.data() + at, piece.data(), piece.size());
             at += piece.size();
         }
@@ -264,8 +272,9 @@ public:
     */
     template <class String>
     void append_to(String& out) const {
-        for (auto piece : chunks())
+        for (auto const piece : chunks()) {
             out.append(piece.data(), piece.size());
+        }
     }
 
     /** Compare the value with text, without copying.
@@ -273,11 +282,13 @@ public:
         @return True when the unescaped value equals text.
     */
     [[nodiscard]] bool equals(std::string_view text) const noexcept {
-        if (text.size() != size())
+        if (text.size() != size()) {
             return false;
-        for (auto piece : chunks()) {
-            if (text.substr(0, piece.size()) != piece)
+        }
+        for (auto const piece : chunks()) {
+            if (!text.starts_with(piece)) {
                 return false;
+            }
             text.remove_prefix(piece.size());
         }
         return true;
@@ -294,28 +305,34 @@ public:
     */
     template <integer_target T>
     [[nodiscard]] boost::system::result<T> try_to_integer() const noexcept {
-        if (escapes_ != 0)
+        if (escapes_ != 0) {
             return make_error_code(errc::type_mismatch);
+        }
         auto const text = content();
         bool const negative = !text.empty() && text.front() == '-';
-        auto const digits = negative ? text.substr(1) : text;
+        auto const digits = negative ? std::string_view(text.data() + 1, text.size() - 1) : text;
         if (digits.empty() ||
-            !std::ranges::all_of(digits, [](char c) { return c >= '0' && c <= '9'; }))
+            !std::ranges::all_of(digits, [](char c) { return c >= '0' && c <= '9'; })) {
             return make_error_code(errc::type_mismatch);
+        }
         if constexpr (std::is_unsigned_v<T>) {
             if (negative) {
-                if (std::ranges::all_of(digits, [](char c) { return c == '0'; }))
+                if (std::ranges::all_of(digits, [](char c) { return c == '0'; })) {
                     return T{0};
+                }
                 return make_error_code(errc::integer_overflow);
             }
         }
         T value{};
-        auto const* last = text.data() + text.size();
-        auto const r = boost::charconv::from_chars(text.data(), last, value, 10);
-        if (r.ec == std::errc::result_out_of_range)
+        char const* const first = text.data();
+        char const* const last = first + text.size();
+        auto const r = boost::charconv::from_chars(first, last, value, 10);
+        if (r.ec == std::errc::result_out_of_range) {
             return make_error_code(errc::integer_overflow);
-        if (r.ec != std::errc{} || r.ptr != last)
+        }
+        if (r.ec != std::errc{} || r.ptr != last) {
             return make_error_code(errc::type_mismatch);
+        }
         return value;
     }
 

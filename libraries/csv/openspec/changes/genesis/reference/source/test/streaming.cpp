@@ -37,11 +37,14 @@ void all_partitions(std::string_view in, csv::parse_options const& o) {
     std::size_t failures = 0;
     for (std::uint32_t mask = 0; mask < (1u << points); ++mask) {
         std::vector<std::size_t> splits;
-        for (std::size_t i = 0; i < points; ++i)
-            if (mask & (1u << i))
+        for (std::size_t i = 0; i < points; ++i) {
+            if ((mask & (1u << i)) != 0u) {
                 splits.push_back(i + 1);
-        if (test::parse_chunks(in, splits, o, (mask & 1u) != 0) != want)
+            }
+        }
+        if (test::parse_chunks(in, splits, o, (mask & 1u) != 0) != want) {
             ++failures;
+        }
     }
     BOOST_TEST_EQ(failures, 0u);
 }
@@ -59,8 +62,9 @@ void f2_splits() {
     BOOST_TEST(!want.ec);
     for (std::size_t i = 1; i < in.size(); ++i) {
         BOOST_TEST_EQ(test::parse_chunks(in, {i}, header()), want);
-        for (std::size_t j = i + 1; j < in.size(); ++j)
+        for (std::size_t j = i + 1; j < in.size(); ++j) {
             BOOST_TEST_EQ(test::parse_chunks(in, {i, j}, header()), want);
+        }
     }
     BOOST_TEST_EQ(test::parse_bytes(in, header()), want);
 }
@@ -72,7 +76,16 @@ struct fixture {
 };
 
 std::vector<fixture> fixtures() {
-    csv::parse_options lf, strip, keep, skip, one, terminal, ragged, controls, none, required;
+    csv::parse_options lf;
+    csv::parse_options strip;
+    csv::parse_options keep;
+    csv::parse_options skip;
+    csv::parse_options one;
+    csv::parse_options terminal;
+    csv::parse_options ragged;
+    csv::parse_options controls;
+    csv::parse_options none;
+    csv::parse_options required;
     lf.dialect.breaks = csv::line_breaks::crlf_or_lf;
     strip.dialect.bom = csv::bom_policy::strip;
     keep.dialect.bom = csv::bom_policy::accept;
@@ -90,42 +103,36 @@ std::vector<fixture> fixtures() {
     auto names = header();
     names.limits.max_header_bytes = 5;
     return {
-        {"a,\"b,b\",\"c\"\"d\"\r\n", {}},
-        {"name,length\r\ndemo,42\r\n", header()},
-        {"aaa,bbb,ccc\r\nzzz,yyy,xxx", {}},
-        {"\"aaa\",\"b\r\nbb\",\"ccc\"\r\nzzz,yyy,xxx", {}},
-        {"\"\"\"\",\"\",\"x\"\"\"\"y\"\r\n\"\"\"\",\"\",\"\"", {}},
-        {"a\r\n\r\n", {}},
-        {"\r\n\r\na\r\n\r\n", skip},
-        {"a\nb\r\nc\n", lf},
-        {"a\nb", {}},
-        {"a\rb", {}},
-        {"a\"b", {}},
-        {"\"a\" ", {}},
-        {"\"a\nb\"", {}},
-        {"a, b\tc", controls},
-        {"a\tb", {}},
-        {"\xEF\xBB\xBF"
-         "a,\xE2\x82\xAC\r\n",
-         strip},
-        {"\xEF\xBB\xBF"
-         "a",
-         {}},
-        {"\xEF\xBB\xBF"
-         "a",
-         keep},
-        {"\xEF\xBB\x80,\xEF\xBC\x81", strip},
-        {"\xF0\x9F\x98\x80,\xC3\xA9\r\n", {}},
-        {"\xE0\x80\x80", {}},
-        {"\xC3\xFF,\x01", none},
-        {"", one},
-        {"a,b,\r\n", terminal},
-        {"a,b\r\nc\r\nd,e,f", ragged},
-        {"a,b\r\nc", {}},
-        {"h,h\r\n1,2\r\n", header()},
-        {"ab,\"c\"\"d\"\r\n", names},
-        {"abcd,ef\r\n\"abc\"\r\n\"a\"\"b\"", small},
-        {"a\r\nb", required},
+        {.input = "a,\"b,b\",\"c\"\"d\"\r\n", .options = {}},
+        {.input = "name,length\r\ndemo,42\r\n", .options = header()},
+        {.input = "aaa,bbb,ccc\r\nzzz,yyy,xxx", .options = {}},
+        {.input = "\"aaa\",\"b\r\nbb\",\"ccc\"\r\nzzz,yyy,xxx", .options = {}},
+        {.input = "\"\"\"\",\"\",\"x\"\"\"\"y\"\r\n\"\"\"\",\"\",\"\"", .options = {}},
+        {.input = "a\r\n\r\n", .options = {}},
+        {.input = "\r\n\r\na\r\n\r\n", .options = skip},
+        {.input = "a\nb\r\nc\n", .options = lf},
+        {.input = "a\nb", .options = {}},
+        {.input = "a\rb", .options = {}},
+        {.input = "a\"b", .options = {}},
+        {.input = "\"a\" ", .options = {}},
+        {.input = "\"a\nb\"", .options = {}},
+        {.input = "a, b\tc", .options = controls},
+        {.input = "a\tb", .options = {}},
+        {.input = "\357\273\277a,\xE2\x82\xAC\r\n", .options = strip},
+        {.input = "\357\273\277a", .options = {}},
+        {.input = "\357\273\277a", .options = keep},
+        {.input = "\xEF\xBB\x80,\xEF\xBC\x81", .options = strip},
+        {.input = "\xF0\x9F\x98\x80,\xC3\xA9\r\n", .options = {}},
+        {.input = "\xE0\x80\x80", .options = {}},
+        {.input = "\xC3\xFF,\x01", .options = none},
+        {.input = "", .options = one},
+        {.input = "a,b,\r\n", .options = terminal},
+        {.input = "a,b\r\nc\r\nd,e,f", .options = ragged},
+        {.input = "a,b\r\nc", .options = {}},
+        {.input = "h,h\r\n1,2\r\n", .options = header()},
+        {.input = "ab,\"c\"\"d\"\r\n", .options = names},
+        {.input = "abcd,ef\r\n\"abc\"\r\n\"a\"\"b\"", .options = small},
+        {.input = "a\r\nb", .options = required},
     };
 }
 
@@ -134,8 +141,9 @@ void truncations_and_splits() {
         for (std::size_t l = 0; l <= f.input.size(); ++l) {
             auto const prefix = f.input.substr(0, l);
             auto const want = test::read_all(prefix, f.options);
-            for (std::size_t k = 1; k < prefix.size(); ++k)
+            for (std::size_t k = 1; k < prefix.size(); ++k) {
                 BOOST_TEST_EQ(test::parse_chunks(prefix, {k}, f.options, k % 2 == 0), want);
+            }
         }
     }
 }
@@ -144,20 +152,23 @@ void truncations_and_splits() {
 struct pieces {
     std::vector<std::string> parts;
 
-    bool on_table_begin(error_code&) { return true; }
+    static bool on_table_begin(error_code& /*unused*/) { return true; }
 
-    bool on_table_end(std::uint64_t, error_code&) { return true; }
+    static bool on_table_end(std::uint64_t /*unused*/, error_code& /*unused*/) { return true; }
 
-    bool on_row_begin(std::uint64_t, error_code&) { return true; }
+    static bool on_row_begin(std::uint64_t /*unused*/, error_code& /*unused*/) { return true; }
 
-    bool on_row_end(std::uint64_t, std::uint64_t, error_code&) { return true; }
+    static bool on_row_end(std::uint64_t /*unused*/, std::uint64_t /*unused*/,
+                           error_code& /*unused*/) {
+        return true;
+    }
 
-    bool on_field_part(std::string_view s, std::size_t, error_code&) {
+    bool on_field_part(std::string_view s, std::size_t /*unused*/, error_code& /*unused*/) {
         parts.emplace_back(s);
         return true;
     }
 
-    bool on_field(std::string_view s, std::size_t, error_code&) {
+    bool on_field(std::string_view s, std::size_t /*unused*/, error_code& /*unused*/) {
         parts.emplace_back(s);
         parts.emplace_back("|");
         return true;
@@ -166,11 +177,11 @@ struct pieces {
 
 void piece_boundaries() {
     auto const in = "a,\"b,b\",\"c\"\"d\"\r\n"sv;
-    auto run = [&](std::size_t k) {
+    auto const run = [&](std::size_t k) {
         csv::basic_parser<pieces> p({});
         error_code ec;
-        p.write_some(true, in.data(), k, ec);
-        p.write_some(false, in.data() + k, in.size() - k, ec);
+        p.write_some(true, in.substr(0, k), ec);
+        p.write_some(false, in.substr(k), ec);
         BOOST_TEST(!ec);
         return p.handler().parts;
     };
@@ -191,21 +202,27 @@ struct counting {
     bool fail_at_field{};
     bool fail_with_code{};
 
-    bool on_table_begin(error_code&) { return ++events, true; }
+    bool on_table_begin(error_code& /*unused*/) { return ++events, true; }
 
-    bool on_table_end(std::uint64_t, error_code&) { return ++events, true; }
+    bool on_table_end(std::uint64_t /*unused*/, error_code& /*unused*/) { return ++events, true; }
 
-    bool on_row_begin(std::uint64_t, error_code&) { return ++events, true; }
+    bool on_row_begin(std::uint64_t /*unused*/, error_code& /*unused*/) { return ++events, true; }
 
-    bool on_row_end(std::uint64_t, std::uint64_t, error_code&) { return ++events, true; }
+    bool on_row_end(std::uint64_t /*unused*/, std::uint64_t /*unused*/, error_code& /*unused*/) {
+        return ++events, true;
+    }
 
-    bool on_field_part(std::string_view, std::size_t, error_code&) { return ++events, true; }
+    bool on_field_part(std::string_view /*unused*/, std::size_t /*unused*/,
+                       error_code& /*unused*/) {
+        return ++events, true;
+    }
 
-    bool on_field(std::string_view s, std::size_t, error_code& ec) {
+    bool on_field(std::string_view s, std::size_t /*unused*/, error_code& ec) {
         ++events;
         if (s == "stop") {
-            if (fail_with_code)
+            if (fail_with_code) {
                 ec = std::make_error_code(std::errc::operation_canceled);
+            }
             return !fail_at_field;
         }
         return true;
@@ -293,21 +310,28 @@ struct names {
     std::vector<std::string> seen;
     std::function<void(std::vector<std::string>&)> read_header;
 
-    bool on_table_begin(error_code&) { return true; }
+    static bool on_table_begin(error_code& /*unused*/) { return true; }
 
-    bool on_table_end(std::uint64_t, error_code&) { return true; }
+    static bool on_table_end(std::uint64_t /*unused*/, error_code& /*unused*/) { return true; }
 
-    bool on_row_begin(std::uint64_t, error_code&) { return true; }
+    static bool on_row_begin(std::uint64_t /*unused*/, error_code& /*unused*/) { return true; }
 
-    bool on_row_end(std::uint64_t row, std::uint64_t, error_code&) {
-        if (row == 0)
+    bool on_row_end(std::uint64_t row, std::uint64_t /*unused*/, error_code& /*unused*/) {
+        if (row == 0) {
             read_header(seen);
+        }
         return true;
     }
 
-    bool on_field_part(std::string_view, std::size_t, error_code&) { return true; }
+    static bool on_field_part(std::string_view /*unused*/, std::size_t /*unused*/,
+                              error_code& /*unused*/) {
+        return true;
+    }
 
-    bool on_field(std::string_view, std::size_t, error_code&) { return true; }
+    static bool on_field(std::string_view /*unused*/, std::size_t /*unused*/,
+                         error_code& /*unused*/) {
+        return true;
+    }
 };
 
 void header_names() {
@@ -315,12 +339,13 @@ void header_names() {
     for (std::size_t k = 1; k < in.size(); ++k) {
         csv::basic_parser<names> p(header());
         p.handler().read_header = [&p](std::vector<std::string>& out) {
-            for (std::size_t i = 0; i < p.header_size(); ++i)
+            for (std::size_t i = 0; i < p.header_size(); ++i) {
                 out.emplace_back(p.header_name(i));
+            }
         };
         error_code ec;
-        p.write_some(true, in.data(), k, ec);
-        p.write_some(false, in.data() + k, in.size() - k, ec);
+        p.write_some(true, in.substr(0, k), ec);
+        p.write_some(false, in.substr(k), ec);
         BOOST_TEST(!ec);
         BOOST_TEST((p.handler().seen == std::vector<std::string>{"na\"me", "len"}));
         BOOST_TEST_EQ(p.header_size(), 2u);

@@ -56,10 +56,12 @@ class document_view {
     std::pmr::vector<row_record> owned_rows_;
     std::pmr::vector<field_record> owned_fields_;
 
-    document_view(std::pmr::memory_resource* resource)
+    explicit document_view(std::pmr::memory_resource* resource)
         : owned_rows_(resource), owned_fields_(resource) {}
 
-    std::size_t first_data() const noexcept { return table_.header && records_ != 0 ? 1 : 0; }
+    [[nodiscard]] std::size_t first_data() const noexcept {
+        return table_.header && records_ != 0 ? 1 : 0;
+    }
 
 public:
     /** Transfer the index; rows and fields taken earlier stay valid.
@@ -87,7 +89,7 @@ public:
     }
 
     /** A temporary document cannot lend its rows. */
-    row_range rows() const&& = delete;
+    [[nodiscard]] row_range rows() const&& = delete;
 
     /** Every record, the header included.
         @return A random access range of rows.
@@ -95,31 +97,35 @@ public:
     [[nodiscard]] row_range records() const& noexcept { return {table_, 0, records_}; }
 
     /** A temporary document cannot lend its records. */
-    row_range records() const&& = delete;
+    [[nodiscard]] row_range records() const&& = delete;
 
     /** The header record, when the dialect declares one.
         @return Record 0, or nothing without a header.
     */
     [[nodiscard]] std::optional<row_view> header() const& noexcept {
-        if (!table_.header || records_ == 0)
+        if (!table_.header || records_ == 0) {
             return std::nullopt;
+        }
         return records()[0];
     }
 
     /** A temporary document cannot lend its header. */
-    std::optional<row_view> header() const&& = delete;
+    [[nodiscard]] std::optional<row_view> header() const&& = delete;
 
     /** Find a column by its exact header name.
         @param name Unescaped name, compared as bytes.
         @return The first matching field index, or nothing without a header or match.
     */
     [[nodiscard]] std::optional<std::size_t> column(std::string_view name) const noexcept {
-        if (!table_.header || records_ == 0)
+        if (!table_.header || records_ == 0) {
             return std::nullopt;
+        }
         auto const h = records()[0];
-        for (std::size_t i = 0; i < h.size(); ++i)
-            if (h[i].equals(name))
+        for (std::size_t i = 0; i < h.size(); ++i) {
+            if (h[i].equals(name)) {
                 return i;
+            }
+        }
         return std::nullopt;
     }
 
@@ -174,78 +180,111 @@ struct index_builder {
 #endif
     }
 
-    result<document_view> build(std::string_view input, parse_options const& options,
-                                std::pmr::memory_resource* resource) {
-        document_view doc(resource);
-        doc.table_.source = input;
-        doc.table_.quote = options.dialect.quote;
-        doc.table_.header = options.dialect.header == header_row::present;
+    /** The state of one build. */
+    struct build_state {
+        /** The document under construction. */
+        document_view doc;
+        /** Records indexed so far. */
+        std::size_t rows{};
+        /** Fields indexed so far. */
+        std::size_t fields{};
+    };
+
+    [[nodiscard]] errc add_row(build_state& b, event const& e) const {
+        row_record* slot{};
+        if (fixed) {
+            if (b.rows == fixed_rows.size()) {
+                return errc::workspace_exhausted;
+            }
+            slot = &fixed_rows[b.rows];
+        } else {
+            if (auto const code = guarded([&] { b.doc.owned_rows_.emplace_back(); });
+                code != errc::success) {
+                return code;
+            }
+            slot = &b.doc.owned_rows_.back();
+        }
+        index_access::open(*slot, static_cast<std::size_t>(e.offset), b.fields);
+        ++b.rows;
+        return errc::success;
+    }
+
+    [[nodiscard]] errc add_field(build_state& b, event const& e) const {
+        field_record* slot{};
+        if (fixed) {
+            if (b.fields == fixed_fields.size()) {
+                return errc::workspace_exhausted;
+            }
+            slot = &fixed_fields[b.fields];
+        } else {
+            if (auto const code = guarded([&] { b.doc.owned_fields_.emplace_back(); });
+                code != errc::success) {
+                return code;
+            }
+            slot = &b.doc.owned_fields_.back();
+        }
+        index_access::field(*slot, static_cast<std::size_t>(e.offset),
+                            static_cast<std::size_t>(e.end), static_cast<std::size_t>(e.escapes));
+        ++b.fields;
+        return errc::success;
+    }
+
+    void end_row(build_state& b, event const& e) const {
+        auto& slot = fixed ? fixed_rows[b.rows - 1] : b.doc.owned_rows_.back();
+        index_access::close(slot, static_cast<std::size_t>(e.end - length(e.terminator)),
+                            static_cast<std::size_t>(e.field), e.terminator);
+    }
+
+    void finish(build_state& b) const {
+        b.doc.records_ = b.rows;
+        b.doc.fields_ = b.fields;
+        b.doc.table_.rows = fixed ? fixed_rows.data() : b.doc.owned_rows_.data();
+        b.doc.table_.fields = fixed ? fixed_fields.data() : b.doc.owned_fields_.data();
+    }
+
+    [[nodiscard]] errc consume(build_state& b, event const& e) const {
+        switch (e.kind) {
+            case event_kind::table_begin: b.doc.bom_ = e.bom; break;
+            case event_kind::row_begin: return add_row(b, e);
+            case event_kind::field_end: return add_field(b, e);
+            case event_kind::row_end: end_row(b, e); break;
+            case event_kind::field_part:
+            case event_kind::table_end: break;
+        }
+        return errc::success;
+    }
+
+    [[nodiscard]] result<document_view> build(std::string_view input, parse_options const& options,
+                                              std::pmr::memory_resource* resource) const {
+        build_state b{.doc = document_view(resource)};
+        b.doc.table_.source = input;
+        b.doc.table_.quote = options.dialect.quote;
+        b.doc.table_.header = options.dialect.header == header_row::present;
         csv::detail::machine m(options, resource);
         std::size_t consumed = 0;
-        std::size_t rows = 0;
-        std::size_t fields = 0;
-        auto refuse = [&](errc code, event const& e) -> result<document_view> {
-            return diagnostic{make_error_code(code), {e.offset, e.row, e.field}};
-        };
         for (;;) {
-            auto const s = m.next(input.substr(consumed), true);
+            auto const s =
+                m.next(std::string_view(input.data() + consumed, input.size() - consumed), true);
             consumed += s.consumed;
+            if (s.what == csv::detail::signal::error) {
+                return m.failure();
+            }
             if (s.what != csv::detail::signal::event) {
-                if (s.what == csv::detail::signal::error)
-                    return m.failure();
-                return diagnostic{make_error_code(errc::invalid_state), m.location()};
+                return diagnostic{
+                    .code = make_error_code(errc::invalid_state),
+                    .where = m.location(),
+                };
             }
             auto const& e = m.current();
-            switch (e.kind) {
-                case event_kind::table_begin: doc.bom_ = e.bom; break;
-                case event_kind::row_begin: {
-                    row_record* slot{};
-                    if (fixed) {
-                        if (rows == fixed_rows.size())
-                            return refuse(errc::workspace_exhausted, e);
-                        slot = &fixed_rows[rows];
-                    } else {
-                        auto const code = guarded([&] { doc.owned_rows_.emplace_back(); });
-                        if (code != errc::success)
-                            return refuse(code, e);
-                        slot = &doc.owned_rows_.back();
-                    }
-                    index_access::open(*slot, static_cast<std::size_t>(e.offset), fields);
-                    ++rows;
-                    break;
-                }
-                case event_kind::field_part: break;
-                case event_kind::field_end: {
-                    field_record* slot{};
-                    if (fixed) {
-                        if (fields == fixed_fields.size())
-                            return refuse(errc::workspace_exhausted, e);
-                        slot = &fixed_fields[fields];
-                    } else {
-                        auto const code = guarded([&] { doc.owned_fields_.emplace_back(); });
-                        if (code != errc::success)
-                            return refuse(code, e);
-                        slot = &doc.owned_fields_.back();
-                    }
-                    index_access::field(*slot, static_cast<std::size_t>(e.offset),
-                                        static_cast<std::size_t>(e.end),
-                                        static_cast<std::size_t>(e.escapes));
-                    ++fields;
-                    break;
-                }
-                case event_kind::row_end: {
-                    auto& slot = fixed ? fixed_rows[rows - 1] : doc.owned_rows_.back();
-                    index_access::close(slot,
-                                        static_cast<std::size_t>(e.end - length(e.terminator)),
-                                        static_cast<std::size_t>(e.field), e.terminator);
-                    break;
-                }
-                case event_kind::table_end:
-                    doc.records_ = rows;
-                    doc.fields_ = fields;
-                    doc.table_.rows = fixed ? fixed_rows.data() : doc.owned_rows_.data();
-                    doc.table_.fields = fixed ? fixed_fields.data() : doc.owned_fields_.data();
-                    return doc;
+            if (auto const code = consume(b, e); code != errc::success) {
+                return diagnostic{
+                    .code = make_error_code(code),
+                    .where = {.offset = e.offset, .row = e.row, .field = e.field},
+                };
+            }
+            if (e.kind == event_kind::table_end) {
+                finish(b);
+                return std::move(b.doc);
             }
         }
     }
@@ -271,10 +310,11 @@ concept index_resource = (std::is_pointer_v<P> || std::is_null_pointer_v<P>) &&
 */
 template <stable_input R>
 [[nodiscard]] result<document_view> parse_view(
-    R&& input, parse_options const& options = {},
+    R&& input, parse_options const& options = parse_options(),
     std::pmr::memory_resource* resource = std::pmr::get_default_resource()) {
-    if (!resource)
-        return diagnostic{make_error_code(errc::invalid_argument), {}};
+    if (!resource) {
+        return diagnostic{.code = make_error_code(errc::invalid_argument), .where = {}};
+    }
     return detail::index_builder{}.build(as_text(input), options, resource);
 }
 
@@ -287,7 +327,7 @@ template <stable_input R>
 */
 template <stable_input R, detail::index_resource P>
 [[nodiscard]] result<document_view> parse_view(R&& input, P resource) {
-    return parse_view(std::forward<R>(input), parse_options{}, resource);
+    return parse_view(std::forward<R>(input), parse_options(), resource);
 }
 
 /** Index a table into caller storage, allocating no slot.
@@ -305,11 +345,13 @@ template <stable_input R, detail::index_resource P>
 template <stable_input R>
 [[nodiscard]] result<document_view> parse_view(
     R&& input, std::span<row_record> rows, std::span<field_record> fields,
-    parse_options const& options = {},
+    parse_options const& options = parse_options(),
     std::pmr::memory_resource* names = std::pmr::get_default_resource()) {
-    if (!names)
-        return diagnostic{make_error_code(errc::invalid_argument), {}};
-    return detail::index_builder{rows, fields, true}.build(as_text(input), options, names);
+    if (!names) {
+        return diagnostic{.code = make_error_code(errc::invalid_argument), .where = {}};
+    }
+    return detail::index_builder{.fixed_rows = rows, .fixed_fields = fields, .fixed = true}.build(
+        as_text(input), options, names);
 }
 
 }  // namespace webcpp::csv::views

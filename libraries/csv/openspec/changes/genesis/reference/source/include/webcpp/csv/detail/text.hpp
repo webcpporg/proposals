@@ -69,8 +69,9 @@ struct utf8_state {
         @return False when b is not an admissible continuation byte.
     */
     constexpr bool next(unsigned char b) noexcept {
-        if (b < lo || b > hi)
+        if (b < lo || b > hi) {
             return false;
+        }
         lo = 0x80;
         hi = 0xBF;
         --need;
@@ -104,20 +105,27 @@ enum class byte_class : std::uint8_t {
     @return Its class.
 */
 constexpr byte_class classify(unsigned char b, dialect const& d) noexcept {
-    if (b == static_cast<unsigned char>(d.delimiter))
+    if (b == static_cast<unsigned char>(d.delimiter)) {
         return byte_class::delimiter;
-    if (b == static_cast<unsigned char>(d.quote))
+    }
+    if (b == static_cast<unsigned char>(d.quote)) {
         return byte_class::quote;
-    if (b == '\r')
+    }
+    if (b == '\r') {
         return byte_class::cr;
-    if (b == '\n')
+    }
+    if (b == '\n') {
         return byte_class::lf;
-    if (d.text == text_validation::none)
+    }
+    if (d.text == text_validation::none) {
         return byte_class::text;
-    if (b < 0x20 || b == 0x7F)
+    }
+    if (b < 0x20 || b == 0x7F) {
         return d.text == text_validation::utf8 ? byte_class::control : byte_class::text;
-    if (b < 0x80)
+    }
+    if (b < 0x80) {
         return byte_class::text;
+    }
     return b >= 0xC2 && b <= 0xF4 ? byte_class::lead : byte_class::invalid;
 }
 
@@ -140,19 +148,21 @@ struct text_check {
 */
 constexpr text_check check_text(std::string_view value, dialect const& d,
                                 utf8_state& state) noexcept {
-    if (d.text == text_validation::none)
+    if (d.text == text_validation::none) {
         return {};
+    }
     for (std::size_t i = 0; i < value.size(); ++i) {
         auto const b = static_cast<unsigned char>(value[i]);
-        if (state.need) {
-            if (!state.next(b))
-                return {errc::invalid_utf8, i};
+        if (state.need != 0u) {
+            if (!state.next(b)) {
+                return {.code = errc::invalid_utf8, .at = i};
+            }
             continue;
         }
         switch (classify(b, d)) {
             case byte_class::lead: state.lead(b); break;
-            case byte_class::invalid: return {errc::invalid_utf8, i};
-            case byte_class::control: return {errc::control_character, i};
+            case byte_class::invalid: return {.code = errc::invalid_utf8, .at = i};
+            case byte_class::control: return {.code = errc::control_character, .at = i};
             default: break;
         }
     }

@@ -96,11 +96,22 @@ class basic_parser {
             case event_kind::field_part:
                 return handler_.on_field_part(e.data, static_cast<std::size_t>(e.size), ec);
             case event_kind::field_end: {
-                if (!handler_.on_field(e.data, static_cast<std::size_t>(e.size), ec) || ec)
+                if (!handler_.on_field(e.data, static_cast<std::size_t>(e.size), ec) || ec) {
                     return false;
-                if constexpr (requires { handler_.on_field_end(field_info{}, ec); }) {
+                }
+                if constexpr (requires {
+                                  handler_.on_field_end(std::declval<field_info const&>(), ec);
+                              }) {
                     return handler_.on_field_end(
-                        field_info{e.offset, e.end, e.row, e.field, e.escapes, e.quoted, e.header},
+                        field_info{
+                            .begin = e.offset,
+                            .end = e.end,
+                            .row = e.row,
+                            .field = e.field,
+                            .escapes = e.escapes,
+                            .quoted = e.quoted,
+                            .header = e.header,
+                        },
                         ec);
                 }
                 return true;
@@ -144,7 +155,7 @@ public:
     /** Inspect the handler.
         @return A reference valid across resets until destruction.
     */
-    Handler const& handler() const noexcept { return handler_; }
+    [[nodiscard]] Handler const& handler() const noexcept { return handler_; }
 
     /** Whether the table is complete: the last write succeeded and table_end was delivered.
         @return True until reset.
@@ -209,15 +220,17 @@ public:
             return 0;
         }
         ec.clear();
-        if (done_)
+        if (done_) {
             return 0;
-        auto const input = size ? std::string_view(data, size) : std::string_view{};
+        }
+        auto const input = (size != 0u) ? std::string_view(data, size) : std::string_view{};
         std::size_t total = 0;
         for (;;) {
             auto const s = machine_.next(input.substr(total), !more);
             total += s.consumed;
-            if (s.what == detail::signal::need_input)
+            if (s.what == detail::signal::need_input) {
                 return total;
+            }
             if (s.what == detail::signal::error) {
                 error_ = machine_.failure().code;
                 ec = error_;

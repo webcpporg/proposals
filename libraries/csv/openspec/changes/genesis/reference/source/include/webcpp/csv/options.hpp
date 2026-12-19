@@ -152,8 +152,9 @@ constexpr bool punctuation(char c) noexcept {
 */
 [[nodiscard]] constexpr errc validate(dialect const& d) noexcept {
     bool const delimiter_ok = d.delimiter == '\t' || detail::punctuation(d.delimiter);
-    if (!delimiter_ok || !detail::punctuation(d.quote) || d.delimiter == d.quote)
+    if (!delimiter_ok || !detail::punctuation(d.quote) || d.delimiter == d.quote) {
         return errc::invalid_dialect;
+    }
     return errc::success;
 }
 
@@ -224,10 +225,12 @@ struct encode_options {
     dialect does not read, otherwise success.
 */
 [[nodiscard]] constexpr errc validate(encode_options const& o) noexcept {
-    if (auto const e = validate(o.dialect); e != errc::success)
+    if (auto const e = validate(o.dialect); e != errc::success) {
         return e;
-    if (o.terminator == line_break::lf && o.dialect.breaks != line_breaks::crlf_or_lf)
+    }
+    if (o.terminator == line_break::lf && o.dialect.breaks != line_breaks::crlf_or_lf) {
         return errc::invalid_dialect;
+    }
     return errc::success;
 }
 

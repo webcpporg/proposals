@@ -98,8 +98,8 @@ struct index_access {
 
     /** The view of a field slot. */
     static field_view view(table_ref const& t, field_record const& f) noexcept {
-        return field_access::make(t.source.substr(f.begin_, f.end_ - f.begin_), f.begin_,
-                                  f.escapes_, t.quote);
+        return field_access::make(std::string_view(t.source.data() + f.begin_, f.end_ - f.begin_),
+                                  f.begin_, f.escapes_, t.quote);
     }
 
     /** Raw begin of a record. */
@@ -133,7 +133,7 @@ class row_view {
 
     row_view(detail::table_ref const& t, std::size_t index) noexcept : table_(t), index_(index) {}
 
-    row_record const& record() const noexcept { return table_.rows[index_]; }
+    [[nodiscard]] row_record const& record() const noexcept { return table_.rows[index_]; }
 
 public:
     /** Random access over the fields of a row. */
@@ -297,8 +297,9 @@ public:
         @return The field, or index_out_of_range.
     */
     [[nodiscard]] boost::system::result<field_view> at(std::size_t i) const noexcept {
-        if (i >= size())
+        if (i >= size()) {
             return make_error_code(errc::index_out_of_range);
+        }
         return (*this)[i];
     }
 
@@ -328,7 +329,7 @@ public:
     */
     [[nodiscard]] std::string_view encoded_bytes() const noexcept {
         auto const b = detail::index_access::begin(record());
-        return table_.source.substr(b, detail::index_access::end(record()) - b);
+        return {table_.source.data() + b, detail::index_access::end(record()) - b};
     }
 
     /** The line break that ended the record.
@@ -345,7 +346,7 @@ public:
         auto const b = detail::index_access::begin(record());
         auto const e =
             detail::index_access::end(record()) + static_cast<std::size_t>(length(terminator()));
-        return table_.source.substr(b, e - b);
+        return {table_.source.data() + b, e - b};
     }
 };
 
@@ -523,8 +524,9 @@ public:
         @return The row, or index_out_of_range.
     */
     [[nodiscard]] boost::system::result<row_view> at(std::size_t i) const noexcept {
-        if (i >= count_)
+        if (i >= count_) {
             return make_error_code(errc::index_out_of_range);
+        }
         return (*this)[i];
     }
 };

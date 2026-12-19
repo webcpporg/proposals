@@ -89,7 +89,7 @@ public:
         @param resource Resource for the header names, kept alive by the caller.
     */
     template <stable_input R>
-    cursor(R&& input, boost::system::error_code& ec, parse_options const& options = {},
+    cursor(R&& input, boost::system::error_code& ec, parse_options const& options = parse_options(),
            csv::framing frame = framing::table,
            std::pmr::memory_resource* resource = std::pmr::get_default_resource())
         : input_(as_text(input)), machine_(options, resource), framing_(frame) {
@@ -108,14 +108,15 @@ public:
         Throws boost::system::system_error with the failure.
     */
     template <stable_input R>
-    explicit cursor(R&& input, parse_options const& options = {},
+    explicit cursor(R&& input, parse_options const& options = parse_options(),
                     csv::framing frame = framing::table,
                     std::pmr::memory_resource* resource = std::pmr::get_default_resource())
         : input_(as_text(input)), machine_(options, resource), framing_(frame) {
         boost::system::error_code ec;
         step(ec);
-        if (ec)
+        if (ec) {
             boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+        }
     }
 #endif
 
@@ -147,8 +148,8 @@ public:
         auto const& e = machine_.current();
         auto const begin = static_cast<std::size_t>(e.offset);
         auto const size = static_cast<std::size_t>(e.end - e.offset);
-        return views::detail::field_access::make(input_.substr(begin, size), begin,
-                                                 static_cast<std::size_t>(e.escapes),
+        return views::detail::field_access::make(std::string_view(input_.data() + begin, size),
+                                                 begin, static_cast<std::size_t>(e.escapes),
                                                  machine_.options().dialect.quote);
     }
 
@@ -160,8 +161,9 @@ public:
     */
     void next(boost::system::error_code& ec) {
         ec = error_;
-        if (done_)
+        if (done_) {
             return;
+        }
         if (machine_.finished()) {
             done_ = true;
             return;
@@ -178,8 +180,9 @@ public:
     */
     void skip(boost::system::error_code& ec) {
         ec = error_;
-        if (done_)
+        if (done_) {
             return;
+        }
         event_kind until{};
         switch (current().kind) {
             case event_kind::table_begin: until = event_kind::table_end; break;
@@ -189,8 +192,9 @@ public:
         }
         while (!done_ && current().kind != until) {
             next(ec);
-            if (ec)
+            if (ec) {
                 return;
+            }
         }
         next(ec);
     }

@@ -61,7 +61,8 @@ void fields_and_offsets() {
     auto const in = "a,\"b,b\",\"c\"\"d\"\r\n"sv;
     error_code ec;
     csv::cursor c(in, ec);
-    std::vector<std::string> raw, value;
+    std::vector<std::string> raw;
+    std::vector<std::string> value;
     while (!c.done()) {
         if (c.current().kind == csv::event_kind::field_end) {
             auto const f = c.field();
@@ -119,8 +120,9 @@ void failures() {
     error_code ec;
     csv::cursor c(in, ec);
     BOOST_TEST(!ec);
-    while (!ec && !c.done())
+    while (!ec && !c.done()) {
         c.next(ec);
+    }
     BOOST_TEST(ec == csv::errc::unterminated_quote);
     BOOST_TEST(c.done());
     BOOST_TEST_EQ(c.location().offset, 7u);
@@ -134,19 +136,16 @@ void failures() {
     BOOST_TEST(c.error() == csv::errc::unterminated_quote);
     // A failure while priming.
     error_code primed;
-    csv::cursor bom(
-        "\xEF\xBB\xBF"
-        "a"sv,
-        primed);
+    csv::cursor const bom("\357\273\277a"sv, primed);
     BOOST_TEST(primed == csv::errc::unexpected_bom);
     BOOST_TEST(bom.done());
     csv::parse_options bad;
     bad.dialect.delimiter = '"';
-    csv::cursor invalid("a"sv, primed, bad);
+    csv::cursor const invalid("a"sv, primed, bad);
     BOOST_TEST(primed == csv::errc::invalid_dialect);
 #ifndef WEBCPP_CSV_NO_EXCEPTIONS
     BOOST_TEST_THROWS(csv::cursor("\xEF\xBB\xBF"sv), boost::system::system_error);
-    csv::cursor fine("a"sv);
+    csv::cursor const fine("a"sv);
     BOOST_TEST(!fine.done());
 #endif
 }
@@ -161,7 +160,7 @@ void framing() {
     BOOST_TEST(c.frame() == csv::framing::rows);
     BOOST_TEST((walk(c) ==
                 kinds{row_begin, field_end, row_end, row_begin, field_end, field_end, row_end}));
-    csv::cursor empty(""sv, ec, {}, csv::framing::rows);
+    csv::cursor const empty(""sv, ec, csv::parse_options(), csv::framing::rows);
     BOOST_TEST(!ec);
     BOOST_TEST(empty.done());
     csv::cursor table(""sv, ec);
@@ -176,8 +175,9 @@ void header_names() {
     BOOST_TEST(c.current().kind == csv::event_kind::table_begin);
     c.next(ec);
     BOOST_TEST(c.current().header);
-    while (c.current().kind != csv::event_kind::row_end)
+    while (c.current().kind != csv::event_kind::row_end) {
         c.next(ec);
+    }
     BOOST_TEST_EQ(c.header_size(), 2u);
     BOOST_TEST_EQ(c.header_name(0), "a\"b");
     BOOST_TEST_EQ(c.header_name(1), "c");
@@ -190,26 +190,26 @@ void header_names() {
 struct printer {
     std::string out;
 
-    wire::flow operator()(wire::event const& e, error_code&) {
+    wire::flow operator()(wire::event const& e, error_code& /*unused*/) {
         out += std::to_string(e.depth);
         switch (e.where) {
-            case wire::position::root: out += "r"; break;
-            case wire::position::element: out += "e"; break;
-            case wire::position::key: out += "k"; break;
-            case wire::position::value: out += "v"; break;
+            case wire::position::root: out += 'r'; break;
+            case wire::position::element: out += 'e'; break;
+            case wire::position::key: out += 'k'; break;
+            case wire::position::value: out += 'v'; break;
         }
         switch (e.kind) {
-            case wire::event_kind::begin_array: out += "["; break;
-            case wire::event_kind::end_array: out += "]"; break;
-            case wire::event_kind::begin_map: out += "{"; break;
-            case wire::event_kind::end_map: out += "}"; break;
+            case wire::event_kind::begin_array: out += '['; break;
+            case wire::event_kind::end_array: out += ']'; break;
+            case wire::event_kind::begin_map: out += '{'; break;
+            case wire::event_kind::end_map: out += '}'; break;
             case wire::event_kind::text:
                 out += e.where == wire::position::key ? "key:" : "";
                 out += "'" + std::string(wire::as_text(e.data)) + "'";
                 break;
-            default: out += "?"; break;
+            default: out += '?'; break;
         }
-        out += " ";
+        out += ' ';
         return wire::flow::next;
     }
 };
@@ -226,8 +226,9 @@ void visit_rows(C& in, F&& row, error_code& ec) {
             ++depth;
             fields.clear();
         } else if (e.kind == wire::event_kind::end_array) {
-            if (depth == 2 || (depth == 1 && e.where == wire::position::root && !fields.empty()))
+            if (depth == 2 || (depth == 1 && e.where == wire::position::root && !fields.empty())) {
                 row(fields);
+            }
             fields.clear();
             --depth;
         } else if (e.kind == wire::event_kind::text) {
@@ -249,9 +250,9 @@ void wire_presentation() {
     BOOST_TEST(wire::drive(w, p, ec) == wire::drive_status::completed);
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(p.out, "0r[ 1e[ 2e'a' 2e'b,b' 2e'c\"d' 1e] 1e[ 2e'1' 2e'2' 2e'3' 1e] 0r] ");
-    BOOST_TEST(p.out.find('k') == std::string::npos);
+    BOOST_TEST(!p.out.contains('k'));
 
-    csv::wire_cursor rows(in, ec, {}, csv::framing::rows);
+    csv::wire_cursor rows(in, ec, csv::parse_options(), csv::framing::rows);
     printer q;
     wire::drive(rows, q, ec);
     BOOST_TEST_EQ(q.out, "0r[ 1e'a' 1e'b,b' 1e'c\"d' 0r] 0r[ 1e'1' 1e'2' 1e'3' 0r] ");
@@ -268,10 +269,12 @@ void wire_presentation() {
     std::size_t rows_seen = 0;
     std::string texts;
     auto skipper = [&](wire::event const& e, error_code&) {
-        if (e.kind == wire::event_kind::begin_array && e.depth == 1 && rows_seen++ == 0)
+        if (e.kind == wire::event_kind::begin_array && e.depth == 1 && rows_seen++ == 0) {
             return wire::flow::skip;
-        if (e.kind == wire::event_kind::text)
+        }
+        if (e.kind == wire::event_kind::text) {
             texts += wire::as_text(e.data);
+        }
         return wire::flow::next;
     };
     BOOST_TEST(wire::drive(skipping, skipper, ec) == wire::drive_status::completed);

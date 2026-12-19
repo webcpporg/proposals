@@ -25,6 +25,8 @@ namespace csv = webcpp::csv;
 namespace views = webcpp::csv::views;
 namespace wire = webcpp::wire;
 
+namespace {
+
 struct handler {
     bool on_table_begin(boost::system::error_code&);
     bool on_table_end(std::uint64_t, boost::system::error_code&);
@@ -33,6 +35,8 @@ struct handler {
     bool on_field_part(std::string_view, std::size_t, boost::system::error_code&);
     bool on_field(std::string_view, std::size_t, boost::system::error_code&);
 };
+
+}  // namespace
 
 // Readers.
 static_assert(csv::parser_handler<handler>);
@@ -48,6 +52,7 @@ static_assert(csv::stable_input<std::string const&>);
 static_assert(csv::stable_input<std::string_view>);
 static_assert(csv::stable_input<std::span<std::byte const>>);
 static_assert(csv::stable_input<std::vector<unsigned char>&>);
+// NOLINTNEXTLINE(modernize-avoid-c-arrays): the type of a string literal
 static_assert(csv::stable_input<char const (&)[4]>);
 static_assert(!csv::stable_input<std::string>);
 static_assert(!csv::stable_input<std::vector<char>>);

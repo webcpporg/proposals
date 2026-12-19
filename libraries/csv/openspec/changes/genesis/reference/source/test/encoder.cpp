@@ -28,7 +28,7 @@ using test::table;
 namespace {
 
 csv::parse_options reader(csv::encode_options const& o) {
-    return {o.dialect, o.limits};
+    return {.dialect = o.dialect, .limits = o.limits};
 }
 
 /** Encode, require success and exact bytes, and read the bytes back. */
@@ -72,12 +72,8 @@ void quoting() {
     // Spaces and formulas are kept as they are, unquoted.
     writes({{" a ", "=1+1", "@x", "-2", "+3"}}, " a ,=1+1,@x,-2,+3\r\n");
     // A leading U+FEFF in the first field is quoted, so no reader takes it for a mark.
-    writes({{"\xEF\xBB\xBF"
-             "a",
-             "\xEF\xBB\xBF"},
-            {"\xEF\xBB\xBF", "b"}},
-           "\"\xEF\xBB\xBF"
-           "a\",\xEF\xBB\xBF\r\n\xEF\xBB\xBF,b\r\n");
+    writes({{"\357\273\277a", "\xEF\xBB\xBF"}, {"\xEF\xBB\xBF", "b"}},
+           "\"\357\273\277a\",\xEF\xBB\xBF\r\n\xEF\xBB\xBF,b\r\n");
     csv::encode_options keep;
     keep.dialect.bom = csv::bom_policy::strip;
     writes({{"\xEF\xBB\xBF"}}, "\"\xEF\xBB\xBF\"\r\n", keep);
@@ -209,7 +205,7 @@ void misuse() {
 }
 
 void budgets() {
-    auto with = [](auto f) {
+    auto const with = [](auto f) {
         csv::encode_options o;
         f(o.limits);
         return o;
@@ -248,9 +244,9 @@ struct borrowing {
     std::string out;
     std::vector<char const*> lent;
 
-    void write(wire::byte_view b, error_code&) { out.append(wire::as_text(b)); }
+    void write(wire::byte_view b, error_code& /*unused*/) { out.append(wire::as_text(b)); }
 
-    void write_borrowed(wire::byte_view b, error_code&) {
+    void write_borrowed(wire::byte_view b, error_code& /*unused*/) {
         lent.push_back(reinterpret_cast<char const*>(b.data()));
         out.append(wire::as_text(b));
     }
@@ -263,7 +259,7 @@ void sinks() {
     csv::encoder e(span);
     BOOST_TEST(e.begin_table());
     BOOST_TEST(e.row({"abc", "de"}));
-    auto r = e.row({"fgh"});
+    auto const r = e.row({"fgh"});
     BOOST_TEST(r.error() == wire::errc::insufficient_buffer);
     BOOST_TEST(e.end_table().error() == wire::errc::insufficient_buffer);
     BOOST_TEST_EQ(span.position(), 8u);
@@ -307,21 +303,14 @@ void pieces() {
     BOOST_TEST(e.field("first"));
     BOOST_TEST(e.field_part("ab\""));
     BOOST_TEST(e.field_part("\xE2\x82"));  // a sequence split across pieces
-    BOOST_TEST(
-        e.field("\xAC"
-                "c"));
+    BOOST_TEST(e.field("\254c"));
     BOOST_TEST(e.field_part(""));
     BOOST_TEST(e.field(""));
     BOOST_TEST(e.end_row());
     BOOST_TEST(e.end_table());
-    BOOST_TEST_EQ(out,
-                  "first,\"ab\"\"\xE2\x82\xAC"
-                  "c\",\"\"\r\n");
+    BOOST_TEST_EQ(out, "first,\"ab\"\"\342\202\254c\",\"\"\r\n");
     auto const back = test::read_all(out);
-    BOOST_TEST((test::values(back) == table{{"first",
-                                             "ab\"\xE2\x82\xAC"
-                                             "c",
-                                             ""}}));
+    BOOST_TEST((test::values(back) == table{{"first", "ab\"\342\202\254c", ""}}));
     // An unfinished field cannot end its record.
     out.clear();
     csv::encoder f(sink);

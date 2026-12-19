@@ -13,8 +13,8 @@
 #include <boost/system/error_code.hpp>
 #include <boost/system/is_error_code_enum.hpp>
 
+#include <array>
 #include <cstddef>
-#include <iterator>
 #include <string>
 #include <type_traits>
 
@@ -125,7 +125,7 @@ public:
 
     /** Returns the symbolic identifier or an unknown-code fallback. */
     std::string message(int n) const override {
-        static constexpr char const* names[] = {
+        static constexpr auto names = std::to_array<char const*>({
             "success",
             "bare_cr",
             "bare_lf",
@@ -167,10 +167,11 @@ public:
             "invalid_media_type",
             "unsupported_charset",
             "index_out_of_range",
-        };
-        if (n < 0 || static_cast<std::size_t>(n) >= std::size(names))
+        });
+        if (n < 0 || static_cast<std::size_t>(n) >= names.size()) {
             return "unknown_error";
-        return names[n];
+        }
+        return names[static_cast<std::size_t>(n)];
     }
 };
 
