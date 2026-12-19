@@ -12,12 +12,13 @@
 
 ## Task 2. Run the tests
 
-1. Use a C++23 WebCPP superproject with Config, Secure and Codecs and an extracted
-   Boost 1.93.0 release including B2. Point WEBCPP and BOOST to their absolute paths.
-   From this directory, choose a new directory for the isolated native build.
+1. Use a C++23 WebCPP superproject with Config, Secure and Codecs, the Wire source
+   directory and an extracted Boost 1.93.0 release including B2. Point WEBCPP, WIRE and
+   BOOST to their absolute paths. From this directory, choose a new directory for the
+   isolated native build.
 
    ```sh
-   python3 -B verify.py "$WEBCPP" "$BOOST" /tmp/webcpp-bencode-build --jobs 2
+   python3 -B verify.py "$WEBCPP" "$BOOST" /tmp/webcpp-bencode-build --wire "$WIRE" --jobs 2
    ```
 
    Check numeric conversion, all partitions of the small event fixtures, truncations,
@@ -26,6 +27,8 @@
 2. Check the strict grammar, inspection warnings, original offsets and budget boundaries.
    [Protocol fixtures](source/test/interop.cpp) cover BEPs 3, 5, 9, 44 and 52. The
    [fuzz entry](source/test/fuzz.cpp) is also linked into a deterministic mutation run.
+   The [forwarding fuzz entry](source/test/fuzz_forward.cpp) runs the same way over
+   generated generic event sequences into the encoder.
 3. Check the [application adapters](source/test/adapters.cpp) against independent bytes,
    a multi-index destination and bounded output. Verify Codecs size and write parity.
    Exercise [automatic mapping](source/test/mapping.cpp) at every input split

@@ -19,11 +19,16 @@ def main():
     cli.add_argument("superproject", type=Path)
     cli.add_argument("boost", type=Path, help="extracted 1.93.0 tree with b2 and boost/version.hpp")
     cli.add_argument("output", type=Path, help="new writable build directory")
+    cli.add_argument("--wire", type=Path,
+                     help="Wire source directory with include/webcpp/wire, default libs/wire")
     cli.add_argument("--jobs", default=2, type=int)
     cli.add_argument("--exceptions", choices=["on", "off", "both"], default="both")
     opts = cli.parse_args()
     here = Path(__file__).resolve().parent
     root, boost, out = (p.resolve() for p in (opts.superproject, opts.boost, opts.output))
+    wire = (opts.wire or root / "libs/wire").resolve()
+    if not (wire / "include/webcpp/wire").is_dir():
+        cli.error(f"Missing Wire source {wire}; pass --wire")
     subprocess.run([sys.executable, str(here / "trace.py")], check=True)
     out.mkdir(parents=True, exist_ok=False)
     (out / "libs").mkdir()
@@ -32,6 +37,7 @@ def main():
         if not (root / leaf).is_dir() or not any((root / leaf).iterdir()):
             cli.error(f"Missing checkout {leaf}")
         (out / leaf).symlink_to(root / leaf, target_is_directory=True)
+    (out / "libs/wire").symlink_to(wire, target_is_directory=True)
     (out / "libs/bencode").symlink_to(here / "source", target_is_directory=True)
     (out / "user-config.jam").write_text(
         'using gcc ;\n'
