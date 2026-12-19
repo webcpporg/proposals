@@ -119,14 +119,16 @@ class encoder {
             return packet_.reject(errc::size_limit_exceeded);
         }
         auto const required = start + key.size();
-        if (required > storage().size()) {
+        auto keys = storage();
+        if (required > keys.size()) {
             auto const grown = grow(required);
             if (!grown) {
                 return grown.error();
             }
+            keys = storage();
         }
         if (!key.empty()) {
-            std::memcpy(storage().data() + start, key.data(), key.size());
+            std::memcpy(keys.data() + start, key.data(), key.size());
         }
         used_ = required;
         return {};
