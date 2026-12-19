@@ -24,5 +24,5 @@ section describes changes for the next version of the collection.
 * Fixed premature completion after a writer refused the first operation of an output traversal.
 * Fixed publication of a missing or previously published element when reusing a vector destination.
 * Changed record key lookup to borrow complete names and copy only fragments.
-* Guarded nested PMR vector construction against allocation refusal with checked MSVC iterators.
+* Fixed termination when a memory resource refused storage for a nested PMR vector with checked MSVC iterators.
 // end::unreleased[]
