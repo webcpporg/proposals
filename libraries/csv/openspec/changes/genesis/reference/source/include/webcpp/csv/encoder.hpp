@@ -405,7 +405,11 @@ public:
             t.code != errc::success) {
             return refuse(t.code);
         }
-        auto const opening = first ? 1 + (fields_ > 0 ? 1 : 0) : 0;
+        // The opening quote, and the delimiter before every field but the first.
+        std::uint64_t opening = 0;
+        if (first) {
+            opening = fields_ > 0 ? 2 : 1;
+        }
         auto const raw = piece.size() + quotes_in(piece);
         // The field keeps room for its closing quote.
         auto const before = first ? std::uint64_t{1} : part_bytes_;

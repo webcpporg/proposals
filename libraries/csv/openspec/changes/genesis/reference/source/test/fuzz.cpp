@@ -8,8 +8,9 @@
 // dialect's remaining choices and a split point; the rest is the table. The
 // push parser (whole and split), the cursor and the views must agree on
 // acceptance, values, raw slices and failure positions, every slice must lie
-// inside the input, and an accepted table must survive a round trip through
-// the encoder. Any disagreement aborts.
+// inside the input, an accepted table must survive a round trip through the
+// encoder, and the typed reader of a row table must agree with the parser.
+// Any disagreement aborts.
 
 #include <webcpp/csv.hpp>
 
@@ -228,6 +229,33 @@ void round_trip(table const& values, csv::parse_options const& read, bool lf) {
     require(back == values);
 }
 
+// The typed reader of a row table agrees with the parser on acceptance and
+// values, and a row table written through the Wire traversal reads back.
+void typed_rows(std::string_view in, csv::parse_options const& o, bool accepted,
+                table const& values) {
+    csv::read_options r;
+    r.parsing = o;
+    table typed;
+    error_code ec;
+    csv::parse_into(typed, in, ec, r);
+    require(accepted == !ec);
+    if (!accepted) {
+        return;
+    }
+    require(typed == values);
+    csv::write_options w;
+    w.encoding.dialect = o.dialect;
+    auto const text = csv::serialize(values, ec, w);
+    if (ec) {
+        // A table without records has no encoding under a header or one_empty_field.
+        require(values.empty());
+        return;
+    }
+    table back;
+    csv::parse_into(back, text, ec, r);
+    require(!ec && back == values);
+}
+
 }  // namespace
 
 // NOLINTNEXTLINE(readability-identifier-naming): libFuzzer's name for the target
@@ -248,8 +276,10 @@ extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size
     require(whole == split);
     require(whole == pulled);
     require(whole == indexed);
-    if (whole.empty() || whole[0] != 'E') {
+    bool const accepted = whole.empty() || whole[0] != 'E';
+    if (accepted) {
         round_trip(values, o, (first & 1U) != 0);
     }
+    typed_rows(in, o, accepted, values);
     return 0;
 }
