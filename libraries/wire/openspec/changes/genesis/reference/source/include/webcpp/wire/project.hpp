@@ -58,60 +58,65 @@ template <class B, class Node, class T>
 void project_record(Node const& v, T& out, project_options const& opt,
                     boost::system::error_code& ec) {
     using S = record_schema<T, B>;
-    auto members = B::as_map(v);
-    if (!members) {
-        ec = failure<B>(errc::type_mismatch);
-        return;
-    }
     constexpr auto canonical = canonical_record_order<B>();
     if constexpr (canonical.has_value()) {
         // A strict view guarantees unique keys in the canonical order, so a
         // closed record is matched position by position with no lookups.
-        if (std::ranges::size(*members) != S::count) {
-            ec = failure<B>(std::ranges::size(*members) < S::count ? errc::missing_field
-                                                                   : errc::unknown_field);
+        auto const size = B::entry_count(v);
+        if (!size) {
+            ec = failure<B>(errc::type_mismatch);
+            return;
+        }
+        if (*size != S::count) {
+            ec = failure<B>(*size < S::count ? errc::missing_field : errc::unknown_field);
             return;
         }
         auto const& order = S::permutation(*canonical);
         std::size_t i{};
-        for (auto&& [key, field] : *members) {
-            auto const member = order[i++];
-            auto const name = B::record_key(key);
-            if (!name || *name != S::declared[member]) {
-                ec = failure<B>(errc::unknown_field);
-                return;
-            }
-            S::visit(out, member, [&](auto& m) { detail::project_node<B>(field, m, opt, ec); });
-            if (ec)
-                return;
-        }
+        B::each_entry(
+            v,
+            [&](auto const& key, Node const& field) {
+                auto const member = order[i++];
+                auto const name = B::record_key(key);
+                if (!name || *name != S::declared[member]) {
+                    ec = failure<B>(errc::unknown_field);
+                    return false;
+                }
+                S::visit(out, member,
+                         [&](auto& m) { detail::project_node<B>(field, m, opt, ec); });
+                return !ec;
+            },
+            ec);
     } else {
         std::bitset<S::count == 0 ? 1 : S::count> seen;
         std::size_t matched{};
-        for (auto&& [key, field] : *members) {
-            auto const name = B::record_key(key);
-            if (!name) {
-                ec = failure<B>(errc::type_mismatch);
-                return;
-            }
-            auto const member = S::find(*name);
-            if (member == S::npos) {
-                if (opt.unknown == unknown_keys::ignore)
-                    continue;
-                ec = failure<B>(errc::unknown_field);
-                return;
-            }
-            if (seen.test(member)) {
-                ec = failure<B>(errc::duplicate_key);
-                return;
-            }
-            seen.set(member);
-            ++matched;
-            S::visit(out, member, [&](auto& m) { detail::project_node<B>(field, m, opt, ec); });
-            if (ec)
-                return;
-        }
-        if (matched != S::count)
+        B::each_entry(
+            v,
+            [&](auto const& key, Node const& field) {
+                auto const name = B::record_key(key);
+                if (!name) {
+                    ec = failure<B>(errc::type_mismatch);
+                    return false;
+                }
+                auto const member = S::find(*name);
+                if (member == S::npos) {
+                    if (opt.unknown == unknown_keys::ignore)
+                        return true;
+                    ec = failure<B>(errc::unknown_field);
+                    return false;
+                }
+                if (seen.test(member)) {
+                    ec = failure<B>(errc::duplicate_key);
+                    return false;
+                }
+                seen.set(member);
+                ++matched;
+                S::visit(out, member,
+                         [&](auto& m) { detail::project_node<B>(field, m, opt, ec); });
+                return !ec;
+            },
+            ec);
+        if (!ec && matched != S::count)
             ec = failure<B>(errc::missing_field);
     }
 }
@@ -124,39 +129,31 @@ void project_node(Node const& v, T& out, project_options const& opt,
     if constexpr (leaf_for<T, B>) {
         B::read_leaf(v, out, ec);
     } else if constexpr (sequence_for<T, B>) {
-        auto items = B::as_sequence(v);
-        if (!items) {
-            ec = failure<B>(errc::type_mismatch);
-            return;
+        if constexpr (requires { B::element_count(v); out.reserve(std::size_t{}); out.max_size(); }) {
+            if (auto const n = B::element_count(v); n && *n <= out.max_size())
+                out.reserve(*n);
         }
-        if constexpr (std::ranges::sized_range<decltype(*items)> &&
-                      requires { out.reserve(std::size_t{}); out.max_size(); }) {
-            auto const n = static_cast<std::size_t>(std::ranges::size(*items));
-            if (n <= out.max_size())
-                out.reserve(n);
-        }
-        for (auto&& item : *items) {
-            std::ranges::range_value_t<T const> element{};
-            detail::project_node<B>(item, element, opt, ec);
-            if (ec || !wire::commit<B>(out, std::move(element), ec))
-                return;
-        }
+        B::each_element(
+            v,
+            [&](Node const& item) {
+                std::ranges::range_value_t<T const> element{};
+                detail::project_node<B>(item, element, opt, ec);
+                return !ec && wire::commit<B>(out, std::move(element), ec);
+            },
+            ec);
     } else if constexpr (map_for<T, B>) {
-        auto entries = B::as_map(v);
-        if (!entries) {
-            ec = failure<B>(errc::type_mismatch);
-            return;
-        }
-        for (auto&& [key, field] : *entries) {
-            typename T::key_type k{};
-            B::read_key(key, k, ec);
-            if (ec)
-                return;
-            typename T::mapped_type value{};
-            detail::project_node<B>(field, value, opt, ec);
-            if (ec || !wire::insert_entry<B>(out, std::move(k), std::move(value), ec))
-                return;
-        }
+        B::each_entry(
+            v,
+            [&](auto const& key, Node const& field) {
+                typename T::key_type k{};
+                B::read_key(key, k, ec);
+                if (ec)
+                    return false;
+                typename T::mapped_type value{};
+                detail::project_node<B>(field, value, opt, ec);
+                return !ec && wire::insert_entry<B>(out, std::move(k), std::move(value), ec);
+            },
+            ec);
     } else {
         static_assert(record_for<T, B>);
         detail::project_record<B>(v, out, opt, ec);
@@ -168,10 +165,12 @@ void project_node(Node const& v, T& out, project_options const& opt,
 /** Project a borrowed view node into an application destination.
 
     The algorithm only navigates the view, so it never reparses or
-    re-encodes. A binding supplies `as_map`, `as_sequence`, `record_key`,
-    `read_key` and `read_leaf` for its node type, and may declare
-    `canonical_record_order` when its strict views guarantee unique keys in
-    that order. A sequence or map destination is cleared and receives
+    re-encodes. A binding supplies, for its node type, `each_element(node, f,
+    ec)` and `each_entry(node, f, ec)` (which set ec for a kind mismatch or a
+    lazily detected malformation, and stop when f returns false),
+    `record_key(key)`, `read_key(key, out, ec)` and `read_leaf(node, out, ec)`.
+    It may declare `canonical_record_order` with `entry_count(node)` when its
+    strict views guarantee unique keys in that order, and `element_count`. A sequence or map destination is cleared and receives
     complete entries one at a time, so a failure can leave a prefix. A record
     or scalar is assigned only after the whole value converted.
     @tparam B Format binding.
