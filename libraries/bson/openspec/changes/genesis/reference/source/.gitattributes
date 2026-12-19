@@ -10,3 +10,6 @@
 *.expected text eol=lf
 Jamfile text eol=lf
 *.jam text eol=lf
+# The imported MongoDB BSON corpus keeps its upstream bytes (its README.md).
+test/external/bson-corpus/*.json -text
+test/external/bson-corpus/LICENSE.md -text

@@ -4,16 +4,17 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-// An optional external oracle: the MongoDB BSON corpus, read at run time with
-// Boost.JSON (a test-only dependency). The corpus is licensed CC BY-NC-SA 3.0
-// US, so no part of it is copied into this tree: the test reads the directory
-// named by its first argument or by the environment variable
-// WEBCPP_BSON_CORPUS, and reports itself skipped when neither is set.
+// The MongoDB BSON corpus as an external oracle, read at run time with
+// Boost.JSON (a test-only dependency). The corpus is committed unchanged in
+// test/external/bson-corpus with its licence, CC BY-NC-SA 3.0 US, by the
+// owner's decision of 2026-12-19 (its README.md records the provenance). The
+// test reads that directory, which test/Jamfile names in
+// WEBCPP_TEST_BSON_CORPUS and gives WASI programs; a first argument or the
+// environment variable WEBCPP_BSON_CORPUS names another directory.
 //
 // Source: https://github.com/mongodb/specifications, directory
 // source/bson-corpus/tests, commit 49d9ac24315a5d4b3d0ab367bdc42b4374dd5e6d.
-// Adaptation: none of the files is modified; decimal128-6.json and
-// decimal128-7.json hold only decimal text parse errors and are not read.
+// Adaptation: none; every one of its 31 JSON files is read.
 //
 // Checks: every canonical encoding is accepted by the parser, the cursor and
 // the views with one trace and re-encoded bit for bit; every decode error is
@@ -25,7 +26,9 @@
 // read, the sorted policy refuses them with unsorted_regex_options, and the
 // library has no canonicalising path (its encoder refuses unsorted options);
 // the canonical form is produced by the test's re-encoder, which sorts and
-// de-duplicates the options as a set before writing.
+// de-duplicates the options as a set before writing. The parse errors test
+// Extended JSON and decimal128 text, which the library does not parse: they
+// are counted, and none is run.
 
 #include "build.hpp"
 #include "support.hpp"
@@ -46,6 +49,10 @@
 #include <string>
 #include <string_view>
 
+#ifndef WEBCPP_TEST_BSON_CORPUS
+#error "test/Jamfile defines WEBCPP_TEST_BSON_CORPUS, the directory of the committed corpus"
+#endif
+
 namespace {
 
 namespace bson = webcpp::bson;
@@ -53,21 +60,33 @@ namespace json = boost::json;
 using namespace webcpp::test;
 
 constexpr auto files = std::to_array<std::string_view>({
-    "array.json",        "binary.json",       "boolean.json",      "code.json",
-    "code_w_scope.json", "datetime.json",     "dbpointer.json",    "dbref.json",
-    "decimal128-1.json", "decimal128-2.json", "decimal128-3.json", "decimal128-4.json",
-    "decimal128-5.json", "document.json",     "double.json",       "int32.json",
-    "int64.json",        "maxkey.json",       "minkey.json",       "multi-type-deprecated.json",
-    "multi-type.json",   "null.json",         "oid.json",          "regex.json",
-    "string.json",       "symbol.json",       "timestamp.json",    "top.json",
+    "array.json",        "binary.json",
+    "boolean.json",      "code.json",
+    "code_w_scope.json", "datetime.json",
+    "dbpointer.json",    "dbref.json",
+    "decimal128-1.json", "decimal128-2.json",
+    "decimal128-3.json", "decimal128-4.json",
+    "decimal128-5.json", "decimal128-6.json",
+    "decimal128-7.json", "document.json",
+    "double.json",       "int32.json",
+    "int64.json",        "maxkey.json",
+    "minkey.json",       "multi-type-deprecated.json",
+    "multi-type.json",   "null.json",
+    "oid.json",          "regex.json",
+    "string.json",       "symbol.json",
+    "timestamp.json",    "top.json",
     "undefined.json",
 });
 
 struct tally {
+    std::size_t files{};
     std::size_t valid{};
+    std::size_t valid_passed{};
     std::size_t degenerate{};
     std::size_t converted{};
     std::size_t decode_errors{};
+    std::size_t decode_errors_passed{};
+    std::size_t parse_errors{};
     std::size_t strict_refusals{};
     std::size_t unsorted_options{};
     std::map<std::string, std::size_t> codes;
@@ -93,53 +112,66 @@ bool same(outcome const& a, outcome const& b) {
     return a.ok == b.ok && a.code == b.code && a.offset == b.offset && a.trace == b.trace;
 }
 
-void accepted(std::string const& where, bytes const& input, bson::parse_options const& o) {
+/** The three readers accept input with one trace. */
+bool accepted(std::string const& where, bytes const& input, bson::parse_options const& o) {
     auto const p = via_parser(input, o);
     auto const c = via_cursor(input, o);
     auto const v = via_view(input, o);
-    if (!BOOST_TEST(p.ok && c.ok && v.ok) || !BOOST_TEST(same(p, c) && same(c, v))) {
+    bool const ok = BOOST_TEST(p.ok && c.ok && v.ok) && BOOST_TEST(same(p, c) && same(c, v));
+    if (!ok) {
         std::println("  {}: parser {}@{}, cursor {}@{}, view {}@{}", where, p.code.message(),
                      p.offset, c.code.message(), c.offset, v.code.message(), v.offset);
     }
+    return ok;
+}
+
+/** A degenerate encoding: read leniently, written canonically, refused by a strict policy. */
+bool degenerate_case(std::string const& where, bytes const& degenerate, bytes const& canonical,
+                     tally& t) {
+    ++t.degenerate;
+    bson::parse_options lenient;
+    lenient.array_keys = bson::array_key_policy::accept;
+    bool ok = accepted(where + " degenerate", degenerate, lenient);
+    error_code ec;
+    auto const canonical_again = reencode(degenerate, ec, lenient);
+    if (!BOOST_TEST(!ec) || !BOOST_TEST_EQ(to_hex(canonical_again), to_hex(canonical))) {
+        std::println("  {}: degenerate round trip {}", where, ec.message());
+        ok = false;
+    }
+    auto const strict = via_cursor(degenerate);
+    if (!strict.ok) {
+        ++t.strict_refusals;
+        return BOOST_TEST(strict.code == bson::errc::invalid_array_key) && ok;
+    }
+    // Accepted by default: only the regex options differ from the canonical
+    // form, and the sorted policy says so.
+    ++t.unsorted_options;
+    bson::parse_options sorted;
+    sorted.regex_options = bson::regex_option_policy::sorted;
+    auto const refused = via_cursor(degenerate, sorted);
+    return BOOST_TEST(!refused.ok) &&
+           BOOST_TEST(refused.code == bson::errc::unsorted_regex_options) && ok;
 }
 
 void valid_case(std::string const& where, json::object const& c, tally& t) {
     ++t.valid;
     auto const canonical = hex(text_of(c, "canonical_bson"));
-    accepted(where, canonical, {});
+    bool ok = accepted(where, canonical, {});
     error_code ec;
     auto const again = reencode(canonical, ec);
     if (!BOOST_TEST(!ec) || !BOOST_TEST_EQ(to_hex(again), to_hex(canonical))) {
         std::println("  {}: round trip {}", where, ec.message());
+        ok = false;
     }
     if (auto const d = text_of(c, "degenerate_bson"); !d.empty()) {
-        ++t.degenerate;
-        auto const degenerate = hex(d);
-        bson::parse_options lenient;
-        lenient.array_keys = bson::array_key_policy::accept;
-        accepted(where + " degenerate", degenerate, lenient);
-        auto const canonical_again = reencode(degenerate, ec, lenient);
-        if (!BOOST_TEST(!ec) || !BOOST_TEST_EQ(to_hex(canonical_again), to_hex(canonical))) {
-            std::println("  {}: degenerate round trip {}", where, ec.message());
-        }
-        auto const strict = via_cursor(degenerate);
-        if (!strict.ok) {
-            BOOST_TEST(strict.code == bson::errc::invalid_array_key);
-            ++t.strict_refusals;
-        } else {
-            // Accepted by default: only the regex options differ from the
-            // canonical form, and the sorted policy says so.
-            bson::parse_options sorted;
-            sorted.regex_options = bson::regex_option_policy::sorted;
-            auto const refused = via_cursor(degenerate, sorted);
-            BOOST_TEST(!refused.ok);
-            BOOST_TEST(refused.code == bson::errc::unsorted_regex_options);
-            ++t.unsorted_options;
-        }
+        ok = degenerate_case(where, hex(d), canonical, t) && ok;
     }
     if (auto const v = text_of(c, "converted_bson"); !v.empty()) {
         ++t.converted;
-        accepted(where + " converted", hex(v), {});
+        ok = accepted(where + " converted", hex(v), {}) && ok;
+    }
+    if (ok) {
+        ++t.valid_passed;
     }
 }
 
@@ -149,11 +181,15 @@ void error_case(std::string const& where, json::object const& c, tally& t) {
     auto const p = via_parser(input);
     auto const k = via_cursor(input);
     auto const v = via_view(input);
-    if (!BOOST_TEST(!p.ok && !k.ok && !v.ok) || !BOOST_TEST(p.code == k.code && k.code == v.code) ||
-        !BOOST_TEST(p.offset == k.offset && k.offset == v.offset)) {
+    bool const ok = BOOST_TEST(!p.ok && !k.ok && !v.ok) &&
+                    BOOST_TEST(p.code == k.code && k.code == v.code) &&
+                    BOOST_TEST(p.offset == k.offset && k.offset == v.offset);
+    if (!ok) {
         std::println("  {}: parser {}@{}, cursor {}@{}, view {}@{}", where, p.code.message(),
                      p.offset, k.code.message(), k.offset, v.code.message(), v.offset);
+        return;
     }
+    ++t.decode_errors_passed;
     ++t.codes[k.code.message()];
 }
 
@@ -166,14 +202,15 @@ void run_file(std::string const& directory, std::string_view name, tally& t) {
         std::println("cannot read {}", path);
         return;
     }
+    ++t.files;
     auto const& top = doc.get_object();
     auto const each = [&](std::string_view key, auto&& f) {
         auto const* list = top.if_contains(key);
-        if (!list || !list->is_array()) {
+        if (list == nullptr || !list->is_array()) {
             return;
         }
         for (auto const& item : list->get_array()) {
-            if (!item.is_object()) {
+            if (!BOOST_TEST(item.is_object())) {
                 continue;
             }
             auto const& c = item.get_object();
@@ -182,33 +219,51 @@ void run_file(std::string const& directory, std::string_view name, tally& t) {
     };
     each("valid", [&](std::string const& w, json::object const& c) { valid_case(w, c, t); });
     each("decodeErrors", [&](std::string const& w, json::object const& c) { error_case(w, c, t); });
+    // Extended JSON and decimal128 text: counted, not run (see above).
+    each("parseErrors",
+         [&](std::string const& /*unused*/, json::object const& /*unused*/) { ++t.parse_errors; });
+}
+
+/** The directory to read: the first argument, else WEBCPP_BSON_CORPUS, else the committed one. */
+std::string directory_of(int argc, char* const* argv) {
+    if (argc > 1 && argv[1][0] != 0) {
+        return argv[1];
+    }
+    if (char const* named = std::getenv("WEBCPP_BSON_CORPUS"); named != nullptr && *named != 0) {
+        return named;
+    }
+    return WEBCPP_TEST_BSON_CORPUS;
 }
 
 }  // namespace
 
 int main(int argc, char* const* argv) {
-    char const* directory = argc > 1 ? argv[1] : std::getenv("WEBCPP_BSON_CORPUS");
-    if ((directory == nullptr) || ((*directory) == 0)) {
-        std::println(
-            "corpus: skipped (pass the bson-corpus/tests directory as the first argument or set "
-            "WEBCPP_BSON_CORPUS)");
-        return 0;
-    }
+    auto const directory = directory_of(argc, argv);
+    bool const committed = directory == WEBCPP_TEST_BSON_CORPUS;
     tally t;
     for (auto const name : files) {
         run_file(directory, name, t);
     }
-    // The inventory of the corpus at 49d9ac2 without decimal128-6 and -7.
-    BOOST_TEST_EQ(t.valid, 731u);
-    BOOST_TEST_EQ(t.decode_errors, 75u);
-    BOOST_TEST_EQ(t.degenerate, 4u);
-    BOOST_TEST_EQ(t.converted, 11u);
-    BOOST_TEST_EQ(t.strict_refusals, 3u);
-    BOOST_TEST_EQ(t.unsorted_options, 1u);
+    // The inventory of the corpus at 49d9ac2 (test/external/bson-corpus/README.md).
+    BOOST_TEST_EQ(t.files, files.size());
+    BOOST_TEST_EQ(t.valid, 731U);
+    BOOST_TEST_EQ(t.valid_passed, t.valid);
+    BOOST_TEST_EQ(t.decode_errors, 75U);
+    BOOST_TEST_EQ(t.decode_errors_passed, t.decode_errors);
+    BOOST_TEST_EQ(t.parse_errors, 180U);
+    BOOST_TEST_EQ(t.degenerate, 4U);
+    BOOST_TEST_EQ(t.converted, 11U);
+    BOOST_TEST_EQ(t.strict_refusals, 3U);
+    BOOST_TEST_EQ(t.unsorted_options, 1U);
+    std::println("corpus: {} files of the {} directory", t.files,
+                 committed ? "committed" : "named");
     std::println(
-        "corpus: {} valid, {} degenerate ({} array keys, {} unsorted regex options), {} converted, "
-        "{} decode errors",
-        t.valid, t.degenerate, t.strict_refusals, t.unsorted_options, t.converted, t.decode_errors);
+        "corpus: {} of {} valid cases passed: {} degenerate ({} array keys, {} unsorted "
+        "regex options), {} converted",
+        t.valid_passed, t.valid, t.degenerate, t.strict_refusals, t.unsorted_options, t.converted);
+    std::println("corpus: {} of {} decode errors passed", t.decode_errors_passed, t.decode_errors);
+    std::println("corpus: {} parse errors not run: Extended JSON and decimal128 text",
+                 t.parse_errors);
     for (auto const& [code, n] : t.codes) {
         std::println("  {:32} {}", code, n);
     }

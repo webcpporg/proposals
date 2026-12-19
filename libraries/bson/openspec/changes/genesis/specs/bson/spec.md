@@ -292,12 +292,22 @@ fresh value.
 
 ### Requirement: B20 Licensed test data
 
-No third-party test data under a licence incompatible with BSL-1.0 SHALL be part of the library.
-The MongoDB corpus SHALL be read only from a directory the developer names, and its absence SHALL
-be reported as a skipped run.
+Third-party test data SHALL be part of the library only under a licence compatible with BSL-1.0
+or with the owner's approval, unchanged, beside its licence and a record of its source, commit,
+licence, files, adaptation and approval. The MongoDB corpus (CC BY-NC-SA 3.0 US, approved by the
+owner on 2026-12-19) SHALL be committed in `test/external/bson-corpus`, and the test `corpus`
+SHALL read it from there by default on every declared target, a directory the developer names
+taking its place.
 
-#### Scenario: B20 No corpus
+#### Scenario: B20 Committed corpus
 
-- **GIVEN** no `WEBCPP_BSON_CORPUS` variable
+- **GIVEN** the 31 committed corpus files and no directory named by the developer
+- **WHEN** the test `corpus` runs on any lane
+- **THEN** its 731 valid cases and 75 decode errors pass through the parser, the cursor and the
+  views, and its 180 parse errors (Extended JSON and decimal128 text) are counted, not run
+
+#### Scenario: B20 Named directory
+
+- **GIVEN** a corpus directory given as the first argument or in `WEBCPP_BSON_CORPUS`
 - **WHEN** the test `corpus` runs
-- **THEN** it reports itself skipped and passes
+- **THEN** it reads that directory instead of the committed one

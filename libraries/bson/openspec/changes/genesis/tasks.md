@@ -19,7 +19,7 @@
 
 ## 4. Conformance and quality
 
-- [x] 4.1 Own fixtures for every rule; the MongoDB corpus as an optional oracle only (tests grammar, corpus).
+- [x] 4.1 Own fixtures for every rule (test grammar); the MongoDB corpus committed with its licence and provenance in test/external/bson-corpus and read on every lane (test corpus).
 - [x] 4.2 Fuzz entries with deterministic smoke runs, encoder misuse included (fuzz_smoke, fuzz_encoder_smoke).
 - [x] 4.3 Examples with transcripts, guide and reference pages, README, AGENTS and changelog.
 - [x] 4.4 Native release benchmarks on Apple Clang (bench).

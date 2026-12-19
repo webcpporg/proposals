@@ -4,7 +4,8 @@ BSON 1.1 (bsonspec.org) is a little-endian, length-prefixed document format. A v
 document; every document, string, binary and code with scope declares its length before its
 content; element names are zero-terminated; field order is meaningful and names may repeat. The
 MongoDB BSON corpus (mongodb/specifications, commit 49d9ac2) is the shared conformance oracle; it
-is licensed CC BY-NC-SA 3.0 US. jsoncons 1.10 reads BSON with lengths checked only when a
+is licensed CC BY-NC-SA 3.0 US and, by the owner's decision of 2026-12-19, committed in this
+library's tests (D12). jsoncons 1.10 reads BSON with lengths checked only when a
 document ends, accepts trailing bytes, and cannot read min key, max key, DBPointer or code with
 scope (source reading). WebCPP Wire supplies the format-independent schema, events, cursors,
 typed reader, projection, pull serializer and bridge; Bencode is the model of a complete format
@@ -115,12 +116,24 @@ identity, so a native event is accepted only when its code is a BSON type byte a
 valid encoding of that type. Rejected: refusing all integers through `wire::forward` (no
 cross-format bridging).
 
-### D12. The corpus is an optional oracle
+### D12. The MongoDB corpus is committed as an external oracle
 
-The corpus is CC BY-NC-SA and is never copied into the tree; `test/corpus.cpp` reads it from the
-directory in `WEBCPP_BSON_CORPUS` and reports itself skipped without it. All fixtures are written
-from the specification. Rejected: vendoring the corpus (licence); deriving fixtures from its
-byte strings.
+Licence: the corpus is licensed Creative Commons Attribution-NonCommercial-ShareAlike 3.0 United
+States (CC BY-NC-SA 3.0 US), unlike the library's BSL-1.0. The owner decided on 2026-12-19 that it
+may be committed in the bson library's tests. The 31 JSON files of `source/bson-corpus/tests` of
+https://github.com/mongodb/specifications at commit 49d9ac24315a5d4b3d0ab367bdc42b4374dd5e6d are
+in `test/external/bson-corpus`, byte for byte, beside that repository's `LICENSE.md` and a
+`README.md` recording the URL, the commit, the licence, the files with their case counts, the
+adaptation (none) and the decision; `.gitattributes` marks them `-text`. `test/corpus.cpp` reads
+that directory by default on every target (Wasmtime is given it with `webcpp.data`, Node reads the
+host's files); a first argument or `WEBCPP_BSON_CORPUS` names another directory. Its 731 valid
+cases and 75 decode errors run through the parser, the cursor and the views; its 180 parse errors
+test Extended JSON and decimal128 text, which the library does not parse, and are counted without
+running. The library's own fixtures stay written from the specification, so every rule is tested
+without the corpus and no BSL-1.0 file holds corpus bytes. Rejected: an optional oracle read from a
+developer's checkout (the earlier choice: skipped on every lane without one); generating C++
+fixtures from the corpus (a derived work under its licence inside BSL-1.0 sources, and a generator
+to maintain); deriving fixtures from its byte strings.
 
 ### D13. Format rules apart from policies
 
@@ -137,8 +150,10 @@ byte strings.
   `parse_into` on complete input reports malformations first.
 - [Plain `wire::forward` cannot keep int64 for small values] -> documented; `adapters::forward`
   keeps it; reported as a Wire gap.
-- [Corpus coverage depends on a local checkout] -> own fixtures cover every rule; the corpus run
-  is recorded in the status.
+- [The corpus's licence (non-commercial, share-alike) differs from the library's] -> it stays in
+  `test/external/bson-corpus` with its licence and record, no header includes or installs it, and
+  no BSL-1.0 file is derived from it; a distribution that leaves the directory out makes the test
+  `corpus` fail visibly, never pass silently.
 
 ## Migration Plan
 

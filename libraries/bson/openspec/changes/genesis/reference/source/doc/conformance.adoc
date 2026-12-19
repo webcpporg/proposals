@@ -80,8 +80,8 @@ counted from the first byte given to the reader.
 === Specification checklist
 
 Section numbers refer to the BSON 1.1 grammar at bsonspec.org. "Oracle"
-marks constructs also checked against the MongoDB BSON corpus when it is
-available (see <<bson-interoperability>>).
+marks constructs also checked against the MongoDB BSON corpus, which the
+test `corpus` reads on every target (see <<bson-interoperability>>).
 
 [cols="2,3,1,1,1,3",options="header"]
 |===
@@ -146,11 +146,17 @@ reject each of its 75 decode errors identically from all three readers.
 Canonical encodings re-encode bit for bit. The degenerate arrays re-encode
 canonically because writers generate array keys; the library has no path
 that reorders regex options, so the canonical form of the degenerate regex
-comes from the test's re-encoder, which sorts them. The corpus is licensed CC BY-NC-SA 3.0 US, so it is not part of
-this library: the test `corpus` reads it from the directory named by the
-environment variable `WEBCPP_BSON_CORPUS` and reports itself skipped when
-the variable is not set. Every fixture of the test suite is written from the
-specification.
+comes from the test's re-encoder, which sorts them. The corpus's 180 parse
+errors test Extended JSON and decimal128 text, which this library does not
+parse, and are not run.
+
+The corpus is licensed CC BY-NC-SA 3.0 US, not under the Boost Software
+License. By the owner's decision of 19 December 2026 its 31 JSON files are
+committed unchanged in `test/external/bson-corpus`, beside its licence and
+a README that records its source, commit, files and adaptation (none). The
+test `corpus` reads that directory by default on every target; a first
+argument or the environment variable `WEBCPP_BSON_CORPUS` names another.
+Every other fixture of the test suite is written from the specification.
 
 Through the generic events, BSON copies exactly into another Wire format
 that represents the values, and refuses those it cannot represent. Values
