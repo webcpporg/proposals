@@ -1,0 +1,46 @@
+{
+    "boundaries": [
+        {
+            "headers": [
+                "include/webcpp/bson.hpp",
+                "include/webcpp/bson/*.hpp",
+                "include/webcpp/bson/*/*.hpp"
+            ],
+            "except": [
+                "include/webcpp/bson/codecs.hpp"
+            ],
+            "must-not-include": [
+                "boost/json",
+                "webcpp/codecs",
+                "webcpp/bencode",
+                "webcpp/cbor",
+                "webcpp/message_pack",
+                "webcpp/ubjson",
+                "webcpp/csv",
+                "webcpp/document",
+                "webcpp/crypto",
+                "boost/asio",
+                "boost/beast",
+                "boost/cobalt",
+                "filesystem",
+                "emscripten"
+            ],
+            "why": "The core reads and writes BSON bytes only: no JSON storage, no other format, no transport and no runtime. Only the optional Codecs adapter imports Codecs."
+        },
+        {
+            "headers": [
+                "include/webcpp/bson/detail/*.hpp",
+                "include/webcpp/bson/views/*.hpp",
+                "include/webcpp/bson/views.hpp",
+                "include/webcpp/bson/basic_parser.hpp",
+                "include/webcpp/bson/cursor.hpp"
+            ],
+            "must-not-include": [
+                "webcpp/bson/encoder.hpp",
+                "webcpp/bson/serializer.hpp",
+                "webcpp/bson/adapters"
+            ],
+            "why": "The recognizer, the parser, the cursor and the borrowed index stay usable without writers and record adapters."
+        }
+    ]
+}

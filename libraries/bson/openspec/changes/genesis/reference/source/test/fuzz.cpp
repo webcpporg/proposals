@@ -1,0 +1,97 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+// Fuzz entry: the parser (whole and split), the cursor and the views read the
+// same bytes and must agree; accepted input keeps every interval inside the
+// input and re-encodes canonically. Any disagreement aborts.
+
+#include "support.hpp"
+
+#include <webcpp/bson.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <cstdint>
+#include <cstdlib>
+
+namespace {
+
+namespace bson = webcpp::bson;
+using namespace webcpp::test;
+
+void within(bson::views::value_view v, bson::byte_view input) {
+    auto const bytes = v.element_bytes();
+    if (bytes.data() < input.data() || bytes.data() + bytes.size() > input.data() + input.size())
+        std::abort();
+    if (auto members = v.as_document()) {
+        for (auto [k, child] : *members)
+            within(child, input);
+    } else if (auto elements = v.as_array()) {
+        for (auto child : *elements)
+            within(child, input);
+    } else if (auto code = v.as_code_with_scope()) {
+        for (auto [k, child] : code->scope)
+            within(child, input);
+    }
+}
+
+void check(bson::byte_view input, bson::parse_options const& o) {
+    auto const p = via_parser(input, o);
+    auto const c = via_cursor(input, o);
+    auto const v = via_view(input, o);
+    auto const same = [](outcome const& a, outcome const& b) {
+        return a.ok == b.ok && a.code == b.code && a.offset == b.offset &&
+               (!a.ok || a.trace == b.trace);
+    };
+    if (!same(p, c) || !same(c, v))
+        std::abort();
+    // A split parse accepts exactly what the whole parse accepts.
+    for (std::size_t k :
+         {std::size_t{1}, input.size() / 2, input.size() - (input.empty() ? 0 : 1)}) {
+        if (k > input.size())
+            continue;
+        bson::basic_parser<trace_handler> split(o);
+        error_code ec;
+        auto const n = split.write_some(true, input.first(k), ec);
+        if (!ec)
+            split.write_some(false, input.subspan(n), ec);
+        bool const ok = !ec && split.done() && split.position() == input.size();
+        if (ok != p.ok || (ok && split.handler().trace != p.trace))
+            std::abort();
+    }
+    if (!p.ok)
+        return;
+    auto doc = bson::parse_view(input, o);
+    if (!doc || doc->root().encoded_bytes().size() != input.size())
+        std::abort();
+    within(doc->root(), input);
+    // Re-encoding is canonical and idempotent.
+    error_code ec;
+    auto const once = reencode(input, ec, o);
+    if (ec)
+        std::abort();
+    auto const twice = reencode(once, ec);
+    if (ec || twice != once)
+        std::abort();
+    bson::parse_options sorted = o;
+    sorted.regex_options = bson::regex_option_policy::sorted;
+    if (o.array_keys == bson::array_key_policy::strict && via_cursor(input, sorted).ok &&
+        !std::equal(once.begin(), once.end(), input.begin(), input.end()))
+        std::abort();
+}
+
+}  // namespace
+
+extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size) {
+    if (size > 65536)
+        return 0;
+    auto const input = bson::byte_view(reinterpret_cast<std::byte const*>(data), size);
+    bson::parse_options o;
+    check(input, o);
+    o.array_keys = bson::array_key_policy::accept;
+    check(input, o);
+    return 0;
+}
