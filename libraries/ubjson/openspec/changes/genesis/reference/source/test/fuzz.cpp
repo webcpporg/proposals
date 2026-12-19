@@ -26,10 +26,13 @@ namespace {
 using namespace test;
 
 void check(bool ok) {
-    if (!ok)
+    if (!ok) {
         std::abort();
+    }
 }
 
+// The recursion follows the nesting of a document, which the parse limits bound.
+// NOLINTNEXTLINE(misc-no-recursion)
 std::size_t walk(ub::views::value_view v, ub::byte_view in) {
     auto const r = v.source_range();
     check(r.begin <= r.end && r.end <= in.size());
@@ -37,7 +40,7 @@ std::size_t walk(ub::views::value_view v, ub::byte_view in) {
     std::size_t n = 1;
     if (auto a = v.as_array()) {
         std::size_t count = 0;
-        for (auto e : *a) {
+        for (auto const e : *a) {
             n += walk(e, in);
             ++count;
         }
@@ -67,29 +70,35 @@ void typed_agreement(ub::byte_view in, ub::parse_options const& o) {
     auto const v = read_view<T>(in, o);
     check(p.error == c.error);
     check(!p.error == !v.error);
-    if (!p.error)
+    if (!p.error) {
         check(p.value == c.value && p.value == v.value);
+    }
     // Splitting never changes the outcome: a refused fragment is reported
     // only once its value is known to be well formed, as the cursor does.
     auto const whole = read_split<T>(in, 0, o);
     check(whole.error == p.error);
-    if (p.error)
+    if (p.error) {
         check(whole.offset == c.offset);
-    for (auto const k : {in.size() / 3, in.size() / 2, in.size() - in.size() / 4}) {
+    }
+    for (auto const k : {in.size() / 3, in.size() / 2, in.size() - (in.size() / 4)}) {
         auto const s = read_split<T>(in, k, o);
         check(s.error == p.error);
-        if (p.error)
+        if (p.error) {
             check(s.offset == whole.offset);
-        else
+        } else {
             check(s.value == p.value);
+        }
     }
 }
 
 }  // namespace
 
+// LibFuzzer requires this ABI spelling.
+// NOLINTNEXTLINE(readability-identifier-naming)
 extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size) {
-    if (size > 65536)
+    if (size > 65536) {
         return 0;
+    }
     auto const in = std::as_bytes(std::span(data, size));
     ub::parse_options small;
     small.limits.max_values = 4096;
@@ -99,8 +108,9 @@ extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size
     auto const v = view_whole(in, small);
     // The cursor and the views share framing: one root, then only no-op bytes.
     check(k.error == v.error && k.offset == v.offset);
-    if (!k.error)
+    if (!k.error) {
         check(k.trace == v.trace);
+    }
     // The parser stops after one root and leaves any suffix to its caller.
     if (k.error == ub::errc::trailing_data) {
         check(!p.error && p.trace == k.trace);
@@ -112,11 +122,13 @@ extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size
     code ec;
     auto const half = size / 2;
     auto n = split.write_some(true, in.first(half), ec);
-    if (!ec && !split.done())
+    if (!ec && !split.done()) {
         n += split.write_some(false, in.subspan(half), ec);
+    }
     check(ec == p.error && split.handler().t.str() == p.trace);
-    if (!ec)
+    if (!ec) {
         check(n == p.consumed);
+    }
     // The recorder's own invariants (fragment bookkeeping) held.
     check(support_ok());
     // Every indexed value lies inside the input.

@@ -21,6 +21,7 @@
 #include <boost/system/error_code.hpp>
 #include <boost/system/system_error.hpp>
 
+#include <array>
 #include <memory>
 #include <string>
 
@@ -94,13 +95,14 @@ template <adapters::source T>
                                     encode_options const& options = {}) {
     serializer sr;
     sr.reset(std::addressof(value), options);
-    char buffer[4096];
+    std::array<char, 4096> buffer{};
     std::string out;
     ec.clear();
     while (!sr.done()) {
-        auto const chunk = sr.read(buffer, ec);
-        if (ec)
+        auto const chunk = sr.read(buffer.data(), buffer.size(), ec);
+        if (ec) {
             return {};
+        }
         out.append(chunk);
     }
     return out;
@@ -117,8 +119,9 @@ template <adapters::source T>
 [[nodiscard]] std::string serialize(T const& value, encode_options const& options = {}) {
     boost::system::error_code ec;
     auto out = ubjson::serialize(value, ec, options);
-    if (ec)
+    if (ec) {
         boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+    }
     return out;
 }
 #endif

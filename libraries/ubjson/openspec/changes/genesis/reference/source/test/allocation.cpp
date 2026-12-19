@@ -21,13 +21,20 @@
 #endif
 
 namespace {
+// The replaced operator new counts into it: it cannot reach anything else.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 std::size_t allocations = 0;
 }  // namespace
 
+// The standard library declares the replaceable allocation functions with parameter names
+// reserved to the implementation, which a program may not use, hence the exemption on each.
+
+// NOLINTNEXTLINE(readability-inconsistent-declaration-parameter-name)
 void* operator new(std::size_t n) {
     ++allocations;
-    if (void* p = std::malloc(n ? n : 1))
+    if (void* p = std::malloc((n != 0u) ? n : 1)) {
         return p;
+    }
     // The test never runs out of memory; aborting works with and without exceptions.
     std::abort();
 }
@@ -36,25 +43,28 @@ void operator delete(void* p) noexcept {
     std::free(p);
 }
 
-void operator delete(void* p, std::size_t) noexcept {
+void operator delete(void* p, std::size_t /*size*/) noexcept {
     std::free(p);
 }
 
 // Standard memory resources may use the aligned forms (libstdc++ always does).
+// NOLINTNEXTLINE(readability-inconsistent-declaration-parameter-name)
 void* operator new(std::size_t n, std::align_val_t alignment) {
     ++allocations;
     auto const a = static_cast<std::size_t>(alignment);
 #ifdef _WIN32
-    if (void* p = _aligned_malloc(n ? n : 1, a))
+    if (void* p = _aligned_malloc((n != 0u) ? n : 1, a)) {
         return p;
+    }
 #else
-    if (void* p = std::aligned_alloc(a, ((n ? n : 1) + a - 1) / a * a))
+    if (void* p = std::aligned_alloc(a, (((n != 0u) ? n : 1) + a - 1) / a * a)) {
         return p;
+    }
 #endif
     std::abort();
 }
 
-void operator delete(void* p, std::align_val_t) noexcept {
+void operator delete(void* p, std::align_val_t /*alignment*/) noexcept {
 #ifdef _WIN32
     _aligned_free(p);
 #else
@@ -62,7 +72,7 @@ void operator delete(void* p, std::align_val_t) noexcept {
 #endif
 }
 
-void operator delete(void* p, std::size_t, std::align_val_t a) noexcept {
+void operator delete(void* p, std::size_t /*size*/, std::align_val_t a) noexcept {
     operator delete(p, a);
 }
 
@@ -70,52 +80,67 @@ namespace {
 
 using namespace test;
 
+// Each callback stays a member, as every handler's: the parser calls it on the
+// handler object it holds.
+// NOLINTBEGIN(readability-convert-member-functions-to-static)
 /** A handler that does nothing, so that only the parser could allocate. */
 struct quiet {
-    bool on_document_begin(code&) { return true; }
+    bool on_document_begin(code& /*ec*/) { return true; }
 
-    bool on_document_end(code&) { return true; }
+    bool on_document_end(code& /*ec*/) { return true; }
 
-    bool on_null(code&) { return true; }
+    bool on_null(code& /*ec*/) { return true; }
 
-    bool on_bool(bool, code&) { return true; }
+    bool on_bool(bool /*value*/, code& /*ec*/) { return true; }
 
-    bool on_integer(std::int64_t, ub::marker, code&) { return true; }
+    bool on_integer(std::int64_t /*value*/, ub::marker /*type*/, code& /*ec*/) { return true; }
 
-    bool on_float32(float, code&) { return true; }
+    bool on_float32(float /*value*/, code& /*ec*/) { return true; }
 
-    bool on_float64(double, code&) { return true; }
+    bool on_float64(double /*value*/, code& /*ec*/) { return true; }
 
-    bool on_char(char, code&) { return true; }
+    bool on_char(char /*value*/, code& /*ec*/) { return true; }
 
-    bool on_string_part(std::string_view, std::size_t, code&) { return true; }
+    bool on_string_part(std::string_view /*text*/, std::size_t /*so_far*/, code& /*ec*/) {
+        return true;
+    }
 
-    bool on_string(std::string_view, std::size_t, code&) { return true; }
+    bool on_string(std::string_view /*text*/, std::size_t /*so_far*/, code& /*ec*/) { return true; }
 
-    bool on_key_part(std::string_view, std::size_t, code&) { return true; }
+    bool on_key_part(std::string_view /*text*/, std::size_t /*so_far*/, code& /*ec*/) {
+        return true;
+    }
 
-    bool on_key(std::string_view, std::size_t, code&) { return true; }
+    bool on_key(std::string_view /*text*/, std::size_t /*so_far*/, code& /*ec*/) { return true; }
 
-    bool on_high_precision_part(std::string_view, std::size_t, code&) { return true; }
+    bool on_high_precision_part(std::string_view /*text*/, std::size_t /*so_far*/, code& /*ec*/) {
+        return true;
+    }
 
-    bool on_high_precision(std::string_view, std::size_t, code&) { return true; }
+    bool on_high_precision(std::string_view /*text*/, std::size_t /*so_far*/, code& /*ec*/) {
+        return true;
+    }
 
-    bool on_array_begin(ub::container_header, code&) { return true; }
+    bool on_array_begin(ub::container_header /*header*/, code& /*ec*/) { return true; }
 
-    bool on_array_end(std::size_t, code&) { return true; }
+    bool on_array_end(std::size_t /*count*/, code& /*ec*/) { return true; }
 
-    bool on_object_begin(ub::container_header, code&) { return true; }
+    bool on_object_begin(ub::container_header /*header*/, code& /*ec*/) { return true; }
 
-    bool on_object_end(std::size_t, code&) { return true; }
+    bool on_object_end(std::size_t /*count*/, code& /*ec*/) { return true; }
 };
+
+// NOLINTEND(readability-convert-member-functions-to-static)
 
 bytes nested(std::size_t depth) {
     bytes in;
-    for (std::size_t i = 0; i < depth; ++i)
+    for (std::size_t i = 0; i < depth; ++i) {
         in.push_back(std::byte{0x5b});
+    }
     in.push_back(std::byte{0x5a});
-    for (std::size_t i = 0; i < depth; ++i)
+    for (std::size_t i = 0; i < depth; ++i) {
         in.push_back(std::byte{0x5d});
+    }
     return in;
 }
 
@@ -128,7 +153,7 @@ void bounded_paths() {
 
     auto before = allocations;
     {
-        auto view = ub::parse_view(deep, slots, {}, ub::parser_workspace{frames});
+        auto const view = ub::parse_view(deep, slots, {}, ub::parser_workspace{frames});
         BOOST_TEST(view.has_value());
         auto small = ub::parse_view(doc, slots, {}, ub::parser_workspace{frames});
         BOOST_TEST(small.has_value());
@@ -139,8 +164,9 @@ void bounded_paths() {
     before = allocations;
     {
         ub::basic_parser<quiet> p(ub::parser_workspace{frames}, ub::parse_options{});
-        for (auto b : deep)
+        for (auto b : deep) {
             p.write_some(true, ub::byte_view(&b, 1), ec);
+        }
         BOOST_TEST(!ec);
         BOOST_TEST(p.done());
     }
@@ -154,8 +180,9 @@ void bounded_paths() {
         p.write_some(false, shallow, ec);
         BOOST_TEST(p.done());
         ub::cursor c(shallow);
-        while (!c.done())
+        while (!c.done()) {
             c.next(ec);
+        }
         BOOST_TEST(!ec);
     }
     BOOST_TEST_EQ(allocations, before);
@@ -164,7 +191,7 @@ void bounded_paths() {
     {
         std::array<std::byte, 64> out{};
         ub::encoder<ub::span_sink> e{ub::span_sink(out)};
-        (void)e.begin_object({2});
+        (void)e.begin_object({.count = 2});
         (void)e.key("a");
         std::array<std::byte, 2> const b{std::byte{1}, std::byte{2}};
         (void)e.uint8_array(b);
@@ -179,7 +206,7 @@ void bounded_paths() {
     // A growable index allocates, from its resource only.
     before = allocations;
     {
-        auto view = ub::parse_view(doc);
+        auto const view = ub::parse_view(doc);
         BOOST_TEST(view.has_value());
     }
     BOOST_TEST(allocations > before);

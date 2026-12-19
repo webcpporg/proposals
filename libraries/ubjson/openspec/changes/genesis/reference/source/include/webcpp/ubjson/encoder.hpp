@@ -51,22 +51,28 @@ struct token {
     void put(marker m, std::int64_t value) noexcept {
         auto const n = payload_size(m);
         auto const u = static_cast<std::uint64_t>(value);
-        for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t i = 0; i < n; ++i) {
             bytes[size++] = static_cast<std::byte>(u >> (8 * (n - 1 - i)));
+        }
     }
 
     /** Append the low n bytes of raw bits, big-endian. */
     void put_bits(std::size_t n, std::uint64_t bits) noexcept {
-        for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t i = 0; i < n; ++i) {
             bytes[size++] = static_cast<std::byte>(bits >> (8 * (n - 1 - i)));
+        }
     }
 
     /** A length or count with the smallest marker: U, I, l, then L. */
     void length(std::uint64_t n) noexcept {
-        auto const m = n <= 255          ? marker::uint8
-                       : n <= 32767      ? marker::int16
-                       : n <= 2147483647 ? marker::int32
-                                         : marker::int64;
+        auto m = marker::int64;
+        if (n <= 255) {
+            m = marker::uint8;
+        } else if (n <= 32767) {
+            m = marker::int16;
+        } else if (n <= 2147483647) {
+            m = marker::int32;
+        }
         put(m);
         put(m, static_cast<std::int64_t>(n));
     }
@@ -136,26 +142,33 @@ private:
         @param integer The value of an integer, to check against a typed parent.
     */
     result_type admit(marker& m, bool& omit, std::int64_t const* integer = nullptr) {
-        if (error_)
+        if (error_) {
             return error_;
+        }
         omit = false;
         if (frames_.empty()) {
-            if (started_)
+            if (started_) {
                 return fail(errc::trailing_data);
+            }
             return {};
         }
         auto const& f = frames_.back();
-        if (f.kind == marker::object_begin && !f.awaiting_value)
+        if (f.kind == marker::object_begin && !f.awaiting_value) {
             return fail(errc::key_expected);
-        if (f.counted && f.remaining == 0)
+        }
+        if (f.counted && f.remaining == 0) {
             return fail(errc::count_mismatch);
-        if (f.type == marker::none)
+        }
+        if (f.type == marker::none) {
             return {};
-        if (integer) {
-            if (!is_integer_marker(f.type))
+        }
+        if (integer != nullptr) {
+            if (!is_integer_marker(f.type)) {
                 return fail(errc::type_mismatch);
-            if (!integer_fits(f.type, *integer))
+            }
+            if (!integer_fits(f.type, *integer)) {
                 return fail(errc::integer_overflow);
+            }
             m = f.type;
         } else if (m != f.type) {
             return fail(errc::type_mismatch);
@@ -172,8 +185,9 @@ private:
         }
         auto& f = frames_.back();
         f.awaiting_value = false;
-        if (f.counted)
+        if (f.counted) {
             --f.remaining;
+        }
     }
 
     bool budget(std::size_t n) noexcept {
@@ -185,8 +199,9 @@ private:
     }
 
     bool put(byte_view bytes) {
-        if (bytes.empty())
+        if (bytes.empty()) {
             return true;
+        }
         boost::system::error_code ec;
         sink_.write(bytes, ec);
         if (ec) {
@@ -198,13 +213,15 @@ private:
     }
 
     bool lend(byte_view bytes) {
-        if (bytes.empty())
+        if (bytes.empty()) {
             return true;
+        }
         boost::system::error_code ec;
-        if constexpr (wire::borrowing_sink<Sink>)
+        if constexpr (wire::borrowing_sink<Sink>) {
             sink_.write_borrowed(bytes, ec);
-        else
+        } else {
             sink_.write(bytes, ec);
+        }
         if (ec) {
             error_ = ec;
             return false;
@@ -218,10 +235,13 @@ private:
         payload (transient storage of the encoder or of a caller's frame) is
         always copied. */
     result_type finish(detail::token const& head, byte_view payload = {}, bool copy = false) {
-        if (!budget(head.size) || payload.size() > options_.max_output_size - written_ - head.size)
+        if (!budget(head.size) ||
+            payload.size() > options_.max_output_size - written_ - head.size) {
             return fail(errc::output_limit_exceeded);
-        if (!put(head.view()) || !(copy ? put(payload) : lend(payload)))
+        }
+        if (!put(head.view()) || !(copy ? put(payload) : lend(payload))) {
             return error_;
+        }
         complete_value();
         return {};
     }
@@ -230,41 +250,51 @@ private:
         an integer, a generic decimal event), so it is copied, never lent. */
     result_type write_text(marker m, std::string_view value) {
         bool omit{};
-        if (auto r = admit(m, omit); !r)
+        if (auto r = admit(m, omit); !r) {
             return r;
-        if (value.size() > static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)()))
+        }
+        // The parentheses keep windows.h's max macro out.
+        // NOLINTNEXTLINE(readability-redundant-parentheses)
+        if (value.size() > static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)())) {
             return fail(errc::size_limit_exceeded);
+        }
         detail::token head;
-        if (!omit)
+        if (!omit) {
             head.put(m);
+        }
         head.length(value.size());
         return finish(head, as_bytes(value), m == marker::high_precision);
     }
 
     result_type scalar(marker m, std::uint64_t bits, std::int64_t const* integer = nullptr) {
         bool omit{};
-        if (auto r = admit(m, omit, integer); !r)
+        if (auto r = admit(m, omit, integer); !r) {
             return r;
+        }
         detail::token head;
-        if (!omit)
+        if (!omit) {
             head.put(m);
-        if (integer)
+        }
+        if (integer != nullptr) {
             head.put(m, *integer);
-        else
+        } else {
             head.put_bits(payload_size(m), bits);
+        }
         return finish(head);
     }
 
     result_type write_float(bool finite, marker m, std::uint64_t bits) {
-        if (error_)
+        if (error_) {
             return error_;
+        }
         if (!finite) {
             switch (options_.non_finite) {
                 case non_finite::reject: return fail(errc::unsupported_value);
                 case non_finite::null:
                     if (!frames_.empty() && frames_.back().type != marker::none &&
-                        frames_.back().type != marker::null)
+                        frames_.back().type != marker::null) {
                         return fail(errc::unsupported_value);
+                    }
                     return null();
                 case non_finite::preserve: break;
             }
@@ -274,25 +304,34 @@ private:
 
     result_type open(marker m, container_header const& h, byte_view binary = {},
                      bool whole = false) {
-        if (error_)
+        if (error_) {
             return error_;
-        if (h.type != marker::none) {
-            if (!h.count)
-                return fail(errc::missing_count);
-            if (!is_value_marker(h.type))
-                return fail(errc::invalid_container_type);
         }
-        if (h.count &&
-            *h.count > static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)()))
+        if (h.type != marker::none) {
+            if (!h.count) {
+                return fail(errc::missing_count);
+            }
+            if (!is_value_marker(h.type)) {
+                return fail(errc::invalid_container_type);
+            }
+        }
+        // The parentheses keep windows.h's max macro out.
+        // NOLINTNEXTLINE(readability-redundant-parentheses)
+        constexpr auto top = static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)());
+        if (h.count && *h.count > top) {
             return fail(errc::size_limit_exceeded);
-        if (frames_.size() >= options_.max_depth)
+        }
+        if (frames_.size() >= options_.max_depth) {
             return fail(errc::depth_limit_exceeded);
+        }
         bool omit{};
-        if (auto r = admit(m, omit); !r)
+        if (auto r = admit(m, omit); !r) {
             return r;
+        }
         detail::token head;
-        if (!omit)
+        if (!omit) {
             head.put(m);
+        }
         if (h.type != marker::none) {
             head.put(marker::type);
             head.put(h.type);
@@ -301,12 +340,15 @@ private:
             head.put(marker::count);
             head.length(*h.count);
         }
-        if (whole)
+        if (whole) {
             return finish(head, binary);
-        if (!budget(head.size))
+        }
+        if (!budget(head.size)) {
             return error_;
-        if (!push({h.count.value_or(0), m, h.type, h.count.has_value(), false}))
+        }
+        if (!push({h.count.value_or(0), m, h.type, h.count.has_value(), false})) {
             return fail(errc::allocation_failure);
+        }
         if (!put(head.view())) {
             frames_.pop_back();
             return error_;
@@ -330,22 +372,28 @@ private:
     }
 
     result_type close(marker kind) {
-        if (error_)
+        if (error_) {
             return error_;
-        if (frames_.empty() || frames_.back().kind != kind)
+        }
+        if (frames_.empty() || frames_.back().kind != kind) {
             return fail(errc::unexpected_close);
+        }
         auto const& f = frames_.back();
-        if (f.awaiting_value)
+        if (f.awaiting_value) {
             return fail(errc::missing_value);
-        if (f.counted && f.remaining != 0)
+        }
+        if (f.counted && f.remaining != 0) {
             return fail(errc::count_mismatch);
+        }
         if (!f.counted) {
-            if (!budget(1))
+            if (!budget(1)) {
                 return error_;
+            }
             detail::token end;
             end.put(kind == marker::array_begin ? marker::array_end : marker::object_end);
-            if (!put(end.view()))
+            if (!put(end.view())) {
                 return error_;
+            }
         }
         frames_.pop_back();
         complete_value();
@@ -435,16 +483,23 @@ public:
     template <integer_target T>
     result_type integer(T value) {
         if constexpr (std::is_unsigned_v<T> && sizeof(T) >= sizeof(std::int64_t)) {
+            // The parentheses keep windows.h's max macro out.
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
             if (value > static_cast<T>((std::numeric_limits<std::int64_t>::max)())) {
-                if (error_)
+                if (error_) {
                     return error_;
-                if (!frames_.empty() && is_integer_marker(frames_.back().type))
+                }
+                if (!frames_.empty() && is_integer_marker(frames_.back().type)) {
                     return fail(errc::integer_overflow);
-                char digits[20];
-                auto const n = detail::spell_unsigned(static_cast<std::uint64_t>(value), digits);
-                return write_text(marker::high_precision, std::string_view(digits, n));
+                }
+                std::array<char, 20> digits{};
+                auto const n =
+                    detail::spell_unsigned(static_cast<std::uint64_t>(value), digits.data());
+                return write_text(marker::high_precision, std::string_view(digits.data(), n));
             }
         }
+        // T is an integer type, std::int8_t among them: its value widens, never a character.
+        // NOLINTNEXTLINE(bugprone-signed-char-misuse,cert-str34-c)
         auto const v = static_cast<std::int64_t>(value);
         return scalar(minimal_integer_marker(v), 0, &v);
     }
@@ -456,19 +511,24 @@ public:
         when the marker cannot hold the value, or the sticky failure.
     */
     result_type integer(std::int64_t value, marker m) {
-        if (error_)
+        if (error_) {
             return error_;
-        if (!is_integer_marker(m))
+        }
+        if (!is_integer_marker(m)) {
             return fail(errc::invalid_argument);
-        if (!integer_fits(m, value))
+        }
+        if (!integer_fits(m, value)) {
             return fail(errc::integer_overflow);
+        }
         bool omit{};
         auto used = m;
-        if (auto r = admit(used, omit); !r)
+        if (auto r = admit(used, omit); !r) {
             return r;
+        }
         detail::token head;
-        if (!omit)
+        if (!omit) {
             head.put(m);
+        }
         head.put(m, value);
         return finish(head);
     }
@@ -499,12 +559,15 @@ public:
         @return Success, invalid_argument for another width, or as float32 and float64.
     */
     result_type floating(std::uint8_t width, std::uint64_t bits) {
-        if (error_)
+        if (error_) {
             return error_;
-        if (width == 32)
+        }
+        if (width == 32) {
             return float32(std::bit_cast<float>(static_cast<std::uint32_t>(bits)));
-        if (width == 64)
+        }
+        if (width == 64) {
             return float64(std::bit_cast<double>(bits));
+        }
         return fail(errc::invalid_argument);
     }
 
@@ -513,10 +576,12 @@ public:
         @return Success, invalid_number, or the sticky failure.
     */
     result_type high_precision(std::string_view text) {
-        if (error_)
+        if (error_) {
             return error_;
-        if (detail::check_number(text) != detail::no_error)
+        }
+        if (detail::check_number(text) != detail::no_error) {
             return fail(errc::invalid_number);
+        }
         return write_text(marker::high_precision, text);
     }
 
@@ -525,11 +590,13 @@ public:
         @return Success, invalid_char, or the sticky failure.
     */
     result_type character(char value) {
-        if (error_)
+        if (error_) {
             return error_;
+        }
         auto const c = static_cast<unsigned char>(value);
-        if (c > 127)
+        if (c > 127) {
             return fail(errc::invalid_char);
+        }
         return scalar(marker::character, c);
     }
 
@@ -538,10 +605,12 @@ public:
         @return Success, invalid_utf8, or the sticky failure.
     */
     result_type string(std::string_view value) {
-        if (error_)
+        if (error_) {
             return error_;
-        if (detail::check_utf8(as_bytes(value)) != detail::no_error)
+        }
+        if (detail::check_utf8(as_bytes(value)) != detail::no_error) {
             return fail(errc::invalid_utf8);
+        }
         return write_text(marker::string, value);
     }
 
@@ -552,21 +621,27 @@ public:
         the sticky failure.
     */
     result_type key(std::string_view value) {
-        if (error_)
+        if (error_) {
             return error_;
+        }
         if (frames_.empty() || frames_.back().kind != marker::object_begin ||
-            frames_.back().awaiting_value)
+            frames_.back().awaiting_value) {
             return fail(errc::unexpected_key);
-        if (frames_.back().counted && frames_.back().remaining == 0)
+        }
+        if (frames_.back().counted && frames_.back().remaining == 0) {
             return fail(errc::count_mismatch);
-        if (detail::check_utf8(as_bytes(value)) != detail::no_error)
+        }
+        if (detail::check_utf8(as_bytes(value)) != detail::no_error) {
             return fail(errc::invalid_utf8);
+        }
         detail::token head;
         head.length(value.size());
-        if (!budget(head.size) || value.size() > options_.max_output_size - written_ - head.size)
+        if (!budget(head.size) || value.size() > options_.max_output_size - written_ - head.size) {
             return fail(errc::output_limit_exceeded);
-        if (!put(head.view()) || !lend(as_bytes(value)))
+        }
+        if (!put(head.view()) || !lend(as_bytes(value))) {
             return error_;
+        }
         frames_.back().awaiting_value = true;
         return {};
     }
@@ -619,17 +694,21 @@ public:
         the last element of a counted one, or the sticky failure.
     */
     result_type noop() {
-        if (error_)
+        if (error_) {
             return error_;
+        }
         if (!frames_.empty() && (frames_.back().type != marker::none ||
-                                 (frames_.back().counted && frames_.back().remaining == 0)))
+                                 (frames_.back().counted && frames_.back().remaining == 0))) {
             return fail(errc::invalid_state);
-        if (!budget(1))
+        }
+        if (!budget(1)) {
             return error_;
+        }
         detail::token n;
         n.put(marker::noop);
-        if (!put(n.view()))
+        if (!put(n.view())) {
             return error_;
+        }
         return {};
     }
 };

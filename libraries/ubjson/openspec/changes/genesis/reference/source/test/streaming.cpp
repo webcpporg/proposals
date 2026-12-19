@@ -14,9 +14,11 @@
 
 #include "vectors.hpp"
 
+#include <array>
 #include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <print>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -37,8 +39,9 @@ outcome parse_chunks(ub::byte_view in, std::vector<std::size_t> const& cuts,
         if (empty_writes) {
             auto const n = p.write_some(true, ub::byte_view{}, o.error);
             BOOST_TEST_EQ(n, 0u);
-            if (o.error)
+            if (o.error) {
                 break;
+            }
         }
         auto const n = p.write_some(more, in.subspan(at, stop - at), o.error);
         if (o.error || p.done()) {
@@ -61,18 +64,20 @@ void same(outcome const& a, outcome const& b, char const* id, char const* how) {
     ok = BOOST_TEST(a.error == b.error) && ok;
     ok = BOOST_TEST_EQ(a.offset, b.offset) && ok;
     ok = BOOST_TEST_EQ(a.consumed, b.consumed) && ok;
-    if (!ok)
-        std::printf("%s (%s): %s / %s\n", id, how, a.error.message().c_str(),
-                    b.error.message().c_str());
+    if (!ok) {
+        std::println("{} ({}): {} / {}", id, how, a.error.message(), b.error.message());
+    }
 }
 
 void every_split(char const* id, ub::byte_view in) {
     auto const whole = parse_whole(in);
-    for (std::size_t k = 0; k <= in.size(); ++k)
+    for (std::size_t k = 0; k <= in.size(); ++k) {
         same(parse_chunks(in, {k}), whole, id, "split");
+    }
     std::vector<std::size_t> bytewise;
-    for (std::size_t k = 1; k < in.size(); ++k)
+    for (std::size_t k = 1; k < in.size(); ++k) {
         bytewise.push_back(k);
+    }
     same(parse_chunks(in, bytewise), whole, id, "one byte");
     same(parse_chunks(in, bytewise, true), whole, id, "empty writes");
     // A final empty write after every byte was given as non-final.
@@ -83,13 +88,14 @@ void every_split(char const* id, ub::byte_view in) {
 
 void every_truncation(char const* id, ub::byte_view in) {
     auto const whole = parse_whole(in);
-    if (whole.error)
+    if (whole.error) {
         return;
+    }
     for (std::size_t k = 0; k < whole.consumed; ++k) {
         auto const r = parse_whole(in.first(k));
-        if (!BOOST_TEST(r.error == ub::errc::incomplete) || !BOOST_TEST_EQ(r.offset, k))
-            std::printf("%s truncated at %zu: %s at %zu\n", id, k, r.error.message().c_str(),
-                        r.offset);
+        if (!BOOST_TEST(r.error == ub::errc::incomplete) || !BOOST_TEST_EQ(r.offset, k)) {
+            std::println("{} truncated at {}: {} at {}", id, k, r.error.message(), r.offset);
+        }
     }
 }
 
@@ -99,8 +105,9 @@ void fixtures() {
         every_split(c.id, in);
         every_truncation(c.id, in);
     }
-    for (auto const& c : invalid_cases())
+    for (auto const& c : invalid_cases()) {
         every_split(c.id, hex(c.input));
+    }
 }
 
 void fragments() {
@@ -134,14 +141,17 @@ struct raw : recorder {
     std::string text_seen;
     std::size_t pause_every{};
 
-    bool on_event(ub::event const& e, code&) {
+    bool on_event(ub::event const& e, code& /*ec*/) {
         events.push_back(e);
-        if (e.kind == ub::event_kind::string || e.kind == ub::event_kind::key)
+        if (e.kind == ub::event_kind::string || e.kind == ub::event_kind::key) {
             text_seen.append(ub::as_text(e.data));
+        }
         return true;
     }
 
-    bool paused() const { return pause_every != 0 && events.size() % pause_every == 0; }
+    [[nodiscard]] bool paused() const {
+        return pause_every != 0 && events.size() % pause_every == 0;
+    }
 };
 
 void raw_events() {
@@ -157,12 +167,15 @@ void raw_events() {
     };
     using enum ub::event_kind;
     using webcpp::wire::position;
-    expected const want[] = {
-        {noop, position::root, 0, 0, 1},        {object_begin, position::root, 0, 1, 2},
-        {noop, position::key, 1, 2, 3},         {key, position::key, 1, 3, 6},
-        {noop, position::value, 1, 6, 7},       {string, position::value, 1, 7, 12},
-        {object_end, position::root, 0, 1, 13},
-    };
+    auto const want = std::to_array<expected>({
+        {.kind = noop, .where = position::root, .depth = 0, .begin = 0, .end = 1},
+        {.kind = object_begin, .where = position::root, .depth = 0, .begin = 1, .end = 2},
+        {.kind = noop, .where = position::key, .depth = 1, .begin = 2, .end = 3},
+        {.kind = key, .where = position::key, .depth = 1, .begin = 3, .end = 6},
+        {.kind = noop, .where = position::value, .depth = 1, .begin = 6, .end = 7},
+        {.kind = string, .where = position::value, .depth = 1, .begin = 7, .end = 12},
+        {.kind = object_end, .where = position::root, .depth = 0, .begin = 1, .end = 13},
+    });
     ub::basic_parser<raw> p(ub::parse_options{});
     code ec;
     // The root ends the write; the no-op after it is left to the caller.
@@ -188,8 +201,9 @@ void raw_events() {
     }
     // One-byte writes deliver fragments, and every no-op still arrives.
     ub::basic_parser<raw> q(ub::parse_options{});
-    for (std::size_t i = 0; i + 1 < in.size() && !ec && !q.done(); ++i)
+    for (std::size_t i = 0; i + 1 < in.size() && !ec && !q.done(); ++i) {
         q.write_some(true, ub::byte_view(in).subspan(i, 1), ec);
+    }
     BOOST_TEST(!ec);
     BOOST_TEST(q.done());
     BOOST_TEST_EQ(q.handler().text_seen, "ahi");
@@ -296,13 +310,17 @@ struct refusing : recorder {
     refusing(int n, bool c) : left(n), with_code(c) {}
 
     bool count(code& ec) {
-        if (--left)
+        if ((--left) != 0) {
             return true;
-        if (with_code)
+        }
+        if (with_code) {
             ec = std::make_error_code(std::errc::operation_canceled);
+        }
         return false;
     }
 
+    // The parser calls the handler's own callback: this one replaces the recorder's.
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method)
     bool on_integer(std::int64_t v, ub::marker m, code& ec) {
         return recorder::on_integer(v, m, ec) && count(ec);
     }
@@ -310,16 +328,17 @@ struct refusing : recorder {
 
 void handler_failure() {
     auto const in = hex("5b 55 01 55 02 55 03 5d");
-    for (bool with_code : {false, true}) {
+    for (bool const with_code : {false, true}) {
         ub::basic_parser<refusing> p(ub::parse_options{}, 2, with_code);
         code ec;
         auto const n = p.write_some(false, in, ec);
         // The bytes of the refused event count as consumed.
         BOOST_TEST_EQ(n, 5u);
-        if (with_code)
+        if (with_code) {
             BOOST_TEST(ec == std::errc::operation_canceled);
-        else
+        } else {
             BOOST_TEST(ec == ub::errc::handler_error);
+        }
         BOOST_TEST_EQ(p.error_offset(), 3u);
         BOOST_TEST(!p.done());
         BOOST_TEST_EQ(p.write_some(false, in, ec), 0u);

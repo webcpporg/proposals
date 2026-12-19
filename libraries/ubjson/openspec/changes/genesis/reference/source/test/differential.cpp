@@ -19,6 +19,7 @@
 #include <array>
 #include <bit>
 #include <cstdint>
+#include <print>
 #include <random>
 #include <string>
 #include <vector>
@@ -40,41 +41,49 @@ class generator {
     bool chance(unsigned percent) { return pick(100) < percent; }
 
     void maybe_noop(encoder& e) {
-        if (noops_ && chance(15))
+        if (noops_ && chance(15)) {
             (void)e.noop();
+        }
     }
 
     std::string text() {
         static constexpr std::array<std::string_view, 8> pieces{
-            "a", "Z", "hello", "", "\xc3\xa9", "\xe2\x82\xac", "\xf0\x9f\x98\x80", "N["};
+            "a", "Z", "hello", "", "\xc3\xa9", "\xe2\x82\xac", "\xf0\x9f\x98\x80", "N[",
+        };
         std::string s;
-        for (auto n = pick(4); n; --n)
+        for (auto n = pick(4); n != 0u; --n) {
             s += pieces[pick(pieces.size())];
+        }
         return s;
     }
 
     std::string number() {
         std::string s;
-        if (chance(30))
+        if (chance(30)) {
             s += '-';
+        }
         if (chance(20)) {
             s += '0';
         } else {
             s += static_cast<char>('1' + pick(9));
-            for (auto n = pick(25); n; --n)
+            for (auto n = pick(25); n != 0u; --n) {
                 s += static_cast<char>('0' + pick(10));
+            }
         }
         if (chance(30)) {
             s += '.';
-            for (auto n = 1 + pick(5); n; --n)
+            for (auto n = 1 + pick(5); n != 0u; --n) {
                 s += static_cast<char>('0' + pick(10));
+            }
         }
         if (chance(20)) {
             s += chance(50) ? 'e' : 'E';
-            if (chance(50))
+            if (chance(50)) {
                 s += chance(50) ? '+' : '-';
-            for (auto n = 1 + pick(3); n; --n)
+            }
+            for (auto n = 1 + pick(3); n != 0u; --n) {
                 s += static_cast<char>('0' + pick(10));
+            }
         }
         return s;
     }
@@ -95,7 +104,8 @@ class generator {
             ub::marker::int8,    ub::marker::uint8,          ub::marker::int16,
             ub::marker::int32,   ub::marker::int64,          ub::marker::float32,
             ub::marker::float64, ub::marker::high_precision, ub::marker::character,
-            ub::marker::string,  ub::marker::array_begin,    ub::marker::object_begin};
+            ub::marker::string,  ub::marker::array_begin,    ub::marker::object_begin,
+        };
         return all[pick(containers ? all.size() : all.size() - 2)];
     }
 
@@ -103,9 +113,12 @@ public:
     explicit generator(std::uint64_t s) : rng_(s) {}
 
     /** Write one value of type m (any type when none) and record its tokens. */
+    // The recursion is bounded by depth, which every container decreases.
+    // NOLINTNEXTLINE(misc-no-recursion)
     void value(encoder& e, trace_builder& t, int depth, ub::marker m = ub::marker::none) {
-        if (m == ub::marker::none)
+        if (m == ub::marker::none) {
             m = any_type(depth > 0);
+        }
         switch (m) {
             case ub::marker::null:
                 (void)e.null();
@@ -160,31 +173,38 @@ public:
         }
     }
 
+    // The recursion is bounded by depth, which every container decreases.
+    // NOLINTNEXTLINE(misc-no-recursion)
     void container(encoder& e, trace_builder& t, int depth, bool object) {
         auto const n = depth <= 0 ? 0 : pick(9);
         int const form = static_cast<int>(pick(3));  // unsized, counted, optimized
         ub::container_header h;
-        if (form >= 1)
+        if (form >= 1) {
             h.count = n;
-        if (form == 2)
+        }
+        if (form == 2) {
             h.type = any_type(depth > 1);
+        }
         object ? (void)e.begin_object(h) : (void)e.begin_array(h);
         t.add(container_token(object ? '{' : '[', h.count, h.type));
         for (std::uint64_t i = 0; i < n; ++i) {
-            if (h.type == ub::marker::none)
+            if (h.type == ub::marker::none) {
                 maybe_noop(e);
+            }
             if (object) {
                 auto const k = text();
                 (void)e.key(k);
                 t.add("K" + quote(k));
-                if (h.type == ub::marker::none)
+                if (h.type == ub::marker::none) {
                     maybe_noop(e);
+                }
             }
             value(e, t, depth - 1, h.type);
         }
         // A counted container ends with its last element: no no-op after it.
-        if (!h.count)
+        if (!h.count) {
             maybe_noop(e);
+        }
         object ? (void)e.end_object() : (void)e.end_array();
         t.add(object ? "}" : "]");
     }
@@ -200,18 +220,20 @@ public:
         ub::encode_options o;
         o.non_finite = ub::non_finite::preserve;
         encoder e{sink(out), o};
-        if (noops_ && chance(30))
+        if (noops_ && chance(30)) {
             (void)e.noop();
+        }
         value(e, t, static_cast<int>(2 + pick(4)),
               chance(80) ? ub::marker::object_begin : ub::marker::none);
-        if (noops_ && chance(30))
+        if (noops_ && chance(30)) {
             (void)e.noop();
+        }
         BOOST_TEST(!e.error());
         BOOST_TEST(e.done());
         return out;
     }
 
-    std::size_t split(std::size_t n) { return n ? pick(n + 1) : 0; }
+    std::size_t split(std::size_t n) { return (n != 0u) ? pick(n + 1) : 0; }
 };
 
 /** Copy every cursor event into an encoder with its exact marker and header. */
@@ -225,7 +247,9 @@ std::string copy(ub::byte_view in) {
     while (!c.done()) {
         auto const& ev = c.current();
         auto const header = ub::container_header{
-            ev.counted ? std::optional<std::uint64_t>(ev.length) : std::nullopt, ev.element_type};
+            .count = ev.counted ? std::optional<std::uint64_t>(ev.length) : std::nullopt,
+            .type = ev.element_type,
+        };
         switch (ev.kind) {
             case ub::event_kind::null: (void)e.null(); break;
             case ub::event_kind::boolean: (void)e.boolean(ev.integer != 0); break;
@@ -276,23 +300,25 @@ void round_trips() {
         auto const n = split.write_some(true, in.first(cut), ec);
         // An unfinished root consumes all it is given; a finished one stops at its end.
         ok = BOOST_TEST(!ec && (n == cut || split.done())) && ok;
-        if (!split.done())
+        if (!split.done()) {
             split.write_some(false, in.subspan(cut), ec);
+        }
         ok = BOOST_TEST(!ec && split.done()) && ok;
         ok = BOOST_TEST_EQ(split.handler().t.str(), expected.str()) && ok;
         // A native copy is lossless: the same trace, and the same bytes without no-ops.
         auto const again = copy(in);
         ok = BOOST_TEST_EQ(cursor_whole(ub::as_bytes(again)).trace, expected.str()) && ok;
-        if (!noops)
+        if (!noops) {
             ok = BOOST_TEST(again == doc) && ok;
+        }
         if (!ok) {
-            std::printf("seed %llu document %d: %s\n", static_cast<unsigned long long>(seed), i,
-                        to_hex(in).c_str());
+            std::println("seed {} document {}: {}", static_cast<unsigned long long>(seed), i,
+                         to_hex(in));
             return;
         }
     }
-    std::printf("seed %llu: 3000 documents, %zu bytes\n", static_cast<unsigned long long>(seed),
-                bytes_total);
+    std::println("seed {}: 3000 documents, {} bytes", static_cast<unsigned long long>(seed),
+                 bytes_total);
     BOOST_TEST(bytes_total > 100000);
 }
 

@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <functional>
 #include <limits>
+#include <print>
 #include <string>
 #include <vector>
 
@@ -30,9 +31,9 @@ struct session {
 
     explicit session(ub::encode_options const& o = {}) : e(sink(out), o) {}
 
-    std::string bytes() const { return to_hex(ub::as_bytes(out)); }
+    [[nodiscard]] std::string bytes() const { return to_hex(ub::as_bytes(out)); }
 
-    std::string trace() const { return cursor_whole(ub::as_bytes(out)).trace; }
+    [[nodiscard]] std::string trace() const { return cursor_whole(ub::as_bytes(out)).trace; }
 };
 
 /** Encode with one callable and return the hexadecimal output, checking success. */
@@ -74,21 +75,26 @@ void minimal_integers() {
     };
 
     for (auto const& r : std::vector<row>{
-             {0, "55 00"},
-             {127, "55 7f"},
-             {128, "55 80"},
-             {255, "55 ff"},
-             {-1, "69 ff"},
-             {-128, "69 80"},
-             {256, "49 01 00"},
-             {32767, "49 7f ff"},
-             {-129, "49 ff 7f"},
-             {-32768, "49 80 00"},
-             {32768, "6c 00 00 80 00"},
-             {-32769, "6c ff ff 7f ff"},
-             {2147483648LL, "4c 00 00 00 00 80 00 00 00"},
-             {-2147483649LL, "4c ff ff ff ff 7f ff ff ff"},
-             {(std::numeric_limits<std::int64_t>::min)(), "4c 80 00 00 00 00 00 00 00"},
+             {.value = 0, .bytes = "55 00"},
+             {.value = 127, .bytes = "55 7f"},
+             {.value = 128, .bytes = "55 80"},
+             {.value = 255, .bytes = "55 ff"},
+             {.value = -1, .bytes = "69 ff"},
+             {.value = -128, .bytes = "69 80"},
+             {.value = 256, .bytes = "49 01 00"},
+             {.value = 32767, .bytes = "49 7f ff"},
+             {.value = -129, .bytes = "49 ff 7f"},
+             {.value = -32768, .bytes = "49 80 00"},
+             {.value = 32768, .bytes = "6c 00 00 80 00"},
+             {.value = -32769, .bytes = "6c ff ff 7f ff"},
+             {.value = 2147483648LL, .bytes = "4c 00 00 00 00 80 00 00 00"},
+             {.value = -2147483649LL, .bytes = "4c ff ff ff ff 7f ff ff ff"},
+             {
+                 // The parentheses keep windows.h's min macro out.
+                 // NOLINTNEXTLINE(readability-redundant-parentheses)
+                 .value = (std::numeric_limits<std::int64_t>::min)(),
+                 .bytes = "4c 80 00 00 00 00 00 00 00",
+             },
          }) {
         BOOST_TEST_EQ(encode([&](auto& e) { (void)e.integer(r.value); }), r.bytes);
     }
@@ -166,8 +172,9 @@ void containers() {
     // Every optimized element type, written without markers.
     BOOST_TEST_EQ(encode([](auto& e) {
                       (void)e.begin_array({3, ub::marker::boolean_false});
-                      for (int i = 0; i < 3; ++i)
+                      for (int i = 0; i < 3; ++i) {
                           (void)e.boolean(false);
+                      }
                       (void)e.end_array();
                   }),
                   "5b 24 46 23 55 03");
@@ -256,7 +263,7 @@ void noops() {
                   }),
                   "4e 7b 4e 55 01 61 4e 54 7d 4e");
     session s;
-    (void)s.e.begin_array({1, ub::marker::uint8});
+    (void)s.e.begin_array({.count = 1, .type = ub::marker::uint8});
     BOOST_TEST(s.e.noop().error() == ub::errc::invalid_state);
     // Before an element of a counted container, a no-op is skipped by decoders;
     // after the last one it would land in the parent.
@@ -268,12 +275,12 @@ void noops() {
                   }),
                   "5b 23 55 01 4e 5a");
     session c;
-    (void)c.e.begin_object({1, ub::marker::array_begin});
+    (void)c.e.begin_object({.count = 1, .type = ub::marker::array_begin});
     (void)c.e.key("a");
-    (void)c.e.begin_array({0});
+    (void)c.e.begin_array({.count = 0});
     BOOST_TEST(c.e.noop().error() == ub::errc::invalid_state);
     session d;
-    (void)d.e.begin_array({1});
+    (void)d.e.begin_array({.count = 1});
     (void)d.e.null();
     BOOST_TEST(d.e.noop().error() == ub::errc::invalid_state);
 }
@@ -286,8 +293,9 @@ void misuse(F const& preamble, G const& failing, ub::errc why) {
     BOOST_TEST(!s.e.error());
     auto const before = s.out;
     auto const r = failing(s.e);
-    if (!BOOST_TEST(r.error() == why))
-        std::printf("got %s\n", r.error().message().c_str());
+    if (!BOOST_TEST(r.error() == why)) {
+        std::println("got {}", r.error().message());
+    }
     // Nothing is written by a refused call, and the error is kept.
     BOOST_TEST_EQ(s.out, before);
     BOOST_TEST(s.e.error() == why);
@@ -302,9 +310,9 @@ void misuse(F const& preamble, G const& failing, ub::errc why) {
 }
 
 void misuses() {
-    auto nothing = [](encoder&) {};
-    auto in_object = [](encoder& e) { (void)e.begin_object(); };
-    auto in_array = [](encoder& e) { (void)e.begin_array(); };
+    auto const nothing = [](encoder&) {};
+    auto const in_object = [](encoder& e) { (void)e.begin_object(); };
+    auto const in_array = [](encoder& e) { (void)e.begin_array(); };
     using ub::errc;
     misuse(nothing, [](encoder& e) { return e.key("a"); }, errc::unexpected_key);
     misuse(in_array, [](encoder& e) { return e.key("a"); }, errc::unexpected_key);
@@ -316,38 +324,42 @@ void misuses() {
     misuse(nothing, [](encoder& e) { return e.end_array(); }, errc::unexpected_close);
     misuse([](encoder& e) { (void)e.begin_object(), (void)e.key("a"); },
            [](encoder& e) { return e.end_object(); }, errc::missing_value);
-    misuse([](encoder& e) { (void)e.begin_array({2}), (void)e.null(); },
+    misuse([](encoder& e) { (void)e.begin_array({.count = 2}), (void)e.null(); },
            [](encoder& e) { return e.end_array(); }, errc::count_mismatch);
-    misuse([](encoder& e) { (void)e.begin_array({1}), (void)e.null(); },
+    misuse([](encoder& e) { (void)e.begin_array({.count = 1}), (void)e.null(); },
            [](encoder& e) { return e.null(); }, errc::count_mismatch);
-    misuse([](encoder& e) { (void)e.begin_object({0}); }, [](encoder& e) { return e.key("a"); },
-           errc::count_mismatch);
+    misuse([](encoder& e) { (void)e.begin_object({.count = 0}); },
+           [](encoder& e) { return e.key("a"); }, errc::count_mismatch);
     misuse([](encoder& e) { (void)e.null(); }, [](encoder& e) { return e.null(); },
            errc::trailing_data);
     misuse([](encoder& e) { (void)e.begin_array(), (void)e.end_array(); },
            [](encoder& e) { return e.begin_array(); }, errc::trailing_data);
     misuse(
-        nothing, [](encoder& e) { return e.begin_array({std::nullopt, ub::marker::uint8}); },
+        nothing,
+        [](encoder& e) {
+            return e.begin_array({.count = std::nullopt, .type = ub::marker::uint8});
+        },
         errc::missing_count);
     misuse(
-        nothing, [](encoder& e) { return e.begin_array({1, ub::marker::noop}); },
+        nothing, [](encoder& e) { return e.begin_array({.count = 1, .type = ub::marker::noop}); },
         errc::invalid_container_type);
     misuse(
-        nothing, [](encoder& e) { return e.begin_object({1, ub::marker::array_end}); },
+        nothing,
+        [](encoder& e) { return e.begin_object({.count = 1, .type = ub::marker::array_end}); },
         errc::invalid_container_type);
-    misuse([](encoder& e) { (void)e.begin_array({2, ub::marker::uint8}); },
+    misuse([](encoder& e) { (void)e.begin_array({.count = 2, .type = ub::marker::uint8}); },
            [](encoder& e) { return e.integer(256); }, errc::integer_overflow);
-    misuse([](encoder& e) { (void)e.begin_array({2, ub::marker::uint8}); },
-           [](encoder& e) { return e.integer(std::uint64_t{1} << 63); }, errc::integer_overflow);
-    misuse([](encoder& e) { (void)e.begin_array({2, ub::marker::uint8}); },
+    misuse([](encoder& e) { (void)e.begin_array({.count = 2, .type = ub::marker::uint8}); },
+           [](encoder& e) { return e.integer(std::uint64_t{1} << 63U); }, errc::integer_overflow);
+    misuse([](encoder& e) { (void)e.begin_array({.count = 2, .type = ub::marker::uint8}); },
            [](encoder& e) { return e.string("x"); }, errc::type_mismatch);
-    misuse([](encoder& e) { (void)e.begin_array({2, ub::marker::boolean_true}); },
+    misuse([](encoder& e) { (void)e.begin_array({.count = 2, .type = ub::marker::boolean_true}); },
            [](encoder& e) { return e.boolean(false); }, errc::type_mismatch);
-    misuse([](encoder& e) { (void)e.begin_array({2, ub::marker::float32}); },
+    misuse([](encoder& e) { (void)e.begin_array({.count = 2, .type = ub::marker::float32}); },
            [](encoder& e) { return e.float64(1.0); }, errc::type_mismatch);
-    misuse([](encoder& e) { (void)e.begin_array({2, ub::marker::int8}); },
+    misuse([](encoder& e) { (void)e.begin_array({.count = 2, .type = ub::marker::int8}); },
            [](encoder& e) { return e.integer(1, ub::marker::uint8); }, errc::type_mismatch);
-    misuse([](encoder& e) { (void)e.begin_array({2, ub::marker::array_begin}); },
+    misuse([](encoder& e) { (void)e.begin_array({.count = 2, .type = ub::marker::array_begin}); },
            [](encoder& e) { return e.begin_object(); }, errc::type_mismatch);
     misuse(nothing, [](encoder& e) { return e.string("\xff"); }, errc::invalid_utf8);
     misuse(in_object, [](encoder& e) { return e.key("\xc0\x80"); }, errc::invalid_utf8);
@@ -403,7 +415,7 @@ void non_finite_policies() {
                       as_null),
                   "5b 24 5a 23 55 01");
     session s(as_null);
-    (void)s.e.begin_array({1, ub::marker::float64});
+    (void)s.e.begin_array({.count = 1, .type = ub::marker::float64});
     BOOST_TEST(s.e.float64(std::nan("")).error() == ub::errc::unsupported_value);
 }
 
@@ -431,15 +443,17 @@ void budgets_and_sinks() {
     ub::encoder<ub::span_sink> tight{ub::span_sink(storage)};
     auto const r = tight.string("abc");
     BOOST_TEST(r.error() == webcpp::wire::errc::insufficient_buffer);
-    BOOST_TEST_EQ(tight.sink().written().size(), 3u);
+    auto const kept = tight.sink().written();
+    BOOST_TEST_EQ(kept.size(), 3u);
     std::array<std::byte, 2> tiny{};
     ub::encoder<ub::span_sink> none{ub::span_sink(tiny)};
     BOOST_TEST(none.string("abc").error() == webcpp::wire::errc::insufficient_buffer);
-    BOOST_TEST_EQ(none.sink().written().size(), 0u);
+    auto const nothing = none.sink().written();
+    BOOST_TEST_EQ(nothing.size(), 0u);
     BOOST_TEST(tight.null().error() == webcpp::wire::errc::insufficient_buffer);
     // A counting sink sizes the output exactly.
     ub::encoder<ub::count_sink> count{ub::count_sink{}};
-    (void)count.begin_array({2, ub::marker::uint8});
+    (void)count.begin_array({.count = 2, .type = ub::marker::uint8});
     (void)count.integer(1);
     (void)count.integer(2);
     (void)count.end_array();
@@ -474,10 +488,10 @@ void round_trip_of_every_construct() {
     (void)e.key("s");
     (void)e.string("\xc3\xa9");
     (void)e.key("a");
-    (void)e.begin_array({2, ub::marker::array_begin});
+    (void)e.begin_array({.count = 2, .type = ub::marker::array_begin});
     (void)e.begin_array();
     (void)e.end_array();
-    (void)e.begin_array({1});
+    (void)e.begin_array({.count = 1});
     (void)e.integer(std::uint64_t{18446744073709551615ULL});
     (void)e.end_array();
     (void)e.end_array();
@@ -497,7 +511,7 @@ void jsoncons_differences() {
     BOOST_TEST(bad.e.string("\xff").error() == ub::errc::invalid_utf8);
     BOOST_TEST(bad.out.empty());
     // J17: an unsigned value above the int64 range is written as H, never dropped.
-    BOOST_TEST_EQ(encode([](auto& e) { (void)e.integer(std::uint64_t{1} << 63); }).substr(0, 8),
+    BOOST_TEST_EQ(encode([](auto& e) { (void)e.integer(std::uint64_t{1} << 63U); }).substr(0, 8),
                   "48 55 13");
     // J18: infinity and NaN are refused by default, never written silently.
     session inf;

@@ -15,12 +15,15 @@
 
 #include <boost/describe.hpp>
 
+#include <cstddef>
 #include <cstdint>
-#include <cstdio>
+#include <print>
 #include <string>
 #include <string_view>
 #include <unordered_map>
 #include <vector>
+
+namespace {
 
 struct file_entry {
     std::string name;
@@ -29,8 +32,12 @@ struct file_entry {
 };
 BOOST_DESCRIBE_STRUCT(file_entry, (), (name, size))
 
+}  // namespace
+
 template <>
 inline constexpr std::string_view webcpp::wire::field_name<&file_entry::size> = "length";
+
+namespace {
 
 struct manifest {
     std::vector<file_entry> files;
@@ -39,23 +46,32 @@ struct manifest {
 };
 BOOST_DESCRIBE_STRUCT(manifest, (), (files, tags))
 
-namespace ub = webcpp::ubjson;
-
 void print_hex(std::string_view bytes) {
-    for (std::size_t i = 0; i < bytes.size(); ++i)
-        std::printf("%s%02x", i % 16 ? " " : (i ? "\n  " : "  "),
-                    static_cast<unsigned char>(bytes[i]));
-    std::printf("\n");
+    for (std::size_t i = 0; i < bytes.size(); ++i) {
+        char const* separator = " ";
+        if (i % 16 == 0) {
+            separator = i == 0 ? "  " : "\n  ";
+        }
+        std::print("{}{:02x}", separator, static_cast<unsigned char>(bytes[i]));
+    }
+    std::print("\n");
 }
+
+}  // namespace
+
+namespace ub = webcpp::ubjson;
 
 int main() {
     boost::system::error_code ec;
-    manifest const m{{{"demo", 42}, {"big", 1ULL << 63}}, {{"kind", "test"}}};
+    manifest const m{
+        .files = {{.name = "demo", .size = 42}, {.name = "big", .size = 1ULL << 63U}},
+        .tags = {{"kind", "test"}},
+    };
 
     // Records are counted objects in declaration order; 2^63 is above the
     // int64 range, so it is written as H with its exact decimal spelling.
     std::string const bytes = ub::serialize(m, ec);
-    std::printf("serialize: %zu bytes\n", bytes.size());
+    std::println("serialize: {} bytes", bytes.size());
     print_hex(bytes);
 
     // tag::parser_for[]
@@ -68,7 +84,8 @@ int main() {
         parser.write_some(at + 5 < bytes.size(), piece.data(), piece.size(), ec);
     }
     // end::parser_for[]
-    std::printf("parser_for: %s, equal %d\n", ec ? ec.message().c_str() : "ok", streamed == m);
+    std::println("parser_for: {}, equal {:d}", ec ? ec.message().c_str() : "ok",
+                 static_cast<int>(streamed == m));
 
     // tag::cursor[]
     // A cursor drives the same typed reader through the generic pump.
@@ -77,27 +94,29 @@ int main() {
     ub::adapters::typed_reader<manifest> reader(pulled);
     webcpp::wire::drive(cursor, reader, ec);
     // end::cursor[]
-    std::printf("cursor: %s, equal %d\n", ec ? ec.message().c_str() : "ok", pulled == m);
+    std::println("cursor: {}, equal {:d}", ec ? ec.message().c_str() : "ok",
+                 static_cast<int>(pulled == m));
 
     // tag::project[]
     // An index answers questions without copying; project converts a subtree.
     auto document = ub::parse_view(ub::as_bytes(bytes));
-    if (!document)
+    if (!document) {
         return 1;
+    }
     auto files = document->root().at("files");
-    std::printf("files: %zu entries, %zu index slots\n", files->as_array()->size(),
-                document->record_count());
+    std::println("files: {} entries, {} index slots", files->as_array()->size(),
+                 document->record_count());
     std::vector<file_entry> projected;
     ub::adapters::project(*files, projected, ec);
     // end::project[]
-    std::printf("project: %s, second length %llu\n", ec ? ec.message().c_str() : "ok",
-                static_cast<unsigned long long>(projected.at(1).size));
+    std::println("project: {}, second length {}", ec ? ec.message().c_str() : "ok",
+                 static_cast<unsigned long long>(projected.at(1).size));
 
     // Integers convert exactly: 2^63 does not fit an int64_t.
     std::int64_t narrow{};
     auto length = files->at(1)->at("length");
     ub::adapters::project(*length, narrow, ec);
-    std::printf("into int64: %s\n", ec.message().c_str());
+    std::println("into int64: {}", ec.message());
 }
 
 // end::program[]

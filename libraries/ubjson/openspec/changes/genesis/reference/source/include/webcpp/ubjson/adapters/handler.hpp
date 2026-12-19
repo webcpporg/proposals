@@ -105,20 +105,21 @@ public:
     /** Forget a previous root and re-arm a restartable visitor.
         @return true.
     */
-    bool on_document_begin(code&) {
+    bool on_document_begin(code& /*ec*/) {
         number_.clear();
         held_.clear();
         skipping_ = 0;
         paused_ = false;
-        if constexpr (requires { visitor_.restart(); })
+        if constexpr (requires { visitor_.restart(); }) {
             visitor_.restart();
+        }
         return true;
     }
 
     /** Nothing to check: the machine completed the root.
         @return true.
     */
-    bool on_document_end(code&) { return true; }
+    bool on_document_end(code& /*ec*/) { return true; }
 
     /** Translate one native event and offer it to the visitor.
         @param e Native event of the token machine.
@@ -127,30 +128,35 @@ public:
     */
     bool on_event(event const& e, code& ec) {
         paused_ = false;
-        if (e.kind == event_kind::noop)
+        if (e.kind == event_kind::noop) {
             return true;
+        }
         if (held_) {
             // Only the rest of the refused string or key can follow its fragment.
-            if (e.partial)
+            if (e.partial) {
                 return true;
+            }
             ec = held_;
             held_.clear();
             return false;
         }
         if (skipping_ != 0) {
-            if (opens(e))
+            if (opens(e)) {
                 ++skipping_;
-            else if (closes(e))
+            } else if (closes(e)) {
                 --skipping_;
+            }
             return true;
         }
         wire::event generic;
         if (e.kind == event_kind::high_precision && (e.partial || !e.first())) {
-            if (e.first())
+            if (e.first()) {
                 number_.clear();
+            }
             number_.append(as_text(e.data));
-            if (e.partial)
+            if (e.partial) {
                 return true;
+            }
             generic = e.to_wire();
             generic.partial = false;
             generic.data = as_bytes(number_);
@@ -161,16 +167,18 @@ public:
         }
         auto const action = visitor_(generic, ec);
         if (ec) {
-            if (!e.partial)
+            if (!e.partial) {
                 return false;
+            }
             held_ = ec;
             ec.clear();
             return true;
         }
-        if (action == wire::flow::skip && opens(e))
+        if (action == wire::flow::skip && opens(e)) {
             skipping_ = 1;
-        else if (action == wire::flow::stop)
+        } else if (action == wire::flow::stop) {
             paused_ = true;
+        }
         return true;
     }
 };
@@ -198,8 +206,9 @@ public:
         Without a destination every event reports invalid_argument. */
     void restart() {
         reader_.reset();
-        if (out_)
+        if (out_) {
             reader_.emplace(*out_, options_);
+        }
     }
 
     /** Whether the root value is complete.

@@ -25,9 +25,9 @@
 #include <array>
 #include <bit>
 #include <cstdint>
-#include <cstdio>
 #include <limits>
 #include <map>
+#include <print>
 #include <random>
 #include <string>
 #include <vector>
@@ -35,7 +35,6 @@
 namespace {
 
 using namespace test;
-using model::file_entry;
 using model::manifest;
 
 constexpr std::uint64_t seed = 20261219;
@@ -69,12 +68,15 @@ struct sample {
 
     static bool same(std::map<std::string, double> const& a,
                      std::map<std::string, double> const& b) {
-        if (a.size() != b.size())
+        if (a.size() != b.size()) {
             return false;
-        for (auto i = a.begin(), j = b.begin(); i != a.end(); ++i, ++j)
-            if (i->first != j->first ||
-                std::bit_cast<std::uint64_t>(i->second) != std::bit_cast<std::uint64_t>(j->second))
+        }
+        for (auto i = a.begin(), j = b.begin(); i != a.end(); ++i, ++j) {
+            if (i->first != j->first || std::bit_cast<std::uint64_t>(i->second) !=
+                                            std::bit_cast<std::uint64_t>(j->second)) {
                 return false;
+            }
+        }
         return true;
     }
 };
@@ -90,8 +92,11 @@ class generator {
     template <class T>
     T integer() {
         // Boundaries and their neighbours are as likely as any random value.
+        // The parentheses keep windows.h's min and max macros out.
+        // NOLINTBEGIN(readability-redundant-parentheses)
         constexpr auto lo = (std::numeric_limits<T>::min)();
         constexpr auto hi = (std::numeric_limits<T>::max)();
+        // NOLINTEND(readability-redundant-parentheses)
         switch (pick(8)) {
             case 0: return lo;
             case 1: return hi;
@@ -105,11 +110,12 @@ class generator {
 
     std::string text() {
         static constexpr std::array<std::string_view, 9> pieces{
-            "a", "Z", "name", "", "\xc3\xa9", "\xe2\x82\xac", "\xf0\x9f\x98\x80", "N[", "\0"};
+            "a", "Z", "name", "", "\xc3\xa9", "\xe2\x82\xac", "\xf0\x9f\x98\x80", "N[", "\0",
+        };
         std::string s;
-        for (auto n = pick(5); n; --n) {
+        for (auto n = pick(5); n != 0u; --n) {
             auto const p = pieces[pick(pieces.size())];
-            s += p.empty() && pick(2) ? std::string(1, '\0') : std::string(p);
+            s += p.empty() && (pick(2) != 0u) ? std::string(1, '\0') : std::string(p);
         }
         return s;
     }
@@ -131,24 +137,29 @@ public:
         v.f = std::bit_cast<float>(static_cast<std::uint32_t>(rng_()));
         v.d = std::bit_cast<double>(rng_());
         v.text = text();
-        for (auto n = pick(3) == 0 ? pick(200) : pick(4); n; --n)
+        for (auto n = pick(3) == 0 ? pick(200) : pick(4); n != 0u; --n) {
             v.blob.push_back(static_cast<std::byte>(rng_()));
-        for (auto rows = pick(4); rows; --rows) {
+        }
+        for (auto rows = pick(4); rows != 0u; --rows) {
             std::vector<int> row;
-            for (auto n = pick(4); n; --n)
+            for (auto n = pick(4); n != 0u; --n) {
                 row.push_back(integer<int>());
+            }
             v.grid.push_back(std::move(row));
         }
-        for (auto n = pick(4); n; --n)
+        for (auto n = pick(4); n != 0u; --n) {
             v.weights[text()] = std::bit_cast<double>(rng_());
-        for (auto n = pick(4); n; --n)
-            v.m.files.push_back({text(), integer<std::uint64_t>()});
-        for (auto n = pick(3); n; --n)
+        }
+        for (auto n = pick(4); n != 0u; --n) {
+            v.m.files.push_back({.name = text(), .size = integer<std::uint64_t>()});
+        }
+        for (auto n = pick(3); n != 0u; --n) {
             v.m.tags[text()] = text();
+        }
         return v;
     }
 
-    std::size_t below(std::size_t n) { return n ? static_cast<std::size_t>(pick(n)) : 0; }
+    std::size_t below(std::size_t n) { return (n != 0u) ? static_cast<std::size_t>(pick(n)) : 0; }
 };
 
 ub::encode_options lossless() {
@@ -160,14 +171,16 @@ ub::encode_options lossless() {
 std::string drain(ub::serializer& sr, std::size_t chunk, code& ec) {
     std::string out;
     std::vector<char> buffer(chunk);
-    while (!sr.done() && !ec)
+    while (!sr.done() && !ec) {
         out.append(sr.read(buffer.data(), buffer.size(), ec));
+    }
     return out;
 }
 
 void round_trips_and_mutations() {
     generator g(seed);
-    std::size_t total = 0, accepted_mutations = 0;
+    std::size_t total = 0;
+    std::size_t accepted_mutations = 0;
     ub::serializer sr;
     for (int i = 0; i < 400; ++i) {
         auto const value = g.next();
@@ -197,8 +210,9 @@ void round_trips_and_mutations() {
         auto const mv = read_view<sample>(mutated);
         ok = BOOST_TEST_EQ(mp.error, mc.error) && ok;
         ok = BOOST_TEST_EQ(ms.error, mc.error) && ok;
-        if (mc.error)
+        if (mc.error) {
             ok = BOOST_TEST_EQ(ms.offset, mc.offset) && ok;
+        }
         ok = BOOST_TEST_EQ(!mp.error, !mv.error) && ok;
         if (!mp.error) {
             ++accepted_mutations;
@@ -206,13 +220,13 @@ void round_trips_and_mutations() {
                  ok;
         }
         if (!ok) {
-            std::printf("seed %llu value %d mutated at %zu: %s\n",
-                        static_cast<unsigned long long>(seed), i, at, to_hex(in).c_str());
+            std::println("seed {} value {} mutated at {}: {}",
+                         static_cast<unsigned long long>(seed), i, at, to_hex(in));
             return;
         }
     }
-    std::printf("seed %llu: 400 values, %zu bytes, %zu mutations still valid\n",
-                static_cast<unsigned long long>(seed), total, accepted_mutations);
+    std::println("seed {}: 400 values, {} bytes, {} mutations still valid",
+                 static_cast<unsigned long long>(seed), total, accepted_mutations);
     BOOST_TEST(total > 20000);
 }
 

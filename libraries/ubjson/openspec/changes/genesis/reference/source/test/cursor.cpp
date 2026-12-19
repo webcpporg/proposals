@@ -16,12 +16,14 @@
 
 #include <boost/describe.hpp>
 
+#include <array>
 #include <bit>
 #include <cstdint>
 #include <string>
 #include <string_view>
 #include <vector>
 
+namespace {
 namespace model {
 struct file_entry {
     std::string name;
@@ -30,6 +32,7 @@ struct file_entry {
 };
 BOOST_DESCRIBE_STRUCT(file_entry, (), (name, size))
 }  // namespace model
+}  // namespace
 
 template <>
 inline constexpr std::string_view webcpp::wire::field_name<&model::file_entry::size> = "length";
@@ -44,17 +47,17 @@ static_assert(std::convertible_to<ub::event, wire::event>);
 
 void priming() {
     auto const in = hex("5b 55 01 5d");
-    ub::cursor c(in);
+    ub::cursor const c(in);
     BOOST_TEST(!c.done());
     BOOST_TEST(c.current().kind == ub::event_kind::array_begin);
     code ec;
     auto const bad_in = hex("41");
-    ub::cursor bad(bad_in, ec);
+    ub::cursor const bad(bad_in, ec);
     BOOST_TEST(ec == ub::errc::invalid_marker);
     BOOST_TEST(bad.done());
     BOOST_TEST_EQ(bad.error_offset(), 0u);
     code fine;
-    ub::cursor good(in, fine);
+    ub::cursor const good(in, fine);
     BOOST_TEST(!fine);
     BOOST_TEST(!good.done());
 }
@@ -93,17 +96,74 @@ void offsets_and_positions() {
     using k = ub::event_kind;
     using p = wire::position;
     std::vector<row> const want{
-        {k::object_begin, 1, 2, 2, p::root, 0, false},
-        {k::key, 2, 4, 5, p::key, 1, true},
-        {k::array_begin, 5, 11, 11, p::value, 1, false},
-        {k::integer, 11, 11, 12, p::element, 2, true},
-        {k::integer, 12, 12, 13, p::element, 2, true},
-        {k::array_end, 5, 13, 13, p::value, 1, false},
-        {k::object_end, 1, 14, 14, p::root, 0, false},
+        {
+            .kind = k::object_begin,
+            .begin = 1,
+            .payload = 2,
+            .end = 2,
+            .where = p::root,
+            .depth = 0,
+            .typed = false,
+        },
+        {
+            .kind = k::key,
+            .begin = 2,
+            .payload = 4,
+            .end = 5,
+            .where = p::key,
+            .depth = 1,
+            .typed = true,
+        },
+        {
+            .kind = k::array_begin,
+            .begin = 5,
+            .payload = 11,
+            .end = 11,
+            .where = p::value,
+            .depth = 1,
+            .typed = false,
+        },
+        {
+            .kind = k::integer,
+            .begin = 11,
+            .payload = 11,
+            .end = 12,
+            .where = p::element,
+            .depth = 2,
+            .typed = true,
+        },
+        {
+            .kind = k::integer,
+            .begin = 12,
+            .payload = 12,
+            .end = 13,
+            .where = p::element,
+            .depth = 2,
+            .typed = true,
+        },
+        {
+            .kind = k::array_end,
+            .begin = 5,
+            .payload = 13,
+            .end = 13,
+            .where = p::value,
+            .depth = 1,
+            .typed = false,
+        },
+        {
+            .kind = k::object_end,
+            .begin = 1,
+            .payload = 14,
+            .end = 14,
+            .where = p::root,
+            .depth = 0,
+            .typed = false,
+        },
     };
     for (auto const& w : want) {
-        if (!BOOST_TEST(!c.done()))
+        if (!BOOST_TEST(!c.done())) {
             return;
+        }
         auto const& e = c.current();
         BOOST_TEST(e.kind == w.kind);
         BOOST_TEST_EQ(e.begin, w.begin);
@@ -179,7 +239,7 @@ void sticky_failure() {
 void framing() {
     // A sequence: roots with no-op bytes between and around them.
     auto const seq = hex("4e 5a 4e 55 01 4e 4e 5b 5d 4e");
-    auto r = cursor_whole(seq, {}, ub::framing::sequence);
+    auto const r = cursor_whole(seq, {}, ub::framing::sequence);
     BOOST_TEST(!r.error);
     BOOST_TEST_EQ(r.trace, "Z U1 [ ]");
     // Offsets stay absolute across roots.
@@ -193,12 +253,12 @@ void framing() {
     BOOST_TEST(cursor_whole({}).error == ub::errc::incomplete);
     BOOST_TEST(cursor_whole(hex("4e 4e")).error == ub::errc::incomplete);
     // A truncated later root is incomplete, not the end of the sequence.
-    auto t = cursor_whole(hex("5a 5b 55"), {}, ub::framing::sequence);
+    auto const t = cursor_whole(hex("5a 5b 55"), {}, ub::framing::sequence);
     BOOST_TEST(t.error == ub::errc::incomplete);
     BOOST_TEST_EQ(t.offset, 3u);
     BOOST_TEST_EQ(t.trace, "Z [");
     // Two roots under single framing are trailing data.
-    auto s = cursor_whole(hex("5a 4e 5a"));
+    auto const s = cursor_whole(hex("5a 4e 5a"));
     BOOST_TEST(s.error == ub::errc::trailing_data);
     BOOST_TEST_EQ(s.offset, 2u);
     BOOST_TEST_EQ(s.trace, "Z");
@@ -214,7 +274,7 @@ void framing() {
 struct key_printer {
     std::string out;
 
-    wire::flow operator()(wire::event const& e, code&) {
+    wire::flow operator()(wire::event const& e, code& /*ec*/) {
         if (e.where == wire::position::key) {
             out += std::string(wire::as_text(e.data)) + "@" + std::to_string(e.depth) + " ";
         }
@@ -252,25 +312,25 @@ void drive() {
 }
 
 void wire_projection() {
-    auto first = [](std::string const& h) {
+    auto const first = [](std::string const& h) {
         static std::vector<bytes> keep;
         keep.push_back(hex(h));
         return ub::cursor(keep.back()).wire_event();
     };
-    auto n = first("69 80");
+    auto const n = first("69 80");
     BOOST_TEST(n.kind == wire::event_kind::integer);
     BOOST_TEST(n.negative);
     BOOST_TEST_EQ(n.argument, 127u);
-    auto f = first("64 3f 80 00 00");
+    auto const f = first("64 3f 80 00 00");
     BOOST_TEST(f.kind == wire::event_kind::floating);
     BOOST_TEST_EQ(f.width, 32);
     BOOST_TEST_EQ(f.argument, 0x3f800000u);
     BOOST_TEST_EQ(f.number, 1.0);
     // A signaling NaN widens to double without being quieted.
-    auto snan = first("64 7f a0 00 01");
+    auto const snan = first("64 7f a0 00 01");
     BOOST_TEST_EQ(snan.argument, 0x7fa00001u);
     BOOST_TEST_EQ(std::bit_cast<std::uint64_t>(snan.number), 0x7ff4000020000000ULL);
-    auto ch = first("43 61");
+    auto const ch = first("43 61");
     BOOST_TEST(ch.kind == wire::event_kind::text);
     BOOST_TEST_EQ(wire::as_text(ch.data), "a");
 
@@ -283,17 +343,26 @@ void wire_projection() {
         std::uint64_t argument;
     };
 
-    integral_case const integers[] = {
-        {"48 55 01 35", false, 5},
-        {"48 55 02 2d 30", false, 0},
-        {"48 55 02 2d 31", true, 0},
-        {"48 55 13 39 32 32 33 33 37 32 30 33 36 38 35 34 37 37 35 38 30 38", false,
-         9223372036854775808ULL},
-        {"48 55 14 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 35", false,
-         18446744073709551615ULL},
-        {"48 55 15 2d 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 36", true,
-         18446744073709551615ULL},
-    };
+    auto const integers = std::to_array<integral_case>({
+        {.in = "48 55 01 35", .negative = false, .argument = 5},
+        {.in = "48 55 02 2d 30", .negative = false, .argument = 0},
+        {.in = "48 55 02 2d 31", .negative = true, .argument = 0},
+        {
+            .in = "48 55 13 39 32 32 33 33 37 32 30 33 36 38 35 34 37 37 35 38 30 38",
+            .negative = false,
+            .argument = 9223372036854775808ULL,
+        },
+        {
+            .in = "48 55 14 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 35",
+            .negative = false,
+            .argument = 18446744073709551615ULL,
+        },
+        {
+            .in = "48 55 15 2d 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 36",
+            .negative = true,
+            .argument = 18446744073709551615ULL,
+        },
+    });
     for (auto const& c : integers) {
         auto const e = first(c.in);
         BOOST_TEST(e.kind == wire::event_kind::integer);
@@ -306,12 +375,16 @@ void wire_projection() {
     // Wire's generic conversion reads "-0" into an unsigned type, as the UBJSON binding does.
     auto const zero = wire::to_integer<std::uint32_t>(first("48 55 02 2d 30"));
     BOOST_TEST(zero.has_value() && *zero == 0u);
-    char const* const decimals[][2] = {
-        {"48 55 14 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 36",
-         "18446744073709551616"},
-        {"48 55 15 2d 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 37",
-         "-18446744073709551617"},
-    };
+    auto const decimals = std::to_array<std::array<char const*, 2>>({
+        {
+            "48 55 14 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 36",
+            "18446744073709551616",
+        },
+        {
+            "48 55 15 2d 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 37",
+            "-18446744073709551617",
+        },
+    });
     for (auto const& d : decimals) {
         auto const e = first(d[0]);
         BOOST_TEST(e.kind == wire::event_kind::decimal);
@@ -319,7 +392,7 @@ void wire_projection() {
         BOOST_TEST(e.count && *e.count == std::string_view(d[1]).size());
         BOOST_TEST(wire::to_integer<std::int64_t>(e).error() == wire::errc::type_mismatch);
     }
-    auto frac = first("48 55 03 31 2e 35");
+    auto const frac = first("48 55 03 31 2e 35");
     BOOST_TEST(frac.kind == wire::event_kind::native);
     BOOST_TEST_EQ(frac.subtype, 'H');
     BOOST_TEST_EQ(wire::as_text(frac.data), "1.5");
@@ -327,10 +400,10 @@ void wire_projection() {
     BOOST_TEST(arr.kind == wire::event_kind::begin_array);
     BOOST_TEST(arr.count && *arr.count == 2u);
     BOOST_TEST_EQ(arr.subtype, 'U');
-    auto open = first("7b 7d");
+    auto const open = first("7b 7d");
     BOOST_TEST(open.kind == wire::event_kind::begin_map);
     BOOST_TEST(!open.count);
-    auto t = first("54");
+    auto const t = first("54");
     BOOST_TEST(t.kind == wire::event_kind::boolean);
     BOOST_TEST_EQ(t.argument, 1u);
 }

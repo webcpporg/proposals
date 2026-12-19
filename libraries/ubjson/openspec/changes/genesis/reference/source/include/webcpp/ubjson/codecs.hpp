@@ -23,6 +23,7 @@
 #include <boost/system/error_code.hpp>
 #include <boost/system/result.hpp>
 
+#include <array>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
@@ -62,8 +63,9 @@ boost::system::result<std::size_t> count_encoding(format const& fmt, T const& va
     wire_writer<encoder<count_sink>> writer{out};
     do {
         auto const step = traversal(writer);
-        if (!step)
+        if (!step) {
             return step.error();
+        }
     } while (!traversal.done());
     return out.bytes_written();
 }
@@ -98,10 +100,14 @@ struct value_codec<ubjson::format, T> {
     */
     static std::size_t encoded_size(ubjson::format const& fmt, T const& x) {
         auto const n = ubjson::adapters::detail::count_encoding(fmt, x);
-        if (n)
+        if (n) {
             return *n;
-        if (n.error() == ubjson::errc::output_limit_exceeded)
+        }
+        if (n.error() == ubjson::errc::output_limit_exceeded) {
+            // The parentheses keep windows.h's max macro out.
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
             return (std::numeric_limits<std::size_t>::max)();
+        }
         return 0;
     }
 
@@ -116,26 +122,30 @@ struct value_codec<ubjson::format, T> {
         if (out.empty()) {
             // No UBJSON root is empty: report a sizing failure, else the short output.
             auto const n = ubjson::adapters::detail::count_encoding(fmt, x);
-            if (!n)
+            if (!n) {
                 return n.error();
+            }
             return error::output_too_small;
         }
         ubjson::serializer writer;
         writer.reset(std::addressof(x), fmt.output);
         boost::system::error_code ec;
         auto const bytes = writer.read(std::as_writable_bytes(out), ec);
-        if (ec)
+        if (ec) {
             return ec;
+        }
         if (!writer.done()) {
             // Closing a counted container writes nothing, so the root can
             // still have steps after its last byte: run them with a scratch
             // byte, which must stay unused.
-            std::byte scratch[1];
+            std::array<std::byte, 1> scratch{};
             auto const extra = writer.read(std::span<std::byte>(scratch), ec);
-            if (ec)
+            if (ec) {
                 return ec;
-            if (!extra.empty() || !writer.done())
+            }
+            if (!extra.empty() || !writer.done()) {
                 return error::output_too_small;
+            }
         }
         return bytes.size();
     }
@@ -151,9 +161,11 @@ struct value_codec<ubjson::format, T> {
     {
         T value{};
         boost::system::error_code ec;
-        ubjson::parse_into(value, std::as_bytes(input), ec, ubjson::parse_options{fmt.limits});
-        if (ec)
+        ubjson::parse_into(value, std::as_bytes(input), ec,
+                           ubjson::parse_options{.limits = fmt.limits});
+        if (ec) {
             return ec;
+        }
         return value;
     }
 };

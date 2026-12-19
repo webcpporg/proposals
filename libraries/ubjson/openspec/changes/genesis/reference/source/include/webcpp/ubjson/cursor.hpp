@@ -68,8 +68,12 @@ class cursor {
             if (machine_.done()) {
                 if (framing_ == framing::single) {
                     position_ += detail::leading_noops(input_.subspan(position_));
-                    if (position_ != input_.size())
-                        return stop(make_error_code(errc::trailing_data), position_);
+                    if (position_ != input_.size()) {
+                        {
+                            stop(make_error_code(errc::trailing_data), position_);
+                        }
+                        return;
+                    }
                     done_ = true;
                     return;
                 }
@@ -78,18 +82,25 @@ class cursor {
             auto const s = machine_.next(input_.subspan(position_), true);
             position_ += s.consumed;
             switch (s.result) {
-                case detail::machine::status::failed:
-                    return stop(machine_.error(), machine_.error_offset());
+                case detail::machine::status::failed: {
+                    stop(machine_.error(), machine_.error_offset());
+                    return;
+                }
                 case detail::machine::status::need_input:
                     // Only no-op bytes since the last root boundary.
-                    if (framing_ == framing::single && !roots_)
-                        return stop(make_error_code(errc::incomplete), position_);
+                    if (framing_ == framing::single && !roots_) {
+                        {
+                            stop(make_error_code(errc::incomplete), position_);
+                        }
+                        return;
+                    }
                     done_ = true;
                     return;
                 case detail::machine::status::complete: continue;
                 case detail::machine::status::event:
-                    if (machine_.current().kind == event_kind::noop)
+                    if (machine_.current().kind == event_kind::noop) {
                         continue;
+                    }
                     roots_ = true;
                     return;
             }
@@ -97,6 +108,9 @@ class cursor {
     }
 
 public:
+    // readability-trailing-comma takes the comma after an empty {} argument for a
+    // trailing comma of that list.
+    // NOLINTBEGIN(readability-trailing-comma)
     /** Bind stable input and read the first event.
 
         A failure while priming is stored: done() is true and next() reports it.
@@ -128,6 +142,7 @@ public:
     template <class R>
         requires(std::ranges::contiguous_range<R> && !std::ranges::borrowed_range<R>)
     explicit cursor(R&&, parse_options const& = {}, ubjson::framing = framing::single) = delete;
+    // NOLINTEND(readability-trailing-comma)
 
     /** Whether the cursor is exhausted or failed.
         @return True at the normal end and after a failure.
@@ -166,8 +181,9 @@ public:
         @param ec Cleared, or the failure.
     */
     void next(code& ec) {
-        if (!done_)
+        if (!done_) {
             advance();
+        }
         ec = error_;
     }
 
@@ -187,13 +203,15 @@ public:
         if (e.kind == event_kind::array_begin || e.kind == event_kind::object_begin) {
             auto const depth = machine_.depth();
             machine_.collapse(true);
-            while (!done_ && machine_.depth() >= depth)
+            while (!done_ && machine_.depth() >= depth) {
                 advance();
+            }
             machine_.collapse(false);
             // The machine stopped on the end event of the subtree.
         }
-        if (!done_)
+        if (!done_) {
             advance();
+        }
         ec = error_;
     }
 
@@ -202,16 +220,18 @@ public:
     void next() {
         code ec;
         next(ec);
-        if (ec)
+        if (ec) {
             boost::throw_exception(boost::system::system_error(ec), BOOST_CURRENT_LOCATION);
+        }
     }
 
     /** Skip the current subtree, throwing boost::system::system_error on failure. */
     void skip() {
         code ec;
         skip(ec);
-        if (ec)
+        if (ec) {
             boost::throw_exception(boost::system::system_error(ec), BOOST_CURRENT_LOCATION);
+        }
     }
 #endif
 };

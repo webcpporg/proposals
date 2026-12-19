@@ -134,21 +134,24 @@ boost::system::result<T> read_integer(wire::event const& e) noexcept {
     switch (e.kind) {
         case wire::event_kind::integer: {
             auto const value = wire::to_integer<T>(e);
-            if (!value)
+            if (!value) {
                 return wire_binding::error(value.error() == wire::errc::integer_overflow
                                                ? wire::errc::integer_overflow
                                                : wire::errc::type_mismatch);
-            return *value;
+            }
+            return value.unsafe_value();
         }
         case wire::event_kind::decimal:
         case wire::event_kind::native:
             if (e.kind == wire::event_kind::native &&
-                e.subtype != static_cast<std::int64_t>(marker::high_precision))
+                e.subtype != static_cast<std::int64_t>(marker::high_precision)) {
                 break;
+            }
             // The UBJSON producers deliver a number whole; a fragment comes
             // from elsewhere and cannot be converted without staging.
-            if (e.partial)
+            if (e.partial) {
                 return make_error_code(errc::unsupported_value);
+            }
             return ubjson::detail::number_to_integer<T>(as_text(e.data));
         default: break;
     }
@@ -251,7 +254,7 @@ struct input_binding : wire_binding {
 template <class Encoder>
 struct wire_writer {
     /** The encoder's result type. */
-    using result_type = typename Encoder::result_type;
+    using result_type = Encoder::result_type;
 
     /** Encoder borrowed for one step. */
     Encoder& out;
@@ -328,8 +331,9 @@ struct wire_writer {
 
 private:
     static container_header header(std::optional<std::size_t> n) noexcept {
-        if (n)
-            return {static_cast<std::uint64_t>(*n), marker::none};
+        if (n) {
+            return {.count = static_cast<std::uint64_t>(*n), .type = marker::none};
+        }
         return {};
     }
 };

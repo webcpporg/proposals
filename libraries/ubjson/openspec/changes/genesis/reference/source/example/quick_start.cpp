@@ -12,15 +12,19 @@
 #include <boost/describe.hpp>
 
 #include <cstdint>
-#include <cstdio>
+#include <print>
 #include <string>
 #include <string_view>
+
+namespace {
 
 struct file_entry {
     std::string name;
     std::uint64_t size{};
 };
 BOOST_DESCRIBE_STRUCT(file_entry, (), (name, size))
+
+}  // namespace
 
 // Every format writes `size` under the key "length".
 template <>
@@ -31,31 +35,33 @@ int main() {
     boost::system::error_code ec;
 
     // tag::serialize[]
-    file_entry const entry{"demo", 42};
+    file_entry const entry{.name = "demo", .size = 42};
     std::string const bytes = ub::serialize(entry, ec);
     // end::serialize[]
-    if (ec)
+    if (ec) {
         return 1;
-    std::printf("%zu bytes:", bytes.size());
-    for (unsigned char c : bytes)
-        std::printf(" %02x", c);
-    std::printf("\n");
+    }
+    std::print("{} bytes:", bytes.size());
+    for (unsigned char const c : bytes) {
+        std::print(" {:02x}", c);
+    }
+    std::print("\n");
 
     // tag::parse_into[]
     file_entry back;
     ub::parse_into(back, bytes, ec);
     // end::parse_into[]
-    if (ec)
+    if (ec) {
         return 1;
-    std::printf("name %s, length %llu\n", back.name.c_str(),
-                static_cast<unsigned long long>(back.size));
+    }
+    std::println("name {}, length {}", back.name, static_cast<unsigned long long>(back.size));
 
     // A closed record refuses a key it does not describe.
     ub::parse_into(back,
                    std::string_view("{U\x04nameS\x55\x01xU\x05owner"
                                     "Z}"),
                    ec);
-    std::printf("unknown key: %s\n", ec.message().c_str());
+    std::println("unknown key: {}", ec.message());
 }
 
 // end::program[]

@@ -27,11 +27,11 @@ namespace webcpp::ubjson::detail {
     @return The binary64 pattern of the same value.
 */
 [[nodiscard]] inline std::uint64_t widen_binary32(std::uint32_t bits) noexcept {
-    auto const exponent = (bits >> 23) & 0xffU;
+    auto const exponent = (bits >> 23U) & 0xffU;
     if (exponent == 0xffU) {
-        auto const sign = static_cast<std::uint64_t>(bits >> 31) << 63;
-        auto const fraction = static_cast<std::uint64_t>(bits & 0x7fffffU) << 29;
-        return sign | (std::uint64_t{0x7ff} << 52) | fraction;
+        auto const sign = static_cast<std::uint64_t>(bits >> 31U) << 63U;
+        auto const fraction = static_cast<std::uint64_t>(bits & 0x7fffffU) << 29U;
+        return sign | (std::uint64_t{0x7ff} << 52U) | fraction;
     }
     return std::bit_cast<std::uint64_t>(static_cast<double>(std::bit_cast<float>(bits)));
 }
@@ -46,20 +46,25 @@ namespace webcpp::ubjson::detail {
     @return The binary32 pattern, or nothing when narrowing would change the value.
 */
 [[nodiscard]] inline std::optional<std::uint32_t> exact_binary32(std::uint64_t bits) noexcept {
-    auto const exponent = (bits >> 52) & 0x7ffU;
+    auto const exponent = (bits >> 52U) & 0x7ffU;
     if (exponent == 0x7ffU) {
-        auto const fraction = bits & ((std::uint64_t{1} << 52) - 1);
-        if ((fraction & ((std::uint64_t{1} << 29) - 1)) != 0)
+        auto const fraction = bits & ((std::uint64_t{1} << 52U) - 1);
+        if ((fraction & ((std::uint64_t{1} << 29U) - 1)) != 0) {
             return std::nullopt;
-        auto const sign = static_cast<std::uint32_t>(bits >> 63) << 31;
-        return sign | 0x7f800000U | static_cast<std::uint32_t>(fraction >> 29);
+        }
+        auto const sign = static_cast<std::uint32_t>(bits >> 63U) << 31U;
+        return sign | 0x7f800000U | static_cast<std::uint32_t>(fraction >> 29U);
     }
     auto const value = std::bit_cast<double>(bits);
-    if (std::fabs(value) > static_cast<double>((std::numeric_limits<float>::max)()))
+    // The parentheses keep windows.h's max macro out.
+    // NOLINTNEXTLINE(readability-redundant-parentheses)
+    if (std::fabs(value) > static_cast<double>((std::numeric_limits<float>::max)())) {
         return std::nullopt;
+    }
     auto const narrow = static_cast<float>(value);
-    if (static_cast<double>(narrow) != value)
+    if (static_cast<double>(narrow) != value) {
         return std::nullopt;
+    }
     return std::bit_cast<std::uint32_t>(narrow);
 }
 
