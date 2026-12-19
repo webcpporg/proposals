@@ -27,6 +27,7 @@ using boost::system::error_code;
 using namespace std::string_literals;
 using namespace std::string_view_literals;
 
+namespace {
 namespace model {
 struct file {
     std::vector<std::string> path;
@@ -78,6 +79,7 @@ struct by_length {
     }
 };
 }  // namespace model
+}  // namespace
 
 template <>
 inline constexpr std::string_view be::adapters::field_name<&model::file::size> = "length"sv;
@@ -106,6 +108,8 @@ static_assert(unsupported<std::unordered_map<std::string, bool>>);
 static_assert(unsupported<model::recursive>);
 static_assert(unsupported<std::multimap<std::string, int>>);
 
+namespace {
+
 // Independent bytes exercise a renamed field that changes key order, empty
 // containers, binary keys and a payload with both zero and high octets.
 constexpr auto wire =
@@ -120,7 +124,7 @@ constexpr auto wire =
 
 model::torrent sample() {
     model::torrent value;
-    value.info.files = {{{"a", "b\0\xff"s}, 42}, {{}, 0}};
+    value.info.files = {{.path = {"a", "b\0\xff"s}, .size = 42}, {.path = {}, .size = 0}};
     value.info.piece_length = 16384;
     value.layers = {{"\xff", "z"}, {"a", "y"}, {"", ""}, {"\0\xff"s, "x"}};
     return value;
@@ -129,56 +133,64 @@ model::torrent sample() {
 template <class T>
 void round_trip(T const& expected, std::string_view bytes) {
     error_code ec;
-    T direct{}, projected{};
+    T direct{};
+    T projected{};
     be::parse_into(direct, bytes, ec);
     BOOST_TEST(!ec && direct == expected);
     auto doc = be::views::parse_view(be::as_bytes(bytes));
-    if (!BOOST_TEST(doc.has_value()))
+    if (!BOOST_TEST(doc.has_value())) {
         return;
+    }
     be::adapters::project(doc->root(), projected, ec);
     BOOST_TEST(!ec && projected == expected);
     BOOST_TEST(be::serialize(expected, ec) == bytes && !ec);
 }
 
 void incremental() {
-    auto expected = sample();
+    auto const expected = sample();
     model::torrent value;
-    be::parser_for<model::torrent> parser({}, &value);
+    be::parser_for<model::torrent> parser(be::parse_options(), &value);
     error_code ec;
     for (std::size_t pos = 0; pos <= wire.size(); ++pos) {
         parser.reset();
         std::string first(wire.substr(0, pos));
         auto n = parser.write_some(true, first.data(), first.size(), ec);
-        if (!BOOST_TEST(!ec && n == pos))
+        if (!BOOST_TEST(!ec && n == pos)) {
             return;
+        }
         first.assign(first.size(), '?');
-        auto rest = wire.substr(pos);
+        auto const rest = wire.substr(pos);
         n = parser.write_some(false, rest.data(), rest.size(), ec);
-        if (!BOOST_TEST(!ec && n == rest.size() && parser.done() && value == expected))
+        if (!BOOST_TEST(!ec && n == rest.size() && parser.done() && value == expected)) {
             return;
+        }
     }
 
     // Abandon a partial dynamic key, then reuse a single byte of input storage.
     parser.reset();
-    auto cut = wire.find("\0\xff"sv, wire.find("piece layers")) + 1;
-    parser.write_some(true, wire.data(), cut, ec);
+    auto const head = wire.substr(0, wire.find("\0\xff"sv, wire.find("piece layers")) + 1);
+    parser.write_some(true, head.data(), head.size(), ec);
     BOOST_TEST(!ec && !parser.done());
     parser.reset();
-    for (char c : wire) {
-        auto n = parser.write_some(true, &c, 1, ec);
-        if (!BOOST_TEST(!ec && n == 1))
+    for (char const c : wire) {
+        auto const n = parser.write_some(true, &c, 1, ec);
+        if (!BOOST_TEST(!ec && n == 1)) {
             return;
+        }
     }
     BOOST_TEST(parser.done() && value == expected);
 
     be::serializer writer;
     writer.reset(&expected);
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): read() takes the array's capacity from its type
     char buffer[1];
     std::string output;
+
     while (!writer.done() && output.size() <= wire.size()) {
-        auto part = writer.read(buffer, ec);
-        if (!BOOST_TEST(!ec && part.size() == 1))
+        auto const part = writer.read(buffer, ec);
+        if (!BOOST_TEST(!ec && part.size() == 1)) {
             return;
+        }
         output.append(part);
     }
     BOOST_TEST(writer.done() && output == wire);
@@ -186,20 +198,21 @@ void incremental() {
 
 void codec() {
     be::format fmt;
-    auto value = sample();
+    auto const value = sample();
     BOOST_TEST_EQ(codecs::encoded_size(fmt, value), wire.size());
     auto bytes = codecs::encode(fmt, value);
-    if (!BOOST_TEST(bytes.has_value()))
+    if (!BOOST_TEST(bytes.has_value())) {
         return;
+    }
     BOOST_TEST(be::as_text(std::as_bytes(std::span(*bytes))) == wire);
     auto copy = codecs::decode<model::torrent>(fmt, *bytes);
     BOOST_TEST(copy && *copy == value);
 
     // Root, info, files and file fit. The path array needs one more frame.
     fmt.limits.max_depth = 4;
-    auto denied = codecs::decode<model::torrent>(fmt, *bytes);
+    auto const denied = codecs::decode<model::torrent>(fmt, *bytes);
     BOOST_TEST(!denied && denied.error() == be::errc::depth_limit_exceeded);
-    auto output = codecs::encode(fmt, value);
+    auto const output = codecs::encode(fmt, value);
     BOOST_TEST(!output && output.error() == be::errc::depth_limit_exceeded);
 }
 
@@ -207,20 +220,25 @@ void errors() {
     error_code ec;
     auto value = sample();
     auto const saved = value;
-    for (auto bad : {"d5:fileslee"sv, "d5:filesle12:piece_lengthi1ee"sv,
-                     "d5:filesld6:lengthi256e4:pathleee12:piece lengthi1ee"sv,
-                     "d5:filesld6:lengthi1e4:pathli1eeee12:piece lengthi1ee"sv}) {
-        auto bytes = "d4:info" + std::string(bad) + "12:piece layersdee";
+    for (auto const bad : {
+             "d5:fileslee"sv,
+             "d5:filesle12:piece_lengthi1ee"sv,
+             "d5:filesld6:lengthi256e4:pathleee12:piece lengthi1ee"sv,
+             "d5:filesld6:lengthi1e4:pathli1eeee12:piece lengthi1ee"sv,
+         }) {
+        auto const bytes = "d4:info" + std::string(bad) + "12:piece layersdee";
         auto doc = be::views::parse_view(be::as_bytes(bytes));
-        if (!BOOST_TEST(doc.has_value()))
+        if (!BOOST_TEST(doc.has_value())) {
             return;
+        }
         be::parse_into(value, bytes, ec);
         BOOST_TEST(ec && value == saved);
         error_code projected;
         be::adapters::project(doc->root(), value, projected);
         BOOST_TEST(projected == ec && value == saved);
-        if (bad.find("i256e") != std::string_view::npos)
+        if (bad.contains("i256e")) {
             BOOST_TEST(ec == be::errc::integer_overflow);
+        }
     }
 
     // Check the bytes on the wire independently of the map's own iteration order.
@@ -236,24 +254,31 @@ void errors() {
     be::parse_into(out, collision, ec);
     BOOST_TEST(ec == be::errc::sink_error);
     auto doc = be::views::parse_view(be::as_bytes(collision));
-    if (!BOOST_TEST(doc.has_value()))
+    if (!BOOST_TEST(doc.has_value())) {
         return;
+    }
     be::adapters::project(doc->root(), out, ec);
     BOOST_TEST(ec == be::errc::sink_error);
 }
 
+}  // namespace
+
 int main() {
     round_trip(sample(), wire);
-    round_trip(model::limits{(std::numeric_limits<std::int64_t>::min)(),
-                             (std::numeric_limits<std::uint64_t>::max)()},
-               "d0:i18446744073709551615e3:k\0\xff"
-               "i-9223372036854775808ee"sv);
+    round_trip(
+        model::limits{
+            .low = std::numeric_limits<std::int64_t>::min(),
+            .high = std::numeric_limits<std::uint64_t>::max(),
+
+        },
+        "d0:i18446744073709551615e3:k\0\xff"
+        "i-9223372036854775808ee"sv);
     round_trip(std::string("a\0b", 3), "3:a\0b"sv);
     round_trip(-42, "i-42e");
     using table = std::map<std::string, std::vector<int>, std::greater<>>;
     round_trip(table{{"a", {-1, 2}}, {"b", {}}}, "d1:ali-1ei2ee1:blee");
     using index = boost::container::flat_map<std::string, model::file>;
-    round_trip(index{{"x", {{"z"}, 1}}}, "d1:xd6:lengthi1e4:pathl1:zeee");
+    round_trip(index{{"x", {.path = {"z"}, .size = 1}}}, "d1:xd6:lengthi1e4:pathl1:zeee");
     incremental();
     codec();
     errors();

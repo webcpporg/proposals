@@ -22,32 +22,40 @@ using segments = std::array<be::byte_view, 3>;
 be::result<segments> replace_announce(be::byte_view input, be::byte_view replacement,
                                       be::buffer scratch) {
     auto field = be::views::find_view(input, "announce");
-    if (!field)
+    if (!field) {
         return field.error();
-    auto interval = field->source_range();
-    auto marker = field->encoded_bytes().front();
-    if (marker < std::byte{'0'} || marker > std::byte{'9'})
+    }
+    auto const interval = field->source_range();
+    auto const marker = field->encoded_bytes().front();
+    if (marker < std::byte{'0'} || marker > std::byte{'9'}) {
         return be::fail(be::errc::type_mismatch, interval.begin.value);
+    }
 
     be::span_sink sink(scratch);
     be::encoder writer(sink);
-    if (auto r = writer.bytes(replacement); !r)
+    if (auto const r = writer.bytes(replacement); !r) {
         return r.error();
-    if (auto r = writer.finish(); !r)
+    }
+    if (auto const r = writer.finish(); !r) {
         return r.error();
-    return segments{input.first(interval.begin.value), scratch.first(sink.bytes_written()),
-                    input.subspan(interval.end.value)};
+    }
+    return segments{
+        input.first(interval.begin.value),
+        scratch.first(sink.bytes_written()),
+        input.subspan(interval.end.value),
+    };
 }
 }  // namespace
 
 int main() {
     constexpr auto original = "d8:announce3:old4:infod1:ali1e1:xee1:x4:\0\xff:ee"sv;
-    auto input = be::as_bytes(original);
+    auto const input = be::as_bytes(original);
     std::array<std::byte, 64> scratch{};
-    auto url = be::as_bytes("https://x");
+    auto const url = be::as_bytes("https://x");
     auto changed = replace_announce(input, url, scratch);
-    if (!BOOST_TEST(changed.has_value()))
+    if (!BOOST_TEST(changed.has_value())) {
         return boost::report_errors();
+    }
     auto [prefix, encoded, suffix] = *changed;
     BOOST_TEST(prefix.data() == input.data());
     BOOST_TEST(encoded.data() == scratch.data());
@@ -56,20 +64,22 @@ int main() {
 
     // Reassemble only for verification. A consumer can send the segments directly.
     std::string joined;
-    for (auto part : *changed)
+    for (auto const part : *changed) {
         joined.append(be::as_text(part));
-    for (auto key : {"info", "x"}) {
+    }
+    for (auto const* key : {"info", "x"}) {
         auto before = be::views::find_view(input, key);
         auto after = be::views::find_view(be::as_bytes(joined), key);
-        if (!BOOST_TEST(before && after))
+        if (!BOOST_TEST(before && after)) {
             continue;
-        auto offset = before->source_range().begin.value - (suffix.data() - input.data());
+        }
+        auto const offset = before->source_range().begin.value - (suffix.data() - input.data());
         BOOST_TEST(suffix.data() + offset == before->encoded_bytes().data());
         BOOST_TEST(be::as_text(before->encoded_bytes()) == be::as_text(after->encoded_bytes()));
     }
-    auto absent = replace_announce(be::as_bytes("de"), url, scratch);
+    auto const absent = replace_announce(be::as_bytes("de"), url, scratch);
     BOOST_TEST(!absent && absent.error().code == be::errc::key_not_found);
-    auto wrong = replace_announce(be::as_bytes("d8:announcei1ee"), url, scratch);
+    auto const wrong = replace_announce(be::as_bytes("d8:announcei1ee"), url, scratch);
     BOOST_TEST(!wrong && wrong.error().code == be::errc::type_mismatch);
     BOOST_TEST(!replace_announce(input.first(input.size() - 1), url, scratch));
     BOOST_TEST(!replace_announce(input, url, be::buffer(scratch).first(2)));

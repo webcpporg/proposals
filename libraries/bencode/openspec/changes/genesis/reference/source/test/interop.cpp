@@ -19,11 +19,11 @@ namespace {
 
 // Validate independent protocol fixtures with the strict reader and index.
 void check_document(std::string_view wire) {
-    auto bytes = bc::as_bytes(wire);
+    auto const bytes = bc::as_bytes(wire);
     BOOST_TEST(bc::validate_canonical(bytes).has_value());
     auto index = bc::views::parse_view(bytes);
     if (BOOST_TEST(index.has_value())) {
-        auto root = index->root();
+        auto const root = index->root();
         BOOST_TEST(root.encoded_bytes().data() == bytes.data());
         BOOST_TEST(bc::as_text(root.encoded_bytes()) == wire);
     }
@@ -38,8 +38,8 @@ void metadata_suffix() {
     static_assert(header.size() == 45);
     std::string message{header};
     message.append(block);
-    auto input = bc::as_bytes(message);
-    auto whole = bc::validate_canonical(input);
+    auto const input = bc::as_bytes(message);
+    auto const whole = bc::validate_canonical(input);
     BOOST_TEST(!whole && whole.error().code == bc::errc::trailing_data &&
                whole.error().offset.value == header.size());
     auto observe = [](bc::event const&) -> bc::result<bc::flow> { return bc::flow::next; };
@@ -78,7 +78,7 @@ void immutable_put() {
         "ee"
         "1:q3:put1:t2:aa1:y1:qe"sv;
     check_document(wire);
-    auto input = bc::as_bytes(wire);
+    auto const input = bc::as_bytes(wire);
     auto index = bc::views::parse_view(input);
     if (!BOOST_TEST(index.has_value())) {
         return;
@@ -133,7 +133,7 @@ void hybrid_torrent() {
     wire.append("ee");
     check_document(wire);
 
-    auto input = bc::as_bytes(wire);
+    auto const input = bc::as_bytes(wire);
     auto index = bc::views::parse_view(input);
     if (!BOOST_TEST(index.has_value())) {
         return;
@@ -169,9 +169,10 @@ void binary_key_order() {
         "1:b2:\0\x7f"
         "1:ae"sv;
     check_document(wire);
-    auto rejected = bc::validate_canonical(bc::as_bytes(reversed));
+    auto const rejected = bc::validate_canonical(bc::as_bytes(reversed));
     BOOST_TEST(!rejected && rejected.error().code == bc::errc::unordered_dictionary_keys);
-    std::array<std::byte, wire.size()> out;
+    std::array<std::byte, wire.size()> out{};
+
     bc::span_sink sink(out);
     bc::encoder encoder(sink);
     BOOST_TEST(encoder.begin_object().has_value());

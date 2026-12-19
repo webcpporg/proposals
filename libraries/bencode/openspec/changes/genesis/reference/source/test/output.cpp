@@ -21,6 +21,8 @@ namespace be = webcpp::bencode;
 using boost::system::error_code;
 using namespace std::literals;
 
+namespace {
+
 namespace application {
 
 struct message {
@@ -36,8 +38,9 @@ auto bencode_cursor(message const& data) {
             case 0: return out.begin_object();
             case 1: return out.key("a");
             case 2: return out.begin_array();
-            case 3: return out.integer((std::numeric_limits<std::int64_t>::min)());
-            case 4: return out.integer((std::numeric_limits<std::uint64_t>::max)());
+            case 3: return out.integer(std::numeric_limits<std::int64_t>::min());
+            case 4: return out.integer(std::numeric_limits<std::uint64_t>::max());
+
             case 5: return out.integer("-1844674407370955161600000000");
             case 6: return out.end_array();
             case 7: return out.key("z");
@@ -71,12 +74,13 @@ auto bencode_cursor(fault problem) {
 
 struct bad_cursor {};
 
-auto bencode_cursor(bad_cursor const&) {
+// Only the concept checks name it.
+[[maybe_unused]] auto bencode_cursor(bad_cursor const& /*unused*/) {
     return [](auto&) {};
 }
 
 struct bad_sink {
-    std::size_t write(be::byte_view part) { return part.size(); }
+    static std::size_t write(be::byte_view part) { return part.size(); }
 };
 
 #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
@@ -85,17 +89,22 @@ struct exception_source {
 };
 
 auto bencode_cursor(exception_source const& in) {
+    // An exception of no standard type shows that the serializer lets any exception through.
     if (in.bind) {
+        // NOLINTNEXTLINE(bugprone-std-exception-baseclass)
         throw 42;
     }
     return [](auto& out) -> be::result<void> {
         (void)out.bytes(be::as_bytes("discard"));
+        // NOLINTNEXTLINE(bugprone-std-exception-baseclass)
         throw 43;
     };
 }
 #endif
 
 }  // namespace application
+
+}  // namespace
 
 static_assert(be::serializable<application::message>);
 static_assert(!be::serializable<application::bad_cursor>);
@@ -141,7 +150,7 @@ void sequence() {
     BOOST_TEST(out.finish().has_value() && out.finish().has_value() && out.done());
     BOOST_TEST(failed(out.bytes({}), be::errc::trailing_data));
     BOOST_TEST(!out.done() && out.bytes_written() == 3);
-    for (auto invalid : {""sv, "-"sv, "-0"sv, "+1"sv, "00"sv, "-01"sv, "1\0"sv, "1e"sv}) {
+    for (auto const invalid : {""sv, "-"sv, "-0"sv, "+1"sv, "00"sv, "-01"sv, "1\0"sv, "1e"sv}) {
         out.reset();
         BOOST_TEST(failed(out.integer(invalid), be::errc::invalid_integer));
         BOOST_TEST(failed(out.integer(0), be::errc::invalid_integer));
@@ -153,10 +162,11 @@ void ordered_keys() {
     std::array<std::byte, 2> workspace{};
     std::array<std::byte, 64> target{};
     be::span_sink sink(target);
-    be::encoder out(sink, {}, be::encoder_workspace{workspace});
+    be::encoder out(sink, be::serialize_options(), be::encoder_workspace{workspace});
     BOOST_TEST(out.begin_object().has_value());
     BOOST_TEST(out.key("").has_value());
     BOOST_TEST(out.bytes({}).has_value());
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): the overload that keeps the array's length
     char key[] = "\x7f";
     BOOST_TEST(out.key(key).has_value());
     key[0] = '\xff';  // A push call must already have saved the key.
@@ -169,7 +179,7 @@ void ordered_keys() {
     BOOST_TEST(out.end_array().has_value());
     BOOST_TEST(out.end_object().has_value());
     BOOST_TEST(out.finish().has_value());
-    auto expected =
+    auto const expected =
         "d0:0:1:\x7f"
         "d1:ai-7ee1:\x80"
         "lee"sv;
@@ -199,7 +209,7 @@ void limits_and_sinks() {
     std::array target{std::byte{0}, std::byte{0}, std::byte{42}};
     be::span_sink sink(target);
     be::encoder out(sink);
-    auto r = out.bytes(be::as_bytes("abc"));
+    auto const r = out.bytes(be::as_bytes("abc"));
     if (!BOOST_TEST(failed(r, be::errc::insufficient_buffer))) {
         return;
     }
@@ -267,9 +277,10 @@ void pull() {
         "i-1844674407370955161600000000ee1:z12:abcdefghij\0\xff"
         "e"sv;
     std::size_t calls{};
-    application::message source{"abcdefghij\0\xff"s, &calls};
+    application::message const source{.payload = "abcdefghij\0\xff"s, .calls = &calls};
     be::serializer sr;
     error_code ec;
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): read() takes the array's capacity from its type
     char buf[128];
     BOOST_TEST(sr.read(buf, ec).empty() && ec == be::errc::invalid_state);
     sr.reset(&source);
@@ -281,7 +292,7 @@ void pull() {
         sr.reset(&source);
         std::string bytes;
         while (!sr.done()) {
-            auto chunk = sr.read(buf, capacity, ec);
+            auto const chunk = sr.read(buf, capacity, ec);
             if (!BOOST_TEST(!ec && !chunk.empty() && chunk.size() <= capacity &&
                             chunk.data() == buf &&
                             bytes.size() + chunk.size() <= expected.size())) {
@@ -295,9 +306,11 @@ void pull() {
     }
     // Rebinding discards a partially delivered payload without touching it again.
     {
-        auto discarded = source;
+        // A second source object with the same value.
+        // NOLINTNEXTLINE(performance-unnecessary-copy-initialization)
+        auto const discarded = source;
         sr.reset(&discarded);
-        auto n = expected.size() - 2;
+        auto const n = expected.size() - 2;
         BOOST_TEST(sr.read(buf, n, ec) == expected.substr(0, n) && !ec && !sr.done());
         sr.reset(&source);
     }
@@ -317,8 +330,10 @@ void faulty_cursors() {
     using application::fault;
     error_code ec;
     be::serializer sr;
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): read() takes the array's capacity from its type
     char one[1];
-    auto check = [&](fault scenario, be::errc expected) {
+
+    auto const check = [&](fault scenario, be::errc expected) {
         sr.reset(&scenario);
         BOOST_TEST(sr.read(one, ec) == "l" && !ec);
         BOOST_TEST(sr.read(one, ec).empty() && ec == expected && !sr.done());

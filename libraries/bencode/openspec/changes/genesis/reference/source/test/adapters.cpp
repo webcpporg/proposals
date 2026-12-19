@@ -24,6 +24,8 @@ namespace codecs = webcpp::codecs;
 using boost::system::error_code;
 using namespace std::string_view_literals;
 
+namespace {
+
 namespace model {
 struct item {
     std::string b;
@@ -47,20 +49,20 @@ struct hidden {
     int a;
 
 private:
-    int b;
-    BOOST_DESCRIBE_CLASS(hidden, (), (a), (), (b))
+    int b_;
+    BOOST_DESCRIBE_CLASS(hidden, (), (a), (), (b_))
 };
 
 struct odd_response : std::vector<item> {
-    int push_back(item&&) { return 1; }
+    static int push_back(item&& /*unused*/) { return 1; }
 };
 
 struct loses_rows : std::vector<item> {
-    void push_back(item&&) {}
+    void push_back(item&& /*unused*/) {}
 };
 
 struct refusal : std::vector<item> {
-    bool push_back(item&&) { return false; }
+    static bool push_back(item&& /*unused*/) { return false; }
 };
 
 struct encoded {
@@ -75,13 +77,14 @@ auto bencode_cursor(encoded const& v) {
 
 struct stuck {};
 
-auto bencode_cursor(stuck const&) {
+auto bencode_cursor(stuck const& /*unused*/) {
     return [](auto&) -> be::result<void> { return {}; };
 }
 
 struct invalid {};
 
-auto bencode_cursor(invalid const&) {
+// Only the concept checks name it.
+[[maybe_unused]] auto bencode_cursor(invalid const& /*unused*/) {
     return 0;
 }
 }  // namespace model
@@ -101,14 +104,17 @@ static_assert(codecs::encodable<model::stuck, be::format>);
 using batch = std::vector<model::item>;
 
 void projection() {
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): the overload that keeps the array's length
     constexpr char input[] = "d1:ai-1e1:b3:a\0be";
+
     error_code ec;
     model::item item;
     be::parse_into(item, input, ec);
     BOOST_TEST(!ec && item.b == "a\0b"sv && item.a == -1);
     auto doc = be::views::parse_view(be::as_bytes(input));
-    if (!BOOST_TEST(doc.has_value()))
+    if (!BOOST_TEST(doc.has_value())) {
         return;
+    }
     std::error_code standard;
     model::item copy;
     be::adapters::project(doc->root(), copy, standard);
@@ -121,8 +127,9 @@ void projection() {
     be::adapters::project(doc->root(), copy);
     BOOST_TEST(copy == item);
     auto wrong = be::views::parse_view(be::as_bytes("de"));
-    if (!BOOST_TEST(wrong.has_value()))
+    if (!BOOST_TEST(wrong.has_value())) {
         return;
+    }
     bool threw = false;
     try {
         be::adapters::project(wrong->root(), copy);
@@ -131,11 +138,17 @@ void projection() {
     }
     BOOST_TEST(threw);
 #endif
-    for (auto wire : {"d1:ai32768e1:b0:e"sv, "d1:ai0e1:blee"sv, "d1:a0:1:b0:e"sv, "d1:ai1ee"sv,
-                      "d1:ai2e1:c0:e"sv}) {
+    for (auto const wire : {
+             "d1:ai32768e1:b0:e"sv,
+             "d1:ai0e1:blee"sv,
+             "d1:a0:1:b0:e"sv,
+             "d1:ai1ee"sv,
+             "d1:ai2e1:c0:e"sv,
+         }) {
         auto invalid = be::views::parse_view(be::as_bytes(wire));
-        if (!BOOST_TEST(invalid.has_value()))
+        if (!BOOST_TEST(invalid.has_value())) {
             continue;
+        }
         error_code projected;
         be::parse_into(copy, wire, ec);
         be::adapters::project(invalid->root(), copy, projected);
@@ -149,7 +162,7 @@ void restart() {
     opts.policy = be::parsing_mode::inspect;
     be::parser_for<batch> parser(opts, &rows);
     error_code ec;
-    for (auto wire :
+    for (auto const wire :
          {"ld01:ai1e1:b0:ee"sv, "ld1:ai1e1:b00:ee"sv, "ld1:b0:1:ai1eee"sv, "ld1:ai1e1:ai2eee"sv}) {
         parser.write_some(false, wire.data(), wire.size(), ec);
         BOOST_TEST(ec && rows.empty() && !parser.done());
@@ -171,23 +184,26 @@ void refuses(T& rows) {
     be::parse_into(rows, wire, ec);
     BOOST_TEST(ec == be::errc::sink_error);
     auto doc = be::views::parse_view(be::as_bytes(wire));
-    if (!BOOST_TEST(doc.has_value()))
+    if (!BOOST_TEST(doc.has_value())) {
         return;
+    }
     be::adapters::project(doc->root(), rows, ec);
     BOOST_TEST(ec == be::errc::sink_error);
 }
 
 void cursors() {
     error_code ec;
-    model::encoded x{12};
+    model::encoded const x{12};
     BOOST_TEST(be::serialize(x, ec) == "i12e" && !ec);
     BOOST_TEST_EQ(codecs::encoded_size(be::format{}, x), 4u);
-    auto bytes = codecs::encode(be::format{}, x);
+    auto bytes = codecs::encode(be::format(), x);
     BOOST_TEST(bytes && be::as_text(std::as_bytes(std::span(*bytes))) == "i12e");
-    auto failure = codecs::encode(be::format{}, model::stuck{});
+    auto const failure = codecs::encode(be::format(), model::stuck{});
     BOOST_TEST(!failure && failure.error() == be::errc::invalid_state);
     BOOST_TEST(be::serialize(model::stuck{}, ec).empty() && ec == be::errc::invalid_state);
 }
+
+}  // namespace
 
 int main() {
     projection();
