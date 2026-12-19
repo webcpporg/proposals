@@ -102,7 +102,7 @@ int main() {
     // A typed timestamp leaf maps to the extension.
     boost::system::error_code ec;
     auto const bytes_result = webcpp::codecs::encode(
-        mp::formats::message_pack_t{},
+        mp::formats::message_pack_t(),
         event_log{.what = "boot", .at = {.seconds = 1700000000, .nanoseconds = 5}});
     if (!bytes_result) {
         return 1;
@@ -110,7 +110,7 @@ int main() {
     auto const& bytes = std::as_bytes(std::span(*bytes_result));
     print_hex(bytes);
     event_log back;
-    ec = webcpp::codecs::decode_into(mp::formats::message_pack_t{}, mp::byte_view(bytes), back)
+    ec = webcpp::codecs::decode_into(mp::formats::message_pack_t(), mp::byte_view(bytes), back)
              .error();
     std::println("{} at {} s + {} ns", back.what, static_cast<long long>(back.at.seconds),
                  back.at.nanoseconds);

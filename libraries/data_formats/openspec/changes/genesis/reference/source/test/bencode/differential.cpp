@@ -114,12 +114,12 @@ void check(batch const& expected) {
     auto const wire = reference_bytes(expected);
     error_code ec;
     auto const emitted = test_support::take(
-        webcpp::codecs::encode(be::format{}, expected, webcpp::codecs::tokens::return_string), ec);
+        webcpp::codecs::encode(be::format(), expected, webcpp::codecs::tokens::return_string), ec);
     BOOST_TEST(!ec);
     BOOST_TEST(emitted == wire);
 
     auto direct = old_contents();
-    ec = webcpp::codecs::decode_into(be::format{}, std::string_view(wire), direct).error();
+    ec = webcpp::codecs::decode_into(be::format(), std::string_view(wire), direct).error();
     BOOST_TEST(!ec);
     BOOST_TEST(direct == expected);
 
@@ -161,7 +161,7 @@ void check_boundaries(batch const& expected) {
 
         if (i < wire.size()) {
             auto truncated = old_contents();
-            ec = webcpp::codecs::decode_into(be::format{}, std::string_view(wire.data(), i),
+            ec = webcpp::codecs::decode_into(be::format(), std::string_view(wire.data(), i),
                                              truncated)
                      .error();
             BOOST_TEST(!!ec);
@@ -176,7 +176,7 @@ void check_boundaries(batch const& expected) {
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(used, wire.size());
     BOOST_TEST(parser.done() && out == expected);
-    ec = webcpp::codecs::decode_into(be::format{}, std::string_view(extra), out).error();
+    ec = webcpp::codecs::decode_into(be::format(), std::string_view(extra), out).error();
     BOOST_TEST(!!ec);
 }
 
@@ -192,7 +192,7 @@ void reject(std::string_view original, std::string_view before, std::string_view
     wire.replace(pos, before.size(), after);
     error_code ec;
     batch out;
-    ec = webcpp::codecs::decode_into(be::format{}, std::string_view(wire), out).error();
+    ec = webcpp::codecs::decode_into(be::format(), std::string_view(wire), out).error();
     BOOST_TEST(!!ec);
     auto doc = be::views::parse_view(be::as_bytes(wire));
     BOOST_TEST(doc.has_value() == valid_wire);

@@ -55,7 +55,7 @@ constexpr std::string_view manifest_hex =
 bytes encoded(auto const& value) {
     error_code ec;
     auto const out = conformance::fixture(
-        webcpp::codecs::encode(ub::format{}, value, webcpp::codecs::tokens::return_string), ec);
+        webcpp::codecs::encode(ub::format(), value, webcpp::codecs::tokens::return_string), ec);
     BOOST_TEST(!ec);
     return conformance::to_bytes(out);
 }
@@ -63,7 +63,7 @@ bytes encoded(auto const& value) {
 template <class T>
 T parsed(bytes const& in, error_code& ec) {
     T out{};
-    ec = webcpp::codecs::decode_into(ub::format{}, ub::byte_view(in), out).error();
+    ec = webcpp::codecs::decode_into(ub::format(), ub::byte_view(in), out).error();
     return out;
 }
 

@@ -36,8 +36,8 @@ int main() {
         .name = "logo",
         .data = {std::byte{0x89}, std::byte{0x50}, std::byte{0x4e}},
     };
-    auto const size = codecs::encoded_size(ub::format{}, source);
-    auto const bytes = codecs::encode(ub::format{}, source);
+    auto const size = codecs::encoded_size(ub::format(), source);
+    auto const bytes = codecs::encode(ub::format(), source);
     if (!bytes || bytes->size() != size) {
         return 1;
     }
@@ -46,7 +46,7 @@ int main() {
         std::print(" {:02x}", b);
     }
     std::print("\n");
-    auto const restored = codecs::decode<attachment>(ub::format{}, *bytes);
+    auto const restored = codecs::decode<attachment>(ub::format(), *bytes);
     if (!restored || *restored != source) {
         return 1;
     }
@@ -55,7 +55,7 @@ int main() {
     // Strict decoding: one root, then nothing but no-op bytes.
     auto extra = *bytes;
     extra.push_back('Z');
-    auto const refused = codecs::decode<attachment>(ub::format{}, extra);
+    auto const refused = codecs::decode<attachment>(ub::format(), extra);
     std::println("trailing byte: {}", refused.error().message());
 }
 

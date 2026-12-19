@@ -7,9 +7,9 @@
 // A libFuzzer entry: the parser (whole and split), the cursor and the views
 // read the same bytes and must agree on acceptance, events, errors and
 // offsets; every indexed value must lie inside the input. Typed reading
-// into several destinations must agree too: parse_into, parser_for split
-// at several points and a cursor driving the typed reader report the same
-// outcome and offset, and view projection the same acceptance and value.
+// into several destinations must agree too. Codecs, parser_for split at
+// several points and a cursor driving the typed reader report the same
+// outcome. Compare offsets where available and project the same value.
 // Any disagreement aborts.
 
 #include "model.hpp"

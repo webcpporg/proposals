@@ -73,7 +73,7 @@ int main() {
 
     // tag::encode[]
     // Records are maps with str keys in declaration order.
-    auto const bytes_result = webcpp::codecs::encode(mp::formats::message_pack_t{}, original);
+    auto const bytes_result = webcpp::codecs::encode(mp::formats::message_pack_t(), original);
     if (!bytes_result) {
         return 1;
     }
@@ -87,7 +87,7 @@ int main() {
     // tag::decode_into[]
     // Straight into the destination: no index, closed records, checked integers.
     manifest parsed;
-    ec = webcpp::codecs::decode_into(mp::formats::message_pack_t{}, mp::byte_view(bytes), parsed)
+    ec = webcpp::codecs::decode_into(mp::formats::message_pack_t(), mp::byte_view(bytes), parsed)
              .error();
     if (ec) {
         return 2;
@@ -138,12 +138,14 @@ int main() {
                                    "ann")) {
         extra.push_back(static_cast<std::byte>(c));
     }
-    ec = webcpp::codecs::decode_into(mp::formats::message_pack_t{}, mp::byte_view(extra), parsed)
+    ec = webcpp::codecs::decode_into(mp::formats::message_pack_t(), mp::byte_view(extra), parsed)
              .error();
     std::println("closed record: {}", ec.message());
     ec = webcpp::codecs::decode_into(
-             mp::formats::message_pack_t{.reading = mp::parse_options(),
-                                         .mapping = {webcpp::wire::unknown_keys::ignore}},
+             mp::formats::message_pack_t{
+                 .reading = mp::parse_options(),
+                 .mapping = {webcpp::wire::unknown_keys::ignore},
+             },
              mp::byte_view(extra), parsed)
              .error();
     std::println("ignoring unknown keys: {}", ec ? ec.message().c_str() : "ok");
@@ -158,10 +160,10 @@ int main() {
         std::byte{0x28},
     };
     std::vector<std::string> texts;
-    ec = webcpp::codecs::decode_into(mp::formats::message_pack_t{}, mp::byte_view(legacy), texts)
+    ec = webcpp::codecs::decode_into(mp::formats::message_pack_t(), mp::byte_view(legacy), texts)
              .error();
     std::println("utf8 policy: {}", ec.message());
-    ec = webcpp::codecs::decode_into(mp::formats::basic_message_pack_t<mp::text_policy::opaque>{},
+    ec = webcpp::codecs::decode_into(mp::formats::basic_message_pack_t<mp::text_policy::opaque>(),
                                      mp::byte_view(legacy), texts)
              .error();
     if (ec || texts.size() != 1) {

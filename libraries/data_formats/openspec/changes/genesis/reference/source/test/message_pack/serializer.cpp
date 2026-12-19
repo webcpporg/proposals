@@ -94,9 +94,9 @@ void buffer_sizes() {
         auto const out = pulled(sr, value, size);
         BOOST_TEST(out == expected);
     }
-    // The same through serialize, and the fixture bytes.
+    // Check the complete Codecs output and the fixture bytes.
     error_code ec;
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(mp::formats::message_pack_t{}, value),
+    BOOST_TEST(test_support::take(webcpp::codecs::encode(mp::formats::message_pack_t(), value),
                                   ec) == expected);
     BOOST_TEST(!ec);
     for (std::size_t const size : {1u, 2u, 3u, 7u, 4096u}) {
@@ -106,7 +106,7 @@ void buffer_sizes() {
 
     // A large value reads back.
     record back{};
-    ec = webcpp::codecs::decode_into(mp::formats::message_pack_t{}, mp::byte_view(expected), back)
+    ec = webcpp::codecs::decode_into(mp::formats::message_pack_t(), mp::byte_view(expected), back)
              .error();
     BOOST_TEST(!ec);
     BOOST_TEST(back.title == value.title && back.blob == value.blob && back.at == value.at &&
@@ -235,19 +235,17 @@ void failures() {
     }
     BOOST_TEST(ec == mp::errc::output_limit_exceeded);
     BOOST_TEST(out.size() <= 8);
-    auto const refused = test_support::take(
-        webcpp::codecs::encode(mp::formats::message_pack_t{.writing = tight}, model::demo_entry),
-        ec);
-    BOOST_TEST(ec == webcpp::codecs::error::input_too_long);
-    BOOST_TEST(refused.empty());
+    auto const refused =
+        webcpp::codecs::encode(mp::formats::message_pack_t{.writing = tight}, model::demo_entry);
+    BOOST_TEST(!refused && refused.error() == webcpp::codecs::error::input_too_long);
 
     // The depth budget too.
     std::vector<std::vector<std::vector<int>>> const deep{{{1}}};
     mp::encode_options shallow{};
     shallow.max_depth = 2;
-    (void)test_support::take(
-        webcpp::codecs::encode(mp::formats::message_pack_t{.writing = shallow}, deep), ec);
-    BOOST_TEST(ec == mp::errc::depth_limit_exceeded);
+    auto const depth =
+        webcpp::codecs::encode(mp::formats::message_pack_t{.writing = shallow}, deep);
+    BOOST_TEST(!depth && depth.error() == mp::errc::depth_limit_exceeded);
 
 #ifndef WEBCPP_DATA_FORMATS_MESSAGE_PACK_NO_EXCEPTIONS
     // The throwing overload under test takes a character array.

@@ -4,8 +4,6 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-#include "../support/result.hpp"
-
 #include <webcpp/codecs/hex.hpp>
 #include <webcpp/data_formats/bencode/adapters.hpp>
 #include <webcpp/data_formats/bencode/codecs.hpp>
@@ -89,10 +87,10 @@ void round_trip() {
     auto large = codecs::encode(fmt, big);
     if (BOOST_TEST(large.has_value())) {
         BOOST_TEST_EQ(large->size(), codecs::encoded_size(fmt, big));
-        boost::system::error_code ec;
-        auto const native = test_support::take(
-            webcpp::codecs::encode(be::format{}, big, webcpp::codecs::tokens::return_string), ec);
-        BOOST_TEST(!ec && be::as_text(std::as_bytes(std::span(*large))) == native);
+        auto const expected_big = "d6:lengthi0e4:name10240:" + big.name + "e";
+        BOOST_TEST(be::as_text(std::as_bytes(std::span(*large))) == expected_big);
+        auto const chars = codecs::encode(fmt, big, codecs::tokens::return_string);
+        BOOST_TEST(chars && *chars == expected_big);
         auto restored = codecs::decode<file>(fmt, *large);
         BOOST_TEST(restored && *restored == big);
     }

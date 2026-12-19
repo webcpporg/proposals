@@ -48,7 +48,7 @@ int main() {
 
     // Read the complete wire directly into a Boost.Container vector.
     files direct;
-    ec = webcpp::codecs::decode_into(be::format{}, wire, direct).error();
+    ec = webcpp::codecs::decode_into(be::format(), wire, direct).error();
     if (ec || direct.size() != 2 || direct.front().name != "b.bin") {
         return 1;
     }
@@ -85,7 +85,7 @@ int main() {
     }
 
     auto const encoded_result =
-        webcpp::codecs::encode(be::format{}, streamed, webcpp::codecs::tokens::return_string);
+        webcpp::codecs::encode(be::format(), streamed, webcpp::codecs::tokens::return_string);
     if (!encoded_result) {
         return 1;
     }

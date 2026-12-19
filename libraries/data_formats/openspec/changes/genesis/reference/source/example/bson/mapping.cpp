@@ -62,7 +62,7 @@ int main() {
 
     // Read it straight into a fresh value: no index, no intermediate document.
     manifest direct;
-    ec = webcpp::codecs::decode_into(bson::format{}, bytes, direct).error();
+    ec = webcpp::codecs::decode_into(bson::format(), bytes, direct).error();
     std::println("decode_into: {}, equal {:d}", ec ? ec.message() : "ok", direct == m);
 
     // Or navigate a view first and project only one part of it.
@@ -85,7 +85,7 @@ int main() {
     bson::adapters::project(*doc->root().at("files")->at(std::size_t{0}), entry, ec);
     std::println("first entry: {} {}", ec ? ec.message() : "ok", entry.name);
     std::unordered_map<std::string, std::uint64_t> wrong;
-    ec = webcpp::codecs::decode_into(bson::format{}, bytes, wrong).error();
+    ec = webcpp::codecs::decode_into(bson::format(), bytes, wrong).error();
     std::println("as a map of integers: {}", ec.message());
     std::vector<file_entry> unused;
     bson::adapters::project(doc->root(), unused, ec);

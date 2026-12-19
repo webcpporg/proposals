@@ -6,7 +6,7 @@
 
 // Differential check: the shared wire::typed_reader driven by the Bencode
 // cursor must fill the same destinations with the same errors as the
-// optimized native decode_into, which stays the production path.
+// direct Codecs decode_into operation.
 
 #include <webcpp/data_formats/bencode/codecs.hpp>
 #include "../support/result.hpp"
@@ -180,7 +180,7 @@ code agree(T const& initial, std::string_view bytes) {
     T native = initial;
     T generic = initial;
     code ec;
-    be::parser_for<T> parser(be::parse_options{}, &native);
+    be::parser_for<T> parser(be::parse_options(), &native);
     auto const used = parser.write_some(false, bytes.data(), bytes.size(), ec);
     if (!ec && used != bytes.size()) {
         ec = be::errc::trailing_data;
@@ -191,7 +191,7 @@ code agree(T const& initial, std::string_view bytes) {
     // Check the direct conversion against the incremental parser. The latter
     // stages records, so only successful values have to compare equal.
     T direct = initial;
-    auto const status = webcpp::codecs::decode_into(be::format{}, bytes, direct);
+    auto const status = webcpp::codecs::decode_into(be::format(), bytes, direct);
     BOOST_TEST(status.error() == ec);
     if (status) {
         BOOST_TEST(direct == native);
@@ -304,12 +304,12 @@ void key_order_divergence() {
         model::entry native = initial;
         model::entry generic = initial;
         code ec;
-        ec = webcpp::codecs::decode_into(be::format{}, bytes, native).error();
+        ec = webcpp::codecs::decode_into(be::format(), bytes, native).error();
         BOOST_TEST(ec == be::errc::conversion_failed);
         BOOST_TEST(native.name == initial.name);
         BOOST_TEST_EQ(native.length, grammar == be::errc::duplicate_dictionary_key ? 1U : 7U);
         BOOST_TEST(
-            webcpp::codecs::decode_into(be::format{}, "d6:lengthi7e4:name4:keepe"sv, native));
+            webcpp::codecs::decode_into(be::format(), "d6:lengthi7e4:name4:keepe"sv, native));
         BOOST_TEST(native == initial);
         BOOST_TEST(via_cursor(generic, bytes).ec == grammar && generic == initial);
         auto const doc = be::views::parse_view(be::as_bytes(bytes));
@@ -379,13 +379,13 @@ void generated_and_mutated() {
         }
         code ec;
         auto const bytes = test_support::take(
-            webcpp::codecs::encode(be::format{}, value, webcpp::codecs::tokens::return_string), ec);
+            webcpp::codecs::encode(be::format(), value, webcpp::codecs::tokens::return_string), ec);
         if (!BOOST_TEST(!ec)) {
             return;
         }
         model::torrent native{};
         model::torrent generic{};
-        ec = webcpp::codecs::decode_into(be::format{}, bytes, native).error();
+        ec = webcpp::codecs::decode_into(be::format(), bytes, native).error();
         BOOST_TEST(!ec && native == value);
         BOOST_TEST(!via_cursor(generic, bytes).ec && generic == value);
         // A few deterministic single-byte replacements of each document.
@@ -436,7 +436,10 @@ void inspection_policy() {
         code ec;
         ec = webcpp::codecs::decode_into(
                  be::format{
-                     .limits = inspect.limits, .mode = inspect.mode, .policy = inspect.policy},
+                     .limits = inspect.limits,
+                     .mode = inspect.mode,
+                     .policy = inspect.policy,
+                 },
                  bytes, native)
                  .error();
         BOOST_TEST(ec == be::errc::invalid_argument && native == initial);

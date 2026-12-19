@@ -96,17 +96,17 @@ rows pumped(std::string_view in, error_code& ec) {
 void exact_bytes() {
     error_code ec;
     BOOST_TEST_EQ(
-        conformance::fixture(webcpp::codecs::encode(csv::format{}, conformance::demo_entry()), ec),
+        conformance::fixture(webcpp::codecs::encode(csv::format(), conformance::demo_entry()), ec),
         entry_text);
     BOOST_TEST(!ec);
     // The explicit representation of the nested data: the files as a table.
     BOOST_TEST_EQ(
         conformance::fixture(
-            webcpp::codecs::encode(csv::format{}, conformance::demo_manifest().files), ec),
+            webcpp::codecs::encode(csv::format(), conformance::demo_manifest().files), ec),
         files_text);
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(conformance::fixture(
-                      webcpp::codecs::encode(csv::format{}, files{conformance::demo_entry()}), ec),
+                      webcpp::codecs::encode(csv::format(), files{conformance::demo_entry()}), ec),
                   entry_text);
     BOOST_TEST(!ec);
 }

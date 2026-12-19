@@ -58,14 +58,14 @@ int main() {
 
     // The same bytes from a described record, and back into one.
     boost::system::error_code ec;
-    auto const bytes_result = webcpp::codecs::encode(bson::format{}, answer{42});
+    auto const bytes_result = webcpp::codecs::encode(bson::format(), answer{42});
     if (!bytes_result) {
         return 1;
     }
     auto const& bytes = std::as_bytes(std::span(*bytes_result));
     show("serialized:", bytes);
     answer back{};
-    ec = webcpp::codecs::decode_into(bson::format{}, bytes, back).error();
+    ec = webcpp::codecs::decode_into(bson::format(), bytes, back).error();
     std::println("decode_into: {}, a = {}", ec ? ec.message() : "ok", back.a);
 
     // A declared length that does not match is reported with its offset.

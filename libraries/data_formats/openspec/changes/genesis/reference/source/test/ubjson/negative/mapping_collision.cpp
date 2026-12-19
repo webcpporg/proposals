@@ -25,7 +25,7 @@ inline constexpr std::string_view webcpp::data_formats::ubjson::adapters::field_
 
 int main() {
     twice out;
-    auto const status = webcpp::codecs::decode_into(webcpp::data_formats::ubjson::format{},
+    auto const status = webcpp::codecs::decode_into(webcpp::data_formats::ubjson::format(),
                                                     std::string_view{}, out);
     return status ? 0 : 1;
 }

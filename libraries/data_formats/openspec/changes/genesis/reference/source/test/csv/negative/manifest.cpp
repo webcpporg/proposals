@@ -28,5 +28,5 @@ BOOST_DESCRIBE_STRUCT(manifest, (), (files, tags))
 
 int main() {
     manifest const m;
-    return webcpp::codecs::encode(webcpp::data_formats::csv::format{}, m) ? 0 : 1;
+    return webcpp::codecs::encode(webcpp::data_formats::csv::format(), m) ? 0 : 1;
 }

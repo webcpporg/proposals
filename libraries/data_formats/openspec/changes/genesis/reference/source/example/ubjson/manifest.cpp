@@ -73,7 +73,7 @@ int main() {
     // Records are counted objects in declaration order; 2^63 is above the
     // int64 range, so it is written as H with its exact decimal spelling.
     auto const bytes_result =
-        webcpp::codecs::encode(ub::format{}, m, webcpp::codecs::tokens::return_string);
+        webcpp::codecs::encode(ub::format(), m, webcpp::codecs::tokens::return_string);
     if (!bytes_result) {
         return 1;
     }

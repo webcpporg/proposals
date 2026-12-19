@@ -20,11 +20,11 @@ report second_unit() {
     report r;
     std::vector<piece> const pieces{{.hash = "a", .index = 1}, {.hash = "b", .index = 2}};
     r.pieces = test_support::take(
-        webcpp::codecs::encode(be::format{}, pieces, webcpp::codecs::tokens::return_string), ec);
+        webcpp::codecs::encode(be::format(), pieces, webcpp::codecs::tokens::return_string), ec);
     r.counter = test_support::take(
-        webcpp::codecs::encode(be::format{}, counter{7}, webcpp::codecs::tokens::return_string),
+        webcpp::codecs::encode(be::format(), counter{7}, webcpp::codecs::tokens::return_string),
         ec);
-    ec = webcpp::codecs::decode_into(be::format{}, r.pieces, r.parsed).error();
+    ec = webcpp::codecs::decode_into(be::format(), r.pieces, r.parsed).error();
     be::cursor native(be::as_bytes(r.pieces));
     be::adapters::wire_cursor events(native, ec);
     wire::typed_reader<std::vector<piece>, be::adapters::wire_binding> reader(r.read);

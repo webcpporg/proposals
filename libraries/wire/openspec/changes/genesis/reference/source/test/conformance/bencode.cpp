@@ -47,7 +47,7 @@ constexpr auto manifest_bytes =
 template <class T>
 T parsed(std::string_view in, error_code& ec) {
     T out{};
-    ec = webcpp::codecs::decode_into(be::format{}, in, out).error();
+    ec = webcpp::codecs::decode_into(be::format(), in, out).error();
     return out;
 }
 
@@ -83,13 +83,13 @@ T pumped(std::string_view in, error_code& ec) {
 void exact_bytes() {
     error_code ec;
     BOOST_TEST_EQ(
-        conformance::fixture(webcpp::codecs::encode(be::format{}, conformance::demo_entry(),
+        conformance::fixture(webcpp::codecs::encode(be::format(), conformance::demo_entry(),
                                                     webcpp::codecs::tokens::return_string),
                              ec),
         entry_bytes);
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(
-        conformance::fixture(webcpp::codecs::encode(be::format{}, conformance::demo_manifest(),
+        conformance::fixture(webcpp::codecs::encode(be::format(), conformance::demo_manifest(),
                                                     webcpp::codecs::tokens::return_string),
                              ec),
         manifest_bytes);
@@ -146,22 +146,22 @@ void ordering() {
     error_code ec;
     BOOST_TEST_EQ(
         conformance::fixture(
-            webcpp::codecs::encode(be::format{}, a, webcpp::codecs::tokens::return_string), ec),
+            webcpp::codecs::encode(be::format(), a, webcpp::codecs::tokens::return_string), ec),
         sorted);
     BOOST_TEST_EQ(
         conformance::fixture(
-            webcpp::codecs::encode(be::format{}, b, webcpp::codecs::tokens::return_string), ec),
+            webcpp::codecs::encode(be::format(), b, webcpp::codecs::tokens::return_string), ec),
         sorted);
     BOOST_TEST(!ec);
     BOOST_TEST(parsed<manifest>(sorted, ec) == a);
     BOOST_TEST(!ec);
     // The key order is the order of the renamed keys: "size" would follow "name".
     BOOST_TEST_LT(
-        conformance::fixture(webcpp::codecs::encode(be::format{}, conformance::demo_entry(),
+        conformance::fixture(webcpp::codecs::encode(be::format(), conformance::demo_entry(),
                                                     webcpp::codecs::tokens::return_string),
                              ec)
             .find("6:length"),
-        conformance::fixture(webcpp::codecs::encode(be::format{}, conformance::demo_entry(),
+        conformance::fixture(webcpp::codecs::encode(be::format(), conformance::demo_entry(),
                                                     webcpp::codecs::tokens::return_string),
                              ec)
             .find("4:name"));

@@ -150,7 +150,7 @@ bytes encoded(auto const& value, bson::serialize_options const& options = {}) {
 template <class T>
 T parsed(bytes const& in, error_code& ec) {
     T out{};
-    ec = webcpp::codecs::decode_into(bson::format{}, bson::byte_view(in), out).error();
+    ec = webcpp::codecs::decode_into(bson::format(), bson::byte_view(in), out).error();
     return out;
 }
 

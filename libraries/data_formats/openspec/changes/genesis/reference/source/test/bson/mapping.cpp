@@ -217,12 +217,14 @@ template <class T>
 void round_trip(T const& value, bytes const& expected,
                 bson::serialize_options const& options = {}) {
     error_code ec;
-    auto const out =
-        test_support::take(webcpp::codecs::encode(bson::format{.limits = options.limits,
-                                                               .maps = options.maps,
-                                                               .resource = options.resource},
-                                                  value),
-                           ec);
+    auto const out = test_support::take(webcpp::codecs::encode(
+                                            bson::format{
+                                                .limits = options.limits,
+                                                .maps = options.maps,
+                                                .resource = options.resource,
+                                            },
+                                            value),
+                                        ec);
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(to_hex(out), to_hex(expected));
     bytes pushed;
@@ -277,7 +279,7 @@ void manifest_bytes() {
     round_trip(value, expected, {.maps = bson::map_order::bytewise});
     // Iteration order is the default: the bytes follow the map's own order.
     error_code ec;
-    auto const iterated = test_support::take(webcpp::codecs::encode(bson::format{}, value), ec);
+    auto const iterated = test_support::take(webcpp::codecs::encode(bson::format(), value), ec);
     BOOST_TEST(!ec);
     model::manifest back;
     BOOST_TEST(!read_all(iterated, back));
@@ -320,7 +322,7 @@ void closed_records() {
     // refused an earlier key: the int32 here would overrun its document.
     auto const malformed = hex("08000000 10 6100 2a000000 00");
     error_code ec;
-    ec = webcpp::codecs::decode_into(bson::format{}, malformed, out).error();
+    ec = webcpp::codecs::decode_into(bson::format(), malformed, out).error();
     BOOST_TEST(ec == errc::element_overrun);
     BOOST_TEST(bson::parse_view(malformed).error().code == errc::element_overrun);
     // A streaming parser cannot look ahead: it stops at the first refusal.
@@ -366,14 +368,14 @@ void integers() {
         .u64 = std::uint64_t{0x7fffffffffffffff},
     };
     error_code ec;
-    auto const bytes_out = test_support::take(webcpp::codecs::encode(bson::format{}, extremes), ec);
+    auto const bytes_out = test_support::take(webcpp::codecs::encode(bson::format(), extremes), ec);
     BOOST_TEST(!ec);
     shapes::integers back{};
     BOOST_TEST(!read_all(bytes_out, back));
     BOOST_TEST(back == extremes);
     // uint64 above the int64 maximum has no BSON integer: refused, never wrapped.
     auto const too_big = test_support::take(
-        webcpp::codecs::encode(bson::format{}, shapes::wide{std::uint64_t{1} << 63U}), ec);
+        webcpp::codecs::encode(bson::format(), shapes::wide{std::uint64_t{1} << 63U}), ec);
     BOOST_TEST(ec == errc::unsupported_value);
     BOOST_TEST(too_big.empty());
     // Reading is exact and range checked.
@@ -410,7 +412,7 @@ void text_and_bytes() {
     shapes::mixed nan = value;
     nan.number = std::bit_cast<double>(0x7ff8000000000012ULL);
     error_code ec;
-    auto const nan_bytes = test_support::take(webcpp::codecs::encode(bson::format{}, nan), ec);
+    auto const nan_bytes = test_support::take(webcpp::codecs::encode(bson::format(), nan), ec);
     shapes::mixed nan_back;
     BOOST_TEST(!read_all(nan_bytes, nan_back));
     BOOST_TEST(nan_back == nan);
@@ -449,7 +451,7 @@ void text_and_bytes() {
     // Output text must be UTF-8.
     shapes::mixed bad = value;
     bad.text = "\xff";
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(bson::format{}, bad), ec).empty());
+    BOOST_TEST(test_support::take(webcpp::codecs::encode(bson::format(), bad), ec).empty());
     BOOST_TEST(ec == errc::invalid_utf8);
 }
 
@@ -506,7 +508,7 @@ void collections() {
     // A map key with a zero byte cannot be an element name.
     error_code ec;
     BOOST_TEST(test_support::take(
-                   webcpp::codecs::encode(bson::format{}, counts{{std::string("a\0b", 3), 1}}), ec)
+                   webcpp::codecs::encode(bson::format(), counts{{std::string("a\0b", 3), 1}}), ec)
                    .empty());
     BOOST_TEST(ec == errc::embedded_null);
     // Nested too: a manifest tag is an element name of an embedded document.
@@ -514,7 +516,7 @@ void collections() {
         .files = {{.name = "a", .size = 1}},
         .tags = {{std::string("t\0", 2), "v"}},
     };
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(bson::format{}, nested), ec).empty());
+    BOOST_TEST(test_support::take(webcpp::codecs::encode(bson::format(), nested), ec).empty());
     BOOST_TEST(ec == errc::embedded_null);
     bytes pushed;
     bson::append_sink<bytes> sink(pushed);
@@ -522,7 +524,7 @@ void collections() {
     auto const written = bson::adapters::write(e, nested);
     BOOST_TEST(!written);
     BOOST_TEST(e.error() == errc::embedded_null);
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(bson::format{}, counts{{"\xc3", 1}}), ec)
+    BOOST_TEST(test_support::take(webcpp::codecs::encode(bson::format(), counts{{"\xc3", 1}}), ec)
                    .empty());
     BOOST_TEST(ec == errc::invalid_utf8);
 }
@@ -540,7 +542,7 @@ void boost_destinations() {
     BOOST_TEST_EQ(cat.files.size(), 2u);
     BOOST_TEST(cat.files.front() == (model::file_entry{"a", 1}));
     error_code ec;
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(bson::format{}, cat), ec) == expected);
+    BOOST_TEST(test_support::take(webcpp::codecs::encode(bson::format(), cat), ec) == expected);
     auto const repeated = doc({
         elem(0x04, "files", doc({elem(0x03, "0", entry("a", 1)), elem(0x03, "1", entry("a", 2))})),
     });
@@ -652,10 +654,10 @@ void throwing() {
     auto const input = entry("demo", 42);
     std::string const text(reinterpret_cast<char const*>(input.data()), input.size());
     model::file_entry out;
-    webcpp::codecs::decode_into(bson::format{}, input, out).value();
+    webcpp::codecs::decode_into(bson::format(), input, out).value();
     BOOST_TEST(out == (model::file_entry{"demo", 42}));
     out = {};
-    webcpp::codecs::decode_into(bson::format{}, std::string_view(text), out).value();
+    webcpp::codecs::decode_into(bson::format(), std::string_view(text), out).value();
     BOOST_TEST(out == (model::file_entry{"demo", 42}));
     auto const doc_view = bson::parse_view(input).value();
     out = {};
@@ -672,14 +674,14 @@ void throwing() {
         return error_code{};
     };
     BOOST_TEST(code_of([&] {
-                   webcpp::codecs::decode_into(bson::format{}, unknown, out).value();
+                   webcpp::codecs::decode_into(bson::format(), unknown, out).value();
                }) == errc::unknown_field);
     BOOST_TEST(code_of([&] {
-                   webcpp::codecs::decode_into(bson::format{}, std::string_view(unknown_text), out)
+                   webcpp::codecs::decode_into(bson::format(), std::string_view(unknown_text), out)
                        .value();
                }) == errc::unknown_field);
     BOOST_TEST(out == (model::file_entry{"x", 42}));
-    BOOST_TEST(webcpp::codecs::decode_into(bson::format{}, input, out));
+    BOOST_TEST(webcpp::codecs::decode_into(bson::format(), input, out));
     BOOST_TEST(out == (model::file_entry{"demo", 42}));
     auto const unknown_view = bson::parse_view(unknown).value();
     BOOST_TEST(code_of([&] { bson::adapters::project(unknown_view.root(), out); }) ==

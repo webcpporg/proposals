@@ -6,7 +6,7 @@
 
 // The Wire mapping of UBJSON: the shared file_entry and manifest through
 // decode_into, parser_for at every split, a cursor driving the typed reader,
-// parse_view with projection and serialize; exact bytes, closed records,
+// projection from parse_view and codecs::encode. Exact bytes, closed records,
 // integer and high-precision conversions, text versus binary, floats,
 // Boost.Container and Boost.MultiIndex destinations, and the agreement of
 // every input path on values and errors.
@@ -41,14 +41,6 @@ using model::file_entry;
 using model::manifest;
 namespace wire = webcpp::wire;
 namespace mi = boost::multi_index;
-
-constexpr std::string_view entry_hex =
-    "7b 23 55 02 55 04 6e 61 6d 65 53 55 04 64 65 6d 6f 55 06 6c 65 6e 67 74 68 55 2a";
-
-std::string manifest_hex() {
-    return "7b 23 55 02 55 05 66 69 6c 65 73 5b 23 55 01 " + std::string(entry_hex) +
-           " 55 04 74 61 67 73 7b 23 55 01 55 01 6b 53 55 01 76";
-}
 
 constexpr std::size_t any_offset = static_cast<std::size_t>(-1);
 
@@ -94,45 +86,45 @@ void exact_bytes() {
     file_entry const entry{.name = "demo", .size = 42};
     BOOST_TEST_EQ(
         to_hex(ub::as_bytes(test_support::take(
-            webcpp::codecs::encode(ub::format{}, entry, webcpp::codecs::tokens::return_string),
+            webcpp::codecs::encode(ub::format(), entry, webcpp::codecs::tokens::return_string),
             ec))),
         entry_hex);
     BOOST_TEST(!ec);
     manifest const m{.files = {entry}, .tags = {{"k", "v"}}};
     BOOST_TEST_EQ(
         to_hex(ub::as_bytes(test_support::take(
-            webcpp::codecs::encode(ub::format{}, m, webcpp::codecs::tokens::return_string), ec))),
+            webcpp::codecs::encode(ub::format(), m, webcpp::codecs::tokens::return_string), ec))),
         manifest_hex());
     BOOST_TEST(!ec);
     // The mission fixture: binary data is the optimized uint8 array.
     std::vector<std::byte> const binary{std::byte{1}, std::byte{2}};
     BOOST_TEST_EQ(
         to_hex(ub::as_bytes(test_support::take(
-            webcpp::codecs::encode(ub::format{}, binary, webcpp::codecs::tokens::return_string),
+            webcpp::codecs::encode(ub::format(), binary, webcpp::codecs::tokens::return_string),
             ec))),
         "5b 24 55 23 55 02 01 02");
     // Numbers are not binary: a vector of uint8_t is a counted array of U values.
     std::vector<std::uint8_t> const numbers{1, 2};
     BOOST_TEST_EQ(
         to_hex(ub::as_bytes(test_support::take(
-            webcpp::codecs::encode(ub::format{}, numbers, webcpp::codecs::tokens::return_string),
+            webcpp::codecs::encode(ub::format(), numbers, webcpp::codecs::tokens::return_string),
             ec))),
         "5b 23 55 02 55 01 55 02");
     // A range without a known size is unsized.
     std::forward_list<int> const unsized_source{7};
     BOOST_TEST_EQ(to_hex(ub::as_bytes(test_support::take(
-                      webcpp::codecs::encode(ub::format{}, unsized_source,
+                      webcpp::codecs::encode(ub::format(), unsized_source,
                                              webcpp::codecs::tokens::return_string),
                       ec))),
                   "5b 55 07 5d");
     std::deque<int> const sized_source{7};
     BOOST_TEST_EQ(to_hex(ub::as_bytes(test_support::take(
-                      webcpp::codecs::encode(ub::format{}, sized_source,
+                      webcpp::codecs::encode(ub::format(), sized_source,
                                              webcpp::codecs::tokens::return_string),
                       ec))),
                   "5b 23 55 01 55 07");
     BOOST_TEST_EQ(to_hex(ub::as_bytes(test_support::take(
-                      webcpp::codecs::encode(ub::format{}, std::vector<std::byte>{},
+                      webcpp::codecs::encode(ub::format(), std::vector<std::byte>{},
                                              webcpp::codecs::tokens::return_string),
                       ec))),
                   "5b 24 55 23 55 00");
@@ -152,7 +144,7 @@ void round_trips() {
     };
     code ec;
     auto const bytes_m = test_support::take(
-        webcpp::codecs::encode(ub::format{}, m, webcpp::codecs::tokens::return_string), ec);
+        webcpp::codecs::encode(ub::format(), m, webcpp::codecs::tokens::return_string), ec);
     BOOST_TEST(!ec);
     agree("manifest", bytes(ub::as_bytes(bytes_m).begin(), ub::as_bytes(bytes_m).end()), m);
     agree("manifest fixture", hex(manifest_hex()),
@@ -287,10 +279,10 @@ void closed_records() {
     staged.write_some(false, missing, ec);
     BOOST_TEST(ec == ub::errc::missing_field);
     BOOST_TEST((kept == file_entry{"keep", 7}));
-    BOOST_TEST(webcpp::codecs::decode_into(ub::format{}, missing, kept).error() ==
+    BOOST_TEST(webcpp::codecs::decode_into(ub::format(), missing, kept).error() ==
                ub::errc::missing_field);
     BOOST_TEST((kept == file_entry{"a", 7}));
-    BOOST_TEST(webcpp::codecs::decode_into(ub::format{}, hex(entry_hex), kept).has_value());
+    BOOST_TEST(webcpp::codecs::decode_into(ub::format(), hex(entry_hex), kept).has_value());
     BOOST_TEST((kept == file_entry{"demo", 42}));
     // A malformed input is reported by the grammar, not as a mapping error.
     agree("truncated", hex("7b 23 55 02 55 04 6e 61 6d 65 53 55 04 64 65"), none,
@@ -350,7 +342,7 @@ void integers() {
     // NOLINTEND(readability-redundant-parentheses)
     code ec;
     auto const out = test_support::take(
-        webcpp::codecs::encode(ub::format{}, w, webcpp::codecs::tokens::return_string), ec);
+        webcpp::codecs::encode(ub::format(), w, webcpp::codecs::tokens::return_string), ec);
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(to_hex(ub::as_bytes(out)),
                   "7b 23 55 02 55 01 73 4c 80 00 00 00 00 00 00 00 55 01 75 48 55 14 31 38 34 34 "
@@ -391,7 +383,7 @@ void floats() {
     code ec;
     reals const r{.f = 1.5f, .d = -0.0};
     auto const out = test_support::take(
-        webcpp::codecs::encode(ub::format{}, r, webcpp::codecs::tokens::return_string), ec);
+        webcpp::codecs::encode(ub::format(), r, webcpp::codecs::tokens::return_string), ec);
     BOOST_TEST_EQ(to_hex(ub::as_bytes(out)),
                   "7b 23 55 02 55 01 66 64 3f c0 00 00 55 01 64 44 80 00 00 00 00 00 00 00");
     agree("widths", bytes(ub::as_bytes(out).begin(), ub::as_bytes(out).end()), r);
@@ -426,11 +418,9 @@ void floats() {
           hex("7b 55 01 66 44 7f f4 00 00 00 00 00 01 55 01 64 64 7f a0 00 01 7d"), reals{},
           ub::errc::unsupported_value);
     // Non-finite values are refused by default: Draft 12 would write null for infinity.
-    BOOST_TEST(
-        test_support::take(
-            webcpp::codecs::encode(ub::format{}, nan, webcpp::codecs::tokens::return_string), ec)
-            .empty());
-    BOOST_TEST(ec == ub::errc::unsupported_value);
+    auto const non_finite =
+        webcpp::codecs::encode(ub::format(), nan, webcpp::codecs::tokens::return_string);
+    BOOST_TEST(!non_finite && non_finite.error() == ub::errc::unsupported_value);
     agree("integer is not a float", hex("7b 55 01 66 55 01 55 01 64 64 3f c0 00 00 7d"), reals{},
           ub::errc::type_mismatch);
 }
@@ -442,18 +432,13 @@ void text_and_binary() {
     agree("text from hp", hex("48 55 01 31"), std::string{}, ub::errc::type_mismatch);
     agree("text", hex("53 55 03 61 00 62"), std::string("a\0b", 3));
     agree("bad utf8", hex("53 55 01 ff"), std::string{}, ub::errc::invalid_utf8);
-    code ec;
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(ub::format{}, std::string("\xff"),
-                                                         webcpp::codecs::tokens::return_string),
-                                  ec)
-                   .empty());
-    BOOST_TEST(ec == ub::errc::invalid_utf8);
+    auto const invalid_text = webcpp::codecs::encode(ub::format(), std::string("\xff"),
+                                                     webcpp::codecs::tokens::return_string);
+    BOOST_TEST(!invalid_text && invalid_text.error() == ub::errc::invalid_utf8);
     std::map<std::string, int> const bad_key{{"\xc0\x80", 1}};
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(ub::format{}, bad_key,
-                                                         webcpp::codecs::tokens::return_string),
-                                  ec)
-                   .empty());
-    BOOST_TEST(ec == ub::errc::invalid_utf8);
+    auto const invalid_key =
+        webcpp::codecs::encode(ub::format(), bad_key, webcpp::codecs::tokens::return_string);
+    BOOST_TEST(!invalid_key && invalid_key.error() == ub::errc::invalid_utf8);
 }
 
 using unique_names = mi::multi_index_container<
@@ -480,15 +465,15 @@ void destinations() {
     // A sequence root keeps the complete prefix.
     unique_names partial;
     code ec;
-    ec = webcpp::codecs::decode_into(ub::format{}, repeated, partial).error();
+    ec = webcpp::codecs::decode_into(ub::format(), repeated, partial).error();
     BOOST_TEST(ec == ub::errc::sink_rejected);
     BOOST_TEST_EQ(partial.size(), 1u);
     // Serializing the containers gives the same bytes as a std::vector.
     BOOST_TEST_EQ(
         test_support::take(
-            webcpp::codecs::encode(ub::format{}, names, webcpp::codecs::tokens::return_string), ec),
+            webcpp::codecs::encode(ub::format(), names, webcpp::codecs::tokens::return_string), ec),
         test_support::take(
-            webcpp::codecs::encode(ub::format{}, std::vector<file_entry>(want.begin(), want.end()),
+            webcpp::codecs::encode(ub::format(), std::vector<file_entry>(want.begin(), want.end()),
                                    webcpp::codecs::tokens::return_string),
             ec));
     // A dynamic map refuses a repeated key.
@@ -534,14 +519,14 @@ void incremental_parser() {
 #ifndef WEBCPP_DATA_FORMATS_UBJSON_NO_EXCEPTIONS
 void throwing() {
     file_entry e;
-    BOOST_TEST_THROWS(webcpp::codecs::decode_into(ub::format{}, hex("5b 5d"), e).value(),
+    BOOST_TEST_THROWS(webcpp::codecs::decode_into(ub::format(), hex("5b 5d"), e).value(),
                       boost::system::system_error);
-    webcpp::codecs::decode_into(ub::format{}, hex(entry_hex), e).value();
+    webcpp::codecs::decode_into(ub::format(), hex(entry_hex), e).value();
     BOOST_TEST((e == file_entry{"demo", 42}));
     auto const text =
-        webcpp::codecs::encode(ub::format{}, e, webcpp::codecs::tokens::return_string).value();
-    webcpp::codecs::decode_into(ub::format{}, text, e).value();
-    BOOST_TEST_THROWS((void)webcpp::codecs::encode(ub::format{}, std::string("\xff"),
+        webcpp::codecs::encode(ub::format(), e, webcpp::codecs::tokens::return_string).value();
+    webcpp::codecs::decode_into(ub::format(), text, e).value();
+    BOOST_TEST_THROWS((void)webcpp::codecs::encode(ub::format(), std::string("\xff"),
                                                    webcpp::codecs::tokens::return_string)
                           .value(),
                       boost::system::system_error);
@@ -554,7 +539,7 @@ void throwing() {
     BOOST_TEST_THROWS(ub::adapters::project(doc->root(), wrong), boost::system::system_error);
     // An explicitly sized view preserves interior zero bytes.
     std::string s;
-    webcpp::codecs::decode_into(ub::format{},
+    webcpp::codecs::decode_into(ub::format(),
                                 std::string_view("S\x55\x03"
                                                  "a\0b",
                                                  6),

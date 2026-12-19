@@ -170,7 +170,7 @@ encodings encode_all(manifest const& m) {
     encodings out;
     error_code ec;
     out.bencode = conformance::fixture(
-        webcpp::codecs::encode(be::format{}, m, webcpp::codecs::tokens::return_string), ec);
+        webcpp::codecs::encode(be::format(), m, webcpp::codecs::tokens::return_string), ec);
     BOOST_TEST(!ec);
     std::array<std::uint8_t, 256> keys{};
     std::vector<std::uint8_t> storage(512);
@@ -183,13 +183,13 @@ encodings encode_all(manifest const& m) {
     storage.resize(size ? *size : 0);
     out.cbor = std::move(storage);
     out.message_pack = conformance::to_bytes(
-        conformance::fixture(webcpp::codecs::encode(mp::formats::message_pack_t{}, m), ec));
+        conformance::fixture(webcpp::codecs::encode(mp::formats::message_pack_t(), m), ec));
     BOOST_TEST(!ec);
     out.ubjson = conformance::fixture(
-        webcpp::codecs::encode(ub::format{}, m, webcpp::codecs::tokens::return_string), ec);
+        webcpp::codecs::encode(ub::format(), m, webcpp::codecs::tokens::return_string), ec);
     BOOST_TEST(!ec);
     out.bson =
-        conformance::to_bytes(conformance::fixture(webcpp::codecs::encode(bson::format{}, m), ec));
+        conformance::to_bytes(conformance::fixture(webcpp::codecs::encode(bson::format(), m), ec));
     BOOST_TEST(!ec);
     return out;
 }
@@ -352,7 +352,7 @@ struct row_printer {
 void row_visiting() {
     error_code ec;
     auto const text = conformance::fixture(
-        webcpp::codecs::encode(csv::format{}, conformance::demo_manifest().files), ec);
+        webcpp::codecs::encode(csv::format(), conformance::demo_manifest().files), ec);
     BOOST_TEST(!ec);
     constexpr std::string_view expected = "name|length\ndemo|42\nx|7\n";
     // The pull cursor.

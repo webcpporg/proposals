@@ -43,11 +43,12 @@ struct duplicate {
 BOOST_DESCRIBE_STRUCT(duplicate, (), (key, key))
 
 template <class T>
-concept adapted = requires(T t, std::string_view input, error_code& ec) {
-    ec = webcpp::codecs::decode_into(be::format{}, input, t).error();
-    test_support::take(
-        webcpp::codecs::encode(be::format{}, t, webcpp::codecs::tokens::return_string), ec);
-};
+concept adapted =
+    webcpp::codecs::encodable<T, be::format> && requires(T& t, std::string_view input) {
+        {
+            webcpp::codecs::decode_into(be::format(), input, t)
+        } -> std::same_as<webcpp::codecs::result<void>>;
+    };
 
 static_assert(adapted<file>);
 static_assert(!adapted<unsupported>);
@@ -65,9 +66,9 @@ void check_single() {
     constexpr auto wire = "d6:lengthi42e4:name1:xe"sv;
     file single;
     error_code ec = be::errc::handler_error;
-    ec = webcpp::codecs::decode_into(be::format{}, be::as_bytes(wire), single).error();
+    ec = webcpp::codecs::decode_into(be::format(), be::as_bytes(wire), single).error();
     BOOST_TEST(!ec && single.name == "x" && single.length == 42);
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(be::format{}, single,
+    BOOST_TEST(test_support::take(webcpp::codecs::encode(be::format(), single,
                                                          webcpp::codecs::tokens::return_string),
                                   ec) == wire &&
                !ec);
@@ -96,19 +97,17 @@ void check_single() {
         BOOST_TEST(it.key_node().source_offset().value == 20);
     }
     BOOST_TEST(copy == single);
-    ec = webcpp::codecs::decode_into(be::format{}, "d6:lengthi0e4:name0:e", copy).error();
+    ec = webcpp::codecs::decode_into(be::format(), "d6:lengthi0e4:name0:e", copy).error();
     BOOST_TEST(!ec && copy.name.empty() && copy.length == 0);
-    ec = webcpp::codecs::decode_into(be::format{}, "d6:lengthi-1e4:name0:e", copy).error();
+    ec = webcpp::codecs::decode_into(be::format(), "d6:lengthi-1e4:name0:e", copy).error();
     BOOST_TEST(ec == be::errc::integer_overflow);
-    ec = webcpp::codecs::decode_into(be::format{}, "d6:lengthi1e4:name0:ex", copy).error();
+    ec = webcpp::codecs::decode_into(be::format(), "d6:lengthi1e4:name0:ex", copy).error();
     BOOST_TEST(ec == be::errc::trailing_data);
     be::serialize_options opt;
     opt.limits.max_output_size = 2;
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(be::format{.limits = opt.limits}, single,
-                                                         webcpp::codecs::tokens::return_string),
-                                  ec)
-                   .empty() &&
-               ec == webcpp::codecs::error::input_too_long);
+    auto const too_large = webcpp::codecs::encode(be::format{.limits = opt.limits}, single,
+                                                  webcpp::codecs::tokens::return_string);
+    BOOST_TEST(!too_large && too_large.error() == webcpp::codecs::error::input_too_long);
 }
 
 void check_views() {
@@ -151,7 +150,7 @@ void check_insert_and_reset() {
     constexpr auto conflict = "ld6:lengthi1e4:name1:xed6:lengthi2e4:name1:xee"sv;
     error_code ec;
     unique_names out;
-    ec = webcpp::codecs::decode_into(be::format{}, conflict, out).error();
+    ec = webcpp::codecs::decode_into(be::format(), conflict, out).error();
     BOOST_TEST(ec == be::errc::sink_error && out.size() == 1 && out.begin()->length == 1);
     auto doc = be::views::parse_view(be::as_bytes(conflict));
     if (!BOOST_TEST(doc.has_value())) {
@@ -162,7 +161,7 @@ void check_insert_and_reset() {
     std::vector<file> vector;
     be::adapters::project(doc->root(), vector, ec);
     BOOST_TEST(!ec && vector.size() == 2);
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(be::format{}, vector,
+    BOOST_TEST(test_support::take(webcpp::codecs::encode(be::format(), vector,
                                                          webcpp::codecs::tokens::return_string),
                                   ec) == conflict &&
                !ec);
@@ -206,18 +205,18 @@ void check_workspace() {
         parser.reset();
     }
     std::error_code std_ec;
-    std_ec = webcpp::codecs::decode_into(be::format{}, wire, out).error();
+    std_ec = webcpp::codecs::decode_into(be::format(), wire, out).error();
     BOOST_TEST(!std_ec && out.size() == 1);
-    std_ec = webcpp::codecs::decode_into(be::format{}, "l", out).error();
+    std_ec = webcpp::codecs::decode_into(be::format(), "l", out).error();
     BOOST_TEST(!!std_ec);
 #ifndef WEBCPP_DATA_FORMATS_BENCODE_NO_EXCEPTIONS
-    webcpp::codecs::decode_into(be::format{}, wire, out).value();
+    webcpp::codecs::decode_into(be::format(), wire, out).value();
     BOOST_TEST(
-        webcpp::codecs::encode(be::format{}, out, webcpp::codecs::tokens::return_string).value() ==
+        webcpp::codecs::encode(be::format(), out, webcpp::codecs::tokens::return_string).value() ==
         wire);
     bool thrown = false;
     try {
-        webcpp::codecs::decode_into(be::format{}, "l", out).value();
+        webcpp::codecs::decode_into(be::format(), "l", out).value();
     } catch (boost::system::system_error const&) {
         thrown = true;
     }

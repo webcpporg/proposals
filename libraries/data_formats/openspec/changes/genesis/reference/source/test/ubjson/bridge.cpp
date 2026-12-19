@@ -136,12 +136,12 @@ void canonical_inputs() {
     };
     code ec;
     auto const bytes_m = test_support::take(
-        webcpp::codecs::encode(ub::format{}, m, webcpp::codecs::tokens::return_string), ec);
+        webcpp::codecs::encode(ub::format(), m, webcpp::codecs::tokens::return_string), ec);
     BOOST_TEST(forward_cursor(ub::as_bytes(bytes_m), ec) == bytes_m);
     BOOST_TEST(!ec);
     // Nested binary values retain their optimized byte array header.
     auto const binary = test_support::take(
-        webcpp::codecs::encode(ub::format{}, std::vector<std::vector<std::byte>>{{std::byte{1}}},
+        webcpp::codecs::encode(ub::format(), std::vector<std::vector<std::byte>>{{std::byte{1}}},
                                webcpp::codecs::tokens::return_string),
         ec);
     BOOST_TEST_EQ(to_hex(ub::as_bytes(binary)), "5b 23 55 01 5b 24 55 23 55 01 01");

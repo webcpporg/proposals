@@ -13,7 +13,7 @@
 // serialized, then read back by decode_into, by the incremental parser split
 // at a random point, by a cursor driving the typed reader and by view
 // projection, which must all return the original; the serializer with a
-// random chunk size must equal serialize. Each encoding is then mutated at
+// random chunk size must match codecs::encode. Each encoding is then mutated at
 // a random byte: decode_into, the incremental parser split at the mutated
 // byte and the cursor must report the same outcome (the last two at the
 // same offset), and projection must agree on acceptance (views check the

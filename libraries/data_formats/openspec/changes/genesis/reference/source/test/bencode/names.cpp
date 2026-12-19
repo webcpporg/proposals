@@ -87,7 +87,7 @@ code read_cursor(T& out, std::string_view bytes) {
 template <class T>
 void every_path(T const& value, std::string_view bytes) {
     code ec;
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(be::format{}, value,
+    BOOST_TEST(test_support::take(webcpp::codecs::encode(be::format(), value,
                                                          webcpp::codecs::tokens::return_string),
                                   ec) == bytes &&
                !ec);
@@ -106,7 +106,7 @@ void every_path(T const& value, std::string_view bytes) {
     T direct{};
     T projected{};
     T generic{};
-    ec = webcpp::codecs::decode_into(be::format{}, bytes, direct).error();
+    ec = webcpp::codecs::decode_into(be::format(), bytes, direct).error();
     BOOST_TEST(!ec && direct == value);
     auto doc = be::views::parse_view(be::as_bytes(bytes));
     if (BOOST_TEST(doc.has_value())) {
@@ -127,7 +127,7 @@ void rejected(std::string_view bytes) {
     T direct{};
     T projected{};
     T generic{};
-    ec = webcpp::codecs::decode_into(be::format{}, bytes, direct).error();
+    ec = webcpp::codecs::decode_into(be::format(), bytes, direct).error();
     BOOST_TEST(ec == be::errc::conversion_failed);
     auto doc = be::views::parse_view(be::as_bytes(bytes));
     if (BOOST_TEST(doc.has_value())) {

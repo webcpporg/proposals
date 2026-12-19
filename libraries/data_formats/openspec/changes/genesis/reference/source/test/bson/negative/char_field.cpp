@@ -18,6 +18,6 @@ struct sample {
 BOOST_DESCRIBE_STRUCT(sample, (), (letter))
 
 int main() {
-    auto out = webcpp::codecs::encode(webcpp::data_formats::bson::format{}, sample{'a'});
+    auto out = webcpp::codecs::encode(webcpp::data_formats::bson::format(), sample{'a'});
     return out ? 0 : 1;
 }

@@ -13,11 +13,9 @@
 //    the push parser (whole, byte by byte, random splits), the cursor and
 //    the views agree on acceptance, values, raw slices and failure positions.
 // 3. Random typed tables of described records under random dialects:
-//    serialize, the serializer at random buffer sizes and Codecs write the
-//    same text, and decode_into (whole and split), parse_view + project and
-//    Codecs read back the same records, bit for bit.
-
-#include "../support/result.hpp"
+//    the push writer, pull serializer and Codecs produce the same text.
+//    Direct and owning reads, split parsing and view projection recover
+//    the same records, bit for bit.
 
 #include "harness.hpp"
 
@@ -285,9 +283,11 @@ void typed_round_trips() {
             });
         }
         error_code ec;
-        auto const text =
-            test_support::take(webcpp::codecs::encode(csv::format{.write = w}, source), ec);
-        if (!BOOST_TEST(!ec)) {
+        std::string text;
+        csv::string_sink sink(text);
+        csv::encoder encoder(sink, w.encoding);
+        auto const written = csv::adapters::write(encoder, source, w.booleans);
+        if (!BOOST_TEST(written && encoder.done())) {
             continue;
         }
         // The serializer at a random buffer size, and Codecs, write the same text.
@@ -298,6 +298,7 @@ void typed_round_trips() {
         while (!sr.done() && !ec) {
             pulled.append(sr.read(buffer.data(), buffer.size(), ec));
         }
+        BOOST_TEST(!ec);
         BOOST_TEST_EQ(pulled, text);
         csv::format fmt;
         fmt.read.parsing = {.dialect = w.encoding.dialect, .limits = w.encoding.limits};
@@ -306,7 +307,7 @@ void typed_round_trips() {
         BOOST_TEST(coded && *coded == text);
         // Every typed reader reads the records back.
         rows into;
-        ec = webcpp::codecs::decode_into(csv::format{.read = fmt.read}, text, into).error();
+        ec = webcpp::codecs::decode_into(fmt, text, into).error();
         BOOST_TEST(!ec);
         BOOST_TEST(into == source);
         rows projected;

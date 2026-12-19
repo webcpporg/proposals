@@ -85,7 +85,7 @@ void buffer_sizes() {
     BOOST_TEST(want.size() > 1400);
     code ec;
     BOOST_TEST(test_support::take(
-                   webcpp::codecs::encode(ub::format{}, b, webcpp::codecs::tokens::return_string),
+                   webcpp::codecs::encode(ub::format(), b, webcpp::codecs::tokens::return_string),
                    ec) == want);
     BOOST_TEST(!ec);
     ub::serializer sr;
@@ -98,8 +98,8 @@ void buffer_sizes() {
     }
     // The fixed file entry, in every chunk size up to its length.
     file_entry const entry{.name = "demo", .size = 42};
-    auto const entry_bytes = test_support::take(
-        webcpp::codecs::encode(ub::format{}, entry, webcpp::codecs::tokens::return_string), ec);
+    auto const expected_entry = hex(entry_hex);
+    auto const entry_bytes = ub::as_text(expected_entry);
     for (std::size_t chunk = 1; chunk <= entry_bytes.size() + 1; ++chunk) {
         sr.reset(&entry);
         BOOST_TEST(drain(sr, chunk, ec) == entry_bytes);
@@ -127,7 +127,7 @@ void transient_spellings() {
     code ec;
     BOOST_TEST_EQ(
         to_hex(ub::as_bytes(test_support::take(
-            webcpp::codecs::encode(ub::format{}, v, webcpp::codecs::tokens::return_string), ec))),
+            webcpp::codecs::encode(ub::format(), v, webcpp::codecs::tokens::return_string), ec))),
         want);
     ub::serializer sr;
     for (std::size_t const chunk : {1u, 3u, 64u}) {
@@ -143,7 +143,7 @@ void exact_capacity() {
     file_entry const entry{.name = "demo", .size = 42};
     code ec;
     auto const whole = test_support::take(
-        webcpp::codecs::encode(ub::format{}, entry, webcpp::codecs::tokens::return_string), ec);
+        webcpp::codecs::encode(ub::format(), entry, webcpp::codecs::tokens::return_string), ec);
     ub::serializer sr;
     sr.reset(&entry);
     std::vector<char> buffer(whole.size());
@@ -175,10 +175,9 @@ void zero_capacity_and_unbound() {
     BOOST_TEST(sr.read(none, 0, ec).empty());
     BOOST_TEST(ec == wire::errc::insufficient_buffer);
     // No progress was made: the whole output follows.
-    BOOST_TEST(drain(sr, 5, ec) ==
-               test_support::take(webcpp::codecs::encode(ub::format{}, entry,
-                                                         webcpp::codecs::tokens::return_string),
-                                  ec));
+    auto const complete = drain(sr, 5, ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(to_hex(ub::as_bytes(complete)), entry_hex);
     sr.reset(static_cast<file_entry const*>(nullptr));
     BOOST_TEST(sr.read(none, ec).empty());
     BOOST_TEST(ec == ub::errc::invalid_state);
@@ -200,10 +199,10 @@ void reuse() {
     BOOST_TEST(!ec);
     BOOST_TEST(
         a == test_support::take(
-                 webcpp::codecs::encode(ub::format{}, first, webcpp::codecs::tokens::return_string),
+                 webcpp::codecs::encode(ub::format(), first, webcpp::codecs::tokens::return_string),
                  ec));
     BOOST_TEST(b ==
-               test_support::take(webcpp::codecs::encode(ub::format{}, second,
+               test_support::take(webcpp::codecs::encode(ub::format(), second,
                                                          webcpp::codecs::tokens::return_string),
                                   ec));
     // Abandoning a half-read root and starting again gives the whole root.
@@ -234,20 +233,18 @@ void persistent_failures() {
     BOOST_TEST(sr.read(buffer, ec).empty());
     BOOST_TEST(ec == ub::errc::invalid_utf8);
     BOOST_TEST(!sr.done());
-    // serialize discards the partial output.
-    BOOST_TEST(
-        test_support::take(
-            webcpp::codecs::encode(ub::format{}, bad, webcpp::codecs::tokens::return_string), ec)
-            .empty());
-    BOOST_TEST(ec == ub::errc::invalid_utf8);
+    // Owning Codecs output publishes no partial result.
+    auto const refused =
+        webcpp::codecs::encode(ub::format(), bad, webcpp::codecs::tokens::return_string);
+    BOOST_TEST(!refused && refused.error() == ub::errc::invalid_utf8);
     // reset clears the failure.
     std::vector<file_entry> const good{{.name = "ok", .size = 1}};
     sr.reset(&good);
-    BOOST_TEST(
-        drain(sr, 1, ec) ==
-        test_support::take(
-            webcpp::codecs::encode(ub::format{}, good, webcpp::codecs::tokens::return_string), ec));
+    auto const recovered = drain(sr, 1, ec);
     BOOST_TEST(!ec);
+    auto const encoded =
+        webcpp::codecs::encode(ub::format(), good, webcpp::codecs::tokens::return_string);
+    BOOST_TEST(encoded && *encoded == recovered);
     // The output budget is checked before writing a token.
     ub::encode_options tight;
     tight.max_output_size = 10;
@@ -261,11 +258,9 @@ void persistent_failures() {
     ub::encode_options flat;
     flat.max_depth = 1;
     manifest const m{.files = {{.name = "a", .size = 1}}, .tags = {}};
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(ub::format{.output = flat}, m,
-                                                         webcpp::codecs::tokens::return_string),
-                                  ec)
-                   .empty());
-    BOOST_TEST(ec == ub::errc::depth_limit_exceeded);
+    auto const depth = webcpp::codecs::encode(ub::format{.output = flat}, m,
+                                              webcpp::codecs::tokens::return_string);
+    BOOST_TEST(!depth && depth.error() == ub::errc::depth_limit_exceeded);
 }
 
 #ifndef WEBCPP_DATA_FORMATS_UBJSON_NO_EXCEPTIONS
@@ -278,7 +273,7 @@ void throwing() {
     char buffer[64];
     BOOST_TEST_THROWS((void)sr.read(buffer), boost::system::system_error);
     BOOST_TEST_THROWS(
-        (void)webcpp::codecs::encode(ub::format{}, bad, webcpp::codecs::tokens::return_string)
+        (void)webcpp::codecs::encode(ub::format(), bad, webcpp::codecs::tokens::return_string)
             .value(),
         boost::system::system_error);
     file_entry const ok{.name = "x", .size = 1};
@@ -289,7 +284,7 @@ void throwing() {
     }
     BOOST_TEST(
         out ==
-        webcpp::codecs::encode(ub::format{}, ok, webcpp::codecs::tokens::return_string).value());
+        webcpp::codecs::encode(ub::format(), ok, webcpp::codecs::tokens::return_string).value());
 }
 #endif
 

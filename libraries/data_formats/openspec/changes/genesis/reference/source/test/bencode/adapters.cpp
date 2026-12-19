@@ -93,7 +93,7 @@ struct invalid {};
 
 template <class T>
 concept readable = requires(T& dest, be::views::value_view v, error_code& ec) {
-    ec = webcpp::codecs::decode_into(be::format{}, ""sv, dest).error();
+    webcpp::codecs::decode_into(be::format(), ""sv, dest);
     be::adapters::project(v, dest, ec);
 };
 static_assert(!readable<model::derived> && !be::serializable<model::derived>);
@@ -110,7 +110,7 @@ void projection() {
     constexpr char input[] = "d1:ai-1e1:b3:a\0be";
     error_code ec;
     model::item item;
-    ec = webcpp::codecs::decode_into(be::format{}, be::as_bytes(input), item).error();
+    ec = webcpp::codecs::decode_into(be::format(), be::as_bytes(input), item).error();
     BOOST_TEST(!ec && item.b == "a\0b"sv && item.a == -1);
     auto doc = be::views::parse_view(be::as_bytes(input));
     if (!BOOST_TEST(doc.has_value())) {
@@ -120,14 +120,14 @@ void projection() {
     model::item copy;
     be::adapters::project(doc->root(), copy, standard);
     BOOST_TEST(!standard && copy == item);
-    standard = webcpp::codecs::decode_into(be::format{}, be::as_bytes(input), copy).error();
+    standard = webcpp::codecs::decode_into(be::format(), be::as_bytes(input), copy).error();
     BOOST_TEST(!standard && copy == item);
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(be::format{}, copy,
+    BOOST_TEST(test_support::take(webcpp::codecs::encode(be::format(), copy,
                                                          webcpp::codecs::tokens::return_string),
                                   standard) == be::as_text(be::as_bytes(input)) &&
                !standard);
 #ifndef WEBCPP_DATA_FORMATS_BENCODE_NO_EXCEPTIONS
-    webcpp::codecs::decode_into(be::format{}, be::as_bytes(input), copy).value();
+    webcpp::codecs::decode_into(be::format(), be::as_bytes(input), copy).value();
     be::adapters::project(doc->root(), copy);
     BOOST_TEST(copy == item);
     auto wrong = be::views::parse_view(be::as_bytes("de"));
@@ -154,11 +154,11 @@ void projection() {
             continue;
         }
         error_code projected;
-        ec = webcpp::codecs::decode_into(be::format{}, wire, copy).error();
+        ec = webcpp::codecs::decode_into(be::format(), wire, copy).error();
         auto staged = item;
         be::adapters::project(invalid->root(), staged, projected);
         BOOST_TEST(ec && ec == projected && staged == item);
-        BOOST_TEST(webcpp::codecs::decode_into(be::format{}, be::as_bytes(input), copy));
+        BOOST_TEST(webcpp::codecs::decode_into(be::format(), be::as_bytes(input), copy));
         BOOST_TEST(copy == item);
     }
 }
@@ -188,7 +188,7 @@ template <class T>
 void refuses(T& rows) {
     constexpr auto wire = "ld1:ai1e1:b0:ed1:ai2e1:b0:ee"sv;
     error_code ec;
-    ec = webcpp::codecs::decode_into(be::format{}, wire, rows).error();
+    ec = webcpp::codecs::decode_into(be::format(), wire, rows).error();
     BOOST_TEST(ec == be::errc::sink_error);
     auto doc = be::views::parse_view(be::as_bytes(wire));
     if (!BOOST_TEST(doc.has_value())) {
@@ -202,19 +202,17 @@ void cursors() {
     error_code ec;
     model::encoded const x{12};
     BOOST_TEST(test_support::take(
-                   webcpp::codecs::encode(be::format{}, x, webcpp::codecs::tokens::return_string),
+                   webcpp::codecs::encode(be::format(), x, webcpp::codecs::tokens::return_string),
                    ec) == "i12e" &&
                !ec);
-    BOOST_TEST_EQ(codecs::encoded_size(be::format{}, x), 4u);
+    BOOST_TEST_EQ(codecs::encoded_size(be::format(), x), 4u);
     auto bytes = codecs::encode(be::format(), x);
     BOOST_TEST(bytes && be::as_text(std::as_bytes(std::span(*bytes))) == "i12e");
     auto const failure = codecs::encode(be::format(), model::stuck{});
     BOOST_TEST(!failure && failure.error() == be::errc::invalid_state);
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(be::format{}, model::stuck{},
-                                                         webcpp::codecs::tokens::return_string),
-                                  ec)
-                   .empty() &&
-               ec == be::errc::invalid_state);
+    auto const string_failure =
+        webcpp::codecs::encode(be::format(), model::stuck{}, webcpp::codecs::tokens::return_string);
+    BOOST_TEST(!string_failure && string_failure.error() == be::errc::invalid_state);
 }
 
 }  // namespace

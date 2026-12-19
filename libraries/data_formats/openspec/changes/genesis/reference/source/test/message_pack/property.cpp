@@ -5,7 +5,7 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 // Property tests of the typed mapping over random application values from a
-// recorded seed: serialize then read back through decode_into, through
+// recorded seed. Encode with Codecs and read back through decode_into,
 // parse_view with project, through the cursor pump and through the
 // incremental parser at random splits, all equal to the original; the pull
 // serializer equals the push writer at random buffer sizes; and the
@@ -149,10 +149,10 @@ void round_trips() {
         auto const value = random_sample(g);
         error_code ec;
         auto const encoded =
-            test_support::take(webcpp::codecs::encode(mp::formats::message_pack_t{}, value), ec);
+            test_support::take(webcpp::codecs::encode(mp::formats::message_pack_t(), value), ec);
         if (!BOOST_TEST(!ec)) {
-            std::println("seed {:x} value {}: serialize {}", static_cast<unsigned long long>(seed),
-                         i, ec.message());
+            std::println("seed {:x} value {}: encode {}", static_cast<unsigned long long>(seed), i,
+                         ec.message());
             continue;
         }
 
@@ -173,7 +173,7 @@ void round_trips() {
 
         // Every input path reads the same value back.
         sample direct{};
-        ec = webcpp::codecs::decode_into(mp::formats::message_pack_t{}, mp::byte_view(encoded),
+        ec = webcpp::codecs::decode_into(mp::formats::message_pack_t(), mp::byte_view(encoded),
                                          direct)
                  .error();
         BOOST_TEST(!ec);
@@ -229,7 +229,7 @@ void deterministic() {
         BOOST_TEST(!ec);
         BOOST_TEST(a == b);
         sample back{};
-        ec = webcpp::codecs::decode_into(mp::formats::message_pack_t{}, mp::byte_view(a), back)
+        ec = webcpp::codecs::decode_into(mp::formats::message_pack_t(), mp::byte_view(a), back)
                  .error();
         BOOST_TEST(!ec);
         BOOST_TEST(back == value);

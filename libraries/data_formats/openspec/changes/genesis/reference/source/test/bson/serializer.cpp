@@ -208,10 +208,13 @@ void sticky(T const& value, bson::errc why, bson::serialize_options const& optio
     BOOST_TEST(ec == why);
     BOOST_TEST(!sr.done());
     error_code direct;
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(bson::format{.limits = options.limits,
-                                                                      .maps = options.maps,
-                                                                      .resource = options.resource},
-                                                         value),
+    BOOST_TEST(test_support::take(webcpp::codecs::encode(
+                                      bson::format{
+                                          .limits = options.limits,
+                                          .maps = options.maps,
+                                          .resource = options.resource,
+                                      },
+                                      value),
                                   direct)
                    .empty());
     if (why == bson::errc::document_too_large) {

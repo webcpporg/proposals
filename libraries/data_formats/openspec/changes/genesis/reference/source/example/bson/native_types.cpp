@@ -117,10 +117,10 @@ int main() {
 
     // A record reads the native fields it describes and ignores the rest on request.
     event_record record;
-    ec = webcpp::codecs::decode_into(bson::format{}, out, record).error();
+    ec = webcpp::codecs::decode_into(bson::format(), out, record).error();
     std::println("record, closed: {}", ec.message());
     auto const only_result =
-        webcpp::codecs::encode(bson::format{}, event_record{
+        webcpp::codecs::encode(bson::format(), event_record{
                                                    .id = id,
                                                    .at = {1700000000000},
                                                    .op = {.increment = 3, .seconds = 1700000000},
@@ -131,7 +131,7 @@ int main() {
         return 1;
     }
     auto const& only = std::as_bytes(std::span(*only_result));
-    ec = webcpp::codecs::decode_into(bson::format{}, only, record).error();
+    ec = webcpp::codecs::decode_into(bson::format(), only, record).error();
     std::println("record, own bytes: {}, at {}, op {}, equal ids {:d}", ec ? ec.message() : "ok",
                  record.at.milliseconds, record.op.seconds, record.id == id);
 }

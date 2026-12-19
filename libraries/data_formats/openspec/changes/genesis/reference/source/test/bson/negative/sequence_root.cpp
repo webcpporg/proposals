@@ -14,7 +14,7 @@
 #include <vector>
 
 int main() {
-    auto out = webcpp::codecs::encode(webcpp::data_formats::bson::format{},
+    auto out = webcpp::codecs::encode(webcpp::data_formats::bson::format(),
                                       std::vector<std::int32_t>{1, 2});
     return out ? 0 : 1;
 }

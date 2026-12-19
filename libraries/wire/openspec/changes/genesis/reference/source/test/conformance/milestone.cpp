@@ -46,7 +46,7 @@ int main() {
     // Bencode compares unsigned key bytes: "length" precedes "name".
     error_code ec;
     auto const bencoded = conformance::fixture(
-        webcpp::codecs::encode(be::format{}, entry, webcpp::codecs::tokens::return_string), ec);
+        webcpp::codecs::encode(be::format(), entry, webcpp::codecs::tokens::return_string), ec);
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(bencoded, "d6:lengthi42e4:name4:demoe");
     auto document = be::views::parse_view(be::as_bytes(bencoded));

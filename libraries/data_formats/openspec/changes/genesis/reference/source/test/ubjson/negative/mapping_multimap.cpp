@@ -14,7 +14,7 @@
 
 int main() {
     std::multimap<std::string, int> out;
-    auto const status = webcpp::codecs::decode_into(webcpp::data_formats::ubjson::format{},
+    auto const status = webcpp::codecs::decode_into(webcpp::data_formats::ubjson::format(),
                                                     std::string_view{}, out);
     return status ? 0 : 1;
 }

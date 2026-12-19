@@ -56,7 +56,7 @@ BOOST_DESCRIBE_STRUCT(torrent, (), (layers, info))
 void start(torrent&) = delete;
 bool commit(torrent&, torrent&&, error_code&) = delete;
 bool commit(std::vector<file>&, file&&, error_code&) = delete;
-void decode_into(torrent&, std::string_view, error_code&, be::parse_options const&) = delete;
+void decode_into(be::format const&, std::string_view const&, torrent&) = delete;
 
 struct limits {
     std::int64_t low{};
@@ -100,9 +100,8 @@ template <>
 inline constexpr std::string_view be::adapters::field_name<&model::limits::high> = ""sv;
 
 template <class T>
-concept unsupported = !be::serializable<T> && !requires(T& out, error_code& ec) {
-    ec = webcpp::codecs::decode_into(be::format{}, ""sv, out).error();
-};
+concept unsupported = !be::serializable<T> && !webcpp::codecs::encodable<T, be::format> &&
+                      !requires(T& out) { webcpp::codecs::decode_into(be::format(), ""sv, out); };
 
 static_assert(unsupported<model::conflict>);
 static_assert(unsupported<std::vector<model::conflict>>);
@@ -138,7 +137,7 @@ void round_trip(T const& expected, std::string_view bytes) {
     error_code ec;
     T direct{};
     T projected{};
-    ec = webcpp::codecs::decode_into(be::format{}, bytes, direct).error();
+    ec = webcpp::codecs::decode_into(be::format(), bytes, direct).error();
     BOOST_TEST(!ec && direct == expected);
     auto doc = be::views::parse_view(be::as_bytes(bytes));
     if (!BOOST_TEST(doc.has_value())) {
@@ -146,7 +145,7 @@ void round_trip(T const& expected, std::string_view bytes) {
     }
     be::adapters::project(doc->root(), projected, ec);
     BOOST_TEST(!ec && projected == expected);
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(be::format{}, expected,
+    BOOST_TEST(test_support::take(webcpp::codecs::encode(be::format(), expected,
                                                          webcpp::codecs::tokens::return_string),
                                   ec) == bytes &&
                !ec);
@@ -236,13 +235,13 @@ void errors() {
         if (!BOOST_TEST(doc.has_value())) {
             return;
         }
-        ec = webcpp::codecs::decode_into(be::format{}, bytes, value).error();
+        ec = webcpp::codecs::decode_into(be::format(), bytes, value).error();
         BOOST_TEST(ec);
         auto staged = saved;
         error_code projected;
         be::adapters::project(doc->root(), staged, projected);
         BOOST_TEST(projected == ec && staged == saved);
-        BOOST_TEST(webcpp::codecs::decode_into(be::format{}, wire, value));
+        BOOST_TEST(webcpp::codecs::decode_into(be::format(), wire, value));
         BOOST_TEST(value == saved);
         if (bad.contains("i256e")) {
             BOOST_TEST(ec == be::errc::integer_overflow);
@@ -251,15 +250,15 @@ void errors() {
 
     // Check the bytes on the wire independently of the map's own iteration order.
     auto& layers = value.layers;
-    ec = webcpp::codecs::decode_into(be::format{}, "d1:b0:1:a0:e", layers).error();
+    ec = webcpp::codecs::decode_into(be::format(), "d1:b0:1:a0:e", layers).error();
     BOOST_TEST(ec == be::errc::unordered_dictionary_keys);
-    ec = webcpp::codecs::decode_into(be::format{}, "d0:0:0:0:e", layers).error();
+    ec = webcpp::codecs::decode_into(be::format(), "d0:0:0:0:e", layers).error();
     BOOST_TEST(ec == be::errc::duplicate_dictionary_key);
 
     // Different wire keys can identify the same destination entry.
     std::map<std::string, int, model::by_length> out;
     constexpr auto collision = "d1:ai1e1:bi2ee"sv;
-    ec = webcpp::codecs::decode_into(be::format{}, collision, out).error();
+    ec = webcpp::codecs::decode_into(be::format(), collision, out).error();
     BOOST_TEST(ec == be::errc::sink_error);
     auto doc = be::views::parse_view(be::as_bytes(collision));
     if (!BOOST_TEST(doc.has_value())) {

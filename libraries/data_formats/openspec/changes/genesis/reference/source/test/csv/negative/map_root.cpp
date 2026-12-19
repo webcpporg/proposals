@@ -12,5 +12,5 @@
 
 int main() {
     std::map<std::string, std::string> const tags{{"k", "v"}};
-    return webcpp::codecs::encode(webcpp::data_formats::csv::format{}, tags) ? 0 : 1;
+    return webcpp::codecs::encode(webcpp::data_formats::csv::format(), tags) ? 0 : 1;
 }

@@ -38,7 +38,7 @@ int main() {
 
     // A header row with the column names, then one record per element.
     boost::system::error_code ec;
-    auto const text_result = webcpp::codecs::encode(csv::format{}, files);
+    auto const text_result = webcpp::codecs::encode(csv::format(), files);
     if (!text_result) {
         return 1;
     }
@@ -52,7 +52,7 @@ int main() {
 
     // Columns map back to members by their header names.
     std::vector<file_entry> back;
-    ec = webcpp::codecs::decode_into(csv::format{}, text, back).error();
+    ec = webcpp::codecs::decode_into(csv::format(), text, back).error();
     if (ec) {
         return 1;
     }

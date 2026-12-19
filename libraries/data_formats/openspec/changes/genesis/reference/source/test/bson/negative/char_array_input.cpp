@@ -15,7 +15,7 @@
 
 int main() {
     std::map<std::string, int> out;
-    (void)webcpp::codecs::decode_into(webcpp::data_formats::bson::format{}, "\x05\x00\x00\x00\x00",
+    (void)webcpp::codecs::decode_into(webcpp::data_formats::bson::format(), "\x05\x00\x00\x00\x00",
                                       out);
     return out.empty() ? 0 : 1;
 }

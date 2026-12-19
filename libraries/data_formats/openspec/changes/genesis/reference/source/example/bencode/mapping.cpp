@@ -44,7 +44,7 @@ int main() {
     constexpr auto wire = "d4:infod9:file listl5:a.bine4:name4:demoe4:tagsd4:team2:qaee"sv;
     boost::system::error_code ec;
     manifest data;
-    ec = webcpp::codecs::decode_into(be::format{}, wire, data).error();
+    ec = webcpp::codecs::decode_into(be::format(), wire, data).error();
     if (ec || data.info.name != "demo" || data.info.paths.size() != 1 ||
         !data.tags.contains("team")) {
         return 1;
@@ -53,7 +53,7 @@ int main() {
     data.info.paths.emplace_back("b.bin");
     data.tags.emplace("env", "dev");
     auto const bytes_result =
-        webcpp::codecs::encode(be::format{}, data, webcpp::codecs::tokens::return_string);
+        webcpp::codecs::encode(be::format(), data, webcpp::codecs::tokens::return_string);
     if (!bytes_result) {
         return 1;
     }

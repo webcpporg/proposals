@@ -38,8 +38,8 @@ int main() {
     full.tiny = -128;
     boost::system::error_code ec;
     std::vector<test::bytes> seeds{
-        test_support::take(webcpp::codecs::encode(mp::formats::message_pack_t{}, full), ec),
-        test_support::take(webcpp::codecs::encode(mp::formats::message_pack_t{}, probe()), ec),
+        test_support::take(webcpp::codecs::encode(mp::formats::message_pack_t(), full), ec),
+        test_support::take(webcpp::codecs::encode(mp::formats::message_pack_t(), probe()), ec),
         test::hex(model::manifest_hex),
         test::hex("81 a1 61 2a"),
         test::hex("88 a5 66 69 6c 65 73 90 a4 74 61 67 73 80 a5 62 6c 6f 62 73 "

@@ -20,7 +20,7 @@ BOOST_DESCRIBE_STRUCT(maybe, (), (value))
 
 int main() {
     maybe out;
-    auto const status = webcpp::codecs::decode_into(webcpp::data_formats::csv::format{},
+    auto const status = webcpp::codecs::decode_into(webcpp::data_formats::csv::format(),
                                                     std::string_view("value\r\n\r\n"), out);
     return status ? 0 : 1;
 }

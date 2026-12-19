@@ -77,7 +77,7 @@ void lossless() {
     // Typed output copies exactly too.
     error_code ec;
     std::map<std::string, std::int64_t> const source{{"a", 1}, {"b", -1}};
-    auto const typed = test_support::take(webcpp::codecs::encode(bson::format{}, source), ec);
+    auto const typed = test_support::take(webcpp::codecs::encode(bson::format(), source), ec);
     BOOST_TEST(!ec);
     BOOST_TEST(copy(typed, ec) == typed);
     BOOST_TEST(!ec);

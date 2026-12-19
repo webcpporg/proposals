@@ -58,7 +58,7 @@ int main() {
         }
     }
     BOOST_TEST(p.done() && streamed == indexed);
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(be::format{}, streamed,
+    BOOST_TEST(test_support::take(webcpp::codecs::encode(be::format(), streamed,
                                                          webcpp::codecs::tokens::return_string),
                                   ec) == wire &&
                !ec);

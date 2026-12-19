@@ -196,9 +196,9 @@ void failure_persists() {
     sr.reset(&good, odd);
     static_cast<void>(drain(sr, 64, ec));
     BOOST_TEST(ec == csv::errc::invalid_argument);
-    // serialize returns nothing on failure.
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(csv::format(), bad), ec).empty());
-    BOOST_TEST(ec == csv::errc::invalid_utf8);
+    // Owning Codecs output publishes no partial result.
+    auto const refused = webcpp::codecs::encode(csv::format(), bad);
+    BOOST_TEST(!refused && refused.error() == csv::errc::invalid_utf8);
 }
 
 void direct_writer() {

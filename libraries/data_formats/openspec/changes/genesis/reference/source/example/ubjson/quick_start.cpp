@@ -39,7 +39,7 @@ int main() {
     // tag::encode[]
     file_entry const entry{.name = "demo", .size = 42};
     auto const bytes_result =
-        webcpp::codecs::encode(ub::format{}, entry, webcpp::codecs::tokens::return_string);
+        webcpp::codecs::encode(ub::format(), entry, webcpp::codecs::tokens::return_string);
     if (!bytes_result) {
         return 1;
     }
@@ -56,7 +56,7 @@ int main() {
 
     // tag::decode_into[]
     file_entry back;
-    ec = webcpp::codecs::decode_into(ub::format{}, bytes, back).error();
+    ec = webcpp::codecs::decode_into(ub::format(), bytes, back).error();
     // end::decode_into[]
     if (ec) {
         return 1;
@@ -64,7 +64,7 @@ int main() {
     std::println("name {}, length {}", back.name, static_cast<unsigned long long>(back.size));
 
     // A closed record refuses a key it does not describe.
-    ec = webcpp::codecs::decode_into(ub::format{},
+    ec = webcpp::codecs::decode_into(ub::format(),
                                      std::string_view("{U\x04nameS\x55\x01xU\x05owner"
                                                       "Z}"),
                                      back)

@@ -5,7 +5,7 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 // The typed mapping (brief 4.7): the shared file_entry and manifest through
-// decode_into, parse_view + project, serialize and Codecs; exact bytes; closed
+// Codecs, split input and projection from parse_view. Exact bytes, closed
 // records; positional rows; integer, floating and boolean leaves; text versus
 // bytes; one-record tables; row tables; Boost.Container and Boost.MultiIndex
 // destinations; streaming typed input at every split; the typed truncation
@@ -191,15 +191,19 @@ void agree(std::string_view text, error_code want, T const* expected = nullptr) 
 void file_entry_fixture() {
     file_entry const entry{.name = "demo", .size = 42};
     error_code ec;
-    BOOST_TEST_EQ(test_support::take(webcpp::codecs::encode(csv::format{}, entry), ec), fixture);
-    BOOST_TEST(!ec);
+    std::string pushed;
+    csv::string_sink sink(pushed);
+    csv::encoder encoder(sink, csv::encode_options{.dialect = csv::table_dialect});
+    BOOST_TEST(csv::adapters::write(encoder, entry).has_value());
+    BOOST_TEST(encoder.done());
+    BOOST_TEST_EQ(pushed, fixture);
     auto const encoded = codecs::encode(csv::format(), entry);
     BOOST_TEST(encoded && *encoded == fixture);
     BOOST_TEST_EQ(codecs::encoded_size(csv::format(), entry), fixture.size());
     agree<file_entry>(fixture, {}, &entry);
     // The same record as a one-element table has the same bytes.
     files const one{entry};
-    BOOST_TEST_EQ(test_support::take(webcpp::codecs::encode(csv::format{}, one), ec), fixture);
+    BOOST_TEST_EQ(test_support::take(webcpp::codecs::encode(csv::format(), one), ec), fixture);
     agree<files>(fixture, {}, &one);
     // A view of a record projects too.
     auto doc = csv::parse_view(
@@ -225,12 +229,12 @@ void manifest_files() {
         .tags = {{"k", "v"}},
     };
     error_code ec;
-    auto const text = test_support::take(webcpp::codecs::encode(csv::format{}, m.files), ec);
+    auto const text = test_support::take(webcpp::codecs::encode(csv::format(), m.files), ec);
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(text, "name,length\r\na.txt,1\r\n\"b,c\",22\r\n\"q\"\"d\",333\r\n");
     agree<files>(text, {}, &m.files);
     // The empty table keeps its header.
-    BOOST_TEST_EQ(test_support::take(webcpp::codecs::encode(csv::format{}, files{}), ec),
+    BOOST_TEST_EQ(test_support::take(webcpp::codecs::encode(csv::format(), files{}), ec),
                   "name,length\r\n");
     files const none;
     agree<files>("name,length\r\n", {}, &none);
@@ -284,7 +288,7 @@ void closed_records() {
     // The CSV override wins over the shared Wire name.
     model::renamed const r{.a = "1", .b = "2"};
     error_code ec;
-    BOOST_TEST_EQ(test_support::take(webcpp::codecs::encode(csv::format{}, r), ec),
+    BOOST_TEST_EQ(test_support::take(webcpp::codecs::encode(csv::format(), r), ec),
                   "first,b\r\n1,2\r\n");
     agree<model::renamed>("first,b\r\n1,2\r\n", {}, &r);
     agree<model::renamed>("wire,b\r\n1,2\r\n", errc::unknown_field);
@@ -316,7 +320,7 @@ void integers() {
     // Narrow signed types check their range.
     model::measure const m{.value = 0, .rough = 0, .small = -128, .wide = -9223372036854775807 - 1};
     error_code ec;
-    auto const text = test_support::take(webcpp::codecs::encode(csv::format{}, m), ec);
+    auto const text = test_support::take(webcpp::codecs::encode(csv::format(), m), ec);
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(text, "value,rough,small,wide\r\n0,0,-128,-9223372036854775808\r\n");
     agree<model::measure>(text, {}, &m);
@@ -329,11 +333,11 @@ void floating() {
     auto const round_trip = [](double v, std::string_view text) {
         model::measure const m{.value = v, .rough = 0.5F, .small = 0, .wide = 0};
         error_code ec;
-        auto const out = test_support::take(webcpp::codecs::encode(csv::format{}, m), ec);
+        auto const out = test_support::take(webcpp::codecs::encode(csv::format(), m), ec);
         BOOST_TEST(!ec);
         BOOST_TEST_EQ(out, "value,rough,small,wide\r\n" + std::string(text) + ",0.5,0,0\r\n");
         model::measure back{};
-        ec = webcpp::codecs::decode_into(csv::format{}, out, back).error();
+        ec = webcpp::codecs::decode_into(csv::format(), out, back).error();
         BOOST_TEST(!ec);
         if (std::isnan(v)) {
             BOOST_TEST(std::isnan(back.value));
@@ -356,12 +360,12 @@ void floating() {
     model::measure payload{};
     payload.value = std::bit_cast<double>(0x7FF8000000000001ULL);
     error_code ec;
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(csv::format{}, payload), ec).empty());
-    BOOST_TEST(ec == errc::unsupported_value);
+    auto const nan_result = webcpp::codecs::encode(csv::format(), payload);
+    BOOST_TEST(!nan_result && nan_result.error() == errc::unsupported_value);
     // Floats keep their width: 0.1f is written as its own shortest text.
     model::measure f{};
     f.rough = 0.1F;
-    BOOST_TEST_EQ(test_support::take(webcpp::codecs::encode(csv::format{}, f), ec),
+    BOOST_TEST_EQ(test_support::take(webcpp::codecs::encode(csv::format(), f), ec),
                   "value,rough,small,wide\r\n0,0.1,0,0\r\n");
     auto const read = [](std::string_view value, errc want) {
         agree<model::measure>("value,rough,small,wide\r\n" + std::string(value) + ",0,0,0\r\n",
@@ -384,7 +388,7 @@ void floating() {
     // Correct rounding: the nearest double of a long decimal.
     model::measure exact{};
     ec = webcpp::codecs::decode_into(
-             csv::format{},
+             csv::format(),
              "value,rough,small,wide\r\n0.1000000000000000055511151231257827,0,0,0\r\n"sv, exact)
              .error();
     BOOST_TEST(!ec);
@@ -395,8 +399,8 @@ void booleans() {
     using csv::errc;
     model::flag const on{.name = "x", .on = true};
     error_code ec;
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(csv::format{}, on), ec).empty());
-    BOOST_TEST(ec == errc::unsupported_value);
+    auto const unconfigured = webcpp::codecs::encode(csv::format(), on);
+    BOOST_TEST(!unconfigured && unconfigured.error() == errc::unsupported_value);
     agree<model::flag>("name,on\r\nx,true\r\n", errc::unsupported_value);
     csv::write_options w;
     w.booleans = {.true_text = "true", .false_text = "false"};
@@ -412,8 +416,8 @@ void booleans() {
     r.booleans = {.true_text = "1", .false_text = "1"};
     agree<model::flag>("name,on\r\ny,1\r\n", r, errc::invalid_argument);
     w.booleans = {.true_text = "yes", .false_text = ""};
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(csv::format{.write = w}, on), ec).empty());
-    BOOST_TEST(ec == errc::invalid_argument);
+    auto const invalid_spelling = webcpp::codecs::encode(csv::format{.write = w}, on);
+    BOOST_TEST(!invalid_spelling && invalid_spelling.error() == errc::invalid_argument);
 }
 
 void text_and_bytes() {
@@ -421,12 +425,12 @@ void text_and_bytes() {
     // Text is UTF-8: invalid bytes are refused in both directions.
     model::renamed const bad{.a = "\xC3", .b = "ok"};
     error_code ec;
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(csv::format{}, bad), ec).empty());
-    BOOST_TEST(ec == errc::invalid_utf8);
+    auto const invalid_text = webcpp::codecs::encode(csv::format(), bad);
+    BOOST_TEST(!invalid_text && invalid_text.error() == errc::invalid_utf8);
     agree<model::renamed>("first,b\r\n\xC3,ok\r\n", errc::invalid_utf8);
     // Values are never trimmed, rewritten or typed.
     model::renamed const raw{.a = " =1+2 ", .b = "a,\"b\"\r\nc"};
-    auto const text = test_support::take(webcpp::codecs::encode(csv::format{}, raw), ec);
+    auto const text = test_support::take(webcpp::codecs::encode(csv::format(), raw), ec);
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(text, "first,b\r\n =1+2 ,\"a,\"\"b\"\"\r\nc\"\r\n");
     agree<model::renamed>(text, {}, &raw);
@@ -451,7 +455,7 @@ void containers() {
         {.name = "b", .size = 2},
     };
     error_code ec;
-    auto const text = test_support::take(webcpp::codecs::encode(csv::format{}, two), ec);
+    auto const text = test_support::take(webcpp::codecs::encode(csv::format(), two), ec);
     BOOST_TEST_EQ(text, "name,length\r\na,1\r\nb,2\r\n");
     agree<boost::container::vector<file_entry>>(text, {}, &two);
 
@@ -465,7 +469,7 @@ void containers() {
         file_entry{.name = "a", .size = 1},
         file_entry{.name = "b", .size = 2},
     };
-    BOOST_TEST_EQ(test_support::take(webcpp::codecs::encode(csv::format{}, source), ec), text);
+    BOOST_TEST_EQ(test_support::take(webcpp::codecs::encode(csv::format(), source), ec), text);
     agree<unique_names>(text, {}, &source);
     // The unique index refuses a repeated name: the refusal is reported, never dropped.
     agree<unique_names>("name,length\r\na,1\r\na,2\r\n", errc::sink_rejected);
@@ -489,12 +493,12 @@ void one_record() {
         BOOST_TEST(keep == initial);
     }
     // Direct reads reuse the existing record even if a later field fails.
-    ec = webcpp::codecs::decode_into(csv::format{}, two, keep).error();
+    ec = webcpp::codecs::decode_into(csv::format(), two, keep).error();
     BOOST_TEST(ec == errc::record_count_mismatch);
     BOOST_TEST(keep == (file_entry{.name = "a", .size = 1}));
-    ec = webcpp::codecs::decode_into(csv::format{}, malformed, keep).error();
+    ec = webcpp::codecs::decode_into(csv::format(), malformed, keep).error();
     BOOST_TEST(ec == errc::type_mismatch);
-    BOOST_TEST(webcpp::codecs::decode_into(csv::format{}, "name,length\r\nkeep,7\r\n"sv, keep));
+    BOOST_TEST(webcpp::codecs::decode_into(csv::format(), "name,length\r\nkeep,7\r\n"sv, keep));
     BOOST_TEST(keep == initial);
 }
 
@@ -507,7 +511,7 @@ void row_tables() {
     rows const with_header{{"name", "length"}, {"demo", "42"}};
     agree<rows>(fixture, {}, &with_header);
     error_code ec;
-    BOOST_TEST_EQ(test_support::take(webcpp::codecs::encode(csv::format{}, with_header), ec),
+    BOOST_TEST_EQ(test_support::take(webcpp::codecs::encode(csv::format(), with_header), ec),
                   fixture);
     // A row table of numbers converts every field.
     using numbers = std::vector<std::vector<std::int64_t>>;
@@ -524,13 +528,12 @@ void row_tables() {
         test_support::take(webcpp::codecs::encode(csv::format{.write = plain}, fixed), ec),
         "x,y\r\n");
     // A header dialect cannot write an empty row table: its header would be missing.
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(csv::format{}, rows{}), ec).empty());
-    BOOST_TEST(ec == errc::missing_header);
+    auto const empty_table = webcpp::codecs::encode(csv::format(), rows{});
+    BOOST_TEST(!empty_table && empty_table.error() == errc::missing_header);
     // Ragged rows need the dialect's consent in both directions.
     rows const ragged{{"a"}, {"b", "c"}};
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(csv::format{.write = plain}, ragged), ec)
-                   .empty());
-    BOOST_TEST(ec == errc::field_count_mismatch);
+    auto const uneven = webcpp::codecs::encode(csv::format{.write = plain}, ragged);
+    BOOST_TEST(!uneven && uneven.error() == errc::field_count_mismatch);
     plain.encoding.dialect.ragged = csv::ragged_rows::allow;
     BOOST_TEST_EQ(
         test_support::take(webcpp::codecs::encode(csv::format{.write = plain}, ragged), ec),
@@ -579,10 +582,8 @@ void dialects() {
     for (char const quote : {'-', '.', '+'}) {
         csv::write_options w;
         w.encoding.dialect.quote = quote;
-        error_code ec;
-        BOOST_TEST(
-            test_support::take(webcpp::codecs::encode(csv::format{.write = w}, rows), ec).empty());
-        BOOST_TEST(ec == csv::errc::invalid_dialect);
+        auto const invalid_quote = webcpp::codecs::encode(csv::format{.write = w}, rows);
+        BOOST_TEST(!invalid_quote && invalid_quote.error() == csv::errc::invalid_dialect);
         csv::read_options r;
         r.parsing.dialect.quote = quote;
         agree<table>("value,rough,small,wide\r\n1,2,3,4\r\n", r, csv::errc::invalid_dialect);
@@ -745,13 +746,13 @@ void error_category() {
 void throwing() {
     file_entry e{};
     BOOST_TEST_THROWS(
-        webcpp::codecs::decode_into(csv::format{}, "name,length\r\nx,y\r\n"sv, e).value(),
+        webcpp::codecs::decode_into(csv::format(), "name,length\r\nx,y\r\n"sv, e).value(),
         boost::system::system_error);
-    webcpp::codecs::decode_into(csv::format{}, fixture, e).value();
+    webcpp::codecs::decode_into(csv::format(), fixture, e).value();
     BOOST_TEST(e == (file_entry{.name = "demo", .size = 42}));
-    BOOST_TEST_EQ(webcpp::codecs::encode(csv::format{}, e).value(), fixture);
+    BOOST_TEST_EQ(webcpp::codecs::encode(csv::format(), e).value(), fixture);
     model::flag const f{};
-    BOOST_TEST_THROWS(static_cast<void>(webcpp::codecs::encode(csv::format{}, f).value()),
+    BOOST_TEST_THROWS(static_cast<void>(webcpp::codecs::encode(csv::format(), f).value()),
                       boost::system::system_error);
     auto doc = csv::parse_view(
         fixture, csv::parse_options{.dialect = csv::table_dialect, .limits = csv::limits()});
@@ -759,7 +760,7 @@ void throwing() {
     csv::adapters::project(*doc, out);
     BOOST_TEST(out == (files{{.name = "demo", .size = 42}}));
     std::error_code sec;
-    sec = webcpp::codecs::decode_into(csv::format{}, "x"sv, e).error();
+    sec = webcpp::codecs::decode_into(csv::format(), "x"sv, e).error();
     BOOST_TEST(static_cast<bool>(sec));
 }
 #endif

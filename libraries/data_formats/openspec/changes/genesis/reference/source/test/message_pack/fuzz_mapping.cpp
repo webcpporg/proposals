@@ -72,7 +72,7 @@ void check(mp::byte_view input, mp::parse_options const& options) {
     if (!direct_ec) {
         error_code ec;
         auto const again =
-            test_support::take(webcpp::codecs::encode(mp::formats::message_pack_t{}, direct), ec);
+            test_support::take(webcpp::codecs::encode(mp::formats::message_pack_t(), direct), ec);
         require(!ec);
         probe back{};
         ec = webcpp::codecs::decode_into(mp::formats::message_pack_t{.reading = options},

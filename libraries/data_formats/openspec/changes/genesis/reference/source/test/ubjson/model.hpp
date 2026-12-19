@@ -54,6 +54,15 @@ inline constexpr std::string_view webcpp::wire::field_name<&model::file_entry::s
 
 namespace test {
 
+/** Independent encodings of the shared entry and one-entry manifest. */
+inline constexpr std::string_view entry_hex =
+    "7b 23 55 02 55 04 6e 61 6d 65 53 55 04 64 65 6d 6f 55 06 6c 65 6e 67 74 68 55 2a";
+
+inline std::string manifest_hex() {
+    return "7b 23 55 02 55 05 66 69 6c 65 73 5b 23 55 01 " + std::string(entry_hex) +
+           " 55 04 74 61 67 73 7b 23 55 01 55 01 6b 53 55 01 76";
+}
+
 /** The outcome of one typed read. */
 // The analysis flags the special members of the Boost containers, which may allocate.
 template <class T>

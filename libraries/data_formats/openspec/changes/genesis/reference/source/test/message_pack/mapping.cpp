@@ -88,6 +88,13 @@ struct defaults {
 };
 BOOST_DESCRIBE_STRUCT(defaults, (), (label))
 
+struct collection_defaults {
+    std::vector<int> xs{9};
+    std::map<std::string, int> tags{{"old", 7}};
+    bool operator==(collection_defaults const&) const = default;
+};
+BOOST_DESCRIBE_STRUCT(collection_defaults, (), (xs, tags))
+
 struct renamed {
     std::int32_t value{};
     bool operator==(renamed const&) const = default;
@@ -435,10 +442,8 @@ void text_and_bytes() {
     BOOST_TEST(opaque_view == opaque);
 
     // Writing checks too; the opaque policy writes the bytes unchanged.
-    auto const refused =
-        test_support::take(webcpp::codecs::encode(mp::formats::message_pack, opaque), ec);
-    BOOST_TEST(ec == mp::errc::invalid_utf8);
-    BOOST_TEST(refused.empty());
+    auto const refused = webcpp::codecs::encode(mp::formats::message_pack, opaque);
+    BOOST_TEST(!refused && refused.error() == mp::errc::invalid_utf8);
     auto const written = test_support::take(
         webcpp::codecs::encode(mp::formats::basic_message_pack_t<mp::text_policy::opaque>(),
                                opaque),
@@ -660,6 +665,26 @@ void framing_errors() {
                                      mp::byte_view(hex("91 91 01")), nested)
              .error();
     BOOST_TEST(ec == mp::errc::depth_limit_exceeded);
+}
+
+void staged_collections() {
+    collection_defaults out;
+    mp::parser_for<collection_defaults> parser(mp::parse_options(), &out);
+    error_code ec;
+    // Neither an empty list nor an empty map keeps a member's default contents.
+    auto const empty = hex("82 a2 78 73 90 a4 74 61 67 73 80");
+    (void)parser.write_some(false, mp::byte_view(empty), ec);
+    BOOST_TEST(!ec && parser.done());
+    BOOST_TEST(out.xs.empty() && out.tags.empty());
+
+    // Replacing a default key must not look like a duplicate insertion.
+    parser.reset();
+    auto const filled = hex("82 a2 78 73 91 03 a4 74 61 67 73 81 a3 6f 6c 64 02");
+    (void)parser.write_some(true, mp::byte_view(filled).first(5), ec);
+    BOOST_TEST(!ec && out.xs.empty() && out.tags.empty());
+    (void)parser.write_some(false, mp::byte_view(filled).subspan(5), ec);
+    BOOST_TEST(!ec && parser.done());
+    BOOST_TEST(out == (collection_defaults{.xs = {3}, .tags = {{"old", 2}}}));
 }
 
 void incremental() {
@@ -1019,6 +1044,7 @@ int main() {
     deterministic_profile();
     container_destinations();
     framing_errors();
+    staged_collections();
     incremental();
     opaque_names();
     projection_reserve();

@@ -15,7 +15,7 @@ int main() {
     std::map<int, int> out;
     boost::system::error_code ec;
     std::byte const input[5] = {std::byte{5}};
-    (void)webcpp::codecs::decode_into(webcpp::data_formats::bson::format{},
+    (void)webcpp::codecs::decode_into(webcpp::data_formats::bson::format(),
                                       webcpp::data_formats::bson::byte_view(input), out);
     return ec ? 0 : 1;
 }

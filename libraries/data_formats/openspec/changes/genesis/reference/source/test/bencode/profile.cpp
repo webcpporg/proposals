@@ -76,7 +76,7 @@ void check_boundaries() {
     BOOST_TEST(parser.write_some(false, "le", 2, ec) == 0 && ec == be::errc::incomplete_string);
     parser.reset();
     BOOST_TEST(parser.write_some(false, "leX", 3, ec) == 2 && parser.done() && !ec);
-    ec = webcpp::codecs::decode_into(be::format{}, "leX", rows).error();
+    ec = webcpp::codecs::decode_into(be::format(), "leX", rows).error();
     BOOST_TEST(ec == be::errc::trailing_data);
     parser.reset();
     parser.fail(be::make_error_code(be::errc::sink_error));
@@ -101,7 +101,7 @@ void check_output() {
         encoded.append(chunk);
     }
     BOOST_TEST(encoded == "ld6:lengthi42e4:name1:xee");
-    BOOST_TEST(test_support::take(webcpp::codecs::encode(be::format{}, rows,
+    BOOST_TEST(test_support::take(webcpp::codecs::encode(be::format(), rows,
                                                          webcpp::codecs::tokens::return_string),
                                   ec) == encoded &&
                !ec);

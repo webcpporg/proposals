@@ -142,10 +142,8 @@ void pause_skip_and_failure() {
 
 /** A generic algorithm that rebuilds rows of text from generic events.
 
-    It is what wire::typed_reader does for a sequence of sequences of
-    strings; the typed reader itself is not instantiated for that shape here
-    because Clang 18.1 at -O0 on aarch64 crashes compiling it (see the Wire
-    gaps of the CSV genesis). parse_into of row tables is tested in mapping.
+    This independent visitor checks fragment assembly. The mapping suite
+    exercises codecs::decode_into for the same row-table shape.
 */
 struct row_builder {
     std::vector<std::vector<std::string>> rows;

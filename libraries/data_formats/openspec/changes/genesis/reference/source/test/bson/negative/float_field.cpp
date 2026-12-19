@@ -17,6 +17,6 @@ struct sample {
 BOOST_DESCRIBE_STRUCT(sample, (), (ratio))
 
 int main() {
-    auto out = webcpp::codecs::encode(webcpp::data_formats::bson::format{}, sample{1.5f});
+    auto out = webcpp::codecs::encode(webcpp::data_formats::bson::format(), sample{1.5f});
     return out ? 0 : 1;
 }

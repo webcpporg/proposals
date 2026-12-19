@@ -161,7 +161,7 @@ bytes copy_generic(bytes const& input, error_code& ec) {
 
 void check(shapes::sample const& value, splitmix& r) {
     error_code ec;
-    auto const bytes_out = test_support::take(webcpp::codecs::encode(bson::format{}, value), ec);
+    auto const bytes_out = test_support::take(webcpp::codecs::encode(bson::format(), value), ec);
     if (!BOOST_TEST(!ec)) {
         return;
     }
@@ -184,7 +184,7 @@ void check(shapes::sample const& value, splitmix& r) {
     BOOST_TEST(pulled == bytes_out);
     // Every typed path recovers the value.
     shapes::sample a;
-    ec = webcpp::codecs::decode_into(bson::format{}, bytes_out, a).error();
+    ec = webcpp::codecs::decode_into(bson::format(), bytes_out, a).error();
     BOOST_TEST(!ec);
     BOOST_TEST(a == value);
     shapes::sample b;

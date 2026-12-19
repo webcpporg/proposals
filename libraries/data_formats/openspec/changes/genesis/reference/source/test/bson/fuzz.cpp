@@ -59,11 +59,14 @@ template <class T>
 void typed(bson::byte_view input, bson::parse_options const& o, webcpp::wire::project_options m) {
     T direct{};
     error_code a;
-    a = webcpp::codecs::decode_into(bson::format{.limits = o.limits,
-                                                 .array_keys = o.array_keys,
-                                                 .regex_options = o.regex_options,
-                                                 .mapping = m},
-                                    input, direct)
+    a = webcpp::codecs::decode_into(
+            bson::format{
+                .limits = o.limits,
+                .array_keys = o.array_keys,
+                .regex_options = o.regex_options,
+                .mapping = m,
+            },
+            input, direct)
             .error();
     auto doc = bson::parse_view(input, o);
     if (!doc) {
@@ -203,7 +206,7 @@ extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size
     };
     static auto const valid = [] {
         error_code ec;
-        return test_support::take(webcpp::codecs::encode(bson::format{}, expected), ec);
+        return test_support::take(webcpp::codecs::encode(bson::format(), expected), ec);
     }();
     reused(input, o, {.unknown = webcpp::wire::unknown_keys::ignore}, valid, expected);
     reused(input, o, webcpp::wire::project_options(), valid, expected);

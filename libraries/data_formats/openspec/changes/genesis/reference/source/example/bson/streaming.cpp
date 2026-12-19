@@ -170,7 +170,7 @@ struct key_printer {
 int main() {
     code ec;
     auto const bytes_result = webcpp::codecs::encode(
-        bson::format{}, message{.name = "streamed text", .n = 7, .list = {1, 2}});
+        bson::format(), message{.name = "streamed text", .n = 7, .list = {1, 2}});
     if (!bytes_result) {
         return 1;
     }

@@ -20,7 +20,7 @@ BOOST_DESCRIBE_STRUCT(blob, (), (payload))
 
 int main() {
     std::vector<blob> out;
-    auto const status = webcpp::codecs::decode_into(webcpp::data_formats::csv::format{},
+    auto const status = webcpp::codecs::decode_into(webcpp::data_formats::csv::format(),
                                                     std::string_view("payload\r\nx\r\n"), out);
     return status ? 0 : 1;
 }

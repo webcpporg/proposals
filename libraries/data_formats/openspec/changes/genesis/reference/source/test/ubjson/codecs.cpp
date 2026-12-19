@@ -8,8 +8,6 @@
 // through codecs::encode, encoded_size and decode, exact sizes, short
 // outputs that write nothing, trailing bytes and budgets.
 
-#include "../support/result.hpp"
-
 #include "model.hpp"
 
 #include <webcpp/data_formats/ubjson/codecs.hpp>
@@ -40,22 +38,15 @@ static_assert(!codecs::decodable<std::array<int, 2>, ub::format>);
 static_assert(!codecs::encodable<char, ub::format>);
 static_assert(!codecs::decodable<char, ub::format>);
 
-std::string text(std::vector<std::uint8_t> const& v) {
-    return {reinterpret_cast<char const*>(v.data()), v.size()};
-}
-
 void round_trip() {
     ub::format const fmt;
     file_entry const entry{.name = "demo", .size = 42};
-    code ec;
-    auto const want = test_support::take(
-        webcpp::codecs::encode(ub::format{}, entry, webcpp::codecs::tokens::return_string), ec);
     auto const one = codecs::encode(fmt, entry);
     if (!BOOST_TEST(one.has_value())) {
         return;
     }
-    BOOST_TEST(text(*one) == want);
-    BOOST_TEST_EQ(codecs::encoded_size(fmt, entry), want.size());
+    BOOST_TEST_EQ(to_hex(std::as_bytes(std::span(*one))), entry_hex);
+    BOOST_TEST_EQ(codecs::encoded_size(fmt, entry), hex(entry_hex).size());
     auto const back = codecs::decode<file_entry>(fmt, *one);
     BOOST_TEST(back && *back == entry);
 
@@ -64,20 +55,20 @@ void round_trip() {
     if (!BOOST_TEST(all.has_value())) {
         return;
     }
-    BOOST_TEST_EQ(codecs::encoded_size(fmt, m), all->size());
-    BOOST_TEST(
-        text(*all) ==
-        test_support::take(
-            webcpp::codecs::encode(ub::format{}, m, webcpp::codecs::tokens::return_string), ec));
+    auto const expected = "7b 23 55 02 55 05 66 69 6c 65 73 5b 23 55 02 " + std::string(entry_hex) +
+                          " 7b 23 55 02 55 04 6e 61 6d 65 53 55 01 62 55 06 6c 65 6e 67 74 68 55 07"
+                          " 55 04 74 61 67 73 7b 23 55 01 55 01 6b 53 55 01 76";
+    BOOST_TEST_EQ(codecs::encoded_size(fmt, m), hex(expected).size());
+    BOOST_TEST_EQ(to_hex(std::as_bytes(std::span(*all))), expected);
     auto const copy = codecs::decode<manifest>(fmt, *all);
     BOOST_TEST(copy && *copy == m);
 
     boost::container::vector<file_entry> const files{entry};
     auto const many = codecs::encode(fmt, files);
-    BOOST_TEST(many && text(*many) == test_support::take(webcpp::codecs::encode(
-                                                             ub::format{}, files,
-                                                             webcpp::codecs::tokens::return_string),
-                                                         ec));
+    if (!BOOST_TEST(many.has_value())) {
+        return;
+    }
+    BOOST_TEST_EQ(to_hex(std::as_bytes(std::span(*many))), "5b 23 55 01 " + std::string(entry_hex));
     auto const files_back = codecs::decode<boost::container::vector<file_entry>>(fmt, *many);
     BOOST_TEST(files_back && *files_back == files);
 
@@ -103,6 +94,7 @@ void exact_outputs() {
     std::vector<std::uint8_t> tight(n);
     auto const fits = codecs::encode(fmt, m, std::span<std::uint8_t>(tight));
     BOOST_TEST(fits && *fits == n);
+    BOOST_TEST_EQ(to_hex(std::as_bytes(std::span(tight))), manifest_hex());
 }
 
 void failures() {
@@ -118,25 +110,14 @@ void failures() {
     file_entry const entry{.name = "demo", .size = 42};
     BOOST_TEST_EQ(codecs::encoded_size(small, entry), (std::numeric_limits<std::size_t>::max)());
     // Decoding is strict: one root, closed records, input budgets.
-    code ec;
-    std::string const extra =
-        test_support::take(
-            webcpp::codecs::encode(ub::format{}, entry, webcpp::codecs::tokens::return_string),
-            ec) +
-        "Z";
-    auto const trailing = codecs::decode<file_entry>(
-        fmt, std::span(reinterpret_cast<std::uint8_t const*>(extra.data()), extra.size()));
+    auto const extra = hex(std::string(entry_hex) + " 5a");
+    auto const trailing = codecs::decode<file_entry>(fmt, extra);
     BOOST_TEST(!trailing && trailing.error() == ub::errc::trailing_data);
-    auto const wrong = codecs::decode<std::vector<int>>(
-        fmt, std::span(reinterpret_cast<std::uint8_t const*>(extra.data()), extra.size() - 1));
+    auto const wrong = codecs::decode<std::vector<int>>(fmt, hex(entry_hex));
     BOOST_TEST(!wrong && wrong.error() == ub::errc::type_mismatch);
     ub::format shallow;
     shallow.limits.max_depth = 1;
-    manifest const m{.files = {entry}, .tags = {}};
-    auto const nested = test_support::take(
-        webcpp::codecs::encode(ub::format{}, m, webcpp::codecs::tokens::return_string), ec);
-    auto const deep = codecs::decode<manifest>(
-        shallow, std::span(reinterpret_cast<std::uint8_t const*>(nested.data()), nested.size()));
+    auto const deep = codecs::decode<manifest>(shallow, hex(manifest_hex()));
     BOOST_TEST(!deep && deep.error() == ub::errc::depth_limit_exceeded);
 }
 

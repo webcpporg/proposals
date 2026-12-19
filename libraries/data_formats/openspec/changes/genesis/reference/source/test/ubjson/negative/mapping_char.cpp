@@ -16,7 +16,7 @@ struct letter {
 BOOST_DESCRIBE_STRUCT(letter, (), (c))
 
 int main() {
-    auto const status = webcpp::codecs::encode(webcpp::data_formats::ubjson::format{}, letter{},
+    auto const status = webcpp::codecs::encode(webcpp::data_formats::ubjson::format(), letter{},
                                                webcpp::codecs::tokens::return_string);
     return status ? 0 : 1;
 }

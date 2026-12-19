@@ -14,6 +14,6 @@
 
 int main() {
     auto const text =
-        webcpp::codecs::encode(webcpp::data_formats::csv::format{}, conformance::demo_manifest());
+        webcpp::codecs::encode(webcpp::data_formats::csv::format(), conformance::demo_manifest());
     return text ? 0 : 1;
 }

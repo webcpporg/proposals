@@ -14,7 +14,7 @@
 
 int main() {
     using record = std::map<std::string, int>;
-    auto const out = webcpp::codecs::decode<record>(webcpp::data_formats::bson::format{},
+    auto const out = webcpp::codecs::decode<record>(webcpp::data_formats::bson::format(),
                                                     "\x05\x00\x00\x00\x00");
     return out ? 0 : 1;
 }

@@ -27,7 +27,7 @@ struct file_entry {
 BOOST_DESCRIBE_STRUCT(file_entry, (), (name, size))
 
 // The shared manifest nests a sequence and a map. A CSV table holds rows of
-// fields, so `codecs::encode(csv::format{}, manifest)` does not compile: the shape is
+// fields, so `codecs::encode(csv::format(), manifest)` does not compile: the shape is
 // refused at compile time instead of being flattened in some guessed way.
 struct manifest {
     std::vector<file_entry> files;
@@ -68,12 +68,12 @@ int main() {
         tags.push_back({.key = k, .value = v});
     }
     boost::system::error_code ec;
-    auto const files_text_result = webcpp::codecs::encode(csv::format{}, m.files);
+    auto const files_text_result = webcpp::codecs::encode(csv::format(), m.files);
     if (!files_text_result) {
         return 1;
     }
     auto const& files_text = *files_text_result;
-    auto const tags_text_result = webcpp::codecs::encode(csv::format{}, tags);
+    auto const tags_text_result = webcpp::codecs::encode(csv::format(), tags);
     if (!tags_text_result) {
         return 1;
     }
@@ -86,7 +86,7 @@ int main() {
 
     // Read both tables back: one through the parser, one through an index.
     manifest back;
-    ec = webcpp::codecs::decode_into(csv::format{}, files_text, back.files).error();
+    ec = webcpp::codecs::decode_into(csv::format(), files_text, back.files).error();
     auto doc = csv::parse_view(tags_text, csv::parse_options{.dialect = csv::table_dialect});
     std::vector<tag> read_tags;
     if (ec || !doc) {
