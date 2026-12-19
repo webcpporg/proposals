@@ -6,6 +6,8 @@
 
 #include <webcpp/bencode/views.hpp>
 
+#include "bookkeeping.hpp"
+
 #include <boost/core/lightweight_test.hpp>
 
 #include <algorithm>
@@ -216,13 +218,17 @@ void lookup() {
     rejects(v::inspect_view(be::as_bytes("d01:bi0e1:bi0ee")), be::errc::duplicate_dictionary_key);
 }
 
-// Observe individual vector requests separately from total PMR space.
+// Observe individual vector requests separately from total PMR space. A
+// standard container's own block (bookkeeping.hpp) holds no record.
 struct meter final : std::pmr::memory_resource {
     std::size_t requests{}, first{}, peak_request{}, live{};
 
 private:
     void* do_allocate(std::size_t n, std::size_t alignment) override {
         auto* p = std::pmr::new_delete_resource()->allocate(n, alignment);
+        if (be::test::is_bookkeeping(n, alignment)) {
+            return p;
+        }
         if (requests++ == 0) {
             first = n;
         }
@@ -232,7 +238,9 @@ private:
     }
 
     void do_deallocate(void* p, std::size_t n, std::size_t alignment) override {
-        live -= n;
+        if (!be::test::is_bookkeeping(n, alignment)) {
+            live -= n;
+        }
         std::pmr::new_delete_resource()->deallocate(p, n, alignment);
     }
 

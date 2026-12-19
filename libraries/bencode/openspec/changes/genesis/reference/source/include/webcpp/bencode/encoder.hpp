@@ -74,8 +74,14 @@ class encoder {
     std::array<frame, Capacity> frames_{};
     std::size_t depth_{};
     bool started_{};
-    std::optional<buffer> fixed_;
-    std::pmr::vector<std::byte> owned_;
+    // Null when the keys live in a caller workspace.
+    std::pmr::memory_resource* resource_{};
+    // The caller workspace, empty with a resource.
+    buffer workspace_{};
+    // Created on the first key that needs owned storage, never for a
+    // workspace: the checked iterators of MSVC's debug library make a
+    // standard container allocate through its resource when it is built.
+    std::optional<std::pmr::vector<std::byte>> owned_;
     std::size_t used_{};
 
     void restart(serialize_options options) noexcept {
@@ -84,33 +90,48 @@ class encoder {
         started_ = false;
     }
 
-    buffer storage() noexcept { return fixed_ ? *fixed_ : buffer(owned_); }
+    buffer storage() noexcept { return owned_ ? buffer(*owned_) : workspace_; }
+
+    result<void> grow(std::size_t required) {
+        if (resource_ == nullptr) {
+            return packet_.reject(errc::workspace_exhausted);
+        }
+#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+        try {
+#endif
+            if (!owned_) {
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+                detail::probe_proxy(resource_);
+#endif
+                owned_.emplace(resource_);
+            }
+            if (required > owned_->max_size()) {
+                return packet_.reject(errc::size_limit_exceeded);
+            }
+            owned_->resize(required);
+#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+        } catch (std::bad_alloc const&) {
+            return packet_.reject(errc::allocation_failure);
+        }
+#endif
+        return {};
+    }
 
     result<void> retain(byte_view key, std::size_t start) {
         if (key.size() > packet_.bounds.max_key_bytes - start) {
             return packet_.reject(errc::size_limit_exceeded);
         }
         auto const required = start + key.size();
-        if (fixed_) {
-            if (required > fixed_->size()) {
-                return packet_.reject(errc::workspace_exhausted);
+        auto keys = storage();
+        if (required > keys.size()) {
+            auto const grown = grow(required);
+            if (!grown) {
+                return grown.error();
             }
-        } else if (required > owned_.size()) {
-            if (required > owned_.max_size()) {
-                return packet_.reject(errc::size_limit_exceeded);
-            }
-#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
-            try {
-#endif
-                owned_.resize(required);
-#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
-            } catch (std::bad_alloc const&) {
-                return packet_.reject(errc::allocation_failure);
-            }
-#endif
+            keys = storage();
         }
         if (!key.empty()) {
-            std::memcpy(storage().data() + start, key.data(), key.size());
+            std::memcpy(keys.data() + start, key.data(), key.size());
         }
         used_ = required;
         return {};
@@ -183,6 +204,8 @@ class encoder {
 
 public:
     /** Uses the specified resource for saved object keys.
+
+     The first request to the resource saves the first nonempty key.
      @param sink Destination for complete output segments.
      @param options Logical budgets for this root.
      @param resource Allocator for the active object keys.
@@ -190,7 +213,7 @@ public:
     */
     explicit encoder(Sink& sink, serialize_options options = serialize_options(),
                      std::pmr::memory_resource* resource = std::pmr::get_default_resource())
-        : sink_(sink), packet_(options), owned_(resource) {}
+        : sink_(sink), packet_(options), resource_(resource) {}
 
     /** Binds exclusive workspace and never requests more key storage.
      @param sink Destination for complete output segments.
@@ -199,10 +222,7 @@ public:
      @pre Sink and workspace outlive the encoder and do not overlap input.
     */
     encoder(Sink& sink, serialize_options options, encoder_workspace workspace)
-        : sink_(sink),
-          packet_(options),
-          fixed_(workspace.keys),
-          owned_(std::pmr::null_memory_resource()) {}
+        : sink_(sink), packet_(options), workspace_(workspace.keys) {}
 
     /** Discards pending work and the first failure, keeping the current limits.
 

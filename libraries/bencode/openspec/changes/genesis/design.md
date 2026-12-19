@@ -158,7 +158,12 @@ The encoder checks ordering, completeness and budgets. A cursor submits one
 operation at a time. `serializer::reset(&source)` borrows a stable source,
 abandons prior work and emits no bytes. Consume the output view before
 reusing the destination buffer. `done()` requires the final byte. Discard
-a partial message after failure. For an existing top-level byte string, a
+a partial message after failure. The owner confirmed on 19 December 2026
+that the event writer accepts Wire text as a byte string, including keys.
+Bencode preserves the octets but cannot restore the text type. Rejecting
+text would prevent this mapping even for a plain UTF-8 key.
+
+For an existing top-level byte string, a
 [consumer example](reference/source/test/preserve.cpp) preserves
 unknown fields by sending the original prefix, a freshly encoded replacement
 and the original suffix. It supports replacement only.

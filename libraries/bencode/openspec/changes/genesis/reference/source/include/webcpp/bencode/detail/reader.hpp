@@ -423,9 +423,13 @@ class reader {
             state_ = state::bytes_end;
         }
         if constexpr (!Index) {
-            if (Structural && key_) {
-                emit({event_kind::key, bytes, start_, total_, payload_, length_, nonminimal_});
-            } else if (!key_) {
+            // A structural reader forwards key fragments. A strict reader
+            // compares the whole key from the stable input at its end.
+            if (key_) {
+                if constexpr (Structural) {
+                    emit({event_kind::key, bytes, start_, total_, payload_, length_, nonminimal_});
+                }
+            } else {
                 emit({
                     event_kind::bytes_part,
                     bytes,
@@ -445,20 +449,22 @@ class reader {
             close_item({event_kind::bytes_end, {}, start_, total_, payload_, length_, nonminimal_});
             return;
         }
+        // The strict path stays in an else branch, so that no instantiation
+        // contains unreachable code (MSVC C4702).
         if constexpr (Structural) {
             top().pending = true;
             state_ = state::value;
             if (length_ == 0) {
                 emit({event_kind::key, {}, start_, total_, payload_, 0, nonminimal_});
             }
-            return;
+        } else {
+            auto const current = source_.subspan(payload_, length_);
+            if (!accept_key(current)) {
+                return;
+            }
+            open_item({event_kind::key, current, start_, total_, payload_, length_, nonminimal_},
+                      kind::byte_string);
         }
-        auto const current = source_.subspan(payload_, length_);
-        if (!accept_key(current)) {
-            return;
-        }
-        open_item({event_kind::key, current, start_, total_, payload_, length_, nonminimal_},
-                  kind::byte_string);
     }
 
     bool accept_key(byte_view current) {
@@ -593,6 +599,23 @@ class reader {
         }
     }
 
+    // A fragment wholly inside one string cannot end a value. The event
+    // readers deliver it at once, with the normal callback, error and budget
+    // checks. The index reader always steps.
+    [[nodiscard]] bool inside_one_string(byte_view input) const noexcept {
+        if constexpr (Index) {
+            return false;
+        } else {
+            return !final_ && state_ == state::payload && !input.empty() &&
+                   input.size() < length_ - (total_ - payload_) &&
+                   input.size() <= options_.limits.max_document_size - total_;
+        }
+    }
+
+    // Out of line, so that consume() stays small enough for its callers to
+    // inline, as in the approved reference. step() still inlines payload().
+    BOOST_NOINLINE void string_fragment(byte_view input) { payload(input); }
+
     // Pull is a compile-time switch: the legacy readers never test it.
     template <bool Pull = false>
     void consume_steps(byte_view input) {
@@ -702,12 +725,10 @@ public:
         }
         active_ = true;
         final_ = final_ || final;
-        // A fragment wholly inside one string cannot end a value. Preserve
-        // the normal callback, error and budget checks on this path.
-        if (!Index && !final_ && state_ == state::payload && !input.empty() &&
-            input.size() < length_ - (total_ - payload_) &&
-            input.size() <= options_.limits.max_document_size - total_) {
-            payload(input);
+        if (inside_one_string(input)) {
+            if constexpr (!Index) {
+                string_fragment(input);
+            }
         } else {
             consume_steps(input);
         }

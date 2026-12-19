@@ -177,6 +177,15 @@ containers and the transition from each key to its value. Use `integer` for
 machine integers or validated decimal spellings, and `bytes` for raw octets.
 Call `finish()` to check completeness even if no earlier operation failed.
 
+The encoder saves the key of each open object to check the next one. With
+an `encoder_workspace`, as in the example, it requests no memory and reports
+`workspace_exhausted` when the keys do not fit. Otherwise its memory
+resource first serves the first nonempty key. With exceptions enabled, a
+resource that refuses every request yields `allocation_failure` on that key.
+With MSVC checked iterators the encoder first requests and releases one
+proxy block. Refusal after that check in a `noexcept` constructor or move
+can still terminate the process.
+
 A sink accepts a complete span or reports failure. A `span_sink` fills the
 caller buffer. A `count_sink` measures an encoding without storing its payload.
 A custom sink's synchronous `write(byte_view)` returns `result<void>`.

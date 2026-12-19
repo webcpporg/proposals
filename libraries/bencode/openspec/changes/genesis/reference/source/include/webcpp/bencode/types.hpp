@@ -15,6 +15,7 @@
 #include <cstdint>
 #include <cstring>
 #include <memory>
+#include <memory_resource>
 #include <ranges>
 #include <span>
 #include <string_view>
@@ -22,6 +23,19 @@
 #include <vector>
 
 namespace webcpp::bencode {
+
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+namespace detail {
+/** Detect a refusing resource before a checked iterator proxy is needed. */
+inline void probe_proxy(std::pmr::memory_resource* resource) {
+    // MSVC allocates this block inside noexcept vector constructors and moves.
+    // A refusal here still reaches the operation's allocation error handler.
+    using proxy = std::_Container_proxy;
+    auto* const block = resource->allocate(sizeof(proxy), alignof(proxy));
+    resource->deallocate(block, sizeof(proxy), alignof(proxy));
+}
+}  // namespace detail
+#endif
 
 /** The four wire kinds. */
 enum class kind {

@@ -84,12 +84,10 @@ Not rerun for this revision: the browsers, the sanitizers over the whole
 suite, the property run, the Linux benchmark, the view study and MSVC.
 The changelog entry is left to the release process.
 
-Open decision for the owner: `adapters::event_writer` writes a Wire text
-event as a Bencode byte string of the same octets, because Bencode has one
-string kind. A text value that crosses Bencode therefore returns as bytes,
-for example in a round trip from CBOR. The alternative is to refuse text
-with `unsupported_value` and leave the conversion to the application. The
-current behavior is documented and tested; it stays until the owner rules.
+Owner decision of 19 December 2026. `adapters::event_writer` accepts Wire
+text as a Bencode byte string, preserving every octet. A round trip through
+Bencode cannot recover the text type. This applies to both keys and values
+and is covered by `test/wire_events.cpp`.
 
 ## Lint qualification
 
@@ -145,6 +143,113 @@ Asciidoctor conversion and the rendered check passed. `trace.py`,
 Not rerun for this revision: MSVC, the browsers, the sanitizers, the
 property run and the Linux benchmark. `test/config.cpp` now uses C++23's
 `#elifdef`, as the Config patch does, which MSVC has yet to confirm.
+
+## MSVC fixes
+
+Local revision on branch `wire/m-bencode`, 19 December 2026, on top of
+`9fd6ce9`. The first MSVC lane of the Wire mission
+built `15916e6`, before the lint qualification, with Boost 1.93.0 for x64
+in debug (`/W4 /WX /std:c++23preview /MDd`, so `_ITERATOR_DEBUG_LEVEL` 2,
+no `/utf-8`) in both exception modes. Bencode passed 30 of 62 tests and
+no example with 14.3, and 45 of 62 tests and four of nine examples with
+14.5. The [MSVC record](qualification/msvc/README.md) lists each finding,
+its fix, the search for other instances and the evidence.
+
+- Warnings made errors by `/WX`: C4127 on 14.3, where
+  `detail/reader.hpp` tested the template constants `Index` and
+  `Structural` in plain ifs (now `if constexpr` branches and
+  `inside_one_string()`); C4018 on both, where
+  `detail/integer_projection.hpp` compared an unsigned value with the
+  signed maximum of `std::int64_t` (now `std::uint64_t{INT64_MAX}`); C4459
+  on both, where the Wire core's local `seen` hid the global `seen` of
+  `test/wire_mapping.cpp` (now `tally`). The search found one more:
+  `finish_bytes()` ran its strict path after a returning `if constexpr`
+  branch, which MSVC reports as unreachable code (C4702) once the
+  structural reader compiles; the strict path is now an else branch.
+- A library defect: an encoder over an `encoder_workspace`, which promises
+  never to request key storage, built a `std::pmr::vector` over the null
+  memory resource, and the checked iterators of MSVC's debug library make
+  that constructor allocate a proxy. The refusal terminated construction inside
+  a `noexcept` vector constructor. Both `test/output.cpp` and the `dht` example ended with
+  status 3 on 14.5 in both modes. The encoder now builds its key vector on
+  the first key that needs owned storage, so a workspace encoder builds
+  none and a growable encoder, the serializer's included, requests nothing
+  before its first nonempty key.
+- At `fadc7c4` a refusing resource still terminated `parse_view`,
+  `inspect_view` and the first nonempty key of a growable encoder. The
+  exception never reached the surrounding handler. On Windows 11 with
+  MSVC 14.3, x64 debug and Boost 1.93, `pmr`, `views` and `output` exited
+  with status 3 with exceptions on. All three passed with exceptions off.
+  The second fix probes the resource before constructing a vector or moving
+  its storage into the document and result. With exceptions enabled a
+  refused probe reports `allocation_failure`. A resource that accepts it
+  but refuses the actual proxy can still terminate the process.
+- Exact allocation counts in `test/views.cpp` and `test/pmr.cpp` counted
+  those proxies. [`test/bookkeeping.hpp`](source/test/bookkeeping.hpp)
+  measures the block once, as the tests of Codecs, Document and Trystero
+  do, and the meters leave it out; the counts asserted elsewhere are
+  unchanged. New tests in `test/output.cpp`, `test/pmr.cpp` and
+  `test/allocation.cpp` pin that fixed storage requests nothing of any
+  resource or of the global operator new and throws nothing, and that a
+  growable encoder requests nothing before its first nonempty key.
+- No instance of the other patterns of the lane: no shift on a one-byte
+  template type, no `[[gnu::...]]` attribute, no `getenv`, aligned
+  allocation already through `_aligned_malloc` on Windows, every source
+  ASCII.
+
+No public name, signature, error code or registration changed; the
+stream chapter and the guide now describe the encoder's key storage and
+the extra block an MSVC debug build requests for a growable index.
+
+| Lane, debug B2, C++23, Boost 1.93.0, at `e20f986` | Exceptions on | Exceptions off |
+|---|---:|---:|
+| Apple Clang 21.0.0, macOS 27.0 arm64 | 71/71 | 72/72 |
+| GCC 14.2, Linux arm64 | 71/71 | 72/72 |
+| GCC 14.2 with `_GLIBCXX_DEBUG`, Linux arm64 | 71/71 | 72/72 |
+| Clang 18.1.3, Linux arm64 | 71/71 | 72/72 |
+| WASIp2, wasi-sdk 34.0, Wasmtime 47.0.3 | 70/70 | 71/71 |
+| WASIp3, wasi-sdk 34.0, Wasmtime 47.0.3 | 70/70 | 71/71 |
+| Emscripten 6.0.11, Node.js 26.13.0 | 70/70 | 71/71 |
+
+All lanes used Config and Secure from their lint branches and the Wire
+headers of `9fd6ce9` ([lanes](qualification/msvc/lanes.csv)). libstdc++'s
+debug mode checks iterator invalidation as MSVC's checked iterators do.
+AddressSanitizer, UndefinedBehaviorSanitizer and libc++'s debug hardening
+passed 23 of the 24 runtime programs in both modes, all but the
+allocation probe. The lint of the lint qualification reports no finding
+in the library, and B2 built the manual with the strict MrDocs reference.
+`trace.py`, `matrix_test.py`, the strict validation of OpenSpec 1.10.0
+and `tools/proposals.py check` pass.
+
+Three release comparisons on Apple Clang at `-O3`, 31 rounds each with a
+second copy of the base as a noise control, found that the first fix let
+the compiler inline `payload()` into `consume()`, which then stopped
+inlining into its callers: `parser_for_64` on the binary input took 12
+percent longer. `consume()` now reaches it through an out-of-line
+`string_fragment()`, and every reader function compiles to the
+reference's instructions. At `e20f986` no row is slower beyond noise,
+the fixed index is 13 to 16 percent faster on the small and binary
+inputs, and heap calls and peak bytes are identical.
+
+### Second MSVC fix at `e917382`
+
+With x64 debug and Boost 1.93.0 on Windows 11, `output`, `pmr` and
+`views` passed on both MSVC 14.3 and 14.5, three of three per exception
+mode on each. The full Windows matrix remains pending.
+
+| Fresh B2 build | Exceptions on | Exceptions off |
+| --- | ---: | ---: |
+| Apple Clang 21 | 71/71 | 72/72 |
+| Linux GCC 14 | 71/71 | 72/72 |
+| Linux Clang 18 | 71/71 | 72/72 |
+| WASIp2, WASIp3 and Emscripten, each | 70/70 | 71/71 |
+
+The scenario trace, four matrix tests, strict OpenSpec, proposal checks,
+formatting, lint rules and 41 clang-tidy units passed. The guide and
+strict reference passed all four documentation checks. The Apple Clang
+release executables for timing and heap accounting matched the respective
+`fadc7c4` executables byte for byte with `-O3 -DNDEBUG`. Both pairs passed
+fixture checks. Idle-host timings are pending.
 
 ## Progress by task
 

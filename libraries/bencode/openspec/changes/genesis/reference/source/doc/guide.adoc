@@ -141,6 +141,18 @@ The compact strict index uses 12 bytes per record when its offsets, jumps
 and counts fit. With room in the table, it can append a complete validated
 scalar or key in one step. Wider tables and inspection can use more memory.
 Allow for unused capacity and for both allocations during growth.
+In a debug build of the MSVC standard library, whose checked iterators are
+on by default, the vector that holds a growable index also requests a small
+block of the resource when it is built and each time the document moves.
+Bencode first requests and releases a block of the same size and alignment
+before construction and before each move into the result. The same check
+precedes construction of the encoder's growable key storage. With exceptions
+enabled, a resource that always refuses reports `allocation_failure`.
+The check cannot reserve a block. If the resource accepts the check but
+refuses the actual proxy, the standard library terminates the process in a
+`noexcept` constructor or move. Moving a document after it was returned can
+also terminate on exhaustion. This limitation applies only to MSVC with
+checked iterators. A monotonic resource retains even the released blocks.
 
 For a growable table, pass a pointer to a
 https://en.cppreference.com/w/cpp/memory/memory_resource.html[standard memory resource]

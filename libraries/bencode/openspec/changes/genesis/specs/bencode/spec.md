@@ -22,7 +22,7 @@ The reader SHALL accept canonical signed decimal integers subject to explicit di
 
 ### Requirement: B03 Octet strings
 
-Readers and writers SHALL preserve arbitrary octets including zero without applying a text encoding. The declared length counts payload bytes.
+Readers and writers SHALL preserve arbitrary octets including zero without applying a text encoding. The declared length counts payload bytes. When forwarding Wire text as a key or value, the writer SHALL preserve its octets as a byte string. A reader cannot recover the original text type.
 
 #### Scenario: B03 Octet strings
 
