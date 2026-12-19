@@ -231,7 +231,7 @@ void pmr() {
     for (std::size_t i = 0; i < 16; ++i) {
         deep = doc({elem(0x03, "a", deep)});
     }
-    std::array<views::index_record, 17> slots{};
+    std::array<views::index_record, 17> slots;
     auto const exhausted = views::parse_view(deep, slots, bson::parse_options(), refuse);
     BOOST_TEST(!exhausted && exhausted.error().code == errc::allocation_failure);
     BOOST_TEST(!exhausted && exhausted.error().offset > 0);

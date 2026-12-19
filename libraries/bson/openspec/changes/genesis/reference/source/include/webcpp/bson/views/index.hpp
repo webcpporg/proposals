@@ -150,14 +150,14 @@ struct index_builder {
     result<document_view> build(byte_view input, parse_options const& options,
                                 std::pmr::memory_resource* frames,
                                 std::pmr::memory_resource* records = nullptr) {
-        if (!frames) {
+        if (frames == nullptr) {
             return diagnostic{.code = make_error_code(errc::invalid_argument), .offset = 0};
         }
         std::size_t consumed = 0;
 #ifndef WEBCPP_BSON_NO_EXCEPTIONS
         try {
 #endif
-            if (records) {
+            if (records != nullptr) {
 #if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
                 probe_proxy(records);
 #endif
@@ -166,8 +166,10 @@ struct index_builder {
             return read(input, options, frames, consumed);
 #ifndef WEBCPP_BSON_NO_EXCEPTIONS
         } catch (std::bad_alloc const&) {
-            return diagnostic{.code = make_error_code(errc::allocation_failure),
-                              .offset = consumed};
+            return diagnostic{
+                .code = make_error_code(errc::allocation_failure),
+                .offset = consumed,
+            };
         }
 #endif
     }
