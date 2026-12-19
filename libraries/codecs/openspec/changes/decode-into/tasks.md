@@ -4,6 +4,7 @@
 - [x] 1.2 Test preflight order, operation entry, byte and text input, partial failure and reuse.
 - [ ] 1.3 Validate secret and declared format exclusions and the public guide example on all lanes.
 - [x] 1.4 Support counted binary input without changing default character array semantics.
+- [x] 1.5 Check saturated sizes before caller span capacity for byte and text value codecs.
 
 ## 2. Format adapters
 

@@ -55,6 +55,17 @@ ambiguous array call ill-formed in both typed operations. An explicitly sized st
 view, byte span or byte container still passes all bytes. BSON uses this opt-in.
 Globally changing character array semantics would break existing literal calls.
 
+### D5. Check size saturation before span capacity
+
+A value codec can refuse the size by returning `SIZE_MAX`. Owning output and
+completion tokens already translate that sentinel to `input_too_long`.
+The span path used to compare it with capacity first, incorrectly suggesting
+that a larger buffer would succeed. After the existing configuration and
+encoding checks, inspect the same size result once, before comparing it
+with capacity. A valid size above capacity remains `output_too_small`.
+Neither refusal invokes the writer. A separate counting traversal in the
+format adapter would duplicate the Codecs check and repeat application work.
+
 ## Risks and trade-offs
 
 A caller needing atomic publication uses the owning operation. Retained capacity can

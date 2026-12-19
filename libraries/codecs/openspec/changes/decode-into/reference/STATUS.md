@@ -9,6 +9,17 @@ The working implementation passed the targeted Apple Clang test with exceptions 
 and off, including a non-movable PMR target, text input, configuration precedence,
 a bounded input refusal, partial output and recovery.
 
+## Value output size regression
+
+On the staged family at `e2decbc2` and Codecs `ccb2035`, a refused output
+size produced `input_too_long` with owning output but `output_too_small`
+with a caller span for all six formats. Three span sizes per format gave
+18 failed checks per mode. The text and byte spy codecs reproduced two
+failures per mode in the isolated Codecs test. With the [size check](https://github.com/webcpporg/codecs/commit/a5bee37dc12af267ee9f03e229b573bc76236ab6),
+both the spy test and the six-format regression passed under Apple Clang 21
+with exceptions enabled and disabled. They verify no writer dispatch in the
+spy and no change to caller buffers. Additional platform checks are separate.
+
 ## Integrated adapters
 
 At Codecs `ccb2035`, the public direct read tests passed on Apple Clang,

@@ -47,6 +47,24 @@ SHALL reach the caller unchanged. The owning decode SHALL publish no partial val
 - **WHEN** a value codec of text accepts a complete character sequence
 - **THEN** the hook receives a string view with the same text and a reference to the original destination
 
+### Requirement: Value output size refusal
+
+For a value codec, after configuration and encode checks pass, Codecs SHALL
+interpret `SIZE_MAX` from the encoded size as `input_too_long` before inspecting
+span capacity. A representable size exceeding the span SHALL yield
+`output_too_small`. Neither refusal SHALL invoke the writer or modify caller
+storage. The rule SHALL apply to byte and text output.
+
+#### Scenario: Refused size with a supplied buffer
+
+- **WHEN** the value codec reports `SIZE_MAX` and the caller provides a two-element span
+- **THEN** the result is `input_too_long`, the writer call count is zero and the span is unchanged
+
+#### Scenario: Valid size and a short buffer
+
+- **WHEN** a value codec reports three elements and the caller provides two
+- **THEN** the result is `output_too_small`, the writer call count is zero and the span is unchanged
+
 ### Requirement: Explicit input extent
 
 A value codec MAY opt into `requires_counted_input`. For such a codec both typed reads
