@@ -1,12 +1,9 @@
 # MSVC fixes
 
 Local evidence for the fixes of the first MSVC lane of the Wire mission,
-on branch `wire/m-bencode` on top of `9fd6ce9`. Nothing is pushed. Paths
-in the environment files start at `$WIRE`, the local mission workspace.
-MSVC itself has not run this revision: the rerun on the Windows lanes is
-pending. What this record says about MSVC comes from that first lane's
-logs or from reasoning about the two compilers, never from a run of this
-revision.
+on branch `wire/m-bencode` on top of `9fd6ce9`. Paths in environment
+files start at `$WIRE`, the local mission workspace. The original lane and
+the targeted reproduction below used different revisions.
 
 ## The lane
 
@@ -30,7 +27,7 @@ Line numbers of the lane are those of `15916e6`.
 | A2 | 14.3 | `detail/reader.hpp:361`, C4127 | `payload()` tested `Structural && key_` | `if (key_)` with an `if constexpr (Structural)` branch | `6a7fd65` |
 | A3 | 14.3, 14.5 | `detail/integer_projection.hpp:50`, C4018 | an unsigned value compared with the signed maximum of `std::int64_t` | the bound is `std::uint64_t{INT64_MAX}` | `8a0a647` |
 | A7 | 14.3, 14.5 | `test/wire_mapping.cpp:163`, C4459 reported in `wire/project.hpp:113` | the Wire core's local `seen` hid the test's global `seen` | the test's global is `tally` | `4930f6f` |
-| C1 | 14.5, both modes | `encoder.hpp:204` | a workspace encoder built a `std::pmr::vector` over the null memory resource; MSVC's checked iterators make the constructor allocate a proxy, so the constructor threw `std::bad_alloc` and `test/output.cpp` and the `dht` example ended with status 3 | the vector is an optional built on the first key that needs owned storage | `83e82cf`, `65baa48` |
+| C1 | 14.5, both modes | `encoder.hpp:204` | a workspace encoder built a `std::pmr::vector` over the null memory resource; MSVC's checked iterators make the constructor allocate a proxy, so the `noexcept` constructor terminated and `test/output.cpp` and the `dht` example ended with status 3 | the vector is an optional built on the first key that needs owned storage | `83e82cf`, `65baa48` |
 | C2 | 14.5 | `test/pmr.cpp:67`, `test/views.cpp:243` to `267` and `348` to `358` | exact counts included the proxies of the index vector and of every move of a document | [`test/bookkeeping.hpp`](../../source/test/bookkeeping.hpp) measures the proxy once, as the tests of Codecs, Document and Trystero do, and the meters leave it out | `14a668e` |
 
 The other patterns of the lane were searched in the whole library:
@@ -43,15 +40,15 @@ The other patterns of the lane were searched in the whole library:
   generation for that instantiation, because A3 stopped every program that
   uses `basic_parser` first. The strict path is now the else branch
   (`6a7fd65`). The other chains have no code after a returning branch.
-- C1 in the index: `build_index` constructed the index's
-  `std::pmr::vector` outside the reader's handling of `std::bad_alloc`, so
-  a resource that cannot supply the proxy made `parse_view` and
-  `inspect_view` throw instead of returning `allocation_failure`. The lane
-  ended `test/pmr.cpp` (a one-byte arena) and `test/views.cpp` (the null
-  resource) with status 3 with exceptions on. `index_builder::build` now
-  constructs the vector and reports that failure as `allocation_failure`
-  at offset 0 in the index stage (`6ea8571`). Caller slots still construct
-  no vector.
+- C1 in the index and growable key storage. At `fadc7c4` neither the
+  encoder nor `parse_view` or `inspect_view` could catch a refusal in
+  the vector's `noexcept` constructor. Merely wrapping construction in a
+  handler (`6ea8571`) did not fix it. In the Windows 11 VM with MSVC 14.3
+  and Boost 1.93, `output`, `pmr` and `views` exited with status 3 with
+  exceptions on and passed with exceptions off. With checked iterators
+  the new code requests and releases one proxy block before construction
+  and before each move into the result. A refusal of that request reaches
+  the operation's error handler. Fixed slots still construct no vector.
 - C1 in the serializer: its encoder built the key vector over the default
   resource, so constructing a `serializer` asked the default resource for a
   proxy. With the lazy vector it asks nothing before its first nonempty key.
@@ -89,7 +86,7 @@ The other patterns of the lane were searched in the whole library:
   global operator new and a counting default resource.
 
 On the old code with MSVC the encoder checks fail: the workspace encoder
-throws from its constructor, and the serializer and the growable encoder
+terminates in its constructor, and the serializer and the growable encoder
 ask for a proxy when they are built. The fixed index paths built no
 vector before either; the checks keep them so. Elsewhere every check
 passes on the old code too, because no other standard library allocates
@@ -109,16 +106,13 @@ when a container is built.
 - The proxy is two pointers, 16 bytes at an alignment of 8 on x64. No
   block of the library has that size and alignment: index records come in
   multiples of 12, 20 or 40 bytes and saved keys have an alignment of 1.
-- Remaining limit: a growable index or an engaged key vector still asks
-  its resource for a proxy each time it moves, inside a noexcept move
-  constructor. An arena exhausted exactly then ends the program in an MSVC
-  debug build; release builds and other standard libraries never request
-  it. The guide now says so for the index.
-- The diagnostic of an index resource that cannot even supply the proxy
-  has offset 0 and consumed 0. Elsewhere the same resource fails at the
-  first record: Apple Clang reports offset 0 with consumed 1 for an
-  integer or container root and 2 for `3:abc`, before and after these
-  changes.
+- With exceptions enabled, refusal of the first index probe reports
+  `allocation_failure` in the index stage before consuming any bytes.
+  A failed probe during publication reports the end of the document.
+  Without checked iterators a refusing resource is first used for records.
+- Only MSVC with checked iterators needs the proxy. A resource may accept
+  the probe but reject the next request. Refusal inside a `noexcept`
+  constructor or move, including a later user move, still terminates.
 
 ## Lanes
 

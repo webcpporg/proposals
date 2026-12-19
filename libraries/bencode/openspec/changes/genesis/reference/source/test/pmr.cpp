@@ -149,8 +149,20 @@ void bounded() {
     expect_error(b, be::errc::allocation_failure);
     BOOST_TEST(!a && a.error().where == be::stage::index);
     BOOST_TEST(!b && b.error().where == be::stage::index);
-    expect_error(views::parse_view(input, std::pmr::null_memory_resource()),
-                 be::errc::allocation_failure);
+    auto* const refuse = std::pmr::null_memory_resource();
+    auto const strict = views::parse_view(input, refuse);
+    auto const inspected = views::inspect_view(input, refuse);
+    for (auto const* result : {&strict, &inspected}) {
+        expect_error(*result, be::errc::allocation_failure);
+        if (!*result) {
+            BOOST_TEST(result->error().where == be::stage::index);
+            BOOST_TEST_EQ(result->error().offset.value, 0U);
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+            // Refusing the proxy probe precedes reading the first byte.
+            BOOST_TEST_EQ(result->error().consumed, 0U);
+#endif
+        }
+    }
 #endif
 }
 

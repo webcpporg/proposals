@@ -84,12 +84,10 @@ Not rerun for this revision: the browsers, the sanitizers over the whole
 suite, the property run, the Linux benchmark, the view study and MSVC.
 The changelog entry is left to the release process.
 
-Open decision for the owner: `adapters::event_writer` writes a Wire text
-event as a Bencode byte string of the same octets, because Bencode has one
-string kind. A text value that crosses Bencode therefore returns as bytes,
-for example in a round trip from CBOR. The alternative is to refuse text
-with `unsupported_value` and leave the conversion to the application. The
-current behavior is documented and tested; it stays until the owner rules.
+Owner decision of 19 December 2026. `adapters::event_writer` accepts Wire
+text as a Bencode byte string, preserving every octet. A round trip through
+Bencode cannot recover the text type. This applies to both keys and values
+and is covered by `test/wire_events.cpp`.
 
 ## Lint qualification
 
@@ -149,8 +147,7 @@ property run and the Linux benchmark. `test/config.cpp` now uses C++23's
 ## MSVC fixes
 
 Local revision on branch `wire/m-bencode`, 19 December 2026, on top of
-`9fd6ce9`. Nothing is pushed. MSVC has not run this revision: the rerun
-on the Windows lanes is pending. The first MSVC lane of the Wire mission
+`9fd6ce9`. The first MSVC lane of the Wire mission
 built `15916e6`, before the lint qualification, with Boost 1.93.0 for x64
 in debug (`/W4 /WX /std:c++23preview /MDd`, so `_ITERATOR_DEBUG_LEVEL` 2,
 no `/utf-8`) in both exception modes. Bencode passed 30 of 62 tests and
@@ -172,19 +169,21 @@ its fix, the search for other instances and the evidence.
 - A library defect: an encoder over an `encoder_workspace`, which promises
   never to request key storage, built a `std::pmr::vector` over the null
   memory resource, and the checked iterators of MSVC's debug library make
-  that constructor allocate a proxy. The encoder threw `std::bad_alloc`
-  when built, and `test/output.cpp` and the `dht` example ended with
+  that constructor allocate a proxy. The refusal terminated construction inside
+  a `noexcept` vector constructor. Both `test/output.cpp` and the `dht` example ended with
   status 3 on 14.5 in both modes. The encoder now builds its key vector on
   the first key that needs owned storage, so a workspace encoder builds
   none and a growable encoder, the serializer's included, requests nothing
   before its first nonempty key.
-- The same allocation made the index vector of `parse_view` and
-  `inspect_view` throw `std::bad_alloc` out of the function when its
-  resource could not supply it, instead of returning
-  `allocation_failure`: `test/pmr.cpp` and `test/views.cpp` ended with
-  status 3 with exceptions on. The vector is now built inside that
-  handling, and the failure is `allocation_failure` at offset 0 in the
-  index stage.
+- At `fadc7c4` a refusing resource still terminated `parse_view`,
+  `inspect_view` and the first nonempty key of a growable encoder. The
+  exception never reached the surrounding handler. On Windows 11 with
+  MSVC 14.3, x64 debug and Boost 1.93, `pmr`, `views` and `output` exited
+  with status 3 with exceptions on. All three passed with exceptions off.
+  The second fix probes the resource before constructing a vector or moving
+  its storage into the document and result. With exceptions enabled a
+  refused probe reports `allocation_failure`. A resource that accepts it
+  but refuses the actual proxy can still terminate the process.
 - Exact allocation counts in `test/views.cpp` and `test/pmr.cpp` counted
   those proxies. [`test/bookkeeping.hpp`](source/test/bookkeeping.hpp)
   measures the block once, as the tests of Codecs, Document and Trystero
@@ -232,13 +231,7 @@ reference's instructions. At `e20f986` no row is slower beyond noise,
 the fixed index is 13 to 16 percent faster on the small and binary
 inputs, and heap calls and peak bytes are identical.
 
-Not verified: MSVC itself, which must rerun both versions and both
-exception modes, including the changes of the lint qualification that the
-lane did not build, such as `test/config.cpp`'s `#elifdef`. In an MSVC
-debug build a growable index or key vector still asks its resource for a
-proxy on every move, inside a noexcept constructor, so an arena exhausted
-exactly then ends the program; release builds and other standard libraries
-never ask.
+The full Windows matrix for the corrected sources remains pending.
 
 ## Progress by task
 

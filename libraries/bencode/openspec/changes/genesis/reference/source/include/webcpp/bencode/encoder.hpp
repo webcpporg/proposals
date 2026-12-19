@@ -100,6 +100,9 @@ class encoder {
         try {
 #endif
             if (!owned_) {
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+                detail::probe_proxy(resource_);
+#endif
                 owned_.emplace(resource_);
             }
             if (required > owned_->max_size()) {

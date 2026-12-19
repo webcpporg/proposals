@@ -283,6 +283,9 @@ void lazy_keys() {
     out.reset();
     BOOST_TEST(out.begin_object().has_value());
     BOOST_TEST(failed(out.key("k"), be::errc::allocation_failure));
+    BOOST_TEST(failed(out.integer(1), be::errc::allocation_failure));
+    out.reset();
+    BOOST_TEST(out.integer(1).has_value() && out.finish().has_value());
 #endif
 
     counted memory;

@@ -252,6 +252,9 @@ struct index_builder {
 #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
             try {
 #endif
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+                bencode::detail::probe_proxy(resource);
+#endif
                 owned.emplace(resource);
 #ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
             } catch (std::bad_alloc const&) {
@@ -286,9 +289,28 @@ struct index_builder {
                 return document_view{input, slots.data(), used};
             }
         }
+#if defined(_MSC_VER) && _ITERATOR_DEBUG_LEVEL != 0
+#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+        try {
+#endif
+            // The vector moves into the document, then into the result.
+            bencode::detail::probe_proxy(resource);
+            // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
+            document_view document{input, std::move(*owned)};
+            bencode::detail::probe_proxy(resource);
+            return document;
+#ifndef WEBCPP_BENCODE_NO_EXCEPTIONS
+        } catch (std::bad_alloc const&) {
+            auto error = fail(errc::allocation_failure, status->consumed, stage::index);
+            error.consumed = status->consumed;
+            return error;
+        }
+#endif
+#else
         // The vector is engaged for every table that does not use the caller's slots.
         // NOLINTNEXTLINE(bugprone-unchecked-optional-access)
         return document_view{input, std::move(*owned)};
+#endif
     }
 };
 
