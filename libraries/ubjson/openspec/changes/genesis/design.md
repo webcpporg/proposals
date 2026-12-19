@@ -127,7 +127,7 @@ configurable. Rejected: jsoncons' depth 1024 and no string limit.
 
 ## Risks
 
-Typed parsing fills binary data one element at a time (3.9 ms for 256 KiB on the measured Mac,
+Typed parsing fills binary data one element at a time (4.0 ms for 256 KiB on the measured Mac,
 against 3 us for view projection) until Wire offers stateful leaves. The bridge cannot keep an
 optimized container type, because `wire::forward` passes only the count, so binary data written
 as `[$U#n` comes back as a counted array of `U` values. Benchmarks were taken on a loaded

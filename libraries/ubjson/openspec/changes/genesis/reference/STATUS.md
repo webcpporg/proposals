@@ -33,11 +33,15 @@ with no finding of the documentation checks.
 ## Further checks
 
 - libFuzzer with AddressSanitizer, UndefinedBehaviorSanitizer and stack-use-after-return
-  detection on `test/fuzz.cpp` (native, typed and split agreement): 5,082,140 executions in 301
-  seconds, no failure (Homebrew LLVM clang, Apple arm64).
+  detection on `test/fuzz.cpp` (native agreement, and typed agreement on errors and offsets across
+  four splits): 3,640,788 executions in 301 seconds, no failure (Homebrew LLVM clang, Apple arm64).
+- AddressSanitizer and UndefinedBehaviorSanitizer (stack-use-after-return included, Apple Clang)
+  on every run test except `allocation`, which replaces the global allocator: 13 programs with
+  exceptions and 8 without, no finding.
 - The release benchmark of [bench/README.md](source/bench/README.md), Apple Clang on an Apple M5
-  Max, under concurrent load.
-- OpenSpec 1.10.0 `validate --all --strict` passes.
+  Max, under concurrent load, from the committed sources.
+- OpenSpec 1.10.0 `validate --all --strict` passes; the superproject's text lint rules and the
+  pinned clang-format 23.1.0 report nothing.
 
 ## Pending
 
