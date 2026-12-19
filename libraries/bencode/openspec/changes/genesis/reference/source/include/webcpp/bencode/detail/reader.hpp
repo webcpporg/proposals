@@ -612,6 +612,10 @@ class reader {
         }
     }
 
+    // Out of line, so that consume() stays small enough for its callers to
+    // inline, as in the approved reference. step() still inlines payload().
+    BOOST_NOINLINE void string_fragment(byte_view input) { payload(input); }
+
     // Pull is a compile-time switch: the legacy readers never test it.
     template <bool Pull = false>
     void consume_steps(byte_view input) {
@@ -723,7 +727,7 @@ public:
         final_ = final_ || final;
         if (inside_one_string(input)) {
             if constexpr (!Index) {
-                payload(input);
+                string_fragment(input);
             }
         } else {
             consume_steps(input);
