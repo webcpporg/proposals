@@ -24,7 +24,7 @@
 namespace webcpp::message_pack {
 
 /** Borrowed read-only octets, the same type as webcpp::wire::byte_view. */
-using byte_view = wire::byte_view;
+using wire::byte_view;
 
 /** Writable caller storage. */
 using buffer = std::span<std::byte>;
@@ -43,6 +43,8 @@ using buffer = std::span<std::byte>;
     @return The same storage as bytes.
 */
 template <std::size_t N>
+// A string literal's array keeps its length, embedded zeroes included, in its type.
+// NOLINTNEXTLINE(modernize-avoid-c-arrays)
 [[nodiscard]] byte_view as_bytes(char const (&text)[N]) noexcept {
     return wire::as_bytes(std::string_view(text, N - (text[N - 1] == '\0' ? 1 : 0)));
 }
@@ -194,43 +196,43 @@ struct format_traits {
 // clang-format off
 /** Facts indexed by format, in enumeration order. */
 inline constexpr std::array<format_traits, 36> format_table{{
-    {kind::integer, 1, 0, 0x00, 0},           // positive_fixint
-    {kind::integer, 1, 0, 0xe0, 0},           // negative_fixint
-    {kind::integer, 2, 0, 0xcc, 0},           // uint8
-    {kind::integer, 3, 0, 0xcd, 0},           // uint16
-    {kind::integer, 5, 0, 0xce, 0},           // uint32
-    {kind::integer, 9, 0, 0xcf, 0},           // uint64
-    {kind::integer, 2, 0, 0xd0, 0},           // int8
-    {kind::integer, 3, 0, 0xd1, 0},           // int16
-    {kind::integer, 5, 0, 0xd2, 0},           // int32
-    {kind::integer, 9, 0, 0xd3, 0},           // int64
-    {kind::nil, 1, 0, 0xc0, 0},               // nil
-    {kind::boolean, 1, 0, 0xc2, 0},           // bool_false
-    {kind::boolean, 1, 0, 0xc3, 0},           // bool_true
-    {kind::floating, 5, 0, 0xca, 0},          // float32
-    {kind::floating, 9, 0, 0xcb, 0},          // float64
-    {kind::str, 1, 0, 0xa0, 31},              // fixstr
-    {kind::str, 2, 1, 0xd9, 0xff},            // str8
-    {kind::str, 3, 2, 0xda, 0xffff},          // str16
-    {kind::str, 5, 4, 0xdb, 0xffffffff},      // str32
-    {kind::bin, 2, 1, 0xc4, 0xff},            // bin8
-    {kind::bin, 3, 2, 0xc5, 0xffff},          // bin16
-    {kind::bin, 5, 4, 0xc6, 0xffffffff},      // bin32
-    {kind::array, 1, 0, 0x90, 15},            // fixarray
-    {kind::array, 3, 2, 0xdc, 0xffff},        // array16
-    {kind::array, 5, 4, 0xdd, 0xffffffff},    // array32
-    {kind::map, 1, 0, 0x80, 15},              // fixmap
-    {kind::map, 3, 2, 0xde, 0xffff},          // map16
-    {kind::map, 5, 4, 0xdf, 0xffffffff},      // map32
-    {kind::ext, 2, 0, 0xd4, 1},               // fixext1
-    {kind::ext, 2, 0, 0xd5, 2},               // fixext2
-    {kind::ext, 2, 0, 0xd6, 4},               // fixext4
-    {kind::ext, 2, 0, 0xd7, 8},               // fixext8
-    {kind::ext, 2, 0, 0xd8, 16},              // fixext16
-    {kind::ext, 3, 1, 0xc7, 0xff},            // ext8
-    {kind::ext, 4, 2, 0xc8, 0xffff},          // ext16
-    {kind::ext, 6, 4, 0xc9, 0xffffffff},      // ext32
-}};
+    {.kind=kind::integer, .head=1, .length_bytes=0, .marker=0x00, .capacity=0},           // positive_fixint
+    {.kind=kind::integer, .head=1, .length_bytes=0, .marker=0xe0, .capacity=0},           // negative_fixint
+    {.kind=kind::integer, .head=2, .length_bytes=0, .marker=0xcc, .capacity=0},           // uint8
+    {.kind=kind::integer, .head=3, .length_bytes=0, .marker=0xcd, .capacity=0},           // uint16
+    {.kind=kind::integer, .head=5, .length_bytes=0, .marker=0xce, .capacity=0},           // uint32
+    {.kind=kind::integer, .head=9, .length_bytes=0, .marker=0xcf, .capacity=0},           // uint64
+    {.kind=kind::integer, .head=2, .length_bytes=0, .marker=0xd0, .capacity=0},           // int8
+    {.kind=kind::integer, .head=3, .length_bytes=0, .marker=0xd1, .capacity=0},           // int16
+    {.kind=kind::integer, .head=5, .length_bytes=0, .marker=0xd2, .capacity=0},           // int32
+    {.kind=kind::integer, .head=9, .length_bytes=0, .marker=0xd3, .capacity=0},           // int64
+    {.kind=kind::nil, .head=1, .length_bytes=0, .marker=0xc0, .capacity=0},               // nil
+    {.kind=kind::boolean, .head=1, .length_bytes=0, .marker=0xc2, .capacity=0},           // bool_false
+    {.kind=kind::boolean, .head=1, .length_bytes=0, .marker=0xc3, .capacity=0},           // bool_true
+    {.kind=kind::floating, .head=5, .length_bytes=0, .marker=0xca, .capacity=0},          // float32
+    {.kind=kind::floating, .head=9, .length_bytes=0, .marker=0xcb, .capacity=0},          // float64
+    {.kind=kind::str, .head=1, .length_bytes=0, .marker=0xa0, .capacity=31},              // fixstr
+    {.kind=kind::str, .head=2, .length_bytes=1, .marker=0xd9, .capacity=0xff},            // str8
+    {.kind=kind::str, .head=3, .length_bytes=2, .marker=0xda, .capacity=0xffff},          // str16
+    {.kind=kind::str, .head=5, .length_bytes=4, .marker=0xdb, .capacity=0xffffffff},      // str32
+    {.kind=kind::bin, .head=2, .length_bytes=1, .marker=0xc4, .capacity=0xff},            // bin8
+    {.kind=kind::bin, .head=3, .length_bytes=2, .marker=0xc5, .capacity=0xffff},          // bin16
+    {.kind=kind::bin, .head=5, .length_bytes=4, .marker=0xc6, .capacity=0xffffffff},      // bin32
+    {.kind=kind::array, .head=1, .length_bytes=0, .marker=0x90, .capacity=15},            // fixarray
+    {.kind=kind::array, .head=3, .length_bytes=2, .marker=0xdc, .capacity=0xffff},        // array16
+    {.kind=kind::array, .head=5, .length_bytes=4, .marker=0xdd, .capacity=0xffffffff},    // array32
+    {.kind=kind::map, .head=1, .length_bytes=0, .marker=0x80, .capacity=15},              // fixmap
+    {.kind=kind::map, .head=3, .length_bytes=2, .marker=0xde, .capacity=0xffff},          // map16
+    {.kind=kind::map, .head=5, .length_bytes=4, .marker=0xdf, .capacity=0xffffffff},      // map32
+    {.kind=kind::ext, .head=2, .length_bytes=0, .marker=0xd4, .capacity=1},               // fixext1
+    {.kind=kind::ext, .head=2, .length_bytes=0, .marker=0xd5, .capacity=2},               // fixext2
+    {.kind=kind::ext, .head=2, .length_bytes=0, .marker=0xd6, .capacity=4},               // fixext4
+    {.kind=kind::ext, .head=2, .length_bytes=0, .marker=0xd7, .capacity=8},               // fixext8
+    {.kind=kind::ext, .head=2, .length_bytes=0, .marker=0xd8, .capacity=16},              // fixext16
+    {.kind=kind::ext, .head=3, .length_bytes=1, .marker=0xc7, .capacity=0xff},            // ext8
+    {.kind=kind::ext, .head=4, .length_bytes=2, .marker=0xc8, .capacity=0xffff},          // ext16
+    {.kind=kind::ext, .head=6, .length_bytes=4, .marker=0xc9, .capacity=0xffffffff},      // ext32
+},};
 // clang-format on
 
 /** Facts about a format.
@@ -244,9 +246,10 @@ inline constexpr std::array<format_traits, 36> format_table{{
 /** Marker to format, with 0xff for the never-used marker. */
 inline constexpr std::array<std::uint8_t, 256> marker_table = [] {
     std::array<std::uint8_t, 256> t{};
-    auto set = [&](unsigned first, unsigned last, format f) {
-        for (unsigned m = first; m <= last; ++m)
+    auto const set = [&](unsigned first, unsigned last, format f) {
+        for (unsigned m = first; m <= last; ++m) {
             t[m] = static_cast<std::uint8_t>(f);
+        }
     };
     set(0x00, 0x7f, format::positive_fixint);
     set(0x80, 0x8f, format::fixmap);
@@ -260,9 +263,11 @@ inline constexpr std::array<std::uint8_t, 256> marker_table = [] {
         format::uint64,  format::int8,    format::int16,      format::int32,     format::int64,
         format::fixext1, format::fixext2, format::fixext4,    format::fixext8,   format::fixext16,
         format::str8,    format::str16,   format::str32,      format::array16,   format::array32,
-        format::map16};
-    for (unsigned i = 0; i < named.size(); ++i)
+        format::map16,
+    };
+    for (unsigned i = 0; i < named.size(); ++i) {
         t[0xc0 + i] = static_cast<std::uint8_t>(named[i]);
+    }
     t[0xdf] = static_cast<std::uint8_t>(format::map32);
     t[reserved_marker] = 0xff;
     return t;
@@ -275,8 +280,9 @@ inline constexpr std::array<std::uint8_t, 256> marker_table = [] {
 */
 [[nodiscard]] constexpr std::uint64_t load_be(std::byte const* p, std::size_t n) noexcept {
     std::uint64_t v = 0;
-    for (std::size_t i = 0; i < n; ++i)
-        v = (v << 8) | std::to_integer<std::uint64_t>(p[i]);
+    for (std::size_t i = 0; i < n; ++i) {
+        v = (v << 8u) | std::to_integer<std::uint64_t>(p[i]);
+    }
     return v;
 }
 
@@ -286,8 +292,9 @@ inline constexpr std::array<std::uint8_t, 256> marker_table = [] {
     @param n Width in bytes, at most 8.
 */
 constexpr void store_be(std::byte* p, std::uint64_t v, std::size_t n) noexcept {
-    for (std::size_t i = 0; i < n; ++i)
+    for (std::size_t i = 0; i < n; ++i) {
         p[i] = static_cast<std::byte>(v >> (8 * (n - 1 - i)));
+    }
 }
 
 /** An integer as sign and 64 bits. */
@@ -306,21 +313,27 @@ struct integer_parts {
 [[nodiscard]] constexpr integer_parts decode_integer(format f, byte_view head) noexcept {
     auto const marker = std::to_integer<std::uint8_t>(head[0]);
     switch (f) {
-        case format::positive_fixint: return {false, marker};
+        case format::positive_fixint: return {.negative = false, .bits = marker};
         case format::negative_fixint:
-            return {true, static_cast<std::uint64_t>(
-                              static_cast<std::int64_t>(static_cast<std::int8_t>(marker)))};
+            return {
+                .negative = true,
+                .bits = static_cast<std::uint64_t>(
+                    static_cast<std::int64_t>(static_cast<std::int8_t>(marker))),
+            };
         case format::uint8:
         case format::uint16:
         case format::uint32:
-        case format::uint64: return {false, load_be(head.data() + 1, head.size() - 1)};
+        case format::uint64:
+            return {.negative = false, .bits = load_be(head.data() + 1, head.size() - 1)};
         default: break;
     }
-    // int8 to int64: sign-extend the field to 64 bits.
+    // int8 to int64: sign-extend the field to 64 bits. Flipping the field's sign bit and
+    // subtracting it again extends the sign in unsigned arithmetic.
     auto const width = 8 * (head.size() - 1);
     auto const raw = load_be(head.data() + 1, head.size() - 1);
-    auto const value = static_cast<std::int64_t>(raw << (64 - width)) >> (64 - width);
-    return {value < 0, static_cast<std::uint64_t>(value)};
+    auto const sign = std::uint64_t{1} << (width - 1);
+    auto const value = static_cast<std::int64_t>((raw ^ sign) - sign);
+    return {.negative = value < 0, .bits = static_cast<std::uint64_t>(value)};
 }
 
 }  // namespace detail
@@ -347,8 +360,9 @@ struct float_bits {
 */
 [[nodiscard]] constexpr std::optional<format> format_of(std::uint8_t marker) noexcept {
     auto const f = detail::marker_table[marker];
-    if (f == 0xff)
+    if (f == 0xff) {
         return std::nullopt;
+    }
     return static_cast<format>(f);
 }
 

@@ -11,11 +11,54 @@
 
 #include <webcpp/message_pack/types.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string_view>
 
 namespace webcpp::message_pack::detail {
+
+/** What the lead byte of a multi-byte sequence says of it. */
+struct utf8_lead {
+    /** Bytes in the sequence; zero when the byte starts none. */
+    std::uint8_t length{};
+    /** Least second byte. */
+    std::uint8_t low = 0x80;
+    /** Greatest second byte. */
+    std::uint8_t high = 0xbf;
+};
+
+/** Classify the lead byte of a multi-byte sequence.
+
+    The range of the second byte excludes overlong forms (after E0 and F0),
+    surrogates (after ED) and code points above U+10FFFF (after F4).
+    @param c A byte from 0x80 up.
+    @return The sequence it starts, of length zero for a byte that starts none.
+*/
+[[nodiscard]] constexpr utf8_lead lead_of(std::uint8_t c) noexcept {
+    if (c >= 0xc2 && c <= 0xdf) {
+        return {.length = 2};
+    }
+    if (c == 0xe0) {
+        return {.length = 3, .low = 0xa0};
+    }
+    if (c == 0xed) {
+        return {.length = 3, .high = 0x9f};
+    }
+    if (c >= 0xe1 && c <= 0xef) {
+        return {.length = 3};
+    }
+    if (c == 0xf0) {
+        return {.length = 4, .low = 0x90};
+    }
+    if (c == 0xf4) {
+        return {.length = 4, .high = 0x8f};
+    }
+    if (c >= 0xf1 && c <= 0xf3) {
+        return {.length = 4};
+    }
+    return {};
+}
 
 /** Check well-formed UTF-8 in code units of one byte each.
 
@@ -37,36 +80,20 @@ template <class Unit>
             ++i;
             continue;
         }
-        std::size_t length = 0;
-        std::uint8_t low = 0x80;
-        std::uint8_t high = 0xbf;
-        if (c >= 0xc2 && c <= 0xdf) {
-            length = 2;
-        } else if (c >= 0xe0 && c <= 0xef) {
-            length = 3;
-            if (c == 0xe0)
-                low = 0xa0;
-            else if (c == 0xed)
-                high = 0x9f;
-        } else if (c >= 0xf0 && c <= 0xf4) {
-            length = 4;
-            if (c == 0xf0)
-                low = 0x90;
-            else if (c == 0xf4)
-                high = 0x8f;
-        } else {
+        auto const lead = lead_of(c);
+        if (lead.length == 0 || n - i < lead.length) {
             return false;
         }
-        if (n - i < length)
-            return false;
         auto const second = at(i + 1);
-        if (second < low || second > high)
+        if (second < lead.low || second > lead.high) {
             return false;
-        for (std::size_t k = 2; k < length; ++k) {
-            if ((at(i + k) & 0xc0) != 0x80)
-                return false;
         }
-        i += length;
+        for (std::size_t k = 2; k < lead.length; ++k) {
+            if ((at(i + k) & 0xc0u) != 0x80) {
+                return false;
+            }
+        }
+        i += lead.length;
     }
     return true;
 }
@@ -97,43 +124,38 @@ class utf8_stream {
     std::uint8_t low_ = 0x80;
     std::uint8_t high_ = 0xbf;
 
+    // Check one byte against the sequence open before it.
+    constexpr bool accept(std::uint8_t c) noexcept {
+        if (need_ != 0u) {
+            if (c < low_ || c > high_) {
+                return false;
+            }
+            low_ = 0x80;
+            high_ = 0xbf;
+            --need_;
+            return true;
+        }
+        if (c < 0x80) {
+            return true;
+        }
+        auto const lead = lead_of(c);
+        if (lead.length == 0) {
+            return false;
+        }
+        need_ = static_cast<std::uint8_t>(lead.length - 1);
+        low_ = lead.low;
+        high_ = lead.high;
+        return true;
+    }
+
 public:
     /** Check the next fragment.
         @param part Bytes that follow the previous fragment.
         @return False at the first ill-formed byte.
     */
     constexpr bool feed(byte_view part) noexcept {
-        for (auto b : part) {
-            auto const c = std::to_integer<std::uint8_t>(b);
-            if (need_) {
-                if (c < low_ || c > high_)
-                    return false;
-                low_ = 0x80;
-                high_ = 0xbf;
-                --need_;
-                continue;
-            }
-            if (c < 0x80)
-                continue;
-            if (c >= 0xc2 && c <= 0xdf) {
-                need_ = 1;
-            } else if (c >= 0xe0 && c <= 0xef) {
-                need_ = 2;
-                if (c == 0xe0)
-                    low_ = 0xa0;
-                else if (c == 0xed)
-                    high_ = 0x9f;
-            } else if (c >= 0xf0 && c <= 0xf4) {
-                need_ = 3;
-                if (c == 0xf0)
-                    low_ = 0x90;
-                else if (c == 0xf4)
-                    high_ = 0x8f;
-            } else {
-                return false;
-            }
-        }
-        return true;
+        return std::ranges::all_of(
+            part, [this](std::byte b) { return accept(std::to_integer<std::uint8_t>(b)); });
     }
 
     /** Whether the text ended on a sequence boundary.

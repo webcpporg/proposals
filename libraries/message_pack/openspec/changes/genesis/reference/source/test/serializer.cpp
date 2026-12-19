@@ -27,7 +27,6 @@
 namespace {
 
 using namespace test;
-namespace wire = webcpp::wire;
 namespace adapters = mp::adapters;
 using model::file_entry;
 using model::manifest;
@@ -46,10 +45,11 @@ BOOST_DESCRIBE_STRUCT(record, (), (title, blob, samples, at, labels))
 record large() {
     record r;
     r.title = std::string(300, 't');
-    for (int i = 0; i < 70000; ++i)
+    for (int i = 0; i < 70000; ++i) {
         r.blob.push_back(static_cast<std::byte>(i * 7));
+    }
     r.samples = {0.5, -0.0, 1e300};
-    r.at = {1514862245, 678901234};
+    r.at = {.seconds = 1514862245, .nanoseconds = 678901234};
     r.labels = {{-1, std::string(40, 'm')}, {1, "one"}, {70000, ""}};
     return r;
 }
@@ -74,8 +74,9 @@ bytes pulled(mp::serializer& sr, T const& value, std::size_t size,
     error_code ec;
     while (!sr.done()) {
         auto const chunk = sr.read(std::span<std::byte>(buffer), ec);
-        if (!BOOST_TEST(!ec))
+        if (!BOOST_TEST(!ec)) {
             break;
+        }
         BOOST_TEST(!chunk.empty() || sr.done());
         out.insert(out.end(), chunk.begin(), chunk.end());
     }
@@ -86,7 +87,7 @@ void buffer_sizes() {
     auto const value = large();
     auto const expected = pushed(value);
     mp::serializer sr;
-    for (std::size_t size : {1u, 2u, 3u, 7u, 4096u}) {
+    for (std::size_t const size : {1u, 2u, 3u, 7u, 4096u}) {
         auto const out = pulled(sr, value, size);
         BOOST_TEST(out == expected);
     }
@@ -94,9 +95,10 @@ void buffer_sizes() {
     error_code ec;
     BOOST_TEST(mp::serialize(value, ec) == expected);
     BOOST_TEST(!ec);
-    for (std::size_t size : {1u, 2u, 3u, 7u, 4096u})
+    for (std::size_t const size : {1u, 2u, 3u, 7u, 4096u}) {
         BOOST_TEST_EQ(hex_of(pulled(sr, model::demo_manifest, size)),
                       hex_of(hex(model::manifest_hex)));
+    }
 
     // A large value reads back.
     record back{};
@@ -124,8 +126,9 @@ void capacity_and_state() {
     bytes out;
     while (!sr.done()) {
         chunk = sr.read(std::span<std::byte>(buffer), ec);
-        if (!BOOST_TEST(!ec))
+        if (!BOOST_TEST(!ec)) {
             break;
+        }
         out.insert(out.end(), chunk.begin(), chunk.end());
     }
     BOOST_TEST_EQ(hex_of(out), hex_of(hex(model::file_entry_hex)));
@@ -138,7 +141,8 @@ void capacity_and_state() {
 
     // Characters, a character array, and a null pointer with capacity.
     sr.reset(&model::demo_entry);
-    char chars[64];
+    // The overload under test takes a character array.
+    char chars[64];  // NOLINT(modernize-avoid-c-arrays)
     auto const text = sr.read(chars, ec);
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(hex_of(mp::as_bytes(text)), hex_of(hex(model::file_entry_hex)));
@@ -176,7 +180,7 @@ void reuse() {
     BOOST_TEST(!ec);
     BOOST_TEST(!sr.done());
     BOOST_TEST_EQ(hex_of(pulled(sr, model::demo_entry, 3)), hex_of(hex(model::file_entry_hex)));
-    file_entry const other{"second", 7};
+    file_entry const other{.name = "second", .size = 7};
     BOOST_TEST(pulled(sr, other, 2) == pushed(other));
     BOOST_TEST_EQ(hex_of(pulled(sr, model::demo_manifest, 7)), hex_of(hex(model::manifest_hex)));
 }
@@ -206,8 +210,9 @@ void failures() {
     bytes all;
     while (!raw.done()) {
         chunk = raw.read(std::span<std::byte>(buffer), ec);
-        if (!BOOST_TEST(!ec))
+        if (!BOOST_TEST(!ec)) {
             break;
+        }
         all.insert(all.end(), chunk.begin(), chunk.end());
     }
     BOOST_TEST_EQ(hex_of(all), "93a466696e65ab6e6f7420ff207574662d38a56166746572");
@@ -237,20 +242,23 @@ void failures() {
     BOOST_TEST(ec == mp::errc::depth_limit_exceeded);
 
 #ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
-    char chars[4];
+    // The throwing overload under test takes a character array.
+    char chars[4];  // NOLINT(modernize-avoid-c-arrays)
     sr.reset(&texts);
     bool raised = false;
     try {
-        for (int i = 0; i < 10; ++i)
+        for (int i = 0; i < 10; ++i) {
             (void)sr.read(chars);
+        }
     } catch (boost::system::system_error const& e) {
         raised = e.code() == mp::errc::invalid_utf8;
     }
     BOOST_TEST(raised);
     sr.reset(&model::demo_entry);
     std::string text;
-    while (!sr.done())
+    while (!sr.done()) {
         text += sr.read(chars, sizeof chars);
+    }
     BOOST_TEST_EQ(hex_of(mp::as_bytes(text)), hex_of(hex(model::file_entry_hex)));
 #endif
 }
@@ -258,11 +266,15 @@ void failures() {
 void deterministic() {
     mp::encode_options options{};
     options.profile = mp::encoding_profile::deterministic;
-    manifest m{{{"b", 1}}, {{"zz", "1"}, {"y", "2"}, {"xxx", "3"}}};
+    manifest m{
+        .files = {{.name = "b", .size = 1}},
+        .tags = {{"zz", "1"}, {"y", "2"}, {"xxx", "3"}},
+    };
     auto const expected = pushed(m, options);
     mp::serializer sr;
-    for (std::size_t size : {1u, 2u, 3u, 7u, 4096u})
+    for (std::size_t const size : {1u, 2u, 3u, 7u, 4096u}) {
         BOOST_TEST(pulled(sr, m, size, options) == expected);
+    }
     BOOST_TEST_EQ(hex_of(expected),
                   "82a47461677383a179a132a27a7aa131a3787878a133a566696c65739182a46e616d65a162a66c65"
                   "6e67746801");

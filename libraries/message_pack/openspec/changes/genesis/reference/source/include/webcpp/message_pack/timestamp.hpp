@@ -75,20 +75,32 @@ struct timestamp_payload {
 */
 [[nodiscard]] constexpr boost::system::result<timestamp> decode_timestamp(byte_view data) noexcept {
     switch (data.size()) {
-        case 4: return timestamp{static_cast<std::int64_t>(detail::load_be(data.data(), 4)), 0};
+        case 4:
+            return timestamp{
+                .seconds = static_cast<std::int64_t>(detail::load_be(data.data(), 4)),
+                .nanoseconds = 0,
+            };
         case 8: {
             auto const word = detail::load_be(data.data(), 8);
-            auto const nanoseconds = static_cast<std::uint32_t>(word >> 34);
-            if (nanoseconds >= nanoseconds_per_second)
+            auto const nanoseconds = static_cast<std::uint32_t>(word >> 34u);
+            if (nanoseconds >= nanoseconds_per_second) {
                 return make_error_code(errc::invalid_timestamp);
-            return timestamp{static_cast<std::int64_t>(word & 0x3ffffffffULL), nanoseconds};
+            }
+            return timestamp{
+                .seconds = static_cast<std::int64_t>(word & 0x3ffffffffULL),
+                .nanoseconds = nanoseconds,
+            };
         }
         case 12: {
             auto const nanoseconds = static_cast<std::uint32_t>(detail::load_be(data.data(), 4));
-            if (nanoseconds >= nanoseconds_per_second)
+            if (nanoseconds >= nanoseconds_per_second) {
                 return make_error_code(errc::invalid_timestamp);
+            }
             auto const bits = detail::load_be(data.data() + 4, 8);
-            return timestamp{static_cast<std::int64_t>(bits), nanoseconds};
+            return timestamp{
+                .seconds = static_cast<std::int64_t>(bits),
+                .nanoseconds = nanoseconds,
+            };
         }
         default: return make_error_code(errc::invalid_timestamp);
     }
@@ -103,11 +115,12 @@ struct timestamp_payload {
 */
 [[nodiscard]] constexpr boost::system::result<timestamp_payload> encode_timestamp(
     timestamp t) noexcept {
-    if (t.nanoseconds >= nanoseconds_per_second)
+    if (t.nanoseconds >= nanoseconds_per_second) {
         return make_error_code(errc::invalid_timestamp);
+    }
     timestamp_payload out{};
-    if (t.seconds >= 0 && (static_cast<std::uint64_t>(t.seconds) >> 34) == 0) {
-        auto const word = (static_cast<std::uint64_t>(t.nanoseconds) << 34) |
+    if (t.seconds >= 0 && (static_cast<std::uint64_t>(t.seconds) >> 34u) == 0) {
+        auto const word = (static_cast<std::uint64_t>(t.nanoseconds) << 34u) |
                           static_cast<std::uint64_t>(t.seconds);
         if ((word & 0xffffffff00000000ULL) == 0) {
             detail::store_be(out.bytes.data(), word, 4);
@@ -132,24 +145,31 @@ struct timestamp_payload {
 */
 [[nodiscard]] constexpr boost::system::result<std::chrono::sys_time<std::chrono::nanoseconds>>
 to_sys_time(timestamp t) noexcept {
-    if (t.nanoseconds >= nanoseconds_per_second)
+    if (t.nanoseconds >= nanoseconds_per_second) {
         return make_error_code(errc::invalid_timestamp);
+    }
     constexpr std::int64_t billion = nanoseconds_per_second;
+    // The parentheses keep <windows.h>'s max and min macros from expanding.
+    // NOLINTBEGIN(readability-redundant-parentheses)
     constexpr auto most = (std::numeric_limits<std::int64_t>::max)();
     constexpr auto least = (std::numeric_limits<std::int64_t>::min)();
+    // NOLINTEND(readability-redundant-parentheses)
     std::int64_t count = 0;
     if (t.seconds >= 0) {
-        if (t.seconds > (most - t.nanoseconds) / billion)
+        if (t.seconds > (most - t.nanoseconds) / billion) {
             return make_error_code(errc::integer_overflow);
-        count = t.seconds * billion + static_cast<std::int64_t>(t.nanoseconds);
+        }
+        count = (t.seconds * billion) + static_cast<std::int64_t>(t.nanoseconds);
     } else {
         // (seconds + 1) * 1e9 - (1e9 - nanoseconds), each step checked.
-        if (t.seconds + 1 < least / billion)
+        if (t.seconds + 1 < least / billion) {
             return make_error_code(errc::integer_overflow);
+        }
         auto const whole = (t.seconds + 1) * billion;
         auto const back = billion - static_cast<std::int64_t>(t.nanoseconds);
-        if (whole < least + back)
+        if (whole < least + back) {
             return make_error_code(errc::integer_overflow);
+        }
         count = whole - back;
     }
     return std::chrono::sys_time<std::chrono::nanoseconds>(std::chrono::nanoseconds(count));
@@ -169,7 +189,7 @@ to_sys_time(timestamp t) noexcept {
         remainder += billion;
         --seconds;
     }
-    return {seconds, static_cast<std::uint32_t>(remainder)};
+    return {.seconds = seconds, .nanoseconds = static_cast<std::uint32_t>(remainder)};
 }
 
 }  // namespace webcpp::message_pack

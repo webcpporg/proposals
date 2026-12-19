@@ -24,8 +24,9 @@ using namespace test;
 using enc = mp::encoder<mp::append_sink<bytes>>;
 
 void require(bool condition) {
-    if (!condition)
+    if (!condition) {
         std::abort();
+    }
 }
 
 /** Reads arguments from the program, with zeroes past its end. */
@@ -33,21 +34,23 @@ struct reader {
     std::span<std::uint8_t const> program;
     std::size_t at{};
 
-    bool more() const { return at < program.size(); }
+    [[nodiscard]] bool more() const { return at < program.size(); }
 
     std::uint8_t byte() { return at < program.size() ? program[at++] : 0; }
 
     std::uint64_t word(std::size_t n) {
         std::uint64_t v = 0;
-        for (std::size_t i = 0; i < n; ++i)
-            v = (v << 8) | byte();
+        for (std::size_t i = 0; i < n; ++i) {
+            v = (v << 8u) | byte();
+        }
         return v;
     }
 
     bytes data(std::size_t n) {
         bytes out;
-        for (std::size_t i = 0; i < n; ++i)
+        for (std::size_t i = 0; i < n; ++i) {
             out.push_back(static_cast<std::byte>(byte()));
+        }
         return out;
     }
 };
@@ -56,13 +59,13 @@ boost::system::result<void> step(enc& e, reader& r) {
     auto const f = static_cast<mp::format>(r.byte() % 36);
     switch (r.byte() % 22) {
         case 0: return e.nil();
-        case 1: return e.boolean(r.byte() & 1);
-        case 2: return e.integer(static_cast<std::int64_t>(r.word(1 + r.byte() % 8)));
-        case 3: return e.integer(r.word(1 + r.byte() % 8));
-        case 4: return e.integer(static_cast<std::int64_t>(r.word(1 + r.byte() % 8)), f);
+        case 1: return e.boolean((r.byte() & 1u) != 0);
+        case 2: return e.integer(static_cast<std::int64_t>(r.word(1 + (r.byte() % 8))));
+        case 3: return e.integer(r.word(1 + (r.byte() % 8)));
+        case 4: return e.integer(static_cast<std::int64_t>(r.word(1 + (r.byte() % 8))), f);
         case 5: return e.float32(std::bit_cast<float>(static_cast<std::uint32_t>(r.word(4))));
         case 6: return e.floating(std::bit_cast<double>(r.word(8)));
-        case 7: return e.floating(mp::float_bits{static_cast<std::uint8_t>(r.byte()), r.word(8)});
+        case 7: return e.floating(mp::float_bits{.width = r.byte(), .bits = r.word(8)});
         case 8: {
             auto const d = r.data(r.byte() % 40);
             return e.str(mp::as_text(d));
@@ -78,11 +81,12 @@ boost::system::result<void> step(enc& e, reader& r) {
         case 11: {
             auto const type = static_cast<std::int8_t>(r.byte());
             auto const d = r.data(r.byte() % 20);
-            return r.byte() & 1 ? e.ext(type, d) : e.ext(type, d, f);
+            return ((r.byte() & 1u) != 0) ? e.ext(type, d) : e.ext(type, d, f);
         }
         case 12: {
-            auto const seconds = static_cast<std::int64_t>(r.word(1 + r.byte() % 8));
-            return e.timestamp({seconds, static_cast<std::uint32_t>(r.word(4))});
+            auto const seconds = static_cast<std::int64_t>(r.word(1 + (r.byte() % 8)));
+            return e.timestamp(
+                {.seconds = seconds, .nanoseconds = static_cast<std::uint32_t>(r.word(4))});
         }
         case 13: return e.begin_array(r.byte() % 5);
         case 14: return e.begin_map(r.byte() % 4);
@@ -113,10 +117,12 @@ void check_profile(mp::views::value_view v, mp::encode_options const& options) {
             first = false;
         }
     }
-    if (options.compatibility)
+    if (options.compatibility) {
         require(v.format() != mp::format::str8 && !v.is_bin());
-    if (options.validate_utf8 && v.is_str())
+    }
+    if (options.validate_utf8 && v.is_str()) {
         require(v.as_utf8().has_value());
+    }
 }
 
 void check_root(mp::byte_view out, mp::encode_options const& options) {
@@ -126,34 +132,40 @@ void check_root(mp::byte_view out, mp::encode_options const& options) {
     require(doc.has_value());
     auto const root = doc->root();
     check_profile(root, options);
-    for (auto v : mp::views::descendants(root))
+    for (auto const v : mp::views::descendants(root)) {
         check_profile(v, options);
+    }
 }
 
 }  // namespace
 
+// libFuzzer calls the target by this name.
+// NOLINTNEXTLINE(readability-identifier-naming)
 extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size) {
-    if (size > 4096)
+    if (size > 4096) {
         return 0;
-    reader r{std::span(data, size)};
+    }
+    reader r{.program = std::span(data, size)};
     auto const flags = r.byte();
     mp::encode_options options;
     options.profile =
-        flags & 1 ? mp::encoding_profile::deterministic : mp::encoding_profile::general;
-    options.compatibility = (flags & 2) != 0;
-    options.validate_utf8 = (flags & 4) != 0;
-    options.timestamps = flags & 8 ? mp::timestamp_policy::opaque : mp::timestamp_policy::validate;
-    options.max_depth = 1 + (flags >> 4);
+        ((flags & 1u) != 0) ? mp::encoding_profile::deterministic : mp::encoding_profile::general;
+    options.compatibility = (flags & 2u) != 0;
+    options.validate_utf8 = (flags & 4u) != 0;
+    options.timestamps =
+        ((flags & 8u) != 0) ? mp::timestamp_policy::opaque : mp::timestamp_policy::validate;
+    options.max_depth = 1 + (flags >> 4u);
     bytes out;
-    mp::append_sink<bytes> sink(out);
+    mp::append_sink<bytes> const sink(out);
     enc e(sink, options);
     std::size_t root_start = 0;
     std::size_t frozen = 0;
     error_code first;
     while (r.more()) {
         if (r.byte() % 31 == 0) {
-            if (e.done())
+            if (e.done()) {
                 check_root(mp::byte_view(out).subspan(root_start), options);
+            }
             e.reset();
             root_start = out.size();
             first.clear();
@@ -169,12 +181,14 @@ extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size
             frozen = out.size();
         }
         require(e.error() == first);
-        if (!first)
+        if (!first) {
             require(e.bytes_written() == out.size() - root_start);
+        }
     }
     auto const finished = e.finish();
     require(finished.has_value() == e.done());
-    if (e.done())
+    if (e.done()) {
         check_root(mp::byte_view(out).subspan(root_start), options);
+    }
     return 0;
 }

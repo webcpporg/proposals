@@ -25,8 +25,9 @@ using namespace test;
 using model::probe;
 
 void require(bool condition) {
-    if (!condition)
+    if (!condition) {
         std::abort();
+    }
 }
 
 void check(mp::byte_view input, mp::parse_options const& options) {
@@ -40,14 +41,17 @@ void check(mp::byte_view input, mp::parse_options const& options) {
     mp::parser_for<probe> p(options, &streamed);
     error_code streamed_ec;
     std::size_t at = 0;
-    while (!streamed_ec && !p.done() && at < size)
+    while (!streamed_ec && !p.done() && at < size) {
         at += p.write_some(at + 1 < size, input.subspan(at, 1), streamed_ec);
-    if (!streamed_ec && !p.done())
+    }
+    if (!streamed_ec && !p.done()) {
         (void)p.write_some(false, input.subspan(at), streamed_ec);
+    }
     bool const streamed_whole = !streamed_ec && p.done() && at == size;
     require(streamed_whole == !direct_ec);
-    if (!direct_ec)
+    if (!direct_ec) {
         require(streamed == direct);
+    }
 
     auto const doc = mp::parse_view(input, options);
     if (doc) {
@@ -55,8 +59,9 @@ void check(mp::byte_view input, mp::parse_options const& options) {
         error_code projected_ec;
         mp::adapters::project(doc->root(), projected, projected_ec);
         require(projected_ec == direct_ec);
-        if (!direct_ec)
+        if (!direct_ec) {
             require(projected == direct);
+        }
     }
 
     if (!direct_ec) {
@@ -71,6 +76,8 @@ void check(mp::byte_view input, mp::parse_options const& options) {
 
 }  // namespace
 
+// libFuzzer calls the target by this name.
+// NOLINTNEXTLINE(readability-identifier-naming)
 extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size) {
     auto const input = mp::byte_view(reinterpret_cast<std::byte const*>(data), size);
     mp::parse_options options{};

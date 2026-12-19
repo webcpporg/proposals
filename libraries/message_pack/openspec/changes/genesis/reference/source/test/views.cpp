@@ -32,8 +32,9 @@ namespace views = mp::views;
 // re-indexes to the same subtree.
 void intervals(mp::byte_view input) {
     auto doc = views::parse_view(input);
-    if (!BOOST_TEST(doc.has_value()))
+    if (!BOOST_TEST(doc.has_value())) {
         return;
+    }
     auto const root = doc->root();
     BOOST_TEST(root.encoded_bytes().data() == input.data());
     BOOST_TEST_EQ(root.encoded_size(), input.size());
@@ -41,9 +42,10 @@ void intervals(mp::byte_view input) {
         auto const encoded = v.encoded_bytes();
         BOOST_TEST(encoded.data() == input.data() + v.offset());
         BOOST_TEST(v.offset() + v.encoded_size() <= input.size());
-        auto alone = views::parse_view(encoded);
-        if (!BOOST_TEST(alone.has_value()))
+        auto const alone = views::parse_view(encoded);
+        if (!BOOST_TEST(alone.has_value())) {
             continue;
+        }
         BOOST_TEST_EQ(values(encoded), [&] {
             collector c{false};
             walk(v, mp::position::root, 0, c);
@@ -53,10 +55,16 @@ void intervals(mp::byte_view input) {
 }
 
 void fixtures() {
-    for (auto text : {"81 a1 61 2a", "82 a4 6e 61 6d 65 a4 64 65 6d 6f a6 6c 65 6e 67 74 68 2a",
-                      "81 a1 61 92 01 81 a1 62 c0", "82 91 c0 81 01 02 c4 02 aa bb 93 90 80 a0",
-                      "dc 00 02 de 00 01 c3 c2 da 00 02 c2 80", "c0", "90",
-                      "c7 0c ff 1d cd 65 00 ff ff ff ff ff ff ff ff"}) {
+    for (const auto* text : {
+             "81 a1 61 2a",
+             "82 a4 6e 61 6d 65 a4 64 65 6d 6f a6 6c 65 6e 67 74 68 2a",
+             "81 a1 61 92 01 81 a1 62 c0",
+             "82 91 c0 81 01 02 c4 02 aa bb 93 90 80 a0",
+             "dc 00 02 de 00 01 c3 c2 da 00 02 c2 80",
+             "c0",
+             "90",
+             "c7 0c ff 1d cd 65 00 ff ff ff ff ff ff ff ff",
+         }) {
         auto const input = hex(text);
         auto const view = by_view(input);
         BOOST_TEST(!view.ec);
@@ -74,14 +82,16 @@ void navigation() {
     // {"a":[1,{"b":nil}], 7:"x", [1]:{}}
     auto const input = hex("83 a1 61 92 01 81 a1 62 c0 07 a1 78 91 01 80");
     auto doc = views::parse_view(input);
-    if (!BOOST_TEST(doc.has_value()))
+    if (!BOOST_TEST(doc.has_value())) {
         return;
+    }
     auto const root = doc->root();
     BOOST_TEST(root.is_map());
     BOOST_TEST_EQ(root.size(), 3u);
     auto const a = root.at("a");
-    if (!BOOST_TEST(a.has_value()))
+    if (!BOOST_TEST(a.has_value())) {
         return;
+    }
     BOOST_TEST(a->is_array());
     BOOST_TEST_EQ(a->offset(), 3u);
     BOOST_TEST_EQ(hex_of(a->encoded_bytes()), "920181a162c0");
@@ -99,8 +109,9 @@ void navigation() {
     BOOST_TEST(map->find("7") == map->end());
     auto const seven = hex("07");
     auto const by_int = map->find_encoded(seven);
-    if (BOOST_TEST(by_int != map->end()))
+    if (BOOST_TEST(by_int != map->end())) {
         BOOST_TEST_EQ(*(*by_int).second.as_str(), "x");
+    }
     auto const array_key = hex("91 01");
     auto const by_array = map->find_encoded(array_key);
     if (BOOST_TEST(by_array != map->end())) {
@@ -111,8 +122,9 @@ void navigation() {
     }
     // Pairs are a forward range; keys and values project with the standard views.
     std::vector<std::size_t> key_offsets;
-    for (auto key : *map | std::views::keys)
+    for (auto const key : *map | std::views::keys) {
         key_offsets.push_back(key.offset());
+    }
     BOOST_TEST((key_offsets == std::vector<std::size_t>{1, 9, 12}));
     auto const count = std::ranges::count_if(*map | std::views::values,
                                              [](views::value_view v) { return v.is_str(); });
@@ -136,12 +148,14 @@ void scalars() {
         "cb 3f b9 99 99 99 99 99 9a a2 c3 28 c4 02 00 ff d5 05 01 02 d6 ff 00 00 00 01 "
         "cb 7f f8 00 00 00 00 00 00 cb 7f f8 00 00 00 00 00 01 ca 7f 80 00 01");
     auto doc = views::parse_view(input);
-    if (!BOOST_TEST(doc.has_value()))
+    if (!BOOST_TEST(doc.has_value())) {
         return;
+    }
     auto const array = doc->root().as_array();
     std::vector<views::value_view> v(array->begin(), array->end());
-    if (!BOOST_TEST_EQ(v.size(), 15u))
+    if (!BOOST_TEST_EQ(v.size(), 15u)) {
         return;
+    }
     BOOST_TEST(*v[0].as_bool() && !*v[1].as_bool());
     BOOST_TEST(v[2].as_bool().error() == mp::errc::type_mismatch);
     BOOST_TEST_EQ(*v[2].as_integer<std::uint8_t>(), 255u);
@@ -190,6 +204,7 @@ struct tracked final : std::pmr::memory_resource {
     std::size_t requests{};
     std::size_t largest{};
 
+private:
     void* do_allocate(std::size_t n, std::size_t alignment) override {
         ++requests;
         live += n;
@@ -202,7 +217,7 @@ struct tracked final : std::pmr::memory_resource {
         std::pmr::new_delete_resource()->deallocate(p, n, alignment);
     }
 
-    bool do_is_equal(std::pmr::memory_resource const& other) const noexcept override {
+    [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& other) const noexcept override {
         return this == &other;
     }
 };
@@ -212,11 +227,12 @@ void pmr() {
     auto const input = hex("93 01 92 02 03 a1 61");
     {
         auto doc = views::parse_view(input, &memory);
-        if (!BOOST_TEST(doc.has_value()))
+        if (!BOOST_TEST(doc.has_value())) {
             return;
+        }
         BOOST_TEST(memory.live > 0);
         auto const requests = memory.requests;
-        auto moved = std::move(*doc);
+        auto const moved = std::move(*doc);
         BOOST_TEST_EQ(memory.requests, requests);
         BOOST_TEST_EQ(moved.record_count(), 6u);
         BOOST_TEST_EQ(*moved.root().at(1)->at(1)->as_int64(), 3);
@@ -261,7 +277,8 @@ void fixed_storage() {
     BOOST_TEST_EQ(failed.error().offset, 5u);
     // Caller frames too: nothing grows.
     std::array<mp::parser_frame, 1> frames{};
-    auto const shallow = views::parse_view(input, exact, {}, mp::parser_workspace{frames});
+    auto const shallow =
+        views::parse_view(input, exact, mp::parse_options(), mp::parser_workspace{frames});
     BOOST_TEST(shallow.error().code == mp::errc::workspace_exhausted);
     BOOST_TEST_EQ(shallow.error().offset, 2u);
     std::array<mp::parser_frame, 2> enough{};

@@ -82,21 +82,27 @@ namespace detail {
 */
 [[nodiscard]] constexpr format minimal_integer(bool negative, std::uint64_t bits) noexcept {
     if (!negative) {
-        if (bits <= 0x7f)
+        if (bits <= 0x7f) {
             return format::positive_fixint;
-        if (bits <= 0xff)
+        }
+        if (bits <= 0xff) {
             return format::uint8;
-        if (bits <= 0xffff)
+        }
+        if (bits <= 0xffff) {
             return format::uint16;
+        }
         return bits <= 0xffffffffULL ? format::uint32 : format::uint64;
     }
     auto const value = static_cast<std::int64_t>(bits);
-    if (value >= -32)
+    if (value >= -32) {
         return format::negative_fixint;
-    if (value >= -128)
+    }
+    if (value >= -128) {
         return format::int8;
-    if (value >= -32768)
+    }
+    if (value >= -32768) {
         return format::int16;
+    }
     return value >= -2147483648LL ? format::int32 : format::int64;
 }
 
@@ -166,8 +172,9 @@ class encoder {
     bool complete_{};
 
     status reject(errc why) {
-        if (!error_)
+        if (!error_) {
             error_ = make_error_code(why);
+        }
         return error_;
     }
 
@@ -181,12 +188,15 @@ class encoder {
 
     // Whether a value may start here, without changing any state.
     [[nodiscard]] errc admissible() const noexcept {
-        if (pending_)
+        if (pending_ != 0u) {
             return errc::invalid_state;
-        if (frames_.empty())
+        }
+        if (frames_.empty()) {
             return started_ ? errc::trailing_data : errc::success;
-        if (frames_.back().remaining == 0)
+        }
+        if (frames_.back().remaining == 0) {
             return errc::count_mismatch;
+        }
         return errc::success;
     }
 
@@ -213,8 +223,9 @@ class encoder {
             return {};
         }
         auto& parent = frames_.back();
-        if (!parent.in_key)
+        if (!parent.in_key) {
             return {};
+        }
         parent.in_key = false;
         --capturing_;
         auto const length = key_size_ - parent.key_begin;
@@ -224,15 +235,18 @@ class encoder {
             auto order = common ? std::memcmp(keys() + parent.previous_begin,
                                               keys() + parent.key_begin, common)
                                 : 0;
-            if (order == 0)
-                order = previous_length < length ? -1 : previous_length > length ? 1 : 0;
-            if (order >= 0)
+            if (order == 0 && previous_length != length) {
+                order = previous_length < length ? -1 : 1;
+            }
+            if (order >= 0) {
                 return reject(order == 0 ? errc::duplicate_key : errc::unordered_keys);
+            }
         }
         if (capturing_ == 0) {
             // Retain only this key of this map: move it over the previous one.
-            if (length && parent.key_begin != parent.mark)
+            if (length && parent.key_begin != parent.mark) {
                 std::memmove(keys() + parent.mark, keys() + parent.key_begin, length);
+            }
             parent.previous_begin = parent.mark;
             key_size_ = parent.mark + length;
         } else {
@@ -243,41 +257,45 @@ class encoder {
         return {};
     }
 
-    // Write one whole token: head, then an optional payload.
-    status emit(byte_view head, byte_view payload = {}, bool borrow = false) {
-        auto const n = head.size() + payload.size();
-        if (n > options_.max_output_bytes - written_)
+    // Make room to retain n more bytes of the key being captured.
+    status reserve_key(std::size_t n) {
+        if (n > options_.max_key_bytes - key_size_) {
             return reject(errc::output_limit_exceeded);
-        if (capturing_ && n) {
-            if (n > options_.max_key_bytes - key_size_)
-                return reject(errc::output_limit_exceeded);
-            if (use_fixed_keys_) {
-                if (n > fixed_keys_.size() - key_size_)
-                    return reject(errc::workspace_exhausted);
-            } else if (key_size_ + n > owned_keys_.size()) {
-#ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
-                try {
-#endif
-                    owned_keys_.resize(key_size_ + n);
-#ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
-                } catch (std::bad_alloc const&) {
-                    return reject(errc::allocation_failure);
-                }
-#endif
-            }
         }
+        if (use_fixed_keys_) {
+            if (n > fixed_keys_.size() - key_size_) {
+                return reject(errc::workspace_exhausted);
+            }
+        } else if (key_size_ + n > owned_keys_.size()) {
+#ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
+            try {
+#endif
+                owned_keys_.resize(key_size_ + n);
+#ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
+            } catch (std::bad_alloc const&) {
+                return reject(errc::allocation_failure);
+            }
+#endif
+        }
+        return {};
+    }
+
+    // Write a head, then an optional payload, to the sink; the first failure stays.
+    status write_token(byte_view head, byte_view payload, bool borrow) {
         code ec;
 #ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
         try {
 #endif
-            if (!head.empty())
+            if (!head.empty()) {
                 sink_.write(head, ec);
+            }
             if (!ec && !payload.empty()) {
                 if constexpr (wire::borrowing_sink<Sink>) {
-                    if (borrow)
+                    if (borrow) {
                         sink_.write_borrowed(payload, ec);
-                    else
+                    } else {
                         sink_.write(payload, ec);
+                    }
                 } else {
                     sink_.write(payload, ec);
                 }
@@ -288,15 +306,35 @@ class encoder {
         }
 #endif
         if (ec) {
-            if (!error_)
+            if (!error_) {
                 error_ = ec;
+            }
             return error_;
         }
-        if (capturing_) {
-            if (!head.empty())
+        return {};
+    }
+
+    // Write one whole token: head, then an optional payload.
+    status emit(byte_view head, byte_view payload = {}, bool borrow = false) {
+        auto const n = head.size() + payload.size();
+        if (n > options_.max_output_bytes - written_) {
+            return reject(errc::output_limit_exceeded);
+        }
+        if ((capturing_ != 0u) && (n != 0u)) {
+            if (auto const s = reserve_key(n); !s) {
+                return s;
+            }
+        }
+        if (auto const s = write_token(head, payload, borrow); !s) {
+            return s;
+        }
+        if (capturing_ != 0u) {
+            if (!head.empty()) {
                 std::memcpy(keys() + key_size_, head.data(), head.size());
-            if (!payload.empty())
+            }
+            if (!payload.empty()) {
                 std::memcpy(keys() + key_size_ + head.size(), payload.data(), payload.size());
+            }
             key_size_ += n;
         }
         written_ += n;
@@ -304,43 +342,52 @@ class encoder {
     }
 
     status put_integer(std::uint64_t bits, format f) {
-        if (auto const why = admissible(); why != errc::success)
+        if (auto const why = admissible(); why != errc::success) {
             return reject(why);
+        }
         start_item();
         std::array<std::byte, 9> head{};
         auto const n = head_size(f);
-        if (f == format::positive_fixint || f == format::negative_fixint)
-            head[0] = static_cast<std::byte>(bits & 0xff);
-        else
+        if (f == format::positive_fixint || f == format::negative_fixint) {
+            head[0] = static_cast<std::byte>(bits & 0xffu);
+        } else {
             head[0] = static_cast<std::byte>(detail::traits(f).marker);
+        }
         detail::store_be(head.data() + 1, bits, n - 1);
-        if (auto const s = emit(byte_view(head.data(), n)); !s)
+        if (auto const s = emit(byte_view(head.data(), n)); !s) {
             return s;
+        }
         return finish_item();
     }
 
     status checked_integer(bool negative, std::uint64_t bits, format f) {
-        if (error_)
+        if (error_) {
             return error_;
-        if (!detail::holds_integer(f, negative, bits))
+        }
+        if (!detail::holds_integer(f, negative, bits)) {
             return reject(errc::invalid_width);
-        if (deterministic() && f != detail::minimal_integer(negative, bits))
+        }
+        if (deterministic() && f != detail::minimal_integer(negative, bits)) {
             return reject(errc::invalid_width);
+        }
         return put_integer(bits, f);
     }
 
     status put_simple(format f, std::uint64_t bits) {
-        if (error_)
+        if (error_) {
             return error_;
-        if (auto const why = admissible(); why != errc::success)
+        }
+        if (auto const why = admissible(); why != errc::success) {
             return reject(why);
+        }
         start_item();
         std::array<std::byte, 9> head{};
         auto const n = head_size(f);
         head[0] = static_cast<std::byte>(detail::traits(f).marker);
         detail::store_be(head.data() + 1, bits, n - 1);
-        if (auto const s = emit(byte_view(head.data(), n)); !s)
+        if (auto const s = emit(byte_view(head.data(), n)); !s) {
             return s;
+        }
         return finish_item();
     }
 
@@ -350,94 +397,129 @@ class encoder {
         auto const& t = detail::traits(f);
         auto const n = head_size(f);
         auto marker = t.marker;
-        if (f == format::fixstr || f == format::fixarray || f == format::fixmap)
+        if (f == format::fixstr || f == format::fixarray || f == format::fixmap) {
             marker = static_cast<std::uint8_t>(marker | size);
+        }
         head[0] = static_cast<std::byte>(marker);
-        if (t.length_bytes)
+        if (t.length_bytes != 0u) {
             detail::store_be(head.data() + 1, size, t.length_bytes);
-        if (t.kind == kind::ext)
+        }
+        if (t.kind == kind::ext) {
             head[n - 1] = static_cast<std::byte>(static_cast<std::uint8_t>(type));
+        }
         return n;
+    }
+
+    // The kind of a str, bin or ext event.
+    [[nodiscard]] static kind payload_kind(event_kind k) noexcept {
+        if (k == event_kind::str) {
+            return kind::str;
+        }
+        return k == event_kind::bin ? kind::bin : kind::ext;
+    }
+
+    // The smallest format of an ext of the size given.
+    [[nodiscard]] static format minimal_ext(std::uint64_t size) noexcept {
+        switch (size) {
+            case 1: return format::fixext1;
+            case 2: return format::fixext2;
+            case 4: return format::fixext4;
+            case 8: return format::fixext8;
+            case 16: return format::fixext16;
+            default: break;
+        }
+        if (size <= 0xff) {
+            return format::ext8;
+        }
+        return size <= 0xffff ? format::ext16 : format::ext32;
     }
 
     [[nodiscard]] format minimal_sized(kind k, std::uint64_t size) const noexcept {
         switch (k) {
             case kind::str:
-                if (size <= 31)
+                if (size <= 31) {
                     return format::fixstr;
-                if (size <= 0xff && !options_.compatibility)
+                }
+                if (size <= 0xff && !options_.compatibility) {
                     return format::str8;
+                }
                 return size <= 0xffff ? format::str16 : format::str32;
             case kind::bin:
-                if (size <= 0xff)
+                if (size <= 0xff) {
                     return format::bin8;
-                return size <= 0xffff ? format::bin16 : format::bin32;
-            case kind::ext:
-                switch (size) {
-                    case 1: return format::fixext1;
-                    case 2: return format::fixext2;
-                    case 4: return format::fixext4;
-                    case 8: return format::fixext8;
-                    case 16: return format::fixext16;
-                    default: break;
                 }
-                if (size <= 0xff)
-                    return format::ext8;
-                return size <= 0xffff ? format::ext16 : format::ext32;
+                return size <= 0xffff ? format::bin16 : format::bin32;
+            case kind::ext: return minimal_ext(size);
             case kind::array:
-                if (size <= 15)
+                if (size <= 15) {
                     return format::fixarray;
+                }
                 return size <= 0xffff ? format::array16 : format::array32;
             default:
-                if (size <= 15)
+                if (size <= 15) {
                     return format::fixmap;
+                }
                 return size <= 0xffff ? format::map16 : format::map32;
         }
     }
 
     // Check a requested format for a sized value; errc::success when it is usable.
     [[nodiscard]] errc check_sized(kind k, format f, std::uint64_t size) const noexcept {
-        if (size > 0xffffffffULL)
+        if (size > 0xffffffffULL) {
             return errc::length_overflow;
-        if (k == kind::bin && options_.compatibility)
+        }
+        if (k == kind::bin && options_.compatibility) {
             return errc::unsupported_value;
+        }
         auto const& t = detail::traits(f);
-        if (t.kind != k)
+        if (t.kind != k) {
             return errc::invalid_width;
+        }
         bool const fixed_ext = k == kind::ext && t.length_bytes == 0;
-        if (fixed_ext ? size != t.capacity : size > t.capacity)
+        if (fixed_ext ? size != t.capacity : size > t.capacity) {
             return errc::invalid_width;
-        if (options_.compatibility && f == format::str8)
+        }
+        if (options_.compatibility && f == format::str8) {
             return errc::invalid_width;
-        if (deterministic() && f != minimal_sized(k, size))
+        }
+        if (deterministic() && f != minimal_sized(k, size)) {
             return errc::invalid_width;
+        }
         return errc::success;
     }
 
     status put_sized(kind k, format f, std::uint64_t size, std::int8_t type, byte_view payload,
                      bool whole) {
-        if (error_)
+        if (error_) {
             return error_;
-        if (auto const why = check_sized(k, f, size); why != errc::success)
+        }
+        if (auto const why = check_sized(k, f, size); why != errc::success) {
             return reject(why);
+        }
         if (k == kind::ext && type == timestamp_type &&
             options_.timestamps == timestamp_policy::validate) {
-            if (!whole)
+            if (!whole) {
                 return reject(errc::invalid_argument);
-            if (!decode_timestamp(payload))
+            }
+            if (!decode_timestamp(payload)) {
                 return reject(errc::invalid_timestamp);
+            }
         }
-        if (k == kind::str && options_.validate_utf8 && whole && !detail::valid_utf8(payload))
+        if (k == kind::str && options_.validate_utf8 && whole && !detail::valid_utf8(payload)) {
             return reject(errc::invalid_utf8);
-        if (auto const why = admissible(); why != errc::success)
+        }
+        if (auto const why = admissible(); why != errc::success) {
             return reject(why);
-        if ((k == kind::array || k == kind::map) && frames_.size() >= options_.max_depth)
+        }
+        if ((k == kind::array || k == kind::map) && frames_.size() >= options_.max_depth) {
             return reject(errc::depth_limit_exceeded);
+        }
         start_item();
         std::array<std::byte, 6> head{};
         auto const n = make_head(head, f, size, type);
-        if (auto const s = emit(byte_view(head.data(), n), payload, true); !s)
+        if (auto const s = emit(byte_view(head.data(), n), payload, true); !s) {
             return s;
+        }
         if (k == kind::array || k == kind::map) {
             frame opened{};
             opened.remaining = k == kind::map ? 2 * size : size;
@@ -458,32 +540,39 @@ class encoder {
             pending_ = size;
             pending_text_ = k == kind::str && options_.validate_utf8;
             utf8_ = {};
-            if (pending_)
+            if (pending_ != 0u) {
                 return {};
+            }
         }
         return finish_item();
     }
 
     status put_unsized(kind k, std::uint64_t size, std::int8_t type, byte_view payload,
                        bool whole) {
-        if (error_)
+        if (error_) {
             return error_;
-        if (size > 0xffffffffULL)
+        }
+        if (size > 0xffffffffULL) {
             return reject(errc::length_overflow);
+        }
         return put_sized(k, minimal_sized(k, size), size, type, payload, whole);
     }
 
     status close(bool map) {
-        if (error_)
+        if (error_) {
             return error_;
-        if (pending_ || frames_.empty() || frames_.back().map != map)
+        }
+        if (pending_ || frames_.empty() || frames_.back().map != map) {
             return reject(errc::invalid_state);
-        if (frames_.back().remaining != 0)
+        }
+        if (frames_.back().remaining != 0) {
             return reject(errc::count_mismatch);
+        }
         auto const mark = frames_.back().mark;
         frames_.pop_back();
-        if (capturing_ == 0)
+        if (capturing_ == 0) {
             key_size_ = mark;
+        }
         return finish_item();
     }
 
@@ -503,7 +592,7 @@ public:
         @param options Profile, policies and budgets.
         @param resource Allocator of the retained keys of the deterministic profile.
     */
-    explicit encoder(Sink sink, encode_options const& options = {},
+    explicit encoder(Sink sink, encode_options const& options = encode_options(),
                      std::pmr::memory_resource* resource = std::pmr::get_default_resource())
         : sink_(static_cast<Sink&&>(sink)), options_(options), owned_keys_(resource) {}
 
@@ -576,8 +665,9 @@ public:
     */
     template <integer_target T>
     status integer(T value) {
-        if (error_)
+        if (error_) {
             return error_;
+        }
         bool const negative = value < 0;
         auto const bits = negative ? static_cast<std::uint64_t>(static_cast<std::int64_t>(value))
                                    : static_cast<std::uint64_t>(value);
@@ -623,8 +713,9 @@ public:
     */
     status floating(double value) {
         std::uint32_t narrow = 0;
-        if (detail::narrow_exactly(value, narrow))
+        if (detail::narrow_exactly(value, narrow)) {
             return put_simple(format::float32, narrow);
+        }
         return put_simple(format::float64, std::bit_cast<std::uint64_t>(value));
     }
 
@@ -634,12 +725,15 @@ public:
         for bits wider than the width, or the first failure.
     */
     status floating(float_bits value) {
-        if (error_)
+        if (error_) {
             return error_;
-        if (value.width != 32 && value.width != 64)
+        }
+        if (value.width != 32 && value.width != 64) {
             return reject(errc::unsupported_value);
-        if (value.width == 32 && (value.bits >> 32) != 0)
+        }
+        if (value.width == 32 && (value.bits >> 32u) != 0) {
             return reject(errc::invalid_argument);
+        }
         return put_simple(value.width == 32 ? format::float32 : format::float64, value.bits);
     }
 
@@ -702,20 +796,24 @@ public:
         @return Success, invalid_timestamp, or the first failure.
     */
     status timestamp(message_pack::timestamp instant) {
-        if (error_)
+        if (error_) {
             return error_;
+        }
         auto const payload = encode_timestamp(instant);
-        if (!payload)
+        if (!payload) {
             return reject(errc::invalid_timestamp);
+        }
         auto const data = payload->data();
-        if (auto const why = admissible(); why != errc::success)
+        if (auto const why = admissible(); why != errc::success) {
             return reject(why);
+        }
         auto const f = minimal_sized(kind::ext, data.size());
         start_item();
         std::array<std::byte, 6> head{};
         auto const n = make_head(head, f, data.size(), timestamp_type);
-        if (auto const s = emit(byte_view(head.data(), n), data, false); !s)
+        if (auto const s = emit(byte_view(head.data(), n), data, false); !s) {
             return s;
+        }
         return finish_item();
     }
 
@@ -777,21 +875,28 @@ public:
         invalid_state without a started value, invalid_utf8, or the first failure.
     */
     status write_payload(byte_view part) {
-        if (error_)
+        if (error_) {
             return error_;
-        if (!pending_)
+        }
+        if (pending_ == 0u) {
             return reject(errc::invalid_state);
-        if (part.size() > pending_)
+        }
+        if (part.size() > pending_) {
             return reject(errc::count_mismatch);
-        if (pending_text_ && !utf8_.feed(part))
+        }
+        if (pending_text_ && !utf8_.feed(part)) {
             return reject(errc::invalid_utf8);
-        if (auto const s = emit({}, part, true); !s)
+        }
+        if (auto const s = emit({}, part, true); !s) {
             return s;
+        }
         pending_ -= part.size();
-        if (pending_)
+        if (pending_ != 0u) {
             return {};
-        if (pending_text_ && !utf8_.finish())
+        }
+        if (pending_text_ && !utf8_.finish()) {
             return reject(errc::invalid_utf8);
+        }
         return finish_item();
     }
 
@@ -849,18 +954,19 @@ public:
             case event_kind::boolean: return boolean(e.bits != 0);
             case event_kind::integer: return checked_integer(e.negative, e.bits, e.format);
             case event_kind::floating:
-                return floating(float_bits{static_cast<std::uint8_t>(e.width()), e.bits});
+                return floating(
+                    float_bits{.width = static_cast<std::uint8_t>(e.width()), .bits = e.bits});
             case event_kind::str:
             case event_kind::bin:
             case event_kind::ext: {
-                auto const k = e.kind == event_kind::str   ? kind::str
-                               : e.kind == event_kind::bin ? kind::bin
-                                                           : kind::ext;
-                if (e.fragment_offset == 0 && !e.partial)
+                auto const k = payload_kind(e.kind);
+                if (e.fragment_offset == 0 && !e.partial) {
                     return put_sized(k, e.format, e.size, e.ext_type, e.data, true);
+                }
                 if (e.fragment_offset == 0) {
-                    if (auto const s = put_sized(k, e.format, e.size, e.ext_type, {}, false); !s)
+                    if (auto const s = put_sized(k, e.format, e.size, e.ext_type, {}, false); !s) {
                         return s;
+                    }
                 }
                 return write_payload(e.data);
             }
@@ -881,10 +987,12 @@ public:
         @return Success, incomplete (kept as the first failure), or the first failure.
     */
     [[nodiscard]] status finish() {
-        if (error_)
+        if (error_) {
             return error_;
-        if (!complete_)
+        }
+        if (!complete_) {
             return reject(errc::incomplete);
+        }
         return {};
     }
 
@@ -896,8 +1004,9 @@ public:
         @return The first failure.
     */
     status fail(code ec) {
-        if (!error_)
+        if (!error_) {
             error_ = ec ? ec : make_error_code(errc::invalid_argument);
+        }
         return error_;
     }
 

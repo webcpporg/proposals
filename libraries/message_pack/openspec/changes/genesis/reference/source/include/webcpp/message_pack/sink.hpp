@@ -26,10 +26,10 @@ template <class S>
 concept byte_sink = wire::byte_sink<S>;
 
 /** Fill caller storage; a span that does not fit reports wire::errc::insufficient_buffer. */
-using span_sink = wire::span_sink;
+using wire::span_sink;
 
 /** Count bytes without storing them, to size an output before writing it. */
-using count_sink = wire::count_sink;
+using wire::count_sink;
 
 /** Append to a growable container such as std::string or std::vector<std::byte>.
     @tparam Container The destination type.

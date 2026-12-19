@@ -22,10 +22,12 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/describe.hpp>
 
+#include <array>
 #include <bit>
 #include <cstdint>
-#include <cstdio>
 #include <map>
+#include <print>
+#include <ranges>
 #include <span>
 #include <string>
 #include <unordered_map>
@@ -48,12 +50,12 @@ struct generator {
 
     std::uint64_t next() {
         auto z = (state += 0x9e3779b97f4a7c15ULL);
-        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
-        z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
-        return z ^ (z >> 31);
+        z = (z ^ (z >> 30u)) * 0xbf58476d1ce4e5b9ULL;
+        z = (z ^ (z >> 27u)) * 0x94d049bb133111ebULL;
+        return z ^ (z >> 31u);
     }
 
-    std::uint64_t below(std::uint64_t n) { return n ? next() % n : 0; }
+    std::uint64_t below(std::uint64_t n) { return (n != 0u) ? next() % n : 0; }
 };
 
 struct sample {
@@ -68,12 +70,14 @@ struct sample {
 
     bool operator==(sample const& o) const {
         // Floats compare by bits, so NaN payloads and signed zeroes count.
-        if (numbers.size() != o.numbers.size())
+        if (numbers.size() != o.numbers.size()) {
             return false;
+        }
         for (std::size_t i = 0; i < numbers.size(); ++i) {
             if (std::bit_cast<std::uint64_t>(numbers[i]) !=
-                std::bit_cast<std::uint64_t>(o.numbers[i]))
+                std::bit_cast<std::uint64_t>(o.numbers[i])) {
                 return false;
+            }
         }
         return files == o.files && tags == o.tags && blobs == o.blobs &&
                std::bit_cast<std::uint32_t>(ratio) == std::bit_cast<std::uint32_t>(o.ratio) &&
@@ -84,39 +88,53 @@ BOOST_DESCRIBE_STRUCT(sample, (), (files, tags, blobs, numbers, ratio, flag, at,
 
 /** Valid UTF-8 of random length, with multibyte sequences. */
 std::string random_text(generator& g) {
-    static constexpr std::string_view pieces[] = {"a",
-                                                  "Z",
-                                                  "0",
-                                                  " ",
-                                                  "\xc3\xa9",
-                                                  "\xe2\x82\xac",
-                                                  "\xf0\x9f\x98\x80",
-                                                  std::string_view("\0", 1)};
+    static constexpr auto pieces = std::to_array<std::string_view>({
+        "a",
+        "Z",
+        "0",
+        " ",
+        "\xc3\xa9",
+        "\xe2\x82\xac",
+        "\xf0\x9f\x98\x80",
+        std::string_view("\0", 1),
+    });
     std::string out;
     auto n = g.below(4) == 0 ? 20 + g.below(60) : g.below(8);
-    while (n--)
+    while ((n--) != 0u) {
         out += pieces[g.below(std::size(pieces))];
+    }
     return out;
 }
 
 sample random_sample(generator& g) {
     sample s;
-    for (auto n = g.below(5); n--;)
-        s.files.push_back({random_text(g), g.next() >> g.below(64)});
-    for (auto n = g.below(6); n--;)
+    for (auto n = g.below(5); (n--) != 0u;) {
+        s.files.push_back({.name = random_text(g), .size = g.next() >> g.below(64)});
+    }
+    for (auto n = g.below(6); (n--) != 0u;) {
         s.tags.emplace(random_text(g), random_text(g));
-    for (auto n = g.below(4); n--;) {
+    }
+    for (auto n = g.below(4); (n--) != 0u;) {
         std::vector<std::byte> b(g.below(300));
-        for (auto& x : b)
+        for (auto& x : b) {
             x = static_cast<std::byte>(g.next());
+        }
+        // An arithmetic shift, defined since C++20, spreads keys over every magnitude, signs kept.
+        // NOLINTNEXTLINE(bugprone-signed-bitwise)
         s.blobs.emplace(static_cast<std::int64_t>(g.next()) >> g.below(64), std::move(b));
     }
-    for (auto n = g.below(4); n--;)
+    for (auto n = g.below(4); (n--) != 0u;) {
         s.numbers.push_back(std::bit_cast<double>(g.next()));
+    }
     s.ratio = std::bit_cast<float>(static_cast<std::uint32_t>(g.next()));
     s.flag = g.below(2) == 1;
+    // The same arithmetic shift spreads the seconds over every magnitude, signs kept.
+    // NOLINTNEXTLINE(bugprone-signed-bitwise)
     auto const seconds = static_cast<std::int64_t>(g.next()) >> g.below(64);
-    s.at = {seconds, static_cast<std::uint32_t>(g.below(mp::nanoseconds_per_second))};
+    s.at = {
+        .seconds = seconds,
+        .nanoseconds = static_cast<std::uint32_t>(g.below(mp::nanoseconds_per_second)),
+    };
     s.tiny = static_cast<std::int8_t>(g.next());
     return s;
 }
@@ -129,8 +147,8 @@ void round_trips() {
         error_code ec;
         auto const encoded = mp::serialize(value, ec);
         if (!BOOST_TEST(!ec)) {
-            std::printf("seed %llx value %d: serialize %s\n", static_cast<unsigned long long>(seed),
-                        i, ec.message().c_str());
+            std::println("seed {:x} value {}: serialize {}", static_cast<unsigned long long>(seed),
+                         i, ec.message());
             continue;
         }
 
@@ -155,8 +173,9 @@ void round_trips() {
         BOOST_TEST(!ec);
         auto const doc = mp::parse_view(encoded);
         sample viewed{};
-        if (BOOST_TEST(doc.has_value()))
+        if (BOOST_TEST(doc.has_value())) {
             adapters::project(doc->root(), viewed, ec);
+        }
         BOOST_TEST(!ec);
         sample pumped{};
         mp::cursor c(encoded);
@@ -164,7 +183,7 @@ void round_trips() {
         BOOST_TEST(wire::drive(c, reader, ec) == wire::drive_status::stopped);
         BOOST_TEST(!ec);
         sample streamed{};
-        mp::parser_for<sample> p(mp::parse_options{}, &streamed);
+        mp::parser_for<sample> p(mp::parse_options(), &streamed);
         std::size_t at = 0;
         while (!ec && !p.done()) {
             auto const n = (std::min)(encoded.size() - at, static_cast<std::size_t>(g.below(40)));
@@ -174,13 +193,14 @@ void round_trips() {
         BOOST_TEST_EQ(at, encoded.size());
         bool const same =
             direct == value && viewed == value && pumped == value && streamed == value;
-        if (!BOOST_TEST(same))
-            std::printf("seed %llx value %d differs\n", static_cast<unsigned long long>(seed), i);
+        if (!BOOST_TEST(same)) {
+            std::println("seed {:x} value {} differs", static_cast<unsigned long long>(seed), i);
+        }
     }
 }
 
 void deterministic() {
-    generator g{seed ^ 0xd5};
+    generator g{seed ^ 0xd5u};
     mp::encode_options options{};
     options.profile = mp::encoding_profile::deterministic;
     for (int i = 0; i < rounds / 3; ++i) {
@@ -191,8 +211,9 @@ void deterministic() {
         other.tags.rehash(64);
         std::vector<std::pair<std::string, std::string>> entries(value.tags.begin(),
                                                                  value.tags.end());
-        for (auto it = entries.rbegin(); it != entries.rend(); ++it)
-            other.tags.insert(*it);
+        for (auto& entrie : std::views::reverse(entries)) {
+            other.tags.insert(entrie);
+        }
         error_code ec;
         auto const a = mp::serialize(value, ec, options);
         BOOST_TEST(!ec);
@@ -208,8 +229,9 @@ void deterministic() {
         mp::encoder writer(mp::append_sink<bytes>(again), options);
         mp::cursor c(a);
         while (!c.done() && !ec) {
-            if (!writer.write_event(c.current()))
+            if (!writer.write_event(c.current())) {
                 ec = writer.error();
+            }
             c.next(ec);
         }
         BOOST_TEST(!ec);

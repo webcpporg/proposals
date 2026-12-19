@@ -69,16 +69,23 @@ class cursor {
                 case detail::outcome::event: return;
                 case detail::outcome::complete:
                     if (framing_ == framing::single) {
-                        if (position_ != input_.size())
-                            return stop(errc::trailing_data, position_);
+                        if (position_ != input_.size()) {
+                            stop(errc::trailing_data, position_);
+                            return;
+                        }
                         done_ = true;
                         return;
                     }
                     machine_.reset(position_);
                     continue;
-                case detail::outcome::need_input: return stop(errc::incomplete, position_);
-                case detail::outcome::failed:
-                    return stop(machine_.error(), machine_.error_offset());
+                case detail::outcome::need_input: {
+                    stop(errc::incomplete, position_);
+                    return;
+                }
+                case detail::outcome::failed: {
+                    stop(machine_.error(), machine_.error_offset());
+                    return;
+                }
             }
         }
     }
@@ -92,7 +99,7 @@ public:
         @param options Budgets and policies, per root.
         @param mode One root, or a sequence of roots.
     */
-    explicit cursor(byte_view input, parse_options const& options = {},
+    explicit cursor(byte_view input, parse_options const& options = parse_options(),
                     framing mode = framing::single)
         : input_(input), framing_(mode), machine_(options) {
         advance();
@@ -104,7 +111,7 @@ public:
         @param options Budgets and policies, per root.
         @param mode One root, or a sequence of roots.
     */
-    cursor(byte_view input, parser_workspace work, parse_options const& options = {},
+    cursor(byte_view input, parser_workspace work, parse_options const& options = parse_options(),
            framing mode = framing::single)
         : input_(input), framing_(mode), machine_(options, work) {
         advance();
@@ -116,8 +123,8 @@ public:
         @param options Budgets and policies, per root.
         @param mode One root, or a sequence of roots.
     */
-    cursor(byte_view input, boost::system::error_code& ec, parse_options const& options = {},
-           framing mode = framing::single)
+    cursor(byte_view input, boost::system::error_code& ec,
+           parse_options const& options = parse_options(), framing mode = framing::single)
         : cursor(input, options, mode) {
         ec = error_;
     }
@@ -130,7 +137,7 @@ public:
     */
     template <class R>
         requires(std::ranges::contiguous_range<R> && !std::ranges::borrowed_range<R>)
-    explicit cursor(R&& input, parse_options const& options = {},
+    explicit cursor(R&& input, parse_options const& options = parse_options(),
                     framing mode = framing::single) = delete;
 
     /** A temporary owning range cannot back borrowed events.
@@ -142,7 +149,7 @@ public:
     */
     template <class R>
         requires(std::ranges::contiguous_range<R> && !std::ranges::borrowed_range<R>)
-    cursor(R&& input, boost::system::error_code& ec, parse_options const& options = {},
+    cursor(R&& input, boost::system::error_code& ec, parse_options const& options = parse_options(),
            framing mode = framing::single) = delete;
 
     /** A temporary owning range cannot back borrowed events.
@@ -154,7 +161,7 @@ public:
     */
     template <class R>
         requires(std::ranges::contiguous_range<R> && !std::ranges::borrowed_range<R>)
-    cursor(R&& input, parser_workspace work, parse_options const& options = {},
+    cursor(R&& input, parser_workspace work, parse_options const& options = parse_options(),
            framing mode = framing::single) = delete;
 
     /** Whether the cursor is exhausted or failed.
@@ -172,8 +179,9 @@ public:
         @param ec Cleared at the normal end, else the sticky failure.
     */
     void next(boost::system::error_code& ec) {
-        if (!done_)
+        if (!done_) {
             advance();
+        }
         ec = error_;
     }
 
@@ -193,8 +201,9 @@ public:
                              (now.kind == event_kind::end_array || now.kind == event_kind::end_map);
                 }
             }
-            if (!done_)
+            if (!done_) {
                 advance();
+            }
         }
         ec = error_;
     }

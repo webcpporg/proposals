@@ -39,9 +39,9 @@ struct parse_options {
     /** Maximum number of simultaneously open arrays and maps. */
     std::size_t max_depth = 64;
     /** Maximum bytes of one root, from its marker to its last byte. */
-    std::size_t max_input_bytes = 64 * 1024 * 1024;
+    std::size_t max_input_bytes = std::size_t{64} * 1024 * 1024;
     /** Maximum data bytes of one str, bin or ext value. */
-    std::size_t max_payload_bytes = 64 * 1024 * 1024;
+    std::size_t max_payload_bytes = std::size_t{64} * 1024 * 1024;
     /** Maximum number of values in one root, map keys and containers included. */
     std::size_t max_items = 1048576;
     /** Maximum declared element count of one array. */
@@ -95,10 +95,10 @@ struct encode_options {
     /** Maximum number of simultaneously open arrays and maps. */
     std::size_t max_depth = 64;
     /** Maximum bytes of one root. */
-    std::size_t max_output_bytes = 64 * 1024 * 1024;
+    std::size_t max_output_bytes = std::size_t{64} * 1024 * 1024;
     /** Maximum bytes retained to compare keys under the deterministic profile;
         a larger key is output_limit_exceeded. */
-    std::size_t max_key_bytes = 1024 * 1024;
+    std::size_t max_key_bytes = std::size_t{1024} * 1024;
 };
 
 }  // namespace webcpp::message_pack

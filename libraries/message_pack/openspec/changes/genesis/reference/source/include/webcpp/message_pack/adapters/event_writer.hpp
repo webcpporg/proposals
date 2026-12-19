@@ -19,9 +19,9 @@
 #include <boost/system/result.hpp>
 
 #include <cstdint>
-#include <limits>
 #include <optional>
 #include <string_view>
+#include <utility>
 
 namespace webcpp::message_pack::adapters {
 
@@ -54,8 +54,9 @@ struct event_writer {
         @return Success, or the first failure.
     */
     result_type begin_array(std::optional<std::uint64_t> count) {
-        if (!count)
+        if (!count) {
             return refuse();
+        }
         return out.begin_array(*count);
     }
 
@@ -69,8 +70,9 @@ struct event_writer {
         @return Success, or the first failure.
     */
     result_type begin_map(std::optional<std::uint64_t> count) {
-        if (!count)
+        if (!count) {
             return refuse();
+        }
         return out.begin_map(*count);
     }
 
@@ -96,10 +98,12 @@ struct event_writer {
         @return Success, or the first failure.
     */
     result_type integer(bool negative, std::uint64_t argument) {
-        if (!negative)
+        if (!negative) {
             return out.integer(argument);
-        if (argument > static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)()))
+        }
+        if (!std::in_range<std::int64_t>(argument)) {
             return refuse();
+        }
         return out.integer(-1 - static_cast<std::int64_t>(argument));
     }
 
@@ -109,9 +113,10 @@ struct event_writer {
         @return Success, or the first failure.
     */
     result_type floating(std::uint8_t width, std::uint64_t bits) {
-        if (width != 32 && width != 64)
+        if (width != 32 && width != 64) {
             return refuse();
-        return out.floating(float_bits{width, bits});
+        }
+        return out.floating(float_bits{.width = width, .bits = bits});
     }
 
     /** Write a complete str, bytes unchanged.
@@ -132,9 +137,9 @@ struct event_writer {
         @return Success, or the first failure.
     */
     result_type extension(std::int64_t type, wire::byte_view payload) {
-        if (type < (std::numeric_limits<std::int8_t>::min)() ||
-            type > (std::numeric_limits<std::int8_t>::max)())
+        if (!std::in_range<std::int8_t>(type)) {
             return refuse();
+        }
         return out.ext(static_cast<std::int8_t>(type), payload);
     }
 

@@ -19,9 +19,10 @@
 
 #include <boost/core/lightweight_test.hpp>
 
+#include <array>
 #include <cstdint>
-#include <cstdio>
 #include <optional>
+#include <print>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -41,14 +42,15 @@ bytes forwarded(bytes const& input, error_code& ec) {
     wire::encoder_visitor<adapters::event_writer<decltype(writer)>> visitor{events};
     ec.clear();
     auto const status = wire::drive(in, visitor, ec);
-    if (!ec && status == wire::drive_status::completed && !writer.finish())
+    if (!ec && status == wire::drive_status::completed && !writer.finish()) {
         ec = writer.error();
+    }
     return out;
 }
 
 // Inputs in minimal formats: every family, keys of every kind, NaN payloads,
 // signed zeroes, reserved and application extensions and the three timestamps.
-constexpr std::string_view canonical[] = {
+constexpr auto canonical = std::to_array<std::string_view>({
     "c0",
     "c2",
     "c3",
@@ -87,23 +89,25 @@ constexpr std::string_view canonical[] = {
     "93 01 92 a1 61 c0 80",
     "85 c0 c0 01 c2 a1 61 c3 c4 01 00 90 90 81 80 d4 05 00",
     "82 a4 6e 61 6d 65 a4 64 65 6d 6f a6 6c 65 6e 67 74 68 2a",
-};
+});
 
 void lossless() {
     for (auto const text : canonical) {
         auto const input = hex(text);
         error_code ec;
         auto const out = forwarded(input, ec);
-        if (!BOOST_TEST(!ec))
-            std::printf("%s: %s\n", std::string(text).c_str(), ec.message().c_str());
+        if (!BOOST_TEST(!ec)) {
+            std::println("{}: {}", std::string(text), ec.message());
+        }
         BOOST_TEST_EQ(hex_of(out), hex_of(input));
     }
     // Long values in minimal formats too.
     auto const long_str = join(hex("d9 20"), repeat(32, 0x61));
     auto const long_bin = join(hex("c5 01 00"), repeat(256, 0x00));
     auto array = hex("dc 00 10");
-    for (int i = 0; i < 16; ++i)
+    for (int i = 0; i < 16; ++i) {
         array.push_back(std::byte{0xc0});
+    }
     for (auto const& input : {long_str, long_bin, array}) {
         error_code ec;
         BOOST_TEST(forwarded(input, ec) == input);
@@ -113,21 +117,21 @@ void lossless() {
 
 void minimal_equivalent() {
     // Non-minimal widths become the minimal ones: the values survive, the widths do not.
-    struct case_ {
+    struct width_case {
         std::string_view in;
         std::string_view out;
     };
 
-    constexpr case_ cases[] = {
-        {"d0 05", "05"},
-        {"cd 00 ff", "cc ff"},
-        {"d9 01 61", "a1 61"},
-        {"c5 00 00", "c4 00"},
-        {"dc 00 01 c0", "91 c0"},
-        {"df 00 00 00 01 a1 61 61", "81 a1 61 61"},
-        {"c7 01 01 aa", "d4 01 aa"},
-        {"c7 04 ff 00 00 00 00", "d6 ff 00 00 00 00"},
-    };
+    constexpr auto cases = std::to_array<width_case>({
+        {.in = "d0 05", .out = "05"},
+        {.in = "cd 00 ff", .out = "cc ff"},
+        {.in = "d9 01 61", .out = "a1 61"},
+        {.in = "c5 00 00", .out = "c4 00"},
+        {.in = "dc 00 01 c0", .out = "91 c0"},
+        {.in = "df 00 00 00 01 a1 61 61", .out = "81 a1 61 61"},
+        {.in = "c7 01 01 aa", .out = "d4 01 aa"},
+        {.in = "c7 04 ff 00 00 00 00", .out = "d6 ff 00 00 00 00"},
+    });
     for (auto const& c : cases) {
         error_code ec;
         BOOST_TEST_EQ(hex_of(forwarded(hex(c.in), ec)), hex_of(hex(c.out)));
@@ -147,7 +151,7 @@ public:
 
     [[nodiscard]] wire::event current() const { return events_[at_]; }
 
-    void next(error_code&) { ++at_; }
+    void next(error_code& /*unused*/) { ++at_; }
 };
 
 wire::event event_of(wire::event_kind kind) {
@@ -206,8 +210,13 @@ void refusals() {
     }
 
     // The writer's own refusals stay in the encoder, still in Wire's category.
-    for (auto const& e : {half, event_of(wire::event_kind::begin_array),
-                          event_of(wire::event_kind::begin_map), below, wide_type}) {
+    for (auto const& e : {
+             half,
+             event_of(wire::event_kind::begin_array),
+             event_of(wire::event_kind::begin_map),
+             below,
+             wide_type,
+         }) {
         bytes out;
         mp::encoder writer{mp::append_sink<bytes>(out)};
         adapters::event_writer events{writer};
@@ -239,7 +248,7 @@ void refusals() {
     }
     BOOST_TEST_EQ(hex_of(out), "93d38000000000000000c70080c7007f");
     // An encoder failure keeps the encoder's own code.
-    auto extra = event_of(wire::event_kind::null);
+    auto const extra = event_of(wire::event_kind::null);
     wire::forward(extra, events, ec);
     BOOST_TEST(ec == mp::errc::trailing_data);
 }

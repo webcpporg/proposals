@@ -38,12 +38,14 @@ struct probe {
 
     /** Floats compare by bits, so NaN payloads and signed zeroes count. */
     bool operator==(probe const& o) const {
-        if (numbers.size() != o.numbers.size())
+        if (numbers.size() != o.numbers.size()) {
             return false;
+        }
         for (std::size_t i = 0; i < numbers.size(); ++i) {
             if (std::bit_cast<std::uint64_t>(numbers[i]) !=
-                std::bit_cast<std::uint64_t>(o.numbers[i]))
+                std::bit_cast<std::uint64_t>(o.numbers[i])) {
                 return false;
+            }
         }
         return files == o.files && tags == o.tags && blobs == o.blobs &&
                std::bit_cast<std::uint32_t>(ratio) == std::bit_cast<std::uint32_t>(o.ratio) &&

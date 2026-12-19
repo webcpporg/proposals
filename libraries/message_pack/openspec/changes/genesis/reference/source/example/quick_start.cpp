@@ -9,10 +9,12 @@
 
 #include <array>
 #include <cstddef>
-#include <cstdio>
+#include <print>
 #include <vector>
 
 namespace mp = webcpp::message_pack;
+
+namespace {
 
 char const* name_of(mp::event_kind kind) {
     switch (kind) {
@@ -33,12 +35,14 @@ char const* name_of(mp::event_kind kind) {
 
 void print_hex(mp::byte_view bytes) {
     char const* separator = "";
-    for (auto b : bytes) {
-        std::printf("%s%02x", separator, std::to_integer<unsigned>(b));
+    for (auto const b : bytes) {
+        std::print("{}{:02x}", separator, std::to_integer<unsigned>(b));
         separator = " ";
     }
-    std::printf("\n");
+    std::println("");
 }
+
+}  // namespace
 
 int main() {
     // tag::encode[]
@@ -46,30 +50,34 @@ int main() {
     std::vector<std::byte> out;
     mp::encoder writer(mp::append_sink<std::vector<std::byte>>(out), mp::encode_options{});
     if (!writer.begin_map(1) || !writer.str("a") || !writer.integer(42) || !writer.end_map() ||
-        !writer.finish())
+        !writer.finish()) {
         return 1;
+    }
     print_hex(out);  // 81 a1 61 2a
     // end::encode[]
 
     // tag::view[]
     // Index the bytes once, then navigate without reparsing.
     auto document = mp::parse_view(out);
-    if (!document)
+    if (!document) {
         return 2;
+    }
     auto const answer = document->root().at("a");
-    if (!answer)
+    if (!answer) {
         return 3;
-    std::printf("a = %d, encoded in %zu byte(s)\n", answer->as_integer<int>().value(),
-                answer->encoded_size());
+    }
+    std::println("a = {}, encoded in {} byte(s)", answer->as_integer<int>().value(),
+                 answer->encoded_size());
     // end::view[]
 
     // tag::fixed[]
     // Or index into caller records: the index takes no allocation.
     std::array<mp::views::index_record, 8> slots{};
     auto const fixed = mp::parse_view(out, slots);
-    if (!fixed)
+    if (!fixed) {
         return 3;
-    std::printf("%zu records in caller storage\n", fixed->record_count());
+    }
+    std::println("{} records in caller storage", fixed->record_count());
     // end::fixed[]
 
     // tag::cursor[]
@@ -78,8 +86,8 @@ int main() {
     boost::system::error_code ec;
     for (; !events.done(); events.next(ec)) {
         auto const& e = events.current();
-        std::printf("offset %zu depth %u %s\n", e.offset, static_cast<unsigned>(e.depth),
-                    name_of(e.kind));
+        std::println("offset {} depth {} {}", e.offset, static_cast<unsigned>(e.depth),
+                     name_of(e.kind));
     }
     // end::cursor[]
     return ec ? 4 : 0;

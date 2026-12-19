@@ -55,8 +55,9 @@ struct view_binding : basic_binding<Text> {
             return;
         }
         for (auto [key, value] : *map) {
-            if (!f(key, value))
+            if (!f(key, value)) {
                 return;
+            }
         }
     }
 
@@ -68,23 +69,26 @@ struct view_binding : basic_binding<Text> {
             ec = array.error();
             return;
         }
-        for (auto element : *array) {
-            if (!f(element))
+        for (auto const element : *array) {
+            if (!f(element)) {
                 return;
+            }
         }
     }
 
     /** The exact element count of an array, or nothing for another kind. */
     static std::optional<std::size_t> element_count(views::value_view v) noexcept {
-        if (!v.is_array())
+        if (!v.is_array()) {
             return std::nullopt;
+        }
         return v.size();
     }
 
     /** The bytes of a str key, borrowed; nothing for a key of another kind. */
     static std::optional<std::string_view> record_key(views::value_view key) noexcept {
-        if (!key.is_str())
+        if (!key.is_str()) {
             return std::nullopt;
+        }
         return as_text(key.payload());
     }
 
@@ -131,10 +135,11 @@ struct view_binding : basic_binding<Text> {
 private:
     template <class R, class T>
     static void assign(R const& r, T& out, boost::system::error_code& ec) {
-        if (!r)
+        if (!r) {
             ec = r.error();
-        else
+        } else {
             out = *r;
+        }
     }
 };
 
@@ -184,8 +189,9 @@ template <text_policy Text = text_policy::utf8, wire_destination T>
 void project(views::value_view v, T& out, wire::project_options mapping = {}) {
     boost::system::error_code ec;
     adapters::project<Text>(v, out, ec, mapping);
-    if (ec)
+    if (ec) {
         boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+    }
 }
 #endif
 

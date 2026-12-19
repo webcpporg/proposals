@@ -17,32 +17,38 @@
 #include <cstdint>
 #include <vector>
 
+// libFuzzer calls the target by this name.
+// NOLINTNEXTLINE(readability-identifier-naming)
 extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const*, std::size_t);
 
 int main() {
     namespace mp = webcpp::message_pack;
     using model::probe;
     probe full{};
-    full.files = {{"a", 1}, {"\xc3\xa9", 300}};
+    full.files = {{.name = "a", .size = 1}, {.name = "\xc3\xa9", .size = 300}};
     full.tags = {{"k", "v"}, {"", "x"}};
     full.blobs = {{-1, {std::byte{0}, std::byte{0xff}}}, {70000, {}}};
     full.numbers = {0.5, -0.0, std::bit_cast<double>(0x7ff0000000000001ULL)};
     full.ratio = std::bit_cast<float>(0x7f800001u);
     full.flag = true;
-    full.at = {-1, 500000000};
+    full.at = {.seconds = -1, .nanoseconds = 500000000};
     full.tiny = -128;
     boost::system::error_code ec;
     std::vector<test::bytes> seeds{
-        mp::serialize(full, ec), mp::serialize(probe{}, ec), test::hex(model::manifest_hex),
+        mp::serialize(full, ec),
+        mp::serialize(probe(), ec),
+        test::hex(model::manifest_hex),
         test::hex("81 a1 61 2a"),
         test::hex("88 a5 66 69 6c 65 73 90 a4 74 61 67 73 80 a5 62 6c 6f 62 73 "
-                  "80 a7 6e 75 6d 62 65 72 73 90")};
+                  "80 a7 6e 75 6d 62 65 72 73 90"),
+    };
     for (auto& wire : seeds) {
-        auto feed = [&](std::size_t n) {
+        auto const feed = [&](std::size_t n) {
             LLVMFuzzerTestOneInput(reinterpret_cast<std::uint8_t const*>(wire.data()), n);
         };
-        for (std::size_t n = 0; n <= wire.size(); ++n)
+        for (std::size_t n = 0; n <= wire.size(); ++n) {
             feed(n);
+        }
         for (auto& b : wire) {
             auto const old = b;
             for (unsigned value = 0; value != 256; ++value) {

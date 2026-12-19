@@ -7,76 +7,94 @@
 // tag::program[]
 #include <webcpp/message_pack/basic_parser.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
+#include <format>
+#include <print>
+#include <span>
 #include <string_view>
+#include <utility>
 
 namespace mp = webcpp::message_pack;
 using code = boost::system::error_code;
 
+namespace {
+
 // Named callbacks; a str arrives in fragments when the input is cut inside it.
 struct printer {
-    bool on_document_begin(code&) { return std::puts("begin"), true; }
+    std::FILE* out = stdout;
 
-    bool on_document_end(code&) { return std::puts("end"), true; }
-
-    bool on_nil(code&) { return std::puts("nil"), true; }
-
-    bool on_bool(bool b, code&) { return std::printf("bool %d\n", b), true; }
-
-    bool on_int64(std::int64_t v, code&) {
-        return std::printf("int %lld\n", static_cast<long long>(v)), true;
+    // Print one line; true lets the parser go on.
+    template <class... Args>
+    bool line(std::format_string<Args...> format, Args&&... args) {
+        std::println(out, format, std::forward<Args>(args)...);
+        return true;
     }
 
-    bool on_uint64(std::uint64_t v, code&) {
-        return std::printf("uint %llu\n", static_cast<unsigned long long>(v)), true;
+    bool on_document_begin(code& /*unused*/) { return line("begin"); }
+
+    bool on_document_end(code& /*unused*/) { return line("end"); }
+
+    bool on_nil(code& /*unused*/) { return line("nil"); }
+
+    bool on_bool(bool b, code& /*unused*/) { return line("bool {}", static_cast<int>(b)); }
+
+    bool on_int64(std::int64_t v, code& /*unused*/) { return line("int {}", v); }
+
+    bool on_uint64(std::uint64_t v, code& /*unused*/) { return line("uint {}", v); }
+
+    bool on_float32(float v, code& /*unused*/) { return line("float32 {:g}", v); }
+
+    bool on_float64(double v, code& /*unused*/) { return line("float64 {:g}", v); }
+
+    bool on_str_size(std::uint32_t n, code& /*unused*/) { return line("str of {} bytes", n); }
+
+    bool on_str_part(std::string_view s, std::size_t n, code& /*unused*/) {
+        return line("  part \"{}\" ({} so far)", s, n);
     }
 
-    bool on_float32(float v, code&) { return std::printf("float32 %g\n", v), true; }
-
-    bool on_float64(double v, code&) { return std::printf("float64 %g\n", v), true; }
-
-    bool on_str_size(std::uint32_t n, code&) { return std::printf("str of %u bytes\n", n), true; }
-
-    bool on_str_part(std::string_view s, std::size_t n, code&) {
-        return std::printf("  part \"%.*s\" (%zu so far)\n", static_cast<int>(s.size()), s.data(),
-                           n),
-               true;
+    bool on_str(std::string_view s, std::size_t n, code& /*unused*/) {
+        return line("  last \"{}\" ({} in all)", s, n);
     }
 
-    bool on_str(std::string_view s, std::size_t n, code&) {
-        return std::printf("  last \"%.*s\" (%zu in all)\n", static_cast<int>(s.size()), s.data(),
-                           n),
-               true;
+    // A bin or an ext is printed whole, from its last fragment.
+    static bool on_bin_part(mp::byte_view /*unused*/, std::size_t /*unused*/, code& /*unused*/) {
+        return true;
     }
 
-    bool on_bin_part(mp::byte_view, std::size_t, code&) { return true; }
-
-    bool on_bin(mp::byte_view b, std::size_t, code&) {
-        return std::printf("bin %zu\n", b.size()), true;
+    bool on_bin(mp::byte_view b, std::size_t /*unused*/, code& /*unused*/) {
+        return line("bin {}", b.size());
     }
 
-    bool on_ext_part(std::int8_t, mp::byte_view, std::size_t, code&) { return true; }
-
-    bool on_ext(std::int8_t t, mp::byte_view, std::size_t, code&) {
-        return std::printf("ext %d\n", t), true;
+    static bool on_ext_part(std::int8_t /*unused*/, mp::byte_view /*unused*/,
+                            std::size_t /*unused*/, code& /*unused*/) {
+        return true;
     }
 
-    bool on_array_begin(std::uint32_t n, code&) { return std::printf("array of %u\n", n), true; }
+    bool on_ext(std::int8_t t, mp::byte_view /*unused*/, std::size_t /*unused*/, code& /*unused*/) {
+        return line("ext {}", t);
+    }
 
-    bool on_array_end(std::uint32_t, code&) { return std::puts("array end"), true; }
+    bool on_array_begin(std::uint32_t n, code& /*unused*/) { return line("array of {}", n); }
 
-    bool on_map_begin(std::uint32_t n, code&) { return std::printf("map of %u\n", n), true; }
+    bool on_array_end(std::uint32_t /*unused*/, code& /*unused*/) { return line("array end"); }
 
-    bool on_map_end(std::uint32_t, code&) { return std::puts("map end"), true; }
+    bool on_map_begin(std::uint32_t n, code& /*unused*/) { return line("map of {}", n); }
+
+    bool on_map_end(std::uint32_t /*unused*/, code& /*unused*/) { return line("map end"); }
 };
+
+}  // namespace
 
 int main() {
     // ["streamed text", -1, true] followed by a second root, nil.
-    constexpr unsigned char input[] = {0x93, 0xad, 's', 't', 'r', 'e', 'a',  'm',  'e',
-                                       'd',  ' ',  't', 'e', 'x', 't', 0xff, 0xc3, 0xc0};
-    auto const bytes = mp::byte_view(reinterpret_cast<std::byte const*>(input), sizeof input);
+    constexpr std::array<unsigned char, 18> input = {
+        0x93, 0xad, 's', 't', 'r', 'e', 'a',  'm',  'e',
+        'd',  ' ',  't', 'e', 'x', 't', 0xff, 0xc3, 0xc0,
+    };
+    auto const bytes = mp::byte_view(std::as_bytes(std::span(input)));
 
     // tag::split[]
     // Feed the bytes four at a time, as they would arrive from a network.
@@ -88,7 +106,7 @@ int main() {
         at += parser.write_some(true, chunk, ec);
     }
     // end::split[]
-    std::printf("root used %zu of %zu bytes\n", at, bytes.size());
+    std::println("root used {} of {} bytes", at, bytes.size());
 
     // tag::suffix[]
     // The suffix is the next root: reset and write it as the final fragment.

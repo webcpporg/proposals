@@ -101,53 +101,64 @@ class basic_parser {
         return e.partial ? part(data, n, ec) : whole(data, n, ec);
     }
 
+    bool named_str(event const& e, code& ec) {
+        auto& h = handler_;
+        if constexpr (requires { h.on_str_size(std::uint32_t{}, ec); }) {
+            if (e.fragment_offset == 0 && (!h.on_str_size(e.size, ec) || ec)) {
+                return false;
+            }
+        }
+        return fragment(
+            e, as_text(e.data), ec,
+            [&](std::string_view s, std::size_t n, code& c) { return h.on_str_part(s, n, c); },
+            [&](std::string_view s, std::size_t n, code& c) { return h.on_str(s, n, c); });
+    }
+
+    bool named_bin(event const& e, code& ec) {
+        auto& h = handler_;
+        if constexpr (requires { h.on_bin_size(std::uint32_t{}, ec); }) {
+            if (e.fragment_offset == 0 && (!h.on_bin_size(e.size, ec) || ec)) {
+                return false;
+            }
+        }
+        return fragment(
+            e, e.data, ec,
+            [&](byte_view b, std::size_t n, code& c) { return h.on_bin_part(b, n, c); },
+            [&](byte_view b, std::size_t n, code& c) { return h.on_bin(b, n, c); });
+    }
+
+    bool named_ext(event const& e, code& ec) {
+        auto& h = handler_;
+        if constexpr (requires { h.on_ext_size(std::int8_t{}, std::uint32_t{}, ec); }) {
+            if (e.fragment_offset == 0 && (!h.on_ext_size(e.ext_type, e.size, ec) || ec)) {
+                return false;
+            }
+        }
+        return fragment(
+            e, e.data, ec,
+            [&](byte_view b, std::size_t n, code& c) { return h.on_ext_part(e.ext_type, b, n, c); },
+            [&](byte_view b, std::size_t n, code& c) { return h.on_ext(e.ext_type, b, n, c); });
+    }
+
     bool named(event const& e, code& ec) {
         auto& h = handler_;
         switch (e.kind) {
             case event_kind::nil: return h.on_nil(ec);
             case event_kind::boolean: return h.on_bool(e.bits != 0, ec);
             case event_kind::integer:
-                if (e.negative)
+                if (e.negative) {
                     return h.on_int64(static_cast<std::int64_t>(e.bits), ec);
+                }
                 return h.on_uint64(e.bits, ec);
             case event_kind::floating:
-                if (e.format == format::float32)
+                if (e.format == format::float32) {
                     return h.on_float32(std::bit_cast<float>(static_cast<std::uint32_t>(e.bits)),
                                         ec);
+                }
                 return h.on_float64(std::bit_cast<double>(e.bits), ec);
-            case event_kind::str:
-                if constexpr (requires { h.on_str_size(std::uint32_t{}, ec); }) {
-                    if (e.fragment_offset == 0 && (!h.on_str_size(e.size, ec) || ec))
-                        return false;
-                }
-                return fragment(
-                    e, as_text(e.data), ec,
-                    [&](std::string_view s, std::size_t n, code& c) {
-                        return h.on_str_part(s, n, c);
-                    },
-                    [&](std::string_view s, std::size_t n, code& c) { return h.on_str(s, n, c); });
-            case event_kind::bin:
-                if constexpr (requires { h.on_bin_size(std::uint32_t{}, ec); }) {
-                    if (e.fragment_offset == 0 && (!h.on_bin_size(e.size, ec) || ec))
-                        return false;
-                }
-                return fragment(
-                    e, e.data, ec,
-                    [&](byte_view b, std::size_t n, code& c) { return h.on_bin_part(b, n, c); },
-                    [&](byte_view b, std::size_t n, code& c) { return h.on_bin(b, n, c); });
-            case event_kind::ext:
-                if constexpr (requires { h.on_ext_size(std::int8_t{}, std::uint32_t{}, ec); }) {
-                    if (e.fragment_offset == 0 && (!h.on_ext_size(e.ext_type, e.size, ec) || ec))
-                        return false;
-                }
-                return fragment(
-                    e, e.data, ec,
-                    [&](byte_view b, std::size_t n, code& c) {
-                        return h.on_ext_part(e.ext_type, b, n, c);
-                    },
-                    [&](byte_view b, std::size_t n, code& c) {
-                        return h.on_ext(e.ext_type, b, n, c);
-                    });
+            case event_kind::str: return named_str(e, ec);
+            case event_kind::bin: return named_bin(e, ec);
+            case event_kind::ext: return named_ext(e, ec);
             case event_kind::begin_array: return h.on_array_begin(e.size, ec);
             case event_kind::end_array: return h.on_array_end(e.size, ec);
             case event_kind::begin_map: return h.on_map_begin(e.size, ec);
@@ -163,8 +174,9 @@ class basic_parser {
         busy_ = true;
         bool const ok = f(ec);
         busy_ = false;
-        if (ok && !ec)
+        if (ok && !ec) {
             return true;
+        }
         error_ = ec ? ec : make_error_code(errc::handler_error);
         error_offset_ = offset;
         return false;
@@ -172,10 +184,11 @@ class basic_parser {
 
     bool deliver(event const& e) {
         return call(e.offset, [&](code& ec) {
-            if constexpr (event_handler<Handler>)
+            if constexpr (event_handler<Handler>) {
                 return static_cast<bool>(handler_.on_event(e, ec));
-            else
+            } else {
                 return named(e, ec);
+            }
         });
     }
 
@@ -199,8 +212,9 @@ class basic_parser {
 
     std::size_t failed(std::size_t start, std::size_t size, code& ec) const noexcept {
         ec = error_;
-        if (error_offset_ <= start)
+        if (error_offset_ <= start) {
             return 0;
+        }
         return (std::min)(error_offset_ - start, size);
     }
 
@@ -287,8 +301,9 @@ public:
         the failing token.
     */
     std::size_t write_some(bool more, byte_view data, code& ec) {
-        if (busy_)
+        if (busy_) {
             fail(make_error_code(errc::invalid_state));
+        }
         if (error_ || done_) {
             ec = error_;
             return 0;
@@ -296,8 +311,9 @@ public:
         auto const start = machine_.position();
         if (!started_) {
             started_ = true;
-            if (!document_begin())
+            if (!document_begin()) {
                 return failed(start, data.size(), ec);
+            }
         }
         std::size_t used = 0;
         for (;;) {
@@ -305,11 +321,13 @@ public:
             used += s.consumed;
             switch (s.what) {
                 case detail::outcome::event:
-                    if (!deliver(machine_.current()))
+                    if (!deliver(machine_.current())) {
                         return failed(start, data.size(), ec);
+                    }
                     if (s.completes_root) {
-                        if (!document_end())
+                        if (!document_end()) {
                             return failed(start, data.size(), ec);
+                        }
                         done_ = true;
                         ec = {};
                         return used;
@@ -336,7 +354,8 @@ public:
         @return Bytes consumed.
     */
     std::size_t write_some(bool more, char const* data, std::size_t size, code& ec) {
-        return write_some(more, size ? as_bytes(std::string_view(data, size)) : byte_view{}, ec);
+        return write_some(more, (size != 0u) ? as_bytes(std::string_view(data, size)) : byte_view{},
+                          ec);
     }
 
     /** Consume characters and report a standard error code.

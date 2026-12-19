@@ -24,8 +24,9 @@ using point = std::chrono::sys_time<ns>;
 
 std::string encoded(mp::timestamp t) {
     auto const r = mp::encode_timestamp(t);
-    if (!r)
+    if (!r) {
         return "error:" + r.error().message();
+    }
     return hex_of(r->data());
 }
 
@@ -40,9 +41,15 @@ void layouts() {
     BOOST_TEST_EQ(encoded({0, 1000000000}), "error:invalid_timestamp");
     BOOST_TEST_EQ(encoded({-1, 4294967295u}), "error:invalid_timestamp");
     // Every instant decodes back from its encoding.
-    for (mp::timestamp t : {mp::timestamp{0, 0}, mp::timestamp{1, 1}, mp::timestamp{-1, 0},
-                            mp::timestamp{INT64_MIN, 0}, mp::timestamp{INT64_MAX, 999999999},
-                            mp::timestamp{17179869183, 5}, mp::timestamp{-2208988801, 999999999}}) {
+    for (mp::timestamp const t : {
+             mp::timestamp{.seconds = 0, .nanoseconds = 0},
+             mp::timestamp{.seconds = 1, .nanoseconds = 1},
+             mp::timestamp{.seconds = -1, .nanoseconds = 0},
+             mp::timestamp{.seconds = INT64_MIN, .nanoseconds = 0},
+             mp::timestamp{.seconds = INT64_MAX, .nanoseconds = 999999999},
+             mp::timestamp{.seconds = 17179869183, .nanoseconds = 5},
+             mp::timestamp{.seconds = -2208988801, .nanoseconds = 999999999},
+         }) {
         auto const data = mp::encode_timestamp(t);
         auto const back = mp::decode_timestamp(data->data());
         BOOST_TEST(back.has_value() && *back == t);
@@ -56,7 +63,7 @@ void layouts() {
     BOOST_TEST(mp::decode_timestamp(odd).error() == mp::errc::invalid_timestamp);
     // Ordering is chronological.
     BOOST_TEST((mp::timestamp{-1, 999999999} < mp::timestamp{0, 0}));
-    static_assert(mp::encode_timestamp({1, 0})->size == 4);
+    static_assert(mp::encode_timestamp({.seconds = 1, .nanoseconds = 0})->size == 4);
 }
 
 void time_points() {
@@ -67,8 +74,11 @@ void time_points() {
     BOOST_TEST(mp::from_sys_time(point(ns(-1500000000))) == (mp::timestamp{-2, 500000000}));
     BOOST_TEST(mp::from_sys_time(point(ns(1500000000))) == (mp::timestamp{1, 500000000}));
     // The extremes of a signed 64-bit nanosecond count, exactly.
+    // The parentheses keep <windows.h>'s max and min macros from expanding.
+    // NOLINTBEGIN(readability-redundant-parentheses)
     auto const most = (std::numeric_limits<std::int64_t>::max)();
     auto const least = (std::numeric_limits<std::int64_t>::min)();
+    // NOLINTEND(readability-redundant-parentheses)
     auto const top = mp::from_sys_time(point(ns(most)));
     auto const bottom = mp::from_sys_time(point(ns(least)));
     BOOST_TEST(*mp::to_sys_time(top) == point(ns(most)));

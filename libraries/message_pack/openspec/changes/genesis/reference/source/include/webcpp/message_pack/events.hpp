@@ -27,7 +27,7 @@
 namespace webcpp::message_pack {
 
 /** Where a value occurs in its parent: root, array element, map key or map value. */
-using position = wire::position;
+using wire::position;
 
 /** The native events of the recognizer. */
 enum class event_kind : std::uint8_t {
@@ -104,16 +104,19 @@ struct event {
     */
     template <integer_target T>
     [[nodiscard]] boost::system::result<T> to_integer() const noexcept {
-        if (kind != event_kind::integer)
+        if (kind != event_kind::integer) {
             return make_error_code(errc::type_mismatch);
+        }
         if (negative) {
             auto const value = static_cast<std::int64_t>(bits);
-            if (!std::in_range<T>(value))
+            if (!std::in_range<T>(value)) {
                 return make_error_code(errc::integer_overflow);
+            }
             return static_cast<T>(value);
         }
-        if (!std::in_range<T>(bits))
+        if (!std::in_range<T>(bits)) {
             return make_error_code(errc::integer_overflow);
+        }
         return static_cast<T>(bits);
     }
 
@@ -121,8 +124,9 @@ struct event {
         @return 32 or 64, or zero for another kind.
     */
     [[nodiscard]] std::uint8_t width() const noexcept {
-        if (kind != event_kind::floating)
+        if (kind != event_kind::floating) {
             return 0;
+        }
         return format == message_pack::format::float32 ? 32 : 64;
     }
 
@@ -133,8 +137,9 @@ struct event {
         @return The value.
     */
     [[nodiscard]] double number() const noexcept {
-        if (format == message_pack::format::float32)
+        if (format == message_pack::format::float32) {
             return std::bit_cast<double>(detail::widen_binary32(static_cast<std::uint32_t>(bits)));
+        }
         return std::bit_cast<double>(bits);
     }
 
@@ -176,10 +181,15 @@ struct event {
             case event_kind::str:
             case event_kind::bin:
             case event_kind::ext:
-                e.kind = kind == event_kind::str   ? wire::event_kind::text
-                         : kind == event_kind::bin ? wire::event_kind::bytes
-                                                   : wire::event_kind::extension;
-                e.subtype = ext_type;
+                if (kind == event_kind::str) {
+                    e.kind = wire::event_kind::text;
+                } else if (kind == event_kind::bin) {
+                    e.kind = wire::event_kind::bytes;
+                } else {
+                    e.kind = wire::event_kind::extension;
+                }
+                // The extension type is signed: it widens with its sign.
+                e.subtype = std::int64_t{ext_type};
                 e.argument = fragment_offset;
                 e.data = data;
                 e.count = size;
@@ -201,7 +211,8 @@ struct event {
     /** Convert implicitly to the shared Wire event, so a cursor serves Wire algorithms.
         @return The same as to_wire().
     */
-    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions)
+    // Implicit on purpose: wire::event_cursor reads current() as a wire::event.
+    // NOLINTNEXTLINE(misc-explicit-constructor)
     operator wire::event() const noexcept { return to_wire(); }
 };
 

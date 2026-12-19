@@ -16,6 +16,7 @@
 #include <boost/system/result.hpp>
 #include <boost/system/system_error.hpp>
 
+#include <array>
 #include <cstddef>
 #include <exception>
 #include <iterator>
@@ -116,7 +117,7 @@ public:
         @return The enumerator name.
     */
     std::string message(int n) const override {
-        static constexpr char const* names[] = {
+        static constexpr std::array names = {
             "success",
             "incomplete",
             "reserved_marker",
@@ -150,9 +151,10 @@ public:
             "unordered_keys",
             "unsupported_shape",
         };
-        if (n < 0 || static_cast<std::size_t>(n) >= std::size(names))
+        if (n < 0 || static_cast<std::size_t>(n) >= std::size(names)) {
             return "unknown_error";
-        return names[n];
+        }
+        return names[static_cast<std::size_t>(n)];
     }
 };
 

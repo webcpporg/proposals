@@ -19,13 +19,18 @@
 #include <new>
 
 namespace {
-std::size_t allocations = 0;
+// The allocations this program has made: mutable global state, the one place where the replaced
+// operators below can record what they see.
+std::size_t allocations = 0;  // NOLINT(cppcoreguidelines-avoid-non-const-global-variables)
 }  // namespace
 
+// The replacements keep the standard's signatures, not the parameter names of a library's.
+// NOLINTBEGIN(readability-inconsistent-declaration-parameter-name)
 void* operator new(std::size_t n) {
     ++allocations;
-    if (void* p = std::malloc(n ? n : 1))
+    if (void* p = std::malloc((n != 0u) ? n : 1)) {
         return p;
+    }
     std::abort();
 }
 
@@ -36,8 +41,9 @@ void* operator new[](std::size_t n) {
 void* operator new(std::size_t n, std::align_val_t a) {
     ++allocations;
     auto const align = static_cast<std::size_t>(a);
-    if (void* p = std::aligned_alloc(align, (n + align - 1) / align * align))
+    if (void* p = std::aligned_alloc(align, (n + align - 1) / align * align)) {
         return p;
+    }
     std::abort();
 }
 
@@ -45,14 +51,14 @@ void* operator new[](std::size_t n, std::align_val_t a) {
     return operator new(n, a);
 }
 
-void* operator new(std::size_t n, std::nothrow_t const&) noexcept {
+void* operator new(std::size_t n, std::nothrow_t const& /*unused*/) noexcept {
     ++allocations;
-    return std::malloc(n ? n : 1);
+    return std::malloc((n != 0u) ? n : 1);
 }
 
-void* operator new[](std::size_t n, std::nothrow_t const&) noexcept {
+void* operator new[](std::size_t n, std::nothrow_t const& /*unused*/) noexcept {
     ++allocations;
-    return std::malloc(n ? n : 1);
+    return std::malloc((n != 0u) ? n : 1);
 }
 
 void operator delete(void* p) noexcept {
@@ -63,29 +69,31 @@ void operator delete[](void* p) noexcept {
     std::free(p);
 }
 
-void operator delete(void* p, std::size_t) noexcept {
+void operator delete(void* p, std::size_t /*unused*/) noexcept {
     std::free(p);
 }
 
-void operator delete[](void* p, std::size_t) noexcept {
+void operator delete[](void* p, std::size_t /*unused*/) noexcept {
     std::free(p);
 }
 
-void operator delete(void* p, std::align_val_t) noexcept {
+void operator delete(void* p, std::align_val_t /*unused*/) noexcept {
     std::free(p);
 }
 
-void operator delete[](void* p, std::align_val_t) noexcept {
+void operator delete[](void* p, std::align_val_t /*unused*/) noexcept {
     std::free(p);
 }
 
-void operator delete(void* p, std::size_t, std::align_val_t) noexcept {
+void operator delete(void* p, std::size_t /*unused*/, std::align_val_t /*unused*/) noexcept {
     std::free(p);
 }
 
-void operator delete[](void* p, std::size_t, std::align_val_t) noexcept {
+void operator delete[](void* p, std::size_t /*unused*/, std::align_val_t /*unused*/) noexcept {
     std::free(p);
 }
+
+// NOLINTEND(readability-inconsistent-declaration-parameter-name)
 
 namespace {
 
@@ -101,7 +109,7 @@ std::size_t counted(F&& f) {
 struct quiet_handler {
     std::size_t events{};
 
-    bool on_event(mp::event const&, error_code&) {
+    bool on_event(mp::event const& /*unused*/, error_code& /*unused*/) {
         ++events;
         return true;
     }
@@ -125,15 +133,16 @@ void readers() {
     BOOST_TEST_EQ(counted([&] {
                       mp::basic_parser<quiet_handler> p(mp::parse_options{});
                       error_code ec;
-                      for (std::size_t i = 0; i < input.size(); ++i)
+                      for (std::size_t i = 0; i < input.size(); ++i) {
                           p.write_some(i + 1 < input.size(), mp::byte_view(input).subspan(i, 1),
                                        ec);
+                      }
                       BOOST_TEST(!ec && p.done());
                   }),
                   0u);
     std::array<mp::views::index_record, 32> records{};
     BOOST_TEST_EQ(counted([&] {
-                      auto doc = mp::views::parse_view(input, records);
+                      auto const doc = mp::views::parse_view(input, records);
                       BOOST_TEST(doc.has_value());
                   }),
                   0u);
@@ -141,7 +150,7 @@ void readers() {
     BOOST_TEST_EQ(counted([&] {
                       std::pmr::monotonic_buffer_resource memory(arena.data(), arena.size(),
                                                                  std::pmr::null_memory_resource());
-                      auto doc = mp::views::parse_view(input, &memory);
+                      auto const doc = mp::views::parse_view(input, &memory);
                       BOOST_TEST(doc.has_value());
                   }),
                   0u);
