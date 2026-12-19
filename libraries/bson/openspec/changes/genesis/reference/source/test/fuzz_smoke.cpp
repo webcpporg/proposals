@@ -14,6 +14,7 @@
 #include <print>
 #include <vector>
 
+// NOLINTNEXTLINE(readability-identifier-naming): libFuzzer's name for the target
 extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const*, std::size_t);
 
 int main() {

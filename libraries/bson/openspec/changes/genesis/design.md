@@ -4,7 +4,8 @@ BSON 1.1 (bsonspec.org) is a little-endian, length-prefixed document format. A v
 document; every document, string, binary and code with scope declares its length before its
 content; element names are zero-terminated; field order is meaningful and names may repeat. The
 MongoDB BSON corpus (mongodb/specifications, commit 49d9ac2) is the shared conformance oracle; it
-is licensed CC BY-NC-SA 3.0 US. jsoncons 1.10 reads BSON with lengths checked only when a
+is licensed CC BY-NC-SA 3.0 US and, by the owner's decision of 2026-12-19, committed in this
+library's tests (D12). jsoncons 1.10 reads BSON with lengths checked only when a
 document ends, accepts trailing bytes, and cannot read min key, max key, DBPointer or code with
 scope (source reading). WebCPP Wire supplies the format-independent schema, events, cursors,
 typed reader, projection, pull serializer and bridge; Bencode is the model of a complete format
@@ -108,19 +109,39 @@ event).
 
 ### D11. The bridge keeps BSON integer types
 
-The event writer declares exactly what BSON represents. Because `wire::forward` does not pass an
-integer's subtype, `adapters::forward` passes the BSON type byte so canonical input copies exactly;
-without it an integer takes the smallest of int32 and int64. Native events carry no format
-identity, so a native event is accepted only when its code is a BSON type byte and its data a
-valid encoding of that type. Rejected: refusing all integers through `wire::forward` (no
-cross-format bridging).
+The event writer declares exactly what BSON represents. `wire_cursor` puts the type byte of an
+int32 or int64 (0x10 or 0x12) in the integer event's `subtype`, and since Wire commit 5d8dcf8
+`wire::forward` passes `subtype` to a writer that declares `integer(negative, argument, subtype)`.
+The event writer declares that overload: subtype 0x10 writes int32 (a value outside int32 is
+refused), 0x12 writes int64, and any other subtype, as from another format, takes the smallest of
+int32 and int64 that holds the value. So forwarding BSON to BSON through plain `wire::forward`,
+`adapters::forward` or either `encoder_visitor` keeps int32 and int64 apart and copies canonical
+input exactly (test `bridge`). `adapters::forward` is `wire::forward` with the refusals Wire
+reports in its own category reported as `bson::errc::unsupported_value`. Native events carry no
+format identity, so a native event is accepted only when its code is a BSON type byte and its data
+a valid encoding of that type. Rejected: refusing all integers through `wire::forward` (no
+cross-format bridging); writing every integer as int64 (int32 input would not copy exactly); a
+BSON-specific integer path in `adapters::forward` beside Wire's (two copies of one rule, needed
+only while `wire::forward` did not pass the subtype).
 
-### D12. The corpus is an optional oracle
+### D12. The MongoDB corpus is committed as an external oracle
 
-The corpus is CC BY-NC-SA and is never copied into the tree; `test/corpus.cpp` reads it from the
-directory in `WEBCPP_BSON_CORPUS` and reports itself skipped without it. All fixtures are written
-from the specification. Rejected: vendoring the corpus (licence); deriving fixtures from its
-byte strings.
+Licence: the corpus is licensed Creative Commons Attribution-NonCommercial-ShareAlike 3.0 United
+States (CC BY-NC-SA 3.0 US), unlike the library's BSL-1.0. The owner decided on 2026-12-19 that it
+may be committed in the bson library's tests. The 31 JSON files of `source/bson-corpus/tests` of
+https://github.com/mongodb/specifications at commit 49d9ac24315a5d4b3d0ab367bdc42b4374dd5e6d are
+in `test/external/bson-corpus`, byte for byte, beside that repository's `LICENSE.md` and a
+`README.md` recording the URL, the commit, the licence, the files with their case counts, the
+adaptation (none) and the decision; `.gitattributes` marks them `-text`. `test/corpus.cpp` reads
+that directory by default on every target (Wasmtime is given it with `webcpp.data`, Node reads the
+host's files); a first argument or `WEBCPP_BSON_CORPUS` names another directory. Its 731 valid
+cases and 75 decode errors run through the parser, the cursor and the views; its 180 parse errors
+test Extended JSON and decimal128 text, which the library does not parse, and are counted without
+running. The library's own fixtures stay written from the specification, so every rule is tested
+without the corpus and no BSL-1.0 file holds corpus bytes. Rejected: an optional oracle read from a
+developer's checkout (the earlier choice: skipped on every lane without one); generating C++
+fixtures from the corpus (a derived work under its licence inside BSL-1.0 sources, and a generator
+to maintain); deriving fixtures from its byte strings.
 
 ### D13. Format rules apart from policies
 
@@ -135,10 +156,13 @@ byte strings.
   caller resource, bounded by `max_document_size / 5`.
 - [Typed parsing in fragments cannot look ahead] -> `parser_for` stops at the first refusal;
   `parse_into` on complete input reports malformations first.
-- [Plain `wire::forward` cannot keep int64 for small values] -> documented; `adapters::forward`
-  keeps it; reported as a Wire gap.
-- [Corpus coverage depends on a local checkout] -> own fixtures cover every rule; the corpus run
-  is recorded in the status.
+- [A foreign integer event whose `subtype` happens to be 0x10 or 0x12 is written as that BSON
+  type] -> a value outside int32 under 0x10 is refused, never truncated; events carry no format
+  identity (O2).
+- [The corpus's licence (non-commercial, share-alike) differs from the library's] -> it stays in
+  `test/external/bson-corpus` with its licence and record, no header includes or installs it, and
+  no BSL-1.0 file is derived from it; a distribution that leaves the directory out makes the test
+  `corpus` fail visibly, never pass silently.
 
 ## Migration Plan
 
@@ -148,7 +172,8 @@ precedent for operation names until Codecs decision 31 rules on verbs.
 ## Open Questions
 
 - O1. Should Wire's `forward` pass the event's `subtype` to `integer()` (or the whole event), so
-  every format keeps integer widths through the generic bridge?
+  every format keeps integer widths through the generic bridge? Resolved by Wire commit 5d8dcf8,
+  which passes it to `integer(negative, argument, subtype)` (D11).
 - O2. Should Wire's native events carry a format identity, so a writer can refuse foreign native
   events whose codes collide with its own?
 - O3. Should `wire::basic_serializer` expose a size hint from the plan? BSON reports it through its

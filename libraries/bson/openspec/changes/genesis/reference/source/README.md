@@ -35,9 +35,11 @@ b2 libs/bson/doc
 ```
 
 B2 runs each example and compares its output with the transcript beside
-it. The MongoDB BSON corpus is an optional oracle, never part of this tree
-because of its licence: set `WEBCPP_BSON_CORPUS` to its `bson-corpus/tests`
-directory to run it; otherwise the test `corpus` reports itself skipped.
+it. The test `corpus` checks every reader against the MongoDB BSON corpus,
+which [test/external/bson-corpus](test/external/bson-corpus/README.md)
+holds unchanged under its own licence, CC BY-NC-SA 3.0 US; a first argument
+or `WEBCPP_BSON_CORPUS` names another copy. External test data keeps its
+original notices under `test/external/`.
 The [benchmarks](bench/README.md) measure every reader and writer in
 release mode.
 

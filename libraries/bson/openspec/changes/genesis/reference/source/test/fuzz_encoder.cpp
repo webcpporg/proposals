@@ -100,6 +100,7 @@ void run(bson::encoder<Sink>& e, reader& in) {
 
 }  // namespace
 
+// NOLINTNEXTLINE(readability-identifier-naming): libFuzzer's name for the target
 extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size) {
     if (size > 4096) {
         return 0;

@@ -114,11 +114,21 @@ tag, a decimal integer beyond 64 bits, an integer outside int64, a float of
 another width than 64 bits, an extension outside 1 to 255, a native event
 whose code is not a BSON type byte or whose data is not a valid encoding of
 that type. Text is an element name where the encoder expects a key and a
-string elsewhere. `adapters::forward`, `adapters::encoder_visitor` and plain `wire::forward`
-pass the integer type byte too, so copying a `wire_cursor` into the encoder
-reproduces canonical input byte for byte; the native types example above
-shows it. An integer whose subtype is not 0x10 or 0x12 takes the smallest
-of int32 and int64 that holds the value.
+string elsewhere.
+
+The writer declares `integer(negative, argument, subtype)`, and
+`wire::forward` passes it the `subtype` of each integer event, where
+`wire_cursor` puts the type byte: 0x10 writes an int32 (a value outside
+int32 is refused), 0x12 an int64. So forwarding BSON to BSON keeps int32
+and int64 apart through plain `wire::forward` and `wire::encoder_visitor`
+as through `adapters::forward` and `adapters::encoder_visitor`, and copying
+a `wire_cursor` into the encoder reproduces canonical input byte for byte;
+the native types example above shows it. An integer of any other subtype,
+as from another format, takes the smallest of int32 and int64 that holds
+the value. `adapters::forward` is `wire::forward` except that a fragment or
+an event the writer lacks, which Wire reports as
+`wire::errc::unsupported_value`, is reported as
+`bson::errc::unsupported_value`, the code of the writer's own refusals.
 
 [#bson-codecs]
 === Codecs

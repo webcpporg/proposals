@@ -45,8 +45,9 @@ None.
   benchmarks. See [status](reference/STATUS.md) and the [verification plan](reference/plan.md).
 - **Dependencies:** C++23, Boost 1.93 or newer (System, Charconv integer conversions, Describe,
   Mp11, Variant2, Container), WebCPP Config and WebCPP Wire. Optional: WebCPP Codecs (target
-  `//codecs`). Tests only: Boost.JSON, to read the optional MongoDB corpus oracle.
+  `//codecs`). Tests only: Boost.JSON, to read the MongoDB BSON corpus.
 - **Targets:** native, Emscripten, WASIp2 and WASIp3.
-- **Licences:** the MongoDB BSON corpus (CC BY-NC-SA 3.0 US) is never copied into the tree; it is
-  read at test time from a directory the developer names, and the test reports itself skipped
-  without it.
+- **Licences:** the library is BSL-1.0. The MongoDB BSON corpus (CC BY-NC-SA 3.0 US) is committed
+  unchanged in `test/external/bson-corpus` with its licence file and a provenance record, by the
+  owner's decision of 2026-12-19 (design D12); the test `corpus` reads it on every target, and no
+  BSL-1.0 file is derived from it.

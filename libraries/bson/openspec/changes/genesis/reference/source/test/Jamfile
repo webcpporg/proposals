@@ -4,6 +4,7 @@
 # accompanying file LICENSE_1_0.txt or copy at
 # https://www.boost.org/LICENSE_1_0.txt)
 
+import regex ;
 import webcpp ;
 
 # The optional Codecs target is a requirement so that codecs.hpp is checked
@@ -64,7 +65,17 @@ webcpp.compile fuzz_encoder : fuzz_encoder.cpp ;
 webcpp.run fuzz_smoke : fuzz_smoke.cpp fuzz.cpp ;
 webcpp.run fuzz_encoder_smoke : fuzz_encoder_smoke.cpp fuzz_encoder.cpp ;
 
-# The MongoDB BSON corpus as an optional oracle (CC BY-NC-SA 3.0 US, never
-# copied here): read with Boost.JSON, a test-only dependency, from the
-# directory in the environment variable WEBCPP_BSON_CORPUS; skipped when unset.
-webcpp.run corpus : corpus.cpp : <library>/webcpp//boost_json : native ;
+# The MongoDB BSON corpus of external/bson-corpus (CC BY-NC-SA 3.0 US, its
+# README.md), read with Boost.JSON, a test-only dependency, on every target.
+# Its directory is named with forward slashes and the define quoted whole, as
+# lexical's test/Jamfile does; webcpp.data gives WASI the directory, and node
+# reads the host's files. A first argument or the environment variable
+# WEBCPP_BSON_CORPUS names another directory.
+path-constant BSON_CORPUS : external/bson-corpus ;
+.bson-corpus = [ regex.replace $(BSON_CORPUS) "\\\\" "/" ] ;
+.bson-corpus-files = [ glob external/bson-corpus/*.json ] ;
+webcpp.run corpus : corpus.cpp
+  : <library>/webcpp//boost_json
+    <define>"\"WEBCPP_TEST_BSON_CORPUS=\\\"$(.bson-corpus)\\\"\""
+    <dependency>$(.bson-corpus-files)
+    [ webcpp.data $(BSON_CORPUS) ] ;

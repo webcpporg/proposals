@@ -17,12 +17,14 @@
    ```
 
 2. Repeat with `toolset=` set to a Linux GCC 14 and a Clang 18, and with the `wasip2`, `wasip3` and
-   `emscripten` toolsets of the superproject. The allocation and corpus tests run natively only.
-3. Optional oracle: point `WEBCPP_BSON_CORPUS` at the `source/bson-corpus/tests` directory of
-   mongodb/specifications at commit `49d9ac24315a5d4b3d0ab367bdc42b4374dd5e6d` and run the test
-   `corpus`. Expect 731 valid cases, 4 degenerate, 11 converted and 75 decode errors, all agreeing
-   between the parser, the cursor and the views. Never copy the corpus into the tree: it is
-   CC BY-NC-SA 3.0 US.
+   `emscripten` toolsets of the superproject. The allocation test runs natively only.
+3. The test `corpus` reads the MongoDB BSON corpus committed in
+   [test/external/bson-corpus](source/test/external/bson-corpus/README.md) (commit
+   `49d9ac24315a5d4b3d0ab367bdc42b4374dd5e6d`, CC BY-NC-SA 3.0 US, owner's decision of
+   2026-12-19) on every lane. Expect 731 valid cases (4 degenerate, 11 converted) and 75 decode
+   errors passed, all agreeing between the parser, the cursor and the views, and 180 parse errors
+   counted but not run. Check that the files are unchanged: `git hash-object` of each equals the
+   upstream blob of the same path at that commit.
 
 ## Task 3. Check the mapping
 

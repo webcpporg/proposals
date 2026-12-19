@@ -268,8 +268,8 @@ class counting_resource : public std::pmr::memory_resource {
     std::pmr::memory_resource* upstream_ = std::pmr::new_delete_resource();
 
     void* do_allocate(std::size_t n, std::size_t align) override {
-        bytes_ += n;
-        ++calls_;
+        allocated += n;
+        ++calls;
         return upstream_->allocate(n, align);
     }
 
@@ -282,8 +282,8 @@ class counting_resource : public std::pmr::memory_resource {
     }
 
 public:
-    std::size_t bytes_{};
-    std::size_t calls_{};
+    std::size_t allocated{};
+    std::size_t calls{};
 };
 
 void planned_size() {
@@ -313,8 +313,8 @@ void plan_resource() {
     BOOST_TEST(!ec);
     BOOST_TEST(out == pushed(value));
     // The length table came from the caller's resource: one entry per container.
-    BOOST_TEST(resource.calls_ > 0u);
-    BOOST_TEST(resource.bytes_ >= sizeof(std::uint32_t) * 25);
+    BOOST_TEST(resource.calls > 0u);
+    BOOST_TEST(resource.allocated >= sizeof(std::uint32_t) * 25);
 }
 
 void throwing() {
