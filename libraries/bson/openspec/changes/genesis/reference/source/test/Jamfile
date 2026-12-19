@@ -25,7 +25,7 @@ webcpp.compile-fail negative_integer_bool : negative/integer_bool.cpp ;
 
 # Normative grammar: every type, every boundary, every error with its offset.
 webcpp.run grammar : grammar.cpp ;
-# The push parser: every split, truncation, one-byte writes, resets and failures.
+# The push parser: splits, truncations, one-byte writes, resets and failures.
 webcpp.run streaming : streaming.cpp ;
 # The pull cursor and its wire::event_cursor adapter.
 webcpp.run cursor : cursor.cpp ;
