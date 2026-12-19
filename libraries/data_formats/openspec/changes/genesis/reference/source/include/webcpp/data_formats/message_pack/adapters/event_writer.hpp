@@ -63,6 +63,9 @@ struct event_writer {
         @return The encoder's result.
     */
     result_type fragment(wire::event const& e, bool first) {
+        if (!e.count) {
+            return refuse();
+        }
         if (first) {
             auto const opened = e.kind == wire::event_kind::text ? out.begin_str(*e.count)
                                                                  : out.begin_bin(*e.count);

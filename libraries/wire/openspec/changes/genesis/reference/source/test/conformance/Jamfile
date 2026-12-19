@@ -36,7 +36,8 @@ webcpp.run cursors : cursors.cpp
       <library>/webcpp/data_formats//ubjson_codecs ;
 webcpp.run bridge : bridge.cpp
     : <library>/webcpp/data_formats//bencode <library>/webcpp/data_formats//bson
-      <library>/webcpp/data_formats//cbor_wire <library>/webcpp/data_formats//message_pack ;
+      <library>/webcpp/data_formats//cbor_wire <library>/webcpp/data_formats//message_pack
+      <library>/webcpp/data_formats//ubjson ;
 
 # Dependency isolation: each program links one format and Wire only.
 webcpp.run isolation_bencode : isolation_bencode.cpp

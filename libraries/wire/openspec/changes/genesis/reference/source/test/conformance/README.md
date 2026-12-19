@@ -39,6 +39,18 @@ same in every typed path unless the table says otherwise.
 | `bridge.cpp` | `wire::encoder_visitor` over an event writer, pumped from another format's cursor: MessagePack to CBOR and CBOR to MessagePack are lossless with exact bytes, in declaration and in deterministic order; MessagePack to BSON takes the smallest width (int32). A CBOR tag into MessagePack and a MessagePack boolean into Bencode are refused with `unsupported_value`. |
 | `milestone.cpp` | The first milestone: the renamed record in Bencode and deterministic CBOR, recovered from both views. |
 
+`cursors.cpp` also checks sticky priming failures and 64-bit positions on
+wasm32. CSV supplies an absolute field offset above 4 GiB. For MessagePack
+the consumer supplies a 64-bit origin for a four-byte window. One window
+crosses the 4 GiB boundary and another starts beyond it. The visitor checks
+the absolute offsets and decodes all three integers.
+
+`bridge.cpp` checks that a MessagePack writer taking only a count preserves
+the values in optimized UBJSON arrays and objects. It also checks split
+strings in CBOR and MessagePack, rejects fragments without a declared total
+before writing any of their bytes, and refuses a non-preferred CBOR integer
+head when forwarding to MessagePack.
+
 ## Dependency isolation
 
 Each `isolation_<format>.cpp` links one native component and Wire. The six

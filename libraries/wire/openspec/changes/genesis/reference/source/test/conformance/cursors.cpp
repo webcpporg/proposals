@@ -220,11 +220,54 @@ void failed_priming() {
     check(universal, ec);
 }
 
+// The consumer owns a small window with a 64-bit origin in the stream.
+// MessagePack reports positions within the window. Wire carries their sum
+// through the pump even when the consumer's address space is only 32 bits.
+struct message_pack_window {
+    mp::cursor& local;
+    std::uint64_t origin;
+
+    [[nodiscard]] bool done() const { return local.done(); }
+
+    [[nodiscard]] wire::event current() const {
+        auto event = local.current().to_wire();
+        event.offset += origin;
+        return event;
+    }
+
+    void next(error_code& ec) { local.next(ec); }
+
+    [[nodiscard]] error_code error() const { return local.error(); }
+};
+
+void window_offsets(std::uint64_t origin) {
+    auto const input = conformance::hex("93 01 02 03");
+    error_code ec;
+    mp::cursor local(mp::byte_view(input), ec);
+    message_pack_window cursor{.local = local, .origin = origin};
+    std::vector<std::uint64_t> offsets;
+    std::vector<int> values;
+    message_pack_reader<decltype(values)> reader(values);
+    auto visitor = [&](wire::event const& event, error_code& error) {
+        if (event.kind == wire::event_kind::integer) {
+            offsets.push_back(event.offset);
+        }
+        return reader(event, error);
+    };
+    BOOST_TEST(wire::drive(cursor, visitor, ec) == wire::drive_status::stopped);
+    BOOST_TEST(!ec && cursor.done() && reader.done());
+    BOOST_TEST(values == (std::vector<int>{1, 2, 3}));
+    BOOST_TEST(offsets == (std::vector<std::uint64_t>{origin + 1, origin + 2, origin + 3}));
+}
+
 void wide_offset() {
+    constexpr auto boundary = std::uint64_t{1} << 32U;
     csv::event field{};
     field.kind = csv::event_kind::field_end;
-    field.offset = (std::uint64_t{1} << 32U) + 17;
+    field.offset = boundary + 17;
     BOOST_TEST_EQ(csv::adapters::to_wire(field).offset, field.offset);
+    window_offsets(boundary - 2);
+    window_offsets(boundary + 17);
 }
 
 void key_printing() {

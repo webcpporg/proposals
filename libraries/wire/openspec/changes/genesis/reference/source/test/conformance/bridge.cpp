@@ -18,6 +18,7 @@
 #include <webcpp/data_formats/bson.hpp>
 #include <webcpp/data_formats/cbor/adapters/wire.hpp>
 #include <webcpp/data_formats/message_pack.hpp>
+#include <webcpp/data_formats/ubjson.hpp>
 
 #include <webcpp/wire/bridge.hpp>
 #include <webcpp/wire/cursor.hpp>
@@ -34,6 +35,7 @@ namespace be = webcpp::data_formats::bencode;
 namespace bson = webcpp::data_formats::bson;
 namespace cbor = webcpp::data_formats::cbor;
 namespace mp = webcpp::data_formats::message_pack;
+namespace ub = webcpp::data_formats::ubjson;
 namespace wire = webcpp::wire;
 using boost::system::error_code;
 using conformance::bytes;
@@ -156,6 +158,35 @@ void fragments() {
     }
 }
 
+// Direct calls to either writer must reject a missing total before writing
+// a header or a payload, even if the encoder has already started the string.
+void missing_fragment_count(bool first) {
+    bytes output;
+    mp::encoder packed{mp::append_sink<bytes>(output)};
+    mp::adapters::event_writer writer{packed};
+    std::array<std::uint8_t, 16> storage{};
+    cbor::bytes_encoder encoded{cbor::span_sink(cbor::writable_bytes(storage))};
+    cbor::adapters::event_writer<cbor::bytes_encoder> other{encoded};
+    if (!first) {
+        auto opening = wire::make_text("a");
+        opening.count = 2;
+        opening.partial = true;
+        BOOST_TEST(writer.fragment(opening, true));
+        BOOST_TEST(other.fragment(opening, true));
+    }
+    auto const prefix = output;
+    auto const written = encoded.bytes_written();
+    auto part = wire::make_text("b");
+    part.count.reset();
+    part.partial = first;
+    auto const result = writer.fragment(part, first);
+    BOOST_TEST(!result && writer.error_of(result) == wire::errc::unsupported_value);
+    BOOST_TEST(output == prefix);
+    auto const native = other.fragment(part, first);
+    BOOST_TEST(!native && other.error_of(native) == cbor::errc::unsupported_representation);
+    BOOST_TEST_EQ(encoded.bytes_written(), written);
+}
+
 void invalid_fragments() {
     bytes output;
     mp::encoder encoder{mp::append_sink<bytes>(output)};
@@ -167,7 +198,7 @@ void invalid_fragments() {
     wire::forward(first, writer, ec);
     BOOST_TEST(!ec);
     auto const prefix = output;
-    auto check = [&](wire::event const& e) {
+    auto const check = [&](wire::event const& e) {
         ec.clear();
         wire::forward(e, writer, ec);
         BOOST_TEST(ec == wire::errc::unsupported_value);
@@ -226,6 +257,38 @@ void message_pack_to_bson() {
                   " 10 6c 65 6e 67 74 68 00 2a 00 00 00 00");
 }
 
+template <class Writer>
+concept accepts_container_subtype = requires(Writer& writer, wire::event const& e) {
+    writer.begin_array(e.count, e.subtype);
+} || requires(Writer& writer, wire::event const& e) { writer.begin_map(e.count, e.subtype); };
+
+// MessagePack only needs the count. UBJSON supplies the common marker for
+// every element or value, so forwarding must still recover the omitted types.
+void optimized_containers() {
+    auto const check = [](std::string_view input, ub::marker marker, std::uint64_t count,
+                          std::string_view expected) {
+        auto const source = hex(input);
+        error_code ec;
+        ub::cursor events(ub::byte_view(source), ec);
+        if (!BOOST_TEST(!ec && !events.done())) {
+            return;
+        }
+        auto const first = events.wire_event();
+        BOOST_TEST_EQ(first.subtype, static_cast<std::int64_t>(marker));
+        BOOST_TEST(first.count == count);
+        bytes output;
+        mp::encoder encoder{mp::append_sink<bytes>(output)};
+        mp::adapters::event_writer writer{encoder};
+        static_assert(!accepts_container_subtype<decltype(writer)>);
+        wire::encoder_visitor<decltype(writer)> visitor{writer};
+        BOOST_TEST(wire::drive(events, visitor, ec) == wire::drive_status::completed);
+        BOOST_TEST(!ec && events.done() && encoder.finish());
+        BOOST_TEST_EQ(hex_of(output), expected);
+    };
+    check("5b 24 55 23 55 03 00 80 ff", ub::marker::uint8, 3, "93 00 cc 80 cc ff");
+    check("7b 24 69 23 55 01 55 01 61 ff", ub::marker::int8, 1, "81 a1 61 ff");
+}
+
 void refused_pairs() {
     // CBOR tag 1 (an epoch time) has no MessagePack form: the tag event is
     // refused and nothing is written for it.
@@ -264,9 +327,12 @@ void refused_pairs() {
 
 int main() {
     fragments();
+    missing_fragment_count(true);
+    missing_fragment_count(false);
     invalid_fragments();
     lossless_pairs();
     message_pack_to_bson();
+    optimized_containers();
     refused_pairs();
     return boost::report_errors();
 }

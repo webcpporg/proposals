@@ -111,8 +111,8 @@ template <class T>
 typed<T> read_cursor(ub::byte_view in, ub::parse_options const& o = {},
                      webcpp::wire::project_options p = {}) {
     typed<T> r;
-    // wire::drive cannot see a failure while priming: a failed cursor is
-    // simply done. The constructor overload with an error code reports it.
+    // Capture the native offset immediately on a priming failure.
+    // wire::drive also checks the cursor's sticky error before visiting a value.
     ub::cursor c(in, r.error, o);
     if (r.error) {
         r.offset = c.error_offset();
