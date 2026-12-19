@@ -1,0 +1,8 @@
+* text=auto
+*.hpp text eol=lf
+*.cpp text eol=lf
+*.py text eol=lf
+*.jam text eol=lf
+Jamfile text eol=lf
+*.adoc text eol=lf
+*.expected text eol=lf

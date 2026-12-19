@@ -1,0 +1,300 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+// The push parser under arbitrary fragmentation: every two-way split and
+// every truncation of every fixture, one-byte and empty writes, the suffix
+// after a completed root, reset, sticky errors, explicit fail and handler
+// failures. Fragments of strings, keys and numbers concatenate to the
+// logical payload (the recorder checks every fragment).
+
+#include "vectors.hpp"
+
+#include <cstring>
+#include <string>
+#include <system_error>
+#include <vector>
+
+namespace {
+
+using namespace test;
+
+/** Feed chunks in order; the last one is final. Stops after a completed root. */
+outcome parse_chunks(ub::byte_view in, std::vector<std::size_t> const& cuts,
+                     bool empty_writes = false) {
+    parser p(ub::parse_options{});
+    outcome o;
+    std::size_t at = 0;
+    for (std::size_t i = 0; i <= cuts.size(); ++i) {
+        auto const stop = i < cuts.size() ? cuts[i] : in.size();
+        bool const more = i < cuts.size();
+        if (empty_writes) {
+            auto const n = p.write_some(true, ub::byte_view{}, o.error);
+            BOOST_TEST_EQ(n, 0u);
+            if (o.error)
+                break;
+        }
+        auto const n = p.write_some(more, in.subspan(at, stop - at), o.error);
+        if (o.error || p.done()) {
+            o.consumed = at + n;
+            break;
+        }
+        // An unfinished root consumes everything it is given.
+        BOOST_TEST_EQ(n, stop - at);
+        at = stop;
+        o.consumed = at;
+    }
+    o.trace = p.handler().t.str();
+    o.offset = p.error_offset();
+    BOOST_TEST(p.handler().begins == 1 || (o.error && p.handler().begins <= 1));
+    return o;
+}
+
+void same(outcome const& a, outcome const& b, char const* id, char const* how) {
+    bool ok = BOOST_TEST_EQ(a.trace, b.trace);
+    ok = BOOST_TEST(a.error == b.error) && ok;
+    ok = BOOST_TEST_EQ(a.offset, b.offset) && ok;
+    ok = BOOST_TEST_EQ(a.consumed, b.consumed) && ok;
+    if (!ok)
+        std::printf("%s (%s): %s / %s\n", id, how, a.error.message().c_str(),
+                    b.error.message().c_str());
+}
+
+void every_split(char const* id, ub::byte_view in) {
+    auto const whole = parse_whole(in);
+    for (std::size_t k = 0; k <= in.size(); ++k)
+        same(parse_chunks(in, {k}), whole, id, "split");
+    std::vector<std::size_t> bytewise;
+    for (std::size_t k = 1; k < in.size(); ++k)
+        bytewise.push_back(k);
+    same(parse_chunks(in, bytewise), whole, id, "one byte");
+    same(parse_chunks(in, bytewise, true), whole, id, "empty writes");
+    // A final empty write after every byte was given as non-final.
+    std::vector<std::size_t> trailing = bytewise;
+    trailing.push_back(in.size());
+    same(parse_chunks(in, trailing), whole, id, "final empty");
+}
+
+void every_truncation(char const* id, ub::byte_view in) {
+    auto const whole = parse_whole(in);
+    if (whole.error)
+        return;
+    for (std::size_t k = 0; k < whole.consumed; ++k) {
+        auto const r = parse_whole(in.first(k));
+        if (!BOOST_TEST(r.error == ub::errc::incomplete) || !BOOST_TEST_EQ(r.offset, k))
+            std::printf("%s truncated at %zu: %s at %zu\n", id, k, r.error.message().c_str(),
+                        r.offset);
+    }
+}
+
+void fixtures() {
+    for (auto const& c : valid_cases()) {
+        auto const in = hex(c.input);
+        if (in.size() > 64)
+            continue;
+        every_split(c.id, in);
+        every_truncation(c.id, in);
+    }
+    for (auto const& c : invalid_cases()) {
+        auto const in = hex(c.input);
+        if (in.size() > 64)
+            continue;
+        every_split(c.id, in);
+    }
+}
+
+void fragments() {
+    // A string split inside its payload and inside a multibyte character.
+    auto const in = hex("53 55 07 61 e2 82 ac 62 c3 a9");
+    for (std::size_t k = 1; k < in.size(); ++k) {
+        parser p(ub::parse_options{});
+        code ec;
+        BOOST_TEST_EQ(p.write_some(true, ub::byte_view(in).first(k), ec), k);
+        BOOST_TEST(!ec);
+        BOOST_TEST_EQ(p.write_some(false, ub::byte_view(in).subspan(k), ec), in.size() - k);
+        BOOST_TEST(!ec);
+        BOOST_TEST(p.done());
+        BOOST_TEST_EQ(p.handler().t.str(), "S\"a\\xe2\\x82\\xacb\\xc3\\xa9\"");
+    }
+    // An invalid byte after a delivered fragment is still reported at its offset.
+    auto const bad = hex("53 55 03 61 62 ff");
+    parser p(ub::parse_options{});
+    code ec;
+    BOOST_TEST_EQ(p.write_some(true, ub::byte_view(bad).first(5), ec), 5u);
+    BOOST_TEST(!ec);
+    p.write_some(false, ub::byte_view(bad).subspan(5), ec);
+    BOOST_TEST(ec == ub::errc::invalid_utf8);
+    BOOST_TEST_EQ(p.error_offset(), 5u);
+}
+
+void suffix_and_reset() {
+    auto const in = hex("5a 4e 55 07 41");
+    parser p(ub::parse_options{});
+    code ec;
+    BOOST_TEST_EQ(p.write_some(true, in, ec), 1u);
+    BOOST_TEST(!ec);
+    BOOST_TEST(p.done());
+    BOOST_TEST_EQ(p.handler().ends, 1u);
+    // After completion nothing more is consumed, and nothing fails.
+    BOOST_TEST_EQ(p.write_some(true, ub::byte_view(in).subspan(1), ec), 0u);
+    BOOST_TEST(!ec);
+    // A reset reads the next root; leading no-op bytes are consumed.
+    p.reset();
+    p.handler().t.clear();
+    BOOST_TEST_EQ(p.write_some(true, ub::byte_view(in).subspan(1), ec), 3u);
+    BOOST_TEST(p.done());
+    BOOST_TEST_EQ(p.handler().t.str(), "U7");
+    BOOST_TEST_EQ(p.handler().noops, 1u);
+    BOOST_TEST_EQ(p.offset(), 3u);
+}
+
+void sticky_errors() {
+    auto const in = hex("5b 41 5d");
+    parser p(ub::parse_options{});
+    code ec;
+    BOOST_TEST_EQ(p.write_some(false, in, ec), 1u);
+    BOOST_TEST(ec == ub::errc::invalid_marker);
+    BOOST_TEST_EQ(p.error_offset(), 1u);
+    BOOST_TEST(p.last_error() == ub::errc::invalid_marker);
+    // Every later write reports the same error and consumes nothing.
+    for (int i = 0; i < 3; ++i) {
+        code again;
+        BOOST_TEST_EQ(p.write_some(false, hex("5a"), again), 0u);
+        BOOST_TEST(again == ub::errc::invalid_marker);
+    }
+    p.reset();
+    BOOST_TEST_EQ(p.write_some(false, hex("5a"), ec), 1u);
+    BOOST_TEST(!ec);
+    BOOST_TEST(p.done());
+}
+
+void explicit_fail() {
+    parser p(ub::parse_options{});
+    code ec;
+    p.write_some(true, hex("5b 55"), ec);
+    BOOST_TEST(!ec);
+    p.fail(ub::errc::invalid_state);
+    BOOST_TEST_EQ(p.write_some(true, hex("01 5d"), ec), 0u);
+    BOOST_TEST(ec == ub::errc::invalid_state);
+    BOOST_TEST(!p.done());
+    p.fail({});
+    BOOST_TEST(p.last_error() == ub::errc::handler_error);
+    std::error_code std_ec;
+    p.reset();
+    BOOST_TEST_EQ(p.write_some(false, "Z", 1, std_ec), 1u);
+    BOOST_TEST(!std_ec);
+}
+
+/** Refuses the n-th value callback, with or without its own code. */
+struct refusing : recorder {
+    int left;
+    bool with_code;
+    refusing(int n, bool c) : left(n), with_code(c) {}
+    bool count(code& ec) {
+        if (--left)
+            return true;
+        if (with_code)
+            ec = std::make_error_code(std::errc::operation_canceled);
+        return false;
+    }
+    bool on_integer(std::int64_t v, ub::marker m, code& ec) {
+        return recorder::on_integer(v, m, ec) && count(ec);
+    }
+};
+
+void handler_failure() {
+    auto const in = hex("5b 55 01 55 02 55 03 5d");
+    for (bool with_code : {false, true}) {
+        ub::basic_parser<refusing> p(ub::parse_options{}, 2, with_code);
+        code ec;
+        auto const n = p.write_some(false, in, ec);
+        // The bytes of the refused event count as consumed.
+        BOOST_TEST_EQ(n, 5u);
+        if (with_code)
+            BOOST_TEST(ec == std::errc::operation_canceled);
+        else
+            BOOST_TEST(ec == ub::errc::handler_error);
+        BOOST_TEST_EQ(p.error_offset(), 3u);
+        BOOST_TEST(!p.done());
+        BOOST_TEST_EQ(p.write_some(false, in, ec), 0u);
+    }
+}
+
+void workspace() {
+    std::array<ub::parser_frame, 2> frames{};
+    ub::basic_parser<recorder> p(ub::parser_workspace{frames}, ub::parse_options{});
+    code ec;
+    p.write_some(false, hex("5b 5b 5d 5d"), ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST(p.done());
+    p.reset();
+    p.write_some(false, hex("5b 5b 5b 5d 5d 5d"), ec);
+    BOOST_TEST(ec == ub::errc::workspace_exhausted);
+    BOOST_TEST_EQ(p.error_offset(), 2u);
+}
+
+void limits() {
+    ub::parse_options o;
+    o.limits.max_document_size = 4;
+    parser p(o);
+    code ec;
+    // The budget counts no-op bytes before the root, across writes.
+    BOOST_TEST_EQ(p.write_some(true, hex("4e 4e 5b"), ec), 3u);
+    p.write_some(true, hex("5a 5a"), ec);
+    BOOST_TEST(ec == ub::errc::document_limit_exceeded);
+    BOOST_TEST_EQ(p.error_offset(), 4u);
+    // Huge counts are refused when the header is read, before any element.
+    ub::parse_options few;
+    few.limits.max_values = 10;
+    parser q(few);
+    q.write_some(true, hex("5b 24 5a 23 55 0a"), ec);
+    BOOST_TEST(ec == ub::errc::value_limit_exceeded);
+    BOOST_TEST_EQ(q.error_offset(), 4u);
+    ub::parse_options narrow;
+    narrow.limits.max_container_elements = 2;
+    parser r(narrow);
+    r.write_some(true, hex("5b 5a 5a 5a"), ec);
+    BOOST_TEST(ec == ub::errc::element_limit_exceeded);
+    BOOST_TEST_EQ(r.error_offset(), 3u);
+    ub::parse_options short_text;
+    short_text.limits.max_string_size = 2;
+    short_text.limits.max_number_size = 1;
+    parser s(short_text);
+    s.write_some(true, hex("53 55 03"), ec);
+    BOOST_TEST(ec == ub::errc::size_limit_exceeded);
+    BOOST_TEST_EQ(s.error_offset(), 1u);
+    parser t(short_text);
+    t.write_some(true, hex("7b 55 03"), ec);
+    BOOST_TEST(ec == ub::errc::size_limit_exceeded);
+    parser u(short_text);
+    u.write_some(true, hex("48 55 02"), ec);
+    BOOST_TEST(ec == ub::errc::size_limit_exceeded);
+}
+
+#ifndef WEBCPP_UBJSON_NO_EXCEPTIONS
+void throwing() {
+    parser p(ub::parse_options{});
+    BOOST_TEST_EQ(p.write_some(false, hex("5a")), 1u);
+    parser q(ub::parse_options{});
+    BOOST_TEST_THROWS(q.write_some(false, hex("41")), boost::system::system_error);
+}
+#endif
+
+}  // namespace
+
+int main() {
+    fixtures();
+    fragments();
+    suffix_and_reset();
+    sticky_errors();
+    explicit_fail();
+    handler_failure();
+    workspace();
+    limits();
+#ifndef WEBCPP_UBJSON_NO_EXCEPTIONS
+    throwing();
+#endif
+    return boost::report_errors();
+}

@@ -1,0 +1,44 @@
+{
+    "boundaries": [
+        {
+            "headers": [
+                "include/webcpp/ubjson.hpp",
+                "include/webcpp/ubjson/*.hpp",
+                "include/webcpp/ubjson/*/*.hpp"
+            ],
+            "except": [
+                "include/webcpp/ubjson/codecs.hpp"
+            ],
+            "must-not-include": [
+                "boost/json",
+                "webcpp/codecs",
+                "webcpp/bencode",
+                "webcpp/cbor",
+                "webcpp/message_pack",
+                "webcpp/bson",
+                "webcpp/csv",
+                "webcpp/document",
+                "webcpp/crypto",
+                "boost/asio",
+                "boost/beast",
+                "boost/cobalt",
+                "filesystem"
+            ],
+            "why": "Only the optional Codecs adapter imports Codecs. The format names no other format, no JSON storage, no transport and no file system."
+        },
+        {
+            "headers": [
+                "include/webcpp/ubjson/detail/machine.hpp",
+                "include/webcpp/ubjson/basic_parser.hpp",
+                "include/webcpp/ubjson/cursor.hpp",
+                "include/webcpp/ubjson/views/*.hpp"
+            ],
+            "must-not-include": [
+                "webcpp/ubjson/encoder.hpp",
+                "webcpp/ubjson/serializer.hpp",
+                "webcpp/ubjson/adapters"
+            ],
+            "why": "The recognizer, the parser, the cursor and the borrowed index are usable without writers and record adapters."
+        }
+    ]
+}
