@@ -144,6 +144,27 @@ void streaming_strings_validate_transport_and_encoded_chunk_boundaries() {
     }
 }
 
+void every_transport_split_preserves_long_text() {
+    // A four-byte scalar straddles the second word. The wire header is independent of the split.
+    constexpr std::string_view text = "0123456789abcde\xf0\x9f\x8c\x80-0123456789abcdef";
+    static_assert(text.size() == 36);
+    for (std::size_t split = 0; split <= text.size(); ++split) {
+        std::array<std::uint8_t, 38> output{};
+        cbor::bytes_encoder encoder{cbor::span_sink(output)};
+        BOOST_TEST(encoder.begin_text(text.size()).has_value());
+        BOOST_TEST(encoder.text_part(text.substr(0, split)).has_value());
+        BOOST_TEST(encoder.text_part(text.substr(split)).has_value());
+        BOOST_TEST(encoder.end_text().has_value());
+        BOOST_TEST(encoder.finish().has_value());
+        BOOST_TEST_EQ(encoder.bytes_written(), output.size());
+        BOOST_TEST_EQ(output[0], 0x78U);
+        BOOST_TEST_EQ(output[1], 36U);
+        for (std::size_t i = 0; i < text.size(); ++i) {
+            BOOST_TEST_EQ(output[i + 2], static_cast<std::uint8_t>(text[i]));
+        }
+    }
+}
+
 void raw_half_bits_and_integer_boundaries_are_preserved() {
     // Scenario: raw half bits and integer boundaries are preserved.
     // Given all binary16 payloads and integer boundary values.
@@ -220,6 +241,42 @@ struct borrow_log {
 static_assert(cbor::borrowing_sink_for<borrow_log, cbor::default_traits>);
 static_assert(!cbor::borrowing_sink_for<cbor::span_sink, cbor::default_traits>);
 
+void a_rejected_part_never_reaches_the_sink(std::string_view prefix, std::string_view part) {
+    std::vector<std::size_t> copied;
+    std::vector<std::size_t> borrowed;
+    cbor::basic_encoder<borrow_log> encoder(borrow_log{.copied = &copied, .borrowed = &borrowed});
+    BOOST_TEST(encoder.begin_array(2).has_value());
+    BOOST_TEST(encoder.null().has_value());
+    BOOST_TEST(encoder.begin_text(cbor::indefinite).has_value());
+    BOOST_TEST(encoder.text_chunk("x").has_value());
+    BOOST_TEST(encoder.begin_text_chunk(prefix.size() + part.size()).has_value());
+    BOOST_TEST(encoder.text_part(prefix).has_value());
+    const auto written = encoder.bytes_written();
+    const auto headers = copied.size();
+    const auto fragments = borrowed.size();
+    const auto failed = encoder.text_part(part);
+    if (!BOOST_TEST(failed.has_error())) {
+        return;
+    }
+    const auto error = failed.error();
+    BOOST_TEST(error.code == cbor::errc::invalid_utf8);
+    BOOST_TEST(error.stage == cbor::error_stage::text);
+    BOOST_TEST(!error.offset && !error.item_offset);
+    if (BOOST_TEST_EQ(error.path_size, 2U)) {
+        BOOST_TEST(error.path[0].kind == cbor::path_kind::array_element);
+        BOOST_TEST_EQ(error.path[0].index, 1U);
+        BOOST_TEST(error.path[1].kind == cbor::path_kind::string_chunk);
+        BOOST_TEST_EQ(error.path[1].index, 1U);
+    }
+    const auto repeated = encoder.text_part("a");
+    if (BOOST_TEST(repeated.has_error())) {
+        BOOST_TEST(repeated.error().code == error.code);
+    }
+    BOOST_TEST_EQ(encoder.bytes_written(), written);
+    BOOST_TEST_EQ(copied.size(), headers);
+    BOOST_TEST_EQ(borrowed.size(), fragments);
+}
+
 void completion_and_borrowed_payload_are_observable() {
     // Scenario: completion and borrowed payload are observable.
     // Given a sink that can borrow payload.
@@ -263,6 +320,9 @@ int main() {
     the_first_output_failure_is_sticky_until_explicit_reset();
     containers_tags_and_completion_require_balanced_state();
     streaming_strings_validate_transport_and_encoded_chunk_boundaries();
+    every_transport_split_preserves_long_text();
+    a_rejected_part_never_reaches_the_sink("x", "0123456789abcdef\xff");
+    a_rejected_part_never_reaches_the_sink("\xc3", "0123456789abcdef");
     raw_half_bits_and_integer_boundaries_are_preserved();
     counting_and_sink_errors_do_not_silently_truncate();
     completion_and_borrowed_payload_are_observable();

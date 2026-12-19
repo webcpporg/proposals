@@ -15,6 +15,9 @@
 #include <cstdint>
 #include <initializer_list>
 #include <optional>
+#include <type_traits>
+#include <utility>
+#include <vector>
 
 namespace cbor = webcpp::data_formats::cbor;
 
@@ -224,6 +227,95 @@ void copies_keep_independent_state() {
     }
 }
 
+template <class Range>
+concept reset_input = requires(cbor::bytes_cursor& cursor, Range&& input) {
+    cursor.reset(std::forward<Range>(input));
+};
+
+template <class Range>
+concept reset_with_options = requires(cbor::bytes_cursor& cursor, Range&& input) {
+    cursor.reset(std::forward<Range>(input), cbor::read_options(), mode::single);
+};
+
+static_assert(std::is_nothrow_copy_constructible_v<cbor::bytes_cursor>);
+static_assert(std::is_nothrow_copy_assignable_v<cbor::bytes_cursor>);
+static_assert(std::is_nothrow_move_constructible_v<cbor::bytes_cursor>);
+static_assert(std::is_nothrow_move_assignable_v<cbor::bytes_cursor>);
+
+using owned_input = std::vector<std::uint8_t>;
+static_assert(reset_input<owned_input&> && reset_with_options<owned_input&>);
+static_assert(reset_input<cbor::bytes_view> && reset_with_options<cbor::bytes_view>);
+static_assert(!reset_input<owned_input> && !reset_with_options<owned_input>);
+
+void moves_preserve_open_frames() {
+    // Exercise both sides of a public move. The destination already has different open frames.
+    auto const construct = []<typename Reader>(Reader& source) {
+        return Reader(std::move(source));
+    };
+    auto const assign = [](auto& target, auto& source) { target = std::move(source); };
+
+    constexpr std::size_t fragment = 12;
+    static_assert(events[fragment].type == kind::text_part);
+    cbor::bytes_cursor cursor(message, {.max_items = 12}, mode::sequence);
+    cbor::bytes_cursor active(body, {.max_items = 3});
+    if (first_root(cursor) && pull(cursor, 0, fragment) &&
+        accept(active, {kind::document_begin, kind::tag, kind::begin_array, kind::begin_bytes})) {
+        auto moved = construct(cursor);
+        assign(active, moved);
+        for (auto* reader : {&active, &moved, &cursor}) {
+            if (pull(*reader, fragment, events.size())) {
+                normal_end(*reader);
+            }
+        }
+    }
+
+    // The value-owned consumer retains its counter across moves. Split the two-byte UTF-8
+    // scalar inside the first chunk of an indefinite text string in the tagged array.
+    struct split_text {
+        std::size_t accepted{};
+
+        cbor::result<cbor::event_action> operator()(cbor::event_view const& value) {
+            auto const index = accepted++;
+            auto const slot = index <= fragment ? index : index - 1;
+            if (!BOOST_TEST(slot < events.size())) {
+                return cbor::event_action::stop;
+            }
+            auto expected = events[slot];
+            if (slot == fragment) {
+                expected.offset += index - fragment;
+                expected.argument = 1;
+            }
+            check_event(value, expected, 0);
+            return index == fragment ? cbor::event_action::stop : cbor::event_action::proceed;
+        }
+    };
+
+    constexpr auto split = events[fragment].offset + 1;
+    constexpr auto bytes_head = events[6].consumed;
+    static_assert(events[6].type == kind::begin_bytes_chunk);
+    cbor::basic_parser parser(cbor::adapters::event_handler(split_text{}));
+    cbor::basic_parser pending(cbor::adapters::event_handler(split_text{}));
+    auto const paused = parser.write_some(body.first(split));
+    auto const waiting = pending.write_some(body.first(bytes_head));
+    if (!BOOST_TEST(paused && paused->status == cbor::parse_status::stopped &&
+                    paused->consumed == split) ||
+        !BOOST_TEST(waiting && waiting->status == cbor::parse_status::need_input &&
+                    waiting->consumed == bytes_head)) {
+        return;
+    }
+
+    auto transferred = construct(parser);
+    assign(pending, transferred);
+    for (auto* reader : {&pending, &transferred, &parser}) {
+        BOOST_TEST_EQ(reader->handler().consumer().accepted, fragment + 1);
+        auto const done = reader->write_some(body.subspan(split));
+        BOOST_TEST(done && done->status == cbor::parse_status::item_complete &&
+                   done->consumed == body.size() - split);
+        BOOST_TEST_EQ(reader->handler().consumer().accepted, events.size() + 1);
+        BOOST_TEST(reader->finish().has_value());
+    }
+}
+
 struct expected_error {
     cbor::errc code;
     stage layer;
@@ -402,6 +494,7 @@ void nested_failures_start_after_the_first_root() {
 int main() {
     pause_at_each_boundary();
     copies_keep_independent_state();
+    moves_preserve_open_frames();
     sequence_work_belongs_to_the_traversal();
     options_precede_framing();
     a_tag_starts_the_item_even_if_its_head_never_completes();

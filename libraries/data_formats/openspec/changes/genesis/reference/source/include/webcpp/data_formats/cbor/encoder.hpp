@@ -470,12 +470,8 @@ class basic_encoder {
         if (bytes.size() > current.chunk_remaining) {
             return poison(error(errc::invalid_state));
         }
-        if (major == 3) {
-            for (auto const byte : bytes) {
-                if (!current.utf8.push(byte)) {
-                    return poison(error(errc::invalid_utf8, error_stage::text));
-                }
-            }
+        if (major == 3 && current.utf8.push_span(bytes) != bytes.size()) {
+            return poison(error(errc::invalid_utf8, error_stage::text));
         }
         const auto emitted = emit(bytes, true);
         if (!emitted) {

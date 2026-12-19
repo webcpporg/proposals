@@ -105,6 +105,17 @@ public:
         mode_ = mode;
         machine_.reset(options);
     }
+
+    /** Refuses to rebind the cursor to a temporary owning contiguous range.
+        @tparam Range The rejected owning range.
+        @param input The rejected temporary.
+        @param options Runtime limits.
+        @param mode Explicit root framing.
+    */
+    template <class Range>
+        requires(std::ranges::contiguous_range<Range> && !std::ranges::borrowed_range<Range>)
+    void reset(Range&& input, read_options options = read_options(),
+               cursor_mode mode = cursor_mode::single) = delete;
 };
 
 /** Default-capacity complete-buffer cursor. */

@@ -99,6 +99,13 @@ them as one callable taking an `event_view`. A byte cursor pulls the same events
 directly from the shared state machine. Only the push parser calls a handler.
 Pulling one event requires neither a callback nor a request to suspend parsing.
 
+Copying or moving a byte cursor preserves its position in both objects.
+Each cursor has its own open frames and can advance independently. Both still
+borrow the same input. Keep that buffer alive and unchanged until all cursors
+and borrowed payloads have been released. Construction and both forms of
+`reset` reject temporary owning ranges. When moving a push parser, the
+handler's own move contract governs whether the original handler remains usable.
+
 [source,cpp]
 ----
 include::{examples}/cbor/events.cpp[tag=program,indent=0]

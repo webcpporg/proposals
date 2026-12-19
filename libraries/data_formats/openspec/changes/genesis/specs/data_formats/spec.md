@@ -103,6 +103,17 @@ partial heads, text state and budgets while leaving borrowed input caller-owned.
 - **THEN** it reports the resource limit at its absolute position
 - **AND** the diagnostic persists until reset
 
+A CBOR cursor SHALL retain a consistent snapshot of the open frames and input
+position across move construction and assignment. Both reset overloads SHALL
+reject a temporary owning contiguous range.
+
+#### Scenario: Move inside a text chunk
+
+- **GIVEN** a cursor at an open string chunk inside a tagged array
+- **WHEN** it is moved into a new cursor or assigned over a cursor with a different stack
+- **THEN** both cursors can continue independently at the same event and absolute offset
+- **AND** neither cursor requires a new input buffer
+
 #### Scenario: A pause after the last payload byte
 
 - **GIVEN** a handler that accepts the last definite string fragment and requests a stop

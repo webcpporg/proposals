@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <array>
+#include <type_traits>
 #include <utility>
 
 namespace webcpp::data_formats::cbor::detail {
@@ -444,6 +445,16 @@ class machine {
 
 public:
     explicit machine(read_options options) : options_(options) {}
+
+    // Suppress destructive moves. The phase and its active frames form one snapshot.
+    // Boost.Container checks overflow even for a copy between equal fixed capacities.
+    // Neither that branch nor an element exception is possible here.
+    static_assert(std::is_nothrow_copy_constructible_v<frame> &&
+                  std::is_nothrow_copy_assignable_v<frame>);
+    // NOLINTNEXTLINE(bugprone-exception-escape)
+    machine(machine const&) noexcept = default;
+    // NOLINTNEXTLINE(bugprone-exception-escape)
+    machine& operator=(machine const&) noexcept = default;
 
     /** Absolute physical position, including completed sequence roots. */
     [[nodiscard]] std::size_t offset() const noexcept { return offset_; }

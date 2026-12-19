@@ -9,6 +9,7 @@
 #include <boost/core/lightweight_test.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <string_view>
 
@@ -248,6 +249,103 @@ void strings_are_chunked_and_copy_is_transactional() {
     BOOST_TEST_EQ(output[2], 'x');
 }
 
+void a_long_valid_view_borrows_the_exact_payload() {
+    std::array<std::uint8_t, 66> bytes{};
+    bytes.fill('x');
+    bytes[0] = 0x78;
+    bytes[1] = 64;
+    bytes[17] = 0xc3;
+    bytes[18] = 0xa9;
+    bytes.back() = 0;
+    const auto document = views::read(bytes);
+    if (!BOOST_TEST(document.has_value())) {
+        return;
+    }
+    const auto text = document->root().as_text();
+    if (!BOOST_TEST(text.has_value())) {
+        return;
+    }
+    const auto part = text->contiguous();
+    if (!BOOST_TEST(part.has_value())) {
+        return;
+    }
+    BOOST_TEST(static_cast<void const*>(part->data()) == cbor::bytes_view(bytes).subspan(2).data());
+    BOOST_TEST_EQ(part->size(), 64U);
+    std::array<char, 64> output{};
+    const auto copied = text->copy_to(output);
+    if (BOOST_TEST(copied.has_value())) {
+        BOOST_TEST_EQ(*copied, output.size());
+        BOOST_TEST_EQ(std::string_view(output.data(), output.size()), *part);
+    }
+}
+
+void text_views_report_the_first_bad_byte_in_a_long_payload() {
+    // A tagged text string starts at byte zero. Its unaligned payload starts at byte three.
+    constexpr std::size_t payload = 3;
+    std::array<std::uint8_t, payload + 64> bytes{};
+    bytes.fill('x');
+    bytes[0] = 0xc1;
+    bytes[1] = 0x78;
+    bytes[2] = 64;
+    for (std::size_t i = payload; i < bytes.size(); ++i) {
+        auto malformed = bytes;
+        malformed[i] = 0xff;
+        malformed.back() = 0x80;
+        const auto document = views::read(malformed);
+        if (!BOOST_TEST(document.has_value())) {
+            return;
+        }
+        const auto text = document->root().as_text();
+        if (!BOOST_TEST(text.has_value())) {
+            return;
+        }
+        const auto part = text->contiguous();
+        if (!BOOST_TEST(part.has_error())) {
+            return;
+        }
+        BOOST_TEST(part.error().code == cbor::errc::invalid_utf8);
+        BOOST_TEST(part.error().stage == cbor::error_stage::text);
+        BOOST_TEST(part.error().offset == i);
+        BOOST_TEST(part.error().item_offset == 0U);
+    }
+}
+
+void a_late_chunk_failure_preserves_the_copy_destination() {
+    // An incomplete scalar ends the second encoded chunk after two full words of ASCII.
+    std::array<std::uint8_t, 22> bytes{};
+    bytes.fill('a');
+    bytes[0] = 0x7f;
+    bytes[1] = 0x61;
+    bytes[3] = 0x71;
+    bytes[20] = 0xc3;
+    bytes[21] = 0xff;
+    const auto document = views::read(bytes);
+    if (!BOOST_TEST(document.has_value())) {
+        return;
+    }
+    const auto text = document->root().as_text();
+    if (!BOOST_TEST(text.has_value())) {
+        return;
+    }
+    std::array<char, 18> out{};
+    out.fill('z');
+    const auto before = out;
+    const auto copied = text->copy_to(out);
+    BOOST_TEST(out == before);
+    if (!BOOST_TEST(copied.has_error())) {
+        return;
+    }
+    const auto error = copied.error();
+    BOOST_TEST(error.code == cbor::errc::invalid_utf8);
+    BOOST_TEST(error.stage == cbor::error_stage::text);
+    BOOST_TEST(error.offset == 21U);
+    BOOST_TEST(error.item_offset == 3U);
+    if (BOOST_TEST_EQ(error.path_size, 1U)) {
+        BOOST_TEST(error.path[0].kind == cbor::path_kind::string_chunk);
+        BOOST_TEST_EQ(error.path[0].index, 1U);
+    }
+}
+
 void empty_strings_have_precise_logical_chunk_counts() {
     // Scenario: empty strings have precise logical chunk counts.
     // Given definite and indefinite empty strings.
@@ -286,6 +384,9 @@ int main() {
     conversion_does_not_poison_and_sequences_preserve_framing();
     maps_preserve_duplicate_keys_and_require_complete_pairs();
     strings_are_chunked_and_copy_is_transactional();
+    a_long_valid_view_borrows_the_exact_payload();
+    text_views_report_the_first_bad_byte_in_a_long_payload();
+    a_late_chunk_failure_preserves_the_copy_destination();
     empty_strings_have_precise_logical_chunk_counts();
     return boost::report_errors();
 }

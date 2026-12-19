@@ -49,6 +49,12 @@ The CBOR machine owns partial heads, open frames, UTF-8 state, error paths, offs
 and limits. The parser dispatches callbacks and remembers their suspension state.
 The complete-buffer cursor requests one event directly. Sequence roots preserve
 the absolute byte position and remaining work budget. Reset starts a new traversal.
+The machine copies its live frames along with its phase, including when a parser
+or cursor moves. Transferring only the frame storage would leave the source
+in a partial phase without its matching frame. A parser still moves its
+user-supplied handler under that handler's own contract. Both reset overloads
+of the native cursor reject temporary owning ranges.
+
 The first operation checks the stable policy. Incremental byte limits still apply
 as bytes arrive. The structural scanner remains a separate traversal for views.
 

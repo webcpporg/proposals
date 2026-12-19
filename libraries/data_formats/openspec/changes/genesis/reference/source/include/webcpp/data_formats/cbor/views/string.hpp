@@ -72,16 +72,10 @@ private:
         next_ = value.payload + length;
         if constexpr (Text) {
             detail::utf8_state utf8;
-            for (std::size_t i = value.payload; i < next_; ++i) {
-                if (!utf8.push(parent_.input[i])) {
-                    cached_.emplace(located(detail::failure<Traits>(
-                        errc::invalid_utf8, error_stage::text, i, value.start)));
-                    return;
-                }
-            }
-            if (!utf8.complete()) {
+            const auto checked = utf8.push_span(parent_.input.subspan(value.payload, length));
+            if (checked != length || !utf8.complete()) {
                 cached_.emplace(located(detail::failure<Traits>(
-                    errc::invalid_utf8, error_stage::text, next_, value.start)));
+                    errc::invalid_utf8, error_stage::text, value.payload + checked, value.start)));
                 return;
             }
             cached_.emplace(std::string_view(

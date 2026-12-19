@@ -13,13 +13,28 @@ component trees are migration inputs. Results obtained on them do not qualify th
 | CBOR Wire mapping | [wire/mapping](https://github.com/webcpporg/cbor/tree/wire/mapping) at `699f805` |
 | Codecs direct input | [wire/decode-into](https://github.com/webcpporg/codecs/tree/wire/decode-into) |
 
+## CBOR frame lifetime and string validation
+
+Four isolated executions reproduced the same regression at `e391f7d6` after
+moving a parser or cursor during a string. The source kept its phase while
+losing its open frames. The regression affected move construction and move
+assignment. All four passed on `a713107f` and on the corrected machine.
+The cursor regression also passed with ASan and UBSan in both modes.
+The two native cursor reset forms now reject temporary owning ranges at
+compile time. Views and encoders validate contiguous text spans in blocks.
+
+Apple Clang 21 passed the corrected CBOR suite with 37 tests with exceptions,
+38 without and ten example comparisons. The two changed string consumers
+also passed their added tests on the previous implementation. The full
+integration matrix and comparative measurements are pending.
+
 ## CBOR direct pull candidate
 
 The pre-extraction baseline at `a713107f` passed the integrated MSVC 14.5 x64
 Debug suite with 896 test registrations and 98 example comparisons.
-The new machine, cursor, frame storage and text checks passed a separate
-Apple Clang 21 CBOR run with 75 test registrations and ten example comparisons
-across both exception modes. These include the machine and cursor regression
+The machine, cursor, frame storage and text checks at `e391f7d6` passed separate
+Apple Clang 21 and WASIp2 CBOR runs with 75 test registrations and ten example
+comparisons per platform across both exception modes. These include the machine and cursor regression
 suites. The six changed headers compiled individually with Config and Boost.
 The full integration matrix and release comparisons must be repeated on the
 new revision. No latency or memory improvement is claimed.
