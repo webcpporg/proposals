@@ -29,29 +29,101 @@ namespace test {
 namespace csv = webcpp::csv;
 using boost::system::error_code;
 
+/** The block one standard container allocates for itself; its size is 0 when there is none. */
+struct container_bookkeeping {
+    /** The size of the block, or 0. */
+    std::size_t bytes = 0;
+    /** The alignment of the block, or 0. */
+    std::size_t alignment = 0;
+};
+
+/** What a standard container allocates for itself through its allocator,
+    rebound, whatever it holds: the MSVC STL's checked iterators
+    (_ITERATOR_DEBUG_LEVEL above 0, the default of a debug build) allocate a
+    proxy for each container when it is constructed and when it is moved, in
+    its noexcept constructors as well; the other standard libraries allocate
+    nothing so. Measured once, on an empty std::pmr::vector, as the tests of
+    webcpp::codecs do (libs/codecs/test/support/bookkeeping.hpp). */
+inline container_bookkeeping const& bookkeeping() {
+    /** A resource that records the first block asked of it. */
+    class measuring final : public std::pmr::memory_resource {
+    public:
+        /** The first block asked for. */
+        container_bookkeeping seen;
+
+    private:
+        void* do_allocate(std::size_t bytes, std::size_t alignment) override {
+            if (seen.bytes == 0) {
+                seen = container_bookkeeping{.bytes = bytes, .alignment = alignment};
+            }
+            return std::pmr::new_delete_resource()->allocate(bytes, alignment);
+        }
+
+        void do_deallocate(void* pointer, std::size_t bytes, std::size_t alignment) override {
+            std::pmr::new_delete_resource()->deallocate(pointer, bytes, alignment);
+        }
+
+        [[nodiscard]] bool do_is_equal(
+            std::pmr::memory_resource const& other) const noexcept override {
+            return this == &other;
+        }
+    };
+
+    static container_bookkeeping const measured = [] {
+        measuring resource;
+        {
+            std::pmr::vector<int> const empty{&resource};
+        }
+        return resource.seen;
+    }();
+    return measured;
+}
+
+/** Whether a block of `bytes` at `alignment` may be a standard container's
+    own, as bookkeeping() measures it; never on a standard library that
+    allocates none. */
+inline bool is_bookkeeping(std::size_t bytes, std::size_t alignment) {
+    container_bookkeeping const& own = bookkeeping();
+    return own.bytes != 0 && bytes == own.bytes && alignment == own.alignment;
+}
+
 /** Counts allocations through the default resource, which really frees, and
-    compares equal only to itself, so two instances are different resources. */
+    compares equal only to itself, so two instances are different resources.
+
+    A standard container's own block (is_bookkeeping()) is no state of what
+    a test measures: allocations, live and total leave it out, in its
+    allocation and in its deallocation alike, so their counts are those of
+    every standard library. all_allocations counts every block. */
 class counting_resource : public std::pmr::memory_resource {
     std::pmr::memory_resource* upstream_ = std::pmr::new_delete_resource();
 
 public:
-    /** Calls of allocate. */
+    /** Calls of allocate, a standard container's own blocks left out. */
     std::size_t allocations{};
-    /** Bytes currently allocated. */
+    /** Bytes currently allocated, a standard container's own blocks left out. */
     std::size_t live{};
-    /** Bytes allocated in total, freed ones included. */
+    /** Bytes allocated in total, freed ones included, a standard container's own blocks left
+        out. */
     std::size_t total{};
+    /** Calls of allocate, a standard container's own blocks included: what an operation that
+        is to allocate nothing at all must leave at 0. */
+    std::size_t all_allocations{};
 
 private:
     void* do_allocate(std::size_t n, std::size_t a) override {
-        ++allocations;
-        live += n;
-        total += n;
+        ++all_allocations;
+        if (!is_bookkeeping(n, a)) {
+            ++allocations;
+            live += n;
+            total += n;
+        }
         return upstream_->allocate(n, a);
     }
 
     void do_deallocate(void* p, std::size_t n, std::size_t a) override {
-        live -= n;
+        if (!is_bookkeeping(n, a)) {
+            live -= n;
+        }
         upstream_->deallocate(p, n, a);
     }
 
