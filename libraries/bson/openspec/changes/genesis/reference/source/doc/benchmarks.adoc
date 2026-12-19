@@ -13,7 +13,7 @@ a 50,369-byte manifest of 1,024 entries and 16 tags, and a 262,178-byte
 document holding 256 KiB of binary data. `bench/README.md` gives the exact
 commands. The numbers below were measured on Apple M5 Max with Apple clang version 21.0.0 (clang-2100.5.3.3), median
 nanoseconds per operation over 15 rounds, on a machine shared with other
-builds (load average about 45): compare rows of one table rather than
+builds (load average about 16): compare rows of one table rather than
 absolute values.
 
 === small (36 bytes)
@@ -21,20 +21,20 @@ absolute values.
 [cols="3,2,2",options="header"]
 |===
 |Operation |Median ns |MB/s
-|parser_events |73.6 |489.2
-|parser_events_64 |73.4 |490.5
-|cursor |77.9 |461.9
-|wire_cursor_drive |127.7 |281.8
-|view_index |101.9 |353.4
-|view_index_arena |82.2 |437.9
-|view_index_fixed |78.3 |459.6
-|parse_into |124.5 |289.2
-|view_project |125.4 |287.0
-|push_encoder_vector |153.1 |235.1
-|push_encoder_span |52.3 |688.4
-|serializer_4096 |260.5 |138.2
-|serialize |264.0 |136.4
-|round_trip |394.4 |91.3
+|parser_events |72.8 |494.6
+|parser_events_64 |73.0 |493.2
+|cursor |78.7 |457.3
+|wire_cursor_drive |124.7 |288.6
+|view_index |98.3 |366.3
+|view_index_arena |83.3 |432.4
+|view_index_fixed |77.8 |462.5
+|parse_into |111.7 |322.3
+|view_project |108.5 |331.8
+|push_encoder_vector |137.0 |262.8
+|push_encoder_span |49.4 |729.0
+|serializer_4096 |236.3 |152.3
+|serialize |285.1 |126.3
+|round_trip |421.9 |85.3
 |===
 
 === records (50369 bytes)
@@ -42,22 +42,22 @@ absolute values.
 [cols="3,2,2",options="header"]
 |===
 |Operation |Median ns |MB/s
-|parser_events |85202.1 |591.2
-|parser_events_64 |92652.1 |543.6
-|cursor |99677.1 |505.3
-|wire_cursor_drive |128493.8 |392.0
-|view_index |89195.9 |564.7
-|view_index_arena |95779.1 |525.9
-|view_index_fixed |92752.1 |543.0
-|parse_into |153833.4 |327.4
-|view_project |108506.2 |464.2
-|push_encoder_vector |114637.5 |439.4
-|push_encoder_span |89812.5 |560.8
-|serializer_4096 |224216.7 |224.6
-|serialize |213272.9 |236.2
-|round_trip |391375.0 |128.7
-|manual_cursor_loop |98768.8 |510.0
-|manual_view_loop |107904.1 |466.8
+|parser_events |87856.2 |573.3
+|parser_events_64 |89195.9 |564.7
+|cursor |86937.5 |579.4
+|wire_cursor_drive |129170.9 |389.9
+|view_index |92710.4 |543.3
+|view_index_arena |88425.0 |569.6
+|view_index_fixed |88145.9 |571.4
+|parse_into |154616.6 |325.8
+|view_project |116902.1 |430.9
+|push_encoder_vector |106208.4 |474.2
+|push_encoder_span |82277.1 |612.2
+|serializer_4096 |221791.7 |227.1
+|serialize |224293.8 |224.6
+|round_trip |385975.0 |130.5
+|manual_cursor_loop |107535.4 |468.4
+|manual_view_loop |100750.0 |499.9
 |===
 
 === binary (262178 bytes)
@@ -65,20 +65,20 @@ absolute values.
 [cols="3,2,2",options="header"]
 |===
 |Operation |Median ns |MB/s
-|parser_events |78.3 |3346668.4
-|parser_events_64 |27529.2 |9523.6
+|parser_events |71.7 |3657617.2
+|parser_events_64 |26755.8 |9798.9
 |cursor |81.7 |3210604.9
 |wire_cursor_drive |124.2 |2111274.0
-|view_index |100.0 |2621780.0
-|view_index_arena |87.5 |2996320.0
-|view_index_fixed |82.5 |3177915.2
-|parse_into |3394.2 |77243.4
-|view_project |3425.8 |76529.6
-|push_encoder_vector |7480.0 |35050.5
-|push_encoder_span |3060.0 |85679.1
-|serializer_4096 |4317.5 |60724.5
-|serialize |34084.2 |7692.1
-|round_trip |55118.3 |4756.6
+|view_index |105.0 |2496933.3
+|view_index_arena |88.3 |2967828.8
+|view_index_fixed |85.0 |3084447.1
+|parse_into |3795.0 |69085.1
+|view_project |3415.8 |76753.6
+|push_encoder_vector |7613.3 |34436.7
+|push_encoder_span |3236.7 |81002.6
+|serializer_4096 |7685.8 |34111.8
+|serialize |4625.8 |56677.1
+|round_trip |13590.8 |19290.8
 |===
 
 
