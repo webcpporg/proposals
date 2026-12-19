@@ -101,6 +101,16 @@ so an invalid instance has none. Nothing is annotated on a name
 `propertyNames` checks, since a name is no value of the instance. `$comment`
 is never an annotation.
 
+[source]
+----
+include::{examples}/json_schema_annotations.cpp[tag=annotations,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_annotations.expected[]
+----
+
 [#json_schema-unevaluated]
 === `unevaluatedProperties` and `unevaluatedItems`
 

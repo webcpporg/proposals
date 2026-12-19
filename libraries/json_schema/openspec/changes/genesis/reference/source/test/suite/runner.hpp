@@ -11,7 +11,6 @@
 #ifndef WEBCPP_TEST_JSON_SCHEMA_SUITE_RUNNER_HPP
 #define WEBCPP_TEST_JSON_SCHEMA_SUITE_RUNNER_HPP
 
-#include <webcpp/json_schema/dialects/dialect.hpp>
 #include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/output/error.hpp>
 #include <webcpp/json_schema/registry/registry.hpp>
@@ -28,7 +27,6 @@
 #include <string>
 #include <string_view>
 #include <tuple>
-#include <utility>
 #include <vector>
 
 namespace webcpp::test::suite {
@@ -108,51 +106,11 @@ inline const std::map<std::array<std::string_view, 4>, std::string_view>& perman
     return table;
 }
 
-/** The keywords a case's schema holds anywhere, walked without recursion. */
-struct schema_traits {
-    bool references = false;
-    bool unevaluated = false;
-    bool vocabularies = false;
-    bool compatibility = false;
-};
-
-inline void note_member(schema_traits& t, std::string_view key, const boost::json::value& value,
-                        bool nested) {
-    t.references = t.references || key == "$ref" || key == "$dynamicRef" || key == "$anchor" ||
-                   key == "$dynamicAnchor" || (key == "$id" && nested);
-    t.unevaluated = t.unevaluated || key == "unevaluatedProperties" || key == "unevaluatedItems";
-    t.vocabularies = t.vocabularies || key == "$vocabulary" ||
-                     (key == "$schema" && value.is_string() &&
-                      !webcpp::json_schema::dialect_of_uri(value.get_string()));
-    t.compatibility = t.compatibility || key == "definitions" || key == "dependencies";
-}
-
-inline schema_traits traits_of(const boost::json::value& schema) {
-    schema_traits t;
-    std::vector<std::pair<const boost::json::value*, bool>> work{{&schema, false}};
-    while (!work.empty()) {
-        const auto [v, nested] = work.back();
-        work.pop_back();
-        if (const auto* object = v->if_object()) {
-            for (const auto& member : *object) {
-                note_member(t, member.key(), member.value(), nested);
-                work.emplace_back(&member.value(), true);
-            }
-        } else if (const auto* array = v->if_array()) {
-            for (const auto& item : *array) {
-                work.emplace_back(&item, true);
-            }
-        }
-    }
-    return t;
-}
-
 /**
- Why a test fails, when a later track owns it: the permanent table, then the file, then the
- case's schema; empty for a failure to fix.
+ Why a test fails, when a later track owns it: the permanent table, then the file; empty for a
+ failure to fix, which the list cannot hold.
 */
-inline std::string reason_for(std::string_view dialect, const test_id& id,
-                              const boost::json::value& schema) {
+inline std::string reason_for(std::string_view dialect, const test_id& id) {
     const auto& permanent = permanent_reasons();
     if (const auto it =
             permanent.find({dialect, id.file, id.case_description, id.test_description});
@@ -168,17 +126,7 @@ inline std::string reason_for(std::string_view dialect, const test_id& id,
     if (id.file == "optional/content.json") {
         return "E5: content";
     }
-    const schema_traits t = traits_of(schema);
-    if (t.unevaluated) {
-        return "E2: unevaluated";
-    }
-    if (t.references) {
-        return "E2: references";
-    }
-    if (t.vocabularies) {
-        return "E2: vocabularies";
-    }
-    return t.compatibility ? "E2: compatibility keywords" : "";
+    return "";
 }
 
 /** The bookkeeping of one run: what passed, what failed, against what was listed. */
@@ -211,7 +159,7 @@ inline void print_id(const char* what, const test_id& id) {
 }
 
 inline void note_failure(ledger& l, const run_options& options, const test_id& id,
-                         const boost::json::value& schema, const std::string& why) {
+                         const std::string& why) {
     if (!options.record) {
         if (!l.known.contains(id)) {
             ++l.unexpected;
@@ -220,7 +168,7 @@ inline void note_failure(ledger& l, const run_options& options, const test_id& i
         }
         return;
     }
-    const std::string reason = reason_for(options.dialect, id, schema);
+    const std::string reason = reason_for(options.dialect, id);
     if (reason.empty()) {
         ++l.unrecordable;
         print_id("not recordable: ", id);
@@ -311,7 +259,7 @@ void run_case(const Validator& validator, const run_options& options,
         if (why.empty()) {
             ++l.passed;
         } else {
-            note_failure(l, options, id, c.at("schema"), why);
+            note_failure(l, options, id, why);
         }
     }
 }

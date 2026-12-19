@@ -78,47 +78,6 @@ or set `compatibility_keywords` to `false`: the old names are then unknown
 keywords, so `dependencies` checks nothing, and an `$id` or an anchor inside
 `definitions` names nothing.
 
-[#json_schema-references]
-=== References
-
-A load resolves every `$ref` and `$dynamicRef`, so a compiled schema looks up
-no URI. Each
-`$id` opens a resource, whose URI is the `$id` resolved against the one
-around it; the root's base is `base_uri`, else `urn:webcpp:root`. A
-reference's URI, without its fragment, is looked up in this order:
-
-. among the resources the load has read;
-. in the `registry`, where a program adds documents by the URIs it would
-  retrieve them by, `registry.add(uri, document)`;
-. among the official meta-schemas of every draft, which json_schema bundles;
-. through the `resolver`, the program's own function, called once for each
-  URI, and once more for one that a custom meta-schema refers to too.
-  json_schema never reads the network or the disk itself.
-
-What is found is copied into the compiled schema, so neither the registry nor
-what the resolver built need outlive the compile. A document found so is read
-in the dialect its `$schema` names, else in the one of the schema that refers
-to it.
-
-The fragment then names the resource's root, when it is empty; a place in it,
-when it is a JSON Pointer; or an `$anchor` or a `$dynamicAnchor` of it. A
-pointer may lead into an unknown keyword: the schema there is read in the
-resource around it, its own `$id` and anchors naming nothing.
-
-A `$dynamicRef` whose fragment names a `$dynamicAnchor` where it resolves is
-looked up again as the instance is validated: among the resources the
-validation is in, the outermost one with a `$dynamicAnchor` of that name
-gives the target. So a schema can extend a recursive one, as the meta-schemas
-do. Any other `$dynamicRef` is a plain `$ref`.
-
-A schema may refer to itself, as `{"items": {"$ref": "#"}}` does, as long as
-each turn goes into a part of the instance, which ends. A cycle that stays on
-one value, such as `{"$ref": "#"}`, would never end: `compile` refuses it as
-`errc::reference_cycle`, wherever it is in the schema, and `what` lists the
-keywords around it. A `$dynamicRef` that is looked up counts as leading to
-every `$dynamicAnchor` of its name, so a schema is refused for a cycle that
-one of them would close, even one no validation would choose.
-
 [#json_schema-dialects]
 === Dialects
 

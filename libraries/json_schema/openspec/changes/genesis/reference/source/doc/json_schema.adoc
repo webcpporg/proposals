@@ -38,6 +38,8 @@ include::output.adoc[]
 
 include::numbers.adoc[]
 
+include::references.adoc[]
+
 include::regex.adoc[]
 
 include::limits.adoc[]

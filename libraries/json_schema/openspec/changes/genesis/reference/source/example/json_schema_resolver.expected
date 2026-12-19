@@ -1,0 +1,4 @@
+asked for urn:example:positive
+false
+asked for urn:example:missing
+the resolver failed: urn:example:missing
