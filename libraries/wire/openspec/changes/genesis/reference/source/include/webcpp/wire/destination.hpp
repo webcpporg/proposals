@@ -152,13 +152,19 @@ class sequence_input {
     std::optional<element> staged_;
 
 public:
-    /** Start a sequence that has not yet been cleared. */
+    /** Clear the sequence for a new root.
+        @param out Destination receiving complete elements.
+    */
     static void begin(T& out) { out.clear(); }
 
-    /** Whether an element has started and still needs input. */
+    /** Check the staged element.
+        @return True while an element still needs input.
+    */
     [[nodiscard]] bool active() const noexcept { return staged_.has_value(); }
 
-    /** Start or resume the next element. */
+    /** Start or resume the next element.
+        @return The staged value, valid until publication.
+    */
     element& current(T& /*out*/) {
         if (!staged_) {
             return staged_.emplace();
@@ -166,7 +172,11 @@ public:
         return *staged_;
     }
 
-    /** Publish the completed element, checking the destination's response. */
+    /** Publish the completed element.
+        @param out Sequence receiving the element.
+        @param ec Set on a refused insertion or an invalid state.
+        @return True if the sequence accepted the element.
+    */
     bool publish(T& out, boost::system::error_code& ec) {
         if (!staged_) {
             ec = failure<B>(errc::invalid_state);
@@ -202,11 +212,16 @@ public:
         pending_.reset();
     }
 
-    /** Whether the reader is partway through an element. */
+    /** Check the current slot.
+        @return True while the reader is partway through an element.
+    */
     [[nodiscard]] bool active() const noexcept { return active_; }
 
     /** Reuse the current slot or stage a new element with the same allocator.
+
         A rejected first element must not grow the vector.
+        @param out Vector supplying storage and the allocator.
+        @return The retained slot or a staged element, valid until publication.
     */
     V& current(sequence& out) {
         active_ = true;
@@ -226,7 +241,11 @@ public:
         return *pending_;
     }
 
-    /** Grow the sequence only when the new element is complete. */
+    /** Grow the sequence only when the new element is complete.
+        @param out Vector receiving the element.
+        @param ec Set if the vector refuses the element.
+        @return True after updating or appending the element.
+    */
     bool publish(sequence& out, boost::system::error_code& ec) {
         if (pending_) {
             if (!wire::commit<B>(out, std::move(*pending_), ec)) {
@@ -239,7 +258,9 @@ public:
         return true;
     }
 
-    /** Remove stale elements without releasing reserved capacity. */
+    /** Remove stale elements without releasing reserved capacity.
+        @param out Successfully decoded vector.
+    */
     void finish(sequence& out) const {
         while (out.size() > count_) {
             out.pop_back();

@@ -170,8 +170,8 @@ void per_value_state() {
     error_code ec;
     wire::drive(in, reader, ec);
     BOOST_TEST(!ec && reader.done());
-    BOOST_TEST(out == (model::manifest{.files = {{.name = "demo2", .size = 42}},
-                                       .tags = {{"k2", "v2"}}}));
+    BOOST_TEST(out ==
+               (model::manifest{.files = {{.name = "demo2", .size = 42}}, .tags = {{"k2", "v2"}}}));
 }
 
 void closed_records() {
