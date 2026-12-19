@@ -41,3 +41,4 @@ webcpp.run mapping : mapping.cpp ;
 webcpp.run output : output.cpp ;
 webcpp.run cursor : cursor.cpp ;
 webcpp.run wire_events : wire_events.cpp ;
+webcpp.run wire_mapping : wire_mapping.cpp ;
