@@ -40,10 +40,18 @@ SHALL be disjoint.
 - **WHEN** an owning decoder and a direct decoder encounter a second root in a single-root encoding
 - **THEN** both report an error, only the direct destination may contain the first root, and neither reports success
 
-#### Scenario: Optional operations
+#### Scenario: Native operations without Codecs
 
-- **WHEN** only the native target is present
-- **THEN** the native parser, cursor, view, projection, encoder and serializer remain usable without a complete conversion adapter
+- **WHEN** the program selects only a native component target
+- **THEN** the parser, cursor, views and encoder are usable without Codecs
+- **AND** the Bencode, MessagePack, BSON, UBJSON and CSV targets also provide projection and pull serialization
+
+#### Scenario: Optional CBOR binding
+
+- **GIVEN** a program that reads CBOR without Wire or Codecs through the `cbor` target
+- **WHEN** the program adds `cbor_wire` and includes `webcpp/data_formats/cbor/adapters/wire.hpp`
+- **THEN** it can project views and use the pull serializer without Codecs
+- **AND** complete conversions of Wire records require both `cbor_wire` and `cbor_codecs` with `webcpp/data_formats/cbor/adapters/wire/codecs.hpp`
 
 ### Requirement: Native structure and diagnostics
 
@@ -1633,8 +1641,9 @@ progress, a read before reset SHALL be `invalid_state`, and a failure SHALL pers
 
 ### Requirement: CSV C19 Codecs
 
-`webcpp/csv/codecs.hpp` SHALL specialize `codecs::value_codec` for `csv::format` and every table
-source, as text, with an exact `encoded_size`; the core headers SHALL NOT include Codecs.
+The header `webcpp/data_formats/csv/codecs.hpp` SHALL specialize `codecs::value_codec`
+for `csv::format` and every table source as text with an exact `encoded_size`.
+The core headers SHALL NOT include Codecs.
 
 #### Scenario: CSV C19 Short span
 
