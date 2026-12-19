@@ -186,6 +186,8 @@ template <class T>
         return make_error_code(errc::integer_overflow);
     } else {
         // value = -1 - argument; representable iff argument <= -(min + 1).
+        // The parentheses keep a windows.h min macro from expanding.
+        // NOLINTNEXTLINE(readability-redundant-parentheses)
         auto const limit = static_cast<std::uint64_t>(-((std::numeric_limits<T>::min)() + 1));
         if (e.argument > limit) {
             return make_error_code(errc::integer_overflow);
