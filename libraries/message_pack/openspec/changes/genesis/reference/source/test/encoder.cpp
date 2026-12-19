@@ -8,6 +8,7 @@
 // misuse, first-error retention, reset, budgets, sinks, compatibility mode,
 // UTF-8 checks, the deterministic profile, and lossless event copies.
 
+#include "support/bookkeeping.hpp"
 #include "support/common.hpp"
 
 #include <boost/core/lightweight_test.hpp>
@@ -707,6 +708,16 @@ void deterministic() {
     (void)bounded.str("abc");
     (void)bounded.nil();
     BOOST_TEST(bounded.str("abcd").error() == mp::errc::workspace_exhausted);
+#ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
+    // A resource that refuses the first key byte is reported, never thrown through. A debug
+    // MSVC STL asks the resource for a container's own bookkeeping in the container's noexcept
+    // constructor, where a refusal ends the program, so the case runs where containers keep none.
+    if (bookkeeping().bytes == 0) {
+        enc refused(sink, det, std::pmr::null_memory_resource());
+        (void)refused.begin_map(1);
+        BOOST_TEST(refused.str("a").error() == mp::errc::allocation_failure);
+    }
+#endif
     mp::encode_options tiny = det;
     tiny.max_key_bytes = 2;
     BOOST_TEST(failure(
@@ -725,6 +736,37 @@ void deterministic() {
                       (void)e.end_map();
                   }),
                   "82a162c0a161c0");
+}
+
+// A workspace, or a profile that retains no key, takes nothing from any resource, moved or not:
+// no standard container is constructed, for which a debug MSVC STL would allocate bookkeeping.
+void storage_without_containers() {
+    block_counter watched;
+    auto* const previous = std::pmr::set_default_resource(&watched);
+    {
+        std::array<std::byte, 32> storage{};
+        mp::span_sink sink(storage);
+        mp::encode_options det;
+        det.profile = mp::encoding_profile::deterministic;
+        std::array<std::byte, 8> keys{};
+        mp::encoder bounded(sink, det, mp::encoder_workspace{keys});
+        BOOST_TEST(bounded.begin_map(2).has_value());
+        BOOST_TEST(bounded.str("a").has_value());
+        BOOST_TEST(bounded.nil().has_value());
+        auto moved = std::move(bounded);
+        BOOST_TEST(moved.str("b").has_value());
+        BOOST_TEST(moved.nil().has_value());
+        BOOST_TEST(moved.end_map().has_value() && moved.done());
+        mp::encoder general(sink);
+        BOOST_TEST(general.begin_map(1).has_value());
+        BOOST_TEST(general.str("c").has_value());
+        auto relocated = std::move(general);
+        BOOST_TEST(relocated.nil().has_value());
+        BOOST_TEST(relocated.end_map().has_value() && relocated.done());
+        BOOST_TEST_EQ(hex_of(sink.written()), "82a161c0a162c081a163c0");
+    }
+    std::pmr::set_default_resource(previous);
+    BOOST_TEST_EQ(watched.blocks(), 0u);
 }
 
 void event_copies() {
@@ -793,6 +835,7 @@ int main() {
     budgets_and_sinks();
     compatibility_and_utf8();
     deterministic();
+    storage_without_containers();
     event_copies();
     return boost::report_errors();
 }

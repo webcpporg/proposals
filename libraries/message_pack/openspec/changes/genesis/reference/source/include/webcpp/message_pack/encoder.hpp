@@ -32,6 +32,7 @@
 #include <limits>
 #include <memory_resource>
 #include <new>
+#include <optional>
 #include <string_view>
 #include <type_traits>
 #include <vector>
@@ -158,7 +159,12 @@ class encoder {
     Sink sink_;
     encode_options options_;
     boost::container::small_vector<frame, 16> frames_{};
-    std::pmr::vector<std::byte> owned_keys_;
+    // Keys retained in memory of the resource. The vector is created with the first key byte to
+    // retain: the debug MSVC STL allocates bookkeeping through a standard container's allocator
+    // whenever one is constructed or moved, so an encoder that retains no key, or keeps its keys
+    // in a workspace, holds no container.
+    std::pmr::memory_resource* resource_{};
+    std::optional<std::pmr::vector<std::byte>> owned_keys_{};
     buffer fixed_keys_{};
     bool use_fixed_keys_{};
     std::size_t key_size_{};
@@ -183,7 +189,10 @@ class encoder {
     }
 
     [[nodiscard]] std::byte* keys() noexcept {
-        return use_fixed_keys_ ? fixed_keys_.data() : owned_keys_.data();
+        if (use_fixed_keys_) {
+            return fixed_keys_.data();
+        }
+        return owned_keys_ ? owned_keys_->data() : nullptr;
     }
 
     // Whether a value may start here, without changing any state.
@@ -266,11 +275,14 @@ class encoder {
             if (n > fixed_keys_.size() - key_size_) {
                 return reject(errc::workspace_exhausted);
             }
-        } else if (key_size_ + n > owned_keys_.size()) {
+        } else if (!owned_keys_ || key_size_ + n > owned_keys_->size()) {
 #ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
             try {
 #endif
-                owned_keys_.resize(key_size_ + n);
+                if (!owned_keys_) {
+                    owned_keys_.emplace(resource_);
+                }
+                owned_keys_->resize(key_size_ + n);
 #ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
             } catch (std::bad_alloc const&) {
                 return reject(errc::allocation_failure);
@@ -594,7 +606,7 @@ public:
     */
     explicit encoder(Sink sink, encode_options const& options = encode_options(),
                      std::pmr::memory_resource* resource = std::pmr::get_default_resource())
-        : sink_(static_cast<Sink&&>(sink)), options_(options), owned_keys_(resource) {}
+        : sink_(static_cast<Sink&&>(sink)), options_(options), resource_(resource) {}
 
     /** An encoder that retains keys only in caller storage.
         @param sink The sink handle, or a reference to a sink alive as long as the encoder.
@@ -604,7 +616,6 @@ public:
     encoder(Sink sink, encode_options const& options, encoder_workspace workspace)
         : sink_(static_cast<Sink&&>(sink)),
           options_(options),
-          owned_keys_(std::pmr::null_memory_resource()),
           fixed_keys_(workspace.keys),
           use_fixed_keys_(true) {}
 

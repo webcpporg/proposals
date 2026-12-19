@@ -257,6 +257,21 @@ void pmr() {
     }
     BOOST_TEST(memory.largest < 1024);
     BOOST_TEST_EQ(memory.live, 0u);
+    // Nothing at all is taken before the first record, not even a container's bookkeeping.
+    block_counter untouched;
+    BOOST_TEST(!views::parse_view(huge, unlimited(), &untouched));
+    BOOST_TEST_EQ(untouched.blocks(), 0u);
+#ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
+    // A resource that refuses is reported, never thrown through. A debug MSVC STL asks the
+    // resource for a container's own bookkeeping in the container's noexcept constructor, where
+    // a refusal ends the program, so the case runs where containers keep none.
+    if (bookkeeping().bytes == 0) {
+        auto const refused =
+            views::parse_view(input, mp::parse_options(), std::pmr::null_memory_resource());
+        BOOST_TEST(refused.error().code == mp::errc::allocation_failure);
+        BOOST_TEST_EQ(refused.error().offset, 0u);
+    }
+#endif
     // The initial capacity is a hint, never a limit.
     mp::parse_options hinted;
     hinted.initial_index_capacity = 2;
@@ -289,6 +304,22 @@ void fixed_storage() {
     BOOST_TEST(views::parse_view(input, exact, {}, mp::parser_workspace{enough}).has_value());
     std::vector<views::index_record> records(6);
     BOOST_TEST(views::parse_view(input, records).has_value());
+    // Caller records take nothing from any resource, and neither does moving the document: no
+    // standard container is constructed, for which a debug MSVC STL would allocate bookkeeping.
+    block_counter watched;
+    auto* const previous = std::pmr::set_default_resource(&watched);
+    {
+        std::array<views::index_record, 6> slots{};
+        auto kept =
+            views::parse_view(input, slots, mp::parse_options(), mp::parser_workspace{enough});
+        if (BOOST_TEST(kept.has_value())) {
+            auto const moved = std::move(*kept);
+            BOOST_TEST_EQ(moved.record_count(), 6u);
+            BOOST_TEST_EQ(*moved.root().at(1)->at(1)->as_int64(), 3);
+        }
+    }
+    std::pmr::set_default_resource(previous);
+    BOOST_TEST_EQ(watched.blocks(), 0u);
 }
 
 void budgets_and_framing() {

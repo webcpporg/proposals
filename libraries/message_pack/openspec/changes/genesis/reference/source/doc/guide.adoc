@@ -312,7 +312,10 @@ value: 12 bytes for inputs up to 4 GiB in a growable index, or one
 `index_record` per value in caller storage. The encoder holds nesting state
 and, under the deterministic profile only, the previous key of each open map
 in a `std::pmr` vector or in caller storage given as an `encoder_workspace`.
-Typed reading stages one record or scalar at a time and fills collections in
+The growable index and the key vector are created with their first record or
+key byte, so caller storage, or an encoder that retains no key, constructs no
+standard container: the debug MSVC STL allocates bookkeeping through the
+allocator of every container it constructs or moves. Typed reading stages one record or scalar at a time and fills collections in
 place. `parse_into` never reserves from a declared count. Projection reserves
 for a sequence before converting its elements, at most 1 MiB of them: a count
 is checked against the input bytes, one per element at least, not against the
