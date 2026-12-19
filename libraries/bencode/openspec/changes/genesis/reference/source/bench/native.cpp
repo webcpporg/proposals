@@ -8,6 +8,8 @@
 #include <webcpp/bencode/adapters.hpp>
 #include <webcpp/bencode/codecs.hpp>
 #include <webcpp/bencode/views.hpp>
+#include <webcpp/wire/cursor.hpp>
+#include <webcpp/wire/input.hpp>
 #ifdef BENCH_LIBTORRENT
 #include <libtorrent/bdecode.hpp>
 #endif
@@ -20,6 +22,7 @@
 
 namespace be = webcpp::bencode;
 namespace codecs = webcpp::codecs;
+namespace wire = webcpp::wire;
 using code = boost::system::error_code;
 using sample::observe;
 using sample::require;
@@ -175,6 +178,25 @@ void run(sample::fixture const& f, T const& expected, std::size_t payload_bytes)
             observe(h);
         });
     }
+    f.measure("cursor", [&](bool) {
+        code ec;
+        be::cursor c(bytes);
+        std::size_t seen = 0, payload = 0;
+        for (; !c.done(); c.next(ec)) {
+            auto const& e = c.current();
+            switch (e.type) {
+                case be::event_kind::bytes_part: payload += e.data.size(); break;
+                case be::event_kind::key:
+                case be::event_kind::integer_end:
+                case be::event_kind::bytes_end:
+                case be::event_kind::array_begin:
+                case be::event_kind::dictionary_begin: ++seen; break;
+                default: break;
+            }
+        }
+        require(!ec && seen == tokens && payload == payload_bytes, "cursor");
+        observe(seen);
+    });
     auto check_typed = [&](T const& value, bool verify) {
         if (verify)
             require(value == expected, "typed result");
@@ -185,6 +207,16 @@ void run(sample::fixture const& f, T const& expected, std::size_t payload_bytes)
         T value{};
         be::parse_into(value, std::string_view(f.wire), ec);
         require(!ec, "parse_into");
+        check_typed(value, verify);
+    });
+    f.measure("cursor_typed", [&](bool verify) {
+        code ec;
+        T value{};
+        be::cursor native(bytes);
+        be::adapters::wire_cursor events(native, ec);
+        wire::typed_reader<T, be::adapters::wire_binding> reader(value);
+        auto status = wire::drive(events, reader, ec);
+        require(!ec && status == wire::drive_status::stopped && events.done(), "cursor_typed");
         check_typed(value, verify);
     });
     f.measure("parser_for_64", [&](bool verify) {
