@@ -37,7 +37,7 @@ namespace webcpp::bson {
     | document, array | begin_map / end_map, begin_array / end_array (no count) |
     | element name | text at a key position |
     | string | text |
-    | int32, int64 | integer |
+    | int32, int64 | integer, with the type byte (0x10 or 0x12) in `subtype` |
     | double | floating, width 64, raw bits in `argument` |
     | boolean, null, undefined | boolean, null, undefined |
     | binary subtype 0x00 | bytes |
@@ -80,8 +80,12 @@ class wire_cursor {
                 w.argument = n.value;
                 w.number = n.number();
                 return w;
-            case element_type::int32: return wire::make_integer(n.int32());
-            case element_type::int64: return wire::make_integer(n.int64());
+            case element_type::int32:
+            case element_type::int64:
+                // The type byte keeps int32 and int64 apart for a lossless writer.
+                w = wire::make_integer(n.int64());
+                w.subtype = static_cast<std::int64_t>(n.type);
+                return w;
             case element_type::boolean:
                 w.kind = wire::event_kind::boolean;
                 w.argument = n.value;

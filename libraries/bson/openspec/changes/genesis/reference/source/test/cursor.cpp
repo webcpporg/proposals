@@ -279,6 +279,14 @@ void wire_drive() {
     BOOST_TEST(x.current().kind == wire::event_kind::integer);
     BOOST_TEST(x.current().negative);
     BOOST_TEST_EQ(x.current().argument, 0u);
+    BOOST_TEST_EQ(x.current().subtype, 0x12);
+    auto const a42 = valid_fixtures().front();
+    bson::wire_cursor i(a42, ec);
+    i.next(ec);
+    i.next(ec);
+    BOOST_TEST(i.current().kind == wire::event_kind::integer);
+    BOOST_TEST_EQ(i.current().argument, 42u);
+    BOOST_TEST_EQ(i.current().subtype, 0x10);
 
     auto const bins = valid_fixtures()[4];
     bson::wire_cursor b(bins, ec);
