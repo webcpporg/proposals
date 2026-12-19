@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-19
+webcpp:
+  library: codecs
+  title: "codecs: decode a complete value into a reusable destination"
+  kind: own
+  port_of: null
+  status: draft
+  release: null
+  implementation: https://github.com/webcpporg/codecs/tree/wire/decode-into
+  decided: null
