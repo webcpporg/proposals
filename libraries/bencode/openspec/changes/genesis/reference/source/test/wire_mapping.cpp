@@ -167,7 +167,7 @@ struct divergences {
 };
 
 // NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the run's tally
-divergences seen;
+divergences tally;
 
 /** Compare both paths on one input from the same initial destination.
     @return The native error code.
@@ -197,11 +197,11 @@ code agree(T const& initial, std::string_view bytes) {
     // record roots diverge, and neither path commits a failed record.
     BOOST_TEST(mapping_error(ec));
     if (r.ec == be::errc::unordered_dictionary_keys || r.ec == be::errc::duplicate_dictionary_key) {
-        ++seen.key_order;
+        ++tally.key_order;
     } else if (r.ec == be::errc::incomplete_document || r.ec == be::errc::incomplete_string) {
-        ++seen.truncation;
+        ++tally.truncation;
     } else {
-        ++seen.other;
+        ++tally.other;
     }
     BOOST_TEST(native == initial);
     BOOST_TEST(generic == initial);
@@ -392,9 +392,9 @@ void divergence_counts() {
     // The fixtures, the seeded corpus and the replacements above diverge
     // only in the documented ways, this many times. A change in either
     // reader that moves a check shows up here.
-    BOOST_TEST_EQ(seen.key_order, 459u);
-    BOOST_TEST_EQ(seen.truncation, 39u);
-    BOOST_TEST_EQ(seen.other, 0u);
+    BOOST_TEST_EQ(tally.key_order, 459u);
+    BOOST_TEST_EQ(tally.truncation, 39u);
+    BOOST_TEST_EQ(tally.other, 0u);
 }
 
 void inspection_policy() {
