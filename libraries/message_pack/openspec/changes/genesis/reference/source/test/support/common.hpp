@@ -18,7 +18,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
+#include <format>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -33,20 +33,22 @@ using boost::system::error_code;
 inline bytes hex(std::string_view text) {
     bytes out;
     int high = -1;
-    for (char c : text) {
+    for (char const c : text) {
         int v = -1;
-        if (c >= '0' && c <= '9')
+        if (c >= '0' && c <= '9') {
             v = c - '0';
-        else if (c >= 'a' && c <= 'f')
+        } else if (c >= 'a' && c <= 'f') {
             v = c - 'a' + 10;
-        else if (c >= 'A' && c <= 'F')
+        } else if (c >= 'A' && c <= 'F') {
             v = c - 'A' + 10;
-        if (v < 0)
+        }
+        if (v < 0) {
             continue;
+        }
         if (high < 0) {
             high = v;
         } else {
-            out.push_back(static_cast<std::byte>(high * 16 + v));
+            out.push_back(static_cast<std::byte>((high * 16) + v));
             high = -1;
         }
     }
@@ -55,12 +57,12 @@ inline bytes hex(std::string_view text) {
 
 /** Lower-case hex of bytes, without separators. */
 inline std::string hex_of(mp::byte_view data) {
-    static constexpr char digits[] = "0123456789abcdef";
+    constexpr std::string_view digits = "0123456789abcdef";
     std::string out;
-    for (auto b : data) {
+    for (auto const b : data) {
         auto const v = std::to_integer<unsigned>(b);
-        out += digits[v >> 4];
-        out += digits[v & 15];
+        out += digits[v >> 4u];
+        out += digits[v & 15u];
     }
     return out;
 }
@@ -73,7 +75,7 @@ inline bytes join(bytes a, bytes const& b) {
 
 /** n copies of one byte. */
 inline bytes repeat(std::size_t n, std::uint8_t value) {
-    return bytes(n, static_cast<std::byte>(value));
+    return {n, static_cast<std::byte>(value)};
 }
 
 /** The name of a wire format. */
@@ -82,7 +84,8 @@ inline char const* name_of(mp::format f) {
         "pfix",  "nfix",  "u8",    "u16",   "u32",    "u64",    "i8",     "i16",    "i32",
         "i64",   "nil",   "false", "true",  "f32",    "f64",    "fixstr", "str8",   "str16",
         "str32", "bin8",  "bin16", "bin32", "fixarr", "arr16",  "arr32",  "fixmap", "map16",
-        "map32", "fext1", "fext2", "fext4", "fext8",  "fext16", "ext8",   "ext16",  "ext32"};
+        "map32", "fext1", "fext2", "fext4", "fext8",  "fext16", "ext8",   "ext16",  "ext32",
+    };
     return names[static_cast<std::size_t>(f)];
 }
 
@@ -91,16 +94,11 @@ inline std::string value_text(mp::event const& e, mp::byte_view payload) {
     using enum mp::event_kind;
     switch (e.kind) {
         case nil: return "nil";
-        case boolean: return e.bits ? "true" : "false";
+        case boolean: return (e.bits != 0u) ? "true" : "false";
         case integer:
             return e.negative ? std::to_string(static_cast<std::int64_t>(e.bits))
                               : std::to_string(e.bits);
-        case floating: {
-            char buf[32];
-            std::snprintf(buf, sizeof buf, "f%u:%llx", static_cast<unsigned>(e.width()),
-                          static_cast<unsigned long long>(e.bits));
-            return buf;
-        }
+        case floating: return std::format("f{}:{:x}", static_cast<unsigned>(e.width()), e.bits);
         case str: return "s'" + hex_of(payload) + "'";
         case bin: return "b'" + hex_of(payload) + "'";
         case ext: return "x" + std::to_string(e.ext_type) + "'" + hex_of(payload) + "'";
@@ -114,9 +112,10 @@ inline std::string value_text(mp::event const& e, mp::byte_view payload) {
 
 /** A logical event: value text, or with the exact format, position, depth and offset. */
 inline std::string render(mp::event const& e, mp::byte_view payload, bool exact) {
-    if (!exact)
+    if (!exact) {
         return value_text(e, payload);
-    static constexpr char where[] = "rekv";
+    }
+    constexpr std::string_view where = "rekv";
     std::string out;
     out += where[static_cast<std::size_t>(e.where)];
     out += std::to_string(e.depth);
@@ -141,8 +140,9 @@ struct collector {
             e.kind == mp::event_kind::ext) {
             ++fragments;
             pending.append(mp::as_text(e.data));
-            if (e.partial)
+            if (e.partial) {
                 return;
+            }
             events.push_back(render(e, mp::as_bytes(pending), exact));
             pending.clear();
             return;
@@ -161,23 +161,23 @@ struct trace {
 };
 
 /** All events of a cursor. */
-inline trace by_cursor(mp::byte_view input, mp::parse_options const& options = {},
+inline trace by_cursor(mp::byte_view input, mp::parse_options const& options = mp::parse_options(),
                        mp::framing mode = mp::framing::single, bool exact = true) {
-    collector c{exact};
+    collector c{.exact = exact};
     mp::cursor in(input, options, mode);
     error_code ec = in.error();
     while (!in.done()) {
         c.add(in.current());
         in.next(ec);
     }
-    return {c.events, ec, ec ? in.error_offset() : 0};
+    return {.events = c.events, .ec = ec, .offset = ec ? in.error_offset() : 0};
 }
 
 /** A handler that records every native event. */
 struct recording_handler {
     collector out{};
 
-    bool on_event(mp::event const& e, error_code&) {
+    bool on_event(mp::event const& e, error_code& /*unused*/) {
         out.add(e);
         return true;
     }
@@ -189,7 +189,7 @@ struct recording_handler {
     of them, as the single-root readers report them.
 */
 inline trace by_parser(mp::byte_view input, std::size_t chunk = 0,
-                       mp::parse_options const& options = {}, bool exact = true) {
+                       mp::parse_options const& options = mp::parse_options(), bool exact = true) {
     mp::basic_parser<recording_handler> p(options);
     p.handler().out.exact = exact;
     error_code ec;
@@ -203,21 +203,27 @@ inline trace by_parser(mp::byte_view input, std::size_t chunk = 0,
             at += p.write_some(!last, input.subspan(at, n), ec);
         }
     }
-    if (ec)
-        return {p.handler().out.events, ec, p.error_offset()};
-    if (at != input.size())
-        return {p.handler().out.events, mp::errc::trailing_data, at};
-    return {p.handler().out.events, {}, 0};
+    if (ec) {
+        return {.events = p.handler().out.events, .ec = ec, .offset = p.error_offset()};
+    }
+    if (at != input.size()) {
+        return {.events = p.handler().out.events, .ec = mp::errc::trailing_data, .offset = at};
+    }
+    return {.events = p.handler().out.events, .ec = {}, .offset = 0};
 }
 
 /** Whether two readers agree: the same failure and offset, or the same events. */
 inline bool agree(trace const& a, trace const& b) {
-    if (a.ec || b.ec)
+    if (a.ec || b.ec) {
         return a.ec == b.ec && a.offset == b.offset;
+    }
     return a.events == b.events;
 }
 
 /** Synthesize the events of a value from a view, recursively. */
+// The recursion follows the nesting of a test's own input, which the parser has accepted under
+// its depth budget.
+// NOLINTNEXTLINE(misc-no-recursion)
 inline void walk(mp::views::value_view v, mp::position where, std::uint32_t depth, collector& out) {
     mp::event e{};
     e.format = v.format();
@@ -250,8 +256,9 @@ inline void walk(mp::views::value_view v, mp::position where, std::uint32_t dept
             e.kind = mp::event_kind::begin_array;
             out.add(e);
             auto const elements = v.as_array();
-            for (auto child : *elements)
+            for (auto const child : *elements) {
                 walk(child, mp::position::element, depth + 1, out);
+            }
             e.kind = mp::event_kind::end_array;
             e.offset = v.offset() + v.encoded_size();
             out.add(e);
@@ -276,22 +283,24 @@ inline void walk(mp::views::value_view v, mp::position where, std::uint32_t dept
 }
 
 /** All events of a view index over the whole input. */
-inline trace by_view(mp::byte_view input, mp::parse_options const& options = {},
+inline trace by_view(mp::byte_view input, mp::parse_options const& options = mp::parse_options(),
                      bool exact = true) {
     auto doc = mp::views::parse_view(input, options);
-    if (!doc)
-        return {{}, doc.error().code, doc.error().offset};
-    collector c{exact};
+    if (!doc) {
+        return {.events = {}, .ec = doc.error().code, .offset = doc.error().offset};
+    }
+    collector c{.exact = exact};
     walk(doc->root(), mp::position::root, 0, c);
-    return {c.events, {}, 0};
+    return {.events = c.events, .ec = {}, .offset = 0};
 }
 
 /** Join event texts with spaces. */
 inline std::string joined(std::vector<std::string> const& events) {
     std::string out;
     for (auto const& e : events) {
-        if (!out.empty())
+        if (!out.empty()) {
             out += ' ';
+        }
         out += e;
     }
     return out;
@@ -300,16 +309,18 @@ inline std::string joined(std::vector<std::string> const& events) {
 /** Value-level events of the single root in the input, or the error name. */
 inline std::string values(mp::byte_view input, mp::parse_options const& options = {}) {
     auto const t = by_cursor(input, options, mp::framing::single, false);
-    if (t.ec)
+    if (t.ec) {
         return "error:" + t.ec.message() + "@" + std::to_string(t.offset);
+    }
     return joined(t.events);
 }
 
 /** Exact events of the single root in the input, or the error name. */
 inline std::string exact(mp::byte_view input, mp::parse_options const& options = {}) {
     auto const t = by_cursor(input, options, mp::framing::single, true);
-    if (t.ec)
+    if (t.ec) {
         return "error:" + t.ec.message() + "@" + std::to_string(t.offset);
+    }
     return joined(t.events);
 }
 
@@ -320,14 +331,14 @@ inline std::string exact(mp::byte_view input, mp::parse_options const& options =
     bits (wasm32), a root claiming about 2^32 bytes or members cannot fit the
     address space, so the input budget refuses it before the remaining bytes do.
 */
-inline std::string huge_claim_error() {
+inline std::string_view huge_claim_error() {
     return sizeof(std::size_t) < 8 ? "error:input_limit_exceeded@0" : "error:incomplete@0";
 }
 
 /** Budgets that never stop a test input. */
 inline mp::parse_options unlimited() {
     mp::parse_options o;
-    o.max_depth = 1u << 20;
+    o.max_depth = 1u << 20u;
     o.max_input_bytes = static_cast<std::size_t>(-1);
     o.max_payload_bytes = static_cast<std::size_t>(-1);
     o.max_items = static_cast<std::size_t>(-1);
@@ -340,7 +351,7 @@ inline mp::parse_options unlimited() {
 template <class F>
 bytes encode(F&& f, mp::encode_options const& options = {}) {
     bytes out;
-    mp::append_sink<bytes> sink(out);
+    mp::append_sink<bytes> const sink(out);
     mp::encoder<mp::append_sink<bytes>> e(sink, options);
     f(e);
     return out;

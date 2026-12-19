@@ -25,6 +25,7 @@
 #include <boost/multi_index_container.hpp>
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
@@ -123,12 +124,12 @@ class largest_request final : public std::pmr::memory_resource {
         std::pmr::new_delete_resource()->deallocate(p, n, align);
     }
 
-    bool do_is_equal(std::pmr::memory_resource const& other) const noexcept override {
+    [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& other) const noexcept override {
         return this == &other;
     }
 
 public:
-    std::size_t largest() const noexcept { return largest_; }
+    [[nodiscard]] std::size_t largest() const noexcept { return largest_; }
 };
 
 }  // namespace
@@ -293,7 +294,7 @@ void shared_fixtures() {
     BOOST_TEST(raised);
     raised = false;
     try {
-        (void)mp::serialize(blobs{"\xff", {}});
+        (void)mp::serialize(blobs{.text = "\xff", .data = {}});
     } catch (boost::system::system_error const& e) {
         raised = e.code() == mp::errc::invalid_utf8;
     }
@@ -366,7 +367,7 @@ void integers() {
 
 void text_and_bytes() {
     error_code ec;
-    blobs const value{"h\xc3\xa9", {std::byte{0}, std::byte{0xff}}};
+    blobs const value{.text = "h\xc3\xa9", .data = {std::byte{0}, std::byte{0xff}}};
     auto const wire_bytes = hex("82 a4 74 65 78 74 a3 68 c3 a9 a4 64 61 74 61 c4 02 00 ff");
     BOOST_TEST_EQ(hex_of(encode(value)), hex_of(wire_bytes));
     BOOST_TEST(parsed<blobs>(wire_bytes, ec) == value);
@@ -410,7 +411,7 @@ void text_and_bytes() {
 void float_widths() {
     error_code ec;
     // float keeps binary32, double keeps binary64, NaN payloads and signed zeroes included.
-    floats const value{std::bit_cast<float>(0x7f800001u), -0.0};
+    floats const value{.narrow = std::bit_cast<float>(0x7f800001u), .wide = -0.0};
     auto const out = encode(value);
     BOOST_TEST_EQ(hex_of(out), "82a66e6172726f77ca7f800001a477696465cb8000000000000000");
     auto const back = parsed<floats>(out, ec);
@@ -442,7 +443,7 @@ void float_widths() {
 
 void timestamps() {
     error_code ec;
-    stamped const value{{1514862245, 678901234}};
+    stamped const value{{.seconds = 1514862245, .nanoseconds = 678901234}};
     auto const out = encode(value);
     BOOST_TEST_EQ(hex_of(out), "81a26174d7ffa1dcd7c85a4af6a5");
     BOOST_TEST(parsed<stamped>(out, ec) == value);
@@ -491,7 +492,10 @@ void deterministic_profile() {
     mp::encode_options options{};
     options.profile = mp::encoding_profile::deterministic;
     // Record keys in the order of their encodings: a4 "tags" before a5 "files".
-    manifest m{{{"b", 1}, {"a", 2}}, {{"zz", "1"}, {"y", "2"}, {"xxx", "3"}, {"", "4"}}};
+    manifest m{
+        .files = {{.name = "b", .size = 1}, {.name = "a", .size = 2}},
+        .tags = {{"zz", "1"}, {"y", "2"}, {"xxx", "3"}, {"", "4"}},
+    };
     auto const out = encode(m, options);
     BOOST_TEST_EQ(hex_of(out),
                   "82a47461677384a0a134a179a132a27a7aa131a3787878a133a566696c657392"
@@ -502,14 +506,16 @@ void deterministic_profile() {
 
     // Integer keys sort by their minimal encodings: 00 < 7f < cc 80 < d0 df < ff.
     std::map<std::int32_t, bool> const keys{
-        {-33, true}, {-1, true}, {0, true}, {127, true}, {128, true}};
+        {-33, true}, {-1, true}, {0, true}, {127, true}, {128, true},
+    };
     BOOST_TEST_EQ(hex_of(encode(keys, options)), "8500c37fc3cc80c3d0dfc3ffc3");
     // In compatibility mode a 32-byte key takes str16, still after shorter keys.
     options.compatibility = true;
     std::map<std::string, bool> const texts{{std::string(32, 'a'), true}, {"b", true}};
     std::string expected = "82a162c3da0020";
-    for (int i = 0; i < 32; ++i)
+    for (int i = 0; i < 32; ++i) {
         expected += "61";
+    }
     BOOST_TEST_EQ(hex_of(encode(texts, options)), expected + "c3");
 }
 
@@ -518,7 +524,10 @@ void container_destinations() {
     auto const two =
         hex("92 82 a4 6e 61 6d 65 a1 61 a6 6c 65 6e 67 74 68 01"
             " 82 a4 6e 61 6d 65 a1 62 a6 6c 65 6e 67 74 68 02");
-    boost::container::vector<file_entry> const expected{{"a", 1}, {"b", 2}};
+    boost::container::vector<file_entry> const expected{
+        {.name = "a", .size = 1},
+        {.name = "b", .size = 2},
+    };
     BOOST_TEST(parsed<boost::container::vector<file_entry>>(two, ec) == expected);
     BOOST_TEST(!ec);
     BOOST_TEST(projected<boost::container::vector<file_entry>>(two, ec) == expected);
@@ -593,7 +602,7 @@ void incremental() {
     // Every split into two writes.
     for (std::size_t k = 0; k <= input.size(); ++k) {
         manifest out{};
-        mp::parser_for<manifest> p(mp::parse_options{}, &out);
+        mp::parser_for<manifest> p(mp::parse_options(), &out);
         error_code ec;
         auto const first = p.write_some(true, mp::byte_view(input).first(k), ec);
         BOOST_TEST(!ec);
@@ -608,10 +617,11 @@ void incremental() {
     // One byte at a time, with a field whose default value must be replaced.
     auto const label = hex("81 a5 6c 61 62 65 6c a5 68 65 6c 6c 6f");
     defaults out{};
-    mp::parser_for<defaults> p(mp::parse_options{}, &out);
+    mp::parser_for<defaults> p(mp::parse_options(), &out);
     error_code ec;
-    for (std::size_t i = 0; i < label.size() && !ec; ++i)
+    for (std::size_t i = 0; i < label.size() && !ec; ++i) {
         (void)p.write_some(i + 1 < label.size(), mp::byte_view(label).subspan(i, 1), ec);
+    }
     BOOST_TEST(!ec);
     BOOST_TEST(p.done());
     BOOST_TEST_EQ(out.label, "hello");
@@ -620,7 +630,7 @@ void incremental() {
     auto const split = hex("81 a5 6c 61 62 65 6c a2 c3 a9");
     for (std::size_t k = 0; k <= split.size(); ++k) {
         defaults d{};
-        mp::parser_for<defaults> q(mp::parse_options{}, &d);
+        mp::parser_for<defaults> q(mp::parse_options(), &d);
         error_code e2;
         (void)q.write_some(true, mp::byte_view(split).first(k), e2);
         (void)q.write_some(false, mp::byte_view(split).subspan(k), e2);
@@ -630,11 +640,12 @@ void incremental() {
     auto const bad = hex("81 a5 6c 61 62 65 6c a2 c3 28");
     for (std::size_t k = 0; k <= bad.size(); ++k) {
         defaults d{};
-        mp::parser_for<defaults> q(mp::parse_options{}, &d);
+        mp::parser_for<defaults> q(mp::parse_options(), &d);
         error_code e2;
         (void)q.write_some(true, mp::byte_view(bad).first(k), e2);
-        if (!e2)
+        if (!e2) {
             (void)q.write_some(false, mp::byte_view(bad).subspan(k), e2);
+        }
         BOOST_TEST(e2 == mp::errc::invalid_utf8);
     }
     // After reset the next root fills the destination again.
@@ -643,11 +654,11 @@ void incremental() {
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(out.label, "x");
     // A typed failure is located like a syntax failure.
-    mp::parser_for<file_entry> located(mp::parse_options{}, nullptr);
+    mp::parser_for<file_entry> located(mp::parse_options(), nullptr);
     (void)located.write_some(false, mp::byte_view(hex(model::file_entry_hex)), ec);
     BOOST_TEST(ec == mp::errc::invalid_argument);
     file_entry entry{};
-    mp::parser_for<file_entry> wrong(mp::parse_options{}, &entry);
+    mp::parser_for<file_entry> wrong(mp::parse_options(), &entry);
     (void)wrong.write_some(false,
                            mp::byte_view(hex("82 a4 6e 61 6d 65 01 a6 6c 65 6e 67 74 68 2a")), ec);
     BOOST_TEST(ec == mp::errc::type_mismatch);
@@ -680,14 +691,14 @@ void projection_reserve() {
     input.resize(input.size() + n, std::byte{0x80});
     auto const doc = mp::parse_view(input);
     BOOST_TEST(doc.has_value());
-    BOOST_TEST(n * sizeof(wide_record) > (std::size_t{1} << 20));
+    BOOST_TEST(n * sizeof(wide_record) > (std::size_t{1} << 20u));
     largest_request projected_resource;
     std::pmr::vector<wide_record> out(&projected_resource);
     error_code ec;
     adapters::project(doc->root(), out, ec);
     BOOST_TEST(ec == mp::errc::missing_field);
     BOOST_TEST(out.empty());
-    BOOST_TEST_LE(projected_resource.largest(), std::size_t{1} << 20);
+    BOOST_TEST_LE(projected_resource.largest(), std::size_t{1} << 20u);
     largest_request parsed_resource;
     std::pmr::vector<wide_record> direct(&parsed_resource);
     mp::parse_into(direct, mp::byte_view(input), ec);
@@ -711,10 +722,12 @@ error_code split_into(T& out, bytes const& input, std::size_t k, mp::parse_optio
     mp::parser_for<T> p(options, &out);
     error_code ec;
     (void)p.write_some(true, mp::byte_view(input).first(k), ec);
-    if (!ec)
+    if (!ec) {
         (void)p.write_some(false, mp::byte_view(input).subspan(k), ec);
-    if (!ec && !p.done())
+    }
+    if (!ec && !p.done()) {
         ec = mp::errc::incomplete;
+    }
     return ec;
 }
 
@@ -730,11 +743,17 @@ void fragmented_timestamps() {
         mp::timestamp value;
     };
 
-    stamp_case const valid[] = {
-        {"d6 ff 00 00 00 01", {1, 0}},
-        {"d7 ff a1 dc d7 c8 5a 4a f6 a5", {1514862245, 678901234}},
-        {"c7 0c ff 1d cd 65 00 ff ff ff ff ff ff ff ff", {-1, 500000000}},
-    };
+    auto const valid = std::to_array<stamp_case>({
+        {.wire = "d6 ff 00 00 00 01", .value = {.seconds = 1, .nanoseconds = 0}},
+        {
+            .wire = "d7 ff a1 dc d7 c8 5a 4a f6 a5",
+            .value = {.seconds = 1514862245, .nanoseconds = 678901234},
+        },
+        {
+            .wire = "c7 0c ff 1d cd 65 00 ff ff ff ff ff ff ff ff",
+            .value = {.seconds = -1, .nanoseconds = 500000000},
+        },
+    });
     for (auto const& c : valid) {
         auto const input = hex(c.wire);
         for (auto const& options : {opaque, mp::parse_options{}}) {
@@ -751,8 +770,10 @@ void fragmented_timestamps() {
     }
     // Bad layouts fail the same way at every split: a length other than 4,
     // 8 or 12, and nanoseconds of one billion.
-    for (auto const wire : {std::string_view("c7 05 ff 00 00 00 00 01"),
-                            std::string_view("c7 0c ff 3b 9a ca 00 00 00 00 00 00 00 00 00")}) {
+    for (auto const wire : {
+             std::string_view("c7 05 ff 00 00 00 00 01"),
+             std::string_view("c7 0c ff 3b 9a ca 00 00 00 00 00 00 00 00 00"),
+         }) {
         auto const input = hex(wire);
         for (std::size_t k = 0; k <= input.size(); ++k) {
             mp::timestamp t{};
@@ -780,8 +801,9 @@ error_code offer(T& out, std::initializer_list<wire::event> events) {
     error_code ec;
     for (auto const& e : events) {
         reader(e, ec);
-        if (ec)
+        if (ec) {
             return ec;
+        }
     }
     return reader.done() ? error_code{} : make_error_code(mp::errc::incomplete);
 }
@@ -833,7 +855,7 @@ public:
 
     char const* name() const noexcept override { return "probe"; }
 
-    std::string message(int) const override { return {}; }
+    std::string message(int /*ev*/) const override { return {}; }
 };
 
 void error_domain() {
@@ -859,40 +881,43 @@ void error_domain() {
     BOOST_TEST_EQ(std::string_view(category.name()), "webcpp.message_pack");
     BOOST_TEST(category == same_identity{});
     BOOST_TEST(mp::make_error_code(mp::errc::success).category() == category);
-    constexpr std::string_view names[] = {"success",
-                                          "incomplete",
-                                          "reserved_marker",
-                                          "invalid_timestamp",
-                                          "trailing_data",
-                                          "depth_limit_exceeded",
-                                          "input_limit_exceeded",
-                                          "payload_limit_exceeded",
-                                          "item_limit_exceeded",
-                                          "element_limit_exceeded",
-                                          "invalid_utf8",
-                                          "type_mismatch",
-                                          "integer_overflow",
-                                          "key_not_found",
-                                          "index_out_of_range",
-                                          "invalid_state",
-                                          "invalid_argument",
-                                          "handler_error",
-                                          "insufficient_buffer",
-                                          "output_limit_exceeded",
-                                          "count_mismatch",
-                                          "length_overflow",
-                                          "invalid_width",
-                                          "workspace_exhausted",
-                                          "allocation_failure",
-                                          "unsupported_value",
-                                          "missing_field",
-                                          "unknown_field",
-                                          "duplicate_key",
-                                          "sink_rejected",
-                                          "unordered_keys",
-                                          "unsupported_shape"};
-    for (std::size_t i = 0; i < std::size(names); ++i)
+    constexpr auto names = std::to_array<std::string_view>({
+        "success",
+        "incomplete",
+        "reserved_marker",
+        "invalid_timestamp",
+        "trailing_data",
+        "depth_limit_exceeded",
+        "input_limit_exceeded",
+        "payload_limit_exceeded",
+        "item_limit_exceeded",
+        "element_limit_exceeded",
+        "invalid_utf8",
+        "type_mismatch",
+        "integer_overflow",
+        "key_not_found",
+        "index_out_of_range",
+        "invalid_state",
+        "invalid_argument",
+        "handler_error",
+        "insufficient_buffer",
+        "output_limit_exceeded",
+        "count_mismatch",
+        "length_overflow",
+        "invalid_width",
+        "workspace_exhausted",
+        "allocation_failure",
+        "unsupported_value",
+        "missing_field",
+        "unknown_field",
+        "duplicate_key",
+        "sink_rejected",
+        "unordered_keys",
+        "unsupported_shape",
+    });
+    for (std::size_t i = 0; i < std::size(names); ++i) {
         BOOST_TEST_EQ(category.message(static_cast<int>(i)), names[i]);
+    }
     BOOST_TEST_EQ(category.message(static_cast<int>(std::size(names))), "unknown_error");
     BOOST_TEST_EQ(static_cast<int>(mp::errc::unsupported_shape), 31);
 }

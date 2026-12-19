@@ -73,10 +73,12 @@ template <text_policy Text, wire_source T>
 boost::system::result<std::size_t> count_value(encode_options const& options, T const& value) {
     count_sink counter;
     encoder writer(counter, options);
-    if (auto const written = adapters::write<Text>(writer, value); !written)
+    if (auto const written = adapters::write<Text>(writer, value); !written) {
         return written.error();
-    if (auto const complete = writer.finish(); !complete)
+    }
+    if (auto const complete = writer.finish(); !complete) {
         return complete.error();
+    }
     return writer.bytes_written();
 }
 
@@ -110,11 +112,15 @@ struct value_codec<message_pack::formats::basic_message_pack_t<Text>, T> {
     */
     static std::size_t encoded_size(format_type const& fmt, T const& value) {
         auto const n = message_pack::adapters::detail::count_value<Text>(fmt.writing, value);
-        if (n)
+        if (n) {
             return *n;
+        }
         if (n.error() == message_pack::errc::output_limit_exceeded ||
-            n.error() == message_pack::errc::length_overflow)
+            n.error() == message_pack::errc::length_overflow) {
+            // The parentheses keep <windows.h>'s max macro from expanding.
+            // NOLINTNEXTLINE(readability-redundant-parentheses)
             return (std::numeric_limits<std::size_t>::max)();
+        }
         return 0;
     }
 
@@ -129,25 +135,29 @@ struct value_codec<message_pack::formats::basic_message_pack_t<Text>, T> {
         if (out.empty()) {
             // Every MessagePack root takes at least one byte: report a sizing failure first.
             auto const n = message_pack::adapters::detail::count_value<Text>(fmt.writing, value);
-            if (!n)
+            if (!n) {
                 return n.error();
+            }
             return error::output_too_small;
         }
         message_pack::basic_serializer<Text> writer;
         writer.reset(std::addressof(value), fmt.writing);
         boost::system::error_code ec;
         auto const bytes = writer.read(std::as_writable_bytes(out), ec);
-        if (ec)
+        if (ec) {
             return ec;
+        }
         if (!writer.done()) {
             // A full buffer can leave steps that write nothing, such as the
             // end of a map: one more read finishes them or proves the output short.
             std::array<std::byte, 1> probe{};
             auto const more = writer.read(std::span<std::byte>(probe), ec);
-            if (ec)
+            if (ec) {
                 return ec;
-            if (!more.empty() || !writer.done())
+            }
+            if (!more.empty() || !writer.done()) {
                 return error::output_too_small;
+            }
         }
         return bytes.size();
     }
@@ -164,8 +174,9 @@ struct value_codec<message_pack::formats::basic_message_pack_t<Text>, T> {
         T value{};
         boost::system::error_code ec;
         message_pack::parse_into<Text>(value, std::as_bytes(input), ec, fmt.reading, fmt.mapping);
-        if (ec)
+        if (ec) {
             return ec;
+        }
         return value;
     }
 };

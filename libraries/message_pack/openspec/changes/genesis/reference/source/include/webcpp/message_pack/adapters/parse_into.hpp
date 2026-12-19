@@ -63,13 +63,14 @@ public:
         @return False on failure.
     */
     bool on_event(event const& e, boost::system::error_code& ec) {
-        if (!out_) {
+        if (out_ == nullptr) {
             ec = make_error_code(errc::invalid_argument);
             return false;
         }
         bool const closing = e.kind == event_kind::end_array || e.kind == event_kind::end_map;
-        if (e.where == position::root && !closing && e.fragment_offset == 0)
+        if (e.where == position::root && !closing && e.fragment_offset == 0) {
             reader_.emplace(*out_, mapping_);
+        }
         if (!reader_) {
             ec = make_error_code(errc::invalid_state);
             return false;
@@ -125,11 +126,13 @@ using parser_for = basic_parser<adapters::detail::into_handler<T, Text>>;
 */
 template <text_policy Text = text_policy::utf8, adapters::wire_destination T>
 void parse_into(T& out, byte_view input, boost::system::error_code& ec,
-                parse_options const& options = {}, wire::project_options mapping = {}) {
+                parse_options const& options = parse_options(),
+                wire::project_options mapping = {}) {
     parser_for<T, Text> parser(options, &out, mapping);
     auto const used = parser.write_some(false, input, ec);
-    if (ec)
+    if (ec) {
         return;
+    }
     if (!parser.done()) {
         ec = make_error_code(errc::incomplete);
         return;
@@ -138,8 +141,9 @@ void parse_into(T& out, byte_view input, boost::system::error_code& ec,
         ec = make_error_code(errc::trailing_data);
         return;
     }
-    if (!parser.handler().done())
+    if (!parser.handler().done()) {
         ec = make_error_code(errc::invalid_state);
+    }
 }
 
 /** Decode one complete root held in characters, embedded zeroes included.
@@ -153,7 +157,8 @@ void parse_into(T& out, byte_view input, boost::system::error_code& ec,
 */
 template <text_policy Text = text_policy::utf8, adapters::wire_destination T>
 void parse_into(T& out, std::string_view input, boost::system::error_code& ec,
-                parse_options const& options = {}, wire::project_options mapping = {}) {
+                parse_options const& options = parse_options(),
+                wire::project_options mapping = {}) {
     message_pack::parse_into<Text>(out, as_bytes(input), ec, options, mapping);
 }
 
@@ -168,8 +173,11 @@ void parse_into(T& out, std::string_view input, boost::system::error_code& ec,
     @param mapping Policy for record keys the destination does not describe.
 */
 template <text_policy Text = text_policy::utf8, adapters::wire_destination T, std::size_t N>
+// A string literal's array keeps its length, embedded zeroes included, in its type.
+// NOLINTNEXTLINE(modernize-avoid-c-arrays)
 void parse_into(T& out, char const (&input)[N], boost::system::error_code& ec,
-                parse_options const& options = {}, wire::project_options mapping = {}) {
+                parse_options const& options = parse_options(),
+                wire::project_options mapping = {}) {
     message_pack::parse_into<Text>(out, message_pack::as_bytes(input), ec, options, mapping);
 }
 
@@ -186,12 +194,13 @@ void parse_into(T& out, char const (&input)[N], boost::system::error_code& ec,
 template <text_policy Text = text_policy::utf8, adapters::wire_destination T, class Input>
     requires std::convertible_to<Input const&, byte_view> ||
              std::convertible_to<Input const&, std::string_view>
-void parse_into(T& out, Input const& input, parse_options const& options = {},
+void parse_into(T& out, Input const& input, parse_options const& options = parse_options(),
                 wire::project_options mapping = {}) {
     boost::system::error_code ec;
     message_pack::parse_into<Text>(out, input, ec, options, mapping);
-    if (ec)
+    if (ec) {
         boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+    }
 }
 #endif
 

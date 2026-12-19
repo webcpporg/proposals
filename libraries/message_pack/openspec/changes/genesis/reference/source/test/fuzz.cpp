@@ -12,6 +12,7 @@
 
 #include "support/common.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <span>
@@ -21,17 +22,19 @@ namespace {
 using namespace test;
 
 void require(bool condition) {
-    if (!condition)
+    if (!condition) {
         std::abort();
+    }
 }
 
 void check_view(mp::byte_view input, mp::parse_options const& options) {
     auto doc = mp::views::parse_view(input, options);
-    if (!doc)
+    if (!doc) {
         return;
+    }
     auto const root = doc->root();
     require(root.encoded_size() == input.size() && root.encoded_bytes().data() == input.data());
-    for (auto v : mp::views::descendants(root)) {
+    for (auto const v : mp::views::descendants(root)) {
         require(v.offset() + v.encoded_size() <= input.size());
         require(v.encoded_bytes().data() == input.data() + v.offset());
         auto const payload = v.payload();
@@ -65,7 +68,7 @@ void check(mp::byte_view input, mp::parse_options const& options, std::size_t ch
     // Every event copies back to the same bytes.
     bytes copy;
     {
-        mp::append_sink<bytes> sink(copy);
+        mp::append_sink<bytes> const sink(copy);
         mp::encode_options writing;
         writing.timestamps = options.timestamps;
         mp::encoder<mp::append_sink<bytes>> e(sink, writing);
@@ -77,18 +80,20 @@ void check(mp::byte_view input, mp::parse_options const& options, std::size_t ch
         }
         require(e.done());
     }
-    require(copy.size() == input.size() &&
-            std::equal(copy.begin(), copy.end(), input.begin(), input.end()));
+    require(copy.size() == input.size() && std::ranges::equal(copy, input));
 }
 
 }  // namespace
 
+// libFuzzer calls the target by this name.
+// NOLINTNEXTLINE(readability-identifier-naming)
 extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size) {
-    if (size > 65536)
+    if (size > 65536) {
         return 0;
+    }
     auto const input = std::as_bytes(std::span(data, size));
-    auto const chunk = size ? 1 + data[size / 2] % 7 : 1;
-    check(input, {}, chunk);
+    auto const chunk = (size != 0u) ? 1 + (data[size / 2] % 7) : 1;
+    check(input, mp::parse_options(), chunk);
     mp::parse_options opaque;
     opaque.timestamps = mp::timestamp_policy::opaque;
     opaque.max_depth = 8;

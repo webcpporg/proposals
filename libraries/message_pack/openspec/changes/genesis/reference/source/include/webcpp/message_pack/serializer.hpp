@@ -74,7 +74,8 @@ struct serializer_format {
         @tparam T Source type.
     */
     template <class T>
-    static void plan(T const&, pull_encoder&, boost::system::error_code&) noexcept {
+    static void plan(T const& /*unused*/, pull_encoder& /*unused*/,
+                     boost::system::error_code& /*unused*/) noexcept {
         static_assert(facts_of<T>().counted,
                       "MessagePack declares counts up front: every sequence and map must be sized");
         static_assert(names_fit<T, Text>,
@@ -133,13 +134,17 @@ template <text_policy Text = text_policy::utf8, adapters::wire_source T>
                                                encode_options const& options = {}) {
     basic_serializer<Text> writer;
     writer.reset(std::addressof(value), options);
+    // Each read writes the chunk it returns before it is copied; zeroing 4 KiB first would cost
+    // every call.
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
     std::array<std::byte, 4096> buffer;
     std::vector<std::byte> out;
     ec.clear();
     while (!writer.done()) {
         auto const chunk = writer.read(std::span<std::byte>(buffer), ec);
-        if (ec)
+        if (ec) {
             return {};
+        }
         out.insert(out.end(), chunk.begin(), chunk.end());
     }
     return out;
@@ -157,8 +162,9 @@ template <text_policy Text = text_policy::utf8, adapters::wire_source T>
 [[nodiscard]] std::vector<std::byte> serialize(T const& value, encode_options const& options = {}) {
     boost::system::error_code ec;
     auto out = message_pack::serialize<Text>(value, ec, options);
-    if (ec)
+    if (ec) {
         boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+    }
     return out;
 }
 #endif

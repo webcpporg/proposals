@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <vector>
 
+// libFuzzer calls the target by this name.
+// NOLINTNEXTLINE(readability-identifier-naming)
 extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const*, std::size_t);
 
 int main() {
@@ -24,25 +26,29 @@ int main() {
         // compatibility mode bin, deep nesting, reset between roots.
         {0x12, 1, 0, 10, 2, 1, 2, 31, 1, 0, 13, 1, 1, 0, 13, 1, 1, 0, 13, 1, 1, 0, 0},
         // timestamps of every layout, opaque and validated.
-        {0x08, 1,    0, 13, 4,  1,    0, 12, 8, 0x80, 0, 0, 0, 0,  0,    0, 0, 0x3b, 0x9a,
-         0xc9, 0xff, 1, 0,  11, 0xff, 3, 1,  1, 2,    3, 1, 0, 19, 0xff, 4, 1, 0,    0},
+        {
+            0x08, 1,    0, 13, 4,  1,    0, 12, 8, 0x80, 0, 0, 0, 0,  0,    0, 0, 0x3b, 0x9a,
+            0xc9, 0xff, 1, 0,  11, 0xff, 3, 1,  1, 2,    3, 1, 0, 19, 0xff, 4, 1, 0,    0,
+        },
     };
     std::uint64_t state = 0x656e636f646572ULL;
-    auto next = [&] {
+    auto const next = [&] {
         auto z = (state += 0x9e3779b97f4a7c15ULL);
-        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
-        z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
-        return z ^ (z >> 31);
+        z = (z ^ (z >> 30u)) * 0xbf58476d1ce4e5b9ULL;
+        z = (z ^ (z >> 27u)) * 0x94d049bb133111ebULL;
+        return z ^ (z >> 31u);
     };
     for (int i = 0; i < 20000; ++i) {
-        std::vector<std::uint8_t> p(1 + next() % 96);
-        for (auto& b : p)
+        std::vector<std::uint8_t> p(1 + (next() % 96));
+        for (auto& b : p) {
             b = static_cast<std::uint8_t>(next());
+        }
         programs.push_back(p);
     }
     for (auto const& p : programs) {
-        for (std::size_t n = 0; n <= p.size(); ++n)
+        for (std::size_t n = 0; n <= p.size(); ++n) {
             LLVMFuzzerTestOneInput(p.data(), n);
+        }
     }
     return 0;
 }

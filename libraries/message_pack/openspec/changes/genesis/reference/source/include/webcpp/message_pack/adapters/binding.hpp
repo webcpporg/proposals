@@ -71,10 +71,11 @@ concept float_leaf = std::same_as<T, float> || std::same_as<T, double>;
 /** The bits of a float leaf in its own width. */
 template <float_leaf T>
 [[nodiscard]] float_bits bits_of(T value) noexcept {
-    if constexpr (std::same_as<T, float>)
+    if constexpr (std::same_as<T, float>) {
         return {32, std::bit_cast<std::uint32_t>(value)};
-    else
+    } else {
         return {64, std::bit_cast<std::uint64_t>(value)};
+    }
 }
 
 /** Convert raw IEEE bits to a float leaf without rounding.
@@ -88,8 +89,9 @@ template <float_leaf T>
 */
 template <float_leaf T>
 [[nodiscard]] boost::system::error_code read_float(float_bits bits, T& out) noexcept {
-    if (bits.width != 32 && bits.width != 64)
+    if (bits.width != 32 && bits.width != 64) {
         return make_error_code(errc::unsupported_value);
+    }
     if constexpr (std::same_as<T, double>) {
         out = std::bit_cast<double>(bits.width == 32 ? message_pack::detail::widen_binary32(
                                                            static_cast<std::uint32_t>(bits.bits))
@@ -100,8 +102,9 @@ template <float_leaf T>
             return {};
         }
         std::uint32_t narrow = 0;
-        if (!message_pack::detail::narrow_exactly(std::bit_cast<double>(bits.bits), narrow))
+        if (!message_pack::detail::narrow_exactly(std::bit_cast<double>(bits.bits), narrow)) {
             return make_error_code(errc::unsupported_value);
+        }
         out = std::bit_cast<float>(narrow);
     }
     return {};
@@ -168,9 +171,10 @@ struct basic_binding {
     */
     template <float_leaf T>
     static wire::accept accept_leaf(T& out, wire::event const& e, boost::system::error_code& ec) {
-        if (e.kind != wire::event_kind::floating)
+        if (e.kind != wire::event_kind::floating) {
             return fail(ec, errc::type_mismatch);
-        ec = read_float(float_bits{e.width, e.argument}, out);
+        }
+        ec = read_float(float_bits{.width = e.width, .bits = e.argument}, out);
         return ec ? wire::accept::failed : wire::accept::complete;
     }
 
@@ -192,18 +196,23 @@ struct basic_binding {
     */
     static wire::accept accept_leaf(std::string& out, wire::event const& e,
                                     boost::system::error_code& ec) {
-        if (e.kind != wire::event_kind::text)
+        if (e.kind != wire::event_kind::text) {
             return fail(ec, errc::type_mismatch);
-        if (!fits(e) || (e.argument != 0 && e.argument != out.size()))
+        }
+        if (!fits(e) || (e.argument != 0 && e.argument != out.size())) {
             return fail(ec, errc::invalid_state);
-        if (e.argument == 0)
+        }
+        if (e.argument == 0) {
             out.clear();
+        }
         out.append(as_text(e.data));
-        if (e.partial)
+        if (e.partial) {
             return wire::accept::pending;
+        }
         if constexpr (Text == text_policy::utf8) {
-            if (!message_pack::detail::valid_utf8(as_bytes(out)))
+            if (!message_pack::detail::valid_utf8(as_bytes(out))) {
                 return fail(ec, errc::invalid_utf8);
+            }
         }
         return wire::accept::complete;
     }
@@ -226,21 +235,25 @@ struct basic_binding {
     */
     static wire::accept accept_leaf(message_pack::timestamp& out, wire::event const& e,
                                     boost::system::error_code& ec) {
-        if (e.kind != wire::event_kind::extension || e.subtype != timestamp_type)
+        if (e.kind != wire::event_kind::extension || e.subtype != timestamp_type) {
             return fail(ec, errc::type_mismatch);
+        }
         bool const whole = !e.partial && e.argument == 0 && (!e.count || *e.count == e.data.size());
         if (whole) {
             auto const instant = decode_timestamp(e.data);
-            if (!instant)
+            if (!instant) {
                 return fail(ec, errc::invalid_timestamp);
+            }
             out = *instant;
             return wire::accept::complete;
         }
-        if (!e.count || !fits(e))
+        if (!e.count || !fits(e)) {
             return fail(ec, errc::invalid_state);
+        }
         auto const total = static_cast<std::size_t>(*e.count);
-        if (total != 4 && total != 8 && total != 12)
+        if (total != 4 && total != 8 && total != 12) {
             return fail(ec, errc::invalid_timestamp);
+        }
         auto payload = e.argument == 0 ? std::array<std::byte, 12>{} : held(out);
         std::ranges::copy(e.data, payload.begin() + static_cast<std::ptrdiff_t>(e.argument));
         if (e.partial) {
@@ -248,8 +261,9 @@ struct basic_binding {
             return wire::accept::pending;
         }
         auto const instant = decode_timestamp(byte_view(payload).first(total));
-        if (!instant)
+        if (!instant) {
             return fail(ec, errc::invalid_timestamp);
+        }
         out = *instant;
         return wire::accept::complete;
     }
@@ -264,11 +278,13 @@ private:
     // total only a whole value is admitted; with one, the fragment stays
     // within it and the last fragment completes it.
     static bool fits(wire::event const& e) noexcept {
-        if (!e.count)
+        if (!e.count) {
             return !e.partial && e.argument == 0;
+        }
         auto const total = *e.count;
-        if (e.argument > total || e.data.size() > total - e.argument)
+        if (e.argument > total || e.data.size() > total - e.argument) {
             return false;
+        }
         return e.partial || e.argument + e.data.size() == total;
     }
 
@@ -282,8 +298,11 @@ private:
     }
 
     static message_pack::timestamp hold(std::array<std::byte, 12> const& b) noexcept {
-        return {static_cast<std::int64_t>(message_pack::detail::load_be(b.data(), 8)),
-                static_cast<std::uint32_t>(message_pack::detail::load_be(b.data() + 8, 4))};
+        return {
+            .seconds = static_cast<std::int64_t>(message_pack::detail::load_be(b.data(), 8)),
+            .nanoseconds =
+                static_cast<std::uint32_t>(message_pack::detail::load_be(b.data() + 8, 4)),
+        };
     }
 };
 
@@ -337,17 +356,18 @@ struct encoded_key {
 
 /** Encode an integer key in its minimal format. */
 template <integer_leaf K>
-[[nodiscard]] encoded_key encode_key(K key, bool) noexcept {
+[[nodiscard]] encoded_key encode_key(K key, bool /*unused*/) noexcept {
     bool const negative = key < 0;
     auto const bits = negative ? static_cast<std::uint64_t>(static_cast<std::int64_t>(key))
                                : static_cast<std::uint64_t>(key);
     auto const f = message_pack::detail::minimal_integer(negative, bits);
     encoded_key k{};
     k.head_size = head_size(f);
-    if (f == format::positive_fixint || f == format::negative_fixint)
-        k.head[0] = static_cast<std::byte>(bits & 0xff);
-    else
+    if (f == format::positive_fixint || f == format::negative_fixint) {
+        k.head[0] = static_cast<std::byte>(bits & 0xffu);
+    } else {
         k.head[0] = static_cast<std::byte>(message_pack::detail::traits(f).marker);
+    }
     message_pack::detail::store_be(k.head.data() + 1, bits, k.head_size - 1);
     return k;
 }
@@ -367,8 +387,9 @@ template <class K>
     auto const eb = encode_key(b, compatibility);
     auto const ha = as_text(byte_view(ea.head.data(), ea.head_size));
     auto const hb = as_text(byte_view(eb.head.data(), eb.head_size));
-    if (auto const c = wire::compare_bytes(ha, hb); c != 0)
+    if (auto const c = wire::compare_bytes(ha, hb); c != 0) {
         return c < 0;
+    }
     return wire::compare_bytes(as_text(ea.payload), as_text(eb.payload)) < 0;
 }
 
@@ -408,8 +429,9 @@ struct wire_writer {
 
     /** Open an array; its size must be known. */
     result_type begin_sequence(std::optional<std::size_t> n) {
-        if (!n)
+        if (!n) {
             return out.fail(make_error_code(errc::unsupported_shape));
+        }
         return out.begin_array(*n);
     }
 
@@ -418,8 +440,9 @@ struct wire_writer {
 
     /** Open a dynamic map; its size must be known. */
     result_type begin_map(std::optional<std::size_t> n) {
-        if (!n)
+        if (!n) {
             return out.fail(make_error_code(errc::unsupported_shape));
+        }
         return out.begin_map(*n);
     }
 
@@ -439,8 +462,9 @@ struct wire_writer {
             return out.float64(value);
         } else if constexpr (std::same_as<T, std::string>) {
             if constexpr (Text == text_policy::utf8) {
-                if (!message_pack::detail::valid_utf8(as_bytes(value)))
+                if (!message_pack::detail::valid_utf8(as_bytes(value))) {
                     return out.fail(make_error_code(errc::invalid_utf8));
+                }
             }
             return out.str(value);
         } else if constexpr (std::same_as<T, std::vector<std::byte>>) {
@@ -495,25 +519,26 @@ struct schema_facts {
 */
 template <class T>
 consteval schema_facts facts_of() {
-    using B = wire_binding;
-    schema_facts f;
-    if constexpr (wire::leaf_for<T, B>) {
-        return f;
-    } else if constexpr (wire::record_for<T, B>) {
-        for (auto const name : wire::record_schema<T, B>::declared)
+    using binding = wire_binding;
+    if constexpr (wire::leaf_for<T, binding>) {
+        return {};
+    } else if constexpr (wire::record_for<T, binding>) {
+        schema_facts f;
+        for (auto const name : wire::record_schema<T, binding>::declared) {
             f.utf8_names = f.utf8_names && message_pack::detail::valid_utf8_text(name);
+        }
         boost::mp11::mp_for_each<wire::public_members<T>>([&](auto d) {
-            using M = std::remove_cvref_t<decltype(std::declval<T&>().*d.pointer)>;
-            auto const inner = facts_of<M>();
+            using member = std::remove_cvref_t<decltype(std::declval<T&>().*d.pointer)>;
+            auto const inner = facts_of<member>();
             f.counted = f.counted && inner.counted;
             f.utf8_names = f.utf8_names && inner.utf8_names;
         });
         return f;
-    } else if constexpr (wire::map_for<T, B>) {
+    } else if constexpr (wire::map_for<T, binding>) {
         auto const inner = facts_of<typename T::mapped_type>();
         return {std::ranges::sized_range<T const> && inner.counted, inner.utf8_names};
     } else {
-        static_assert(wire::sequence_for<T, B>);
+        static_assert(wire::sequence_for<T, binding>);
         auto const inner = facts_of<std::ranges::range_value_t<T const>>();
         return {std::ranges::sized_range<T const> && inner.counted, inner.utf8_names};
     }
@@ -525,6 +550,9 @@ consteval schema_facts facts_of() {
     @tparam Text The text policy of the operation.
 */
 template <class T, text_policy Text>
+// clang spells the enumeration argument Text as a C-style cast in every instantiation of a
+// variable template; the source holds no cast.
+// NOLINTNEXTLINE(modernize-avoid-c-style-cast)
 inline constexpr bool names_fit = Text == text_policy::opaque || facts_of<T>().utf8_names;
 
 }  // namespace detail
@@ -585,8 +613,9 @@ template <text_policy Text = text_policy::utf8, class Sink, wire_source T>
     detail::wire_writer<message_pack::encoder<Sink>, Text> writer{encoder};
     do {
         auto status = traversal(writer);
-        if (!status)
+        if (!status) {
             return status;
+        }
     } while (!traversal.done());
     return {};
 }

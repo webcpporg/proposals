@@ -12,10 +12,12 @@
 #include <cstdint>
 #include <string_view>
 
+// libFuzzer calls the target by this name.
+// NOLINTNEXTLINE(readability-identifier-naming)
 extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const*, std::size_t);
 
 int main() {
-    for (std::string_view text : {
+    for (std::string_view const text : {
              "81 a1 61 2a",
              "82 a4 6e 61 6d 65 a4 64 65 6d 6f a6 6c 65 6e 67 74 68 2a",
              "81 a1 61 92 01 81 a1 62 c0",
@@ -30,11 +32,12 @@ int main() {
              "c0",
          }) {
         auto wire = test::hex(text);
-        auto feed = [&](std::size_t n) {
+        auto const feed = [&](std::size_t n) {
             LLVMFuzzerTestOneInput(reinterpret_cast<std::uint8_t const*>(wire.data()), n);
         };
-        for (std::size_t n = 0; n <= wire.size(); ++n)
+        for (std::size_t n = 0; n <= wire.size(); ++n) {
             feed(n);
+        }
         for (auto& b : wire) {
             auto const old = b;
             for (unsigned value = 0; value != 256; ++value) {

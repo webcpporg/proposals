@@ -92,24 +92,31 @@ struct node_ref {
 
     /** First encoded byte. */
     [[nodiscard]] std::size_t begin() const noexcept {
-        return records->compact ? records->compact[index].begin_ : records->wide[index].begin_;
+        return (records->compact != nullptr) ? records->compact[index].begin_
+                                             : records->wide[index].begin_;
     }
 
     /** Byte after the value. */
     [[nodiscard]] std::size_t end() const noexcept {
-        return records->compact ? records->compact[index].end_ : records->wide[index].end_;
+        return (records->compact != nullptr) ? records->compact[index].end_
+                                             : records->wide[index].end_;
     }
 
     /** Records in the subtree, itself included. */
     [[nodiscard]] std::size_t span() const noexcept {
-        return records->compact ? records->compact[index].link_ : records->wide[index].link_;
+        return (records->compact != nullptr) ? records->compact[index].link_
+                                             : records->wide[index].link_;
     }
 
     /** The next sibling, or the end of the parent. */
-    [[nodiscard]] node_ref next() const noexcept { return {records, index + span()}; }
+    [[nodiscard]] node_ref next() const noexcept {
+        return {.records = records, .index = index + span()};
+    }
 
     /** The first child of a container. */
-    [[nodiscard]] node_ref child() const noexcept { return {records, index + 1}; }
+    [[nodiscard]] node_ref child() const noexcept {
+        return {.records = records, .index = index + 1};
+    }
 
     /** The marker. */
     [[nodiscard]] std::uint8_t marker() const noexcept {
@@ -159,8 +166,9 @@ class value_view {
     [[nodiscard]] std::uint64_t declared() const noexcept {
         auto const f = format();
         auto const& t = message_pack::detail::traits(f);
-        if (t.length_bytes)
+        if (t.length_bytes != 0u) {
             return message_pack::detail::load_be(pos_.head().data() + 1, t.length_bytes);
+        }
         switch (f) {
             case message_pack::format::fixstr: return pos_.marker() & 0x1fu;
             case message_pack::format::fixarray:
@@ -252,8 +260,9 @@ public:
         auto const k = kind();
         if (k == message_pack::kind::array || k == message_pack::kind::map ||
             k == message_pack::kind::str || k == message_pack::kind::bin ||
-            k == message_pack::kind::ext)
+            k == message_pack::kind::ext) {
             return static_cast<std::size_t>(declared());
+        }
         return 0;
     }
 
@@ -263,8 +272,9 @@ public:
     [[nodiscard]] byte_view payload() const noexcept {
         auto const k = kind();
         if (k != message_pack::kind::str && k != message_pack::kind::bin &&
-            k != message_pack::kind::ext)
+            k != message_pack::kind::ext) {
             return {};
+        }
         auto const head = head_size(format());
         return pos_.records->source.subspan(pos_.begin() + head, encoded_size() - head);
     }
@@ -273,8 +283,9 @@ public:
         @return The value, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<bool> as_bool() const noexcept {
-        if (!is_boolean())
+        if (!is_boolean()) {
             return mismatch();
+        }
         return format() == message_pack::format::bool_true;
     }
 
@@ -291,17 +302,20 @@ public:
     */
     template <integer_target T>
     [[nodiscard]] boost::system::result<T> as_integer() const noexcept {
-        if (!is_integer())
+        if (!is_integer()) {
             return mismatch();
+        }
         auto const parts = message_pack::detail::decode_integer(format(), pos_.head());
         if (parts.negative) {
             auto const value = static_cast<std::int64_t>(parts.bits);
-            if (!std::in_range<T>(value))
+            if (!std::in_range<T>(value)) {
                 return make_error_code(errc::integer_overflow);
+            }
             return static_cast<T>(value);
         }
-        if (!std::in_range<T>(parts.bits))
+        if (!std::in_range<T>(parts.bits)) {
             return make_error_code(errc::integer_overflow);
+        }
         return static_cast<T>(parts.bits);
     }
 
@@ -323,12 +337,14 @@ public:
         @return Width and bits, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<float_bits> as_float_bits() const noexcept {
-        if (!is_floating())
+        if (!is_floating()) {
             return mismatch();
+        }
         auto const head = pos_.head();
         return float_bits{
-            static_cast<std::uint8_t>(format() == message_pack::format::float32 ? 32 : 64),
-            message_pack::detail::load_be(head.data() + 1, head.size() - 1)};
+            .width = static_cast<std::uint8_t>(format() == message_pack::format::float32 ? 32 : 64),
+            .bits = message_pack::detail::load_be(head.data() + 1, head.size() - 1),
+        };
     }
 
     /** Read a float as a double, widening binary32 bit for bit.
@@ -336,13 +352,16 @@ public:
         payload, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<double> as_double() const noexcept {
-        auto const bits = as_float_bits();
-        if (!bits)
-            return bits.error();
-        if (bits->width == 32)
+        auto const read = as_float_bits();
+        if (!read) {
+            return read.error();
+        }
+        auto const& bits = read.unsafe_value();
+        if (bits.width == 32) {
             return std::bit_cast<double>(
-                message_pack::detail::widen_binary32(static_cast<std::uint32_t>(bits->bits)));
-        return std::bit_cast<double>(bits->bits);
+                message_pack::detail::widen_binary32(static_cast<std::uint32_t>(bits.bits)));
+        }
+        return std::bit_cast<double>(bits.bits);
     }
 
     /** Read a float as binary32 without rounding.
@@ -351,14 +370,18 @@ public:
         or type_mismatch for another kind.
     */
     [[nodiscard]] boost::system::result<float> as_float() const noexcept {
-        auto const bits = as_float_bits();
-        if (!bits)
-            return bits.error();
-        if (bits->width == 32)
-            return std::bit_cast<float>(static_cast<std::uint32_t>(bits->bits));
+        auto const read = as_float_bits();
+        if (!read) {
+            return read.error();
+        }
+        auto const& bits = read.unsafe_value();
+        if (bits.width == 32) {
+            return std::bit_cast<float>(static_cast<std::uint32_t>(bits.bits));
+        }
         std::uint32_t narrow = 0;
-        if (!message_pack::detail::narrow_exactly(std::bit_cast<double>(bits->bits), narrow))
+        if (!message_pack::detail::narrow_exactly(std::bit_cast<double>(bits.bits), narrow)) {
             return make_error_code(errc::unsupported_value);
+        }
         return std::bit_cast<float>(narrow);
     }
 
@@ -366,8 +389,9 @@ public:
         @return The bytes as characters, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<std::string_view> as_str() const noexcept {
-        if (!is_str())
+        if (!is_str()) {
             return mismatch();
+        }
         return as_text(payload());
     }
 
@@ -375,10 +399,12 @@ public:
         @return The text, type_mismatch, or invalid_utf8.
     */
     [[nodiscard]] boost::system::result<std::string_view> as_utf8() const noexcept {
-        if (!is_str())
+        if (!is_str()) {
             return mismatch();
-        if (!message_pack::detail::valid_utf8(payload()))
+        }
+        if (!message_pack::detail::valid_utf8(payload())) {
             return make_error_code(errc::invalid_utf8);
+        }
         return as_text(payload());
     }
 
@@ -386,8 +412,9 @@ public:
         @return The bytes, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<byte_view> as_bin() const noexcept {
-        if (!is_bin())
+        if (!is_bin()) {
             return mismatch();
+        }
         return payload();
     }
 
@@ -395,11 +422,14 @@ public:
         @return Its signed type and data, or type_mismatch.
     */
     [[nodiscard]] boost::system::result<extension> as_ext() const noexcept {
-        if (!is_ext())
+        if (!is_ext()) {
             return mismatch();
+        }
         auto const head = pos_.head();
-        return extension{static_cast<std::int8_t>(std::to_integer<std::uint8_t>(head.back())),
-                         payload()};
+        return extension{
+            .type = static_cast<std::int8_t>(std::to_integer<std::uint8_t>(head.back())),
+            .data = payload(),
+        };
     }
 
     /** Read a timestamp extension.
@@ -407,12 +437,15 @@ public:
         invalid_timestamp for a type -1 extension read under the opaque policy.
     */
     [[nodiscard]] boost::system::result<timestamp> as_timestamp() const noexcept {
-        auto const ext = as_ext();
-        if (!ext)
-            return ext.error();
-        if (ext->type != timestamp_type)
+        auto const read = as_ext();
+        if (!read) {
+            return read.error();
+        }
+        auto const& ext = read.unsafe_value();
+        if (ext.type != timestamp_type) {
             return mismatch();
-        return decode_timestamp(ext->data);
+        }
+        return decode_timestamp(ext.data);
     }
 
     /** View an array.
@@ -443,6 +476,8 @@ public:
         @return The value, type_mismatch, or key_not_found.
     */
     template <std::size_t N>
+    // A string literal's array keeps its length, embedded zeroes included, in its type.
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays)
     [[nodiscard]] boost::system::result<value_view> at(char const (&key)[N]) const noexcept {
         return at(std::string_view(key, N - (key[N - 1] == '\0' ? 1 : 0)));
     }
@@ -664,11 +699,13 @@ public:
         @return The element, or index_out_of_range.
     */
     [[nodiscard]] boost::system::result<value_view> at(std::size_t index) const noexcept {
-        if (index >= size())
+        if (index >= size()) {
             return make_error_code(errc::index_out_of_range);
+        }
         auto it = begin();
-        for (std::size_t i = 0; i < index; ++i)
+        for (std::size_t i = 0; i < index; ++i) {
             ++it;
+        }
         return *it;
     }
 
@@ -727,8 +764,9 @@ public:
     [[nodiscard]] iterator find(std::string_view key) const noexcept {
         for (auto it = begin(); it != end(); ++it) {
             auto const k = (*it).first;
-            if (k.is_str() && as_text(k.payload()) == key)
+            if (k.is_str() && as_text(k.payload()) == key) {
                 return it;
+            }
         }
         return end();
     }
@@ -740,8 +778,9 @@ public:
     [[nodiscard]] iterator find_encoded(byte_view encoded) const noexcept {
         for (auto it = begin(); it != end(); ++it) {
             auto const k = (*it).first.encoded_bytes();
-            if (as_text(k) == as_text(encoded))
+            if (as_text(k) == as_text(encoded)) {
                 return it;
+            }
         }
         return end();
     }
@@ -752,8 +791,9 @@ public:
     */
     [[nodiscard]] boost::system::result<value_view> at(std::string_view key) const noexcept {
         auto const it = find(key);
-        if (it == end())
+        if (it == end()) {
             return make_error_code(errc::key_not_found);
+        }
         return (*it).second;
     }
 
@@ -764,29 +804,33 @@ public:
 };
 
 inline boost::system::result<array_view> value_view::as_array() const noexcept {
-    if (!is_array())
+    if (!is_array()) {
         return mismatch();
+    }
     return array_view(pos_);
 }
 
 inline boost::system::result<map_view> value_view::as_map() const noexcept {
-    if (!is_map())
+    if (!is_map()) {
         return mismatch();
+    }
     return map_view(pos_);
 }
 
 inline boost::system::result<value_view> value_view::at(std::size_t index) const noexcept {
     auto const array = as_array();
-    if (!array)
+    if (!array) {
         return array.error();
-    return array->at(index);
+    }
+    return array.unsafe_value().at(index);
 }
 
 inline boost::system::result<value_view> value_view::at(std::string_view key) const noexcept {
     auto const map = as_map();
-    if (!map)
+    if (!map) {
         return map.error();
-    return map->at(key);
+    }
+    return map.unsafe_value().at(key);
 }
 
 inline auto value_view::descendants() const noexcept {
@@ -804,6 +848,9 @@ inline auto value_view::descendants() const noexcept {
 
 }  // namespace webcpp::message_pack::views
 
+// The standard lets a program specialize enable_borrowed_range for its own types, which the check
+// of the std namespace cannot tell from a modification.
+// NOLINTNEXTLINE(bugprone-std-namespace-modification,cert-dcl58-cpp)
 namespace std::ranges {
 /** Element handles stay valid after the range object is gone. */
 template <>

@@ -120,8 +120,9 @@ public:
     */
     errc push(parser_frame const& f) {
         if (use_fixed_) {
-            if (size_ == fixed_.size())
+            if (size_ == fixed_.size()) {
                 return errc::workspace_exhausted;
+            }
             fixed_[size_++] = f;
             return errc::success;
         }
@@ -189,10 +190,26 @@ class machine {
         state_ = state::failed;
         error_ = why;
         error_offset_ = base_ + at;
-        return {outcome::failed, 0, false};
+        return {.what = outcome::failed, .consumed = 0, .completes_root = false};
     }
 
     [[nodiscard]] std::size_t room() const noexcept { return options_.max_input_bytes - total_; }
+
+    // The event of a str, bin or ext head.
+    [[nodiscard]] static event_kind payload_event(kind k) noexcept {
+        if (k == kind::str) {
+            return event_kind::str;
+        }
+        return k == kind::bin ? event_kind::bin : event_kind::ext;
+    }
+
+    // Where the next value inside a container goes: an element, a key or a value.
+    [[nodiscard]] static message_pack::position position_in(parser_frame const& parent) noexcept {
+        if (!parent.map_) {
+            return position::element;
+        }
+        return parent.remaining_ % 2 == 0 ? position::key : position::value;
+    }
 
     bool finish_value() noexcept {
         if (frames_.empty()) {
@@ -214,9 +231,10 @@ class machine {
         event_.size = f.count_;
         event_.offset = base_ + total_;
         bool const done = frames_.empty();
-        if (done)
+        if (done) {
             state_ = state::complete;
-        return {outcome::event, 0, done};
+        }
+        return {.what = outcome::event, .consumed = 0, .completes_root = done};
     }
 
     void decode_integer_head(byte_view head) noexcept {
@@ -229,90 +247,107 @@ class machine {
     step begin_payload(byte_view head, byte_view rest, bool final, std::size_t used) {
         auto const& t = traits(format_);
         std::uint64_t length = t.capacity;
-        if (t.length_bytes)
+        if (t.length_bytes != 0u) {
             length = load_be(head.data() + 1, t.length_bytes);
-        else if (format_ == format::fixstr)
+        } else if (format_ == format::fixstr) {
             length = std::to_integer<std::uint8_t>(head[0]) & 0x1fu;
+        }
         auto const k = t.kind;
-        event_.kind = k == kind::str   ? event_kind::str
-                      : k == kind::bin ? event_kind::bin
-                                       : event_kind::ext;
-        if (k == kind::ext)
+        event_.kind = payload_event(k);
+        if (k == kind::ext) {
             event_.ext_type = static_cast<std::int8_t>(std::to_integer<std::uint8_t>(head.back()));
-        if (length > options_.max_payload_bytes)
+        }
+        if (length > options_.max_payload_bytes) {
             return fail(errc::payload_limit_exceeded, token_);
-        if (length > room())
+        }
+        if (length > room()) {
             return fail(errc::input_limit_exceeded, token_);
+        }
         bool const stamp = k == kind::ext && event_.ext_type == timestamp_type &&
                            options_.timestamps == timestamp_policy::validate;
-        if (stamp && length != 4 && length != 8 && length != 12)
+        if (stamp && length != 4 && length != 8 && length != 12) {
             return fail(errc::invalid_timestamp, token_);
+        }
         event_.size = static_cast<std::uint32_t>(length);
         payload_size_ = static_cast<std::uint32_t>(length);
         delivered_ = 0;
         if (length <= rest.size()) {
             auto const data = rest.first(static_cast<std::size_t>(length));
-            if (stamp && !decode_timestamp(data))
+            if (stamp && !decode_timestamp(data)) {
                 return fail(errc::invalid_timestamp, token_);
+            }
             event_.data = data;
             total_ += data.size();
             bool const done = finish_value();
-            return {outcome::event, used + data.size(), done};
+            return {.what = outcome::event, .consumed = used + data.size(), .completes_root = done};
         }
-        if (final)
+        if (final) {
             return fail(errc::incomplete, token_);
+        }
         if (stamp) {
             std::memcpy(scratch_.data(), rest.data(), rest.size());
             scratch_size_ = rest.size();
             scratch_need_ = static_cast<std::size_t>(length);
             total_ += rest.size();
             state_ = state::stamp;
-            return {outcome::need_input, used + rest.size(), false};
+            return {
+                .what = outcome::need_input,
+                .consumed = used + rest.size(),
+                .completes_root = false,
+            };
         }
         state_ = state::payload;
-        if (rest.empty())
-            return {outcome::need_input, used, false};
+        if (rest.empty()) {
+            return {.what = outcome::need_input, .consumed = used, .completes_root = false};
+        }
         event_.data = rest;
         event_.partial = true;
         delivered_ = static_cast<std::uint32_t>(rest.size());
         total_ += rest.size();
-        return {outcome::event, used + rest.size(), false};
+        return {.what = outcome::event, .consumed = used + rest.size(), .completes_root = false};
     }
 
     step open_container(byte_view head, byte_view rest, bool final, std::size_t used) {
         auto const& t = traits(format_);
         std::uint64_t count = std::to_integer<std::uint8_t>(head[0]) & 0x0fu;
-        if (t.length_bytes)
+        if (t.length_bytes != 0u) {
             count = load_be(head.data() + 1, t.length_bytes);
+        }
         bool const map = t.kind == kind::map;
-        if (count > (map ? options_.max_map_pairs : options_.max_array_elements))
+        if (count > (map ? options_.max_map_pairs : options_.max_array_elements)) {
             return fail(errc::element_limit_exceeded, token_);
-        if (frames_.size() >= options_.max_depth)
+        }
+        if (frames_.size() >= options_.max_depth) {
             return fail(errc::depth_limit_exceeded, token_);
+        }
         // Every member takes at least one byte; a map has 2N members, up to 2^33 - 2.
         std::uint64_t const members = map ? 2 * count : count;
-        if (members > room())
+        if (members > room()) {
             return fail(errc::input_limit_exceeded, token_);
-        if (final && members > rest.size())
+        }
+        if (final && members > rest.size()) {
             return fail(errc::incomplete, token_);
+        }
         parser_frame f;
         f.remaining_ = members;
         f.count_ = static_cast<std::uint32_t>(count);
         f.format_ = format_;
         f.where_ = event_.where;
         f.map_ = map;
-        if (auto const pushed = frames_.push(f); pushed != errc::success)
+        if (auto const pushed = frames_.push(f); pushed != errc::success) {
             return fail(pushed, token_);
+        }
         event_.kind = map ? event_kind::begin_map : event_kind::begin_array;
         event_.size = static_cast<std::uint32_t>(count);
         state_ = state::value;
-        return {outcome::event, used, false};
+        return {.what = outcome::event, .consumed = used, .completes_root = false};
     }
 
     // The head is complete: account for the value in its parent, then decode it.
     step decode(byte_view head, byte_view rest, bool final, std::size_t used) {
-        if (items_ >= options_.max_items)
+        if (items_ >= options_.max_items) {
             return fail(errc::item_limit_exceeded, token_);
+        }
         ++items_;
         event_ = event{};
         event_.format = format_;
@@ -321,9 +356,7 @@ class machine {
             event_.where = position::root;
         } else {
             auto& parent = frames_.top();
-            event_.where = !parent.map_                 ? position::element
-                           : parent.remaining_ % 2 == 0 ? position::key
-                                                        : position::value;
+            event_.where = position_in(parent);
             event_.depth = static_cast<std::uint32_t>(frames_.size());
             --parent.remaining_;
         }
@@ -345,50 +378,57 @@ class machine {
             case kind::map: return open_container(head, rest, final, used);
         }
         bool const done = finish_value();
-        return {outcome::event, used, done};
+        return {.what = outcome::event, .consumed = used, .completes_root = done};
     }
 
     step begin_value(byte_view in, bool final) {
-        if (!frames_.empty() && frames_.top().remaining_ == 0)
+        if (!frames_.empty() && frames_.top().remaining_ == 0) {
             return close_container();
+        }
         if (in.empty()) {
-            if (final)
+            if (final) {
                 return fail(errc::incomplete, total_);
-            return {outcome::need_input, 0, false};
+            }
+            return {.what = outcome::need_input, .consumed = 0, .completes_root = false};
         }
         token_ = total_;
         auto const marker = std::to_integer<std::uint8_t>(in[0]);
         auto const f = marker_table[marker];
-        if (f == 0xff)
+        if (f == 0xff) {
             return fail(errc::reserved_marker, token_);
+        }
         format_ = static_cast<message_pack::format>(f);
         auto const head = head_size(format_);
-        if (head > room())
+        if (head > room()) {
             return fail(errc::input_limit_exceeded, token_);
+        }
         if (in.size() >= head) {
             total_ += head;
             return decode(in.first(head), in.subspan(head), final, head);
         }
-        if (final)
+        if (final) {
             return fail(errc::incomplete, token_);
+        }
         std::memcpy(scratch_.data(), in.data(), in.size());
         scratch_size_ = in.size();
         scratch_need_ = head;
         total_ += in.size();
         state_ = state::head;
-        return {outcome::need_input, in.size(), false};
+        return {.what = outcome::need_input, .consumed = in.size(), .completes_root = false};
     }
 
     step continue_head(byte_view in, bool final) {
         auto const n = (std::min)(scratch_need_ - scratch_size_, in.size());
-        if (n)
+        if (n != 0u) {
             std::memcpy(scratch_.data() + scratch_size_, in.data(), n);
+        }
         scratch_size_ += n;
         total_ += n;
         if (scratch_size_ < scratch_need_) {
-            if (final)
+            if (final) {
                 return fail(errc::incomplete, token_);
-            return {outcome::need_input, n, false};
+            }
+            return {.what = outcome::need_input, .consumed = n, .completes_root = false};
         }
         // A timestamp may reuse the scratch for its payload: decode from a copy.
         std::array<std::byte, 9> head{};
@@ -399,10 +439,12 @@ class machine {
 
     step continue_payload(byte_view in, bool final) {
         auto const left = static_cast<std::size_t>(payload_size_ - delivered_);
-        if (final && in.size() < left)
+        if (final && in.size() < left) {
             return fail(errc::incomplete, token_);
-        if (in.empty())
-            return {outcome::need_input, 0, false};
+        }
+        if (in.empty()) {
+            return {.what = outcome::need_input, .consumed = 0, .completes_root = false};
+        }
         auto const n = (std::min)(left, in.size());
         event_.data = in.first(n);
         event_.fragment_offset = delivered_;
@@ -410,26 +452,29 @@ class machine {
         delivered_ += static_cast<std::uint32_t>(n);
         total_ += n;
         bool const done = n == left && finish_value();
-        return {outcome::event, n, done};
+        return {.what = outcome::event, .consumed = n, .completes_root = done};
     }
 
     step continue_stamp(byte_view in, bool final) {
         auto const n = (std::min)(scratch_need_ - scratch_size_, in.size());
-        if (n)
+        if (n != 0u) {
             std::memcpy(scratch_.data() + scratch_size_, in.data(), n);
+        }
         scratch_size_ += n;
         total_ += n;
         if (scratch_size_ < scratch_need_) {
-            if (final)
+            if (final) {
                 return fail(errc::incomplete, token_);
-            return {outcome::need_input, n, false};
+            }
+            return {.what = outcome::need_input, .consumed = n, .completes_root = false};
         }
         auto const data = byte_view(scratch_.data(), scratch_need_);
-        if (!decode_timestamp(data))
+        if (!decode_timestamp(data)) {
             return fail(errc::invalid_timestamp, token_);
+        }
         event_.data = data;
         bool const done = finish_value();
-        return {outcome::event, n, done};
+        return {.what = outcome::event, .consumed = n, .completes_root = done};
     }
 
 public:
@@ -472,10 +517,11 @@ public:
             case state::head: return continue_head(in, final);
             case state::payload: return continue_payload(in, final);
             case state::stamp: return continue_stamp(in, final);
-            case state::complete: return {outcome::complete, 0, false};
+            case state::complete:
+                return {.what = outcome::complete, .consumed = 0, .completes_root = false};
             case state::failed: break;
         }
-        return {outcome::failed, 0, false};
+        return {.what = outcome::failed, .consumed = 0, .completes_root = false};
     }
 
     /** The last event; valid until the next step and while its payload source lives.

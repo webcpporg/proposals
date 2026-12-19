@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <limits>
 #include <memory_resource>
+#include <numbers>
 #include <string>
 #include <vector>
 
@@ -81,32 +82,34 @@ void integers() {
         std::string_view bytes;
     };
 
-    for (auto const& r : std::vector<row>{{0, "00"},
-                                          {1, "01"},
-                                          {127, "7f"},
-                                          {128, "cc80"},
-                                          {255, "ccff"},
-                                          {256, "cd0100"},
-                                          {32767, "cd7fff"},
-                                          {65535, "cdffff"},
-                                          {65536, "ce00010000"},
-                                          {2147483647, "ce7fffffff"},
-                                          {4294967295LL, "ceffffffff"},
-                                          {4294967296LL, "cf0000000100000000"},
-                                          {INT64_MAX, "cf7fffffffffffffff"},
-                                          {-1, "ff"},
-                                          {-32, "e0"},
-                                          {-33, "d0df"},
-                                          {-128, "d080"},
-                                          {-129, "d1ff7f"},
-                                          {-32768, "d18000"},
-                                          {-32769, "d2ffff7fff"},
-                                          {-2147483648LL, "d280000000"},
-                                          {-2147483649LL, "d3ffffffff7fffffff"},
-                                          {INT64_MIN, "d38000000000000000"}}) {
+    for (auto const& r : std::vector<row>{
+             {.value = 0, .bytes = "00"},
+             {.value = 1, .bytes = "01"},
+             {.value = 127, .bytes = "7f"},
+             {.value = 128, .bytes = "cc80"},
+             {.value = 255, .bytes = "ccff"},
+             {.value = 256, .bytes = "cd0100"},
+             {.value = 32767, .bytes = "cd7fff"},
+             {.value = 65535, .bytes = "cdffff"},
+             {.value = 65536, .bytes = "ce00010000"},
+             {.value = 2147483647, .bytes = "ce7fffffff"},
+             {.value = 4294967295LL, .bytes = "ceffffffff"},
+             {.value = 4294967296LL, .bytes = "cf0000000100000000"},
+             {.value = INT64_MAX, .bytes = "cf7fffffffffffffff"},
+             {.value = -1, .bytes = "ff"},
+             {.value = -32, .bytes = "e0"},
+             {.value = -33, .bytes = "d0df"},
+             {.value = -128, .bytes = "d080"},
+             {.value = -129, .bytes = "d1ff7f"},
+             {.value = -32768, .bytes = "d18000"},
+             {.value = -32769, .bytes = "d2ffff7fff"},
+             {.value = -2147483648LL, .bytes = "d280000000"},
+             {.value = -2147483649LL, .bytes = "d3ffffffff7fffffff"},
+             {.value = INT64_MIN, .bytes = "d38000000000000000"},
+         }) {
         BOOST_TEST_EQ(written([&](enc& e) { (void)e.integer(r.value); }), r.bytes);
     }
-    BOOST_TEST_EQ(written([](enc& e) { (void)e.integer(std::uint64_t{1} << 63); }),
+    BOOST_TEST_EQ(written([](enc& e) { (void)e.integer(std::uint64_t{1} << 63u); }),
                   "cf8000000000000000");
     BOOST_TEST_EQ(written([](enc& e) { (void)e.integer(UINT64_MAX); }), "cfffffffffffffffff");
     // The encoding depends on the value only, not on the source type.
@@ -122,29 +125,33 @@ void integers() {
         std::string_view bytes;
     };
 
-    for (auto const& r : std::vector<width_row>{{0, mp::format::uint8, "cc00"},
-                                                {0, mp::format::uint64, "cf0000000000000000"},
-                                                {0, mp::format::int8, "d000"},
-                                                {-1, mp::format::int64, "d3ffffffffffffffff"},
-                                                {127, mp::format::uint8, "cc7f"},
-                                                {255, mp::format::uint16, "cd00ff"},
-                                                {5, mp::format::int8, "d005"},
-                                                {128, mp::format::int16, "d10080"},
-                                                {-32, mp::format::int8, "d0e0"},
-                                                {-128, mp::format::int16, "d1ff80"},
-                                                {7, mp::format::positive_fixint, "07"},
-                                                {-7, mp::format::negative_fixint, "f9"}}) {
+    for (auto const& r : std::vector<width_row>{
+             {.value = 0, .f = mp::format::uint8, .bytes = "cc00"},
+             {.value = 0, .f = mp::format::uint64, .bytes = "cf0000000000000000"},
+             {.value = 0, .f = mp::format::int8, .bytes = "d000"},
+             {.value = -1, .f = mp::format::int64, .bytes = "d3ffffffffffffffff"},
+             {.value = 127, .f = mp::format::uint8, .bytes = "cc7f"},
+             {.value = 255, .f = mp::format::uint16, .bytes = "cd00ff"},
+             {.value = 5, .f = mp::format::int8, .bytes = "d005"},
+             {.value = 128, .f = mp::format::int16, .bytes = "d10080"},
+             {.value = -32, .f = mp::format::int8, .bytes = "d0e0"},
+             {.value = -128, .f = mp::format::int16, .bytes = "d1ff80"},
+             {.value = 7, .f = mp::format::positive_fixint, .bytes = "07"},
+             {.value = -7, .f = mp::format::negative_fixint, .bytes = "f9"},
+         }) {
         BOOST_TEST_EQ(written([&](enc& e) { (void)e.integer(r.value, r.f); }), r.bytes);
     }
-    for (auto const& r : std::vector<width_row>{{128, mp::format::positive_fixint, ""},
-                                                {-33, mp::format::negative_fixint, ""},
-                                                {0, mp::format::negative_fixint, ""},
-                                                {256, mp::format::uint8, ""},
-                                                {-1, mp::format::uint64, ""},
-                                                {128, mp::format::int8, ""},
-                                                {-129, mp::format::int8, ""},
-                                                {1, mp::format::float32, ""},
-                                                {1, mp::format::fixstr, ""}}) {
+    for (auto const& r : std::vector<width_row>{
+             {.value = 128, .f = mp::format::positive_fixint, .bytes = ""},
+             {.value = -33, .f = mp::format::negative_fixint, .bytes = ""},
+             {.value = 0, .f = mp::format::negative_fixint, .bytes = ""},
+             {.value = 256, .f = mp::format::uint8, .bytes = ""},
+             {.value = -1, .f = mp::format::uint64, .bytes = ""},
+             {.value = 128, .f = mp::format::int8, .bytes = ""},
+             {.value = -129, .f = mp::format::int8, .bytes = ""},
+             {.value = 1, .f = mp::format::float32, .bytes = ""},
+             {.value = 1, .f = mp::format::fixstr, .bytes = ""},
+         }) {
         BOOST_TEST(failure([&](enc& e) { (void)e.integer(r.value, r.f); }) ==
                    mp::errc::invalid_width);
     }
@@ -163,22 +170,28 @@ void floats() {
         std::string_view bytes;
     };
 
-    for (auto const& r :
-         std::vector<row>{{1.0, "ca3f800000"},
-                          {1.5, "ca3fc00000"},
-                          {-0.0, "ca80000000"},
-                          {0.0, "ca00000000"},
-                          {0.1, "cb3fb999999999999a"},
-                          {3.141592653589793, "cb400921fb54442d18"},
-                          {1e300, "cb7e37e43c8800759c"},
-                          {static_cast<double>((std::numeric_limits<float>::max)()), "ca7f7fffff"},
-                          {std::ldexp(1.0, -149), "ca00000001"},
-                          {std::ldexp(1.0, -150), "cb3690000000000000"},
-                          {std::numeric_limits<double>::infinity(), "ca7f800000"},
-                          {-std::numeric_limits<double>::infinity(), "caff800000"},
-                          {std::bit_cast<double>(0x7ff8000000000000ULL), "ca7fc00000"},
-                          {std::bit_cast<double>(0x7ff0000000000001ULL), "cb7ff0000000000001"},
-                          {std::bit_cast<double>(0xfff8000020000000ULL), "caffc00001"}}) {
+    for (auto const& r : std::vector<row>{
+             {.value = 1.0, .bytes = "ca3f800000"},
+             {.value = 1.5, .bytes = "ca3fc00000"},
+             {.value = -0.0, .bytes = "ca80000000"},
+             {.value = 0.0, .bytes = "ca00000000"},
+             {.value = 0.1, .bytes = "cb3fb999999999999a"},
+             {.value = std::numbers::pi, .bytes = "cb400921fb54442d18"},
+             {.value = 1e300, .bytes = "cb7e37e43c8800759c"},
+             {
+                 // The parentheses keep <windows.h>'s max macro from expanding.
+                 // NOLINTNEXTLINE(readability-redundant-parentheses)
+                 .value = static_cast<double>((std::numeric_limits<float>::max)()),
+                 .bytes = "ca7f7fffff",
+             },
+             {.value = std::ldexp(1.0, -149), .bytes = "ca00000001"},
+             {.value = std::ldexp(1.0, -150), .bytes = "cb3690000000000000"},
+             {.value = std::numeric_limits<double>::infinity(), .bytes = "ca7f800000"},
+             {.value = -std::numeric_limits<double>::infinity(), .bytes = "caff800000"},
+             {.value = std::bit_cast<double>(0x7ff8000000000000ULL), .bytes = "ca7fc00000"},
+             {.value = std::bit_cast<double>(0x7ff0000000000001ULL), .bytes = "cb7ff0000000000001"},
+             {.value = std::bit_cast<double>(0xfff8000020000000ULL), .bytes = "caffc00001"},
+         }) {
         BOOST_TEST_EQ(written([&](enc& e) { (void)e.floating(r.value); }), r.bytes);
     }
     // Raw bits keep a signaling NaN of either width.
@@ -189,7 +202,7 @@ void floats() {
         "cb7ff0000000000001");
     BOOST_TEST(failure([](enc& e) { (void)e.floating(mp::float_bits{16, 0x3c00}); }) ==
                mp::errc::unsupported_value);
-    BOOST_TEST(failure([](enc& e) { (void)e.floating(mp::float_bits{32, 1ULL << 32}); }) ==
+    BOOST_TEST(failure([](enc& e) { (void)e.floating(mp::float_bits{32, 1ULL << 32u}); }) ==
                mp::errc::invalid_argument);
 }
 
@@ -197,7 +210,7 @@ void sized_families() {
     auto const text = [](std::size_t n) { return std::string(n, 'x'); };
     auto const head_of = [&](std::size_t n, auto op) {
         auto const out = written([&](enc& e) { op(e, n); });
-        return out.substr(0, out.size() - 2 * n);
+        return out.substr(0, out.size() - (2 * n));
     };
     auto const str = [&](enc& e, std::size_t n) { (void)e.str(text(n)); };
     BOOST_TEST_EQ(head_of(0, str), "a0");
@@ -249,11 +262,12 @@ void containers() {
     auto const array_head = [](std::uint64_t n) {
         auto const out = written([&](enc& e) {
             (void)e.begin_array(n);
-            for (std::uint64_t i = 0; i < n; ++i)
+            for (std::uint64_t i = 0; i < n; ++i) {
                 (void)e.nil();
+            }
             (void)e.end_array();
         });
-        return out.substr(0, out.size() - 2 * n);
+        return out.substr(0, out.size() - (2 * n));
     };
     BOOST_TEST_EQ(array_head(0), "90");
     BOOST_TEST_EQ(array_head(15), "9f");
@@ -269,7 +283,7 @@ void containers() {
             }
             (void)e.end_map();
         });
-        return out.substr(0, out.size() - 4 * n);
+        return out.substr(0, out.size() - (4 * n));
     };
     BOOST_TEST_EQ(map_head(0), "80");
     BOOST_TEST_EQ(map_head(15), "8f");
@@ -307,19 +321,24 @@ void timestamps() {
         std::string_view bytes;
     };
 
-    for (auto const& r :
-         std::vector<row>{{0, 0, "d6ff00000000"},
-                          {1514862245, 0, "d6ff5a4af6a5"},
-                          {4294967295, 0, "d6ffffffffff"},
-                          {4294967296, 0, "d7ff0000000100000000"},
-                          {0, 1, "d7ff0000000400000000"},
-                          {1514862245, 678901234, "d7ffa1dcd7c85a4af6a5"},
-                          {17179869183, 999999999, "d7ffee6b27ffffffffff"},
-                          {17179869184, 0, "c70cff000000000000000400000000"},
-                          {-1, 0, "c70cff00000000ffffffffffffffff"},
-                          {-1, 500000000, "c70cff1dcd6500ffffffffffffffff"},
-                          {INT64_MIN, 0, "c70cff000000008000000000000000"},
-                          {INT64_MAX, 999999999, "c70cff3b9ac9ff7fffffffffffffff"}}) {
+    for (auto const& r : std::vector<row>{
+             {.seconds = 0, .nanoseconds = 0, .bytes = "d6ff00000000"},
+             {.seconds = 1514862245, .nanoseconds = 0, .bytes = "d6ff5a4af6a5"},
+             {.seconds = 4294967295, .nanoseconds = 0, .bytes = "d6ffffffffff"},
+             {.seconds = 4294967296, .nanoseconds = 0, .bytes = "d7ff0000000100000000"},
+             {.seconds = 0, .nanoseconds = 1, .bytes = "d7ff0000000400000000"},
+             {.seconds = 1514862245, .nanoseconds = 678901234, .bytes = "d7ffa1dcd7c85a4af6a5"},
+             {.seconds = 17179869183, .nanoseconds = 999999999, .bytes = "d7ffee6b27ffffffffff"},
+             {.seconds = 17179869184, .nanoseconds = 0, .bytes = "c70cff000000000000000400000000"},
+             {.seconds = -1, .nanoseconds = 0, .bytes = "c70cff00000000ffffffffffffffff"},
+             {.seconds = -1, .nanoseconds = 500000000, .bytes = "c70cff1dcd6500ffffffffffffffff"},
+             {.seconds = INT64_MIN, .nanoseconds = 0, .bytes = "c70cff000000008000000000000000"},
+             {
+                 .seconds = INT64_MAX,
+                 .nanoseconds = 999999999,
+                 .bytes = "c70cff3b9ac9ff7fffffffffffffff",
+             },
+         }) {
         BOOST_TEST_EQ(written([&](enc& e) { (void)e.timestamp({r.seconds, r.nanoseconds}); }),
                       r.bytes);
     }
@@ -377,13 +396,14 @@ void streamed_payloads() {
                }) == mp::errc::incomplete);
     // Lengths and counts beyond 32 bits are refused before any byte.
     for (auto op : std::vector<boost::system::result<void> (*)(enc&)>{
-             [](enc& e) { return e.begin_str(std::uint64_t{1} << 32); },
-             [](enc& e) { return e.begin_bin(std::uint64_t{1} << 32); },
-             [](enc& e) { return e.begin_ext(1, std::uint64_t{1} << 32); },
-             [](enc& e) { return e.begin_array(std::uint64_t{1} << 32); },
-             [](enc& e) { return e.begin_map(std::uint64_t{1} << 32); }}) {
+             [](enc& e) { return e.begin_str(std::uint64_t{1} << 32u); },
+             [](enc& e) { return e.begin_bin(std::uint64_t{1} << 32u); },
+             [](enc& e) { return e.begin_ext(1, std::uint64_t{1} << 32u); },
+             [](enc& e) { return e.begin_array(std::uint64_t{1} << 32u); },
+             [](enc& e) { return e.begin_map(std::uint64_t{1} << 32u); },
+         }) {
         bytes out;
-        mp::append_sink<bytes> sink(out);
+        mp::append_sink<bytes> const sink(out);
         enc e(sink);
         BOOST_TEST(op(e).error() == mp::errc::length_overflow);
         BOOST_TEST(out.empty());
@@ -430,7 +450,7 @@ void misuse() {
                }) == mp::errc::trailing_data);
     // The first failure is kept, every later operation reports it, nothing more is written.
     bytes out;
-    mp::append_sink<bytes> sink(out);
+    mp::append_sink<bytes> const sink(out);
     enc e(sink);
     BOOST_TEST(e.begin_array(1).has_value());
     BOOST_TEST(e.nil().has_value());
@@ -496,13 +516,13 @@ void budgets_and_sinks() {
     BOOST_TEST_EQ(hex_of(exact), "81a16bc40576616c7565");
     // Characters work as well as bytes.
     std::string text;
-    mp::append_sink<std::string> chars(text);
+    mp::append_sink<std::string> const chars(text);
     mp::encoder<mp::append_sink<std::string>> to_text(chars);
     BOOST_TEST(to_text.str("hi").has_value());
     BOOST_TEST_EQ(text, std::string("\xa2hi"));
     // A borrowing sink receives payloads by reference.
     webcpp::wire::packet packet;
-    webcpp::wire::packet_sink borrowing{&packet};
+    webcpp::wire::packet_sink const borrowing{&packet};
     mp::encoder<webcpp::wire::packet_sink> lender(borrowing);
     std::string const payload(100, 'p');
     BOOST_TEST(lender.str(payload).has_value());
@@ -512,7 +532,7 @@ void budgets_and_sinks() {
     BOOST_TEST_EQ(hex_of(mp::byte_view(drained).first(2)), "d964");
     // An encoder over a handle moves and returns by value, as a pull serializer needs.
     webcpp::wire::packet later;
-    auto make = [&] {
+    auto const make = [&] {
         return mp::encoder<webcpp::wire::packet_sink>(webcpp::wire::packet_sink{&later});
     };
     auto moved = make();
@@ -681,7 +701,7 @@ void deterministic() {
     // Caller key storage and the key budget.
     std::array<std::byte, 4> keys{};
     bytes out;
-    mp::append_sink<bytes> sink(out);
+    mp::append_sink<bytes> const sink(out);
     enc bounded(sink, det, mp::encoder_workspace{keys});
     (void)bounded.begin_map(2);
     (void)bounded.str("abc");
@@ -709,15 +729,18 @@ void deterministic() {
 
 void event_copies() {
     // Writing back every native event reproduces the input, non-minimal widths included.
-    for (auto text :
-         {"81 a1 61 2a", "dc 00 02 de 00 01 c3 c2 da 00 02 c2 80",
-          "df 00 00 00 01 d9 01 61 cd 00 01", "c8 00 01 05 ff",
-          "95 d0 05 ca 7f 80 00 01 cb 7f f0 00 00 00 00 00 01 c5 00 00 c9 00 00 00 00 01",
-          "c7 0c ff 1d cd 65 00 ff ff ff ff ff ff ff ff"}) {
+    for (const auto* text : {
+             "81 a1 61 2a",
+             "dc 00 02 de 00 01 c3 c2 da 00 02 c2 80",
+             "df 00 00 00 01 d9 01 61 cd 00 01",
+             "c8 00 01 05 ff",
+             "95 d0 05 ca 7f 80 00 01 cb 7f f0 00 00 00 00 00 01 c5 00 00 c9 00 00 00 00 01",
+             "c7 0c ff 1d cd 65 00 ff ff ff ff ff ff ff ff",
+         }) {
         auto const input = hex(text);
         mp::cursor c(input);
         bytes out;
-        mp::append_sink<bytes> sink(out);
+        mp::append_sink<bytes> const sink(out);
         enc copy(sink);
         error_code ec;
         while (!c.done()) {
@@ -734,14 +757,17 @@ void event_copies() {
         mp::append_sink<bytes> sink{out};
         enc writer{sink};
 
-        bool on_event(mp::event const& e, error_code&) { return writer.write_event(e).has_value(); }
+        bool on_event(mp::event const& e, error_code& /*unused*/) {
+            return writer.write_event(e).has_value();
+        }
     };
 
     auto const input = hex("92 db 00 00 00 03 61 62 63 c6 00 00 00 02 01 02");
     mp::basic_parser<copier> p(mp::parse_options{});
     error_code ec;
-    for (std::size_t i = 0; i < input.size(); ++i)
+    for (std::size_t i = 0; i < input.size(); ++i) {
         p.write_some(i + 1 < input.size(), mp::byte_view(input).subspan(i, 1), ec);
+    }
     BOOST_TEST(!ec && p.done());
     BOOST_TEST_EQ(hex_of(p.handler().out), hex_of(input));
     // The deterministic profile refuses a non-minimal copy.

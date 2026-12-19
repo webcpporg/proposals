@@ -66,13 +66,13 @@ void priming_failure() {
     BOOST_TEST(ec == mp::errc::reserved_marker);
     c.skip(ec);
     BOOST_TEST(ec == mp::errc::reserved_marker);
-    mp::cursor plain(input);
+    mp::cursor const plain(input);
     BOOST_TEST(plain.done());
     BOOST_TEST(plain.error() == mp::errc::reserved_marker);
     BOOST_TEST_EQ(plain.error_offset(), 0u);
     // A clear code after a successful priming.
     auto const ok = hex("c0");
-    mp::cursor good(ok, ec);
+    mp::cursor const good(ok, ec);
     BOOST_TEST(!ec && !good.done());
 }
 
@@ -99,13 +99,16 @@ std::string skipping(std::string_view text, std::size_t at) {
     auto const input = hex(text);
     mp::cursor c(input);
     error_code ec;
-    for (std::size_t i = 0; i < at; ++i)
+    for (std::size_t i = 0; i < at; ++i) {
         c.next(ec);
+    }
     c.skip(ec);
-    if (ec)
+    if (ec) {
         return "error:" + ec.message();
-    if (c.done())
+    }
+    if (c.done()) {
         return "done";
+    }
     collector out;
     out.add(c.current());
     return out.events.front();
@@ -132,7 +135,7 @@ void skip() {
 
 void framing() {
     auto const stream = hex("c0 01 a1 61 91 c3");
-    auto const t = by_cursor(stream, {}, mp::framing::sequence);
+    auto const t = by_cursor(stream, mp::parse_options(), mp::framing::sequence);
     BOOST_TEST(!t.ec);
     BOOST_TEST_EQ(joined(t.events),
                   "r0@0 nil:nil r0@1 pfix:1 r0@2 fixstr:s'61' r0@4 fixarr:[1 e1@5 true:true "
@@ -142,12 +145,12 @@ void framing() {
     BOOST_TEST_EQ(single.offset, 1u);
     // An empty stream has no root; an empty document is incomplete.
     bytes const none;
-    auto const empty_stream = by_cursor(none, {}, mp::framing::sequence);
+    auto const empty_stream = by_cursor(none, mp::parse_options(), mp::framing::sequence);
     BOOST_TEST(!empty_stream.ec && empty_stream.events.empty());
     BOOST_TEST(by_cursor(none).ec == mp::errc::incomplete);
     // A truncated last root of a stream is incomplete at its first byte.
     auto const cut = hex("c0 92 01");
-    auto const truncated = by_cursor(cut, {}, mp::framing::sequence);
+    auto const truncated = by_cursor(cut, mp::parse_options(), mp::framing::sequence);
     BOOST_TEST(truncated.ec == mp::errc::incomplete);
     BOOST_TEST_EQ(truncated.offset, 1u);
     // Budgets apply per root: three roots of two items each pass a budget of two.
@@ -173,11 +176,12 @@ void reset_and_workspace() {
     BOOST_TEST(!c.done());
     BOOST_TEST(c.current().kind == mp::event_kind::begin_map);
     std::array<mp::parser_frame, 1> frames{};
-    mp::cursor shallow(first, mp::parser_workspace{frames});
+    mp::cursor const shallow(first, mp::parser_workspace{frames});
     BOOST_TEST(!shallow.done());
     mp::cursor deep(second, mp::parser_workspace{frames});
-    while (!deep.done())
+    while (!deep.done()) {
         deep.next(ec);
+    }
     BOOST_TEST(ec == mp::errc::workspace_exhausted);
     BOOST_TEST_EQ(deep.error_offset(), 3u);
 }
@@ -187,18 +191,19 @@ struct key_printer {
     std::string keys{};
     std::size_t others{};
 
-    wire::flow operator()(wire::event const& e, error_code&) {
+    wire::flow operator()(wire::event const& e, error_code& /*unused*/) {
         if (e.where != wire::position::key ||
             (e.kind == wire::event_kind::end_array || e.kind == wire::event_kind::end_map)) {
             ++others;
             return wire::flow::next;
         }
-        if (e.kind == wire::event_kind::text)
+        if (e.kind == wire::event_kind::text) {
             keys += "\"" + std::string(wire::as_text(e.data)) + "\"";
-        else if (e.kind == wire::event_kind::integer)
+        } else if (e.kind == wire::event_kind::integer) {
             keys += (e.negative ? "-" : "") + std::to_string(e.argument + (e.negative ? 1 : 0));
-        else
+        } else {
             keys += "<" + std::to_string(static_cast<int>(e.kind)) + ">";
+        }
         keys += ' ';
         return wire::flow::next;
     }
@@ -219,7 +224,7 @@ void wire_drive() {
     mp::cursor again(input);
     wire::position_tracker track;
     while (!again.done()) {
-        wire::event mine = again.current();
+        wire::event const mine = again.current();
         wire::event theirs = mine;
         track.annotate(theirs);
         BOOST_TEST(mine.where == theirs.where);
@@ -244,8 +249,9 @@ void wire_drive() {
         return wire::flow::stop;
     };
     std::size_t rounds = 0;
-    while (wire::drive(stopper, stop_each, ec) == wire::drive_status::stopped)
+    while (wire::drive(stopper, stop_each, ec) == wire::drive_status::stopped) {
         ++rounds;
+    }
     BOOST_TEST_EQ(seen, 18u);
     BOOST_TEST_EQ(rounds, 18u);
     // A malformed input fails the pump with the native code.
@@ -266,8 +272,9 @@ void wire_projection() {
         events.push_back(c.current());
         c.next(ec);
     }
-    if (!BOOST_TEST_EQ(events.size(), 7u))
+    if (!BOOST_TEST_EQ(events.size(), 7u)) {
         return;
+    }
     BOOST_TEST(events[1].kind == wire::event_kind::integer && events[1].negative);
     BOOST_TEST_EQ(events[1].argument, 0x7fffffffffffffffULL);
     BOOST_TEST(*wire::to_integer<std::int64_t>(events[1]) == INT64_MIN);

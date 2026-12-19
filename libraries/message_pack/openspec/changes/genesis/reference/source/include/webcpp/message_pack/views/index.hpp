@@ -20,7 +20,6 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
-#include <limits>
 #include <memory_resource>
 #include <new>
 #include <optional>
@@ -89,10 +88,12 @@ public:
         @pre This document was not moved from.
         @return A handle valid while this document, its storage and the input live.
     */
-    [[nodiscard]] value_view root() const& noexcept { return value_view({&table_, 0}); }
+    [[nodiscard]] value_view root() const& noexcept {
+        return value_view({.records = &table_, .index = 0});
+    }
 
     /** A temporary document cannot lend a handle into its index. */
-    value_view root() const&& = delete;
+    [[nodiscard]] value_view root() const&& = delete;
 
     /** Records in the index.
         @return One per value, map keys included.
@@ -122,8 +123,13 @@ public:
     /** Take the outcome of an index build.
         @param outcome A document or a diagnostic.
     */
-    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions)
+    // Implicit on purpose: an index build returns its outcome as the parse_result kept.
+    // NOLINTNEXTLINE(misc-explicit-constructor)
     parse_result(base&& outcome) : base(std::move(outcome)) {}
+
+    // These four hide the base's arrow on purpose, to delete it on a temporary. The base's arrow
+    // throws only when the precondition is broken, which noexcept turns into std::terminate.
+    // NOLINTBEGIN(bugprone-derived-method-shadowing-base-method,bugprone-exception-escape)
 
     /** Borrow the document of a result kept in a variable.
         @pre The result holds a document.
@@ -142,6 +148,8 @@ public:
 
     /** A temporary result cannot lend its document. */
     document_view const* operator->() const&& = delete;
+
+    // NOLINTEND(bugprone-derived-method-shadowing-base-method,bugprone-exception-escape)
 };
 
 namespace detail {
@@ -187,17 +195,19 @@ struct index_builder {
         @return success, workspace_exhausted or allocation_failure.
     */
     errc acquire() {
-        if (!owned) {
-            if (used == fixed.size())
+        if (owned == nullptr) {
+            if (used == fixed.size()) {
                 return errc::workspace_exhausted;
+            }
             ++used;
             return errc::success;
         }
 #ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
         try {
 #endif
-            if (used == owned->capacity())
-                owned->reserve(used ? used + (std::min)(used, max_slots - used) : initial);
+            if (used == owned->capacity()) {
+                owned->reserve((used != 0u) ? used + (std::min)(used, max_slots - used) : initial);
+            }
             owned->emplace_back();
 #ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
         } catch (std::bad_alloc const&) {
@@ -224,8 +234,9 @@ struct index_builder {
             top = parent;
             return errc::success;
         }
-        if (auto const got = acquire(); got != errc::success)
+        if (auto const got = acquire(); got != errc::success) {
             return got;
+        }
         auto& r = slot(used - 1);
         r.begin_ = static_cast<word>(e.offset);
         if (e.kind == event_kind::begin_array || e.kind == event_kind::begin_map) {
@@ -247,7 +258,7 @@ struct index_builder {
     result<document_view> build(byte_view input, parse_options const& options,
                                 std::optional<parser_workspace> work) {
         max_slots = (std::min)(input.size(), options.max_items);
-        initial = options.initial_index_capacity
+        initial = (options.initial_index_capacity != 0u)
                       ? (std::min)(options.initial_index_capacity, max_slots)
                       : (std::min)(std::size_t{16}, max_slots);
         auto m = work ? message_pack::detail::machine(options, *work)
@@ -257,24 +268,31 @@ struct index_builder {
         for (;;) {
             auto const s = m.next(input.subspan(position), true);
             position += s.consumed;
-            if (s.what == message_pack::detail::outcome::failed)
-                return diagnostic{make_error_code(m.error()), m.error_offset()};
-            if (s.what != message_pack::detail::outcome::event)
-                return diagnostic{make_error_code(errc::incomplete), position};
+            if (s.what == message_pack::detail::outcome::failed) {
+                return diagnostic{.code = make_error_code(m.error()), .offset = m.error_offset()};
+            }
+            if (s.what != message_pack::detail::outcome::event) {
+                return diagnostic{.code = make_error_code(errc::incomplete), .offset = position};
+            }
             auto const& e = m.current();
-            if (auto const got = consume(e, position); got != errc::success)
+            if (auto const got = consume(e, position); got != errc::success) {
                 return diagnostic{make_error_code(got), e.offset};
-            if (s.completes_root)
+            }
+            if (s.completes_root) {
                 break;
+            }
         }
-        if (position != input.size())
-            return diagnostic{make_error_code(errc::trailing_data), position};
-        if (owned)
+        if (position != input.size()) {
+            return diagnostic{.code = make_error_code(errc::trailing_data), .offset = position};
+        }
+        if (owned) {
             return document_view(input, std::move(*owned));
-        if constexpr (std::same_as<Slot, index_record>)
+        }
+        if constexpr (std::same_as<Slot, index_record>) {
             return document_view(input, fixed.data(), used);
-        else
-            return diagnostic{make_error_code(errc::invalid_state), 0};
+        } else {
+            return diagnostic{.code = make_error_code(errc::invalid_state), .offset = 0};
+        }
     }
 };
 
@@ -283,8 +301,8 @@ inline result<document_view> build_index(byte_view input, parse_options const& o
                                          std::span<index_record> fixed,
                                          std::pmr::memory_resource* resource,
                                          std::optional<parser_workspace> work) {
-    if (resource) {
-        if (input.size() <= (std::numeric_limits<std::uint32_t>::max)()) {
+    if (resource != nullptr) {
+        if (std::in_range<std::uint32_t>(input.size())) {
             std::pmr::vector<compact_record> records(resource);
             index_builder<compact_record> builder;
             builder.owned = &records;
@@ -317,11 +335,13 @@ inline result<document_view> build_index(byte_view input, parse_options const& o
 */
 template <stable_byte_range R>
 [[nodiscard]] parse_result parse_view(
-    R&& input, parse_options const& options = {},
+    R&& input, parse_options const& options = parse_options(),
     std::pmr::memory_resource* resource = std::pmr::get_default_resource(),
     std::optional<parser_workspace> work = {}) {
-    if (!resource)
-        return result<document_view>(diagnostic{make_error_code(errc::invalid_argument), 0});
+    if (!resource) {
+        return result<document_view>(
+            diagnostic{.code = make_error_code(errc::invalid_argument), .offset = 0});
+    }
     return detail::build_index(byte_view(input), options, {}, resource, work);
 }
 
@@ -334,7 +354,7 @@ template <stable_byte_range R>
 */
 template <stable_byte_range R, detail::index_resource P>
 [[nodiscard]] parse_result parse_view(R&& input, P resource) {
-    return parse_view(std::forward<R>(input), parse_options{}, resource);
+    return parse_view(std::forward<R>(input), parse_options(), resource);
 }
 
 /** Index a document into caller records without allocating.
@@ -350,7 +370,8 @@ template <stable_byte_range R, detail::index_resource P>
     @return The document, or a located diagnostic.
 */
 template <stable_byte_range R, detail::index_buffer I>
-[[nodiscard]] parse_result parse_view(R&& input, I&& index, parse_options const& options = {},
+[[nodiscard]] parse_result parse_view(R&& input, I&& index,
+                                      parse_options const& options = parse_options(),
                                       std::optional<parser_workspace> work = {}) {
     return detail::build_index(byte_view(input), options, std::span<index_record>(index), nullptr,
                                work);

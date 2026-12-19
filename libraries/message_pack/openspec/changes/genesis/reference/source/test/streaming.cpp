@@ -26,7 +26,7 @@ using namespace test;
 
 std::vector<bytes> fixtures() {
     std::vector<bytes> out;
-    for (auto text : {
+    for (const auto* text : {
              "81 a1 61 2a",
              "82 a4 6e 61 6d 65 a4 64 65 6d 6f a6 6c 65 6e 67 74 68 2a",
              "93 01 02 03",
@@ -179,9 +179,10 @@ struct refusing_handler {
     bool with_code{};
     std::size_t seen{};
 
-    bool on_event(mp::event const&, error_code& ec) {
-        if (++seen != n)
+    bool on_event(mp::event const& /*unused*/, error_code& ec) {
+        if (++seen != n) {
             return true;
+        }
         if (with_code) {
             ec = mp::errc::unknown_field;
             return true;
@@ -192,8 +193,9 @@ struct refusing_handler {
 
 void handler_failure() {
     auto const input = hex("93 01 02 03");
-    for (bool code : {false, true}) {
-        mp::basic_parser<refusing_handler> p(mp::parse_options{}, refusing_handler{3, code});
+    for (bool const code : {false, true}) {
+        mp::basic_parser<refusing_handler> p(mp::parse_options(),
+                                             refusing_handler{.n = 3, .with_code = code});
         error_code ec;
         BOOST_TEST_EQ(p.write_some(false, input, ec), 2u);
         BOOST_TEST(ec == (code ? error_code(mp::errc::unknown_field)
@@ -205,9 +207,10 @@ void handler_failure() {
     }
 #ifndef WEBCPP_MESSAGE_PACK_NO_EXCEPTIONS
     struct throwing_handler {
-        bool on_event(mp::event const& e, error_code&) {
-            if (e.kind == mp::event_kind::integer)
+        static bool on_event(mp::event const& e, error_code& /*unused*/) {
+            if (e.kind == mp::event_kind::integer) {
                 throw std::runtime_error("refused");
+            }
             return true;
         }
     };
@@ -239,41 +242,41 @@ struct rebuilding_handler {
     std::vector<std::string> log{};
     std::size_t sizes{};
 
-    bool ok(boost::system::result<void> r) { return r.has_value(); }
+    static bool ok(boost::system::result<void> r) { return r.has_value(); }
 
-    bool on_document_begin(error_code&) {
-        log.push_back("begin");
+    bool on_document_begin(error_code& /*unused*/) {
+        log.emplace_back("begin");
         return true;
     }
 
-    bool on_document_end(error_code&) {
-        log.push_back("end");
+    bool on_document_end(error_code& /*unused*/) {
+        log.emplace_back("end");
         return true;
     }
 
-    bool on_nil(error_code&) { return ok(writer.nil()); }
+    bool on_nil(error_code& /*unused*/) { return ok(writer.nil()); }
 
-    bool on_bool(bool b, error_code&) { return ok(writer.boolean(b)); }
+    bool on_bool(bool b, error_code& /*unused*/) { return ok(writer.boolean(b)); }
 
-    bool on_int64(std::int64_t v, error_code&) { return ok(writer.integer(v)); }
+    bool on_int64(std::int64_t v, error_code& /*unused*/) { return ok(writer.integer(v)); }
 
-    bool on_uint64(std::uint64_t v, error_code&) { return ok(writer.integer(v)); }
+    bool on_uint64(std::uint64_t v, error_code& /*unused*/) { return ok(writer.integer(v)); }
 
-    bool on_float32(float v, error_code&) { return ok(writer.float32(v)); }
+    bool on_float32(float v, error_code& /*unused*/) { return ok(writer.float32(v)); }
 
-    bool on_float64(double v, error_code&) { return ok(writer.float64(v)); }
+    bool on_float64(double v, error_code& /*unused*/) { return ok(writer.float64(v)); }
 
-    bool on_str_size(std::uint32_t, error_code&) {
+    bool on_str_size(std::uint32_t /*unused*/, error_code& /*unused*/) {
         ++sizes;
         return true;
     }
 
-    bool on_str_part(std::string_view s, std::size_t n, error_code&) {
+    bool on_str_part(std::string_view s, std::size_t n, error_code& /*unused*/) {
         text.append(s);
         return text.size() == n;
     }
 
-    bool on_str(std::string_view s, std::size_t n, error_code&) {
+    bool on_str(std::string_view s, std::size_t n, error_code& /*unused*/) {
         text.append(s);
         bool const whole = text.size() == n;
         auto const r = writer.str(text);
@@ -281,48 +284,58 @@ struct rebuilding_handler {
         return whole && ok(r);
     }
 
-    bool on_bin_part(mp::byte_view b, std::size_t, error_code&) {
+    bool on_bin_part(mp::byte_view b, std::size_t /*unused*/, error_code& /*unused*/) {
         text.append(mp::as_text(b));
         return true;
     }
 
-    bool on_bin(mp::byte_view b, std::size_t, error_code&) {
+    bool on_bin(mp::byte_view b, std::size_t /*unused*/, error_code& /*unused*/) {
         text.append(mp::as_text(b));
         auto const r = writer.bin(mp::as_bytes(text));
         text.clear();
         return ok(r);
     }
 
-    bool on_ext_part(std::int8_t, mp::byte_view b, std::size_t, error_code&) {
+    bool on_ext_part(std::int8_t /*unused*/, mp::byte_view b, std::size_t /*unused*/,
+                     error_code& /*unused*/) {
         text.append(mp::as_text(b));
         return true;
     }
 
-    bool on_ext(std::int8_t type, mp::byte_view b, std::size_t, error_code&) {
+    bool on_ext(std::int8_t type, mp::byte_view b, std::size_t /*unused*/, error_code& /*unused*/) {
         text.append(mp::as_text(b));
         auto const r = writer.ext(type, mp::as_bytes(text));
         text.clear();
         return ok(r);
     }
 
-    bool on_array_begin(std::uint32_t n, error_code&) { return ok(writer.begin_array(n)); }
+    bool on_array_begin(std::uint32_t n, error_code& /*unused*/) {
+        return ok(writer.begin_array(n));
+    }
 
-    bool on_array_end(std::uint32_t, error_code&) { return ok(writer.end_array()); }
+    bool on_array_end(std::uint32_t /*unused*/, error_code& /*unused*/) {
+        return ok(writer.end_array());
+    }
 
-    bool on_map_begin(std::uint32_t n, error_code&) { return ok(writer.begin_map(n)); }
+    bool on_map_begin(std::uint32_t n, error_code& /*unused*/) { return ok(writer.begin_map(n)); }
 
-    bool on_map_end(std::uint32_t, error_code&) { return ok(writer.end_map()); }
+    bool on_map_end(std::uint32_t /*unused*/, error_code& /*unused*/) {
+        return ok(writer.end_map());
+    }
 };
 
 void named_callbacks() {
     // Minimal fixtures are rebuilt byte for byte at every split point.
-    for (auto text : {"81 a1 61 2a", "82 a4 6e 61 6d 65 a4 64 65 6d 6f a6 6c 65 6e 67 74 68 2a",
-                      "82 91 c0 81 01 02 c4 02 aa bb 93 90 80 a0",
-                      "94 cf ff ff ff ff ff ff ff ff d3 80 00 00 00 00 00 00 00 ca 7f 80 00 01 "
-                      "cb 7f f0 00 00 00 00 00 01",
-                      "92 d9 20 "
-                      "6161616161616161616161616161616161616161616161616161616161616161"
-                      " d7 ff a1 dc d7 c8 5a 4a f6 a5"}) {
+    for (const auto* text : {
+             "81 a1 61 2a",
+             "82 a4 6e 61 6d 65 a4 64 65 6d 6f a6 6c 65 6e 67 74 68 2a",
+             "82 91 c0 81 01 02 c4 02 aa bb 93 90 80 a0",
+             "94 cf ff ff ff ff ff ff ff ff d3 80 00 00 00 00 00 00 00 ca 7f 80 00 01 "
+             "cb 7f f0 00 00 00 00 00 01",
+             "92 d9 20 "
+             "6161616161616161616161616161616161616161616161616161616161616161"
+             " d7 ff a1 dc d7 c8 5a 4a f6 a5",
+         }) {
         auto const input = hex(text);
         for (std::size_t k = 0; k <= input.size(); ++k) {
             mp::basic_parser<rebuilding_handler> p(mp::parse_options{});
@@ -340,8 +353,9 @@ void named_callbacks() {
     auto const input = hex("92 a3 61 62 63 a0");
     mp::basic_parser<rebuilding_handler> p(mp::parse_options{});
     error_code ec;
-    for (std::size_t i = 0; i < input.size(); ++i)
+    for (std::size_t i = 0; i < input.size(); ++i) {
         p.write_some(i + 1 < input.size(), mp::byte_view(input).subspan(i, 1), ec);
+    }
     BOOST_TEST(!ec && p.done());
     BOOST_TEST_EQ(p.handler().sizes, 2u);
 }
@@ -351,10 +365,11 @@ void fragments() {
     struct fragment_log {
         std::vector<std::string> parts{};
 
-        bool on_event(mp::event const& e, error_code&) {
-            if (e.kind == mp::event_kind::bin)
+        bool on_event(mp::event const& e, error_code& /*unused*/) {
+            if (e.kind == mp::event_kind::bin) {
                 parts.push_back(std::to_string(e.fragment_offset) + ":" + hex_of(e.data) +
                                 (e.partial ? "+" : ""));
+            }
             return true;
         }
     };

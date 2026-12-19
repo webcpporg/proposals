@@ -55,11 +55,17 @@ inline constexpr std::string_view manifest_hex =
     "82 a5 66 69 6c 65 73 91 82 a4 6e 61 6d 65 a4 64 65 6d 6f a6 6c 65 6e 67 74 68 2a"
     " a4 74 61 67 73 81 a1 6b a1 76";
 
+// The fixtures are built before main: a std::bad_alloc there ends the test program, which fails
+// it, as a failed allocation should.
+// NOLINTBEGIN(bugprone-throwing-static-initialization,cert-err58-cpp)
+
 /** The file entry of the fixtures. */
-inline file_entry const demo_entry{"demo", 42};
+inline file_entry const demo_entry{.name = "demo", .size = 42};
 
 /** The manifest of the fixtures. */
-inline manifest const demo_manifest{{demo_entry}, {{"k", "v"}}};
+inline manifest const demo_manifest{.files = {demo_entry}, .tags = {{"k", "v"}}};
+
+// NOLINTEND(bugprone-throwing-static-initialization,cert-err58-cpp)
 
 }  // namespace model
 

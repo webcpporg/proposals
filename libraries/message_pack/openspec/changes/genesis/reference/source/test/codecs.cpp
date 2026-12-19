@@ -46,8 +46,9 @@ static_assert(!codecs::encodable<long double, formats::message_pack_t>);
 
 std::vector<std::uint8_t> octets(bytes const& b) {
     std::vector<std::uint8_t> out;
-    for (auto x : b)
+    for (auto const x : b) {
         out.push_back(std::to_integer<std::uint8_t>(x));
+    }
     return out;
 }
 
@@ -55,8 +56,9 @@ void round_trip() {
     auto const entry = octets(hex(model::file_entry_hex));
     auto const one = codecs::encode(formats::message_pack, model::demo_entry);
     BOOST_TEST(one.has_value());
-    if (one)
+    if (one) {
         BOOST_TEST(*one == entry);
+    }
     auto const decoded = codecs::decode<file_entry>(formats::message_pack, entry);
     BOOST_TEST(decoded && *decoded == model::demo_entry);
 
@@ -67,7 +69,7 @@ void round_trip() {
     auto const back = codecs::decode<manifest>(formats::message_pack, m);
     BOOST_TEST(back && *back == model::demo_manifest);
 
-    files const list{{"a", 1}, {"b", 2}};
+    files const list{{.name = "a", .size = 1}, {.name = "b", .size = 2}};
     auto const out = codecs::encode(formats::message_pack, list);
     BOOST_TEST(out.has_value());
     if (out) {
@@ -77,8 +79,9 @@ void round_trip() {
 
     // A payload larger than the serializer's buffer, every octet value included.
     file_entry big{};
-    for (unsigned i = 0; i < 10240; ++i)
-        big.name.push_back(static_cast<char>('a' + i % 26));
+    for (unsigned i = 0; i < 10240; ++i) {
+        big.name.push_back(static_cast<char>('a' + (i % 26)));
+    }
     big.size = 1;
     auto const large = codecs::encode(formats::message_pack, big);
     BOOST_TEST(large.has_value());
@@ -103,19 +106,21 @@ void exact_outputs() {
     auto const short_result = codecs::encode(formats::message_pack, model::demo_manifest,
                                              std::span<std::uint8_t>(raw).first(m.size() - 1));
     BOOST_TEST(!short_result);
-    if (!short_result)
+    if (!short_result) {
         BOOST_TEST(short_result.error() == codecs::error::output_too_small);
+    }
     BOOST_TEST(std::ranges::all_of(raw, [](auto x) { return x == 0xcc; }));
 }
 
 void refusals() {
     // Invalid UTF-8 in a std::string: refused by default, accepted when opaque.
-    file_entry const odd{"\xff", 1};
+    file_entry const odd{.name = "\xff", .size = 1};
     BOOST_TEST_EQ(codecs::encoded_size(formats::message_pack, odd), 0u);
     auto const refused = codecs::encode(formats::message_pack, odd);
     BOOST_TEST(!refused);
-    if (!refused)
+    if (!refused) {
         BOOST_TEST(refused.error() == mp::errc::invalid_utf8);
+    }
     formats::basic_message_pack_t<mp::text_policy::opaque> const opaque{};
     auto const raw = codecs::encode(opaque, odd);
     BOOST_TEST(raw.has_value());
@@ -130,13 +135,15 @@ void refusals() {
     with_suffix.push_back(0xc0);
     auto const trailing = codecs::decode<file_entry>(formats::message_pack, with_suffix);
     BOOST_TEST(!trailing);
-    if (!trailing)
+    if (!trailing) {
         BOOST_TEST(trailing.error() == mp::errc::trailing_data);
+    }
     auto const unknown =
         codecs::decode<file_entry>(formats::message_pack, octets(hex("81 a1 78 c0")));
     BOOST_TEST(!unknown);
-    if (!unknown)
+    if (!unknown) {
         BOOST_TEST(unknown.error() == mp::errc::unknown_field);
+    }
 
     // The format's mapping policy and budgets apply.
     formats::message_pack_t lenient{};
@@ -154,18 +161,20 @@ void refusals() {
     tight.reading.max_depth = 0;
     auto const too_deep = codecs::decode<file_entry>(tight, octets(hex(model::file_entry_hex)));
     BOOST_TEST(!too_deep);
-    if (!too_deep)
+    if (!too_deep) {
         BOOST_TEST(too_deep.error() == mp::errc::depth_limit_exceeded);
+    }
 
     // The deterministic profile orders keys.
     formats::message_pack_t sorted{};
     sorted.writing.profile = mp::encoding_profile::deterministic;
-    manifest const m{{}, {{"b", ""}, {"a", ""}}};
+    manifest const m{.files = {}, .tags = {{"b", ""}, {"a", ""}}};
     auto const ordered = codecs::encode(sorted, m);
     BOOST_TEST(ordered.has_value());
-    if (ordered)
+    if (ordered) {
         BOOST_TEST_EQ(hex_of(std::as_bytes(std::span(*ordered))),
                       "82a47461677382a161a0a162a0a566696c657390");
+    }
 }
 
 }  // namespace
