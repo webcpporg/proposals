@@ -1,0 +1,4 @@
+declaration: name length
+bytewise: length name
+length_first: name length
+find("length") = member 1
