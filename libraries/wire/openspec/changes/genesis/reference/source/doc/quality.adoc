@@ -61,6 +61,14 @@ Skipping an unknown value in typed input counts its depth without recursion. Inp
 (depth, sizes, counts) belong to each format's parser and views, which enforce them before Wire
 sees an event or a node.
 
+When a destination supplies an allocator, Wire uses it to construct compatible
+pending elements. A new element can still allocate even if the outer vector
+has capacity. With checked iterators, the MSVC standard library may request
+a bookkeeping proxy inside a `noexcept` constructor or move of a nested PMR
+container. Refusing that allocation terminates the process. Provision the
+destination resource for new elements and their bookkeeping. A format's
+allocation checks cover only storage controlled by that format.
+
 [#wire-guarantees]
 == Guarantees
 
@@ -108,6 +116,11 @@ The core tests use toy bindings only, so they build without any format:
   overflow, the pump with stop, resume and skip, positions, the pull serializer with buffers of
   1, 2, 3, 7 and 4096 bytes and reuse, and the bridge (<<wire-invariant-6,guarantee 6>>,
   <<wire-invariant-7,guarantee 7>>, <<wire-invariant-9,guarantee 9>> to <<wire-invariant-13,guarantee 13>>);
+* `test/input_contracts.cpp` uses scripted cursors and destinations to check
+  failure precedence, retry of fragment events and insertion responses.
+* `test/output_contracts.cpp` refuses each operation in turn, checks that the
+  next call repeats that exact operation and verifies move-only results,
+  serializer reset, partial reads and patch bounds.
 * `test/hardening.cpp`: the eligibility rules, empty records, unknown keys on canonical
   views, a hostile size hint and a throwing serializer step (<<wire-invariant-12,guarantee 12>>,
   <<wire-invariant-14,guarantee 14>>);

@@ -39,7 +39,10 @@ sorts the keys of dynamic maps; a budget lets it refuse operations:
 include::{examples}/output.cpp[tag=writer,indent=0]
 ----
 
-A traversal is driven until `done()`:
+Drive the traversal until `done()` returns true. A writer that refuses
+an operation must leave its output unchanged. Even if the very first
+operation is refused, `done()` stays false and the next call presents
+that operation again.
 
 [source,cpp]
 ----

@@ -12,3 +12,5 @@ webcpp.headers-alone wire : ../include ;
 webcpp.run schema : schema.cpp ;
 webcpp.run events : events.cpp ;
 webcpp.run hardening : hardening.cpp ;
+webcpp.run output_contracts : output_contracts.cpp ;
+webcpp.run input_contracts : input_contracts.cpp ;

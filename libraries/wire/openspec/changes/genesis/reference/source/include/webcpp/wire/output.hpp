@@ -353,8 +353,7 @@ public:
     */
     template <class W>
     auto operator()(W& w) {
-        started_ = true;
-        return state_(*source_, w);
+        return detail::on_success(state_(*source_, w), [&] { started_ = true; });
     }
 
     /** Whether the root has been delivered completely.
