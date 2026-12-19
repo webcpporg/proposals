@@ -39,11 +39,13 @@ namespace detail {
 
 /** The content of a BSON string encoding (int32 n, n - 1 bytes, 0x00) filling all of b. */
 inline std::optional<std::string_view> string_encoding(byte_view b) noexcept {
-    if (b.size() < 5)
+    if (b.size() < 5) {
         return std::nullopt;
+    }
     auto const n = bson::detail::load_i32(b.data());
-    if (n < 1 || static_cast<std::size_t>(n) != b.size() - 4 || b.back() != std::byte{0})
+    if (n < 1 || static_cast<std::size_t>(n) != b.size() - 4 || b.back() != std::byte{0}) {
         return std::nullopt;
+    }
     return as_text(b.subspan(4, b.size() - 5));
 }
 
@@ -102,14 +104,17 @@ boost::system::result<void> replay(cursor& in, encoder<Sink>& out) {
             case event_kind::code_with_scope_begin: break;
             case event_kind::code_with_scope_end: r = out.end_code_with_scope(); break;
         }
-        if (!r)
+        if (!r) {
             return r;
+        }
         in.next(ec);
-        if (ec)
+        if (ec) {
             return ec;
+        }
     }
-    if (auto const failure = in.error())
+    if (auto const failure = in.error()) {
         return failure;
+    }
     return {};
 }
 
@@ -134,11 +139,11 @@ boost::system::result<void> replay(cursor& in, encoder<Sink>& out) {
 
     An integer goes to int32 when its event's `subtype` is 0x10 and to int64
     when it is 0x12 (refused when it does not fit int32), so forwarding a
-    wire_cursor through adapters::forward reproduces canonical input
-    exactly. Without a BSON type byte, as through plain wire::forward, which
-    does not pass the subtype, an integer takes the smallest of int32 and
-    int64 that holds it. The encoder checks the sequence: a misplaced event
-    is refused with the encoder's own error.
+    wire_cursor through adapters::forward or wire::forward, which both pass
+    the subtype, reproduces canonical input exactly. With any other subtype
+    an integer takes the smallest of int32 and int64 that holds it. The
+    encoder checks the sequence: a misplaced event is refused with the
+    encoder's own error.
     @tparam Sink A seekable sink.
 */
 template <class Sink>
@@ -152,7 +157,7 @@ struct event_writer {
     /** Open an array; a declared count is not needed.
         @return Success or the encoder's failure.
     */
-    result_type begin_array(std::optional<std::uint64_t>) { return out.begin_array(); }
+    result_type begin_array(std::optional<std::uint64_t> /*unused*/) { return out.begin_array(); }
 
     /** Close an array.
         @return Success or the encoder's failure.
@@ -162,7 +167,7 @@ struct event_writer {
     /** Open a document; a declared count is not needed.
         @return Success or the encoder's failure.
     */
-    result_type begin_map(std::optional<std::uint64_t>) { return out.begin_document(); }
+    result_type begin_map(std::optional<std::uint64_t> /*unused*/) { return out.begin_document(); }
 
     /** Close a document.
         @return Success or the encoder's failure.
@@ -201,17 +206,19 @@ struct event_writer {
         @return Success, unsupported_value, or the encoder's failure.
     */
     result_type integer(bool negative, std::uint64_t argument, std::int64_t type) {
-        constexpr auto max64 =
-            static_cast<std::uint64_t>((std::numeric_limits<std::int64_t>::max)());
-        if (argument > max64)
+        constexpr auto max64 = static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
+        if (argument > max64) {
             return refuse();
+        }
         auto const v = negative ? -static_cast<std::int64_t>(argument) - 1
                                 : static_cast<std::int64_t>(argument);
         bool const fits32 = std::in_range<std::int32_t>(v);
-        if (type == static_cast<std::int64_t>(element_type::int64))
+        if (type == static_cast<std::int64_t>(element_type::int64)) {
             return out.int64(v);
-        if (type == static_cast<std::int64_t>(element_type::int32) && !fits32)
+        }
+        if (type == static_cast<std::int64_t>(element_type::int32) && !fits32) {
             return refuse();
+        }
         return fits32 ? out.int32(static_cast<std::int32_t>(v)) : out.int64(v);
     }
 
@@ -221,8 +228,9 @@ struct event_writer {
         @return Success, unsupported_value, or the encoder's failure.
     */
     result_type floating(std::uint8_t width, std::uint64_t bits) {
-        if (width != 64)
+        if (width != 64) {
             return refuse();
+        }
         return out.float64(std::bit_cast<double>(bits));
     }
 
@@ -246,8 +254,9 @@ struct event_writer {
         @return Success, unsupported_value, or the encoder's failure.
     */
     result_type extension(std::int64_t subtype, wire::byte_view data) {
-        if (subtype < 1 || subtype > 255)
+        if (subtype < 1 || subtype > 255) {
             return refuse();
+        }
         return out.binary(data, static_cast<std::uint8_t>(subtype));
     }
 
@@ -257,89 +266,21 @@ struct event_writer {
         @return Success, unsupported_value, or the encoder's failure.
     */
     result_type native(std::int64_t type, wire::byte_view encoding) {
-        auto const size = encoding.size();
-        auto const* p = encoding.data();
-        switch (type) {
-            case 0x01:
-                if (size != 8)
-                    return refuse();
-                return out.float64(std::bit_cast<double>(bson::detail::load_le<std::uint64_t>(p)));
-            case 0x02:
-            case 0x0d:
-            case 0x0e: {
-                auto const s = detail::string_encoding(encoding);
-                if (!s)
-                    return refuse();
-                if (type == 0x02)
-                    return out.string(*s);
-                return type == 0x0d ? out.javascript(*s) : out.symbol(*s);
-            }
-            case 0x06: return size ? refuse() : out.undefined();
-            case 0x07: {
-                if (size != 12)
-                    return refuse();
-                bson::object_id id;
-                std::memcpy(id.bytes.data(), p, 12);
-                return out.object_id(id);
-            }
-            case 0x08:
-                if (size != 1 || static_cast<std::uint8_t>(p[0]) > 1)
-                    return refuse();
-                return out.boolean(p[0] != std::byte{0});
-            case 0x09:
-                if (size != 8)
-                    return refuse();
-                return out.datetime(
-                    static_cast<std::int64_t>(bson::detail::load_le<std::uint64_t>(p)));
-            case 0x0a: return size ? refuse() : out.null();
-            case 0x0b: {
-                // Two cstrings filling the encoding exactly.
-                auto const text = as_text(encoding);
-                auto const first = text.find('\0');
-                if (first == std::string_view::npos || first + 1 >= text.size() ||
-                    text.back() != '\0')
-                    return refuse();
-                auto const options = text.substr(first + 1, text.size() - first - 2);
-                if (options.find('\0') != std::string_view::npos)
-                    return refuse();
-                return out.regex(text.substr(0, first), options);
-            }
-            case 0x0c: {
-                if (size < 17)
-                    return refuse();
-                auto const s = detail::string_encoding(encoding.first(size - 12));
-                if (!s)
-                    return refuse();
-                bson::object_id id;
-                std::memcpy(id.bytes.data(), p + size - 12, 12);
-                return out.db_pointer(*s, id);
-            }
-            case 0x0f: return code_with_scope(encoding);
-            case 0x10:
-                if (size != 4)
-                    return refuse();
-                return out.int32(bson::detail::load_i32(p));
-            case 0x11: {
-                if (size != 8)
-                    return refuse();
-                auto const v = bson::detail::load_le<std::uint64_t>(p);
-                return out.timestamp(
-                    {static_cast<std::uint32_t>(v), static_cast<std::uint32_t>(v >> 32)});
-            }
-            case 0x12:
-                if (size != 8)
-                    return refuse();
-                return out.int64(
-                    static_cast<std::int64_t>(bson::detail::load_le<std::uint64_t>(p)));
-            case 0x13: {
-                if (size != 16)
-                    return refuse();
-                bson::decimal128 d;
-                std::memcpy(d.bytes.data(), p, 16);
-                return out.decimal128(d);
-            }
-            case 0x7f: return size ? refuse() : out.max_key();
-            case 0xff: return size ? refuse() : out.min_key();
+        if (type < 0 || type > 0xff) {
+            return refuse();
+        }
+        auto const t = static_cast<element_type>(type);
+        if (auto const width = fixed_size(t); width >= 0) {
+            return std::cmp_equal(encoding.size(), width) ? fixed_value(t, encoding.data())
+                                                          : refuse();
+        }
+        switch (t) {
+            case element_type::string:
+            case element_type::javascript:
+            case element_type::symbol: return text_value(t, encoding);
+            case element_type::regex: return regex_value(encoding);
+            case element_type::db_pointer: return db_pointer_value(encoding);
+            case element_type::javascript_with_scope: return code_with_scope(encoding);
             default: return refuse();
         }
     }
@@ -355,28 +296,116 @@ struct event_writer {
 private:
     static result_type refuse() { return make_error_code(errc::unsupported_value); }
 
+    /** A fixed-width value from an encoding of its type's width. */
+    result_type fixed_value(element_type t, std::byte const* p) {
+        switch (t) {
+            case element_type::float64:
+                return out.float64(std::bit_cast<double>(bson::detail::load_le<std::uint64_t>(p)));
+            case element_type::undefined: return out.undefined();
+            case element_type::object_id: {
+                bson::object_id id;
+                std::memcpy(id.bytes.data(), p, 12);
+                return out.object_id(id);
+            }
+            case element_type::boolean:
+                return static_cast<std::uint8_t>(p[0]) > 1 ? refuse()
+                                                           : out.boolean(p[0] != std::byte{0});
+            case element_type::datetime:
+                return out.datetime(
+                    static_cast<std::int64_t>(bson::detail::load_le<std::uint64_t>(p)));
+            case element_type::null: return out.null();
+            case element_type::int32: return out.int32(bson::detail::load_i32(p));
+            case element_type::timestamp: {
+                auto const v = bson::detail::load_le<std::uint64_t>(p);
+                return out.timestamp({
+                    .increment = static_cast<std::uint32_t>(v),
+                    .seconds = static_cast<std::uint32_t>(v >> 32U),
+                });
+            }
+            case element_type::int64:
+                return out.int64(
+                    static_cast<std::int64_t>(bson::detail::load_le<std::uint64_t>(p)));
+            case element_type::decimal128: {
+                bson::decimal128 d;
+                std::memcpy(d.bytes.data(), p, 16);
+                return out.decimal128(d);
+            }
+            case element_type::max_key: return out.max_key();
+            case element_type::min_key: return out.min_key();
+            default: return refuse();
+        }
+    }
+
+    /** A string, JavaScript code or a symbol: one string encoding filling all of it. */
+    result_type text_value(element_type t, wire::byte_view encoding) {
+        auto const s = detail::string_encoding(encoding);
+        if (!s) {
+            return refuse();
+        }
+        switch (t) {
+            case element_type::string: return out.string(*s);
+            case element_type::javascript: return out.javascript(*s);
+            default: return out.symbol(*s);
+        }
+    }
+
+    /** A regex: two cstrings filling the encoding exactly. */
+    result_type regex_value(wire::byte_view encoding) {
+        auto const text = as_text(encoding);
+        auto const first = text.find('\0');
+        if (first == std::string_view::npos || first + 1 >= text.size() || text.back() != '\0') {
+            return refuse();
+        }
+        auto const options = text.substr(first + 1, text.size() - first - 2);
+        if (options.contains('\0')) {
+            return refuse();
+        }
+        return out.regex(text.substr(0, first), options);
+    }
+
+    /** A DBPointer: a string encoding, then an ObjectId. */
+    result_type db_pointer_value(wire::byte_view encoding) {
+        auto const size = encoding.size();
+        if (size < 17) {
+            return refuse();
+        }
+        auto const s = detail::string_encoding(encoding.first(size - 12));
+        if (!s) {
+            return refuse();
+        }
+        bson::object_id id;
+        std::memcpy(id.bytes.data(), encoding.data() + size - 12, 12);
+        return out.db_pointer(*s, id);
+    }
+
     /** A code with scope: int32 total, the code string, the scope document. */
     result_type code_with_scope(wire::byte_view encoding) {
         auto const size = encoding.size();
-        if (size < 14 || bson::detail::load_i32(encoding.data()) != static_cast<std::int64_t>(size))
+        if (size < 14 || std::cmp_not_equal(bson::detail::load_i32(encoding.data()), size)) {
             return refuse();
+        }
         auto const n = bson::detail::load_i32(encoding.data() + 4);
-        if (n < 1 || static_cast<std::size_t>(n) > size - 8 - 5)
+        if (n < 1 || static_cast<std::size_t>(n) > size - 8 - 5) {
             return refuse();
+        }
         auto const code =
             detail::string_encoding(encoding.subspan(4, 4 + static_cast<std::size_t>(n)));
-        if (!code)
+        if (!code) {
             return refuse();
+        }
         auto const scope = encoding.subspan(8 + static_cast<std::size_t>(n));
         boost::system::error_code ec;
         cursor in(scope, ec);
-        if (ec)
+        if (ec) {
             return refuse();
-        if (auto r = out.begin_code_with_scope(*code); !r)
+        }
+        if (auto r = out.begin_code_with_scope(*code); !r) {
             return r;
+        }
         // A malformed scope is refused; an encoder failure keeps its own code.
-        if (auto r = detail::replay(in, out); !r)
+        if (auto const r = detail::replay(in, out); !r) {
             return in.error() ? refuse() : r;
+        }
         return out.end_code_with_scope();
     }
 };
@@ -397,15 +426,17 @@ template <class W>
 wire::flow forward(wire::event const& e, W& w, boost::system::error_code& ec) {
     if constexpr (requires { w.integer(e.negative, e.argument, e.subtype); }) {
         if (e.kind == wire::event_kind::integer && !e.partial) {
-            auto r = w.integer(e.negative, e.argument, e.subtype);
-            if (!r)
+            auto const r = w.integer(e.negative, e.argument, e.subtype);
+            if (!r) {
                 ec = w.error_of(r);
+            }
             return wire::flow::next;
         }
     }
     auto const flow = wire::forward(e, w, ec);
-    if (ec == wire::errc::unsupported_value)
+    if (ec == wire::errc::unsupported_value) {
         ec = make_error_code(errc::unsupported_value);
+    }
     return flow;
 }
 

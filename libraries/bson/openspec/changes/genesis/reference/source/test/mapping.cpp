@@ -40,6 +40,8 @@ namespace mi = boost::multi_index;
 using namespace webcpp::test;
 using bson::errc;
 
+namespace {
+
 namespace shapes {
 
 /** The mission fixture as a record. */
@@ -143,6 +145,8 @@ BOOST_DESCRIBE_STRUCT(catalog, (), (files))
 
 }  // namespace shapes
 
+}  // namespace
+
 template <>
 inline constexpr std::string_view webcpp::bson::adapters::field_name<&shapes::renamed::identifier> =
     "_id";
@@ -161,10 +165,11 @@ error_code read_all(bytes const& input, T& out, wire::project_options mapping = 
     error_code projected;
     T b{};
     auto doc = bson::parse_view(input);
-    if (!doc)
+    if (!doc) {
         projected = doc.error().code;
-    else
+    } else {
         bson::adapters::project(doc->root(), b, projected, mapping);
+    }
 
     error_code generic;
     T c{};
@@ -173,8 +178,9 @@ error_code read_all(bytes const& input, T& out, wire::project_options mapping = 
         if (!generic) {
             bson::adapters::typed_reader<T> reader(c, mapping);
             wire::drive(in, reader, generic);
-            if (!generic && !reader.done())
+            if (!generic && !reader.done()) {
                 generic = errc::incomplete_document;
+            }
         }
     }
 
@@ -183,10 +189,12 @@ error_code read_all(bytes const& input, T& out, wire::project_options mapping = 
     T d{};
     {
         bson::parser_for<T> p({}, &d, mapping);
-        for (std::size_t i = 0; i < input.size() && !streamed; ++i)
+        for (std::size_t i = 0; i < input.size() && !streamed; ++i) {
             p.write_some(i + 1 != input.size(), bson::byte_view(input).subspan(i, 1), streamed);
-        if (!streamed && !p.handler().done())
+        }
+        if (!streamed && !p.handler().done()) {
             streamed = errc::incomplete_document;
+        }
     }
 
     BOOST_TEST(direct == projected);
@@ -196,7 +204,7 @@ error_code read_all(bytes const& input, T& out, wire::project_options mapping = 
         BOOST_TEST(a == b);
         BOOST_TEST(a == c);
         BOOST_TEST(a == d);
-        out = a;
+        out = std::move(a);
     }
     return direct;
 }
@@ -225,7 +233,7 @@ bytes entry(std::string_view name, std::uint64_t length) {
 }
 
 void file_entry_bytes() {
-    model::file_entry const value{"demo", 42};
+    model::file_entry const value{.name = "demo", .size = 42};
     auto const expected = entry("demo", 42);
     BOOST_TEST_EQ(to_hex(expected),
                   "24000000026e616d65000500000064656d6f00126c656e677468002a0000000000000000");
@@ -247,13 +255,17 @@ void mission_fixture() {
 }
 
 void manifest_bytes() {
-    model::manifest const value{{{"a.bin", 1}, {"b.bin", 2}}, {{"team", "qa"}, {"env", "dev"}}};
+    model::manifest const value{
+        .files = {{.name = "a.bin", .size = 1}, {.name = "b.bin", .size = 2}},
+        .tags = {{"team", "qa"}, {"env", "dev"}},
+    };
     auto const files =
         doc({elem(0x03, "0", entry("a.bin", 1)), elem(0x03, "1", entry("b.bin", 2))});
     // The deterministic profile orders map keys as unsigned bytes.
-    auto const expected = doc(
-        {elem(0x04, "files", files),
-         elem(0x03, "tags", doc({elem(0x02, "env", str("dev")), elem(0x02, "team", str("qa"))}))});
+    auto const expected = doc({
+        elem(0x04, "files", files),
+        elem(0x03, "tags", doc({elem(0x02, "env", str("dev")), elem(0x02, "team", str("qa"))})),
+    });
     round_trip(value, expected, {.maps = bson::map_order::bytewise});
     // Iteration order is the default: the bytes follow the map's own order.
     error_code ec;
@@ -264,13 +276,16 @@ void manifest_bytes() {
     BOOST_TEST(back == value);
     BOOST_TEST_EQ(iterated.size(), expected.size());
     // Empty collections are an empty array and an empty document.
-    round_trip(model::manifest{}, doc({elem(0x04, "files", doc({})), elem(0x03, "tags", doc({}))}));
+    round_trip(model::manifest(), doc({elem(0x04, "files", doc({})), elem(0x03, "tags", doc({}))}));
 }
 
 void closed_records() {
-    model::file_entry out{"keep", 7};
-    auto const extra = doc({elem(0x02, "name", str("x")), elem(0x12, "length", le(1, 8)),
-                            elem(0x04, "more", doc({elem(0x10, "0", i32(1))}))});
+    model::file_entry out{.name = "keep", .size = 7};
+    auto const extra = doc({
+        elem(0x02, "name", str("x")),
+        elem(0x12, "length", le(1, 8)),
+        elem(0x04, "more", doc({elem(0x10, "0", i32(1))})),
+    });
     BOOST_TEST(read_all(extra, out) == errc::unknown_field);
     BOOST_TEST(out == (model::file_entry{"keep", 7}));
     BOOST_TEST(!read_all(extra, out, {.unknown = wire::unknown_keys::ignore}));
@@ -283,10 +298,13 @@ void closed_records() {
     shapes::grid g;
     BOOST_TEST(read_all(doc({elem(0x03, "rows", doc({}))}), g) == errc::type_mismatch);
     // An ignored unknown value of any type is skipped whole.
-    auto const exotic = doc({elem(0x0f, "w", code_with_scope("f", doc({elem(0x10, "x", i32(1))}))),
-                             elem(0x0b, "r", cat({cstr("a"), cstr("i")})),
-                             elem(0x0c, "p", cat({str("n"), hex("0102030405060708090a0b0c")})),
-                             elem(0x02, "name", str("z")), elem(0x12, "length", le(5, 8))});
+    auto const exotic = doc({
+        elem(0x0f, "w", code_with_scope("f", doc({elem(0x10, "x", i32(1))}))),
+        elem(0x0b, "r", cat({cstr("a"), cstr("i")})),
+        elem(0x0c, "p", cat({str("n"), hex("0102030405060708090a0b0c")})),
+        elem(0x02, "name", str("z")),
+        elem(0x12, "length", le(5, 8)),
+    });
     BOOST_TEST(!read_all(exotic, out, {.unknown = wire::unknown_keys::ignore}));
     BOOST_TEST(out == (model::file_entry{"z", 5}));
     BOOST_TEST(read_all(exotic, out) == errc::unknown_field);
@@ -298,7 +316,7 @@ void closed_records() {
     BOOST_TEST(ec == errc::element_overrun);
     BOOST_TEST(bson::parse_view(malformed).error().code == errc::element_overrun);
     // A streaming parser cannot look ahead: it stops at the first refusal.
-    bson::parser_for<model::file_entry> streaming({}, &out);
+    bson::parser_for<model::file_entry> streaming(bson::parse_options(), &out);
     streaming.write_some(false, malformed, ec);
     BOOST_TEST(ec == errc::unknown_field);
     // Empty records are empty documents.
@@ -308,17 +326,37 @@ void closed_records() {
 }
 
 void integers() {
-    shapes::integers const value{-8, -16, -32, -64, 8, 16, 32, 64};
-    auto const expected = doc(
-        {elem(0x10, "i8", i32(-8)), elem(0x10, "i16", i32(-16)), elem(0x10, "i32", i32(-32)),
-         elem(0x12, "i64", le(static_cast<std::uint64_t>(-64), 8)), elem(0x12, "u8", le(8, 8)),
-         elem(0x12, "u16", le(16, 8)), elem(0x12, "u32", le(32, 8)), elem(0x12, "u64", le(64, 8))});
+    shapes::integers const value{
+        .i8 = -8,
+        .i16 = -16,
+        .i32 = -32,
+        .i64 = -64,
+        .u8 = 8,
+        .u16 = 16,
+        .u32 = 32,
+        .u64 = 64,
+    };
+    auto const expected = doc({
+        elem(0x10, "i8", i32(-8)),
+        elem(0x10, "i16", i32(-16)),
+        elem(0x10, "i32", i32(-32)),
+        elem(0x12, "i64", le(static_cast<std::uint64_t>(-64), 8)),
+        elem(0x12, "u8", le(8, 8)),
+        elem(0x12, "u16", le(16, 8)),
+        elem(0x12, "u32", le(32, 8)),
+        elem(0x12, "u64", le(64, 8)),
+    });
     round_trip(value, expected);
     shapes::integers const extremes{
-        (std::numeric_limits<std::int8_t>::min)(),   (std::numeric_limits<std::int16_t>::min)(),
-        (std::numeric_limits<std::int32_t>::min)(),  (std::numeric_limits<std::int64_t>::min)(),
-        (std::numeric_limits<std::uint8_t>::max)(),  (std::numeric_limits<std::uint16_t>::max)(),
-        (std::numeric_limits<std::uint32_t>::max)(), std::uint64_t{0x7fffffffffffffff}};
+        .i8 = std::numeric_limits<std::int8_t>::min(),
+        .i16 = std::numeric_limits<std::int16_t>::min(),
+        .i32 = std::numeric_limits<std::int32_t>::min(),
+        .i64 = std::numeric_limits<std::int64_t>::min(),
+        .u8 = std::numeric_limits<std::uint8_t>::max(),
+        .u16 = std::numeric_limits<std::uint16_t>::max(),
+        .u32 = std::numeric_limits<std::uint32_t>::max(),
+        .u64 = std::uint64_t{0x7fffffffffffffff},
+    };
     error_code ec;
     auto const bytes_out = bson::serialize(extremes, ec);
     BOOST_TEST(!ec);
@@ -326,7 +364,7 @@ void integers() {
     BOOST_TEST(!read_all(bytes_out, back));
     BOOST_TEST(back == extremes);
     // uint64 above the int64 maximum has no BSON integer: refused, never wrapped.
-    auto const too_big = bson::serialize(shapes::wide{std::uint64_t{1} << 63}, ec);
+    auto const too_big = bson::serialize(shapes::wide{std::uint64_t{1} << 63U}, ec);
     BOOST_TEST(ec == errc::unsupported_value);
     BOOST_TEST(too_big.empty());
     // Reading is exact and range checked.
@@ -347,11 +385,17 @@ void integers() {
 
 void text_and_bytes() {
     shapes::mixed const value{
-        std::string("a\0\xc3\xa9", 4), {std::byte{0}, std::byte{0xff}}, -0.0, true};
-    auto const expected =
-        doc({elem(0x02, "text", str(std::string_view("a\0\xc3\xa9", 4))),
-             elem(0x05, "blob", binary(0, hex("00ff"))),
-             elem(0x01, "number", le(0x8000000000000000ULL, 8)), elem(0x08, "flag", byte1(1))});
+        .text = std::string("a\0\xc3\xa9", 4),
+        .blob = {std::byte{0}, std::byte{0xff}},
+        .number = -0.0,
+        .flag = true,
+    };
+    auto const expected = doc({
+        elem(0x02, "text", str(std::string_view("a\0\xc3\xa9", 4))),
+        elem(0x05, "blob", binary(0, hex("00ff"))),
+        elem(0x01, "number", le(0x8000000000000000ULL, 8)),
+        elem(0x08, "flag", byte1(1)),
+    });
     round_trip(value, expected);
     // NaN payloads survive the typed path.
     shapes::mixed nan = value;
@@ -362,21 +406,36 @@ void text_and_bytes() {
     BOOST_TEST(!read_all(nan_bytes, nan_back));
     BOOST_TEST(nan_back == nan);
     // Text is never bytes and bytes are never text.
-    auto const swapped =
-        doc({elem(0x05, "text", binary(0, hex("61"))), elem(0x05, "blob", binary(0, {})),
-             elem(0x01, "number", le(0, 8)), elem(0x08, "flag", byte1(0))});
+    auto const swapped = doc({
+        elem(0x05, "text", binary(0, hex("61"))),
+        elem(0x05, "blob", binary(0, {})),
+        elem(0x01, "number", le(0, 8)),
+        elem(0x08, "flag", byte1(0)),
+    });
     shapes::mixed out;
     BOOST_TEST(read_all(swapped, out) == errc::type_mismatch);
-    auto const text_blob = doc({elem(0x02, "text", str("a")), elem(0x02, "blob", str("b")),
-                                elem(0x01, "number", le(0, 8)), elem(0x08, "flag", byte1(0))});
+    auto const text_blob = doc({
+        elem(0x02, "text", str("a")),
+        elem(0x02, "blob", str("b")),
+        elem(0x01, "number", le(0, 8)),
+        elem(0x08, "flag", byte1(0)),
+    });
     BOOST_TEST(read_all(text_blob, out) == errc::type_mismatch);
     // Only subtype 0x00 is generic bytes.
-    auto const uuid = doc({elem(0x02, "text", str("a")), elem(0x05, "blob", binary(4, hex("aa"))),
-                           elem(0x01, "number", le(0, 8)), elem(0x08, "flag", byte1(0))});
+    auto const uuid = doc({
+        elem(0x02, "text", str("a")),
+        elem(0x05, "blob", binary(4, hex("aa"))),
+        elem(0x01, "number", le(0, 8)),
+        elem(0x08, "flag", byte1(0)),
+    });
     BOOST_TEST(read_all(uuid, out) == errc::type_mismatch);
     // Symbols and JavaScript are not strings.
-    auto const symbol = doc({elem(0x0e, "text", str("a")), elem(0x05, "blob", binary(0, {})),
-                             elem(0x01, "number", le(0, 8)), elem(0x08, "flag", byte1(0))});
+    auto const symbol = doc({
+        elem(0x0e, "text", str("a")),
+        elem(0x05, "blob", binary(0, {})),
+        elem(0x01, "number", le(0, 8)),
+        elem(0x08, "flag", byte1(0)),
+    });
     BOOST_TEST(read_all(symbol, out) == errc::type_mismatch);
     // Output text must be UTF-8.
     shapes::mixed bad = value;
@@ -387,18 +446,20 @@ void text_and_bytes() {
 
 void native_leaves() {
     shapes::natives value;
-    for (std::size_t i = 0; i < 12; ++i)
+    for (std::size_t i = 0; i < 12; ++i) {
         value.id.bytes[i] = static_cast<std::byte>(i + 1);
+    }
     value.amount.bytes[0] = std::byte{1};
     value.amount.bytes[15] = std::byte{0x30};
     value.amount.bytes[14] = std::byte{0x40};
-    value.stamp = {7, 1700000000};
+    value.stamp = {.increment = 7, .seconds = 1700000000};
     value.when = {-284643869501};
-    auto const expected =
-        doc({elem(0x07, "id", hex("0102030405060708090a0b0c")),
-             elem(0x13, "amount", hex("01000000000000000000000000004030")),
-             elem(0x11, "stamp", le((std::uint64_t{1700000000} << 32) | 7, 8)),
-             elem(0x09, "when", le(static_cast<std::uint64_t>(-284643869501LL), 8))});
+    auto const expected = doc({
+        elem(0x07, "id", hex("0102030405060708090a0b0c")),
+        elem(0x13, "amount", hex("01000000000000000000000000004030")),
+        elem(0x11, "stamp", le((std::uint64_t{1700000000} << 32U) | 7U, 8)),
+        elem(0x09, "when", le(static_cast<std::uint64_t>(-284643869501LL), 8)),
+    });
     round_trip(value, expected);
     shapes::natives out;
     BOOST_TEST(read_all(doc({elem(0x12, "id", le(1, 8)), elem(0x13, "amount", bytes(16)),
@@ -412,14 +473,20 @@ void native_leaves() {
 void collections() {
     round_trip(
         shapes::grid{{{1, 2}, {}, {3}}},
-        doc({elem(
-            0x04, "rows",
-            doc({elem(0x04, "0", doc({elem(0x10, "0", i32(1)), elem(0x10, "1", i32(2))})),
-                 elem(0x04, "1", doc({})), elem(0x04, "2", doc({elem(0x10, "0", i32(3))}))}))}));
+        doc({
+            elem(0x04, "rows",
+                 doc({
+                     elem(0x04, "0", doc({elem(0x10, "0", i32(1)), elem(0x10, "1", i32(2))})),
+                     elem(0x04, "1", doc({})),
+                     elem(0x04, "2", doc({elem(0x10, "0", i32(3))})),
+                 })),
+        }));
     // A dynamic map root is a document; its keys come from the input.
     counts const map{{"a", 1}, {"b", -2}};
-    round_trip(map, doc({elem(0x12, "a", le(1, 8)),
-                         elem(0x12, "b", le(static_cast<std::uint64_t>(-2), 8))}));
+    round_trip(map, doc({
+                        elem(0x12, "a", le(1, 8)),
+                        elem(0x12, "b", le(static_cast<std::uint64_t>(-2), 8)),
+                    }));
     // A repeated name in a unique map is refused, never dropped.
     counts out;
     BOOST_TEST(read_all(doc({elem(0x10, "x", i32(1)), elem(0x10, "x", i32(2))}), out) ==
@@ -432,7 +499,10 @@ void collections() {
     BOOST_TEST(bson::serialize(counts{{std::string("a\0b", 3), 1}}, ec).empty());
     BOOST_TEST(ec == errc::embedded_null);
     // Nested too: a manifest tag is an element name of an embedded document.
-    model::manifest const nested{{{"a", 1}}, {{std::string("t\0", 2), "v"}}};
+    model::manifest const nested{
+        .files = {{.name = "a", .size = 1}},
+        .tags = {{std::string("t\0", 2), "v"}},
+    };
     BOOST_TEST(bson::serialize(nested, ec).empty());
     BOOST_TEST(ec == errc::embedded_null);
     bytes pushed;
@@ -447,9 +517,10 @@ void collections() {
 
 void boost_destinations() {
     // Boost.Container vector.
-    shapes::listing const list{{{"a", 1}, {"b", 2}}};
-    auto const expected = doc({elem(
-        0x04, "files", doc({elem(0x03, "0", entry("a", 1)), elem(0x03, "1", entry("b", 2))}))});
+    shapes::listing const list{{{.name = "a", .size = 1}, {.name = "b", .size = 2}}};
+    auto const expected = doc({
+        elem(0x04, "files", doc({elem(0x03, "0", entry("a", 1)), elem(0x03, "1", entry("b", 2))})),
+    });
     round_trip(list, expected);
     // Boost.MultiIndex with a unique index on the name.
     shapes::catalog cat;
@@ -458,8 +529,9 @@ void boost_destinations() {
     BOOST_TEST(cat.files.front() == (model::file_entry{"a", 1}));
     error_code ec;
     BOOST_TEST(bson::serialize(cat, ec) == expected);
-    auto const repeated = doc({elem(
-        0x04, "files", doc({elem(0x03, "0", entry("a", 1)), elem(0x03, "1", entry("a", 2))}))});
+    auto const repeated = doc({
+        elem(0x04, "files", doc({elem(0x03, "0", entry("a", 1)), elem(0x03, "1", entry("a", 2))})),
+    });
     // The unique index refuses the second "a": reported, never discarded.
     BOOST_TEST(read_all(repeated, cat) == errc::sink_rejected);
 }
@@ -480,7 +552,7 @@ void read_after_reset(bson::parser_for<T>& p, T const& out, bytes const& input, 
 // A typed parser is reusable after reset(), whatever ended the previous root:
 // each root starts from a clean nesting count, scope count and reader.
 void parser_reuse() {
-    model::file_entry const expected{"good", 7};
+    model::file_entry const expected{.name = "good", .size = 7};
     auto const good = entry("good", 7);
     wire::project_options const ignore{.unknown = wire::unknown_keys::ignore};
     error_code ec;
@@ -488,7 +560,7 @@ void parser_reuse() {
     // A success, then another root.
     {
         model::file_entry out;
-        bson::parser_for<model::file_entry> p({}, &out);
+        bson::parser_for<model::file_entry> p(bson::parse_options(), &out);
         p.write_some(false, entry("first", 1), ec);
         BOOST_TEST(!ec);
         BOOST_TEST(out == (model::file_entry{"first", 1}));
@@ -497,32 +569,37 @@ void parser_reuse() {
     // A refusal at the root and one two levels down.
     {
         model::file_entry out;
-        bson::parser_for<model::file_entry> p({}, &out);
+        bson::parser_for<model::file_entry> p(bson::parse_options(), &out);
         p.write_some(false,
-                     doc({elem(0x02, "name", str("x")), elem(0x10, "zzz", i32(1)),
-                          elem(0x12, "length", le(1, 8))}),
+                     doc({
+                         elem(0x02, "name", str("x")),
+                         elem(0x10, "zzz", i32(1)),
+                         elem(0x12, "length", le(1, 8)),
+                     }),
                      ec);
         BOOST_TEST(ec == errc::unknown_field);
         read_after_reset(p, out, good, expected);
     }
     {
         model::manifest out;
-        bson::parser_for<model::manifest> p({}, &out);
+        bson::parser_for<model::manifest> p(bson::parse_options(), &out);
         auto const files = doc(
             {elem(0x03, "0", doc({elem(0x02, "name", str("a")), elem(0x02, "extra", str("b"))}))});
         p.write_some(false, doc({elem(0x04, "files", files), elem(0x03, "tags", doc({}))}), ec);
         BOOST_TEST(ec == errc::unknown_field);
-        model::manifest const value{{{"a.bin", 1}}, {{"k", "v"}}};
+        model::manifest const value{.files = {{.name = "a.bin", .size = 1}}, .tags = {{"k", "v"}}};
         read_after_reset(p, out,
-                         doc({elem(0x04, "files", doc({elem(0x03, "0", entry("a.bin", 1))})),
-                              elem(0x03, "tags", doc({elem(0x02, "k", str("v"))}))}),
+                         doc({
+                             elem(0x04, "files", doc({elem(0x03, "0", entry("a.bin", 1))})),
+                             elem(0x03, "tags", doc({elem(0x02, "k", str("v"))})),
+                         }),
                          value);
     }
     // A malformation inside a code with scope, whose contents are hidden from
     // the reader: the boolean of the scope is 5.
     {
         model::file_entry out;
-        bson::parser_for<model::file_entry> p({}, &out, ignore);
+        bson::parser_for<model::file_entry> p(bson::parse_options(), &out, ignore);
         p.write_some(false,
                      doc({elem(0x0f, "w", code_with_scope("", doc({elem(0x08, "b", byte1(5))})))}),
                      ec);
@@ -530,25 +607,27 @@ void parser_reuse() {
         read_after_reset(p, out, good, expected);
     }
     // fail() at every byte of a document with nesting and a code with scope.
-    auto const nested =
-        doc({elem(0x03, "skip", doc({elem(0x04, "a", doc({elem(0x10, "0", i32(1))}))})),
-             elem(0x0f, "w", code_with_scope("f", doc({elem(0x03, "s", doc({}))}))),
-             elem(0x02, "name", str("n")), elem(0x12, "length", le(3, 8))});
+    auto const nested = doc({
+        elem(0x03, "skip", doc({elem(0x04, "a", doc({elem(0x10, "0", i32(1))}))})),
+        elem(0x0f, "w", code_with_scope("f", doc({elem(0x03, "s", doc({}))}))),
+        elem(0x02, "name", str("n")),
+        elem(0x12, "length", le(3, 8)),
+    });
     for (std::size_t k = 0; k < nested.size(); ++k) {
         model::file_entry out;
-        bson::parser_for<model::file_entry> p({}, &out, ignore);
+        bson::parser_for<model::file_entry> p(bson::parse_options(), &out, ignore);
         BOOST_TEST_EQ(p.write_some(true, bson::byte_view(nested).first(k), ec), k);
         BOOST_TEST(!ec);
         p.fail(errc::unsupported_value);
         BOOST_TEST_EQ(p.write_some(false, nested, ec), 0u);
         BOOST_TEST(ec == errc::unsupported_value);
-        read_after_reset(p, out, nested, model::file_entry{"n", 3});
+        read_after_reset(p, out, nested, model::file_entry{.name = "n", .size = 3});
         read_after_reset(p, out, good, expected);
     }
     // A map root after a failed one holds the new entries only.
     {
         counts out;
-        bson::parser_for<counts> p({}, &out);
+        bson::parser_for<counts> p(bson::parse_options(), &out);
         p.write_some(false, doc({elem(0x10, "a", i32(1)), elem(0x02, "b", str("x"))}), ec);
         BOOST_TEST(ec == errc::type_mismatch);
         read_after_reset(p, out, doc({elem(0x10, "c", i32(3))}), counts{{"c", 3}});
@@ -572,7 +651,7 @@ void throwing() {
     BOOST_TEST(out == (model::file_entry{"demo", 42}));
     auto const unknown = doc({elem(0x02, "name", str("x")), elem(0x10, "zzz", i32(1))});
     std::string const unknown_text(reinterpret_cast<char const*>(unknown.data()), unknown.size());
-    auto code_of = [](auto&& f) {
+    auto const code_of = [](auto&& f) {
         try {
             f();
         } catch (boost::system::system_error const& e) {

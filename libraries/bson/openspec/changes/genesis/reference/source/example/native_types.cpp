@@ -11,13 +11,15 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
+#include <print>
 #include <string>
 #include <vector>
 
 namespace bson = webcpp::bson;
 namespace wire = webcpp::wire;
 using bytes = std::vector<std::byte>;
+
+namespace {
 
 // Native BSON types map to their own C++ types in records.
 struct event_record {
@@ -46,48 +48,52 @@ char const* name_of(bson::element_type t) {
     }
 }
 
+}  // namespace
+
 int main() {
     // Write a document of native types with the push encoder.
     bytes out;
     bson::append_sink<bytes> sink(out);
     bson::encoder<bson::append_sink<bytes>> e(sink);
     bson::object_id id;
-    for (std::size_t i = 0; i < id.bytes.size(); ++i)
+    for (std::size_t i = 0; i < id.bytes.size(); ++i) {
         id.bytes[i] = static_cast<std::byte>(0x60 + i);
+    }
     bson::decimal128 price;  // 1.25 is 125 with exponent -2: coefficient 125, biased 6174.
     price.bytes[0] = std::byte{125};
     price.bytes[15] = std::byte{0x30};
     price.bytes[14] = std::byte{0x3c};
     bytes const uuid(16, std::byte{0xab});
-    bool const ok =
-        e.begin_document() && e.key("_id") && e.object_id(id) && e.key("at") &&
-        e.datetime(1700000000000) && e.key("op") && e.timestamp({3, 1700000000}) &&
-        e.key("price") && e.decimal128(price) && e.key("pattern") && e.regex("^a.*z$", "im") &&
-        e.key("uuid") && e.binary(uuid, bson::binary_subtype::uuid) && e.key("filter") &&
-        e.begin_code_with_scope("x > limit") && e.begin_document() && e.key("limit") &&
-        e.int64(10) && e.end_document() && e.end_code_with_scope() && e.key("low") && e.min_key() &&
-        e.key("high") && e.max_key() && e.key("missing") && e.null() && e.end_document();
-    if (!ok || !e.done())
+    bool const ok = e.begin_document() && e.key("_id") && e.object_id(id) && e.key("at") &&
+                    e.datetime(1700000000000) && e.key("op") &&
+                    e.timestamp({.increment = 3, .seconds = 1700000000}) && e.key("price") &&
+                    e.decimal128(price) && e.key("pattern") && e.regex("^a.*z$", "im") &&
+                    e.key("uuid") && e.binary(uuid, bson::binary_subtype::uuid) &&
+                    e.key("filter") && e.begin_code_with_scope("x > limit") && e.begin_document() &&
+                    e.key("limit") && e.int64(10) && e.end_document() && e.end_code_with_scope() &&
+                    e.key("low") && e.min_key() && e.key("high") && e.max_key() &&
+                    e.key("missing") && e.null() && e.end_document();
+    if (!ok || !e.done()) {
         return 1;
-    std::printf("document of %zu bytes\n", out.size());
+    }
+    std::println("document of {} bytes", out.size());
 
     // Every element keeps its exact type and its exact bytes.
     auto doc = bson::parse_view(out);
-    if (!doc)
+    if (!doc) {
         return 2;
-    for (auto [key, value] : *doc->root().as_document())
-        std::printf("  %-8.*s %-16s %zu bytes at offset %zu\n", static_cast<int>(key.size()),
-                    key.data(), name_of(value.kind()), value.encoded_bytes().size(),
-                    value.offset());
+    }
+    for (auto [key, value] : *doc->root().as_document()) {
+        std::println("  {:8} {:16} {} bytes at offset {}", key, name_of(value.kind()),
+                     value.encoded_bytes().size(), value.offset());
+    }
     auto when = doc->root().at("at")->as_datetime();
     auto op = doc->root().at("op")->as_timestamp();
     auto regex = doc->root().at("pattern")->as_regex();
     auto code = doc->root().at("filter")->as_code_with_scope();
-    std::printf("at %lld ms, op %u.%u, /%.*s/%.*s, code \"%.*s\" with %zu scope variable\n",
-                static_cast<long long>(*when), op->seconds, op->increment,
-                static_cast<int>(regex->pattern.size()), regex->pattern.data(),
-                static_cast<int>(regex->options.size()), regex->options.data(),
-                static_cast<int>(code->code.size()), code->code.data(), code->scope.size());
+    std::println("at {} ms, op {}.{}, /{}/{}, code \"{}\" with {} scope variable", *when,
+                 op->seconds, op->increment, regex->pattern, regex->options, code->code,
+                 code->scope.size());
 
     // Copy through generic events: every native value arrives exactly.
     bytes copy;
@@ -98,18 +104,24 @@ int main() {
     boost::system::error_code ec;
     bson::wire_cursor cursor(out, ec);
     wire::drive(cursor, visitor, ec);
-    std::printf("generic copy: %s, identical %d\n", ec ? ec.message().c_str() : "ok", copy == out);
+    std::println("generic copy: {}, identical {:d}", ec ? ec.message() : "ok", copy == out);
 
     // A record reads the native fields it describes and ignores the rest on request.
     event_record record;
     bson::parse_into(record, out, ec);
-    std::printf("record, closed: %s\n", ec.message().c_str());
-    auto const only =
-        bson::serialize(event_record{id, {1700000000000}, {3, 1700000000}, price, {}}, ec);
+    std::println("record, closed: {}", ec.message());
+    auto const only = bson::serialize(
+        event_record{
+            ._id = id,
+            .at = {1700000000000},
+            .op = {.increment = 3, .seconds = 1700000000},
+            .price = price,
+            .payload = {},
+        },
+        ec);
     bson::parse_into(record, only, ec);
-    std::printf("record, own bytes: %s, at %lld, op %u, equal ids %d\n",
-                ec ? ec.message().c_str() : "ok", static_cast<long long>(record.at.milliseconds),
-                record.op.seconds, record._id == id);
+    std::println("record, own bytes: {}, at {}, op {}, equal ids {:d}", ec ? ec.message() : "ok",
+                 record.at.milliseconds, record.op.seconds, record._id == id);
 }
 
 // end::program[]

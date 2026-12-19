@@ -134,7 +134,7 @@ private:
     std::uint8_t digit_count_{};
     std::uint8_t subtype_{};
     std::uint8_t previous_option_{};
-    element_type type_{};
+    element_type type_{element_type::document};
     phase phase_{phase::root};
     part part_{part::plain};
     errc error_{};
@@ -157,12 +157,14 @@ private:
             return p;
         }
         auto const k = (std::min)(n - have_, avail);
-        if (k)
+        if (k != 0u) {
             std::memcpy(scratch_.data() + have_, in.data() + at, k);
+        }
         have_ = static_cast<std::uint8_t>(have_ + k);
         advance(at, k);
-        if (have_ < n)
+        if (have_ < n) {
             return nullptr;
+        }
         have_ = 0;
         return scratch_.data();
     }
@@ -171,24 +173,25 @@ private:
         phase_ = phase::failed;
         error_ = code;
         error_offset_ = offset;
-        return {at, step_status::failed};
+        return {.consumed = at, .status = step_status::failed};
     }
 
     /** The input ran out inside the root. */
     step_result starve(std::size_t at, bool final) noexcept {
-        if (final)
+        if (final) {
             return fail(errc::document_overrun, frames_.empty() ? origin_ : frames_[0].start, at);
-        return {at, step_status::need_more};
+        }
+        return {.consumed = at, .status = step_status::need_more};
     }
 
     /** The exclusive bound of the current value: the terminator of the
         enclosing document, or the end of the enclosing code with scope. */
-    std::size_t value_limit() const noexcept {
+    [[nodiscard]] std::size_t value_limit() const noexcept {
         auto const& f = frames_.top();
         return f.kind == frame_kind::code_with_scope ? f.end : f.end - 1;
     }
 
-    event make(event_kind kind) const noexcept {
+    [[nodiscard]] event make(event_kind kind) const noexcept {
         event e;
         e.kind = kind;
         e.type = type_;
@@ -211,45 +214,61 @@ private:
     }
 
     step_result read_root(byte_view in, std::size_t& at, bool final, event& out) {
-        if (have_ == 0)
+        if (have_ == 0) {
             origin_ = element_ = value_ = pos_;
+        }
         auto const* p = gather(in, at, 4);
-        if (!p) {
-            if (final)
+        if (p == nullptr) {
+            if (final) {
                 return fail(errc::incomplete_document, origin_, at);
-            return {at, step_status::need_more};
+            }
+            return {.consumed = at, .status = step_status::need_more};
         }
         auto const declared = load_i32(p);
-        if (declared < 0)
+        if (declared < 0) {
             return fail(errc::negative_length, origin_, at);
+        }
         auto const size = static_cast<std::size_t>(declared);
-        if (size < 5)
+        if (size < 5) {
             return fail(errc::document_too_short, origin_, at);
-        if (size > options_.limits.max_document_size)
+        }
+        if (size > options_.limits.max_document_size) {
             return fail(errc::document_too_large, origin_, at);
-        if (input_end_ && size > *input_end_ - origin_)
+        }
+        if (input_end_ && size > *input_end_ - origin_) {
             return fail(errc::document_overrun, origin_, at);
-        if (options_.limits.max_depth == 0)
+        }
+        if (options_.limits.max_depth == 0) {
             return fail(errc::depth_limit_exceeded, origin_, at);
+        }
         type_ = element_type::document;
         out = make(event_kind::document_begin);
         out.length = size;
         frames_.push(
-            {origin_, origin_ + size, 0, origin_, frame_kind::document, element_type::document},
+            {
+                .start = origin_,
+                .end = origin_ + size,
+                .count = 0,
+                .element = origin_,
+                .kind = frame_kind::document,
+                .type = element_type::document,
+            },
             options_.limits.max_depth);
         phase_ = phase::element;
-        return {at, step_status::event};
+        return {.consumed = at, .status = step_status::event};
     }
 
     /** An element boundary: the terminator of the document, or a type byte. */
     step_result read_element(byte_view in, std::size_t& at, bool final, event& out) {
-        if (at == in.size())
+        if (at == in.size()) {
             return starve(at, final);
+        }
         auto& f = frames_.top();
         auto const b = byte_at(in, at);
         if (pos_ == f.end - 1) {
-            if (b != 0)
+            if (b != 0) {
                 return fail(errc::invalid_terminator, pos_, at);
+            }
             advance(at, 1);
             auto const closed = frames_.pop();
             out = event{};
@@ -261,21 +280,25 @@ private:
             out.length = closed.end - closed.start;
             out.value = closed.count;
             out.depth = static_cast<std::uint32_t>(frames_.size());
-            if (frames_.empty())
+            if (frames_.empty()) {
                 phase_ = phase::done;
-            else if (frames_.top().kind == frame_kind::code_with_scope)
+            } else if (frames_.top().kind == frame_kind::code_with_scope) {
                 phase_ = phase::code_with_scope_end;
-            else
+            } else {
                 phase_ = phase::element;
-            return {at, step_status::event};
+            }
+            return {.consumed = at, .status = step_status::event};
         }
-        if (b == 0)
+        if (b == 0) {
             return fail(errc::unexpected_terminator, pos_, at);
-        if (!is_element_type(b))
+        }
+        if (!is_element_type(b)) {
             return fail(errc::unknown_element_type, pos_, at);
+        }
         if (f.count >= options_.limits.max_elements ||
-            total_elements_ >= options_.limits.max_total_elements)
+            total_elements_ >= options_.limits.max_total_elements) {
             return fail(errc::element_limit_exceeded, pos_, at);
+        }
         ++f.count;
         ++total_elements_;
         element_ = pos_;
@@ -288,7 +311,7 @@ private:
         } else {
             phase_ = phase::key;
         }
-        return {at, step_status::need_more};
+        return {.consumed = at, .status = step_status::need_more};
     }
 
     step_result read_key(byte_view in, std::size_t& at, bool final, event& out) {
@@ -296,24 +319,29 @@ private:
         auto const window = (std::min)(room, in.size() - at);
         auto const* base = in.data() + at;
         auto const* zero =
-            window ? static_cast<std::byte const*>(std::memchr(base, 0, window)) : nullptr;
-        auto const k = zero ? static_cast<std::size_t>(zero - base) : window;
-        if (!zero && window == room)
+            (window != 0u) ? static_cast<std::byte const*>(std::memchr(base, 0, window)) : nullptr;
+        auto const k = (zero != nullptr) ? static_cast<std::size_t>(zero - base) : window;
+        if ((zero == nullptr) && window == room) {
             return fail(errc::unterminated_cstring, element_ + 1, at);
-        if (!zero && window == 0)
+        }
+        if ((zero == nullptr) && window == 0) {
             return starve(at, final);
-        if (k > options_.limits.max_key_size - delivered_)
+        }
+        if (k > options_.limits.max_key_size - delivered_) {
             return fail(errc::size_limit_exceeded, element_ + 1, at);
-        if (auto bad = utf8_.feed({base, k}, pos_))
+        }
+        if (auto bad = utf8_.feed({base, k}, pos_)) {
             return fail(errc::invalid_utf8, *bad, at);
-        if (zero && !utf8_.complete())
+        }
+        if ((zero != nullptr) && !utf8_.complete()) {
             return fail(errc::invalid_utf8, utf8_.pending_offset(), at);
+        }
         out = make(event_kind::key);
         out.offset = element_ + 1;
         out.data = {base, k};
         out.delivered = delivered_;
-        out.partial = !zero;
-        if (zero) {
+        out.partial = (zero == nullptr);
+        if (zero != nullptr) {
             out.length = delivered_ + k;
             advance(at, k + 1);
             phase_ = phase::value;
@@ -321,7 +349,7 @@ private:
             delivered_ += k;
             advance(at, k);
         }
-        return {at, step_status::event};
+        return {.consumed = at, .status = step_status::event};
     }
 
     /** An array key: checked against the next index, or skipped when accepted. */
@@ -333,41 +361,48 @@ private:
             for (std::size_t i = 0; i < window; ++i) {
                 auto const b = static_cast<char>(base[i]);
                 if (matched_ < digit_count_) {
-                    if (b != digits_[matched_])
+                    if (b != digits_[matched_]) {
                         return fail(errc::invalid_array_key, element_ + 1, at);
+                    }
                     ++matched_;
                     continue;
                 }
-                if (b != 0)
+                if (b != 0) {
                     return fail(errc::invalid_array_key, element_ + 1, at);
+                }
                 advance(at, i + 1);
                 phase_ = phase::value;
-                return {at, step_status::need_more};
+                return {.consumed = at, .status = step_status::need_more};
             }
-            if (window == room)
+            if (window == room) {
                 return fail(errc::unterminated_cstring, element_ + 1, at);
+            }
             advance(at, window);
             return starve(at, final);
         }
         auto const* zero =
-            window ? static_cast<std::byte const*>(std::memchr(base, 0, window)) : nullptr;
-        auto const k = zero ? static_cast<std::size_t>(zero - base) : window;
-        if (!zero && window == room)
+            (window != 0u) ? static_cast<std::byte const*>(std::memchr(base, 0, window)) : nullptr;
+        auto const k = (zero != nullptr) ? static_cast<std::size_t>(zero - base) : window;
+        if ((zero == nullptr) && window == room) {
             return fail(errc::unterminated_cstring, element_ + 1, at);
-        if (k > options_.limits.max_key_size - delivered_)
+        }
+        if (k > options_.limits.max_key_size - delivered_) {
             return fail(errc::size_limit_exceeded, element_ + 1, at);
-        if (auto bad = utf8_.feed({base, k}, pos_))
+        }
+        if (auto bad = utf8_.feed({base, k}, pos_)) {
             return fail(errc::invalid_utf8, *bad, at);
+        }
         delivered_ += k;
-        if (!zero) {
+        if (zero == nullptr) {
             advance(at, k);
             return starve(at, final);
         }
-        if (!utf8_.complete())
+        if (!utf8_.complete()) {
             return fail(errc::invalid_utf8, utf8_.pending_offset(), at);
+        }
         advance(at, k + 1);
         phase_ = phase::value;
-        return {at, step_status::need_more};
+        return {.consumed = at, .status = step_status::need_more};
     }
 
     /** The first byte of a value: check the bound of its fixed header. */
@@ -378,24 +413,26 @@ private:
         if (fixed == 0) {
             out = make(event_kind::scalar);
             phase_ = phase::element;
-            return {at, step_status::event};
+            return {.consumed = at, .status = step_status::event};
         }
-        auto const header = [&]() -> std::size_t {
-            if (fixed > 0)
+        auto const header = [&] -> std::size_t {
+            if (fixed > 0) {
                 return static_cast<std::size_t>(fixed);
+            }
             switch (type_) {
                 case element_type::binary: return 5;
                 case element_type::regex: return 0;
                 default: return 4;
             }
         }();
-        if (header > limit - value_)
+        if (header > limit - value_) {
             return fail(errc::element_overrun, value_, at);
+        }
         if (fixed > 0) {
             need_ = static_cast<std::uint8_t>(fixed);
             part_ = part::plain;
             phase_ = phase::fixed;
-            return {at, step_status::need_more};
+            return {.consumed = at, .status = step_status::need_more};
         }
         switch (type_) {
             case element_type::document:
@@ -424,28 +461,30 @@ private:
                 phase_ = phase::string_length;
                 break;
         }
-        return {at, step_status::need_more};
+        return {.consumed = at, .status = step_status::need_more};
     }
 
     step_result read_fixed(byte_view in, std::size_t& at, bool final, event& out) {
         auto const* p = gather(in, at, need_);
-        if (!p)
+        if (p == nullptr) {
             return starve(at, final);
+        }
         if (part_ == part::db_pointer_id) {
             out = make(event_kind::db_pointer_id);
             out.length = need_;
             out.data = {p, need_};
             part_ = part::plain;
             phase_ = phase::element;
-            return {at, step_status::event};
+            return {.consumed = at, .status = step_status::event};
         }
         out = make(event_kind::scalar);
         out.length = need_;
         out.data = {p, need_};
         switch (type_) {
             case element_type::boolean:
-                if (static_cast<std::uint8_t>(p[0]) > 1)
+                if (static_cast<std::uint8_t>(p[0]) > 1) {
                     return fail(errc::invalid_boolean, value_, at);
+                }
                 out.value = static_cast<std::uint8_t>(p[0]);
                 break;
             case element_type::int32:
@@ -458,86 +497,110 @@ private:
             default: break;
         }
         phase_ = phase::element;
-        return {at, step_status::event};
+        return {.consumed = at, .status = step_status::event};
     }
 
     /** The length of an embedded document, an array or a scope. */
     step_result read_container(byte_view in, std::size_t& at, bool final, event& out) {
         auto const* p = gather(in, at, 4);
-        if (!p)
+        if (p == nullptr) {
             return starve(at, final);
+        }
         auto const declared = load_i32(p);
-        if (declared < 0)
+        if (declared < 0) {
             return fail(errc::negative_length, start_, at);
+        }
         auto const size = static_cast<std::size_t>(declared);
-        if (size < 5)
+        if (size < 5) {
             return fail(errc::document_too_short, start_, at);
+        }
         auto const limit = value_limit();
-        if (size > limit - start_)
+        if (size > limit - start_) {
             return fail(errc::document_overrun, start_, at);
+        }
         bool const scope = part_ == part::scope;
-        if (scope && start_ + size != limit)
+        if (scope && start_ + size != limit) {
             return fail(errc::invalid_code_with_scope_length, frames_.top().start, at);
-        if (frames_.size() >= options_.limits.max_depth)
+        }
+        if (frames_.size() >= options_.limits.max_depth) {
             return fail(errc::depth_limit_exceeded, start_, at);
+        }
         bool const array = !scope && type_ == element_type::array;
         auto const kind = array ? event_kind::array_begin : event_kind::document_begin;
-        auto const type = scope   ? element_type::javascript_with_scope
-                          : array ? element_type::array
-                                  : element_type::document;
+        auto type = array ? element_type::array : element_type::document;
+        if (scope) {
+            type = element_type::javascript_with_scope;
+        }
         auto const element = scope ? start_ : element_;
         out = make(kind);
         out.type = type;
         out.element = element;
         out.offset = start_;
         out.length = size;
-        frames_.push({start_, start_ + size, 0, element,
-                      array ? frame_kind::array : frame_kind::document, type},
-                     options_.limits.max_depth);
+        frames_.push(
+            {
+                .start = start_,
+                .end = start_ + size,
+                .count = 0,
+                .element = element,
+                .kind = array ? frame_kind::array : frame_kind::document,
+                .type = type,
+            },
+            options_.limits.max_depth);
         part_ = part::plain;
         phase_ = phase::element;
-        return {at, step_status::event};
+        return {.consumed = at, .status = step_status::event};
     }
 
     step_result read_string_length(byte_view in, std::size_t& at, bool final) {
         auto const* p = gather(in, at, 4);
-        if (!p)
+        if (p == nullptr) {
             return starve(at, final);
+        }
         auto const declared = load_i32(p);
-        if (declared < 0)
+        if (declared < 0) {
             return fail(errc::negative_length, string_, at);
-        if (declared == 0)
+        }
+        if (declared == 0) {
             return fail(errc::invalid_string_length, string_, at);
+        }
         auto const size = static_cast<std::size_t>(declared);
         std::size_t const tail = part_ == part::db_pointer_namespace ? 12 : 0;
         auto const limit = value_limit();
-        if (size + tail > limit - string_ - 4)
+        if (size + tail > limit - string_ - 4) {
             return fail(errc::element_overrun, string_, at);
-        if (size - 1 > options_.limits.max_string_size)
+        }
+        if (size - 1 > options_.limits.max_string_size) {
             return fail(errc::size_limit_exceeded, string_, at);
+        }
         length_ = remaining_ = size - 1;
         start_text();
         phase_ = phase::string_payload;
-        return {at, step_status::need_more};
+        return {.consumed = at, .status = step_status::need_more};
     }
 
     step_result read_string_payload(byte_view in, std::size_t& at, bool final, event& out) {
         auto const avail = in.size() - at;
         auto const k = (std::min)(remaining_, avail);
         auto const* base = in.data() + at;
-        if (auto bad = utf8_.feed({base, k}, pos_))
+        if (auto bad = utf8_.feed({base, k}, pos_)) {
             return fail(errc::invalid_utf8, *bad, at);
+        }
         bool const complete = remaining_ == k && avail > k;
-        if (!complete && k == 0)
+        if (!complete && k == 0) {
             return starve(at, final);
+        }
         if (complete) {
-            if (byte_at(in, at + k) != 0)
+            if (byte_at(in, at + k) != 0) {
                 return fail(errc::unterminated_string, pos_ + k, at);
-            if (!utf8_.complete())
+            }
+            if (!utf8_.complete()) {
                 return fail(errc::invalid_utf8, utf8_.pending_offset(), at);
+            }
             // The scope's length field must still fit inside the code with scope.
-            if (part_ == part::code && value_limit() - (pos_ + k + 1) < 4)
+            if (part_ == part::code && value_limit() - (pos_ + k + 1) < 4) {
                 return fail(errc::invalid_code_with_scope_length, frames_.top().start, at);
+            }
         }
         auto const kind = part_ == part::db_pointer_namespace ? event_kind::db_pointer_namespace
                                                               : event_kind::text;
@@ -551,7 +614,7 @@ private:
             delivered_ += k;
             remaining_ -= k;
             advance(at, k);
-            return {at, step_status::event};
+            return {.consumed = at, .status = step_status::event};
         }
         remaining_ = 0;
         advance(at, k + 1);
@@ -568,56 +631,65 @@ private:
                 break;
             default: phase_ = phase::element; break;
         }
-        return {at, step_status::event};
+        return {.consumed = at, .status = step_status::event};
     }
 
     step_result read_binary_header(byte_view in, std::size_t& at, bool final) {
         auto const* p = gather(in, at, 5);
-        if (!p)
+        if (p == nullptr) {
             return starve(at, final);
+        }
         auto const declared = load_i32(p);
         subtype_ = static_cast<std::uint8_t>(p[4]);
-        if (declared < 0)
+        if (declared < 0) {
             return fail(errc::negative_length, value_, at);
+        }
         auto const size = static_cast<std::size_t>(declared);
-        if (size > value_limit() - value_ - 5)
+        if (size > value_limit() - value_ - 5) {
             return fail(errc::element_overrun, value_, at);
+        }
         if (subtype_ == binary_subtype::binary_old) {
-            if (size < 4)
+            if (size < 4) {
                 return fail(errc::invalid_old_binary_length, value_ + 5, at);
+            }
             outer_ = declared;
             phase_ = phase::binary_old;
-            return {at, step_status::need_more};
+            return {.consumed = at, .status = step_status::need_more};
         }
-        if (size > options_.limits.max_binary_size)
+        if (size > options_.limits.max_binary_size) {
             return fail(errc::size_limit_exceeded, value_, at);
+        }
         length_ = remaining_ = size;
         delivered_ = 0;
         phase_ = phase::binary_payload;
-        return {at, step_status::need_more};
+        return {.consumed = at, .status = step_status::need_more};
     }
 
     step_result read_binary_old(byte_view in, std::size_t& at, bool final) {
         auto const* p = gather(in, at, 4);
-        if (!p)
+        if (p == nullptr) {
             return starve(at, final);
+        }
         auto const inner = load_i32(p);
-        if (inner != outer_ - 4)
+        if (inner != outer_ - 4) {
             return fail(errc::invalid_old_binary_length, value_ + 5, at);
+        }
         auto const size = static_cast<std::size_t>(inner);
-        if (size > options_.limits.max_binary_size)
+        if (size > options_.limits.max_binary_size) {
             return fail(errc::size_limit_exceeded, value_, at);
+        }
         length_ = remaining_ = size;
         delivered_ = 0;
         phase_ = phase::binary_payload;
-        return {at, step_status::need_more};
+        return {.consumed = at, .status = step_status::need_more};
     }
 
     step_result read_binary_payload(byte_view in, std::size_t& at, bool final, event& out) {
         auto const k = (std::min)(remaining_, in.size() - at);
         bool const complete = k == remaining_;
-        if (!complete && k == 0)
+        if (!complete && k == 0) {
             return starve(at, final);
+        }
         out = make(event_kind::binary);
         out.subtype = subtype_;
         out.length = length_;
@@ -627,9 +699,10 @@ private:
         delivered_ += k;
         remaining_ -= k;
         advance(at, k);
-        if (complete)
+        if (complete) {
             phase_ = phase::element;
-        return {at, step_status::event};
+        }
+        return {.consumed = at, .status = step_status::event};
     }
 
     step_result read_cstring(byte_view in, std::size_t& at, bool final, event& out) {
@@ -637,35 +710,41 @@ private:
         auto const window = (std::min)(room, in.size() - at);
         auto const* base = in.data() + at;
         auto const* zero =
-            window ? static_cast<std::byte const*>(std::memchr(base, 0, window)) : nullptr;
-        auto const k = zero ? static_cast<std::size_t>(zero - base) : window;
-        if (!zero && window == room)
+            (window != 0u) ? static_cast<std::byte const*>(std::memchr(base, 0, window)) : nullptr;
+        auto const k = (zero != nullptr) ? static_cast<std::size_t>(zero - base) : window;
+        if ((zero == nullptr) && window == room) {
             return fail(errc::unterminated_cstring, start_, at);
-        if (!zero && window == 0)
+        }
+        if ((zero == nullptr) && window == 0) {
             return starve(at, final);
-        if (k > options_.limits.max_string_size - delivered_)
+        }
+        if (k > options_.limits.max_string_size - delivered_) {
             return fail(errc::size_limit_exceeded, start_, at);
-        if (auto bad = utf8_.feed({base, k}, pos_))
+        }
+        if (auto bad = utf8_.feed({base, k}, pos_)) {
             return fail(errc::invalid_utf8, *bad, at);
-        if (zero && !utf8_.complete())
+        }
+        if ((zero != nullptr) && !utf8_.complete()) {
             return fail(errc::invalid_utf8, utf8_.pending_offset(), at);
+        }
         bool const options = part_ == part::regex_options;
         if (options && options_.regex_options == regex_option_policy::sorted) {
             for (std::size_t i = 0; i < k; ++i) {
                 auto const b = static_cast<std::uint8_t>(base[i]);
-                if (b <= previous_option_)
+                if (b <= previous_option_) {
                     return fail(errc::unsorted_regex_options, start_, at);
+                }
                 previous_option_ = b;
             }
         }
         out = make(options ? event_kind::regex_options : event_kind::regex_pattern);
         out.data = {base, k};
         out.delivered = delivered_;
-        out.partial = !zero;
-        if (!zero) {
+        out.partial = (zero == nullptr);
+        if (zero == nullptr) {
             delivered_ += k;
             advance(at, k);
-            return {at, step_status::event};
+            return {.consumed = at, .status = step_status::event};
         }
         out.length = delivered_ + k;
         advance(at, k + 1);
@@ -677,32 +756,44 @@ private:
             start_ = pos_;
             start_text();
         }
-        return {at, step_status::event};
+        return {.consumed = at, .status = step_status::event};
     }
 
     step_result read_code_with_scope(byte_view in, std::size_t& at, bool final, event& out) {
         auto const* p = gather(in, at, 4);
-        if (!p)
+        if (p == nullptr) {
             return starve(at, final);
+        }
         auto const declared = load_i32(p);
-        if (declared < 0)
+        if (declared < 0) {
             return fail(errc::negative_length, value_, at);
-        if (declared < 14)
+        }
+        if (declared < 14) {
             return fail(errc::invalid_code_with_scope_length, value_, at);
+        }
         auto const size = static_cast<std::size_t>(declared);
-        if (size > value_limit() - value_)
+        if (size > value_limit() - value_) {
             return fail(errc::element_overrun, value_, at);
-        if (frames_.size() >= options_.limits.max_depth)
+        }
+        if (frames_.size() >= options_.limits.max_depth) {
             return fail(errc::depth_limit_exceeded, value_, at);
+        }
         out = make(event_kind::code_with_scope_begin);
         out.length = size;
-        frames_.push({value_, value_ + size, 0, element_, frame_kind::code_with_scope,
-                      element_type::javascript_with_scope},
-                     options_.limits.max_depth);
+        frames_.push(
+            {
+                .start = value_,
+                .end = value_ + size,
+                .count = 0,
+                .element = element_,
+                .kind = frame_kind::code_with_scope,
+                .type = element_type::javascript_with_scope,
+            },
+            options_.limits.max_depth);
         string_ = pos_;
         part_ = part::code;
         phase_ = phase::string_length;
-        return {at, step_status::event};
+        return {.consumed = at, .status = step_status::event};
     }
 
     step_result close_code_with_scope(std::size_t at, event& out) noexcept {
@@ -716,7 +807,7 @@ private:
         out.depth = static_cast<std::uint32_t>(frames_.size());
         type_ = element_type::javascript_with_scope;
         phase_ = phase::element;
-        return {at, step_status::event};
+        return {.consumed = at, .status = step_status::event};
     }
 
 public:
@@ -752,14 +843,17 @@ public:
         @return Bytes consumed and what the step produced.
     */
     step_result step(byte_view in, bool final, event& out) {
-        if (phase_ == phase::failed)
-            return {0, step_status::failed};
-        if (phase_ == phase::done)
-            return {0, step_status::done};
+        if (phase_ == phase::failed) {
+            return {.consumed = 0, .status = step_status::failed};
+        }
+        if (phase_ == phase::done) {
+            return {.consumed = 0, .status = step_status::done};
+        }
         if (final) {
             input_end_ = pos_ + in.size();
-            if (!frames_.empty() && frames_[0].end > *input_end_)
+            if (!frames_.empty() && frames_[0].end > *input_end_) {
                 return fail(errc::document_overrun, frames_[0].start, 0);
+            }
         }
         std::size_t at = 0;
         for (;;) {
@@ -780,15 +874,17 @@ public:
                 case phase::cstring: return read_cstring(in, at, final, out);
                 case phase::code_with_scope_length: return read_code_with_scope(in, at, final, out);
                 case phase::code_with_scope_end: return close_code_with_scope(at, out);
-                case phase::done: return {at, step_status::done};
-                case phase::failed: return {at, step_status::failed};
+                case phase::done: return {.consumed = at, .status = step_status::done};
+                case phase::failed: return {.consumed = at, .status = step_status::failed};
             }
             // A transition without an event continues while input remains;
             // a need_more from a phase that ran out of input returns.
-            if (r.status != step_status::need_more || phase_ == phase::failed)
+            if (r.status != step_status::need_more || phase_ == phase::failed) {
                 return r;
-            if (at == in.size() && phase_ != phase::value)
-                return {at, step_status::need_more};
+            }
+            if (at == in.size() && phase_ != phase::value) {
+                return {.consumed = at, .status = step_status::need_more};
+            }
         }
     }
 

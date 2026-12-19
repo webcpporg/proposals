@@ -53,14 +53,16 @@ template <adapters::document_source T>
     with_size.planned_size = &planned;
     serializer sr;
     sr.reset(std::addressof(value), with_size);
-    std::array<std::byte, 64> head;
+    std::array<std::byte, 64> head{};
     auto const first = sr.read(head, ec);
-    if (ec)
+    if (ec) {
         return {};
-    if (options.planned_size)
+    }
+    if (options.planned_size) {
         *options.planned_size = planned;
+    }
     std::vector<std::byte> out(planned);
-    std::copy(first.begin(), first.end(), out.begin());
+    std::ranges::copy(first, out.begin());
     std::size_t used = first.size();
     while (!sr.done()) {
         if (used == out.size()) {
@@ -68,8 +70,9 @@ template <adapters::document_source T>
             return {};
         }
         used += sr.read(std::span<std::byte>(out).subspan(used), ec).size();
-        if (ec)
+        if (ec) {
             return {};
+        }
     }
     out.resize(used);
     ec.clear();
@@ -88,8 +91,9 @@ template <adapters::document_source T>
                                                serialize_options const& options = {}) {
     boost::system::error_code ec;
     auto out = bson::serialize(value, ec, options);
-    if (ec)
+    if (ec) {
         boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+    }
     return out;
 }
 #endif

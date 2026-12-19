@@ -29,19 +29,25 @@ namespace {
 namespace bson = webcpp::bson;
 using namespace webcpp::test;
 
+// The index was built with the default limits, so recursion stops at max_depth (128).
+// NOLINTNEXTLINE(misc-no-recursion)
 void within(bson::views::value_view v, bson::byte_view input) {
     auto const bytes = v.element_bytes();
-    if (bytes.data() < input.data() || bytes.data() + bytes.size() > input.data() + input.size())
+    if (bytes.data() < input.data() || bytes.data() + bytes.size() > input.data() + input.size()) {
         std::abort();
+    }
     if (auto members = v.as_document()) {
-        for (auto [k, child] : *members)
+        for (auto [k, child] : *members) {
             within(child, input);
+        }
     } else if (auto elements = v.as_array()) {
-        for (auto child : *elements)
+        for (auto const child : *elements) {
             within(child, input);
+        }
     } else if (auto code = v.as_code_with_scope()) {
-        for (auto [k, child] : code->scope)
+        for (auto [k, child] : code->scope) {
             within(child, input);
+        }
     }
 }
 
@@ -54,15 +60,17 @@ void typed(bson::byte_view input, bson::parse_options const& o, webcpp::wire::pr
     auto doc = bson::parse_view(input, o);
     if (!doc) {
         // A malformed document fails both ways with the reader's code.
-        if (!a || a != doc.error().code)
+        if (!a || a != doc.error().code) {
             std::abort();
+        }
         return;
     }
     T projected{};
     error_code b;
     bson::adapters::project(doc->root(), projected, b, m);
-    if (a != b || (!a && !(direct == projected)))
+    if (a != b || (!a && !(direct == projected))) {
         std::abort();
+    }
 }
 
 /** Whatever a typed parser read before, reset() makes its next root exact. */
@@ -74,14 +82,17 @@ void reused(bson::byte_view input, bson::parse_options const& o, webcpp::wire::p
     error_code ec;
     auto const half = input.size() / 2;
     auto const n = p.write_some(true, input.first(half), ec);
-    if (!ec)
+    if (!ec) {
         p.write_some(false, input.subspan(n), ec);
+    }
     p.reset();
-    if (p.handler().done())
+    if (p.handler().done()) {
         std::abort();
+    }
     p.write_some(false, valid, ec);
-    if (ec || !p.done() || !p.handler().done() || !(out == expected))
+    if (ec || !p.done() || !p.handler().done() || !(out == expected)) {
         std::abort();
+    }
 }
 
 /** Copy accepted input through generic events into the encoder. */
@@ -92,11 +103,33 @@ std::vector<std::byte> bridge(bson::byte_view input, bson::parse_options const& 
     bson::adapters::event_writer<bson::append_sink<std::vector<std::byte>>> w{e};
     bson::adapters::encoder_visitor<decltype(w)> v{w};
     bson::wire_cursor in(input, ec, o);
-    if (!ec)
+    if (!ec) {
         webcpp::wire::drive(in, v, ec);
-    if (!ec && !e.done())
+    }
+    if (!ec && !e.done()) {
         std::abort();
+    }
     return out;
+}
+
+/** A split parse accepts exactly what the whole parse, p, accepts. */
+void check_splits(bson::byte_view input, bson::parse_options const& o, outcome const& p) {
+    for (std::size_t const k :
+         {std::size_t{1}, input.size() / 2, input.size() - (input.empty() ? 0 : 1)}) {
+        if (k > input.size()) {
+            continue;
+        }
+        bson::basic_parser<trace_handler> split(o);
+        error_code ec;
+        auto const n = split.write_some(true, input.first(k), ec);
+        if (!ec) {
+            split.write_some(false, input.subspan(n), ec);
+        }
+        bool const ok = !ec && split.done() && split.position() == input.size();
+        if (ok != p.ok || (ok && split.handler().trace != p.trace)) {
+            std::abort();
+        }
+    }
 }
 
 void check(bson::byte_view input, bson::parse_options const& o) {
@@ -107,66 +140,64 @@ void check(bson::byte_view input, bson::parse_options const& o) {
         return a.ok == b.ok && a.code == b.code && a.offset == b.offset &&
                (!a.ok || a.trace == b.trace);
     };
-    if (!same(p, c) || !same(c, v))
+    if (!same(p, c) || !same(c, v)) {
         std::abort();
-    // A split parse accepts exactly what the whole parse accepts.
-    for (std::size_t k :
-         {std::size_t{1}, input.size() / 2, input.size() - (input.empty() ? 0 : 1)}) {
-        if (k > input.size())
-            continue;
-        bson::basic_parser<trace_handler> split(o);
-        error_code ec;
-        auto const n = split.write_some(true, input.first(k), ec);
-        if (!ec)
-            split.write_some(false, input.subspan(n), ec);
-        bool const ok = !ec && split.done() && split.position() == input.size();
-        if (ok != p.ok || (ok && split.handler().trace != p.trace))
-            std::abort();
     }
-    if (!p.ok)
+    check_splits(input, o, p);
+    if (!p.ok) {
         return;
+    }
     auto doc = bson::parse_view(input, o);
-    if (!doc || doc->root().encoded_bytes().size() != input.size())
+    if (!doc || doc->root().encoded_bytes().size() != input.size()) {
         std::abort();
+    }
     within(doc->root(), input);
     // Re-encoding is canonical and idempotent.
     error_code ec;
     auto const once = reencode(input, ec, o);
-    if (ec)
+    if (ec) {
         std::abort();
+    }
     auto const twice = reencode(once, ec);
-    if (ec || twice != once)
+    if (ec || twice != once) {
         std::abort();
+    }
     bson::parse_options sorted = o;
     sorted.regex_options = bson::regex_option_policy::sorted;
     bool const canonical =
         o.array_keys == bson::array_key_policy::strict && via_cursor(input, sorted).ok;
-    if (canonical && !std::equal(once.begin(), once.end(), input.begin(), input.end()))
+    if (canonical && !std::ranges::equal(once, input)) {
         std::abort();
+    }
     // The generic bridge copies canonical input exactly; it may refuse only
     // what the encoder refuses (unsorted regex options).
     auto const copied = bridge(input, o, ec);
-    if (canonical && (ec || !std::equal(copied.begin(), copied.end(), input.begin(), input.end())))
+    if (canonical && (ec || !std::ranges::equal(copied, input))) {
         std::abort();
+    }
 }
 
 }  // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(std::uint8_t const* data, std::size_t size) {
-    if (size > 65536)
+    if (size > 65536) {
         return 0;
+    }
     auto const input = bson::byte_view(reinterpret_cast<std::byte const*>(data), size);
     bson::parse_options o;
     check(input, o);
     typed<model::manifest>(input, o, {.unknown = webcpp::wire::unknown_keys::ignore});
     typed<std::map<std::string, std::int64_t>>(input, o, {});
-    static model::manifest const expected{{{"a", 1}}, {{"k", "v"}}};
+    static model::manifest const expected{
+        .files = {{.name = "a", .size = 1}},
+        .tags = {{"k", "v"}},
+    };
     static auto const valid = [] {
         error_code ec;
         return bson::serialize(expected, ec);
     }();
     reused(input, o, {.unknown = webcpp::wire::unknown_keys::ignore}, valid, expected);
-    reused(input, o, {}, valid, expected);
+    reused(input, o, webcpp::wire::project_options(), valid, expected);
     o.array_keys = bson::array_key_policy::accept;
     check(input, o);
     typed<model::manifest>(input, o, {});

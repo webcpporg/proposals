@@ -16,9 +16,9 @@
 #include <boost/system/result.hpp>
 #include <boost/system/system_error.hpp>
 
+#include <array>
 #include <cstddef>
 #include <exception>
-#include <iterator>
 #include <string>
 #include <type_traits>
 
@@ -176,7 +176,7 @@ public:
 
     /** Returns the symbolic identifier of a code, or a fallback. */
     std::string message(int n) const override {
-        static constexpr char const* names[] = {
+        static constexpr auto names = std::to_array<char const*>({
             "success",
             "negative_length",
             "document_too_short",
@@ -217,10 +217,11 @@ public:
             "unknown_field",
             "duplicate_key",
             "sink_rejected",
-        };
-        if (n < 0 || static_cast<std::size_t>(n) >= std::size(names))
+        });
+        if (n < 0 || static_cast<std::size_t>(n) >= names.size()) {
             return "unknown_error";
-        return names[n];
+        }
+        return names[static_cast<std::size_t>(n)];
     }
 };
 

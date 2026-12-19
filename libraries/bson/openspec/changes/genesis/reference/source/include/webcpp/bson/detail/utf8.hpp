@@ -57,55 +57,72 @@ public:
         std::size_t i = 0;
         while (i < n) {
             if (need_ == 0) {
-                // Skip ASCII eight bytes at a time.
-                while (i + 8 <= n) {
-                    std::uint64_t word;
-                    std::memcpy(&word, p + i, 8);
-                    if (word & 0x8080808080808080ULL)
-                        break;
-                    i += 8;
-                }
-                if (i == n)
+                i = skip_ascii(p, i, n);
+                if (i == n) {
                     break;
+                }
                 auto const b = p[i];
                 if (b < 0x80) {
                     ++i;
                     continue;
                 }
                 start_ = base + i;
-                if (b >= 0xc2 && b <= 0xdf) {
-                    need_ = 1;
-                } else if (b == 0xe0) {
-                    need_ = 2;
-                    lo_ = 0xa0;
-                } else if ((b >= 0xe1 && b <= 0xec) || b == 0xee || b == 0xef) {
-                    need_ = 2;
-                } else if (b == 0xed) {
-                    need_ = 2;
-                    hi_ = 0x9f;
-                } else if (b == 0xf0) {
-                    need_ = 3;
-                    lo_ = 0x90;
-                } else if (b >= 0xf1 && b <= 0xf3) {
-                    need_ = 3;
-                } else if (b == 0xf4) {
-                    need_ = 3;
-                    hi_ = 0x8f;
-                } else {
+                if (!lead(b)) {
                     return start_;
                 }
                 ++i;
                 continue;
             }
             auto const b = p[i];
-            if (b < lo_ || b > hi_)
+            if (b < lo_ || b > hi_) {
                 return start_;
+            }
             lo_ = 0x80;
             hi_ = 0xbf;
             --need_;
             ++i;
         }
         return std::nullopt;
+    }
+
+private:
+    /** The first index from i that does not start eight ASCII bytes, or n. */
+    static std::size_t skip_ascii(std::uint8_t const* p, std::size_t i, std::size_t n) noexcept {
+        while (i + 8 <= n) {
+            std::uint64_t word = 0;
+            std::memcpy(&word, p + i, 8);
+            if ((word & 0x8080808080808080ULL) != 0u) {
+                break;
+            }
+            i += 8;
+        }
+        return i;
+    }
+
+    /** Start the sequence a lead byte b opens; false when b opens none. */
+    bool lead(std::uint8_t b) noexcept {
+        if (b >= 0xc2 && b <= 0xdf) {
+            need_ = 1;
+        } else if (b == 0xe0) {
+            need_ = 2;
+            lo_ = 0xa0;
+        } else if ((b >= 0xe1 && b <= 0xec) || b == 0xee || b == 0xef) {
+            need_ = 2;
+        } else if (b == 0xed) {
+            need_ = 2;
+            hi_ = 0x9f;
+        } else if (b == 0xf0) {
+            need_ = 3;
+            lo_ = 0x90;
+        } else if (b >= 0xf1 && b <= 0xf3) {
+            need_ = 3;
+        } else if (b == 0xf4) {
+            need_ = 3;
+            hi_ = 0x8f;
+        } else {
+            return false;
+        }
+        return true;
     }
 };
 
@@ -115,10 +132,12 @@ public:
 */
 [[nodiscard]] inline std::optional<std::size_t> find_invalid_utf8(std::string_view text) noexcept {
     utf8_validator v;
-    if (auto bad = v.feed(as_bytes(text), 0))
+    if (auto bad = v.feed(as_bytes(text), 0)) {
         return bad;
-    if (!v.complete())
+    }
+    if (!v.complete()) {
         return v.pending_offset();
+    }
     return std::nullopt;
 }
 

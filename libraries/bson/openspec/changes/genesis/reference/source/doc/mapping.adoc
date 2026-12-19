@@ -114,11 +114,11 @@ tag, a decimal integer beyond 64 bits, an integer outside int64, a float of
 another width than 64 bits, an extension outside 1 to 255, a native event
 whose code is not a BSON type byte or whose data is not a valid encoding of
 that type. Text is an element name where the encoder expects a key and a
-string elsewhere. `adapters::forward` and `adapters::encoder_visitor` pass
-the integer type byte too, so copying a `wire_cursor` into the encoder
+string elsewhere. `adapters::forward`, `adapters::encoder_visitor` and plain `wire::forward`
+pass the integer type byte too, so copying a `wire_cursor` into the encoder
 reproduces canonical input byte for byte; the native types example above
-shows it. Plain `wire::forward` cannot pass the type byte, and the writer
-then takes the smallest of int32 and int64 that holds the value.
+shows it. An integer whose subtype is not 0x10 or 0x12 takes the smallest
+of int32 and int64 that holds the value.
 
 [#bson-codecs]
 === Codecs

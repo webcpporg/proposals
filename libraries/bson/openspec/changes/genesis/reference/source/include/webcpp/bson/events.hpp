@@ -84,6 +84,8 @@ struct event {
     /** What the event denotes. */
     event_kind kind{};
     /** The BSON type of the value or element. */
+    // Zero, no type until an event sets it: BSON spends the byte 0x00 on a document's end.
+    // NOLINTNEXTLINE(bugprone-invalid-enum-default-initialization)
     element_type type{};
     /** Binary subtype of a `binary` event. */
     std::uint8_t subtype{};
@@ -133,7 +135,10 @@ struct event {
         @return Increment and seconds.
     */
     [[nodiscard]] bson::timestamp timestamp() const noexcept {
-        return {static_cast<std::uint32_t>(value), static_cast<std::uint32_t>(value >> 32)};
+        return {
+            .increment = static_cast<std::uint32_t>(value),
+            .seconds = static_cast<std::uint32_t>(value >> 32U),
+        };
     }
 
     /** The ObjectId of an object_id scalar or a db_pointer_id event.
@@ -141,8 +146,9 @@ struct event {
     */
     [[nodiscard]] bson::object_id object_id() const noexcept {
         bson::object_id id;
-        if (data.size() == id.bytes.size())
+        if (data.size() == id.bytes.size()) {
             std::memcpy(id.bytes.data(), data.data(), id.bytes.size());
+        }
         return id;
     }
 
@@ -151,8 +157,9 @@ struct event {
     */
     [[nodiscard]] bson::decimal128 decimal128() const noexcept {
         bson::decimal128 d;
-        if (data.size() == d.bytes.size())
+        if (data.size() == d.bytes.size()) {
             std::memcpy(d.bytes.data(), data.data(), d.bytes.size());
+        }
         return d;
     }
 };

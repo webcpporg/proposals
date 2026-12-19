@@ -15,12 +15,14 @@
 #include <boost/core/lightweight_test.hpp>
 
 #include <algorithm>
+#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -33,31 +35,36 @@ using boost::system::error_code;
 
 /** End the program with the errors counted so far when a check fails. */
 inline void require(bool ok) {
-    if (!ok)
+    if (!ok) {
         std::exit(boost::report_errors());
+    }
 }
 
 /** Decode hexadecimal text, ignoring spaces, in either case. */
 inline std::vector<std::byte> hex(std::string_view text) {
     std::vector<std::byte> out;
-    auto nibble = [](char c) -> int {
-        if (c >= '0' && c <= '9')
+    auto const nibble = [](char c) -> int {
+        if (c >= '0' && c <= '9') {
             return c - '0';
-        if (c >= 'a' && c <= 'f')
+        }
+        if (c >= 'a' && c <= 'f') {
             return c - 'a' + 10;
-        if (c >= 'A' && c <= 'F')
+        }
+        if (c >= 'A' && c <= 'F') {
             return c - 'A' + 10;
+        }
         return -1;
     };
     int high = -1;
-    for (char c : text) {
+    for (char const c : text) {
         auto const v = nibble(c);
-        if (v < 0)
+        if (v < 0) {
             continue;
+        }
         if (high < 0) {
             high = v;
         } else {
-            out.push_back(static_cast<std::byte>(high * 16 + v));
+            out.push_back(static_cast<std::byte>((high * 16) + v));
             high = -1;
         }
     }
@@ -66,26 +73,26 @@ inline std::vector<std::byte> hex(std::string_view text) {
 
 /** Lowercase hexadecimal of bytes. */
 inline std::string to_hex(bson::byte_view bytes) {
-    static constexpr char digits[] = "0123456789abcdef";
+    static constexpr std::string_view digits = "0123456789abcdef";
     std::string out;
-    for (auto b : bytes) {
+    for (auto const b : bytes) {
         auto const v = static_cast<unsigned>(b);
-        out += digits[v >> 4];
-        out += digits[v & 15];
+        out += digits[v >> 4U];
+        out += digits[v & 15U];
     }
     return out;
 }
 
 /** Quote text with every byte outside printable ASCII escaped. */
 inline std::string quote(std::string_view s) {
-    static constexpr char digits[] = "0123456789abcdef";
+    static constexpr std::string_view digits = "0123456789abcdef";
     std::string out = "\"";
-    for (char c : s) {
+    for (char const c : s) {
         auto const v = static_cast<unsigned char>(c);
         if (v < 0x20 || v >= 0x7f || c == '"' || c == '\\') {
             out += "\\x";
-            out += digits[v >> 4];
-            out += digits[v & 15];
+            out += digits[v >> 4U];
+            out += digits[v & 15U];
         } else {
             out += c;
         }
@@ -108,8 +115,8 @@ inline std::string scalar_token(bson::element_type t, std::uint64_t value, bson:
         case element_type::int64: return "l" + std::to_string(static_cast<std::int64_t>(value));
         case element_type::datetime: return "t" + std::to_string(static_cast<std::int64_t>(value));
         case element_type::timestamp:
-            return "T" + std::to_string(value & 0xffffffffu) + "," + std::to_string(value >> 32);
-        case element_type::boolean: return value ? "true" : "false";
+            return "T" + std::to_string(value & 0xffffffffu) + "," + std::to_string(value >> 32U);
+        case element_type::boolean: return (value != 0u) ? "true" : "false";
         case element_type::null: return "null";
         case element_type::undefined: return "undefined";
         case element_type::min_key: return "minkey";
@@ -117,6 +124,16 @@ inline std::string scalar_token(bson::element_type t, std::uint64_t value, bson:
         case element_type::object_id: return "o" + to_hex(data);
         case element_type::decimal128: return "D" + to_hex(data);
         default: return "?";
+    }
+}
+
+/** The trace tag of a text event: string, symbol, JavaScript code, or code with scope. */
+inline char const* text_tag(bson::element_type t) {
+    switch (t) {
+        case bson::element_type::string: return "s";
+        case bson::element_type::symbol: return "y";
+        case bson::element_type::javascript: return "j";
+        default: return "c";
     }
 }
 
@@ -143,8 +160,9 @@ struct event_tracer {
         using bson::element_type;
         using bson::event_kind;
         text.append(e.text());
-        if (e.partial)
+        if (e.partial) {
             return;
+        }
         switch (e.kind) {
             case event_kind::document_begin: token(trace, "{"); break;
             case event_kind::document_end: token(trace, "}"); break;
@@ -153,11 +171,7 @@ struct event_tracer {
             case event_kind::key: token(trace, "k" + quote(text)); break;
             case event_kind::scalar: token(trace, scalar_token(e.type, e.value, e.data)); break;
             case event_kind::text: {
-                char const* tag = e.type == element_type::string       ? "s"
-                                  : e.type == element_type::symbol     ? "y"
-                                  : e.type == element_type::javascript ? "j"
-                                                                       : "c";
-                token(trace, tag + quote(text));
+                token(trace, text_tag(e.type) + quote(text));
                 break;
             }
             case event_kind::binary:
@@ -190,17 +204,19 @@ struct trace_handler {
     bool fail_silently{};
 
     bool step(error_code& ec) {
-        if (fail_at && ++calls == fail_at) {
-            if (!fail_silently)
+        if ((fail_at != 0u) && ++calls == fail_at) {
+            if (!fail_silently) {
                 ec = bson::make_error_code(bson::errc::unsupported_value);
+            }
             return false;
         }
         return true;
     }
 
     bool emit(std::string const& t, error_code& ec) {
-        if (!step(ec))
+        if (!step(ec)) {
             return false;
+        }
         token(trace, t);
         text.clear();
         return true;
@@ -211,13 +227,13 @@ struct trace_handler {
         return step(ec);
     }
 
-    bool on_document_begin(std::size_t, error_code& ec) { return emit("{", ec); }
+    bool on_document_begin(std::size_t /*unused*/, error_code& ec) { return emit("{", ec); }
 
-    bool on_document_end(std::size_t, error_code& ec) { return emit("}", ec); }
+    bool on_document_end(std::size_t /*unused*/, error_code& ec) { return emit("}", ec); }
 
-    bool on_array_begin(std::size_t, error_code& ec) { return emit("[", ec); }
+    bool on_array_begin(std::size_t /*unused*/, error_code& ec) { return emit("[", ec); }
 
-    bool on_array_end(std::size_t, error_code& ec) { return emit("]", ec); }
+    bool on_array_end(std::size_t /*unused*/, error_code& ec) { return emit("]", ec); }
 
     bool on_key_part(std::string_view s, error_code& ec) { return part(s, ec); }
 
@@ -232,9 +248,10 @@ struct trace_handler {
 
     bool on_double(double v, error_code& ec) {
         auto const bits = std::bit_cast<std::uint64_t>(v);
-        std::byte b[8];
-        for (int i = 0; i < 8; ++i)
+        std::array<std::byte, 8> b{};
+        for (std::size_t i = 0; i < b.size(); ++i) {
             b[i] = static_cast<std::byte>(bits >> (8 * i));
+        }
         return scalar(bson::element_type::float64, bits, b, ec);
     }
 
@@ -253,10 +270,12 @@ struct trace_handler {
 
     bool on_timestamp(bson::timestamp t, error_code& ec) {
         return scalar(bson::element_type::timestamp,
-                      (static_cast<std::uint64_t>(t.seconds) << 32) | t.increment, {}, ec);
+                      (static_cast<std::uint64_t>(t.seconds) << 32U) | t.increment, {}, ec);
     }
 
-    bool on_bool(bool v, error_code& ec) { return scalar(bson::element_type::boolean, v, {}, ec); }
+    bool on_bool(bool v, error_code& ec) {
+        return scalar(bson::element_type::boolean, static_cast<std::uint64_t>(v), {}, ec);
+    }
 
     bool on_null(error_code& ec) { return scalar(bson::element_type::null, 0, {}, ec); }
 
@@ -294,12 +313,12 @@ struct trace_handler {
 
     bool on_javascript(std::string_view s, error_code& ec) {
         text.append(s);
-        auto const tag = in_scope_code ? "c" : "j";
+        const auto* const tag = in_scope_code ? "c" : "j";
         in_scope_code = false;
         return emit(tag + quote(text), ec);
     }
 
-    bool on_binary_part(bson::byte_view b, std::uint8_t, error_code& ec) {
+    bool on_binary_part(bson::byte_view b, std::uint8_t /*unused*/, error_code& ec) {
         return part(bson::as_text(b), ec);
     }
 
@@ -337,19 +356,20 @@ struct trace_handler {
         return emit("p" + quote(collection) + to_hex(id.bytes), ec);
     }
 
-    bool on_code_with_scope_begin(std::size_t, error_code& ec) {
+    bool on_code_with_scope_begin(std::size_t /*unused*/, error_code& ec) {
         in_scope_code = true;
         return emit("(", ec);
     }
 
     bool on_code_with_scope_end(error_code& ec) { return emit(")", ec); }
 
-    bool on_text_size(bson::element_type, std::size_t, error_code&) {
+    bool on_text_size(bson::element_type /*unused*/, std::size_t /*unused*/,
+                      error_code& /*unused*/) {
         ++text_sizes;
         return true;
     }
 
-    bool on_binary_size(std::size_t, std::uint8_t, error_code&) {
+    bool on_binary_size(std::size_t /*unused*/, std::uint8_t /*unused*/, error_code& /*unused*/) {
         ++binary_sizes;
         return true;
     }
@@ -377,7 +397,8 @@ inline outcome via_parser(bson::byte_view input, bson::parse_options const& opti
 }
 
 /** Read with the cursor (single framing). */
-inline outcome via_cursor(bson::byte_view input, bson::parse_options const& options = {},
+inline outcome via_cursor(bson::byte_view input,
+                          bson::parse_options const& options = bson::parse_options(),
                           bson::framing mode = bson::framing::single) {
     error_code ec;
     bson::cursor c(input, ec, options, mode);
@@ -405,11 +426,11 @@ inline std::string scalar_token(bson::views::value_view v) {
         case element_type::int64: value = static_cast<std::uint64_t>(*v.as_int64()); break;
         case element_type::datetime: value = static_cast<std::uint64_t>(*v.as_datetime()); break;
         case element_type::timestamp: {
-            auto ts = *v.as_timestamp();
-            value = (static_cast<std::uint64_t>(ts.seconds) << 32) | ts.increment;
+            auto const ts = *v.as_timestamp();
+            value = (static_cast<std::uint64_t>(ts.seconds) << 32U) | ts.increment;
             break;
         }
-        case element_type::boolean: value = *v.as_bool(); break;
+        case element_type::boolean: value = static_cast<std::uint64_t>(*v.as_bool()); break;
         default: break;
     }
     return scalar_token(v.kind(), value, v.encoded_bytes());
@@ -425,13 +446,13 @@ inline void walk(bson::views::value_view root, std::string& trace) {
     };
 
     std::vector<item> work;
-    work.push_back({root, {}});
+    work.push_back({.value = root, .text = {}});
     // Push members so that the first key is taken first.
-    auto members = [&](bson::views::object_view m) {
+    auto const members = [&](bson::views::object_view m) {
         std::vector<std::pair<std::string_view, bson::views::value_view>> all(m.begin(), m.end());
-        for (auto it = all.rbegin(); it != all.rend(); ++it) {
-            work.push_back({it->second, {}});
-            work.push_back({std::nullopt, "k" + quote(it->first)});
+        for (auto& it : std::views::reverse(all)) {
+            work.push_back({.value = it.second, .text = {}});
+            work.push_back({.value = std::nullopt, .text = "k" + quote(it.first)});
         }
     };
     while (!work.empty()) {
@@ -445,28 +466,29 @@ inline void walk(bson::views::value_view root, std::string& trace) {
         switch (v.kind()) {
             case element_type::document:
                 token(trace, "{");
-                work.push_back({std::nullopt, "}"});
+                work.push_back({.value = std::nullopt, .text = "}"});
                 members(*v.as_document());
                 break;
             case element_type::array: {
                 token(trace, "[");
-                work.push_back({std::nullopt, "]"});
+                work.push_back({.value = std::nullopt, .text = "]"});
                 std::vector<bson::views::value_view> all(v.as_array()->begin(),
                                                          v.as_array()->end());
-                for (auto it = all.rbegin(); it != all.rend(); ++it)
-                    work.push_back({*it, {}});
+                for (auto& it : std::views::reverse(all)) {
+                    work.push_back({.value = it, .text = {}});
+                }
                 break;
             }
             case element_type::string: token(trace, "s" + quote(*v.as_string())); break;
             case element_type::javascript: token(trace, "j" + quote(*v.as_javascript())); break;
             case element_type::symbol: token(trace, "y" + quote(*v.as_symbol())); break;
             case element_type::binary: {
-                auto b = *v.as_binary();
+                auto const b = *v.as_binary();
                 token(trace, "x" + std::to_string(b.subtype) + ":" + to_hex(b.data));
                 break;
             }
             case element_type::regex: {
-                auto r = *v.as_regex();
+                auto const r = *v.as_regex();
                 token(trace, "r" + quote(r.pattern) + quote(r.options));
                 break;
             }
@@ -476,12 +498,12 @@ inline void walk(bson::views::value_view root, std::string& trace) {
                 break;
             }
             case element_type::javascript_with_scope: {
-                auto c = *v.as_code_with_scope();
+                auto const c = *v.as_code_with_scope();
                 token(trace, "(");
                 token(trace, "c" + quote(c.code));
                 token(trace, "{");
-                work.push_back({std::nullopt, ")"});
-                work.push_back({std::nullopt, "}"});
+                work.push_back({.value = std::nullopt, .text = ")"});
+                work.push_back({.value = std::nullopt, .text = "}"});
                 members(c.scope);
                 break;
             }
@@ -551,8 +573,8 @@ inline error_code forward(bson::cursor& c, bson::encoder<Sink>& out) {
             case event_kind::regex_options: {
                 // The native regex keeps its options as a set: sort them.
                 std::string options(e.text());
-                std::sort(options.begin(), options.end());
-                options.erase(std::unique(options.begin(), options.end()), options.end());
+                std::ranges::sort(options);
+                options.erase(std::ranges::unique(options).begin(), options.end());
                 r = out.regex(pattern, options);
                 break;
             }
@@ -561,11 +583,13 @@ inline error_code forward(bson::cursor& c, bson::encoder<Sink>& out) {
             case event_kind::code_with_scope_begin: break;
             case event_kind::code_with_scope_end: r = out.end_code_with_scope(); break;
         }
-        if (!r)
+        if (!r) {
             return r.error();
+        }
         c.next(ec);
-        if (ec)
+        if (ec) {
             return ec;
+        }
     }
     return c.error();
 }
@@ -577,11 +601,13 @@ inline std::vector<std::byte> reencode(bson::byte_view input, error_code& ec,
     bson::append_sink<std::vector<std::byte>> sink(out);
     bson::encoder<bson::append_sink<std::vector<std::byte>>> enc(sink);
     bson::cursor c(input, ec, options);
-    if (ec)
+    if (ec) {
         return out;
+    }
     ec = forward(c, enc);
-    if (!ec && !enc.done())
+    if (!ec && !enc.done()) {
         ec = bson::errc::incomplete_document;
+    }
     return out;
 }
 

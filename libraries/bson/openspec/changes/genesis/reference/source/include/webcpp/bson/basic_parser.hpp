@@ -76,70 +76,75 @@ class basic_parser {
     bool done_{};
 
     bool deliver_text(event const& e, code& ec) {
-        auto& h = handler_;
         auto const s = e.text();
-        if constexpr (requires { h.on_text_size(e.type, e.length, ec); }) {
-            if (e.delivered == 0 && (!h.on_text_size(e.type, e.length, ec) || ec))
+        if constexpr (requires { handler_.on_text_size(e.type, e.length, ec); }) {
+            if (e.delivered == 0 && (!handler_.on_text_size(e.type, e.length, ec) || ec)) {
                 return false;
+            }
         }
-        if (e.kind == event_kind::db_pointer_namespace)
-            return e.partial ? h.on_db_pointer_namespace_part(s, ec)
-                             : h.on_db_pointer_namespace(s, ec);
+        if (e.kind == event_kind::db_pointer_namespace) {
+            return e.partial ? handler_.on_db_pointer_namespace_part(s, ec)
+                             : handler_.on_db_pointer_namespace(s, ec);
+        }
         switch (e.type) {
             case element_type::string:
-                return e.partial ? h.on_string_part(s, ec) : h.on_string(s, ec);
+                return e.partial ? handler_.on_string_part(s, ec) : handler_.on_string(s, ec);
             case element_type::symbol:
-                return e.partial ? h.on_symbol_part(s, ec) : h.on_symbol(s, ec);
-            default: return e.partial ? h.on_javascript_part(s, ec) : h.on_javascript(s, ec);
+                return e.partial ? handler_.on_symbol_part(s, ec) : handler_.on_symbol(s, ec);
+            default:
+                return e.partial ? handler_.on_javascript_part(s, ec)
+                                 : handler_.on_javascript(s, ec);
         }
     }
 
     bool deliver_scalar(event const& e, code& ec) {
-        auto& h = handler_;
         switch (e.type) {
-            case element_type::float64: return h.on_double(e.number(), ec);
-            case element_type::undefined: return h.on_undefined(ec);
-            case element_type::object_id: return h.on_object_id(e.object_id(), ec);
-            case element_type::boolean: return h.on_bool(e.boolean(), ec);
-            case element_type::datetime: return h.on_datetime(e.int64(), ec);
-            case element_type::null: return h.on_null(ec);
-            case element_type::int32: return h.on_int32(e.int32(), ec);
-            case element_type::timestamp: return h.on_timestamp(e.timestamp(), ec);
-            case element_type::int64: return h.on_int64(e.int64(), ec);
-            case element_type::decimal128: return h.on_decimal128(e.decimal128(), ec);
-            case element_type::min_key: return h.on_min_key(ec);
-            default: return h.on_max_key(ec);
+            case element_type::float64: return handler_.on_double(e.number(), ec);
+            case element_type::undefined: return handler_.on_undefined(ec);
+            case element_type::object_id: return handler_.on_object_id(e.object_id(), ec);
+            case element_type::boolean: return handler_.on_bool(e.boolean(), ec);
+            case element_type::datetime: return handler_.on_datetime(e.int64(), ec);
+            case element_type::null: return handler_.on_null(ec);
+            case element_type::int32: return handler_.on_int32(e.int32(), ec);
+            case element_type::timestamp: return handler_.on_timestamp(e.timestamp(), ec);
+            case element_type::int64: return handler_.on_int64(e.int64(), ec);
+            case element_type::decimal128: return handler_.on_decimal128(e.decimal128(), ec);
+            case element_type::min_key: return handler_.on_min_key(ec);
+            default: return handler_.on_max_key(ec);
         }
     }
 
     bool deliver(event const& e, code& ec) {
-        auto& h = handler_;
         switch (e.kind) {
-            case event_kind::document_begin: return h.on_document_begin(e.length, ec);
-            case event_kind::document_end: return h.on_document_end(e.value, ec);
-            case event_kind::array_begin: return h.on_array_begin(e.length, ec);
-            case event_kind::array_end: return h.on_array_end(e.value, ec);
+            case event_kind::document_begin: return handler_.on_document_begin(e.length, ec);
+            case event_kind::document_end: return handler_.on_document_end(e.value, ec);
+            case event_kind::array_begin: return handler_.on_array_begin(e.length, ec);
+            case event_kind::array_end: return handler_.on_array_end(e.value, ec);
             case event_kind::key:
-                return e.partial ? h.on_key_part(e.text(), ec) : h.on_key(e.text(), ec);
+                return e.partial ? handler_.on_key_part(e.text(), ec)
+                                 : handler_.on_key(e.text(), ec);
             case event_kind::scalar: return deliver_scalar(e, ec);
             case event_kind::text:
             case event_kind::db_pointer_namespace: return deliver_text(e, ec);
             case event_kind::binary:
-                if constexpr (requires { h.on_binary_size(e.length, e.subtype, ec); }) {
-                    if (e.delivered == 0 && (!h.on_binary_size(e.length, e.subtype, ec) || ec))
+                if constexpr (requires { handler_.on_binary_size(e.length, e.subtype, ec); }) {
+                    if (e.delivered == 0 &&
+                        (!handler_.on_binary_size(e.length, e.subtype, ec) || ec)) {
                         return false;
+                    }
                 }
-                return e.partial ? h.on_binary_part(e.data, e.subtype, ec)
-                                 : h.on_binary(e.data, e.subtype, ec);
+                return e.partial ? handler_.on_binary_part(e.data, e.subtype, ec)
+                                 : handler_.on_binary(e.data, e.subtype, ec);
             case event_kind::regex_pattern:
-                return e.partial ? h.on_regex_pattern_part(e.text(), ec)
-                                 : h.on_regex_pattern(e.text(), ec);
+                return e.partial ? handler_.on_regex_pattern_part(e.text(), ec)
+                                 : handler_.on_regex_pattern(e.text(), ec);
             case event_kind::regex_options:
-                return e.partial ? h.on_regex_options_part(e.text(), ec)
-                                 : h.on_regex_options(e.text(), ec);
-            case event_kind::db_pointer_id: return h.on_db_pointer_id(e.object_id(), ec);
-            case event_kind::code_with_scope_begin: return h.on_code_with_scope_begin(e.length, ec);
-            case event_kind::code_with_scope_end: return h.on_code_with_scope_end(ec);
+                return e.partial ? handler_.on_regex_options_part(e.text(), ec)
+                                 : handler_.on_regex_options(e.text(), ec);
+            case event_kind::db_pointer_id: return handler_.on_db_pointer_id(e.object_id(), ec);
+            case event_kind::code_with_scope_begin:
+                return handler_.on_code_with_scope_begin(e.length, ec);
+            case event_kind::code_with_scope_end: return handler_.on_code_with_scope_end(ec);
         }
         return true;
     }
@@ -281,7 +286,8 @@ public:
         @return Bytes consumed by this call.
     */
     std::size_t write_some(bool more, char const* data, std::size_t size, code& ec) {
-        return write_some(more, size ? as_bytes(std::string_view(data, size)) : byte_view{}, ec);
+        return write_some(more, (size != 0u) ? as_bytes(std::string_view(data, size)) : byte_view{},
+                          ec);
     }
 };
 

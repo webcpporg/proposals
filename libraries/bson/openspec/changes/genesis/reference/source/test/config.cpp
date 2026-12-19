@@ -28,7 +28,7 @@
 #ifndef WEBCPP_BSON_NO_EXCEPTIONS
 #error "WEBCPP_NO_EXCEPTIONS does not define WEBCPP_BSON_NO_EXCEPTIONS"
 #endif
-#elif defined(WEBCPP_TEST_BSON_DEVELOPER_DEFINED)
+#elifdef WEBCPP_TEST_BSON_DEVELOPER_DEFINED
 #ifndef WEBCPP_BSON_NO_EXCEPTIONS
 #error "config.hpp drops WEBCPP_BSON_NO_EXCEPTIONS, which the developer defined"
 #endif

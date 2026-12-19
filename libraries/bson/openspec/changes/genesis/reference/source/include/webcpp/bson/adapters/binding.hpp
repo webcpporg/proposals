@@ -61,11 +61,17 @@ concept native_leaf = std::same_as<T, bson::object_id> || std::same_as<T, bson::
 
 /** The element type of a native leaf. */
 template <native_leaf T>
-inline constexpr element_type native_type =
-    std::same_as<T, bson::object_id>    ? element_type::object_id
-    : std::same_as<T, bson::decimal128> ? element_type::decimal128
-    : std::same_as<T, bson::timestamp>  ? element_type::timestamp
-                                        : element_type::datetime;
+inline constexpr element_type native_type = [] {
+    if constexpr (std::same_as<T, bson::object_id>) {
+        return element_type::object_id;
+    } else if constexpr (std::same_as<T, bson::decimal128>) {
+        return element_type::decimal128;
+    } else if constexpr (std::same_as<T, bson::timestamp>) {
+        return element_type::timestamp;
+    } else {
+        return element_type::datetime;
+    }
+}();
 
 /** Bind BSON to the shared Wire schema.
 
@@ -136,9 +142,15 @@ struct wire_binding {
     */
     template <native_leaf T>
     static wire::accept accept_leaf(T& out, wire::event const& e, code& ec) noexcept {
-        constexpr std::size_t size = std::same_as<T, bson::object_id>    ? 12
-                                     : std::same_as<T, bson::decimal128> ? 16
-                                                                         : 8;
+        constexpr std::size_t size = [] -> std::size_t {
+            if constexpr (std::same_as<T, bson::object_id>) {
+                return 12;
+            } else if constexpr (std::same_as<T, bson::decimal128>) {
+                return 16;
+            } else {
+                return 8;
+            }
+        }();
         if (e.kind != wire::event_kind::native ||
             e.subtype != static_cast<std::int64_t>(native_type<T>) || e.data.size() != size) {
             ec = make_error_code(errc::type_mismatch);
@@ -146,7 +158,7 @@ struct wire_binding {
         }
         if constexpr (std::same_as<T, bson::timestamp>) {
             auto const v = bson::detail::load_le<std::uint64_t>(e.data.data());
-            out = {static_cast<std::uint32_t>(v), static_cast<std::uint32_t>(v >> 32)};
+            out = {static_cast<std::uint32_t>(v), static_cast<std::uint32_t>(v >> 32U)};
         } else if constexpr (std::same_as<T, bson::utc_datetime>) {
             out.milliseconds =
                 static_cast<std::int64_t>(bson::detail::load_le<std::uint64_t>(e.data.data()));

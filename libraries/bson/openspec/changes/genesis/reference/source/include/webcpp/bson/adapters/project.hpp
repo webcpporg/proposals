@@ -46,8 +46,8 @@ struct view_binding : wire_binding {
         @return The count, or nullopt.
     */
     static std::optional<std::size_t> element_count(views::value_view v) noexcept {
-        auto items = v.as_array();
-        return items ? std::optional<std::size_t>(items->size()) : std::nullopt;
+        auto const items = v.as_array();
+        return items ? std::optional<std::size_t>(items.unsafe_value().size()) : std::nullopt;
     }
 
     /** Visit the members of a document in encoded order.
@@ -62,9 +62,11 @@ struct view_binding : wire_binding {
             ec = make_error_code(errc::type_mismatch);
             return;
         }
-        for (auto [key, value] : *members)
-            if (!f(key, value))
+        for (auto [key, value] : *members) {
+            if (!f(key, value)) {
                 return;
+            }
+        }
     }
 
     /** Visit the elements of an array in order.
@@ -79,9 +81,11 @@ struct view_binding : wire_binding {
             ec = make_error_code(errc::type_mismatch);
             return;
         }
-        for (auto item : *items)
-            if (!f(item))
+        for (auto const item : *items) {
+            if (!f(item)) {
                 return;
+            }
+        }
     }
 
     /** Every element name can name a record field.
@@ -94,7 +98,7 @@ struct view_binding : wire_binding {
         @param key An element name.
         @param out Destination.
     */
-    static void read_key(std::string_view key, std::string& out, code&) {
+    static void read_key(std::string_view key, std::string& out, code& /*unused*/) {
         out.assign(key.data(), key.size());
     }
 
@@ -107,10 +111,11 @@ struct view_binding : wire_binding {
     template <class T>
     static void read_leaf(views::value_view v, T& out, code& ec) {
         auto const take = [&](auto const& r) {
-            if (r)
+            if (r) {
                 out = *r;
-            else
+            } else {
                 ec = r.error();
+            }
         };
         if constexpr (std::same_as<T, bool>) {
             take(v.as_bool());
@@ -120,16 +125,18 @@ struct view_binding : wire_binding {
             take(v.as_double());
         } else if constexpr (std::same_as<T, std::string>) {
             auto s = v.as_string();
-            if (s)
+            if (s) {
                 out.assign(s->data(), s->size());
-            else
+            } else {
                 ec = s.error();
+            }
         } else if constexpr (std::same_as<T, std::vector<std::byte>>) {
             auto b = v.as_binary();
-            if (!b || b->subtype != binary_subtype::generic)
+            if (!b || b->subtype != binary_subtype::generic) {
                 ec = make_error_code(errc::type_mismatch);
-            else
+            } else {
                 out.assign(b->data.begin(), b->data.end());
+            }
         } else if constexpr (std::same_as<T, bson::object_id>) {
             take(v.as_object_id());
         } else if constexpr (std::same_as<T, bson::decimal128>) {
@@ -139,10 +146,11 @@ struct view_binding : wire_binding {
         } else {
             static_assert(std::same_as<T, bson::utc_datetime>);
             auto ms = v.as_datetime();
-            if (ms)
+            if (ms) {
                 out.milliseconds = *ms;
-            else
+            } else {
                 ec = ms.error();
+            }
         }
     }
 };
@@ -182,8 +190,9 @@ template <wire_destination T>
 void project(views::value_view v, T& out, wire::project_options options = {}) {
     boost::system::error_code ec;
     adapters::project(v, out, ec, options);
-    if (ec)
+    if (ec) {
         boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+    }
 }
 #endif
 

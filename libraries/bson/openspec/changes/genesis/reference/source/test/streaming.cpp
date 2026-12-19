@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <memory_resource>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -113,15 +114,19 @@ void one_byte_writes() {
     BOOST_TEST_EQ(t.handler().text_sizes, 3u);
 }
 
-// Fragments are delivered as soon as their bytes arrive.
+// Fragments are delivered as soon as their bytes arrive. The counter wraps two
+// callbacks of the tracing handler: the parser calls a handler's callbacks by
+// name, so hiding the base's nonvirtual ones is how a handler extends another.
 struct fragment_counter : trace_handler {
     std::size_t parts{};
 
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method)
     bool on_string_part(std::string_view s, error_code& ec) {
         ++parts;
         return trace_handler::on_string_part(s, ec);
     }
 
+    // NOLINTNEXTLINE(bugprone-derived-method-shadowing-base-method)
     bool on_key_part(std::string_view s, error_code& ec) {
         ++parts;
         return trace_handler::on_key_part(s, ec);
@@ -132,8 +137,9 @@ void partial_fragments() {
     auto const input = doc({elem(0x02, "long-key", str("0123456789"))});
     bson::basic_parser<fragment_counter> p({});
     error_code ec;
-    for (std::size_t i = 0; i < input.size(); ++i)
+    for (std::size_t i = 0; i < input.size(); ++i) {
         p.write_some(true, part(input, i, i + 1), ec);
+    }
     BOOST_TEST(p.done());
     // Every key and content byte arrives alone as a fragment; the key's 0x00
     // and the string's terminator complete them with empty final fragments.
@@ -145,8 +151,9 @@ void partial_fragments() {
 void suffix() {
     for (auto const& input : valid_fixtures()) {
         auto with = input;
-        for (char c : std::string_view("xyz"))
+        for (char c : std::string_view("xyz")) {
             with.push_back(static_cast<std::byte>(c));
+        }
         parser p({});
         error_code ec;
         BOOST_TEST_EQ(p.write_some(true, with, ec), input.size());
@@ -197,17 +204,19 @@ void broken_splits() {
     for (auto const& b : broken_fixtures()) {
         auto const declared = static_cast<std::int64_t>(static_cast<std::int32_t>(
             webcpp::bson::detail::load_le<std::uint32_t>(b.input.data())));
-        bool const truncated = declared > static_cast<std::int64_t>(b.input.size());
+        bool const truncated = std::cmp_greater(declared, b.input.size());
         for (std::size_t k = 0; k <= b.input.size(); ++k) {
             parser p({});
             error_code ec;
             auto const n = p.write_some(true, part(b.input, 0, k), ec);
-            if (!ec)
+            if (!ec) {
                 p.write_some(false, part(b.input, n, b.input.size()), ec);
+            }
             BOOST_TEST(ec);
             BOOST_TEST(!p.done());
-            if (truncated && ec != b.code)
+            if (truncated && ec != b.code) {
                 continue;
+            }
             BOOST_TEST(ec == b.code);
             BOOST_TEST_EQ(p.error_offset(), b.offset);
         }
@@ -223,8 +232,9 @@ outcome split_at(bytes const& input, std::size_t k, bson::parse_options const& o
     parser p(o);
     error_code ec;
     auto const n = p.write_some(true, part(input, 0, k), ec);
-    if (!ec)
+    if (!ec) {
         p.write_some(false, part(input, n, input.size()), ec);
+    }
     outcome r;
     r.ok = !ec && p.done();
     r.code = ec;
@@ -235,9 +245,10 @@ outcome split_at(bytes const& input, std::size_t k, bson::parse_options const& o
 
 // The array key and regex option policies hold their state across fragments.
 void policies_at_every_split() {
-    auto const degenerate =
-        doc({elem(0x04, "a", doc({elem(0x10, "", i32(1)), elem(0x10, "x9", i32(2))})),
-             elem(0x0b, "r", cat({cstr("p"), cstr("xim")}))});
+    auto const degenerate = doc({
+        elem(0x04, "a", doc({elem(0x10, "", i32(1)), elem(0x10, "x9", i32(2))})),
+        elem(0x0b, "r", cat({cstr("p"), cstr("xim")})),
+    });
     bson::parse_options accept;
     accept.array_keys = bson::array_key_policy::accept;
     bson::parse_options sorted;
@@ -256,8 +267,9 @@ void policies_at_every_split() {
         BOOST_TEST(unsorted.code == errc::unsorted_regex_options);
         BOOST_TEST_EQ(unsorted.offset, 31u);
     }
-    for (std::size_t k = 0; k <= ordered.size(); ++k)
+    for (std::size_t k = 0; k <= ordered.size(); ++k) {
         BOOST_TEST(split_at(ordered, k, sorted).ok);
+    }
 }
 
 // fail() stops the parser with the given code, or handler_error for a clear one.
@@ -332,7 +344,7 @@ void handler_failure() {
         std::size_t const tokens =
             static_cast<std::size_t>(std::count(whole.trace.begin(), whole.trace.end(), ' '));
         for (std::size_t at = 1; at <= tokens; ++at) {
-            for (bool silent : {false, true}) {
+            for (bool const silent : {false, true}) {
                 parser p({});
                 p.handler().fail_at = at;
                 p.handler().fail_silently = silent;
@@ -354,6 +366,7 @@ void handler_failure() {
 struct counting final : std::pmr::memory_resource {
     std::size_t allocations{};
 
+private:
     void* do_allocate(std::size_t n, std::size_t a) override {
         ++allocations;
         return std::pmr::new_delete_resource()->allocate(n, a);
@@ -363,15 +376,16 @@ struct counting final : std::pmr::memory_resource {
         std::pmr::new_delete_resource()->deallocate(p, n, a);
     }
 
-    bool do_is_equal(std::pmr::memory_resource const& o) const noexcept override {
+    [[nodiscard]] bool do_is_equal(std::pmr::memory_resource const& o) const noexcept override {
         return this == &o;
     }
 };
 
 void nesting_resource() {
     bytes deep = doc({});
-    for (int i = 0; i < 40; ++i)
+    for (int i = 0; i < 40; ++i) {
         deep = doc({elem(0x03, "a", deep)});
+    }
     counting memory;
     bson::basic_parser<trace_handler> p(&memory, bson::parse_options{});
     error_code ec;

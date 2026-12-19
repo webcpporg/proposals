@@ -59,8 +59,9 @@ template <document_source T>
 boost::system::result<std::size_t> measure(bson::format const& fmt, T const& value) {
     count_sink count;
     encoder<count_sink> e(count, encode_options{fmt.limits});
-    if (auto r = adapters::write(e, value, fmt.maps); !r)
+    if (auto const r = adapters::write(e, value, fmt.maps); !r) {
         return r.error();
+    }
     return count.position();
 }
 
@@ -94,10 +95,12 @@ struct value_codec<bson::format, T> {
     */
     static std::size_t encoded_size(bson::format const& fmt, T const& value) {
         auto const n = bson::adapters::detail::measure(fmt, value);
-        if (n)
+        if (n) {
             return *n;
-        if (n.error() == bson::errc::document_too_large)
-            return (std::numeric_limits<std::size_t>::max)();
+        }
+        if (n.error() == bson::errc::document_too_large) {
+            return std::numeric_limits<std::size_t>::max();
+        }
         return 0;
     }
 
@@ -112,8 +115,9 @@ struct value_codec<bson::format, T> {
         if (out.empty()) {
             // No BSON document is empty: report a sizing failure first.
             auto const n = bson::adapters::detail::measure(fmt, value);
-            if (!n)
+            if (!n) {
                 return n.error();
+            }
             return error::output_too_small;
         }
         bson::serializer writer;
@@ -121,10 +125,12 @@ struct value_codec<bson::format, T> {
                      bson::serialize_options{.limits = fmt.limits, .maps = fmt.maps});
         boost::system::error_code ec;
         auto const bytes = writer.read(std::as_writable_bytes(out), ec);
-        if (ec)
+        if (ec) {
             return ec;
-        if (!writer.done())
+        }
+        if (!writer.done()) {
             return error::output_too_small;
+        }
         return bytes.size();
     }
 
@@ -141,10 +147,14 @@ struct value_codec<bson::format, T> {
         T value{};
         boost::system::error_code ec;
         bson::parse_options const options{
-            .limits = fmt.limits, .array_keys = fmt.array_keys, .regex_options = fmt.regex_options};
+            .limits = fmt.limits,
+            .array_keys = fmt.array_keys,
+            .regex_options = fmt.regex_options,
+        };
         bson::parse_into(value, std::as_bytes(input), ec, options, fmt.mapping);
-        if (ec)
+        if (ec) {
             return ec;
+        }
         return value;
     }
 };

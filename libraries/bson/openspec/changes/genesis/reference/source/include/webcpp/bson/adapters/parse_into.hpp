@@ -69,10 +69,12 @@ class into_handler {
             return false;
         }
         auto const flow = (*reader_)(e, ec);
-        if (ec)
+        if (ec) {
             return false;
-        if (flow == wire::flow::stop)
+        }
+        if (flow == wire::flow::stop) {
             done_ = true;
+        }
         return true;
     }
 
@@ -84,16 +86,18 @@ class into_handler {
     }
 
     bool fragment(wire::event_kind kind, std::string_view s, bool partial, code& ec) {
-        if (hidden_)
+        if (hidden_ != 0u) {
             return true;
+        }
         auto e = of_kind(kind, partial);
         e.data = wire::as_bytes(s);
         return deliver(e, ec);
     }
 
     bool native(element_type t, byte_view data, code& ec) {
-        if (hidden_)
+        if (hidden_ != 0u) {
             return true;
+        }
         auto e = of_kind(wire::event_kind::native);
         e.subtype = static_cast<std::int64_t>(t);
         e.data = data;
@@ -106,18 +110,20 @@ class into_handler {
     }
 
     bool integer(std::int64_t v, element_type t, code& ec) {
-        if (hidden_)
+        if (hidden_ != 0u) {
             return true;
+        }
         auto e = wire::make_integer(v);
         e.subtype = static_cast<std::int64_t>(t);
         return deliver(e, ec);
     }
 
     bool open(wire::event_kind kind, code& ec) {
-        if (hidden_)
+        if (hidden_ != 0u) {
             return true;
+        }
         if (depth_++ == 0) {
-            if (!out_) {
+            if (out_ == nullptr) {
                 ec = make_error_code(errc::invalid_argument);
                 return false;
             }
@@ -128,15 +134,17 @@ class into_handler {
     }
 
     bool close(wire::event_kind kind, code& ec) {
-        if (hidden_)
+        if (hidden_ != 0u) {
             return true;
+        }
         --depth_;
         return deliver(of_kind(kind), ec);
     }
 
     bool binary(byte_view b, std::uint8_t subtype, bool partial, code& ec) {
-        if (hidden_)
+        if (hidden_ != 0u) {
             return true;
+        }
         auto e = of_kind(subtype == binary_subtype::generic ? wire::event_kind::bytes
                                                             : wire::event_kind::extension,
                          partial);
@@ -171,16 +179,24 @@ public:
     }
 
     /** Open the root, a document value or a scope. */
-    bool on_document_begin(std::size_t, code& ec) { return open(wire::event_kind::begin_map, ec); }
+    bool on_document_begin(std::size_t /*unused*/, code& ec) {
+        return open(wire::event_kind::begin_map, ec);
+    }
 
     /** Close a document. */
-    bool on_document_end(std::size_t, code& ec) { return close(wire::event_kind::end_map, ec); }
+    bool on_document_end(std::size_t /*unused*/, code& ec) {
+        return close(wire::event_kind::end_map, ec);
+    }
 
     /** Open an array. */
-    bool on_array_begin(std::size_t, code& ec) { return open(wire::event_kind::begin_array, ec); }
+    bool on_array_begin(std::size_t /*unused*/, code& ec) {
+        return open(wire::event_kind::begin_array, ec);
+    }
 
     /** Close an array. */
-    bool on_array_end(std::size_t, code& ec) { return close(wire::event_kind::end_array, ec); }
+    bool on_array_end(std::size_t /*unused*/, code& ec) {
+        return close(wire::event_kind::end_array, ec);
+    }
 
     /** A key fragment. */
     bool on_key_part(std::string_view s, code& ec) {
@@ -194,8 +210,9 @@ public:
 
     /** A double. */
     bool on_double(double v, code& ec) {
-        if (hidden_)
+        if (hidden_ != 0u) {
             return true;
+        }
         auto e = of_kind(wire::event_kind::floating);
         e.width = 64;
         e.argument = std::bit_cast<std::uint64_t>(v);
@@ -211,8 +228,9 @@ public:
 
     /** A boolean. */
     bool on_bool(bool v, code& ec) {
-        if (hidden_)
+        if (hidden_ != 0u) {
             return true;
+        }
         auto e = of_kind(wire::event_kind::boolean);
         e.argument = v ? 1 : 0;
         return deliver(e, ec);
@@ -240,7 +258,7 @@ public:
     /** A timestamp. */
     bool on_timestamp(bson::timestamp t, code& ec) {
         return native64(element_type::timestamp,
-                        (static_cast<std::uint64_t>(t.seconds) << 32) | t.increment, ec);
+                        (static_cast<std::uint64_t>(t.seconds) << 32U) | t.increment, ec);
     }
 
     /** An ObjectId. */
@@ -264,18 +282,20 @@ public:
     }
 
     /** A JavaScript fragment: delivered with the last one. */
-    bool on_javascript_part(std::string_view, code&) { return true; }
+    bool on_javascript_part(std::string_view /*unused*/, code& /*unused*/) { return true; }
 
     /** JavaScript code, or the code of a code with scope. */
-    bool on_javascript(std::string_view, code& ec) {
+    bool on_javascript(std::string_view /*unused*/, code& ec) {
         return native(element_type::javascript, {}, ec);
     }
 
     /** A symbol fragment: delivered with the last one. */
-    bool on_symbol_part(std::string_view, code&) { return true; }
+    bool on_symbol_part(std::string_view /*unused*/, code& /*unused*/) { return true; }
 
     /** A symbol. */
-    bool on_symbol(std::string_view, code& ec) { return native(element_type::symbol, {}, ec); }
+    bool on_symbol(std::string_view /*unused*/, code& ec) {
+        return native(element_type::symbol, {}, ec);
+    }
 
     /** A binary fragment. */
     bool on_binary_part(byte_view b, std::uint8_t subtype, code& ec) {
@@ -288,32 +308,34 @@ public:
     }
 
     /** A regex pattern fragment: delivered with the options. */
-    bool on_regex_pattern_part(std::string_view, code&) { return true; }
+    bool on_regex_pattern_part(std::string_view /*unused*/, code& /*unused*/) { return true; }
 
     /** The last regex pattern fragment. */
-    bool on_regex_pattern(std::string_view, code&) { return true; }
+    bool on_regex_pattern(std::string_view /*unused*/, code& /*unused*/) { return true; }
 
     /** A regex options fragment. */
-    bool on_regex_options_part(std::string_view, code&) { return true; }
+    bool on_regex_options_part(std::string_view /*unused*/, code& /*unused*/) { return true; }
 
     /** The regex options complete the value. */
-    bool on_regex_options(std::string_view, code& ec) {
+    bool on_regex_options(std::string_view /*unused*/, code& ec) {
         return native(element_type::regex, {}, ec);
     }
 
     /** A DBPointer namespace fragment: delivered with the ObjectId. */
-    bool on_db_pointer_namespace_part(std::string_view, code&) { return true; }
+    bool on_db_pointer_namespace_part(std::string_view /*unused*/, code& /*unused*/) {
+        return true;
+    }
 
     /** The last DBPointer namespace fragment. */
-    bool on_db_pointer_namespace(std::string_view, code&) { return true; }
+    bool on_db_pointer_namespace(std::string_view /*unused*/, code& /*unused*/) { return true; }
 
     /** The ObjectId completes the DBPointer. */
-    bool on_db_pointer_id(bson::object_id const&, code& ec) {
+    bool on_db_pointer_id(bson::object_id const& /*unused*/, code& ec) {
         return native(element_type::db_pointer, {}, ec);
     }
 
     /** A code with scope opens: its code and scope are not delivered. */
-    bool on_code_with_scope_begin(std::size_t, code&) {
+    bool on_code_with_scope_begin(std::size_t /*unused*/, code& /*unused*/) {
         ++hidden_;
         return true;
     }
@@ -333,8 +355,9 @@ public:
 inline code validate_document(byte_view input, parse_options const& options) {
     code ec;
     cursor in(input, ec, options);
-    while (!ec && !in.done())
+    while (!ec && !in.done()) {
         in.next(ec);
+    }
     return ec;
 }
 
@@ -379,22 +402,25 @@ using parser_for = basic_parser<adapters::detail::into_handler<T>>;
 */
 template <adapters::document_destination T>
 void parse_into(T& out, byte_view input, boost::system::error_code& ec,
-                parse_options const& options = {}, wire::project_options mapping = {}) {
+                parse_options const& options = parse_options(),
+                wire::project_options mapping = {}) {
     parser_for<T> p(options, &out, mapping);
     auto const n = p.write_some(false, input, ec);
     if (ec) {
         // A destination can refuse a value before a later malformation is
         // reached: malformed input is reported as such, whatever the destination.
-        if (auto const malformed = adapters::detail::validate_document(input, options))
+        if (auto const malformed = adapters::detail::validate_document(input, options)) {
             ec = malformed;
+        }
         return;
     }
     if (n != input.size()) {
         ec = make_error_code(errc::trailing_data);
         return;
     }
-    if (!p.done() || !p.handler().done())
+    if (!p.done() || !p.handler().done()) {
         ec = make_error_code(errc::incomplete_document);
+    }
 }
 
 /** Decode one complete BSON document held in characters.
@@ -407,7 +433,8 @@ void parse_into(T& out, byte_view input, boost::system::error_code& ec,
 */
 template <adapters::document_destination T>
 void parse_into(T& out, std::string_view input, boost::system::error_code& ec,
-                parse_options const& options = {}, wire::project_options mapping = {}) {
+                parse_options const& options = parse_options(),
+                wire::project_options mapping = {}) {
     bson::parse_into(out, as_bytes(input), ec, options, mapping);
 }
 
@@ -418,8 +445,9 @@ void parse_into(T& out, std::string_view input, boost::system::error_code& ec,
     @tparam N Array extent.
 */
 template <class T, std::size_t N>
-void parse_into(T&, char const (&)[N], boost::system::error_code&, parse_options const& = {},
-                wire::project_options = {}) = delete;
+// NOLINTNEXTLINE(modernize-avoid-c-arrays): only an array parameter catches a character array
+void parse_into(T&, char const (&)[N], boost::system::error_code&,
+                parse_options const& = parse_options(), wire::project_options = {}) = delete;
 
 /** A character array is refused without an error code too, for the same reason.
 
@@ -428,7 +456,8 @@ void parse_into(T&, char const (&)[N], boost::system::error_code&, parse_options
     @tparam N Array extent.
 */
 template <class T, std::size_t N>
-void parse_into(T&, char const (&)[N], parse_options const& = {},
+// NOLINTNEXTLINE(modernize-avoid-c-arrays): only an array parameter catches a character array
+void parse_into(T&, char const (&)[N], parse_options const& = parse_options(),
                 wire::project_options = {}) = delete;
 
 #ifndef WEBCPP_BSON_NO_EXCEPTIONS
@@ -440,12 +469,13 @@ void parse_into(T&, char const (&)[N], parse_options const& = {},
     @param mapping Policy for unknown record keys.
 */
 template <adapters::document_destination T>
-void parse_into(T& out, byte_view input, parse_options const& options = {},
+void parse_into(T& out, byte_view input, parse_options const& options = parse_options(),
                 wire::project_options mapping = {}) {
     boost::system::error_code ec;
     bson::parse_into(out, input, ec, options, mapping);
-    if (ec)
+    if (ec) {
         boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+    }
 }
 
 /** Decode one complete BSON document held in characters, throwing
@@ -457,7 +487,7 @@ void parse_into(T& out, byte_view input, parse_options const& options = {},
     @param mapping Policy for unknown record keys.
 */
 template <adapters::document_destination T>
-void parse_into(T& out, std::string_view input, parse_options const& options = {},
+void parse_into(T& out, std::string_view input, parse_options const& options = parse_options(),
                 wire::project_options mapping = {}) {
     bson::parse_into(out, as_bytes(input), options, mapping);
 }

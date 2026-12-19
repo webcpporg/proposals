@@ -24,16 +24,18 @@ using bytes = std::vector<std::byte>;
 /** Concatenate parts. */
 inline bytes cat(std::initializer_list<bytes> parts) {
     bytes out;
-    for (auto const& p : parts)
+    for (auto const& p : parts) {
         out.insert(out.end(), p.begin(), p.end());
+    }
     return out;
 }
 
 /** Little-endian bytes of an unsigned value of n bytes. */
 inline bytes le(std::uint64_t v, std::size_t n) {
     bytes out;
-    for (std::size_t i = 0; i < n; ++i)
-        out.push_back(static_cast<std::byte>((v >> (8 * i)) & 0xff));
+    for (std::size_t i = 0; i < n; ++i) {
+        out.push_back(static_cast<std::byte>((v >> (8 * i)) & 0xffU));
+    }
     return out;
 }
 
@@ -45,8 +47,9 @@ inline bytes i32(std::int64_t v) {
 /** Raw characters. */
 inline bytes raw(std::string_view s) {
     bytes out;
-    for (char c : s)
+    for (char c : s) {
         out.push_back(static_cast<std::byte>(c));
+    }
     return out;
 }
 
@@ -73,15 +76,18 @@ inline bytes elem(unsigned type, std::string_view key, bytes const& payload) {
 /** A document: int32 total length, elements, 0x00. */
 inline bytes doc(std::initializer_list<bytes> elements) {
     bytes body;
-    for (auto const& e : elements)
+    for (auto const& e : elements) {
         body.insert(body.end(), e.begin(), e.end());
+    }
     return cat({i32(static_cast<std::int64_t>(body.size()) + 5), body, byte1(0)});
 }
 
 /** A code with scope payload: int32 total, string, document. */
 inline bytes code_with_scope(std::string_view code, bytes const& scope) {
     auto const s = str(code);
-    return cat({i32(static_cast<std::int64_t>(4 + s.size() + scope.size())), s, scope});
+    auto const total =
+        4 + static_cast<std::int64_t>(s.size()) + static_cast<std::int64_t>(scope.size());
+    return cat({i32(total), s, scope});
 }
 
 /** A binary payload: int32 length, subtype, data. */

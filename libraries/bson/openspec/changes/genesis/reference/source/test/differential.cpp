@@ -17,10 +17,11 @@
 
 #include <boost/core/lightweight_test.hpp>
 
+#include <array>
 #include <bit>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
+#include <print>
 #include <string>
 #include <vector>
 
@@ -38,9 +39,9 @@ struct random {
 
     std::uint64_t next() {
         std::uint64_t z = (state += 0x9e3779b97f4a7c15ULL);
-        z = (z ^ (z >> 30)) * 0xbf58476d1ce4e5b9ULL;
-        z = (z ^ (z >> 27)) * 0x94d049bb133111ebULL;
-        return z ^ (z >> 31);
+        z = (z ^ (z >> 30U)) * 0xbf58476d1ce4e5b9ULL;
+        z = (z ^ (z >> 27U)) * 0x94d049bb133111ebULL;
+        return z ^ (z >> 31U);
     }
 
     std::size_t below(std::size_t n) { return static_cast<std::size_t>(next() % n); }
@@ -54,37 +55,51 @@ struct generator {
     encoder_type& out;
     std::string trace;
 
-    void check(boost::system::result<void> r) {
+    static void check(boost::system::result<void> r) {
         if (!r) {
             BOOST_TEST(false);
-            std::printf("generator: %s\n", r.error().message().c_str());
+            std::println("generator: {}", r.error().message());
         }
     }
 
     std::string text() {
-        static constexpr std::string_view pieces[] = {
-            "a", "key", "", "\xc3\xa9", "\xe2\x98\x86", "\xf0\x9f\x98\x80", "x y", "$", "."};
+        static constexpr auto pieces = std::to_array<std::string_view>({
+            "a",
+            "key",
+            "",
+            "\xc3\xa9",
+            "\xe2\x98\x86",
+            "\xf0\x9f\x98\x80",
+            "x y",
+            "$",
+            ".",
+        });
         std::string s;
         auto const n = rng.below(4);
-        for (std::size_t i = 0; i < n; ++i)
-            s += pieces[rng.below(std::size(pieces))];
+        for (std::size_t i = 0; i < n; ++i) {
+            s += pieces[rng.below(pieces.size())];
+        }
         return s;
     }
 
     std::string content() {
         auto s = text();
-        if (rng.below(4) == 0)
+        if (rng.below(4) == 0) {
             s += std::string_view("\0z", 2);
+        }
         return s;
     }
 
     bytes blob() {
         bytes b(rng.below(6));
-        for (auto& x : b)
+        for (auto& x : b) {
             x = static_cast<std::byte>(rng.next());
+        }
         return b;
     }
 
+    // The generator recurses over nesting it bounds: containers stop at depth 5.
+    // NOLINTNEXTLINE(misc-no-recursion)
     void members(int depth) {
         auto const n = depth == 0 ? 1 + rng.below(10) : rng.below(5);
         for (std::size_t i = 0; i < n; ++i) {
@@ -96,6 +111,7 @@ struct generator {
         }
     }
 
+    // NOLINTNEXTLINE(misc-no-recursion): one with members, bounded at depth 5
     void value(int depth) {
         auto const pick = rng.below(depth > 4 ? 18 : 23);
         switch (pick) {
@@ -124,14 +140,15 @@ struct generator {
                 break;
             case 4: {
                 bson::object_id id;
-                for (auto& x : id.bytes)
+                for (auto& x : id.bytes) {
                     x = static_cast<std::byte>(rng.next());
+                }
                 check(out.object_id(id));
                 token(trace, "o" + to_hex(id.bytes));
                 break;
             }
             case 5: {
-                bool const b = rng.below(2);
+                bool const b = rng.below(2) != 0u;
                 check(out.boolean(b));
                 token(trace, b ? "true" : "false");
                 break;
@@ -148,7 +165,7 @@ struct generator {
                 break;
             case 8: {
                 auto const pattern = text();
-                std::string const options = rng.below(2) ? "imsux" : "i";
+                std::string const options = (rng.below(2) != 0u) ? "imsux" : "i";
                 check(out.regex(pattern, options));
                 token(trace, "r" + quote(pattern) + quote(options));
                 break;
@@ -156,8 +173,9 @@ struct generator {
             case 9: {
                 auto const ns = text();
                 bson::object_id id;
-                for (auto& x : id.bytes)
+                for (auto& x : id.bytes) {
                     x = static_cast<std::byte>(rng.next());
+                }
                 check(out.db_pointer(ns, id));
                 token(trace, "p" + quote(ns) + to_hex(id.bytes));
                 break;
@@ -181,8 +199,10 @@ struct generator {
                 break;
             }
             case 13: {
-                bson::timestamp ts{static_cast<std::uint32_t>(rng.next()),
-                                   static_cast<std::uint32_t>(rng.next())};
+                bson::timestamp const ts{
+                    .increment = static_cast<std::uint32_t>(rng.next()),
+                    .seconds = static_cast<std::uint32_t>(rng.next()),
+                };
                 check(out.timestamp(ts));
                 token(trace, "T" + std::to_string(ts.increment) + "," + std::to_string(ts.seconds));
                 break;
@@ -195,8 +215,9 @@ struct generator {
             }
             case 15: {
                 bson::decimal128 d;
-                for (auto& x : d.bytes)
+                for (auto& x : d.bytes) {
                     x = static_cast<std::byte>(rng.next());
+                }
                 check(out.decimal128(d));
                 token(trace, "D" + to_hex(d.bytes));
                 break;
@@ -222,8 +243,9 @@ struct generator {
                 check(out.begin_array());
                 token(trace, "[");
                 auto const n = rng.below(5);
-                for (std::size_t i = 0; i < n; ++i)
+                for (std::size_t i = 0; i < n; ++i) {
                     value(depth + 1);
+                }
                 check(out.end_array());
                 token(trace, "]");
                 break;
@@ -254,11 +276,11 @@ std::vector<std::pair<bytes, std::string>> corpus(std::size_t count) {
         bytes b;
         sink_type sink(b);
         encoder_type e(sink);
-        generator g{random{rng.next()}, e, {}};
-        g.check(e.begin_document());
+        generator g{.rng = random{rng.next()}, .out = e, .trace = {}};
+        generator::check(e.begin_document());
         token(g.trace, "{");
         g.members(0);
-        g.check(e.end_document());
+        generator::check(e.end_document());
         token(g.trace, "}");
         BOOST_TEST(e.done());
         out.emplace_back(std::move(b), std::move(g.trace));
@@ -273,7 +295,7 @@ bool same_verdict(outcome const& a, outcome const& b) {
 
 // Generated documents: exact traces everywhere, split parsing, bit-exact re-encoding.
 void round_trips(std::vector<std::pair<bytes, std::string>> const& docs) {
-    random rng{seed ^ 1};
+    random rng{seed ^ 1U};
     for (auto const& [input, expected] : docs) {
         auto const p = via_parser(input);
         auto const c = via_cursor(input);
@@ -303,8 +325,10 @@ void round_trips(std::vector<std::pair<bytes, std::string>> const& docs) {
 
 // Mutated documents: the three readers agree on acceptance, error and offset.
 void agreement(std::vector<std::pair<bytes, std::string>> const& docs) {
-    random rng{seed ^ 2};
-    std::size_t accepted = 0, rejected = 0, total = 0;
+    random rng{seed ^ 2U};
+    std::size_t accepted = 0;
+    std::size_t rejected = 0;
+    std::size_t total = 0;
     for (auto const& [input, expected] : docs) {
         total += input.size();
         for (int m = 0; m < 16; ++m) {
@@ -326,14 +350,16 @@ void agreement(std::vector<std::pair<bytes, std::string>> const& docs) {
                     break;
                 }
             }
-            for (auto keys : {bson::array_key_policy::strict, bson::array_key_policy::accept}) {
+            for (auto const keys :
+                 {bson::array_key_policy::strict, bson::array_key_policy::accept}) {
                 bson::parse_options o;
                 o.array_keys = keys;
                 auto const p = via_parser(mutated, o);
                 auto const c = via_cursor(mutated, o);
                 auto const v = via_view(mutated, o);
-                if (!BOOST_TEST(same_verdict(p, c) && same_verdict(c, v)))
-                    std::printf("disagreement on %s\n", to_hex(mutated).c_str());
+                if (!BOOST_TEST(same_verdict(p, c) && same_verdict(c, v))) {
+                    std::println("disagreement on {}", to_hex(mutated));
+                }
                 (p.ok ? accepted : rejected) += 1;
             }
         }
@@ -341,10 +367,9 @@ void agreement(std::vector<std::pair<bytes, std::string>> const& docs) {
     // Both outcomes occur, so the comparison is not vacuous.
     BOOST_TEST(accepted > 0);
     BOOST_TEST(rejected > 0);
-    std::printf(
-        "differential: seed %016llx, %zu documents (%zu bytes), %zu accepted and %zu "
-        "rejected mutants\n",
-        static_cast<unsigned long long>(seed), docs.size(), total, accepted, rejected);
+    std::println(
+        "differential: seed {:016x}, {} documents ({} bytes), {} accepted and {} rejected mutants",
+        seed, docs.size(), total, accepted, rejected);
 }
 
 }  // namespace

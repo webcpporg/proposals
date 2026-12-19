@@ -87,7 +87,7 @@ private:
     bool done_{};
 
     static std::pmr::memory_resource* resource_of(serialize_options const& o) noexcept {
-        return o.resource ? o.resource : std::pmr::get_default_resource();
+        return (o.resource != nullptr) ? o.resource : std::pmr::get_default_resource();
     }
 
     status reject(errc why) {
@@ -113,7 +113,7 @@ private:
 
     template <class T>
     void emit_le(T v) {
-        std::array<std::byte, sizeof(T)> bytes;
+        std::array<std::byte, sizeof(T)> bytes{};
         detail::store_le(bytes.data(), v);
         emit(bytes);
     }
@@ -125,44 +125,53 @@ private:
     }
 
     status elements_left(frame const& f) {
-        if (f.count >= options_.limits.max_elements || total_ >= options_.limits.max_total_elements)
+        if (f.count >= options_.limits.max_elements ||
+            total_ >= options_.limits.max_total_elements) {
             return reject(errc::element_limit_exceeded);
+        }
         return {};
     }
 
     /** Write the element header of a value of type t with at least n payload bytes. */
     status begin_value(element_type t, std::size_t n) {
         if (frames_.empty()) {
-            if (done_)
+            if (done_) {
                 return reject(errc::invalid_state);
-            if (t != element_type::document)
+            }
+            if (t != element_type::document) {
                 return reject(errc::root_not_document);
-            if (!fits(n))
+            }
+            if (!fits(n)) {
                 return reject(errc::document_too_large);
+            }
             return {};
         }
         auto& f = frames_.top();
         auto const type = static_cast<std::byte>(t);
         if (f.kind == frame_kind::document) {
-            if (!f.key_pending)
+            if (!f.key_pending) {
                 return reject(errc::missing_key);
-            if (!fits(key_.size() + 2 + n))
+            }
+            if (!fits(key_.size() + 2 + n)) {
                 return reject(errc::document_too_large);
+            }
             emit({&type, 1});
             lend(as_bytes(key_));
             emit_le<std::uint8_t>(0);
             f.key_pending = false;
             return {};
         }
-        if (auto ok = elements_left(f); !ok)
+        if (auto ok = elements_left(f); !ok) {
             return ok;
+        }
         std::array<std::byte, 26> header{};
         header[0] = type;
         auto* digits = reinterpret_cast<char*>(header.data() + 1);
         auto const r = boost::charconv::to_chars(digits, digits + 24, f.count);
         auto const width = static_cast<std::size_t>(r.ptr - digits);
-        if (!fits(width + 2 + n))
+        if (!fits(width + 2 + n)) {
             return reject(errc::document_too_large);
+        }
         header[1 + width] = std::byte{0};
         emit(byte_view(header).first(width + 2));
         ++f.count;
@@ -171,70 +180,92 @@ private:
     }
 
     status open(frame_kind kind) {
-        if (failure_)
+        if (failure_) {
             return failure_;
-        if (!planning_ && !planned_)
+        }
+        if (!planning_ && !planned_) {
             return reject(errc::invalid_state);
-        if (frames_.size() >= options_.limits.max_depth)
+        }
+        if (frames_.size() >= options_.limits.max_depth) {
             return reject(errc::depth_limit_exceeded);
+        }
         auto const type = kind == frame_kind::array ? element_type::array : element_type::document;
-        if (auto ok = begin_value(type, 5); !ok)
+        if (auto ok = begin_value(type, 5); !ok) {
             return ok;
+        }
         std::size_t declared = 0;
         std::size_t slot = 0;
         if (planning_) {
             slot = lengths_.size();
-            lengths_.push(0, (std::numeric_limits<std::size_t>::max)());
+            lengths_.push(0, std::numeric_limits<std::size_t>::max());
         } else {
-            if (next_length_ >= lengths_.size())
+            if (next_length_ >= lengths_.size()) {
                 return reject(errc::invalid_state);
+            }
             declared = lengths_[next_length_++];
         }
         auto const start = position_;
         emit_le(static_cast<std::uint32_t>(declared));
-        frames_.push({start, declared, slot, 0, kind, false}, options_.limits.max_depth);
+        frames_.push(
+            {
+                .start = start,
+                .declared = declared,
+                .slot = slot,
+                .count = 0,
+                .kind = kind,
+                .key_pending = false,
+            },
+            options_.limits.max_depth);
         ++terminators_;
         return {};
     }
 
     status close(frame_kind kind) {
-        if (failure_)
+        if (failure_) {
             return failure_;
-        if (frames_.empty() || frames_.top().kind != kind || frames_.top().key_pending)
+        }
+        if (frames_.empty() || frames_.top().kind != kind || frames_.top().key_pending) {
             return reject(errc::invalid_state);
+        }
         emit_le<std::uint8_t>(0);
         --terminators_;
         auto const f = frames_.pop();
         auto const length = position_ - f.start;
-        if (planning_)
+        if (planning_) {
             lengths_[f.slot] = static_cast<std::uint32_t>(length);
-        else if (length != f.declared)
+        } else if (length != f.declared) {
             return reject(errc::invalid_state);
-        if (frames_.empty())
+        }
+        if (frames_.empty()) {
             done_ = true;
+        }
         return {};
     }
 
     status check_text(std::string_view s) {
-        if (detail::find_invalid_utf8(s))
+        if (detail::find_invalid_utf8(s)) {
             return reject(errc::invalid_utf8);
-        if (s.size() > options_.limits.max_string_size || s.size() >= format_max_size)
+        }
+        if (s.size() > options_.limits.max_string_size || s.size() >= format_max_size) {
             return reject(errc::size_limit_exceeded);
+        }
         return {};
     }
 
     template <std::size_t N>
     status fixed(element_type t, std::array<std::byte, N> const& bytes) {
-        if (failure_)
+        if (failure_) {
             return failure_;
-        if (auto ok = begin_value(t, N); !ok)
+        }
+        if (auto ok = begin_value(t, N); !ok) {
             return ok;
+        }
         emit(bytes);
         return {};
     }
 
     status u64(element_type t, std::uint64_t v) {
-        std::array<std::byte, 8> bytes;
+        std::array<std::byte, 8> bytes{};
         detail::store_le(bytes.data(), v);
         return fixed(t, bytes);
     }
@@ -279,18 +310,21 @@ public:
         its failure or incomplete_document.
     */
     status end_plan() {
-        if (failure_)
+        if (failure_) {
             return failure_;
-        if (!planning_ || !done_)
+        }
+        if (!planning_ || !done_) {
             return reject(errc::incomplete_document);
+        }
         frames_.clear();
         key_ = {};
         position_ = next_length_ = total_ = terminators_ = 0;
         planning_ = false;
         planned_ = true;
         done_ = false;
-        if (options_.planned_size)
+        if (options_.planned_size != nullptr) {
             *options_.planned_size = lengths_[0];
+        }
         return {};
     }
 
@@ -321,22 +355,29 @@ public:
         @return Success or the failure.
     */
     [[nodiscard]] status key(std::string_view name) {
-        if (failure_)
+        if (failure_) {
             return failure_;
+        }
         if (frames_.empty() || frames_.top().kind != frame_kind::document ||
-            frames_.top().key_pending)
+            frames_.top().key_pending) {
             return reject(errc::unexpected_key);
-        if (name.find('\0') != std::string_view::npos)
+        }
+        if (name.contains('\0')) {
             return reject(errc::embedded_null);
-        if (detail::find_invalid_utf8(name))
+        }
+        if (detail::find_invalid_utf8(name)) {
             return reject(errc::invalid_utf8);
-        if (name.size() > options_.limits.max_key_size)
+        }
+        if (name.size() > options_.limits.max_key_size) {
             return reject(errc::size_limit_exceeded);
+        }
         auto& f = frames_.top();
-        if (auto ok = elements_left(f); !ok)
+        if (auto ok = elements_left(f); !ok) {
             return ok;
-        if (!fits(name.size() + 2))
+        }
+        if (!fits(name.size() + 2)) {
             return reject(errc::document_too_large);
+        }
         key_ = name;
         f.key_pending = true;
         ++f.count;
@@ -377,12 +418,15 @@ public:
         @return Success or the failure.
     */
     [[nodiscard]] status string(std::string_view s) {
-        if (failure_)
+        if (failure_) {
             return failure_;
-        if (auto ok = check_text(s); !ok)
+        }
+        if (auto ok = check_text(s); !ok) {
             return ok;
-        if (auto ok = begin_value(element_type::string, 4 + s.size() + 1); !ok)
+        }
+        if (auto ok = begin_value(element_type::string, 4 + s.size() + 1); !ok) {
             return ok;
+        }
         emit_le(static_cast<std::uint32_t>(s.size() + 1));
         lend(as_bytes(s));
         emit_le<std::uint8_t>(0);
@@ -396,19 +440,23 @@ public:
         @return Success or the failure.
     */
     [[nodiscard]] status binary(byte_view data, std::uint8_t subtype = binary_subtype::generic) {
-        if (failure_)
+        if (failure_) {
             return failure_;
+        }
         bool const old = subtype == binary_subtype::binary_old;
         if (data.size() > options_.limits.max_binary_size ||
-            data.size() > format_max_size - (old ? 4 : 0))
+            data.size() > format_max_size - (old ? 4 : 0)) {
             return reject(errc::size_limit_exceeded);
+        }
         auto const n = data.size() + (old ? 4 : 0);
-        if (auto ok = begin_value(element_type::binary, 5 + n); !ok)
+        if (auto ok = begin_value(element_type::binary, 5 + n); !ok) {
             return ok;
+        }
         emit_le(static_cast<std::uint32_t>(n));
         emit_le(subtype);
-        if (old)
+        if (old) {
             emit_le(static_cast<std::uint32_t>(data.size()));
+        }
         lend(data);
         return {};
     }
@@ -448,7 +496,7 @@ public:
         @return Success or the failure.
     */
     [[nodiscard]] status int32(std::int32_t v) {
-        std::array<std::byte, 4> bytes;
+        std::array<std::byte, 4> bytes{};
         detail::store_le(bytes.data(), static_cast<std::uint32_t>(v));
         return fixed(element_type::int32, bytes);
     }
@@ -459,7 +507,7 @@ public:
     */
     [[nodiscard]] status timestamp(bson::timestamp ts) {
         return u64(element_type::timestamp,
-                   (static_cast<std::uint64_t>(ts.seconds) << 32) | ts.increment);
+                   (static_cast<std::uint64_t>(ts.seconds) << 32U) | ts.increment);
     }
 
     /** Write an int64.

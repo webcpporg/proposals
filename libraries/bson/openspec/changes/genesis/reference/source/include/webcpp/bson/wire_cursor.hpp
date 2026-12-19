@@ -55,11 +55,11 @@ class wire_cursor {
     wire::position_tracker track_;
     wire::event current_{};
 
-    byte_view slice(std::size_t from, std::size_t to) const noexcept {
+    [[nodiscard]] byte_view slice(std::size_t from, std::size_t to) const noexcept {
         return native_.input().subspan(from, to - from);
     }
 
-    std::size_t end_of(byte_view data) const noexcept {
+    [[nodiscard]] std::size_t end_of(byte_view data) const noexcept {
         return static_cast<std::size_t>(data.data() - native_.input().data()) + data.size();
     }
 
@@ -71,7 +71,7 @@ class wire_cursor {
         return w;
     }
 
-    wire::event scalar(event const& n) const noexcept {
+    [[nodiscard]] static wire::event scalar(event const& n) noexcept {
         wire::event w{};
         switch (n.type) {
             case element_type::float64:
@@ -98,8 +98,9 @@ class wire_cursor {
 
     /** Map the native current event, consuming the rest of a compound value. */
     void load(code& ec) {
-        if (native_.done())
+        if (native_.done()) {
             return;
+        }
         auto const n = native_.current();
         wire::event w{};
         switch (n.kind) {
@@ -110,10 +111,11 @@ class wire_cursor {
             case event_kind::key: w = wire::make_text(n.text()); break;
             case event_kind::scalar: w = scalar(n); break;
             case event_kind::text:
-                if (n.type == element_type::string)
+                if (n.type == element_type::string) {
                     w = wire::make_text(n.text());
-                else
+                } else {
                     w = native_event(n.type, slice(n.offset, n.offset + 4 + n.length + 1));
+                }
                 break;
             case event_kind::binary:
                 if (n.subtype == binary_subtype::generic) {
@@ -128,20 +130,24 @@ class wire_cursor {
             case event_kind::regex_pattern:
             case event_kind::db_pointer_namespace: {
                 native_.next(ec);
-                if (ec)
+                if (ec) {
                     return;
-                w = native_event(n.type, slice(n.offset, end_of(native_.current().data) +
-                                                             (n.type == element_type::regex)));
+                }
+                w = native_event(
+                    n.type,
+                    slice(n.offset, end_of(native_.current().data) +
+                                        static_cast<std::size_t>(n.type == element_type::regex)));
                 break;
             }
             case event_kind::code_with_scope_begin: {
                 // Validate the code and the scope, stopping on the matching end.
                 do {
                     native_.next(ec);
-                    if (ec)
+                    if (ec) {
                         return;
-                } while (!(native_.current().kind == event_kind::code_with_scope_end &&
-                           native_.current().depth == n.depth));
+                    }
+                } while (native_.current().kind != event_kind::code_with_scope_end ||
+                         native_.current().depth != n.depth);
                 w = native_event(n.type, slice(n.offset, n.offset + n.length));
                 break;
             }
@@ -164,12 +170,13 @@ public:
         @param mode Root framing.
         @param resource Non-null resource for nesting beyond 16 levels.
     */
-    wire_cursor(byte_view input, code& ec, parse_options const& options = {},
+    wire_cursor(byte_view input, code& ec, parse_options const& options = parse_options(),
                 bson::framing mode = framing::single,
                 std::pmr::memory_resource* resource = std::pmr::get_default_resource())
         : native_(input, ec, options, mode, resource) {
-        if (!ec)
+        if (!ec) {
             load(ec);
+        }
     }
 
     /** Refuse a temporary owning range, which would leave the cursor dangling.
@@ -177,7 +184,7 @@ public:
     */
     template <class R>
         requires(std::ranges::contiguous_range<R> && !std::ranges::borrowed_range<R>)
-    wire_cursor(R&&, code&, parse_options const& = {}, bson::framing = framing::single,
+    wire_cursor(R&&, code&, parse_options const& = parse_options(), bson::framing = framing::single,
                 std::pmr::memory_resource* = std::pmr::get_default_resource()) = delete;
 
     /** Whether the cursor is exhausted or failed.
@@ -195,8 +202,9 @@ public:
     */
     void next(code& ec) {
         native_.next(ec);
-        if (!ec)
+        if (!ec) {
             load(ec);
+        }
     }
 
     /** Consume the current map or array through its end, or one event.
@@ -209,8 +217,9 @@ public:
             return;
         }
         native_.skip(ec);
-        if (ec)
+        if (ec) {
             return;
+        }
         wire::event closing{};
         closing.kind = kind == wire::event_kind::begin_map ? wire::event_kind::end_map
                                                            : wire::event_kind::end_array;

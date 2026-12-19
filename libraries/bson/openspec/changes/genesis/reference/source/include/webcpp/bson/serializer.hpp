@@ -55,7 +55,7 @@ struct serializer_format {
         @return An encoder that has not planned yet.
     */
     static pull_encoder make_encoder(wire::packet& packet, options_type options) {
-        return pull_encoder(packet, options);
+        return {packet, options};
     }
 
     /** The structural writer of both traversals. */
@@ -80,16 +80,17 @@ struct serializer_format {
     static void plan(T const& source, pull_encoder& encoder, boost::system::error_code& ec) {
         encoder.begin_plan();
         wire::output_traversal<T, binding> traversal(source);
-        writer<pull_encoder> w{encoder};
+        writer<pull_encoder> w{.out = encoder};
         do {
-            auto status = traversal(w);
+            auto const status = traversal(w);
             if (!status) {
                 ec = status.error();
                 return;
             }
         } while (!traversal.done());
-        if (auto status = encoder.end_plan(); !status)
+        if (auto const status = encoder.end_plan(); !status) {
             ec = status.error();
+        }
     }
 };
 
@@ -169,6 +170,7 @@ public:
         @return The filled prefix.
     */
     template <std::size_t N>
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): the array overload of wire::basic_serializer
     std::string_view read(char (&buf)[N], boost::system::error_code& ec) {
         return impl_.read(buf, N, ec);
     }
@@ -180,9 +182,10 @@ public:
     */
     std::span<std::byte> read(std::span<std::byte> buffer) {
         boost::system::error_code ec;
-        auto chunk = impl_.read(buffer, ec);
-        if (ec)
+        auto const chunk = impl_.read(buffer, ec);
+        if (ec) {
             boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+        }
         return chunk;
     }
 
@@ -193,9 +196,10 @@ public:
     */
     std::string_view read(char* data, std::size_t n) {
         boost::system::error_code ec;
-        auto chunk = impl_.read(data, n, ec);
-        if (ec)
+        auto const chunk = impl_.read(data, n, ec);
+        if (ec) {
             boost::system::throw_exception_from_error(ec, BOOST_CURRENT_LOCATION);
+        }
         return chunk;
     }
 
@@ -205,6 +209,7 @@ public:
         @return The filled prefix, empty after completion.
     */
     template <std::size_t N>
+    // NOLINTNEXTLINE(modernize-avoid-c-arrays): the array overload of wire::basic_serializer
     std::string_view read(char (&buf)[N]) {
         return read(buf, N);
     }
