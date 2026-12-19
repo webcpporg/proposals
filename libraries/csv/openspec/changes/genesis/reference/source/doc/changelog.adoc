@@ -1,0 +1,21 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[appendix]
+[#csv-changelog]
+== Changelog
+
+[#csv-changelog-unreleased]
+=== Unreleased
+
+// tag::unreleased[]
+* Added RFC 4180 tables with explicit dialects, strict by default, and a resumable recognizer.
+* Added a push parser, a pull cursor and borrowed views with raw slices and unescaped values.
+* Added a validating encoder that quotes exactly when a reader needs it.
+* Added typed tables of described records by header name or position, through Wire.
+* Added a pull serializer, Wire generic events and a lossless event writer.
+* Added optional WebCPP Codecs support, text/csv media type parameters and RFC 7111 fragments.
+// end::unreleased[]

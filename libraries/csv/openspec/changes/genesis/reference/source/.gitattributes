@@ -1,0 +1,6 @@
+* text=auto
+*.hpp text eol=lf
+*.cpp text eol=lf
+*.py text eol=lf
+*.csv -text
+*.expected -text
