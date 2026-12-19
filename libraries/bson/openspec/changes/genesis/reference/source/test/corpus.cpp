@@ -224,12 +224,31 @@ void run_file(std::string const& directory, std::string_view name, tally& t) {
          [&](std::string const& /*unused*/, json::object const& /*unused*/) { ++t.parse_errors; });
 }
 
+/** The value of an environment variable, empty when it is unset. */
+std::string environment(char const* name) {
+#ifdef _MSC_VER
+    // The MSVC runtime deprecates std::getenv (C4996, an error under /WX) for
+    // _dupenv_s, which returns a copy that the caller frees.
+    char* value = nullptr;
+    std::size_t size = 0;
+    if (_dupenv_s(&value, &size, name) != 0 || value == nullptr) {
+        return {};
+    }
+    std::string copied(value);
+    std::free(value);
+    return copied;
+#else
+    char const* const value = std::getenv(name);
+    return (value != nullptr) ? std::string(value) : std::string();
+#endif
+}
+
 /** The directory to read: the first argument, else WEBCPP_BSON_CORPUS, else the committed one. */
 std::string directory_of(int argc, char* const* argv) {
     if (argc > 1 && argv[1][0] != 0) {
         return argv[1];
     }
-    if (char const* named = std::getenv("WEBCPP_BSON_CORPUS"); named != nullptr && *named != 0) {
+    if (auto named = environment("WEBCPP_BSON_CORPUS"); !named.empty()) {
         return named;
     }
     return WEBCPP_TEST_BSON_CORPUS;
