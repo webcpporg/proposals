@@ -13,22 +13,26 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace webcpp::message_pack::detail {
 
-/** Check well-formed UTF-8 as RFC 3629 and Unicode 15 define it.
+/** Check well-formed UTF-8 in code units of one byte each.
 
     Overlong forms, surrogates (U+D800 to U+DFFF), code points above
     U+10FFFF, stray continuation bytes and truncated sequences are rejected.
     Embedded zeroes are valid.
-    @param text Bytes to check.
+    @tparam Unit std::byte or char.
+    @param text First code unit.
+    @param n Number of code units.
     @return True when every sequence is well formed.
 */
-[[nodiscard]] constexpr bool valid_utf8(byte_view text) noexcept {
+template <class Unit>
+[[nodiscard]] constexpr bool valid_utf8_units(Unit const* text, std::size_t n) noexcept {
+    auto const at = [text](std::size_t i) { return static_cast<std::uint8_t>(text[i]); };
     std::size_t i = 0;
-    std::size_t const n = text.size();
     while (i < n) {
-        auto const c = std::to_integer<std::uint8_t>(text[i]);
+        auto const c = at(i);
         if (c < 0x80) {
             ++i;
             continue;
@@ -55,16 +59,32 @@ namespace webcpp::message_pack::detail {
         }
         if (n - i < length)
             return false;
-        auto const second = std::to_integer<std::uint8_t>(text[i + 1]);
+        auto const second = at(i + 1);
         if (second < low || second > high)
             return false;
         for (std::size_t k = 2; k < length; ++k) {
-            if ((std::to_integer<std::uint8_t>(text[i + k]) & 0xc0) != 0x80)
+            if ((at(i + k) & 0xc0) != 0x80)
                 return false;
         }
         i += length;
     }
     return true;
+}
+
+/** Check well-formed UTF-8 as RFC 3629 and Unicode 15 define it.
+    @param text Bytes to check.
+    @return True when every sequence is well formed.
+*/
+[[nodiscard]] constexpr bool valid_utf8(byte_view text) noexcept {
+    return valid_utf8_units(text.data(), text.size());
+}
+
+/** Check characters as valid_utf8 checks bytes; usable in constant expressions.
+    @param text Characters to check.
+    @return True when every sequence is well formed.
+*/
+[[nodiscard]] constexpr bool valid_utf8_text(std::string_view text) noexcept {
+    return valid_utf8_units(text.data(), text.size());
 }
 
 /** An incremental UTF-8 checker for text that arrives in fragments.

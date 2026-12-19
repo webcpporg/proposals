@@ -79,7 +79,7 @@ same errors at the same offsets.
 |`parse_view` |Navigating a complete document repeatedly |One index record per value; keep input and document alive
 |`parse_into` |Decoding a complete root straight into an application type |No index; the destination is filled as events arrive
 |`parser_for<T>` |Decoding an application type from fragments |The destination outlives the parser's use
-|`adapters::project` |Converting any value of a view into an application type |Navigates the index only
+|`adapters::project` |Converting any value of a view into an application type |Navigates the index; reserves at most 1 MiB ahead of a sequence's elements
 |`encoder<Sink>` |Writing values operation by operation |The sink receives whole tokens
 |`serialize` and `serializer` |Writing an application type, at once or into caller buffers of any size |The source stays unchanged until done
 |===
@@ -127,7 +127,10 @@ The cursor models `webcpp::wire::event_cursor`: its native event converts to
 over it. The conversion maps nil to null, str to text, bin to bytes and ext to
 an extension whose signed type is in `subtype`; an integer keeps its sign, a
 float its width and raw bits, and a str, bin or ext fragment carries its total
-length in `count` and the payload bytes before it in `argument`.
+length in `count` and the payload bytes before it in `argument`. The typed
+reader assembles fragments by that convention, which Wire leaves to each
+format; it refuses with `invalid_state` fragments from another producer that
+lack a total or an offset, rather than keep part of the text.
 
 [#message_pack-views]
 == Views
@@ -153,8 +156,11 @@ of any type and may repeat, and `at(key)` returns the first str key with
 exactly those bytes. `descendants()` walks a subtree in preorder.
 
 The input, the caller storage and the document must outlive every handle.
-`document_view::root()` is deleted for a temporary document, and `parse_view`
-refuses a temporary owning range; both are compile-time errors.
+`document_view::root()` is deleted for a temporary document, `parse_view`
+refuses a temporary owning range, and `parse_view` returns a `parse_result`
+whose arrow operator is deleted on a temporary, so neither
+`parse_view(input).value().root()` nor `+parse_view(input)->root()+` compiles:
+keep the result in a variable before borrowing from it.
 
 [#message_pack-encoder]
 == The encoder
@@ -256,14 +262,16 @@ end of the input when a value was expected there. The values are stable.
 |28 |`duplicate_key` |A record repeats a key, or the deterministic profile sees a key twice.
 |29 |`sink_rejected` |A destination container refused a complete element or entry.
 |30 |`unordered_keys` |Map keys violate the order of the deterministic profile.
-|31 |`unsupported_shape` |The source shape cannot be expressed in MessagePack, such as a sequence of unknown size.
+|31 |`unsupported_shape` |The source shape cannot be expressed in MessagePack. The typed operations exclude sequences and maps of unknown size at compile time, so only Wire's traversal driven directly can report it.
 |===
 
 The typed mapping reports every condition Wire shares with the MessagePack
 code of the same name; Wire's `stopped`, which has none, stays in the
 `webcpp.wire` category. A sink reports its own codes, which the encoder keeps
-unchanged: `span_sink` reports Wire's `insufficient_buffer`. `wire::forward` refuses an event MessagePack cannot
-represent with Wire's `unsupported_value`.
+unchanged: `span_sink` reports Wire's `insufficient_buffer`. On the bridge,
+`wire::forward` and `adapters::event_writer` refuse an event MessagePack cannot
+represent with Wire's `unsupported_value`, whichever of the two refuses; the
+encoder keeps a refusal of the writer as its first error, in that category.
 
 With exceptions enabled, the overloads of `parse_into`, `adapters::project`,
 `serialize` and the serializer's `read` that take no error code throw
@@ -305,7 +313,11 @@ value: 12 bytes for inputs up to 4 GiB in a growable index, or one
 and, under the deterministic profile only, the previous key of each open map
 in a `std::pmr` vector or in caller storage given as an `encoder_workspace`.
 Typed reading stages one record or scalar at a time and fills collections in
-place.
+place. `parse_into` never reserves from a declared count. Projection reserves
+for a sequence before converting its elements, at most 1 MiB of them: a count
+is checked against the input bytes, one per element at least, not against the
+size of a destination element, so a larger reservation would let a small
+document force a large allocation.
 
 [#message_pack-capabilities]
 == Capabilities per operation

@@ -42,6 +42,9 @@ namespace adapters::detail {
 */
 template <wire_destination T, text_policy Text>
 class into_handler {
+    static_assert(names_fit<T, Text>,
+                  "a record name is not UTF-8: use text_policy::opaque to match it as a str");
+
     T* out_;
     wire::project_options mapping_;
     std::optional<typed_reader<T, Text>> reader_;
@@ -106,11 +109,12 @@ using parser_for = basic_parser<adapters::detail::into_handler<T, Text>>;
     unknown key is unknown_field unless the mapping ignores it, a missing
     one missing_field and a repeated one duplicate_key. A std::string must
     hold well-formed UTF-8 (invalid_utf8) unless Text is
-    text_policy::opaque. Integers are range checked (integer_overflow),
-    floats keep their bits, and a str never initializes a byte vector nor
-    a bin a string (type_mismatch). A record or scalar is assigned only
-    when complete, before the check for trailing bytes; a sequence or map
-    can hold a prefix of complete entries after a failure.
+    text_policy::opaque, under which record names may be any bytes too.
+    Integers are range checked (integer_overflow), floats keep their bits,
+    and a str never initializes a byte vector nor a bin a string
+    (type_mismatch). A record or scalar is assigned only when complete,
+    before the check for trailing bytes; a sequence or map can hold a prefix
+    of complete entries after a failure.
     @tparam Text How std::string treats the bytes of a str.
     @tparam T Destination type.
     @param out Destination disjoint from the input.

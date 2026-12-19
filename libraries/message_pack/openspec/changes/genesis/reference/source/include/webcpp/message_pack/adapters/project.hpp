@@ -38,14 +38,14 @@ namespace detail {
     Views are validated when they are built, so every count is exact and
     no descendant can fail lazily: the only failures are those of the
     destination. A record key must be a str; a key of another kind never
-    names a field.
+    names a field. A count is checked against the input bytes, one byte
+    per element at least, not against the size of a destination element,
+    so the binding leaves Wire's cap on reservations in place: a sequence
+    reserves at most 1 MiB of elements before its first element converts.
     @tparam Text How std::string treats the bytes of a str.
 */
 template <text_policy Text>
 struct view_binding : basic_binding<Text> {
-    /** Counts come from a validated index, so reserving them is safe. */
-    static constexpr bool validated_counts = true;
-
     /** Visit the pairs of a map in wire order; f returns false to stop. */
     template <class F>
     static void each_entry(views::value_view v, F&& f, boost::system::error_code& ec) {
@@ -143,15 +143,20 @@ private:
 /** Project a value of a validated document into an application destination.
 
     The projection only navigates the index: it never reparses, copies the
-    document or re-encodes. Records are closed by default (unknown_field,
-    missing_field, duplicate_key) unless the mapping ignores unknown keys;
-    a record key must be a str. A std::string must hold well-formed UTF-8
-    (invalid_utf8) unless Text is text_policy::opaque. Integers are range
-    checked, floats keep their bits, a str never initializes a byte vector
-    nor a bin a string, and a timestamp is the type -1 extension. A
-    sequence or map destination can hold a prefix of complete entries after
-    a failure; a record or scalar is assigned only on success. The result
-    borrows nothing from the input.
+    document or re-encodes. A sequence destination reserves at most 1 MiB
+    of elements ahead of conversion and grows as elements complete, so a
+    small document cannot force a large allocation. Records are closed by
+    default (unknown_field, missing_field, duplicate_key) unless the mapping
+    ignores unknown keys; a record key must be a str. A std::string must
+    hold well-formed UTF-8 (invalid_utf8) unless Text is
+    text_policy::opaque, under which record names may be any bytes too.
+    Integers are range checked, floats keep their bits, a str never
+    initializes a byte vector nor a bin a string, and a timestamp is the
+    type -1 extension. A sequence or map destination can hold a prefix of
+    complete entries after a failure; a record or scalar is assigned only on
+    success. The result borrows nothing from the input. Under the utf8
+    policy a record name of T that is not well-formed UTF-8 is a
+    compile-time error.
     @tparam Text How std::string treats the bytes of a str.
     @tparam T Destination type.
     @param v A value of a live document, kept stable and disjoint from out.
@@ -162,6 +167,8 @@ private:
 template <text_policy Text = text_policy::utf8, wire_destination T>
 void project(views::value_view v, T& out, boost::system::error_code& ec,
              wire::project_options mapping = {}) {
+    static_assert(detail::names_fit<T, Text>,
+                  "a record name is not UTF-8: use text_policy::opaque to match it as a str");
     wire::project<detail::view_binding<Text>>(v, out, ec, mapping);
 }
 

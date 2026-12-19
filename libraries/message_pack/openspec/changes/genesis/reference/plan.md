@@ -26,11 +26,14 @@ Paths are relative to this directory. `WIRE_SOURCE` is the Wire reference
 1. Read D12 to D14 and the [mapping page](source/doc/mapping.adoc).
 2. Run [mapping](source/test/mapping.cpp) (shared fixtures, closed records, numbers, text and
    bytes, floats, timestamps, keys, the deterministic profile, Boost.Container and
-   Boost.MultiIndex, incremental typed parsing at every split), [serializer](source/test/serializer.cpp),
+   Boost.MultiIndex, incremental typed parsing at every split, timestamps cut anywhere under the
+   opaque policy, the projection's reservation bound, opaque record names and fragments from
+   other producers), [serializer](source/test/serializer.cpp),
    [bridge](source/test/bridge.cpp), [property](source/test/property.cpp),
    [codecs](source/test/codecs.cpp) and the [mapping fuzz smoke](source/test/fuzz_mapping_smoke.cpp)
-   (direct parsing, one-byte incremental parsing and projection agree on every mutation). The negative compile tests under `source/test/negative`
-   must fail for the reason their first comment states.
+   (direct parsing, one-byte incremental parsing and projection agree on every mutation, under
+   both timestamp policies). The negative compile tests under `source/test/negative` must fail
+   for the reason their first comment states.
 
 ## Task 4. Qualify a revision
 

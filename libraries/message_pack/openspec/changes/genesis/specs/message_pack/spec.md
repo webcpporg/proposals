@@ -165,7 +165,8 @@ trailing_data) or concatenated roots with sequence framing, and model `wire::eve
 
 `parse_view` SHALL index one complete root, borrow the input, keep its records in a caller-chosen
 memory resource or in caller storage, and give each value its kind, format, exact encoded bytes
-and payload. Temporary owning input and the root of a temporary document SHALL NOT compile.
+and payload. Temporary owning input, the root of a temporary document and a handle borrowed
+through the arrow operator of a temporary result SHALL NOT compile.
 
 #### Scenario: M14 Caller storage
 
@@ -248,7 +249,11 @@ duplicate_key, and a key that is not a str is type_mismatch.
 
 `std::string` SHALL map to str and `std::vector<std::byte>` to bin; neither SHALL initialize from
 the other family. `std::string` SHALL hold well-formed UTF-8 in both directions (invalid_utf8)
-unless the operation is instantiated with `text_policy::opaque`.
+unless the operation is instantiated with `text_policy::opaque`. Under the default policy a record
+name that is not well-formed UTF-8 SHALL NOT compile; under the opaque policy it SHALL be written
+and matched as its bytes. Typed reading SHALL assemble a str fragmented by the library's readers
+and SHALL refuse with invalid_state fragments that do not carry their total length and offset,
+never keeping part of the text.
 
 #### Scenario: M21 Opaque opt-in
 
@@ -271,9 +276,16 @@ NOT convert into each other (type_mismatch). `float` and `double` SHALL keep the
 
 ### Requirement: M23 Typed timestamps and keys
 
-`message_pack::timestamp` SHALL map to the timestamp extension. Dynamic maps SHALL admit
-`std::string` and integer keys; other key types, `char`, `long double` and multimaps SHALL be
-excluded at compile time.
+`message_pack::timestamp` SHALL map to the timestamp extension, and typed reading SHALL accept or
+refuse it the same way wherever fragmented input is cut, under either timestamp policy. Dynamic
+maps SHALL admit `std::string` and integer keys; other key types, `char`, `long double` and
+multimaps SHALL be excluded at compile time.
+
+#### Scenario: M23 A timestamp cut anywhere
+
+- **GIVEN** the input `c7 0c ff 1d cd 65 00 ff ff ff ff ff ff ff ff` and the opaque timestamp policy
+- **WHEN** it is written to `parser_for<timestamp>` in two parts, for every split point
+- **THEN** every split yields -1 seconds and 500000000 nanoseconds
 
 #### Scenario: M23 Integer keys
 
@@ -285,7 +297,15 @@ excluded at compile time.
 
 A record or scalar destination SHALL be assigned only when complete. A sequence or map destination
 SHALL be cleared and receive complete entries one at a time; a refused insertion SHALL be
-sink_rejected. A sequence or map source of unknown size SHALL be unsupported_shape.
+sink_rejected. Projection SHALL reserve at most 1 MiB for a sequence before its elements convert. A
+source holding a sequence or map of unknown size SHALL NOT compile, since a MessagePack head
+declares its count.
+
+#### Scenario: M24 A small document with a large count
+
+- **GIVEN** an array of 16384 empty maps and a destination whose element takes hundreds of bytes
+- **WHEN** the array is projected into a `std::pmr::vector` of that element
+- **THEN** projection fails with missing_field and no allocation exceeds 1 MiB
 
 #### Scenario: M24 Unique index
 
@@ -343,14 +363,22 @@ represent SHALL be refused with unsupported_value and SHALL write nothing.
 
 ### Requirement: M29 Errors
 
-Every failure SHALL be an error code in the category webcpp.message_pack with a stable value, or a
-sink's own code. Shared Wire conditions SHALL use the MessagePack code of the same name.
+Every failure SHALL be an error code in the category webcpp.message_pack with a stable value, a
+sink's own code, or one of these codes of the category webcpp.wire: unsupported_value when
+`wire::forward` or the event writer refuses an event, and stopped, which has no MessagePack
+counterpart. Every other shared Wire condition SHALL use the MessagePack code of the same name.
 
 #### Scenario: M29 Shared condition
 
 - **GIVEN** the Wire condition invalid_text
 - **WHEN** the binding translates it
 - **THEN** the code is message_pack invalid_utf8
+
+#### Scenario: M29 A refused forward
+
+- **GIVEN** an integer below -(2^63) offered to the event writer
+- **WHEN** it is forwarded
+- **THEN** the encoder keeps webcpp.wire unsupported_value and has written nothing
 
 ### Requirement: M30 Exception configuration
 

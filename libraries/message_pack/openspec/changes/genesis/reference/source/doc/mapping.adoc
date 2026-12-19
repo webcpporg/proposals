@@ -29,8 +29,13 @@ Boost.Describe, read and written by every format. The binding,
 `char`, `long double`, maps with floating or other keys, multimaps and types
 without a mapping are excluded at compile time: the operations below do not
 accept them. A sequence or map whose size is unknown, such as a
-`std::forward_list`, is refused at run time with `unsupported_shape`, since a
-MessagePack header declares its count before the members.
+`std::forward_list`, is excluded at compile time too, at any depth of the
+schema, since a MessagePack header declares its count before the members: it
+is not a `wire_source`, and the serializer's `reset` does not compile for it.
+Record names are str keys, so under the default text policy every resolved
+name must be well-formed UTF-8, a compile-time check of every typed
+operation; under `text_policy::opaque` a name may hold any bytes, written and
+matched as they are.
 
 [source,cpp]
 ----

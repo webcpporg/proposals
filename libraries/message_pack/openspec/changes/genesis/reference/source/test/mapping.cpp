@@ -24,11 +24,16 @@
 #include <boost/multi_index/sequenced_index.hpp>
 #include <boost/multi_index_container.hpp>
 
+#include <algorithm>
 #include <bit>
+#include <cstddef>
 #include <cstdint>
 #include <forward_list>
 #include <limits>
+#include <list>
 #include <map>
+#include <memory_resource>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -84,6 +89,48 @@ struct renamed {
 };
 BOOST_DESCRIBE_STRUCT(renamed, (), (value))
 
+struct latin1_key {
+    std::int32_t value{};
+    bool operator==(latin1_key const&) const = default;
+};
+BOOST_DESCRIBE_STRUCT(latin1_key, (), (value))
+
+struct unsized_member {
+    std::forward_list<int> values;
+};
+BOOST_DESCRIBE_STRUCT(unsized_member, (), (values))
+
+// Forty strings: an element much larger than the one byte its encoding needs.
+struct wide_record {
+    std::string a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, b0, b1, b2, b3, b4, b5, b6, b7, b8, b9, c0,
+        c1, c2, c3, c4, c5, c6, c7, c8, c9, d0, d1, d2, d3, d4, d5, d6, d7, d8, d9;
+};
+BOOST_DESCRIBE_STRUCT(wide_record, (),
+                      (a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, b0, b1, b2, b3, b4, b5, b6, b7, b8,
+                       b9, c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, d0, d1, d2, d3, d4, d5, d6, d7,
+                       d8, d9))
+
+/** A resource that remembers the largest request it served. */
+class largest_request final : public std::pmr::memory_resource {
+    std::size_t largest_{};
+
+    void* do_allocate(std::size_t n, std::size_t align) override {
+        largest_ = (std::max)(largest_, n);
+        return std::pmr::new_delete_resource()->allocate(n, align);
+    }
+
+    void do_deallocate(void* p, std::size_t n, std::size_t align) override {
+        std::pmr::new_delete_resource()->deallocate(p, n, align);
+    }
+
+    bool do_is_equal(std::pmr::memory_resource const& other) const noexcept override {
+        return this == &other;
+    }
+
+public:
+    std::size_t largest() const noexcept { return largest_; }
+};
+
 }  // namespace
 
 // The MessagePack override wins over the shared Wire name.
@@ -91,6 +138,10 @@ template <>
 inline constexpr std::string_view webcpp::wire::field_name<&renamed::value> = "shared";
 template <>
 inline constexpr std::string_view webcpp::message_pack::adapters::field_name<&renamed::value> = "v";
+// A Latin-1 name: valid only under the opaque text policy.
+template <>
+inline constexpr std::string_view webcpp::message_pack::adapters::field_name<&latin1_key::value> =
+    "\xe9t\xe9";
 
 namespace {
 
@@ -105,8 +156,19 @@ static_assert(adapters::wire_source<manifest> && adapters::wire_destination<mani
 static_assert(adapters::wire_destination<boost::container::vector<file_entry>>);
 static_assert(adapters::wire_destination<unique_files>);
 static_assert(adapters::wire_destination<std::map<std::int32_t, std::string>>);
-static_assert(adapters::wire_source<std::forward_list<int>>);
+// MessagePack declares counts up front: unsized ranges are excluded at any depth.
+static_assert(!adapters::wire_source<std::forward_list<int>>);
 static_assert(!adapters::wire_destination<std::forward_list<int>>);
+static_assert(!adapters::wire_source<unsized_member>);
+static_assert(!adapters::wire_source<std::vector<std::forward_list<int>>>);
+static_assert(!adapters::wire_source<std::map<std::string, std::forward_list<int>>>);
+static_assert(adapters::wire_source<std::list<int>> && adapters::wire_destination<std::list<int>>);
+// Record names must be UTF-8 unless the text policy is opaque.
+static_assert(adapters::wire_source<latin1_key> && adapters::wire_destination<latin1_key>);
+static_assert(!adapters::detail::names_fit<latin1_key, mp::text_policy::utf8>);
+static_assert(adapters::detail::names_fit<latin1_key, mp::text_policy::opaque>);
+static_assert(adapters::detail::names_fit<manifest, mp::text_policy::utf8>);
+static_assert(!adapters::detail::names_fit<std::vector<latin1_key>, mp::text_policy::utf8>);
 static_assert(!adapters::wire_source<char>);
 static_assert(!adapters::wire_source<std::map<double, int>>);
 static_assert(!adapters::wire_source<std::multimap<std::string, int>>);
@@ -481,11 +543,11 @@ void container_destinations() {
     BOOST_TEST_EQ(viewed.size(), 1u);
     BOOST_TEST_EQ(hex_of(encode(files)), "9182a46e616d65a161a66c656e67746801");
 
-    // A sequence of unknown size has no MessagePack count: refused, nothing guessed.
-    std::forward_list<int> const unsized{1, 2};
-    auto const out = mp::serialize(unsized, ec);
-    BOOST_TEST(ec == mp::errc::unsupported_shape);
-    BOOST_TEST(out.empty());
+    // A sequence of a std::list keeps its order and its count.
+    std::list<int> const listed{1, 2};
+    BOOST_TEST_EQ(hex_of(encode(listed)), "920102");
+    BOOST_TEST((parsed<std::list<int>>(hex("92 01 02"), ec) == listed));
+    BOOST_TEST(!ec);
 
     // Root collections are cleared, then filled.
     std::vector<std::int64_t> numbers_out{9, 9, 9};
@@ -592,6 +654,178 @@ void incremental() {
     BOOST_TEST_EQ(wrong.error_offset(), 6u);
 }
 
+void opaque_names() {
+    // A Latin-1 record name is written and matched as its bytes under the opaque policy.
+    error_code ec;
+    auto const out = mp::serialize<mp::text_policy::opaque>(latin1_key{7}, ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(hex_of(out), "81a3e974e907");
+    latin1_key back{};
+    mp::parse_into<mp::text_policy::opaque>(back, mp::byte_view(out), ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST(back == latin1_key{7});
+    auto const doc = mp::parse_view(out);
+    latin1_key viewed{};
+    adapters::project<mp::text_policy::opaque>(doc->root(), viewed, ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST(viewed == latin1_key{7});
+}
+
+void projection_reserve() {
+    // 16,384 empty maps: each element needs one byte, but a wide_record is
+    // hundreds of bytes. Projection reserves at most 1 MiB ahead of the
+    // elements, whatever the count; direct parsing reserves nothing.
+    constexpr std::size_t n = 16384;
+    bytes input = hex("dc 40 00");
+    input.resize(input.size() + n, std::byte{0x80});
+    auto const doc = mp::parse_view(input);
+    BOOST_TEST(doc.has_value());
+    BOOST_TEST(n * sizeof(wide_record) > (std::size_t{1} << 20));
+    largest_request projected_resource;
+    std::pmr::vector<wide_record> out(&projected_resource);
+    error_code ec;
+    adapters::project(doc->root(), out, ec);
+    BOOST_TEST(ec == mp::errc::missing_field);
+    BOOST_TEST(out.empty());
+    BOOST_TEST_LE(projected_resource.largest(), std::size_t{1} << 20);
+    largest_request parsed_resource;
+    std::pmr::vector<wide_record> direct(&parsed_resource);
+    mp::parse_into(direct, mp::byte_view(input), ec);
+    BOOST_TEST(ec == mp::errc::missing_field);
+    BOOST_TEST_EQ(parsed_resource.largest(), 0u);
+
+    // Valid elements still arrive in full past the first reservation.
+    bytes many = hex("dc 40 00");
+    many.resize(many.size() + n, std::byte{0x2a});
+    auto const numbers_doc = mp::parse_view(many);
+    std::pmr::vector<std::uint8_t> values(&projected_resource);
+    adapters::project(numbers_doc->root(), values, ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(values.size(), n);
+    BOOST_TEST(std::ranges::all_of(values, [](std::uint8_t v) { return v == 42; }));
+}
+
+/** Feed a typed parser in two writes split at k. */
+template <class T>
+error_code split_into(T& out, bytes const& input, std::size_t k, mp::parse_options const& options) {
+    mp::parser_for<T> p(options, &out);
+    error_code ec;
+    (void)p.write_some(true, mp::byte_view(input).first(k), ec);
+    if (!ec)
+        (void)p.write_some(false, mp::byte_view(input).subspan(k), ec);
+    if (!ec && !p.done())
+        ec = mp::errc::incomplete;
+    return ec;
+}
+
+void fragmented_timestamps() {
+    // Under the opaque policy the recognizer fragments a type -1 extension
+    // like any other; the typed reader assembles it, so no split changes the
+    // verdict. The default policy delivers it whole.
+    mp::parse_options opaque{};
+    opaque.timestamps = mp::timestamp_policy::opaque;
+
+    struct stamp_case {
+        std::string_view wire;
+        mp::timestamp value;
+    };
+
+    stamp_case const valid[] = {
+        {"d6 ff 00 00 00 01", {1, 0}},
+        {"d7 ff a1 dc d7 c8 5a 4a f6 a5", {1514862245, 678901234}},
+        {"c7 0c ff 1d cd 65 00 ff ff ff ff ff ff ff ff", {-1, 500000000}},
+    };
+    for (auto const& c : valid) {
+        auto const input = hex(c.wire);
+        for (auto const& options : {opaque, mp::parse_options{}}) {
+            for (std::size_t k = 0; k <= input.size(); ++k) {
+                mp::timestamp t{};
+                BOOST_TEST(!split_into(t, input, k, options));
+                BOOST_TEST(t == c.value);
+                stamped s{};
+                auto const record = join(hex("81 a2 61 74"), input);
+                BOOST_TEST(!split_into(s, record, k + 4, options));
+                BOOST_TEST(s.at == c.value);
+            }
+        }
+    }
+    // Bad layouts fail the same way at every split: a length other than 4,
+    // 8 or 12, and nanoseconds of one billion.
+    for (auto const wire : {std::string_view("c7 05 ff 00 00 00 00 01"),
+                            std::string_view("c7 0c ff 3b 9a ca 00 00 00 00 00 00 00 00 00")}) {
+        auto const input = hex(wire);
+        for (std::size_t k = 0; k <= input.size(); ++k) {
+            mp::timestamp t{};
+            BOOST_TEST(split_into(t, input, k, opaque) == mp::errc::invalid_timestamp);
+        }
+    }
+}
+
+/** A text or extension fragment as another producer could build it. */
+wire::event fragment(wire::event_kind kind, std::string_view data, bool partial,
+                     std::optional<std::uint64_t> count, std::uint64_t argument) {
+    wire::event e{};
+    e.kind = kind;
+    e.subtype = kind == wire::event_kind::extension ? -1 : 0;
+    e.data = wire::as_bytes(data);
+    e.partial = partial;
+    e.count = count;
+    e.argument = argument;
+    return e;
+}
+
+template <class T>
+error_code offer(T& out, std::initializer_list<wire::event> events) {
+    adapters::typed_reader<T> reader(out);
+    error_code ec;
+    for (auto const& e : events) {
+        reader(e, ec);
+        if (ec)
+            return ec;
+    }
+    return reader.done() ? error_code{} : make_error_code(mp::errc::incomplete);
+}
+
+void foreign_fragments() {
+    using wire::event_kind;
+    // The library's convention: the total in count, the offset in argument.
+    std::string text = "stale";
+    BOOST_TEST(!offer(text, {fragment(event_kind::text, "ab", true, 4, 0),
+                             fragment(event_kind::text, "cd", false, 4, 2)}));
+    BOOST_TEST_EQ(text, "abcd");
+    // A whole value with or without a total, as wire::make_text builds it.
+    BOOST_TEST(!offer(text, {wire::make_text("whole")}));
+    BOOST_TEST_EQ(text, "whole");
+    BOOST_TEST(!offer(text, {fragment(event_kind::text, "xy", false, std::nullopt, 0)}));
+    BOOST_TEST_EQ(text, "xy");
+    // Fragments without the convention are refused, never truncated: offsets
+    // left at zero leave the total unmet, and no total admits no fragment.
+    BOOST_TEST(offer(text, {fragment(event_kind::text, "ab", true, 4, 0),
+                            fragment(event_kind::text, "cd", false, 4, 0)}) ==
+               mp::errc::invalid_state);
+    BOOST_TEST(offer(text, {fragment(event_kind::text, "ab", true, std::nullopt, 0)}) ==
+               mp::errc::invalid_state);
+    // An offset that skips bytes, or a fragment beyond the total.
+    BOOST_TEST(offer(text, {fragment(event_kind::text, "ab", true, 6, 0),
+                            fragment(event_kind::text, "ef", false, 6, 4)}) ==
+               mp::errc::invalid_state);
+    BOOST_TEST(offer(text, {fragment(event_kind::text, "abc", false, 2, 0)}) ==
+               mp::errc::invalid_state);
+
+    // A timestamp in fragments follows the same convention.
+    std::string const p1("\x00\x00", 2);
+    std::string const p2("\x00\x01", 2);
+    mp::timestamp t{};
+    BOOST_TEST(!offer(t, {fragment(event_kind::extension, p1, true, 4, 0),
+                          fragment(event_kind::extension, p2, false, 4, 2)}));
+    BOOST_TEST(t == (mp::timestamp{1, 0}));
+    BOOST_TEST(offer(t, {fragment(event_kind::extension, p1, true, 4, 0),
+                         fragment(event_kind::extension, p2, false, 4, 0)}) ==
+               mp::errc::invalid_state);
+    BOOST_TEST(offer(t, {fragment(event_kind::extension, p1, true, std::nullopt, 0)}) ==
+               mp::errc::invalid_state);
+}
+
 /** A category with the identity the library fixes: "message_" in ASCII. */
 class same_identity final : public boost::system::error_category {
 public:
@@ -677,6 +911,10 @@ int main() {
     container_destinations();
     framing_errors();
     incremental();
+    opaque_names();
+    projection_reserve();
+    fragmented_timestamps();
+    foreign_fragments();
     error_domain();
     return boost::report_errors();
 }

@@ -24,19 +24,24 @@
 #include <webcpp/wire/names.hpp>
 #include <webcpp/wire/output.hpp>
 #include <webcpp/wire/schema.hpp>
+#include <webcpp/wire/shape.hpp>
 
+#include <boost/mp11/algorithm.hpp>
 #include <boost/system/error_code.hpp>
 #include <boost/system/result.hpp>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <type_traits>
+#include <utility>
 #include <vector>
 
 namespace webcpp::message_pack::adapters {
@@ -171,10 +176,15 @@ struct basic_binding {
 
     /** Assemble a str into a std::string and check it when it is complete.
 
-        A fragment carries in `argument` the payload bytes delivered before
-        it, as every event of this library does; the first fragment clears
-        the destination. A whole str is checked as UTF-8 under the utf8
-        policy once its last fragment arrived.
+        Fragments follow the convention of message_pack::event::to_wire:
+        `count` holds the total payload length and `argument` the payload
+        bytes delivered before the fragment, zero for the first one or a
+        whole value. The first fragment clears the destination. A fragment
+        without a total, one that does not continue the bytes assembled so
+        far, or a last fragment that leaves the total unmet is
+        invalid_state, so text fragmented by a producer without the
+        convention is refused rather than truncated. A complete str is
+        checked as UTF-8 under the utf8 policy.
         @param out Destination.
         @param e Generic event.
         @param ec Set on failure.
@@ -184,10 +194,10 @@ struct basic_binding {
                                     boost::system::error_code& ec) {
         if (e.kind != wire::event_kind::text)
             return fail(ec, errc::type_mismatch);
+        if (!fits(e) || (e.argument != 0 && e.argument != out.size()))
+            return fail(ec, errc::invalid_state);
         if (e.argument == 0)
             out.clear();
-        else if (e.argument != out.size())
-            return fail(ec, errc::invalid_state);
         out.append(as_text(e.data));
         if (e.partial)
             return wire::accept::pending;
@@ -200,22 +210,44 @@ struct basic_binding {
 
     /** Read a timestamp extension, checking nanoseconds below one billion.
 
-        The recognizer delivers a type -1 extension whole under the default
-        timestamp_policy::validate; a fragmented one, possible only under the
-        opaque policy with fragmented input, is refused.
+        A whole extension is decoded at once. Under timestamp_policy::opaque
+        with fragmented input a type -1 extension can arrive in fragments,
+        which follow the convention of the str overload; the payload, at most
+        12 bytes, is held in the destination until the last fragment, which
+        is safe because Wire stages a timestamp and assigns the application's
+        object only once the value is complete. Acceptance therefore never
+        depends on where the input was cut.
         @param out Destination.
         @param e Generic event.
         @param ec Set on failure.
-        @return complete, or failed with ec set: type_mismatch for another
-        kind or extension type, invalid_timestamp for a bad layout.
+        @return pending, complete, or failed with ec set: type_mismatch for
+        another kind or extension type, invalid_timestamp for a bad layout,
+        invalid_state for fragments without the convention.
     */
     static wire::accept accept_leaf(message_pack::timestamp& out, wire::event const& e,
                                     boost::system::error_code& ec) {
         if (e.kind != wire::event_kind::extension || e.subtype != timestamp_type)
             return fail(ec, errc::type_mismatch);
-        if (e.partial || e.argument != 0)
+        bool const whole = !e.partial && e.argument == 0 && (!e.count || *e.count == e.data.size());
+        if (whole) {
+            auto const instant = decode_timestamp(e.data);
+            if (!instant)
+                return fail(ec, errc::invalid_timestamp);
+            out = *instant;
+            return wire::accept::complete;
+        }
+        if (!e.count || !fits(e))
+            return fail(ec, errc::invalid_state);
+        auto const total = static_cast<std::size_t>(*e.count);
+        if (total != 4 && total != 8 && total != 12)
             return fail(ec, errc::invalid_timestamp);
-        auto const instant = decode_timestamp(e.data);
+        auto payload = e.argument == 0 ? std::array<std::byte, 12>{} : held(out);
+        std::ranges::copy(e.data, payload.begin() + static_cast<std::ptrdiff_t>(e.argument));
+        if (e.partial) {
+            out = hold(payload);
+            return wire::accept::pending;
+        }
+        auto const instant = decode_timestamp(byte_view(payload).first(total));
         if (!instant)
             return fail(ec, errc::invalid_timestamp);
         out = *instant;
@@ -226,6 +258,32 @@ private:
     static wire::accept fail(boost::system::error_code& ec, errc why) {
         ec = make_error_code(why);
         return wire::accept::failed;
+    }
+
+    // Whether a payload event follows the fragment convention: without a
+    // total only a whole value is admitted; with one, the fragment stays
+    // within it and the last fragment completes it.
+    static bool fits(wire::event const& e) noexcept {
+        if (!e.count)
+            return !e.partial && e.argument == 0;
+        auto const total = *e.count;
+        if (e.argument > total || e.data.size() > total - e.argument)
+            return false;
+        return e.partial || e.argument + e.data.size() == total;
+    }
+
+    // The payload of a fragmented timestamp held in the staged destination:
+    // bytes 0 to 7 in seconds and 8 to 11 in nanoseconds, big-endian.
+    static std::array<std::byte, 12> held(message_pack::timestamp const& t) noexcept {
+        std::array<std::byte, 12> b{};
+        message_pack::detail::store_be(b.data(), static_cast<std::uint64_t>(t.seconds), 8);
+        message_pack::detail::store_be(b.data() + 8, t.nanoseconds, 4);
+        return b;
+    }
+
+    static message_pack::timestamp hold(std::array<std::byte, 12> const& b) noexcept {
+        return {static_cast<std::int64_t>(message_pack::detail::load_be(b.data(), 8)),
+                static_cast<std::uint32_t>(message_pack::detail::load_be(b.data() + 8, 4))};
     }
 };
 
@@ -318,8 +376,11 @@ template <class K>
 
     Records and dynamic maps are maps, sequences are arrays; each Wire
     operation is one encoder operation, so the encoder validates the whole
-    sequence. MessagePack declares counts up front: a sequence or map whose
-    size is unknown (an unsized range) is refused with unsupported_shape.
+    sequence. MessagePack declares counts up front, so the operations of
+    this library accept only sources whose sequences and maps are sized
+    ranges (wire_source); a container of unknown size that still reaches
+    the writer, through Wire's traversal used directly, is refused with
+    unsupported_shape.
     Under the deterministic profile, record keys follow the length-first
     order, which for str keys in minimal formats is exactly the order of
     their encodings, and dynamic keys are sorted by their encodings; the
@@ -415,13 +476,69 @@ struct wire_writer {
     }
 };
 
+/** What a supported schema needs beyond Wire's own checks. */
+struct schema_facts {
+    /** Every sequence and map reachable from the type is a sized range. */
+    bool counted = true;
+    /** Every resolved record name is well-formed UTF-8. */
+    bool utf8_names = true;
+};
+
+/** Walk a schema that Wire supports, in the order Wire dispatches.
+
+    Leaves end the walk; a record contributes its resolved names and its
+    members; a map its mapped type and a sequence its element type, each
+    with whether the container knows its size. Wire rejects type cycles, so
+    the walk ends.
+    @tparam T A type for which wire::source_for<T, wire_binding> holds.
+    @return The facts of the whole schema.
+*/
+template <class T>
+consteval schema_facts facts_of() {
+    using B = wire_binding;
+    schema_facts f;
+    if constexpr (wire::leaf_for<T, B>) {
+        return f;
+    } else if constexpr (wire::record_for<T, B>) {
+        for (auto const name : wire::record_schema<T, B>::declared)
+            f.utf8_names = f.utf8_names && message_pack::detail::valid_utf8_text(name);
+        boost::mp11::mp_for_each<wire::public_members<T>>([&](auto d) {
+            using M = std::remove_cvref_t<decltype(std::declval<T&>().*d.pointer)>;
+            auto const inner = facts_of<M>();
+            f.counted = f.counted && inner.counted;
+            f.utf8_names = f.utf8_names && inner.utf8_names;
+        });
+        return f;
+    } else if constexpr (wire::map_for<T, B>) {
+        auto const inner = facts_of<typename T::mapped_type>();
+        return {std::ranges::sized_range<T const> && inner.counted, inner.utf8_names};
+    } else {
+        static_assert(wire::sequence_for<T, B>);
+        auto const inner = facts_of<std::ranges::range_value_t<T const>>();
+        return {std::ranges::sized_range<T const> && inner.counted, inner.utf8_names};
+    }
+}
+
+/** Whether the record names of a schema suit a text policy: any bytes
+    under opaque, well-formed UTF-8 otherwise, as str requires.
+    @tparam T A supported type.
+    @tparam Text The text policy of the operation.
+*/
+template <class T, text_policy Text>
+inline constexpr bool names_fit = Text == text_policy::opaque || facts_of<T>().utf8_names;
+
 }  // namespace detail
 
 /** A value with a finite MessagePack mapping through Wire.
+
+    Besides Wire's rules, every sequence and map reachable from the type
+    must be a sized range, because a MessagePack head declares its count
+    before the members: a std::forward_list, or a record holding one, is
+    excluded at compile time.
     @tparam T Candidate source type.
 */
 template <class T>
-concept wire_source = wire::source_for<T, detail::wire_binding>;
+concept wire_source = wire::source_for<T, detail::wire_binding> && detail::facts_of<T>().counted;
 
 /** A value whose whole schema supports checked MessagePack input through Wire.
     @tparam T Candidate destination type.
@@ -433,10 +550,16 @@ concept wire_destination = wire::destination_for<T, detail::wire_binding>;
 
     Drive it with a cursor through wire::drive, or with parser_for. It
     stops after the root value is complete. Errors use the MessagePack codes.
+    A str, bin or ext that arrives in fragments must follow the convention
+    of message_pack::event::to_wire (total length in `count`, payload bytes
+    before the fragment in `argument`), which every reader of this library
+    follows; fragments without it are refused with invalid_state. Under the
+    utf8 policy every record name of T must be well-formed UTF-8.
     @tparam T Destination type.
     @tparam Text How std::string treats the bytes of a str.
 */
 template <wire_destination T, text_policy Text = text_policy::utf8>
+    requires detail::names_fit<T, Text>
 using typed_reader = wire::typed_reader<T, detail::basic_binding<Text>>;
 
 /** Write one application value as a complete MessagePack root.
@@ -445,7 +568,8 @@ using typed_reader = wire::typed_reader<T, detail::basic_binding<Text>>;
     a document. Records keep declaration order, or the encoded order under
     the deterministic profile; maps follow iteration, or the encoded order
     under the deterministic profile. On failure the encoder keeps the first
-    error.
+    error. Under the utf8 policy a record name that is not well-formed
+    UTF-8 is a compile-time error.
     @tparam Text How std::string treats the bytes of a str.
     @tparam Sink Encoder sink.
     @tparam T Source type.
@@ -455,6 +579,8 @@ using typed_reader = wire::typed_reader<T, detail::basic_binding<Text>>;
 */
 template <text_policy Text = text_policy::utf8, class Sink, wire_source T>
 [[nodiscard]] boost::system::result<void> write(encoder<Sink>& encoder, T const& source) {
+    static_assert(detail::names_fit<T, Text>,
+                  "a record name is not UTF-8: use text_policy::opaque to write it as a str");
     wire::output_traversal<T, detail::basic_binding<Text>> traversal(source);
     detail::wire_writer<message_pack::encoder<Sink>, Text> writer{encoder};
     do {

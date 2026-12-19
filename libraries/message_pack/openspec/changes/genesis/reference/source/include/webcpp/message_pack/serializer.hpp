@@ -63,6 +63,24 @@ struct serializer_format {
     template <class E>
     using writer = wire_writer<E, Text>;
 
+    /** Check a source type before its first byte, entirely at compile time.
+
+        A MessagePack head declares its count before the members, so every
+        sequence and map reachable from T must be a sized range, and under
+        the utf8 policy every record name must be well-formed UTF-8. Wire's
+        serializer instantiates this for each bound type, so reset() with
+        a source that breaks either rule does not compile; nothing is left
+        to check when the first byte is read.
+        @tparam T Source type.
+    */
+    template <class T>
+    static void plan(T const&, pull_encoder&, boost::system::error_code&) noexcept {
+        static_assert(facts_of<T>().counted,
+                      "MessagePack declares counts up front: every sequence and map must be sized");
+        static_assert(names_fit<T, Text>,
+                      "a record name is not UTF-8: use text_policy::opaque to write it as a str");
+    }
+
     /** The code of a failed encoder operation.
         @param r A failed result.
         @return Its code.
@@ -85,7 +103,9 @@ struct serializer_format {
     output equals adapters::write into any sink with the same options, for
     every buffer size. A failure persists until reset and invalidates every
     byte produced so far. A zero capacity read reports insufficient_buffer
-    and a read before any reset invalid_state.
+    and a read before any reset invalid_state. Binding a source with a
+    sequence or map of unknown size, or under the utf8 policy a record name
+    that is not UTF-8, does not compile.
     @tparam Text How std::string treats the bytes of a str.
 */
 template <text_policy Text = text_policy::utf8>

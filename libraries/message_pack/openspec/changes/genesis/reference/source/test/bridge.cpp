@@ -205,6 +205,20 @@ void refusals() {
         BOOST_TEST(!in.done());
     }
 
+    // The writer's own refusals stay in the encoder, still in Wire's category.
+    for (auto const& e : {half, event_of(wire::event_kind::begin_array),
+                          event_of(wire::event_kind::begin_map), below, wide_type}) {
+        bytes out;
+        mp::encoder writer{mp::append_sink<bytes>(out)};
+        adapters::event_writer events{writer};
+        error_code ec;
+        wire::forward(e, events, ec);
+        BOOST_TEST(writer.error() == wire::errc::unsupported_value);
+        BOOST_TEST(writer.error().category() ==
+                   wire::make_error_code(wire::errc::success).category());
+        BOOST_TEST(out.empty());
+    }
+
     // The smallest integer and the extreme extension types are accepted.
     bytes out;
     mp::encoder writer{mp::append_sink<bytes>(out)};

@@ -53,6 +53,8 @@ include::{examples}/extensions.expected[]
 
 In the typed mapping, a `message_pack::timestamp` member is the extension:
 another extension type or another kind is a `type_mismatch`, and a bad layout
-is `invalid_timestamp`. A timestamp leaf needs the whole extension in one
-event, which the recognizer guarantees under the default policy; under the
-opaque policy a type -1 extension split across fragments is refused.
+is `invalid_timestamp`. The recognizer delivers a type -1 extension whole under
+the default policy. Under the opaque policy, `parser_for` can receive one in
+fragments; the typed reader assembles its at most twelve bytes in the staged
+destination, so acceptance and the error never depend on where the input was
+cut.

@@ -31,6 +31,11 @@ webcpp.compile-fail negative_mapping_char : negative/mapping_char.cpp ;
 webcpp.compile-fail negative_mapping_multimap : negative/mapping_multimap.cpp ;
 webcpp.compile-fail negative_mapping_float_key : negative/mapping_float_key.cpp ;
 webcpp.compile-fail negative_mapping_view_temporary : negative/mapping_view_temporary.cpp ;
+webcpp.compile-fail negative_mapping_unsized : negative/mapping_unsized.cpp ;
+webcpp.compile-fail negative_serializer_unsized : negative/serializer_unsized.cpp ;
+webcpp.compile-fail negative_mapping_name_utf8 : negative/mapping_name_utf8.cpp ;
+webcpp.compile-fail negative_mapping_name_utf8_read : negative/mapping_name_utf8_read.cpp ;
+webcpp.compile-fail negative_views_arrow_temporary : negative/views_arrow_temporary.cpp ;
 # Traces of 65,536-member containers need more than the default Wasm heap.
 webcpp.run normative : normative.cpp : <toolset>emscripten:<linkflags>-sALLOW_MEMORY_GROWTH ;
 webcpp.run streaming : streaming.cpp ;

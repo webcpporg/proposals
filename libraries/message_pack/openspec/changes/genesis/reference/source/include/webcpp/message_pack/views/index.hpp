@@ -39,6 +39,10 @@ namespace webcpp::message_pack::views {
     and any caller storage must outlive the document and every handle taken
     from it; moving or destroying the document invalidates its handles and
     iterators, while spans already extracted keep referring to the input.
+    A temporary document cannot lend a root, and parse_view returns a
+    parse_result whose arrow operator is deleted on a temporary, so neither
+    `parse_view(input).value().root()` nor `parse_view(input)->root()`
+    compiles: keep the result or the document in a variable first.
 */
 class document_view {
     template <class>
@@ -99,6 +103,45 @@ public:
         @return The borrowed bytes.
     */
     [[nodiscard]] byte_view input() const noexcept { return table_.source; }
+};
+
+/** The outcome of parse_view: a document, or a located diagnostic.
+
+    It is a boost::system::result<document_view, diagnostic> whose arrow
+    operator is deleted on a temporary. A temporary result dies at the end
+    of the full expression, so `parse_view(input)->root()` would return a
+    handle into a destroyed index; it does not compile, like
+    `parse_view(input).value().root()`. Keep the result in a variable, or
+    move the document out with value() or operator* into a variable.
+*/
+class parse_result : public message_pack::result<document_view> {
+    // Inside the class, `result` names Boost's template with its default error type.
+    using base = message_pack::result<document_view>;
+
+public:
+    /** Take the outcome of an index build.
+        @param outcome A document or a diagnostic.
+    */
+    // NOLINTNEXTLINE(google-explicit-constructor,hicpp-explicit-conversions)
+    parse_result(base&& outcome) : base(std::move(outcome)) {}
+
+    /** Borrow the document of a result kept in a variable.
+        @pre The result holds a document.
+        @return The document.
+    */
+    [[nodiscard]] document_view* operator->() & noexcept { return base::operator->(); }
+
+    /** Borrow the document of a constant result kept in a variable.
+        @pre The result holds a document.
+        @return The document.
+    */
+    [[nodiscard]] document_view const* operator->() const& noexcept { return base::operator->(); }
+
+    /** A temporary result cannot lend its document. */
+    document_view const* operator->() && = delete;
+
+    /** A temporary result cannot lend its document. */
+    document_view const* operator->() const&& = delete;
 };
 
 namespace detail {
@@ -273,12 +316,12 @@ inline result<document_view> build_index(byte_view input, parse_options const& o
     @return The document, or a located diagnostic; invalid_argument for a null resource.
 */
 template <stable_byte_range R>
-[[nodiscard]] result<document_view> parse_view(
+[[nodiscard]] parse_result parse_view(
     R&& input, parse_options const& options = {},
     std::pmr::memory_resource* resource = std::pmr::get_default_resource(),
     std::optional<parser_workspace> work = {}) {
     if (!resource)
-        return diagnostic{make_error_code(errc::invalid_argument), 0};
+        return result<document_view>(diagnostic{make_error_code(errc::invalid_argument), 0});
     return detail::build_index(byte_view(input), options, {}, resource, work);
 }
 
@@ -290,7 +333,7 @@ template <stable_byte_range R>
     @return The document, or a located diagnostic.
 */
 template <stable_byte_range R, detail::index_resource P>
-[[nodiscard]] result<document_view> parse_view(R&& input, P resource) {
+[[nodiscard]] parse_result parse_view(R&& input, P resource) {
     return parse_view(std::forward<R>(input), parse_options{}, resource);
 }
 
@@ -307,9 +350,8 @@ template <stable_byte_range R, detail::index_resource P>
     @return The document, or a located diagnostic.
 */
 template <stable_byte_range R, detail::index_buffer I>
-[[nodiscard]] result<document_view> parse_view(R&& input, I&& index,
-                                               parse_options const& options = {},
-                                               std::optional<parser_workspace> work = {}) {
+[[nodiscard]] parse_result parse_view(R&& input, I&& index, parse_options const& options = {},
+                                      std::optional<parser_workspace> work = {}) {
     return detail::build_index(byte_view(input), options, std::span<index_record>(index), nullptr,
                                work);
 }

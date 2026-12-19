@@ -60,8 +60,11 @@ allocation of N objects right after the head.
 
 `parse_view` builds one record per value (begin, end, subtree size), 12 bytes for inputs up to
 4 GiB, in a `std::pmr` vector or caller storage; values decode their own bytes on demand. A
-temporary owning input and `root()` of a temporary document are deleted overloads. Rejected: an
-owning tree (copies, allocation per node).
+temporary owning input and `root()` of a temporary document are deleted overloads, and
+`parse_view` returns a `parse_result` (a `boost::system::result` whose arrow operator is deleted on
+a temporary), so `parse_view(input)->root()` cannot borrow from a document that dies at the end of
+the expression. Rejected: an owning tree (copies, allocation per node); documenting the arrow
+hole only, as Bencode does (the misuse compiles and dangles).
 
 ### D6. The cursor converts to the generic event
 
@@ -115,16 +118,30 @@ A type -1 extension must be a valid timestamp under the default `timestamp_polic
 everywhere; `opaque` keeps it as data. `timestamp{seconds, nanoseconds}` takes seconds as the
 floor of the instant, the only reading under which the stated 96-bit range holds, and the encoder
 picks the smallest layout with correctly parenthesized tests. Conversions to `sys_time` check
-overflow. Rejected: jsoncons' subtraction for negative seconds.
+overflow. Under `opaque` a fragmented reader can deliver a type -1 extension in fragments; the
+typed `timestamp` leaf assembles its at most twelve bytes in the staged destination, which Wire
+assigns to the application's object only when the value is complete, so typed acceptance never
+depends on where the input was cut. Rejected: jsoncons' subtraction for negative seconds;
+refusing a fragmented timestamp (acceptance would depend on fragmentation).
 
 ### D12. The Wire binding
 
 Records are maps with str keys in declaration order; a non-str key never names a field. Leaves
 are bool, integers up to 64 bits without character types, float, double, `std::string`,
 `std::vector<std::byte>` and `timestamp`; dynamic map keys are `std::string` or integers. Every
-shared condition reports the MessagePack code of the same name. A sequence or map of unknown size
-is `unsupported_shape`, because a MessagePack head declares its count. Rejected: mapping bin to
-`std::string` (text and bytes would mix); buffering unsized ranges to count them (hidden memory).
+shared condition reports the MessagePack code of the same name. A MessagePack head declares its
+count, so `wire_source` requires every sequence and map reachable from a type to be a sized range:
+a `std::forward_list`, or a record holding one, is excluded at compile time from `serialize`,
+`adapters::write`, the Codecs format and the serializer's `reset` (through the serializer
+description's `plan`, a check that runs entirely at compile time). Resolved record names are str
+keys, so under the `utf8` text policy each must be well-formed UTF-8, checked at compile time by
+every typed operation; under `opaque` they may be any bytes. Projection keeps Wire's cap on
+reservations: a view's counts are checked against the input bytes, one per element at least, not
+against the size of a destination element, so declaring them validated would let a 256 KiB
+document reserve hundreds of MiB. Rejected: mapping bin to `std::string` (text and bytes would
+mix); buffering unsized ranges to count them (hidden memory); refusing unsized ranges at run time
+(the shape is always unsupported, so it is a compile-time exclusion); checking record names at run
+time (they are constants).
 
 ### D13. Complete operations follow Bencode
 
@@ -145,13 +162,21 @@ a decimal rounded, a tag dropped).
 ### D15. One error category
 
 `errc` holds every reader, encoder and mapping failure with stable values in the category
-`webcpp.message_pack`, whose 64-bit identity spells "message_". Readers add the byte offset.
+`webcpp.message_pack`, whose 64-bit identity spells "message_". Readers add the byte offset. Three
+codes stay in Wire's category because they belong to Wire's generic contracts: `unsupported_value`
+when `wire::forward` or `adapters::event_writer` refuses an event (the bridge reports the same
+code whichever side refuses), Wire's `stopped`, which has no MessagePack counterpart, and the codes
+of a sink, such as `span_sink`'s `insufficient_buffer`, which the encoder keeps unchanged.
 
 ## Risks
 
-- The typed reader relies on the fragment offset this library places in `wire::event::argument`
-  for str, bin and ext events; a foreign producer that fragments text without it fails with
-  `invalid_state` instead of producing wrong text (O1).
+- The typed reader relies on the fragment convention of `event::to_wire`: the total length in
+  `count` and the payload bytes before the fragment in `wire::event::argument`, a use of
+  `argument` that Wire does not define for text, bytes and extension events. A producer that
+  fragments without it (Wire's own event builders and CBOR's generic events leave `argument` at
+  zero) is refused with `invalid_state`: a fragment without a total, an offset that does not
+  continue the bytes assembled, and a last fragment that leaves the total unmet all fail, so
+  fragments are never silently dropped (O1).
 - Typed reading costs about twice a hand-written cursor loop on the records benchmark; the cost is
   in the shared typed reader and the checks it makes.
 - The deterministic profile is not part of the specification; other implementations may order
@@ -170,10 +195,12 @@ timestamps may differ from what those libraries report.
 ## Open questions
 
 - O1. Should `wire::event` carry the payload offset of a fragment in a field of its own, or should
-  Wire's typed input let a binding check a complete string (a `check_text` hook), so the text
-  policy could become a run-time option?
+  Wire's typed input pass its per-leaf state (the `started` flag it already keeps) to
+  `accept_leaf`, or call a binding's check on a complete string (a `check_text` hook)? Any of these
+  lets a format check text without the `argument` convention, and the last would let the text
+  policy become a run-time option.
 - O2. Should `wire::output_traversal` count unsized forward ranges for formats whose heads declare
-  counts, instead of the format refusing them?
+  counts, so such sources could be admitted instead of excluded at compile time?
 - O3. Should `wire::basic_serializer::read` finish operations that write nothing when the buffer
   is full, so a buffer of exactly the encoded size reports `done()`?
 - O4. Should application extension types map to application types through a registry, beyond the
