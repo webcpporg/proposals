@@ -1,0 +1,37 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#csv-benchmarks]
+== Measurements
+
+`bench/native.cpp` times every path over two deterministic tables of 20,000
+described records (splitmix64, seed `0x6373762D62656E63`): `plain`, which
+needs no quotes, and `quoted`, where 30% of the notes need quotes and
+doubled quotes. `bench/README.md` has the exact release build command
+(`-std=c++23 -O3 -DNDEBUG`) and the raw results. Only release builds were
+measured, on an Apple M5 Max with macOS 27.0 and Apple clang 21.0.0;
+Linux, WebAssembly and Windows timings are unavailable, as they were not
+measured.
+
+[cols="3,2,2",options="header"]
+|===
+|Operation (plain table) |MB/s |ns per record
+|push parser, one write |441.4 |136.2
+|native cursor |411.3 |146.2
+|Wire cursor through `wire::drive` |351.5 |171.0
+|index with a memory resource |381.7 |157.5
+|index into caller storage |401.9 |149.6
+|`parse_into` a vector of records |245.7 |244.6
+|`adapters::project` of a built index |678.2 |88.6
+|native encoder, field by field |322.7 |186.3
+|`adapters::write` through Wire |287.5 |209.1
+|`serialize` |262.3 |229.2
+|`codecs::encode`, counting then writing |183.3 |328.0
+|===
+
+The Wire cursor takes about 17% more time than the native one, the cost of
+the generic event and the pump. The typed paths convert two numbers and
+copy two strings per record, which the native loops leave to the caller.
