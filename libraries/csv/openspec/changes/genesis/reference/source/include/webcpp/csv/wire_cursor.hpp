@@ -150,6 +150,8 @@ public:
         @param other Cursor to transfer.
         @return This cursor.
     */
+    // Assigning across unequal PMR resources may need new storage.
+    // NOLINTNEXTLINE(bugprone-exception-escape,performance-noexcept-move-constructor)
     wire_cursor& operator=(wire_cursor&& other) {
         if (this != &other) {
             if (other.scratch_) {

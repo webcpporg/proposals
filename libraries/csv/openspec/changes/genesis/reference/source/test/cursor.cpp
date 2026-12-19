@@ -403,9 +403,9 @@ void move_wire_scratch() {
     test::counting_resource first;
     test::counting_resource second;
     error_code ec;
-    csv::wire_cursor target("x"sv, ec, {}, csv::framing::rows, &first);
+    csv::wire_cursor target("x"sv, ec, csv::parse_options(), csv::framing::rows, &first);
     auto const input = R"("a""b","a field too long for the short string ""buffer""")"sv;
-    csv::wire_cursor source(input, ec, {}, csv::framing::rows, &second);
+    csv::wire_cursor source(input, ec, csv::parse_options(), csv::framing::rows, &second);
     source.next(ec);
     BOOST_TEST(!ec);
     BOOST_TEST_EQ(wire::as_text(source.current().data), "a\"b");

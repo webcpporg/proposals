@@ -108,7 +108,7 @@ public:
         auto const& own = bookkeeping();
         auto const count = own.bytes == 0 ? 0 : containers;
         return allocations == before_calls + count && matching == before_matching + count &&
-               live == before_live + count * own.bytes;
+               live == before_live + (count * own.bytes);
     }
 
 private:

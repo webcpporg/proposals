@@ -68,7 +68,8 @@ class header_names {
     };
 
     // The bytes of every name and where each ends, from the first name on.
-    struct storage {
+    // Implicit PMR vector assignment may allocate if the resources differ.
+    struct storage {  // NOLINT(bugprone-exception-escape)
         std::pmr::vector<char> bytes;
         std::pmr::vector<entry> names;
 
@@ -149,6 +150,8 @@ public:
         @param other Names to transfer.
         @return This collection with its original resource.
     */
+    // Assigning across unequal PMR resources may need new storage.
+    // NOLINTNEXTLINE(bugprone-exception-escape,performance-noexcept-move-constructor)
     header_names& operator=(header_names&& other) {
         if (this != &other) {
             if (*resource_ != *other.resource_) {

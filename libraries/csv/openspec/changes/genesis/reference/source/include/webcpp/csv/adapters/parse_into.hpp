@@ -220,9 +220,10 @@ class into_handler {
             return true;
         }
         return boost::mp11::mp_with_index<columns::count>(member_, [&](auto i) {
-            using D = boost::mp11::mp_at<wire::public_members<record>, decltype(i)>;
-            using M = std::remove_cvref_t<decltype(std::declval<record&>().*D::pointer)>;
-            return leaf<M>(e, ec);
+            using descriptor = boost::mp11::mp_at<wire::public_members<record>, decltype(i)>;
+            using member_type =
+                std::remove_cvref_t<decltype(std::declval<record&>().*descriptor::pointer)>;
+            return leaf<member_type>(e, ec);
         });
     }
 

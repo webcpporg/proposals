@@ -121,8 +121,8 @@ template <class R>
 consteval bool all_leaves() {
     bool ok = true;
     boost::mp11::mp_for_each<wire::public_members<R>>([&](auto d) {
-        using M = std::remove_cvref_t<decltype(std::declval<R&>().*d.pointer)>;
-        ok = ok && leaf_type<M>;
+        using member_type = std::remove_cvref_t<decltype(std::declval<R&>().*d.pointer)>;
+        ok = ok && leaf_type<member_type>;
     });
     return ok;
 }

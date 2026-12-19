@@ -91,6 +91,10 @@ when moved, including short strings. Checked builds probe before guarded PMR con
 and publication. A resource that fails after accepting a probe or in a noexcept move can
 still terminate the program. There is no failure sweep to exclude.
 
+The next MSVC 14.3 run exposed a checked-iterator failure in both modes. A table byte
+interval subtracted iterators from two distinct row views. The implementation now computes
+both offsets within the original input. The existing generic node test covers this interval.
+
 A search of the library for further instances found no other plain `if` on a constant, no
 other `return` after a returning `if constexpr` branch, no signed and unsigned comparison or
 oversized shift, no shadowing, no GNU attribute, no `getenv`, no `std::aligned_alloc`, no

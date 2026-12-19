@@ -394,9 +394,9 @@ void assign_header(bool move_names, bool same, bool from_active, bool to_active)
 }
 
 void header_resources() {
-    for (bool move_names : {false, true}) {
-        for (bool same : {false, true}) {
-            for (bool active : {false, true}) {
+    for (bool const move_names : {false, true}) {
+        for (bool const same : {false, true}) {
+            for (bool const active : {false, true}) {
                 assign_header(move_names, same, active, false);
                 assign_header(move_names, same, active, true);
             }
@@ -408,7 +408,7 @@ void header_resources() {
     h.dialect.header = csv::header_row::present;
     std::string out;
     auto* const previous = std::pmr::set_default_resource(&selected);
-    for (bool active : {false, true}) {
+    for (bool const active : {false, true}) {
         csv::encoder<csv::string_sink> source(csv::string_sink(out), h, &original);
         BOOST_TEST(source.begin_table());
         BOOST_TEST(source.begin_row());

@@ -62,7 +62,8 @@ namespace webcpp::csv {
 */
 template <class Sink>
     requires byte_sink<std::remove_reference_t<Sink>>
-class encoder {
+// Assigning header storage may allocate with unequal PMR resources.
+class encoder {  // NOLINT(bugprone-exception-escape)
     using code = boost::system::error_code;
     using result_type = boost::system::result<void>;
     using sink_type = std::remove_reference_t<Sink>;
