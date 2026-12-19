@@ -157,6 +157,46 @@ Native views keep every key kind and every duplicate in wire order; a unique
 destination refuses the duplicate instead. A physically fragmented record key
 is joined into owned storage; a contiguous key is borrowed.
 
+[#cbor-wire-recovery]
+=== Recover a sensor packet and inspect an archive
+
+A receiver stores sensor readings in a `std::pmr::vector<int>` backed by a
+local buffer. The first packet ends in the middle of an integer. After
+`unexpected_eof` the vector can contain a partial update. Discard its
+contents and pass the complete retransmission to `codecs::decode_into` with the
+same vector. To keep the last known good readings available during a retry, decode
+into a separate destination and publish it only on success.
+
+For an archive of several packets, `views::read_item` first checks one
+complete root, including its framing. The example then indexes the rows
+in caller storage so it can project the newest row and revisit an earlier
+one. Keep the bytes unchanged and the index records alive and exclusive
+until the last use of the positions. Validation checks the CBOR encoding.
+Projection still checks that the selected row fits the destination type.
+
+The example uses the optional `cbor_wire` and `cbor_codecs` targets.
+Run it from the superproject root.
+
+[source,bash]
+----
+b2 libs/data_formats/example/cbor//cbor_recovery.output
+----
+
+[source,cpp]
+----
+include::{examples}/cbor/recovery.cpp[tag=program,indent=0]
+----
+
+[listing]
+----
+include::{examples}/cbor/recovery.expected[]
+----
+
+Each successful conversion checks the vector's resource, capacity and
+data pointer before publishing readings. All three results fit the
+reserved space. Larger packets can grow the vector, and the resource can
+request more storage upstream. A single direct decode needs no index.
+
 [#cbor-wire-events]
 === Read generic events
 
@@ -264,8 +304,9 @@ the input: each record, map or sequence level keeps its view iterator and
 current entry on the stack while its children are projected, and the
 deepest level scans the structure of the entry it skips. Views carry their
 diagnostics inline, so these frames are large where WebAssembly keeps them,
-in linear memory under a 64 KiB default stack. Measured on wasm32-wasip2
-with wasi-sdk 34 and the default traits, as the smallest stack that runs:
+in linear memory under a 64 KiB default stack. The standalone CBOR mapping
+at `699f805` reported these stack thresholds for wasm32-wasip2 with
+wasi-sdk 34 and the default traits. They predate the unified library.
 
 [cols="2,1,1,1",options="header"]
 |===
@@ -274,11 +315,11 @@ with wasi-sdk 34 and the default traits, as the smallest stack that runs:
 | Release (`-O3`) | 23 KiB | 2.4 KiB | 1.6 KiB
 |===
 
-A destination seven container levels deep, records, a map and sequences,
-needs 43 KiB in a debug build. The test `wire_stack` projects exactly that
-under both policies with the stack pinned to 64 KiB on every WebAssembly
-target, with Emscripten's overflow check on, so a change that spends the
-margin fails there. Link a deeper destination with a larger stack, for
+The standalone report lists 43 KiB for seven container levels in a
+debug build. The current `cbor_wire_stack` test
+projects that shape under both policies with the stack pinned to 64 KiB
+on every WebAssembly target and Emscripten's overflow check enabled.
+Link a deeper destination with a larger stack, for
 example `-Wl,-z,stack-size=` for WASI or `-sSTACK_SIZE=` for Emscripten.
 Typed parsing and the serializer hold the state of a whole type in one
 object and step it once per event or operation; their call depth also

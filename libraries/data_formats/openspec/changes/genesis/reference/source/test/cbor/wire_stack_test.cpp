@@ -12,8 +12,7 @@
 // level, so the library below nests seven container levels (records, a map
 // and sequences) and is projected under both unknown-key policies, with
 // nested unknown entries skipped at the deepest level, then converted through
-// Codecs. doc/wire.adoc (Resources) records the measured cost; a change that
-// spends the margin traps here.
+// Codecs. See Resources in doc/cbor/wire.adoc for the stack settings.
 
 #include <webcpp/data_formats/cbor/adapters/wire.hpp>
 #include <webcpp/data_formats/cbor/adapters/wire/codecs.hpp>

@@ -6,7 +6,7 @@
 
 // <webcpp/data_formats/cbor/config.hpp> defines WEBCPP_DATA_FORMATS_CBOR_NO_EXCEPTIONS exactly when
 // webcpp has no exceptions, and keeps the developer's own definition in a build
-// that has them. test/Jamfile builds this file four ways:
+// that has them. test/cbor/Jamfile builds this file four ways:
 // - as the build asks;
 // - without exceptions;
 // - with WEBCPP_NO_EXCEPTIONS defined, as a developer defines it for every

@@ -6,10 +6,13 @@
 
 import webcpp ;
 
-project : requirements <library>/webcpp/data_formats//cbor_boost_json ;
+project : requirements <library>/webcpp/data_formats//cbor ;
 webcpp.targets native emscripten wasip2 wasip3 ;
 webcpp.example-named cbor_inspect : inspect.cpp ;
 webcpp.example-named cbor_events : events.cpp ;
-webcpp.example-named cbor_codecs : codecs.cpp ;
-webcpp.example-named cbor_wire : wire.cpp : <library>/webcpp/data_formats//cbor_wire ;
+webcpp.example-named cbor_codecs : codecs.cpp : <library>/webcpp/data_formats//cbor_boost_json ;
+webcpp.example-named cbor_wire : wire.cpp :
+    <library>/webcpp/data_formats//cbor_wire <library>/webcpp/data_formats//cbor_codecs ;
+webcpp.example-named cbor_recovery : recovery.cpp :
+    <library>/webcpp/data_formats//cbor_wire <library>/webcpp/data_formats//cbor_codecs ;
 webcpp.example-named cbor_chunks : chunks.cpp ;
