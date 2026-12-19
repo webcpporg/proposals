@@ -15,6 +15,7 @@
 
 #include <array>
 #include <cstddef>
+#include <memory_resource>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -355,6 +356,45 @@ void pieces() {
     BOOST_TEST(n.end_row().error() == csv::errc::duplicate_header);
 }
 
+void no_header_allocates_nothing() {
+    // The encoder keeps header names alone, and constructs their storage with
+    // the first one: without a header nothing is allocated from its resource,
+    // not even what a standard container allocates for itself (the MSVC
+    // STL's checked iterators allocate a proxy, in noexcept constructors
+    // where a refusal ends the program), so a resource that refuses every
+    // allocation serves.
+    test::counting_resource every;
+    std::string out;
+    csv::string_sink sink(out);
+    {
+        csv::encoder e(sink, csv::encode_options(), &every);
+        BOOST_TEST(e.begin_table());
+        BOOST_TEST(e.row({"a", "b\"c"}));
+        BOOST_TEST(e.end_table());
+        e.reset();
+        BOOST_TEST(e.begin_table());
+        BOOST_TEST(e.row({"d"}));
+        BOOST_TEST(e.end_table());
+    }
+    BOOST_TEST_EQ(every.all_allocations, 0u);
+    BOOST_TEST_EQ(out, "a,\"b\"\"c\"\r\nd\r\n");
+    out.clear();
+    csv::encoder refused(sink, csv::encode_options(), std::pmr::null_memory_resource());
+    BOOST_TEST(refused.begin_table());
+    BOOST_TEST(refused.row({"x", "y"}));
+    BOOST_TEST(refused.end_table());
+    BOOST_TEST_EQ(out, "x,y\r\n");
+    // With a header, the names allocate from the resource.
+    csv::encode_options h;
+    h.dialect.header = csv::header_row::present;
+    out.clear();
+    csv::encoder named(sink, h, &every);
+    BOOST_TEST(named.begin_table());
+    BOOST_TEST(named.row({"name", "length"}));
+    BOOST_TEST(named.end_table());
+    BOOST_TEST(every.allocations > 0u);
+}
+
 }  // namespace
 
 int main() {
@@ -365,5 +405,6 @@ int main() {
     budgets();
     sinks();
     pieces();
+    no_header_allocates_nothing();
     return boost::report_errors();
 }

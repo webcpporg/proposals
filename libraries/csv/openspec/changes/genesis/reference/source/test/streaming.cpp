@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <functional>
+#include <memory_resource>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -259,6 +260,44 @@ void lifecycle() {
     BOOST_TEST(sec);
 }
 
+void no_header_allocates_nothing() {
+    // The recognizer allocates only header names, and constructs their
+    // storage with the first one: without a header nothing is allocated at
+    // all, not even what a standard container allocates for itself (the MSVC
+    // STL's checked iterators allocate a proxy, in noexcept constructors
+    // where a refusal ends the program), so a resource that refuses every
+    // allocation serves.
+    auto const in = "a,\"b\"\"c\"\r\nd,e\r\n"sv;
+    test::counting_resource every;
+    std::pmr::memory_resource* const resource = &every;
+    {
+        csv::basic_parser<counting> p(csv::parse_options(), resource);
+        error_code ec;
+        BOOST_TEST_EQ(p.write_some(true, in.substr(0, 5), ec), 5u);
+        BOOST_TEST_EQ(p.write_some(false, in.substr(5), ec), in.size() - 5);
+        BOOST_TEST(!ec);
+        BOOST_TEST(p.done());
+        BOOST_TEST_EQ(p.handler().events, 11u);
+        p.reset();
+        BOOST_TEST_EQ(p.write_some(false, "x", 1, ec), 1u);
+        BOOST_TEST(p.done());
+    }
+    BOOST_TEST_EQ(every.all_allocations, 0u);
+    csv::basic_parser<counting> refused(csv::parse_options(), std::pmr::null_memory_resource());
+    error_code ec;
+    BOOST_TEST_EQ(refused.write_some(false, in.data(), in.size(), ec), in.size());
+    BOOST_TEST(!ec);
+    BOOST_TEST(refused.done());
+    BOOST_TEST_EQ(refused.handler().events, 11u);
+    BOOST_TEST_EQ(refused.header_size(), 0u);
+    // With a header, the names allocate from the resource.
+    csv::basic_parser<counting> named(header(), resource);
+    BOOST_TEST_EQ(named.write_some(false, in.data(), in.size(), ec), in.size());
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(named.header_size(), 2u);
+    BOOST_TEST(every.allocations > 0u);
+}
+
 void sticky_failures() {
     csv::basic_parser<counting> p({});
     error_code ec;
@@ -360,6 +399,7 @@ int main() {
     truncations_and_splits();
     piece_boundaries();
     lifecycle();
+    no_header_allocates_nothing();
     sticky_failures();
     handler_failures();
     header_names();

@@ -270,6 +270,32 @@ void wide_header() {
     BOOST_TEST_EQ(bounded.header_size(), 4096u);
 }
 
+void no_header_allocates_nothing() {
+    // The recognizer allocates only header names, and constructs their
+    // storage with the first one: without a header nothing is allocated at
+    // all, not even what a standard container allocates for itself (the MSVC
+    // STL's checked iterators allocate a proxy, in noexcept constructors
+    // where a refusal ends the program), so a resource that refuses every
+    // allocation serves.
+    auto const in = "a,\"b,b\",\"c\"\"d\"\r\n1,2,3"sv;
+    test::counting_resource every;
+    error_code ec;
+    {
+        csv::cursor c(in, ec, csv::parse_options(), csv::framing::table, &every);
+        BOOST_TEST_EQ(walk(c).size(), 13u);
+        csv::cursor const moved = std::move(c);
+        BOOST_TEST(moved.done());
+    }
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(every.all_allocations, 0u);
+    csv::cursor refused(in, ec, csv::parse_options(), csv::framing::rows,
+                        std::pmr::null_memory_resource());
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(walk(refused).size(), 11u);
+    BOOST_TEST(!refused.error());
+    BOOST_TEST_EQ(refused.header_size(), 0u);
+}
+
 /** The key-printing visitor of the shared conformance tests: prints positions,
     containers, keys and scalars. CSV has no keys: rows are sequences. */
 struct printer {
@@ -384,6 +410,7 @@ int main() {
     header_names();
     move_assignment();
     wide_header();
+    no_header_allocates_nothing();
     wire_presentation();
     return boost::report_errors();
 }

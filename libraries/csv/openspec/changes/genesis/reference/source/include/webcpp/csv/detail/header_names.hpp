@@ -31,16 +31,32 @@ namespace webcpp::csv::detail {
     most a small multiple of its final size, even from a resource that never
     frees. The structure holds no pointer to itself and stays valid when
     moved.
+
+    The vectors are constructed with the first name, so that a reader or an
+    encoder without a header allocates nothing at all, even from a resource
+    that refuses every allocation: a standard library may allocate when it
+    constructs or moves a container (the MSVC STL's checked iterators
+    allocate a proxy through the container's allocator, in its noexcept
+    constructors as well).
 */
 class header_names {
-    // Where a complete name ends in bytes_, and the offset of its raw field.
+    // Where a complete name ends in the bytes, and the offset of its raw field.
     struct entry {
         std::size_t end;
         std::uint64_t offset;
     };
 
-    std::pmr::vector<char> bytes_;
-    std::pmr::vector<entry> names_;
+    // The bytes of every name and where each ends, from the first name on.
+    struct storage {
+        std::pmr::vector<char> bytes;
+        std::pmr::vector<entry> names;
+
+        explicit storage(std::pmr::memory_resource* resource) noexcept
+            : bytes(resource), names(resource) {}
+    };
+
+    std::pmr::memory_resource* resource_;
+    std::optional<storage> storage_;
 
     template <class F>
     static errc guarded(F&& f) noexcept {
@@ -58,17 +74,30 @@ class header_names {
 #endif
     }
 
+    // The storage, constructed by the first name.
+    storage& stored() {
+        if (!storage_) {
+            storage_.emplace(resource_);
+        }
+        return *storage_;
+    }
+
+    [[nodiscard]] std::size_t used() const noexcept {
+        return storage_ ? storage_->bytes.size() : 0;
+    }
+
 public:
-    /** Bind the resource of every allocation.
+    /** Bind the resource of every allocation; nothing is allocated before the first name.
         @param resource Resource that outlives the names.
     */
-    explicit header_names(std::pmr::memory_resource* resource) noexcept
-        : bytes_(resource), names_(resource) {}
+    explicit header_names(std::pmr::memory_resource* resource) noexcept : resource_(resource) {}
 
     /** Forget every name, keeping capacity. */
     void clear() noexcept {
-        bytes_.clear();
-        names_.clear();
+        if (storage_) {
+            storage_->bytes.clear();
+            storage_->names.clear();
+        }
     }
 
     /** Bytes that still fit under a limit.
@@ -76,7 +105,7 @@ public:
         @return The remaining room.
     */
     [[nodiscard]] std::uint64_t room(std::uint64_t limit) const noexcept {
-        return bytes_.size() >= limit ? 0 : limit - bytes_.size();
+        return used() >= limit ? 0 : limit - used();
     }
 
     /** Append a piece of the current name.
@@ -85,10 +114,13 @@ public:
         @return header_limit_exceeded, allocation_failure or success.
     */
     errc append(std::string_view piece, std::uint64_t limit) noexcept {
-        if (piece.size() > limit || bytes_.size() > limit - piece.size()) {
+        if (piece.size() > limit || used() > limit - piece.size()) {
             return errc::header_limit_exceeded;
         }
-        return guarded([&] { bytes_.insert(bytes_.end(), piece.begin(), piece.end()); });
+        return guarded([&] {
+            auto& bytes = stored().bytes;
+            bytes.insert(bytes.end(), piece.begin(), piece.end());
+        });
     }
 
     /** Close the current name.
@@ -96,28 +128,39 @@ public:
         @return allocation_failure or success.
     */
     errc finish(std::uint64_t offset) noexcept {
-        return guarded([&] { names_.push_back({.end = bytes_.size(), .offset = offset}); });
+        return guarded([&] {
+            auto& s = stored();
+            s.names.push_back({.end = s.bytes.size(), .offset = offset});
+        });
     }
 
     /** Number of complete names.
         @return The count.
     */
-    [[nodiscard]] std::size_t size() const noexcept { return names_.size(); }
+    [[nodiscard]] std::size_t size() const noexcept {
+        return storage_ ? storage_->names.size() : 0;
+    }
 
     /** A complete name.
         @param i Index below size().
         @return Its bytes, valid until the next change.
     */
     [[nodiscard]] std::string_view operator[](std::size_t i) const noexcept {
-        auto const begin = i == 0 ? 0 : names_[i - 1].end;
-        return {bytes_.data() + begin, names_[i].end - begin};
+        // An index below size() means the storage exists.
+        if (!storage_) {
+            return {};
+        }
+        auto const begin = i == 0 ? 0 : storage_->names[i - 1].end;
+        return {storage_->bytes.data() + begin, storage_->names[i].end - begin};
     }
 
     /** Absolute offset of the raw field of a name.
         @param i Index below size().
         @return The offset.
     */
-    [[nodiscard]] std::uint64_t offset(std::size_t i) const noexcept { return names_[i].offset; }
+    [[nodiscard]] std::uint64_t offset(std::size_t i) const noexcept {
+        return storage_ ? storage_->names[i].offset : 0;
+    }
 
     /** Find the first name, in input order, equal to an earlier one.
 
@@ -128,7 +171,10 @@ public:
     [[nodiscard]] std::optional<std::size_t> duplicate(errc& ec) const noexcept {
         std::optional<std::size_t> found;
         ec = guarded([&] {
-            std::pmr::vector<std::size_t> order(size(), bytes_.get_allocator());
+            if (!storage_) {
+                return;
+            }
+            std::pmr::vector<std::size_t> order(size(), storage_->bytes.get_allocator());
             for (std::size_t i = 0; i < order.size(); ++i) {
                 order[i] = i;
             }
