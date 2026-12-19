@@ -116,6 +116,19 @@ int main() {
     mp::parse_into(parsed, mp::byte_view(extra), ec, {}, {webcpp::wire::unknown_keys::ignore});
     std::printf("ignoring unknown keys: %s\n", ec ? ec.message().c_str() : "ok");
     // end::errors[]
+
+    // tag::opaque[]
+    // A str holding bytes that are not UTF-8: refused, unless the text policy is opaque.
+    std::vector<std::byte> const legacy{std::byte{0x91}, std::byte{0xa2}, std::byte{0xc3},
+                                        std::byte{0x28}};
+    std::vector<std::string> texts;
+    mp::parse_into(texts, mp::byte_view(legacy), ec);
+    std::printf("utf8 policy: %s\n", ec.message().c_str());
+    mp::parse_into<mp::text_policy::opaque>(texts, mp::byte_view(legacy), ec);
+    if (ec || texts.size() != 1)
+        return 6;
+    std::printf("opaque policy: %zu bytes kept\n", texts[0].size());
+    // end::opaque[]
     return 0;
 }
 

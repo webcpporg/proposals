@@ -134,8 +134,15 @@ struct index_builder {
     /** First reservation. */
     std::size_t initial{};
 
+    /** The record at a position.
+        @param i Position below used.
+        @return The record.
+    */
     Slot& slot(std::size_t i) noexcept { return owned ? (*owned)[i] : fixed[i]; }
 
+    /** Append one record, growing owned storage geometrically up to max_slots.
+        @return success, workspace_exhausted or allocation_failure.
+    */
     errc acquire() {
         if (!owned) {
             if (used == fixed.size())
@@ -160,6 +167,11 @@ struct index_builder {
         return errc::success;
     }
 
+    /** Record one event: open, close or complete a value.
+        @param e Event of the recognizer.
+        @param end Offset of the byte after the event's token.
+        @return success, or the failure of acquire().
+    */
     errc consume(event const& e, std::size_t end) {
         if (e.kind == event_kind::end_array || e.kind == event_kind::end_map) {
             auto& r = slot(top - 1);
@@ -183,6 +195,12 @@ struct index_builder {
         return errc::success;
     }
 
+    /** Run the recognizer over the whole input and keep one record per value.
+        @param input One complete root.
+        @param options Budgets and policies.
+        @param work Optional caller frames.
+        @return The document, or a located diagnostic.
+    */
     result<document_view> build(byte_view input, parse_options const& options,
                                 std::optional<parser_workspace> work) {
         max_slots = (std::min)(input.size(), options.max_items);

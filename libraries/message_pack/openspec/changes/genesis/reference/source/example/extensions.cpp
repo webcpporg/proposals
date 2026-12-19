@@ -54,17 +54,20 @@ int main() {
     auto const document = mp::parse_view(out);
     if (!document)
         return 2;
+    mp::timestamp last{};
     for (auto const value : document->root().as_array().value()) {
         auto const ext = value.as_ext().value();
         std::printf("type %d, %zu data bytes", ext.type, ext.data.size());
         if (auto const t = value.as_timestamp()) {
-            std::printf(", %lld s + %u ns", static_cast<long long>(t->seconds), t->nanoseconds);
-            if (auto const point_in_time = mp::to_sys_time(*t))
-                std::printf(", %lld ns since the epoch",
-                            static_cast<long long>(point_in_time->time_since_epoch().count()));
+            std::printf(": %lld s, %u ns", static_cast<long long>(t->seconds), t->nanoseconds);
+            last = *t;
         }
         std::printf("\n");
     }
+    // Checked conversion to a nanosecond time point of the civil calendar.
+    if (auto const point = mp::to_sys_time(last))
+        std::printf("last: %lld ns from the epoch\n",
+                    static_cast<long long>(point->time_since_epoch().count()));
     // end::read[]
 
     // tag::invalid[]

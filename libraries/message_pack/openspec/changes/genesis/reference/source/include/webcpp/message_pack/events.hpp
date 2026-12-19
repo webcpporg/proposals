@@ -55,7 +55,9 @@ enum class event_kind : std::uint8_t {
     end_map,
 };
 
-/** A machine type an integer event converts to exactly. */
+/** A machine type an integer event converts to exactly.
+    @tparam T Candidate type: an integral type other than bool and the character types.
+*/
 template <class T>
 concept integer_target =
     std::integral<T> && std::same_as<T, std::remove_cv_t<T>> && !std::same_as<T, bool> &&

@@ -49,33 +49,52 @@ struct event_writer {
     /** The borrowed encoder. */
     Encoder& out;
 
-    /** Open an array of a declared count. */
+    /** Open an array of a declared count.
+        @param count Declared element count; an unknown count is refused.
+        @return Success, or the first failure.
+    */
     result_type begin_array(std::optional<std::uint64_t> count) {
         if (!count)
             return refuse();
         return out.begin_array(*count);
     }
 
-    /** Close an array. */
+    /** Close an array.
+        @return Success, or the first failure.
+    */
     result_type end_array() { return out.end_array(); }
 
-    /** Open a map of a declared pair count. */
+    /** Open a map of a declared pair count.
+        @param count Declared pair count; an unknown count is refused.
+        @return Success, or the first failure.
+    */
     result_type begin_map(std::optional<std::uint64_t> count) {
         if (!count)
             return refuse();
         return out.begin_map(*count);
     }
 
-    /** Close a map. */
+    /** Close a map.
+        @return Success, or the first failure.
+    */
     result_type end_map() { return out.end_map(); }
 
-    /** Write nil. */
+    /** Write nil.
+        @return Success, or the first failure.
+    */
     result_type null() { return out.nil(); }
 
-    /** Write a boolean. */
+    /** Write a boolean.
+        @param value The boolean.
+        @return Success, or the first failure.
+    */
     result_type boolean(bool value) { return out.boolean(value); }
 
-    /** Write the integer argument, or -1 - argument when negative. */
+    /** Write the integer argument, or -1 - argument when negative.
+        @param negative Sign of the value.
+        @param argument The value, or -1 - value when negative; at most 2^63 - 1 then.
+        @return Success, or the first failure.
+    */
     result_type integer(bool negative, std::uint64_t argument) {
         if (!negative)
             return out.integer(argument);
@@ -84,20 +103,34 @@ struct event_writer {
         return out.integer(-1 - static_cast<std::int64_t>(argument));
     }
 
-    /** Write a float of width 32 or 64 with its raw bits. */
+    /** Write a float of width 32 or 64 with its raw bits.
+        @param width 32 or 64; another width is refused.
+        @param bits The bit pattern in the low width bits.
+        @return Success, or the first failure.
+    */
     result_type floating(std::uint8_t width, std::uint64_t bits) {
         if (width != 32 && width != 64)
             return refuse();
         return out.floating(float_bits{width, bits});
     }
 
-    /** Write a complete str, bytes unchanged. */
+    /** Write a complete str, bytes unchanged.
+        @param value The bytes of the str.
+        @return Success, or the first failure.
+    */
     result_type text(std::string_view value) { return out.str(value); }
 
-    /** Write a complete bin. */
+    /** Write a complete bin.
+        @param value The octets.
+        @return Success, or the first failure.
+    */
     result_type bytes(wire::byte_view value) { return out.bin(value); }
 
-    /** Write an extension, payload unchanged. */
+    /** Write an extension, payload unchanged.
+        @param type The extension type, from -128 to 127; another one is refused.
+        @param payload The data.
+        @return Success, or the first failure.
+    */
     result_type extension(std::int64_t type, wire::byte_view payload) {
         if (type < (std::numeric_limits<std::int8_t>::min)() ||
             type > (std::numeric_limits<std::int8_t>::max)())

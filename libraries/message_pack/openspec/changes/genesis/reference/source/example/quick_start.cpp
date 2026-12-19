@@ -7,6 +7,7 @@
 // tag::program[]
 #include <webcpp/message_pack.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdio>
 #include <vector>
@@ -61,6 +62,15 @@ int main() {
     std::printf("a = %d, encoded in %zu byte(s)\n", answer->as_integer<int>().value(),
                 answer->encoded_size());
     // end::view[]
+
+    // tag::fixed[]
+    // Or index into caller records: the index takes no allocation.
+    std::array<mp::views::index_record, 8> slots{};
+    auto const fixed = mp::parse_view(out, slots);
+    if (!fixed)
+        return 3;
+    std::printf("%zu records in caller storage\n", fixed->record_count());
+    // end::fixed[]
 
     // tag::cursor[]
     // Pull native events: every wire format, position and offset is visible.

@@ -8,3 +8,5 @@ project:
 5 reads, same bytes: yes
 closed record: unknown_field
 ignoring unknown keys: ok
+utf8 policy: invalid_utf8
+opaque policy: 2 bytes kept
