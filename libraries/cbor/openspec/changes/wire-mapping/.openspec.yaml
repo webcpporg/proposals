@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-19
+webcpp:
+  library: cbor
+  title: "cbor: migrate CBOR to data_formats and bind the optional Wire and Codecs targets"
+  kind: own
+  port_of: null
+  status: draft
+  release: null
+  implementation: https://github.com/webcpporg/cbor/tree/wire/mapping
+  decided: null
