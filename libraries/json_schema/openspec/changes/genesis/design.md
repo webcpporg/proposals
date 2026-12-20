@@ -192,8 +192,8 @@ header-only and unmodified.
   measured on the suite, more for longer patterns) and its backtracking stack (4 KiB blocks)
   through the global `operator new`, up to the ceilings above; no `operator new` replacement
   (only a program may replace it). The emitter's output and `match_results` go through the given
-  allocators. The two-allocator guarantee and the allocation-free `is_valid` hold for schemas
-  without patterns; the page and the allocation test state both ceilings.
+  allocators. Without patterns the VM scratch uses only the validation allocator and stays
+  allocation-free when it fits inline. The page and the allocation test state the regex ceilings.
 - **The conformance test**, reusable by any backend's author: it runs every regex-dependent
   test of the JSON-Schema-Test-Suite (all of them, never sampled), the corpus tagged by lexical's
   features (the suite, a V8 fuzz with V8's answers committed, the spike's section 2.6 cases),

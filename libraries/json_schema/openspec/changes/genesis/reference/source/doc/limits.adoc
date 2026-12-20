@@ -44,9 +44,22 @@ peaks at most 1 MiB on wasip2: 522,664 bytes at 512, 1,234,744 at 1,024
 never spill
 |===
 
-A run of `is_valid` keeps its stacks inline, 32 frames, 64 path steps and
-the name `propertyNames` reads, so that it allocates nothing for an instance
-nesting at most 32 levels but what a pattern's search asks.
+A run of `is_valid` uses inline scratch. If it fills a buffer, the VM or
+equality check allocates through the validation allocator. The buffers hold
+32 active frames including the root, 16 distinct resources in the dynamic
+scope, 16 evaluated marks, eight machine words of evaluated sets and 32
+pending JSON value pairs in an equality check. The `propertyNames` arena
+has 256 bytes including storage overhead. The documented allocation
+exceptions for pattern searches and user callbacks still apply.
+
+A chain of in-place applicators can fill the frame stack on a single
+instance value. Wide arrays and objects can fill the evaluated-set storage
+without deep nesting. When an `unevaluatedItems` keyword needs the matches
+of `contains` on an array of up to 64 items, those matches fit in one mark,
+including disjoint matches. The `contains` annotation still lists the
+matched indices. `allocation_test.cpp` checks both sides of the frame
+boundary. `unevaluated_test.cpp` checks the small-array case and the
+allocator used by a larger array.
 
 No depth of a schema or of an instance reaches the {cpp} stack, but a compile
 that checks the schema against its meta-schema compiles the meta-schema

@@ -44,6 +44,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -143,8 +144,8 @@ struct number_fault {
  its bits start in inline buffers (32 frames, 64 tokens, 16 resources, 16 marks, 256 bits), as
  does the one name
  `propertyNames` reads at a time (@ref name_inline_bytes), and grow in the validation's resource
- past them, so a run over an instance nesting at most 32 levels allocates nothing but what a
- pattern's search asks.
+ past them. A run that fits the inline storage needs no allocation for that scratch. An
+ in-place applicator can add frames without descending into the instance.
 
  With a sink that does not record (`Sink::records` false), it calls none of the sink's members and
  short-circuits (P6), and pushes no path token, which only a recording sink renders. With one
@@ -317,16 +318,22 @@ private:
     static constexpr std::size_t word_bits = std::numeric_limits<std::size_t>::digits;
 
     /**
-     The members or items `from` to before `through` of a frame's instance are evaluated.
+     An evaluated range or the mask of matches of a `contains` on up to 64 items.
 
      Tip: it names no instance, since a frame that runs on a member or an item takes its marks back
      as it ends: every mark above a frame's start is on that frame's instance.
     */
     struct evaluated_mark {
-        /** The first member's or item's index. */
+        /** The tag for a mask. A range never starts at this index. */
+        static constexpr std::size_t mask_tag = std::numeric_limits<std::size_t>::max();
+
+        /** The first member's or item's index, or @ref mask_tag. */
         std::size_t from = 0;
-        /** The index past the last. */
-        std::size_t through = 0;
+        /** The exclusive end of a range, or the bits of a `contains` mask. */
+        std::uint64_t end_or_mask = 0;
+
+        /** Whether this mark is a mask. */
+        [[nodiscard]] bool is_mask() const noexcept { return from == mask_tag; }
     };
 
     /** A block being run, and the state of the instruction it waits in. */
@@ -353,7 +360,7 @@ private:
         std::uint64_t cursor = 0;
         /** Its count: passing alternatives, matches, failures, or a target's position. */
         std::uint64_t count = 0;
-        /** A second count: the failed items past `prefixItems`, or the last target's kind. */
+        /** A loop's second count, target kind, `contains` mask or mark checkpoint. */
         std::uint64_t second = 0;
         /** Its index among the `anyOf` and `oneOf` evaluations of the run. */
         std::uint64_t applicator = 0;
@@ -1344,25 +1351,33 @@ private:
         frame& f = frames_[top];
         const boost::json::array& items = f.instance->get_array();
         const contains_bounds bounds = bounds_of(in);
+        const bool marks = (in.flags & third_flag_bit) != 0;
+        const bool compact = marks && items.size() <= std::numeric_limits<std::uint64_t>::digits;
+        if (!child && marks && !compact) {
+            f.second = marks_.size();
+        }
         if (child && *child) {
             ++f.count;
             if ((in.flags & second_flag_bit) != 0 && annotates(top)) {
                 indices_.push_back(static_cast<std::size_t>(f.cursor - 1));
             }
-            if ((in.flags & third_flag_bit) != 0) {
-                mark_evaluated(top, f.cursor - 1, f.cursor);
+            if (compact) {
+                f.second |= std::uint64_t{1} << (f.cursor - 1);
+            } else if (marks) {
+                mark_range(static_cast<std::size_t>(f.second),
+                           static_cast<std::size_t>(f.cursor - 1),
+                           static_cast<std::size_t>(f.cursor));
             }
         } else if (child) {
             discard(top);
         }
         if constexpr (!Sink::records) {
-            if (const auto decided =
-                    contains_decided(top, bounds, (in.flags & third_flag_bit) != 0)) {
+            if (const auto decided = contains_decided(top, bounds, marks)) {
                 return finish(top, *decided);
             }
         }
         if (f.cursor == items.size()) {
-            return finish_contains(top, in, bounds);
+            return finish_contains(top, in, bounds, compact);
         }
         const std::uint64_t i = f.cursor++;
         checkpoint(top);
@@ -1396,10 +1411,12 @@ private:
      `contains` after its last item: the matches checked against the bounds, and, when they hold,
      its annotation, the indices it matched, also for an empty array (core, section 10.3.1.3).
     */
-    next finish_contains(std::size_t top, const instruction& in, const contains_bounds& bounds) {
+    next finish_contains(std::size_t top, const instruction& in, const contains_bounds& bounds,
+                         bool compact) {
         const frame& f = frames_[top];
         const ir::node_id node = node_of(top);
-        if (f.count < bounds.minimum) {
+        const bool enough = f.count >= bounds.minimum;
+        if (!enough) {
             const ir::keyword* minimum = document_.find(node, ir::keyword_kind::min_contains);
             fail_at(top, minimum == nullptr ? keyword_of(in.location) : minimum,
                     minimum == nullptr ? error_kind::contains : error_kind::min_contains,
@@ -1410,9 +1427,15 @@ private:
             fail_at(top, document_.find(node, ir::keyword_kind::max_contains),
                     error_kind::max_contains, {.value = f.count});
         }
-        if ((in.flags & second_flag_bit) != 0 && f.count >= bounds.minimum && !exceeded &&
-            annotates(top)) {
-            annotate_list(top, *keyword_of(in.location), indices_, f.indices);
+        if (enough && !exceeded) {
+            if (compact && f.second != 0) {
+                marks_.push_back({.from = evaluated_mark::mask_tag, .end_or_mask = f.second});
+            }
+            if ((in.flags & second_flag_bit) != 0 && annotates(top)) {
+                annotate_list(top, *keyword_of(in.location), indices_, f.indices);
+            }
+        } else if (!compact && (in.flags & third_flag_bit) != 0) {
+            marks_.resize(static_cast<std::size_t>(f.second));
         }
         return finish(top, stops(top) ? next::stop : next::advance);
     }
@@ -1424,11 +1447,17 @@ private:
      joined to the frame's last mark when it ends where they begin.
     */
     void mark_evaluated(std::size_t top, std::size_t from, std::size_t through) {
-        if (marks_.size() > frames_[top].marks && marks_.back().through == from) {
-            marks_.back().through = through;
+        mark_range(frames_[top].marks, from, through);
+    }
+
+    /** Appends a range, merging only with ranges added after the caller's checkpoint. */
+    void mark_range(std::size_t first, std::size_t from, std::size_t through) {
+        if (marks_.size() > first && !marks_.back().is_mask() &&
+            marks_.back().end_or_mask == from) {
+            marks_.back().end_or_mask = through;
             return;
         }
-        marks_.push_back({.from = from, .through = through});
+        marks_.push_back({.from = from, .end_or_mask = through});
     }
 
     /**
@@ -1440,10 +1469,22 @@ private:
         indices_.resize(f.indices + ((size + word_bits - 1) / word_bits), 0);
         for (std::size_t m = f.marks; m < marks_.size(); ++m) {
             const evaluated_mark& e = marks_[m];
-            for (std::size_t i = e.from; i < std::min(e.through, size); ++i) {
-                indices_[f.indices + (i / word_bits)] |= std::size_t{1} << (i % word_bits);
+            if (e.is_mask()) {
+                for (std::uint64_t bits = e.end_or_mask; bits != 0; bits &= bits - 1) {
+                    mark_index(f.indices, static_cast<std::size_t>(std::countr_zero(bits)));
+                }
+            } else {
+                const auto end = std::min(static_cast<std::size_t>(e.end_or_mask), size);
+                for (std::size_t i = e.from; i < end; ++i) {
+                    mark_index(f.indices, i);
+                }
             }
         }
+    }
+
+    /** Sets an index's bit in the gathered set. */
+    void mark_index(std::size_t first, std::size_t i) noexcept {
+        indices_[first + (i / word_bits)] |= std::size_t{1} << (i % word_bits);
     }
 
     /** Moves the cursor past the members or items `gather_evaluated` found evaluated. */

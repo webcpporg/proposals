@@ -8703,6 +8703,11 @@ $G commit -m "json_schema: annotations, collected as the specification defines t
 > - the 76 known failures of `unevaluated*` pass; the annotation suite has 84 assertions, all
 >   holding, none skipped.
 
+The allocation review narrowed the inline guarantee to the actual scratch capacities.
+A `contains` in scope keeps the matches for up to 64 items in one mark. Its range
+representation remains for larger arrays, with a checkpoint that preserves earlier marks
+when `contains` fails.
+
 After E2.8, in the same worktree. Then `merge_task 2 annotations`.
 
 **Files:**

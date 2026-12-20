@@ -22,4 +22,5 @@ of every version are on webcpp's index page.
 * Fixed fragment-only references exceeding the URL capacity without an error.
 * Fixed cycle detection rejecting unused definitions and shadowed dynamic references.
 * Fixed meta-schema checks that rounded numbers or skipped independent errors.
+* Fixed unnecessary allocations while tracking small `contains` match sets.
 // end::unreleased[]

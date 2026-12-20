@@ -8,7 +8,7 @@
 // global operator new replaced here, over every case of the 2020-12 suite: a schema without a
 // pattern, parsed, compiled and validated, allocates nothing globally; a schema with one allocates
 // globally only Boost.Regex's compiled program and backtracking stack, the stated exception, which
-// this test measures; is_valid allocates nothing on its common path, and the URL policy nothing.
+// this test measures. It also checks the VM's inline frame capacity and the URL policy.
 
 #include <webcpp/json_schema.hpp>
 
@@ -220,10 +220,38 @@ void resolving_allocates_nothing() {
     BOOST_TEST_EQ(global_allocations, before);
 }
 
+// A chain of in-place applicators uses frames even when the instance is a single value.
+void flag_frames_start_inline() {
+    const js::validator_for<js::draft2020_12> validator;
+    const boost::json::value instance(1);
+    malloc_resource upstream;
+    for (const std::size_t frames : {32U, 33U}) {
+        std::string schema = "true";
+        for (std::size_t i = 1; i < frames; ++i) {
+            schema = R"({"allOf":[)" + schema + "]}";
+        }
+        const auto compiled = validator.compile(*js::parse(schema));
+        if (!BOOST_TEST(compiled.has_value())) {
+            continue;
+        }
+        webcpp::test::counting_resource memory(&upstream);
+        const std::pmr::polymorphic_allocator<std::byte> allocator(&memory);
+        const std::size_t before = global_allocations;
+        counting = true;
+        const bool valid = compiled->is_valid(instance, {}, allocator);
+        counting = false;
+        BOOST_TEST(valid);
+        BOOST_TEST_EQ(global_allocations, before);
+        BOOST_TEST_EQ(memory.allocations == 0, frames == 32);
+        BOOST_TEST_EQ(memory.live, 0U);
+    }
+}
+
 }  // namespace
 
 int main() {
     resolving_allocates_nothing();
+    flag_frames_start_inline();
     const std::vector<sample> samples = read_samples();
     const js::validator_for<js::draft2020_12> validator;
     malloc_resource upstream;
@@ -256,12 +284,7 @@ int main() {
             const auto instance = js::parse(i, validation_alloc);
             (void)schema->validate(instance->value, {.what = js::collect::errors_and_annotations},
                                    validation_alloc);
-            const std::size_t before = validation_memory.allocations;
             (void)schema->is_valid(instance->value, js::validate_options(), validation_alloc);
-            // the common path
-            if (i.size() <= 64 && !BOOST_TEST_EQ(validation_memory.allocations, before)) {
-                std::printf("is_valid allocated: %s on %s\n", s.schema.c_str(), i.c_str());
-            }
         }
         const std::size_t by_validation = global_allocations - before_validation;
         if (patterns != 0) {

@@ -12,6 +12,7 @@
 #include "counting_resource.hpp"
 
 #include <boost/core/lightweight_test.hpp>
+#include <boost/json/array.hpp>
 #include <boost/json/parse.hpp>
 #include <boost/json/serialize.hpp>
 #include <boost/json/value.hpp>
@@ -111,6 +112,110 @@ void items() {
     BOOST_TEST(valid(
         R"({"$ref": "#/$defs/x", "$defs": {"x": {"items": true}}, "unevaluatedItems": false})",
         "[1, 2]"));
+}
+
+boost::json::value alternating_items(std::size_t size) {
+    boost::json::value v = boost::json::array();
+    auto& items = v.get_array();
+    items.reserve(size);
+    for (std::size_t i = 0; i < size; ++i) {
+        items.emplace_back(static_cast<int>(i % 2));
+    }
+    return v;
+}
+
+void contains_marks_fit_small_arrays() {
+    const auto schema = validator.compile(
+        boost::json::parse(R"({"contains": {"const": 1}, "unevaluatedItems": {"const": 0}})"));
+    if (!BOOST_TEST(schema.has_value())) {
+        return;
+    }
+    for (const std::size_t size : {40U, 64U, 65U}) {
+        boost::json::value v = alternating_items(size);
+        webcpp::test::counting_resource memory;
+        BOOST_TEST(schema->is_valid(v, {}, std::pmr::polymorphic_allocator<std::byte>(&memory)));
+        BOOST_TEST_EQ(memory.allocations == 0, size <= 64);
+        BOOST_TEST_EQ(memory.live, 0U);
+
+        const auto options = js::validate_options{.what = js::collect::errors_and_annotations};
+        {
+            const auto outcome = schema->validate(v, options);
+            if (BOOST_TEST(outcome.has_value()) && BOOST_TEST(outcome->valid())) {
+                std::size_t seen = 0;
+                for (const js::annotation& annotation : outcome->annotations()) {
+                    if (annotation.keyword() != "contains") {
+                        continue;
+                    }
+                    ++seen;
+                    const auto* matches = annotation.value().if_array();
+                    if (BOOST_TEST(matches != nullptr)) {
+                        BOOST_TEST_EQ(matches->size(), size / 2);
+                        for (std::size_t i = 0; i < matches->size(); ++i) {
+                            BOOST_TEST((*matches)[i] ==
+                                       boost::json::value(static_cast<std::int64_t>(2 * i + 1)));
+                        }
+                    }
+                }
+                BOOST_TEST_EQ(seen, 1U);
+            }
+        }
+        v.get_array()[4] = 2;
+        BOOST_TEST(!schema->is_valid(v));
+        const auto refused = schema->validate(v, options);
+        if (BOOST_TEST(refused.has_value())) {
+            BOOST_TEST(!refused->valid());
+            bool found = false;
+            for (const js::error& e : refused->errors()) {
+                found = found ||
+                        (e.kind() == js::error_kind::const_value && e.instance_location() == "/4");
+            }
+            BOOST_TEST(found);
+        }
+    }
+}
+
+void failed_branches_discard_contains_marks() {
+    constexpr std::string_view schema = R"({
+        "anyOf": [
+            {"allOf": [{"contains": {"const": 1}}, false]},
+            {"contains": {"const": 0}}
+        ],
+        "unevaluatedItems": false
+    })";
+    BOOST_TEST(valid(schema, "[0, 0]"));
+    BOOST_TEST(!valid(schema, "[0, 1]"));
+    BOOST_TEST_EQ(errors_of(schema, "[0, 1]"), " 1;");
+}
+
+void failed_contains_keeps_prior_marks() {
+    const auto schema = validator.compile(boost::json::parse(R"({
+        "prefixItems": [true],
+        "contains": {"const": 1},
+        "maxContains": 0,
+        "unevaluatedItems": false
+    })"));
+    if (!BOOST_TEST(schema.has_value())) {
+        return;
+    }
+    for (const std::size_t size : {40U, 65U}) {
+        const boost::json::value v = alternating_items(size);
+        BOOST_TEST(!schema->is_valid(v));
+        const auto outcome = schema->validate(v);
+        if (BOOST_TEST(outcome.has_value())) {
+            BOOST_TEST(!outcome->valid());
+            bool found = false;
+            for (const js::error& e : outcome->errors()) {
+                if (e.kind() == js::error_kind::unevaluated_items) {
+                    found = true;
+                    const auto* count = std::get_if<std::uint64_t>(&e.details().value);
+                    if (BOOST_TEST(count != nullptr)) {
+                        BOOST_TEST_EQ(*count, size - 1);
+                    }
+                }
+            }
+            BOOST_TEST(found);
+        }
+    }
 }
 
 // `not` evaluates nothing, whatever its verdict.
@@ -256,8 +361,7 @@ void many_members() {
 }
 
 // The marks of a member or an item go as its frame ends, so is_valid over many of them, each in a
-// scope, allocates nothing: only a set of more than 8 words of what is evaluated, over a large
-// object or array, would.
+// scope, fits the inline scratch even when there are many items.
 void marks_do_not_pile_up() {
     std::string instance = "[";
     for (int i = 0; i < 1000; ++i) {
@@ -279,6 +383,9 @@ void marks_do_not_pile_up() {
 int main() {
     properties();
     items();
+    contains_marks_fit_small_arrays();
+    failed_branches_discard_contains_marks();
+    failed_contains_keeps_prior_marks();
     not_takes_back_what_it_evaluated();
     if_then_and_else();
     nested_unevaluated();

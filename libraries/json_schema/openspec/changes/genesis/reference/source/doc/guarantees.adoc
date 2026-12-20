@@ -11,8 +11,9 @@
 shared between threads: any number of validations run on it at once.
 . [[json_schema-invariant-2]]`is_valid` and `validate` agree on every
 instance.
-. [[json_schema-invariant-3]]`is_valid` allocates nothing on its common path:
-an instance nesting at most 32 levels against a schema without a pattern.
+. [[json_schema-invariant-3]]`is_valid` allocates nothing when the work fits
+the inline scratch and the checks it calls need no allocation
+(<<json_schema-limits>>). Instance depth alone does not determine this.
 . [[json_schema-invariant-4]]No function recurses on the depth of a JSON
 value, a schema, the IR or an output, and parsing is bounded by
 `max_parse_depth`.

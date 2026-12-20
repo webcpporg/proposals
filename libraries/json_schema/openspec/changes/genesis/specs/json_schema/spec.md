@@ -717,7 +717,9 @@ The VM SHALL report through a sink modelling `detail::evaluation_sink`: `records
 - **THEN** the outcome is valid and holds no error from the first branch
 
 ### Requirement: unevaluated keywords
-The compiler SHALL find each `unevaluatedProperties` or `unevaluatedItems` node's scope (its own node and every node an in-place applicator reaches from it, never through `not`); only there do the loops mark what they evaluate, and the marks of a failed branch, of a member or an item, and of `not` MUST be dropped. The loop MUST apply its schema to every member or item its node's block left without a mark, and an `anyOf` or a `contains` in the scope MUST run in full also in `is_valid`. `unevaluatedProperties` SHALL annotate the names it was applied to and `unevaluatedItems` `true` when it was applied to an item. A schema without `unevaluated*` pays nothing.
+The compiler SHALL find each `unevaluatedProperties` or `unevaluatedItems` node's scope (its own node and every node an in-place applicator reaches from it, never through `not`); only there do the loops mark what they evaluate, and the marks of a failed branch, of a member or an item, and of `not` MUST be dropped. A `contains` that fails its bounds MUST leave earlier marks intact and drop all its own marks. The loop MUST apply its schema to every member or item its node's block left without a mark, and an `anyOf` or a `contains` in the scope MUST run in full also in `is_valid`. `unevaluatedProperties` SHALL annotate the names it was applied to and `unevaluatedItems` `true` when it was applied to an item. A schema without `unevaluated*` pays nothing.
+
+For arrays of at most 64 items, a `contains` that contributes coverage SHALL keep all matched indices in one mark, or leave no mark when it matches none. Its public annotation SHALL still be the matched indices in order.
 
 #### Scenario: Properties evaluated inside allOf
 - **WHEN** `{"allOf": [{"properties": {"a": {}}}], "unevaluatedProperties": false}` validates `{"a": 1}` and `{"a": 1, "b": 2}`
@@ -910,11 +912,15 @@ The allocations outside the two allocators SHALL be stated on the page: the user
 - **THEN** it reports Boost.Regex's global allocations as the stated exception, and the emitter's output and the walk's scratch in the schema's resource
 
 ### Requirement: is_valid allocates nothing on the common path
-`is_valid` SHALL allocate nothing when the instance nests at most 32 levels and the schema holds no pattern: its frames, marks and dynamic scope start in inline buffers, and only a nesting past them allocates, in the validation's allocator.
+`is_valid` SHALL allocate nothing when its work and that of the checks it calls fit in inline storage. Its inline storage SHALL hold 32 active frames including the root, 16 distinct active resources for dynamic scope, 16 evaluated marks, eight machine words of evaluated-set scratch, 32 pending pairs in an equality check and a 256-byte arena for a property name including overhead. The frame count includes applicators that do not descend into the instance. The VM and equality scratch MUST use the validation allocator when an inline buffer fills. The stated exceptions for regex and user callbacks still apply.
 
-#### Scenario: A shallow instance
-- **WHEN** `is_valid` checks a 10-level instance against a pattern-free schema with a counting resource
-- **THEN** the resource counts zero allocations
+#### Scenario: Active frames at the inline boundary
+- **WHEN** `is_valid` checks a scalar through 31 nested `allOf` applicators and a counting resource, then repeats with one more applicator
+- **THEN** both runs give the same verdict, the first allocates nothing and the second uses the validation allocator
+
+#### Scenario: Small disjoint contains matches
+- **WHEN** `is_valid` checks 40 alternating zeroes and ones against `{"contains": {"const": 1}, "unevaluatedItems": {"const": 0}}` with a counting resource
+- **THEN** it accepts without allocating, and `validate` reports all 20 matched indices when collecting annotations
 
 ### Requirement: Boost.JSON storage through an adapter
 Boost.JSON SHALL allocate through `detail::json_resource`, a header-only adapter from `std::pmr::memory_resource` to Boost.JSON's resource, held inside the compiled schema or the outcome and given as a non-owning `storage_ptr`; `boost::container::pmr`'s compiled globals MUST NOT be used. A non-pmr allocator type gets the same adapter.

@@ -1698,9 +1698,10 @@ output is checked against zod's own `toJSONSchema` (S9).
   given as a non-owning `storage_ptr`, so no counted resource is created
   with `operator new`, and `boost::container::pmr`'s compiled globals are
   never used. A non-pmr allocator type gets the same adapter over it.
-- **`is_valid` allocates nothing on the common path** (S2): its frames, marks
-  and dynamic scope start in inline buffers. For a schema without patterns, only a
-  nesting past them allocates, in the validation's allocator.
+- **`is_valid` allocates nothing on the common path** (S2). Its frames, evaluated
+  marks and sets, dynamic scope, equality scratch, and property name storage
+  start inline. Scratch that spills uses the validation allocator. Instance
+  depth alone does not bound the active frames or the evaluated sets.
 - **No recursion on input depth** anywhere: loader, compiler, VM, renderers,
   emitter, `equivalent`, `check`.
 - **Policies included** (S2): a policy allocates only through the allocator
@@ -1709,7 +1710,8 @@ output is checked against zod's own `toJSONSchema` (S9).
 - **Proof:** `test/allocation_test.cpp` replaces `operator new` for itself and
   counts zero global allocations across `parse`, `compile` and `validate` of
   the suite's pattern-free schemas, with counting resources upstream of both allocators,
-  and zero allocations of any kind in their `is_valid` within the inline depth.
+  and checks the inline frame boundary in `is_valid`. `test/unevaluated_test.cpp`
+  checks inline coverage of disjoint `contains` matches and spilling for a larger array.
   For schemas with patterns it measures the global compile and search allocations separately.
   The page also lists allocations in user callbacks and in the optional
   Boost.Locale header.
