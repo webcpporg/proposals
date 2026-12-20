@@ -12,6 +12,7 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/json/parse.hpp>
 
+#include <array>
 #include <cstddef>
 #include <memory_resource>
 #include <string>
@@ -89,6 +90,205 @@ void a_hook_replaces_the_templates() {
     BOOST_TEST_EQ(first_message(R"({"type": "string"})", boost::json::value(3), options), "kind 2");
 }
 
+struct golden {
+    const char* schema;
+    const char* instance;
+    const char* message;
+};
+
+// The message of each kind a 2020-12 schema raises where it fails: the outcome's first error.
+void a_golden_per_kind_first() {
+    constexpr auto first = std::to_array<golden>({
+        {.schema = "false", .instance = "1", .message = "No value is allowed here."},
+        {
+            .schema = R"({"enum": [1, 2]})",
+            .instance = "3",
+            .message = "Expected one of [1,2] but found 3.",
+        },
+        {.schema = R"({"const": 1})", .instance = "2", .message = "Expected 1 but found 2."},
+        {
+            .schema = R"({"multipleOf": 2})",
+            .instance = "3",
+            .message = "Expected a multiple of 2 but found 3.",
+        },
+        {
+            .schema = R"({"maximum": 2})",
+            .instance = "3",
+            .message = "Expected at most 2 but found 3.",
+        },
+        {
+            .schema = R"({"exclusiveMaximum": 2})",
+            .instance = "2",
+            .message = "Expected less than 2 but found 2.",
+        },
+        {
+            .schema = R"({"minimum": 2})",
+            .instance = "1",
+            .message = "Expected at least 2 but found 1.",
+        },
+        {
+            .schema = R"({"exclusiveMinimum": 2})",
+            .instance = "2",
+            .message = "Expected more than 2 but found 2.",
+        },
+        {
+            .schema = R"({"minLength": 2})",
+            .instance = "\"a\"",
+            .message = "Expected a length of at least 2, found 1.",
+        },
+        {
+            .schema = R"({"pattern": "^a"})",
+            .instance = "\"b\"",
+            .message = R"(Expected a string matching "^a" but found "b".)",
+        },
+        {
+            .schema = R"({"pattern": "^(\\w+\\s?)*$"})",
+            .instance = "\"A long sentence of words that ends badly!\"",
+            .message = "The pattern \"^(\\\\w+\\\\s?)*$\" is too costly to match against \"A long "
+                       "sentence of words that ends badly!\".",
+        },
+        {
+            .schema = R"({"minItems": 2})",
+            .instance = "[1]",
+            .message = "Expected an item count of at least 2, found 1.",
+        },
+        {
+            .schema = R"({"uniqueItems": true})",
+            .instance = "[1, 1]",
+            .message = "Expected unique items but items 0, 1 are equal.",
+        },
+        {
+            .schema = R"({"contains": {"const": 1}})",
+            .instance = "[2]",
+            .message = "Expected an item matching the contains schema but found none.",
+        },
+        {
+            .schema = R"({"contains": true, "minContains": 2})",
+            .instance = "[1]",
+            .message = "Expected a match count of at least 2, found 1.",
+        },
+        {
+            .schema = R"({"contains": true, "maxContains": 1})",
+            .instance = "[1, 2]",
+            .message = "Expected a match count of at most 1, found 2.",
+        },
+        {
+            .schema = R"({"maxProperties": 0})",
+            .instance = R"({"a": 1})",
+            .message = "Expected a property count of at most 0, found 1.",
+        },
+        {
+            .schema = R"({"minProperties": 1})",
+            .instance = "{}",
+            .message = "Expected a property count of at least 1, found 0.",
+        },
+        {
+            .schema = R"({"dependentRequired": {"a": ["b"]}})",
+            .instance = R"({"a": 1})",
+            .message = "Required properties \"b\" are missing.",
+        },
+        {
+            .schema = R"({"not": true})",
+            .instance = "1",
+            .message = "Expected the value not to match the not schema.",
+        },
+        {
+            .schema = R"({"oneOf": [true, true]})",
+            .instance = "1",
+            .message = "Expected the value to match exactly one oneOf schema; matching: 0, 1.",
+        },
+    });
+    for (const golden& g : first) {
+        BOOST_TEST_EQ(first_message(g.schema, g.instance), std::string(g.message));
+    }
+}
+
+// The message of each applicator's own error, which the outcome lists last.
+void a_golden_per_kind_own() {
+    constexpr auto own = std::to_array<golden>({
+        {
+            .schema = R"({"properties": {"a": false}})",
+            .instance = R"({"a": 1})",
+            .message = "Properties \"a\" do not match their schemas.",
+        },
+        {
+            .schema = R"({"patternProperties": {"^a": false}})",
+            .instance = R"({"ab": 1})",
+            .message = "Properties \"ab\" do not match the schemas of their patterns.",
+        },
+        {
+            .schema = R"({"additionalProperties": false})",
+            .instance = R"({"x": 1})",
+            .message = "Additional properties \"x\" are not allowed.",
+        },
+        {
+            .schema = R"({"propertyNames": {"maxLength": 1}})",
+            .instance = R"({"ab": 1})",
+            .message = "Property names \"ab\" do not match the propertyNames schema.",
+        },
+        {
+            .schema = R"({"dependentSchemas": {"a": false}})",
+            .instance = R"({"a": 1})",
+            .message = "The schemas required by properties \"a\" do not match.",
+        },
+        {
+            .schema = R"({"prefixItems": [false]})",
+            .instance = "[1]",
+            .message = "Expected the first items to match their schemas; failing: 1.",
+        },
+        {
+            .schema = R"({"items": false})",
+            .instance = "[1, 2]",
+            .message = "Expected every item to match the items schema; failing: 2.",
+        },
+        {
+            .schema = R"({"unevaluatedItems": false})",
+            .instance = "[1]",
+            .message = "Unevaluated items are not allowed; found: 1.",
+        },
+        {
+            .schema = R"({"unevaluatedProperties": false})",
+            .instance = R"({"u": 1})",
+            .message = "Unevaluated properties \"u\" are not allowed.",
+        },
+        {
+            .schema = R"({"allOf": [false]})",
+            .instance = "1",
+            .message = "Expected the value to match every allOf schema.",
+        },
+        {
+            .schema = R"({"anyOf": [false]})",
+            .instance = "1",
+            .message = "Expected the value to match at least one anyOf schema.",
+        },
+        {
+            .schema = R"({"if": true, "then": false})",
+            .instance = "1",
+            .message = "Expected the value to match the schema its if selects.",
+        },
+        {
+            .schema = R"({"$defs": {"s": false}, "$ref": "#/$defs/s"})",
+            .instance = "1",
+            .message = "Expected the value to match the referenced schema \"#/$defs/s\".",
+        },
+    });
+    for (const golden& g : own) {
+        const auto schema = validator.compile(boost::json::parse(g.schema));
+        const boost::json::value instance = boost::json::parse(g.instance);
+        const auto outcome = schema->validate(instance);
+        BOOST_TEST_EQ(std::string(outcome->message(outcome->errors().back())),
+                      std::string(g.message));
+    }
+}
+
+// The limit's message: an instance deeper than max_depth.
+void a_golden_for_the_depth_limit() {
+    const auto deep = validator.compile(boost::json::parse(R"({"items": {"items": true}})"));
+    const boost::json::value instance = boost::json::parse("[[1]]");
+    const auto limited = deep->validate(instance, {.max_depth = 1});
+    BOOST_TEST_EQ(std::string(limited->message(limited->errors()[0])),
+                  "The value nests deeper than the limit of 1.");
+}
 }  // namespace
 
 int main() {
@@ -96,5 +296,8 @@ int main() {
     templates_are_filled();
     a_cut_never_splits_a_code_point();
     a_hook_replaces_the_templates();
+    a_golden_per_kind_first();
+    a_golden_per_kind_own();
+    a_golden_for_the_depth_limit();
     return boost::report_errors();
 }

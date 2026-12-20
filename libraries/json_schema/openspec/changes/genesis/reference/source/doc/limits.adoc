@@ -48,7 +48,7 @@ A run of `is_valid` keeps its stacks inline, 32 frames, 64 path steps and
 the name `propertyNames` reads, so that it allocates nothing for an instance
 nesting at most 32 levels but what a pattern's search asks.
 
-No depth of a schema or of an instance reaches the C++ stack, but a compile
+No depth of a schema or of an instance reaches the {cpp} stack, but a compile
 that checks the schema against its meta-schema compiles the meta-schema
 inside it: at most 56 KB of stack natively without optimization and 33 KB at
 `-O2`, for the schemas measured. The tests run in the 64 KiB that wasip2,

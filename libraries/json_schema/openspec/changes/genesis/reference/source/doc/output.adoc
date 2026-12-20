@@ -47,3 +47,73 @@ missing.". A hook in the validate options, `validate_options::messages`,
 replaces the templates entirely: it is called with each error and a string in
 the validation's allocator, and its callable must outlive every outcome that
 writes a message with it.
+
+The parameters a template may name:
+
+[cols="1,4"]
+|===
+| Parameter | What it writes
+
+| `\{expected}`
+| The keyword's value as compact JSON, cut to 64 bytes on a code point; for
+`type`, the type names joined by "or".
+
+| `\{received}`
+| The value found, the same way; for `type`, its type name.
+
+| `\{count}`
+| The number measured: a length, a count of items, properties or matches, or
+the depth limit.
+
+| `\{names}`
+| The property names, each quoted, joined by ", ".
+
+| `\{indices}`
+| The item indices, joined by ", ".
+
+| `\{keyword}`
+| The keyword's name, as a user keyword's message names it.
+|===
+
+The English message, then a hook's:
+
+[source]
+----
+include::{examples}/json_schema_messages.cpp[tag=messages,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_messages.expected[]
+----
+
+[#json_schema-translations]
+=== Translations
+
+`i18n/webcpp_json_schema.pot` lists the templates for translators: the domain
+`webcpp_json_schema`, one entry per error kind, its context (`msgctxt`) the
+kind's name and its `msgid` the English template. `tools/make_pot.cpp` prints
+it from the table, and a test fails when the two differ, so a catalogue made
+from it misses no template.
+
+`<webcpp/json_schema/output/locale.hpp>`, which the convenience header leaves
+out, gives `locale_messages`, a ready hook over Boost.Locale. It translates
+each template in the domain, its kind's name the context, through the
+locale's catalogue, and fills the translation's parameters, which keep their
+names. A template the catalogue does not translate stays English, as every
+one does under a locale without a catalogue. Boost.Locale is compiled and
+throws: a program that includes the header links `/webcpp//boost_locale`,
+builds with exceptions, and runs natively, on wasip2 and on wasip3. Under
+`WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS` the header stops compilation, naming
+Boost.Locale. Boost.Locale allocates outside the validation's allocators.
+
+The locale test makes its catalogue in memory, so that it needs no file:
+
+[source]
+----
+include::{library-root}/test/locale_test.cpp[tag=catalogue,indent=0]
+----
+
+A hook made from that locale, `js::locale_messages<> hook(locale)`, given as
+`validate_options::messages`, writes `type`'s message as "Esperado string,
+encontrado integer."

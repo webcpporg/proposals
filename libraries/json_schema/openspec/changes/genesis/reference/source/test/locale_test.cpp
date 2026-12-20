@@ -28,6 +28,7 @@ namespace {
 // A pt_BR catalogue of the domain webcpp_json_schema that translates one template, type's, in its
 // context, with its two parameters.
 std::locale brazilian() {
+    // tag::catalogue[]
     static const std::vector<char> catalogue = webcpp::test::mo({
         {
             std::string("type") + '\x04' + "Expected {expected} but found {received}.",
@@ -42,6 +43,7 @@ std::locale brazilian() {
     info.domains.emplace_back("webcpp_json_schema");
     info.callback = [](const std::string&, const std::string&) { return catalogue; };
     return {std::locale::classic(), boost::locale::gnu_gettext::create_messages_facet<char>(info)};
+    // end::catalogue[]
 }
 
 // The message of the first error of kind, under hook.
