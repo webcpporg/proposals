@@ -10036,7 +10036,80 @@ $G commit -m "json_schema: equivalence of two IR graphs, modulo the emitter's ow
 
 ### Task E4.2: The emitter, 2020-12
 
-Runs alongside E4.1 (slug `emitter`).
+> **Done 2026-12-20.** `source/` supersedes the steps below in these points:
+> - there is no `~/dev/webcpp-json-schema-e4`, no `task_worktree`, no `merge_task` and no library
+>   commit, and this task did not run alongside E4.1, which was done first: the work was built
+>   and tested in the local test copy (`webcpp-local-test`, json_schema branch `proposals-e4`,
+>   this repository's `source/` overlaid and staged, never committed) and is committed here only,
+>   under `source/`. Step 5 is that commit;
+> - the library is on E2, so references exist: the test runs its references cases always, and
+>   `WEBCPP_TEST_JSON_SCHEMA_WITH_REFERENCES` is defined nowhere;
+> - Step 2 stopped before any compile: b2 refused the Jamfile, `webcpp.headers-alone ...
+>   matches no public header`, the headers not existing yet;
+> - spec 4.10 is not in this repository, so `unrepresentable`, `emit_options` and `emitted` are the
+>   plan's usages, in `emitter/emit.hpp`: `emit_options` has `on_unrepresentable`,
+>   `write_schema_keyword`, `storage` and `scratch` (a resource for the emitter's own tables, the
+>   default one when null), `emitted` has `schema` and `components`, which stays null until
+>   E4.3. `detail/emitter/writer.hpp` does not include `emit.hpp`: it takes a small
+>   `writer_options` of its own;
+> - 2020-12 is the only target written. The plan says the other targets are written in 2020-12's
+>   forms for now; they are instead refused with `errc::unrepresentable` (`where` empty, `what`
+>   "the target dialect"), so that nothing is written wrongly. E4.3 writes the rest;
+> - the cycle colouring in `reach.hpp` is not written. A cycle needs no marking: one the root is
+>   not on is entered from outside, so its first node has two edges and is extracted, and one
+>   that passes a `$ref` target, a definition or the root of a resource stops there. The writer's
+>   own record of the nodes it has written ends any descent that would still go round, with a
+>   reference to where that node is, so a graph built in code cannot loop it. The test has the
+>   cycle through the root and the cycle beside it;
+> - the analysis is a class, `detail::reach_plan<Traits>`, one preorder walk, the first subschema
+>   of a node first. A node is extracted when a `$ref` targets it or it has two edges, unless it
+>   is the output's root, the root of another resource, a definition (it keeps its name, and the
+>   place its first `$defs` gives it, whichever edge reaches it first) or a boolean that no `$ref`
+>   targets (written where it stands). The numbers `__schema<N>` run from 0 in order of first
+>   reach, once for the whole output, and skip any `N` that a definition already named
+>   `__schema<N>` holds, so that a schema emitted again keeps its text;
+> - a `$ref` is always written from where its target now is (`#`, `#/$defs/<name>`, the path of a
+>   definition in place, the URI of another resource and the pointer inside it), percent-encoded
+>   as a URI fragment; the URI as written is not kept. A `$dynamicRef` is written as it was;
+> - the resources: the root of another resource that a `$ref` or a `$dynamicRef` leads to, and
+>   that the walk did not reach, is embedded as `__resource<N>` in the output's `$defs`, after the
+>   definitions; one reached by the walk (a nested `$id`) stays where it is. A node extracted
+>   from such a resource goes under that resource's own `$defs`. `emit(doc, root, ...)` with a
+>   root that is not the document's writes what a `$ref` leads to from outside it under its
+>   definitions;
+> - `ignored` keywords are not written. A `$dynamicAnchor` is written as that and not also as
+>   `$anchor` (the document holds both); a node with two anchors of a kind, or an anchor
+>   without a name (`$recursiveAnchor`), is unrepresentable. So are a `$recursiveRef`, a `type`
+>   with `integer_by_value` false, a user keyword that has no source, and a bound that no double
+>   holds as the same number (its shortest text is read back and compared); a `type` keeps the
+>   order it was written in, and the writer's own order when built in code;
+> - Boost.JSON writes a double its own way (0.5 as `5E-1`), so the test compares numbers as
+>   values, and its serializer recurses, so the deep cases (50,000 levels, a chain of 20,000
+>   references) are checked by walking the output and by `ir::equivalent` against a reload, and
+>   are emitted into an arena: a value nested that deep is destroyed without recursion only in
+>   storage that frees nothing, which the caller passes as `storage`. The Jamfile line takes
+>   `$(.deep)` as `equivalent`'s does;
+> - the test has more cases than the plan's: 28 forms, each also round-tripped through the loader
+>   and `ir::equivalent` and emitted a second time to the same text; the numbers; the order of the
+>   keys; shared, cyclic, mutual and nested definitions, and names a pointer and a URI escape;
+>   nested and registry resources, `$dynamicRef` into another one, and their numbering;
+>   graphs built in code (a shared node, a shared boolean, the root of a resource shared, a cycle
+>   through the root and one beside it, a definition that is also used, a resource nested whose
+>   node is extracted, two anchors); the refusals, with `where` and `what`, and `drop`;
+>   an unknown keyword the options ignore; an explicit root; a target that is not 2020-12; the
+>   allocation of the output and of the scratch, also when the emit fails;
+> - the mutation check: 43 changes to `reach.hpp` and `writer.hpp`, one for each rule and
+>   payload. The first run left seven alive (the case of `emit` from a subschema with a `$ref` to
+>   outside it, the path of a node extracted in a nested resource, a name with a leading zero,
+>   a number a double holds differently, a boolean root of a resource that is `false`, an `$id`
+>   on the document's root when it is not the output's, and two anchors of a kind); the cases
+>   above close them, and the last run, on the code as committed, failed the test for all 43 (one
+>   by never ending);
+> - clang-tidy on the new headers and test, with the lint's arguments and a database of
+>   `b2 -n -a`, finds nothing. The lint fails where it did before this task (its clang-tidy step,
+>   the fluent chain of `test/dynamic_test.cpp:90`) and in two places of earlier commits,
+>   `suite/runner_test.cpp` (fluent chains) and `custom_meta_schema_test.cpp` (JSON literals),
+>   which are not this task's.
 
 **Files:**
 - Create:

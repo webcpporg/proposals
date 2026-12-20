@@ -46,7 +46,8 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E3.3 | done: every report of the suite valid against the official output schema; no renderer needed a change (the plan's note says where the code differs) |
 | E3.4 | done: a golden per message kind, the example `json_schema_messages`, and the page's messages and translations (the plan's note says where the code differs) |
 | E4.1 | done: `ir::equivalent`, an iterative walk with the emitter's rewrites forgiven, mutation-checked (the plan's note says where the code differs) |
-| E4.2 to E4.4, E5, P | not started |
+| E4.2 | done: the emitter, 2020-12: shared nodes and cycles written once under `$defs`, other resources embedded, a fixed key order; mutation-checked (the plan's note says where the code differs) |
+| E4.3 to E4.4, E5, P | not started |
 
 ## What was measured
 
@@ -160,6 +161,14 @@ passes only in a container of 1750 MB (at 1200 MB cc1plus swaps for over twenty 
 `ir` and the header-alone target pass at the default. clang-tidy and clang-format (the wasi-sdk
 ones the lint names) find nothing in the new files. The lint fails as the plan's note says;
 doc-check was not run, no page changed.
+
+E4.2, on 2026-12-20, in the local test copy on proposals' source as of `963702dd`: the targets
+rebuilt passed on native (21), wasip2 and wasip3 (21 each) and Emscripten (20), `emitter` and the
+three header-alone targets of the emitter among them. On wasip2, wasip3 and Emscripten
+`suite_runner` still does not build, as for E4.1; this task did not touch it. On GCC 15 `emitter`
+passes in a container of 1750 MB and the header-alone targets at the default. clang-tidy and
+clang-format (the wasi-sdk ones the lint names) find nothing in the new files. The lint fails as
+the plan's note says; doc-check was not run, no page changed.
 
 E2 review, on 2026-12-20: with the suite pinned at `5b0ee16`, the verdict and output runners
 share one list. In standalone builds, each has 1,457 passes, 880 matching compile refusals
