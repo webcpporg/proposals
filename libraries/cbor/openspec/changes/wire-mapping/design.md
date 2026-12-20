@@ -92,7 +92,11 @@ leave diagnostics and specialization ownership at the old location.
 
 For option D, the owning decode and the direct hook use the same reader and error
 translation. The public entry resets diagnostics once. The direct hook fills the
-supplied object. A late refusal can leave partial fields. No temporary DOM or
+supplied object. When the input span exceeds the configured byte budget,
+the adapter checks the read settings and reports the refusal before passing
+any event to Wire. Invalid settings take priority. This constant-time check
+needs no preliminary traversal. Incremental parsing continues to charge
+bytes as they arrive. A late refusal can leave partial fields. No temporary DOM or
 whole-object backup is required. Decoding into a temporary and moving it would
 discard reserved capacity and exclude nonassignable values.
 

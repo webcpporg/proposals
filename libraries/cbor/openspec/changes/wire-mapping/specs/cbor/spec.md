@@ -75,6 +75,12 @@ failures SHALL leave the destination unchanged. Later failures MAY leave partial
 updates in a reusable destination. A type with explicit value traits SHALL retain
 their precedence without a decode-and-assign fallback.
 
+#### Scenario: Refuse an oversized complete array
+
+- **GIVEN** a destination containing `[9, 8]` and a two-byte read budget
+- **WHEN** the caller decodes `82 01 02` into it
+- **THEN** the collector reports `size_limit` at offset zero without a path, the destination retains both elements and a three-byte retry reuses the allocation
+
 #### Scenario: Reuse after a rejected record
 
 - **WHEN** a caller supplies a destination with reserved storage, decodes a malformed record and then a valid one

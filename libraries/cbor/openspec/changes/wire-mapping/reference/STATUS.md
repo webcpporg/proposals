@@ -13,13 +13,13 @@ The migration must be qualified at the new revisions before release.
 
 ## Unified implementation
 
-Review the [CBOR component](https://github.com/webcpporg/proposals/tree/c74940f21e0574e8dbfba1b1ac53f155cc7b8f91/libraries/data_formats/openspec/changes/genesis/reference/source/include/webcpp/data_formats/cbor)
+Review the [CBOR component](https://github.com/webcpporg/proposals/tree/ded2a7b5e0494ffb39c4dc7b240459f03a737a0b/libraries/data_formats/openspec/changes/genesis/reference/source/include/webcpp/data_formats/cbor)
 with [Codecs direct input](https://github.com/webcpporg/codecs/tree/35871d37a46521287f9c72400947221c6a96ec56).
-The [Wire guide](https://github.com/webcpporg/proposals/blob/c74940f21e0574e8dbfba1b1ac53f155cc7b8f91/libraries/data_formats/openspec/changes/genesis/reference/source/doc/cbor/wire.adoc)
-and [example](https://github.com/webcpporg/proposals/blob/c74940f21e0574e8dbfba1b1ac53f155cc7b8f91/libraries/data_formats/openspec/changes/genesis/reference/source/example/cbor/wire.cpp)
+The [Wire guide](https://github.com/webcpporg/proposals/blob/ded2a7b5e0494ffb39c4dc7b240459f03a737a0b/libraries/data_formats/openspec/changes/genesis/reference/source/doc/cbor/wire.adoc)
+and [example](https://github.com/webcpporg/proposals/blob/ded2a7b5e0494ffb39c4dc7b240459f03a737a0b/libraries/data_formats/openspec/changes/genesis/reference/source/example/cbor/wire.cpp)
 use `/webcpp/data_formats//cbor_wire` and `/webcpp/data_formats//cbor_codecs` together.
 
-The [event location](https://github.com/webcpporg/proposals/blob/c74940f21e0574e8dbfba1b1ac53f155cc7b8f91/libraries/data_formats/openspec/changes/genesis/reference/source/include/webcpp/data_formats/cbor/events.hpp)
+The [event location](https://github.com/webcpporg/proposals/blob/ded2a7b5e0494ffb39c4dc7b240459f03a737a0b/libraries/data_formats/openspec/changes/genesis/reference/source/include/webcpp/data_formats/cbor/events.hpp)
 now includes `non_preferred`. Replace two-name structured bindings with named
 field access when migrating a consumer that records the physical offsets.
 
@@ -29,6 +29,23 @@ then verifies that forwarding refuses the representation before writing
 any bytes. The program passed with exceptions enabled and disabled on
 Apple Clang 21, C++23 and Boost 1.93.0. Its include paths contained the
 unified library, Wire and Config. It needed no Codecs headers.
+
+The [input budget example](budget.cpp) reads a complete array into a PMR
+vector. On `10bb48a4` the first element changed before the size error and
+the example exited with code 2 in both exception modes. On `ded2a7b5`
+it preserved the original elements and storage, reported the refusal at
+offset zero and reused the storage on an exact-limit retry. The example
+and the forwarding program both passed in both modes with Apple Clang 21,
+C++23 and Boost 1.93.0. The budget example needs the optional Codecs
+adapter and its dependencies.
+
+Neither standalone revision exposes the direct hook. Both rejected a
+minimal consumer at compile time with exceptions enabled and disabled.
+In isolated copies with the two unified Wire adapter headers from
+`10bb48a4` adapted to the former namespace, both the direct consumer
+and the diagnostic and storage checks passed on each line in both modes.
+These copies do not qualify the original commits or an integrated
+editable implementation. Task 4.2 remains open.
 
 The integrated builds at `c74940f2` ran `cbor_wire_stack` in debug mode with
 exceptions on and off on WASIp2, WASIp3 and Emscripten. All six passed.
