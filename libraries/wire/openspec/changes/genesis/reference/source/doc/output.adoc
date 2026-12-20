@@ -92,9 +92,10 @@ style of Boost.JSON's `serializer`:
   the filled prefix;
 * a zero-sized buffer while output is pending reports `insufficient_buffer` without progress,
   and a read after completion succeeds with nothing;
-* the first failure persists until `reset` and invalidates every byte produced before it; a
-  step that throws records `invalid_state`, unbinds the source and lets the exception
-  propagate;
+* the first failure persists until `reset` and invalidates every byte produced before it.
+  If planning or writing raises an exception, the serializer records the binding's
+  `invalid_state`, unbinds the source and propagates the original exception.
+  A further read reports that error without repeating the plan or writing bytes.
 * the throwing overloads `read(data, n)` and `read(array)` exist when exceptions are enabled.
 
 A format describes itself with a few names:

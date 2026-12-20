@@ -8,6 +8,7 @@
 
 #include <boost/core/lightweight_test.hpp>
 #include <boost/describe.hpp>
+#include <boost/throw_exception.hpp>
 
 #include <array>
 #include <concepts>
@@ -18,6 +19,7 @@
 #include <memory>
 #include <optional>
 #include <span>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -261,6 +263,52 @@ void serializer_recovery(refusal fail, wire::errc reason) {
     BOOST_TEST_EQ(observed.plans, 3u);
 }
 
+#ifndef WEBCPP_WIRE_NO_EXCEPTIONS
+struct interrupted_format : planned_format {
+    struct binding : ::binding {
+        static error_code error(wire::errc reason) {
+            if (reason == wire::errc::invalid_state) {
+                return boost::system::errc::make_error_code(
+                    boost::system::errc::operation_canceled);
+            }
+            return wire::make_error_code(reason);
+        }
+    };
+
+    static void plan(std::string const& source, pull_encoder& encoder, error_code& ec) {
+        planned_format::plan(source, encoder, ec);
+        // Interrupt only the first plan, after recording state in the encoder.
+        if (encoder.options.observed->plans == 1) {
+            boost::throw_exception(std::runtime_error("planning interrupted"));
+        }
+    }
+};
+
+void interrupted_plan() {
+    calls observed;
+    wire::basic_serializer<interrupted_format> serial;
+    std::string const old = "old";
+    std::string const fresh = "fresh";
+    std::array<char, 8> data{};
+    error_code ec;
+    serial.reset(&old, {.observed = &observed});
+    BOOST_TEST_THROWS(serial.read(data.data(), data.size(), ec), std::runtime_error);
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        ec.clear();
+        BOOST_TEST(serial.read(data.data(), data.size(), ec).empty());
+        BOOST_TEST(ec == boost::system::errc::operation_canceled);
+        BOOST_TEST(!serial.done());
+        BOOST_TEST_EQ(observed.plans, 1u);
+        BOOST_TEST_EQ(observed.writes, 0u);
+    }
+    serial.reset(&fresh, {.observed = &observed});
+    BOOST_TEST_EQ(serial.read(data.data(), data.size(), ec), "<fresh>");
+    BOOST_TEST(!ec && serial.done());
+    BOOST_TEST_EQ(observed.plans, 2u);
+    BOOST_TEST_EQ(observed.writes, 1u);
+}
+#endif
+
 void segmented_packet() {
     wire::packet packet;
     wire::packet_sink const handle{&packet};
@@ -337,6 +385,9 @@ int main() {
     traversal_retries();
     serializer_recovery(refusal::plan, wire::errc::output_limit_exceeded);
     serializer_recovery(refusal::write, wire::errc::sink_rejected);
+#ifndef WEBCPP_WIRE_NO_EXCEPTIONS
+    interrupted_plan();
+#endif
     segmented_packet();
     sink_boundaries();
     return boost::report_errors();

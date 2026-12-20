@@ -108,6 +108,19 @@ overflow distinctly.
 - **WHEN** a typed reader consumes them
 - **THEN** the destination equals the manifest each time
 
+#### Scenario: W09 Consecutive roots
+
+- **GIVEN** a cursor with two integers and a reader that completed the first
+- **WHEN** the caller drives the completed reader again
+- **THEN** it reports `invalid_state` and leaves the cursor on the second integer
+- **AND** a new reader can consume the second integer
+
+#### Scenario: W09 Interrupted construction
+
+- **WHEN** construction of a temporary root or a mapped value raises an exception
+- **THEN** the reader propagates the exception without publishing the incomplete object
+- **AND** further delivery reports `invalid_state` without advancing the cursor
+
 ### Requirement: W10 Pull serializer
 
 `reset(&source)` SHALL bind without writing. `read` SHALL write only produced bytes, report zero
@@ -119,6 +132,13 @@ reset.
 - **GIVEN** a serializer that completed one object
 - **WHEN** it is reset with a different object
 - **THEN** it writes the second object completely
+
+#### Scenario: W10 Interrupted plan
+
+- **GIVEN** a planner that modifies the encoder and then raises an exception
+- **WHEN** the caller catches the exception and attempts another read
+- **THEN** the read reports the binding's `invalid_state` without planning again or writing bytes
+- **AND** resetting to a new source permits a fresh plan and complete output
 
 ### Requirement: W11 Loss-checked bridge
 

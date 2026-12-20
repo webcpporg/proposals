@@ -7,12 +7,15 @@
 #include <webcpp/wire.hpp>
 
 #include <boost/core/lightweight_test.hpp>
+#include <boost/throw_exception.hpp>
 
 #include <array>
 #include <concepts>
 #include <cstddef>
+#include <exception>
 #include <initializer_list>
 #include <list>
+#include <map>
 #include <ranges>
 #include <span>
 #include <string>
@@ -190,6 +193,139 @@ struct checked_binding {
     }
 };
 
+void consecutive_roots() {
+    std::array const events{wire::make_integer(7), wire::make_integer(11)};
+    cursor in{.events = events};
+    int first = 0;
+    wire::typed_reader<int, checked_binding> reader(first);
+    error_code ec;
+    BOOST_TEST(wire::drive(in, reader, ec) == wire::drive_status::stopped);
+    BOOST_TEST(!ec && reader.done() && first == 7);
+    BOOST_TEST_EQ(in.at, 1u);
+
+    // A completed reader cannot claim the next root, even after the caller resumes the pump.
+    BOOST_TEST(wire::drive(in, reader, ec) == wire::drive_status::failed);
+    BOOST_TEST(ec == wire::errc::invalid_state && reader.done() && first == 7);
+    BOOST_TEST(!in.done() && in.current().argument == 11);
+    BOOST_TEST_EQ(in.advances, 1u);
+    BOOST_TEST_EQ(in.skips, 0u);
+
+    ec.clear();
+    int second = 0;
+    wire::typed_reader<int, checked_binding> next(second);
+    BOOST_TEST(wire::drive(in, next, ec) == wire::drive_status::stopped);
+    BOOST_TEST(!ec && next.done() && second == 11 && in.done());
+    BOOST_TEST_EQ(in.advances, 2u);
+}
+
+#ifndef WEBCPP_WIRE_NO_EXCEPTIONS
+struct construction_failure : std::exception {};
+
+// A staged root has no allocator. Mapped values get a per-destination construction counter.
+struct guarded_number {
+    struct allocator_type {
+        std::size_t* attempts{};
+    };
+
+    int value{};
+
+    guarded_number() { boost::throw_exception(construction_failure{}); }
+
+    explicit guarded_number(int initial) : value(initial) {}
+
+    explicit guarded_number(allocator_type const& probe) {
+        if (++*probe.attempts == 2) {
+            boost::throw_exception(construction_failure{});
+        }
+    }
+};
+
+struct number_map : std::map<int, guarded_number> {
+    guarded_number::allocator_type probe;
+
+    [[nodiscard]] guarded_number::allocator_type get_allocator() const noexcept { return probe; }
+};
+
+struct number_binding : checked_binding {
+    template <class T>
+    static constexpr bool leaf = std::same_as<T, guarded_number> || std::same_as<T, int>;
+
+    template <class T>
+    static constexpr bool map_key = std::same_as<T, int>;
+
+    static wire::accept accept_leaf(guarded_number& out, wire::event const& e, error_code& ec) {
+        auto const number = wire::to_integer<int>(e);
+        if (!number) {
+            ec = number.error();
+            return wire::accept::failed;
+        }
+        out.value = *number;
+        return wire::accept::complete;
+    }
+};
+
+void interrupted_construction(cursor& in, auto& reader, std::size_t rejected) {
+    error_code ec;
+    BOOST_TEST_THROWS(wire::drive(in, reader, ec), construction_failure);
+    BOOST_TEST(!ec && !reader.done() && !in.done());
+    BOOST_TEST_EQ(in.at, rejected);
+    for (int attempt = 0; attempt < 2; ++attempt) {
+        ec.clear();
+        BOOST_TEST(wire::drive(in, reader, ec) == wire::drive_status::failed);
+        BOOST_TEST(ec == wire::errc::invalid_state && !reader.done());
+        BOOST_TEST(!in.error() && !in.done());
+        BOOST_TEST_EQ(in.at, rejected);
+        BOOST_TEST_EQ(in.advances, rejected);
+    }
+}
+
+void interrupted_map_value() {
+    using enum wire::event_kind;
+    std::array const events{
+        wire::event{.kind = begin_map, .count = 2},
+        wire::event{.kind = integer, .where = wire::position::key, .depth = 1, .argument = 1},
+        wire::event{.kind = integer, .where = wire::position::value, .depth = 1, .argument = 7},
+        wire::event{.kind = integer, .where = wire::position::key, .depth = 1, .argument = 2},
+        wire::event{.kind = integer, .where = wire::position::value, .depth = 1, .argument = 11},
+        wire::event{.kind = end_map},
+    };
+    std::size_t attempts = 0;
+    number_map out;
+    out.probe.attempts = &attempts;
+    cursor in{.events = events};
+    wire::typed_reader<number_map, number_binding> reader(out);
+    // The second key triggers construction of its mapped value before the cursor advances.
+    interrupted_construction(in, reader, 3);
+    BOOST_TEST_EQ(attempts, 2u);
+    BOOST_TEST(out.size() == 1 && out.contains(1) && out.at(1).value == 7);
+
+    cursor replay{.events = events};
+    wire::typed_reader<number_map, number_binding> fresh(out);
+    error_code ec;
+    BOOST_TEST(wire::drive(replay, fresh, ec) == wire::drive_status::stopped);
+    BOOST_TEST(!ec && fresh.done() && replay.done());
+    BOOST_TEST_EQ(attempts, 4u);
+    BOOST_TEST(out.size() == 2 && out.contains(1) && out.at(1).value == 7);
+    BOOST_TEST(out.contains(2) && out.at(2).value == 11);
+}
+
+void interrupted_root() {
+    std::array const events{wire::make_integer(7)};
+    cursor in{.events = events};
+    guarded_number out(42);
+    wire::typed_reader<guarded_number, number_binding> reader(out);
+    interrupted_construction(in, reader, 0);
+    BOOST_TEST_EQ(out.value, 42);
+
+    // A new reader in reuse mode can fill the existing object without staging a root.
+    wire::typed_reader<guarded_number, number_binding, true> fresh(out);
+    error_code ec;
+    BOOST_TEST(wire::drive(in, fresh, ec) == wire::drive_status::stopped);
+    BOOST_TEST(!ec && fresh.done() && in.done());
+    BOOST_TEST_EQ(out.value, 7);
+}
+#endif
+
 enum class rejection { full, boolean, pair, unchanged };
 
 // A destination with room for one complete value. The void response tests
@@ -259,6 +395,11 @@ void refused_insertion() {
 
 int main() {
     cursor_control();
+    consecutive_roots();
+#ifndef WEBCPP_WIRE_NO_EXCEPTIONS
+    interrupted_map_value();
+    interrupted_root();
+#endif
     fragment_retries();
     refused_insertion<rejection::full>();
     refused_insertion<rejection::boolean>();

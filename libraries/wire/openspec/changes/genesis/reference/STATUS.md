@@ -4,6 +4,23 @@
 (schema, events, storage, output, projection, forwarding and each header alone), seven compiled examples, the
 documentation page and the cross-format conformance suite (`test/conformance`).
 
+## Interrupted planning and input recovery
+
+On the reference at `3d9f2209`, a client interrupted the first planning
+operation after it changed the encoder. The next read planned again,
+returned three bytes and reported completion. With the shared guard,
+the client observed one planning call, no writes and no bytes before
+reset. The original exception propagated. Subsequent reads reported
+the binding's invalid state. A fresh source succeeded after reset.
+
+The [output tests](source/test/output_contracts.cpp) cover interruption
+and recovery. The [input tests](source/test/input_contracts.cpp) verify
+the next root survives a completed reader's refusal. With exceptions
+enabled they also check interrupted root and mapped value construction.
+Both test programs and their focused lint checks passed on Apple Clang
+21 and the pinned lint toolchain respectively in both modes. Integrated
+builds and release measurements for this change remain pending.
+
 ## Contract qualification
 
 At `e2decbc2`, complete names are matched in the input buffer during the

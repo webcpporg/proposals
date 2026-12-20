@@ -119,6 +119,12 @@ include::{examples}/pump.cpp[tag=cursor,indent=0]
 consumed the event: `drive` advances past it and returns `stopped`, and the next call resumes
 with the following event.
 
+A typed reader stops after one root. If another root follows, pass a new
+reader to `drive`. Reusing the completed reader reports `invalid_state`
+and leaves the cursor on the next root. After an exception while constructing
+a temporary root or a mapped value, discard the failed reader. A fresh reader
+can reuse the destination with a new input.
+
 [source,cpp]
 ----
 include::{examples}/pump.cpp[tag=stop,indent=0]

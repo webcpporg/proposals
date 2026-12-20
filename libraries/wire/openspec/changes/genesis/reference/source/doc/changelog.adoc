@@ -21,7 +21,7 @@ section describes changes for the next version of the collection.
 * Added stateful input, storage reuse, name validation, source constraints and a record header hook.
 * Added 64-bit offsets, sticky cursor errors, lazy key diagnostics, definite string fragments and container subtypes.
 * Changed the event bridge to reject non-preferred heads it could not reproduce.
-* Fixed premature completion after a writer refused the first operation of an output traversal.
+* Fixed premature completion after a refused first operation and prevented retries after a serializer planning exception.
 * Fixed publication of a missing or previously published element when reusing a vector destination.
 * Changed record key lookup to borrow complete names and copy only fragments.
 * Fixed termination when a memory resource refused storage for a nested PMR vector with checked MSVC iterators.

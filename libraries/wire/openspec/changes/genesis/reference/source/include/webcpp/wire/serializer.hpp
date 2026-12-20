@@ -73,25 +73,27 @@ template <pull_format F>
 class basic_serializer {
     using code = boost::system::error_code;
     using encoder_type = F::pull_encoder;
+    using operation = boost::compat::move_only_function<code(encoder_type&)>;
 
     std::unique_ptr<packet> packet_ = std::make_unique<packet>();
     std::optional<encoder_type> encoder_;
-    boost::compat::move_only_function<code(encoder_type&)> step_;
-    boost::compat::move_only_function<code(encoder_type&)> plan_;
+    operation step_;
+    operation plan_;
     code failure_;
     bool done_{};
 
-    // A step that throws leaves the output unusable: record the failure,
-    // unbind, and let the exception propagate, as Bencode's serializer does.
-    code step(encoder_type& e) {
+    // Planning and writing can both leave partial state in the encoder.
+    // Unbind both operations before propagating an exception.
+    code invoke(operation& action, encoder_type& e) {
 #ifndef WEBCPP_WIRE_NO_EXCEPTIONS
         try {
 #endif
-            return step_(e);
+            return action(e);
 #ifndef WEBCPP_WIRE_NO_EXCEPTIONS
         } catch (...) {
             failure_ = failure<typename F::binding>(errc::invalid_state);
             step_ = nullptr;
+            plan_ = nullptr;
             std::rethrow_exception(std::current_exception());
         }
 #endif
@@ -120,8 +122,8 @@ public:
         requires source_for<T, typename F::binding> &&
                  (!requires { F::template source<T>; } || F::template source<T>)
     void reset(T const* source, F::options_type options = {}) {
-        decltype(step_) step;
-        decltype(plan_) plan;
+        operation step;
+        operation plan;
         if (source) {
             step = [t = output_traversal<T, typename F::binding>(*source)](
                        encoder_type& e) mutable -> code {
@@ -154,7 +156,8 @@ public:
 
         Zero capacity while output is pending reports insufficient_buffer
         without progress. After completion, reads succeed and return an
-        empty span.
+        empty span. If planning or writing raises an exception, it propagates
+        and subsequent reads report the binding's invalid_state until reset.
         @param buffer Writable storage disjoint from the source.
         @param ec Cleared on success, else the sticky failure.
         @return The filled prefix of the buffer.
@@ -175,7 +178,7 @@ public:
         }
         auto& encoder = *encoder_;
         if (plan_) {
-            failure_ = plan_(encoder);
+            failure_ = invoke(plan_, encoder);
             plan_ = nullptr;
             ec = failure_;
             if (ec) {
@@ -190,7 +193,7 @@ public:
                     step_ = nullptr;
                     break;
                 }
-                failure_ = step(encoder);
+                failure_ = invoke(step_, encoder);
                 if (failure_) {
                     ec = failure_;
                     step_ = nullptr;

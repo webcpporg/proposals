@@ -100,7 +100,10 @@ destination. The caller must check the result before publishing the object.
 `read`, holds one encoder operation in a packet (inline bytes, an overflow buffer bounded by one
 operation, borrowed payload), splits tokens across reads, reports zero capacity and keeps the
 first failure. Formats whose lengths precede content supply a checked sizing pass (`plan`) over
-the repeatable source. Rejected: rendering the document into a hidden string.
+the repeatable source. Planning and writing share one exception boundary.
+Both can mutate encoder state before failing. Unbind both callbacks on an
+exception so a later read cannot repeat a partially completed operation.
+Rendering the document into a hidden string would defeat bounded output.
 
 ### D10. Bridges declare what they can represent
 

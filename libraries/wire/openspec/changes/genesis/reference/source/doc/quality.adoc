@@ -125,10 +125,12 @@ The core tests use toy bindings only, so they build without any format:
   1, 2, 3, 7 and 4096 bytes and reuse, and the bridge (<<wire-invariant-6,guarantee 6>>,
   <<wire-invariant-7,guarantee 7>>, <<wire-invariant-9,guarantee 9>> to <<wire-invariant-13,guarantee 13>>);
 * `test/input_contracts.cpp` uses scripted cursors and destinations to check
-  failure precedence, retry of fragment events and insertion responses.
+  failure precedence, retry of fragment events, insertion responses and the next
+  root after completion. It also interrupts construction of a root and a mapped value.
 * `test/output_contracts.cpp` refuses each operation in turn, checks that the
   next call repeats that exact operation and verifies move-only results,
-  serializer reset, partial reads and patch bounds.
+  serializer reset, partial reads and patch bounds. A planner interrupted after
+  modifying its encoder must stay inactive until reset.
 * `test/hardening.cpp`: the eligibility rules, empty records, unknown keys on canonical
   views, a hostile size hint and a throwing serializer step (<<wire-invariant-12,guarantee 12>>,
   <<wire-invariant-14,guarantee 14>>);
