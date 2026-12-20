@@ -142,7 +142,7 @@ void what_the_check_does_not_see() {
     BOOST_TEST_EQ(answer(R"({"not": {"$id": 3}})"), "violation /not/$id type");
 }
 
-// A number its double does not hold is judged by the load, which reads the exact one.
+// Both the verdict and the first error use the parsed numbers.
 void a_number_no_double_holds() {
     const auto of = [](std::string_view schema) {
         const auto parsed = js::parse(schema);
@@ -154,6 +154,20 @@ void a_number_no_double_holds() {
     BOOST_TEST_EQ(of(R"({"multipleOf": 0})"), "/multipleOf");
     BOOST_TEST_EQ(of(R"({"multipleOf": 1e-330, "minLength": -1})"), "/minLength");
     BOOST_TEST_EQ(answer(R"({"multipleOf": 0})"), "violation /multipleOf exclusiveMinimum");
+    constexpr std::string_view bad = R"({"multipleOf": 1e-330, "$recursiveRef": true})";
+    const auto refused = validator.compile(*js::parse(bad));
+    if (BOOST_TEST(refused.has_error())) {
+        BOOST_TEST(refused.error().code == js::errc::meta_schema_violation);
+        BOOST_TEST_EQ(std::string_view(refused.error().where), "/$recursiveRef");
+    }
+    js::registry registry;
+    BOOST_TEST(registry.add("urn:bad", *js::parse(bad)).has_value());
+    const auto reached =
+        validator.compile(*js::parse(R"({"$ref": "urn:bad"})"), {.registry = &registry});
+    if (BOOST_TEST(reached.has_error())) {
+        BOOST_TEST(reached.error().code == js::errc::meta_schema_violation);
+        BOOST_TEST_EQ(std::string_view(reached.error().where), "urn:bad#/$recursiveRef");
+    }
 }
 
 // One meta-schema is compiled for a compile, however many documents it reads.

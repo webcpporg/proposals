@@ -16,12 +16,14 @@
 
 #include <webcpp/json_schema/detail/dialects/keyword_table.hpp>
 #include <webcpp/json_schema/detail/json/exact_handler.hpp>
+#include <webcpp/json_schema/detail/json/exact_values.hpp>
 #include <webcpp/json_schema/detail/json/pointer.hpp>
 #include <webcpp/json_schema/detail/json/utf8.hpp>
 #include <webcpp/json_schema/detail/loader/dialects.hpp>
 #include <webcpp/json_schema/detail/loader/readers.hpp>
 #include <webcpp/json_schema/detail/loader/resolve.hpp>
 #include <webcpp/json_schema/detail/loader/resources.hpp>
+#include <webcpp/json_schema/detail/memory/resource.hpp>
 #include <webcpp/json_schema/detail/uri/rfc3986.hpp>
 #include <webcpp/json_schema/dialects/dialect.hpp>
 #include <webcpp/json_schema/errors.hpp>
@@ -162,13 +164,16 @@ public:
     /**
      A walker which finds its dialects in `dialects`, with `options`; each must outlive it, as what
      `check` refers to must. It checks every document but the bundled ones with `check`, when
-     there is one.
+     there is one. When compiling a meta-schema, `operands` keeps the exact numbers of the values
+     the walk copies.
     */
     walker(dialect_finder<Traits>& dialects, const basic_compile_options<Traits>& options,
-           allocator_type allocator, std::optional<document_check<Traits>> check = std::nullopt)
+           allocator_type allocator, std::optional<document_check<Traits>> check = std::nullopt,
+           exact_values<Traits>* operands = nullptr)
         : dialects_(dialects),
           options_(options),
           check_(check),
+          operands_(operands),
           build_(allocator),
           keywords_(rebind<ir::keyword>(allocator)),
           held_keywords_(rebind<ir::keyword>(allocator)),
@@ -370,6 +375,11 @@ private:
                                           resource_uris retrieval,
                                           const resource_dialect* inherited) {
         const boost::json::value& root = build_.doc.value(fetched.value);
+        if (operands_ != nullptr && fetched.exact != nullptr && !fetched.exact->empty()) {
+            resource_of<allocator_type> scratch(build_.get_allocator());
+            operands_->add(root, *fetched.exact, build_.doc.string(retrieval.canonical),
+                           scratch.get());
+        }
         const ir::resource_id id = build_.resources.reserve({
             .uris = retrieval,
             .parent = build_.resources.next(),
@@ -866,6 +876,8 @@ private:
     const basic_compile_options<Traits>& options_;
     /** What checks each document, when something does. */
     std::optional<document_check<Traits>> check_;
+    /** Where a meta-schema compile keeps the exact values of its numeric operands. */
+    exact_values<Traits>* operands_;
     builder<Traits> build_;
     std::vector<ir::keyword, rebind<ir::keyword>> keywords_;
     std::vector<ir::keyword, rebind<ir::keyword>> held_keywords_;

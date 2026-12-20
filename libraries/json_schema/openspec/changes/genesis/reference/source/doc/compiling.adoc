@@ -26,8 +26,12 @@ A compile does more: before it reads the schema, it validates it against its
 dialect's meta-schema, and does the same for each document the schema reaches
 through the registry or the resolver. A schema the meta-schema refuses is
 `errc::meta_schema_violation`, `where` the first error's place in the schema
-and `what` the keyword of the meta-schema that refused it. The meta-schema is
-compiled once for each compile, which is most of the time a small schema
+and `what` the keyword of the meta-schema that refused it. Both the verdict
+and its diagnostic use the exact numbers preserved by `js::parse`, in the
+schema being checked and in the meta-schema's operands. If an assertion
+needs a number the selected type cannot represent, compilation returns
+`errc::invalid_number` at the number's source. The meta-schema is compiled
+once for each compile, which is most of the time a small schema
 takes; a `registry` in the options keeps the official one, so a program that
 compiles many schemas gives them all one, from one thread at a time.
 `validate_schema` turns the check off: the shape of each keyword's value is

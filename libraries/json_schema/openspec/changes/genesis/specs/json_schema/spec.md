@@ -507,7 +507,9 @@ The official meta-schemas of 2020-12 and its vocabularies, 2019-09 and its vocab
 - **THEN** the answer is the text of draft 7's meta-schema, as json-schema.org serves it
 
 ### Requirement: Meta-schema validation at compile
-With `validate_schema` (the default), `compile` SHALL validate the schema, and each document it reaches through the registry or the resolver, against its root's meta-schema, the bundled one of its dialect or the custom one its `$schema` names, before walking it; a violation MUST be `errc::meta_schema_violation` with `where` the first error's instance location in the schema, after the document's URI and a `#` when it is not the schema's own, and `what` its keyword. A bundled meta-schema SHALL be compiled once for a compile, or once for a registry, with the default options whatever the compile's are; a custom one once for each compile, with that compile's options but `unknown`, which is about the schema and not about what checks it, no registry keeping it. No meta-schema is checked against its own, so that one compile runs inside another and never more, and a bundled document is never checked. The check MUST descend as deep as a schema within `max_schema_depth` may, a deeper one being `errc::schema_too_deep`, and MUST leave to the walk a fault of a number whose double is not its value. `load`, and `compile` of an IR document, never check. With it off, the loader refuses shapes the meta-schema would refuse with `errc::invalid_keyword_value`.
+With `validate_schema` (the default), `compile` SHALL validate the schema, and each document it reaches through the registry or the resolver, against its root's meta-schema, the bundled one of its dialect or the custom one its `$schema` names, before walking it. A violation MUST be `errc::meta_schema_violation` with `where` the first error's instance location in the schema, after the document's URI and a `#` when it is not the schema's own, and `what` its keyword. A bundled meta-schema SHALL be compiled once for a compile, or once for a registry, with the default options whatever the compile's are. A custom one SHALL be compiled once for each compile, with that compile's options but `unknown`, which is about the schema and not about what checks it. No registry keeps a compiled custom meta-schema. No meta-schema is checked against its own, so that one compile runs inside another and never more, and a bundled document is never checked. The check MUST descend as deep as a schema within `max_schema_depth` may, a deeper one being `errc::schema_too_deep`. `load`, and `compile` of an IR document, never check. With it off, the loader refuses shapes the meta-schema would refuse with `errc::invalid_keyword_value`.
+
+Both the verdict and the diagnostic runs SHALL use the exact numbers preserved by `parse` for numeric bounds, `multipleOf`, integer-by-value checks, and equality. Equality SHALL use exact numbers in both documents, including those inside values compared by `const`, `enum`, and `uniqueItems`. When an assertion needs a number the selected traits cannot represent, the check MUST end with `errc::invalid_number` independently of the verdict of its surrounding applicators. The diagnostic SHALL give the number's pointer in `where`, prefixed by its source URI and a `#` when available, and the assertion's keyword in `what`.
 
 #### Scenario: A negative maxLength
 - **WHEN** `{"maxLength": -1}` is compiled with the default options
@@ -524,6 +526,14 @@ With `validate_schema` (the default), `compile` SHALL validate the schema, and e
 #### Scenario: A number no double holds
 - **WHEN** `{"multipleOf": 1e-330}`, read by `parse`, is compiled with the default options
 - **THEN** it compiles, though its double is 0
+
+#### Scenario: An exact number beside a separate violation
+- **WHEN** `{"multipleOf": 1e-330, "$recursiveRef": true}`, read by `parse`, is compiled against the bundled 2020-12 meta-schema
+- **THEN** the compile fails with `meta_schema_violation`, `where` `/$recursiveRef`
+
+#### Scenario: A custom meta-schema compares parsed constants
+- **WHEN** a custom meta-schema requires a property to equal `1e-330` and the schema supplies `2e-330`, both read by `parse`
+- **THEN** the compile fails with `meta_schema_violation` even though both doubles are 0
 
 ### Requirement: Vocabularies of a meta-schema
 A `$schema` that names no official dialect SHALL name a custom meta-schema, looked up in the registry, among the bundled ones and through the resolver; one that none has, or an official URI in another spelling, MUST be `errc::unknown_dialect`. Its dialect is the one its own `$schema` names, through any number of custom ones up to `max_schema_depth`, past which it is `errc::schema_too_deep`; meta-schemas that name each other are `errc::unknown_dialect`.

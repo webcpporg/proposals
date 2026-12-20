@@ -22,6 +22,7 @@
 #include <cmath>
 #include <cstddef>
 #include <memory_resource>
+#include <optional>
 
 namespace webcpp::json_schema::detail {
 
@@ -81,18 +82,21 @@ inline bool same_non_finite(double a, double b) noexcept {
     return a == b || (std::isnan(a) && std::isnan(b));
 }
 
-/**
- One pair: true when it is equal so far, having pushed the pairs of its children.
-
- Numbers compare by their exact decimals (`decompose_value`, `compare`): an int64, a uint64 and a
- finite double are equal when their values are, so `1` equals `1.0`, `-0.0` equals `0`, and a
- double is the decimal its shortest text denotes.
-*/
-inline bool equal_step(const value_pair& p, pair_stack& work) {
-    const auto left = decompose_value(*p.left);
-    const auto right = decompose_value(*p.right);
+/** Compares numeric values by the decimals their Boost.JSON representations denote. */
+inline std::optional<bool> equal_numbers(const boost::json::value& a, const boost::json::value& b) {
+    const auto left = decompose_value(a);
+    const auto right = decompose_value(b);
     if (left || right) {
         return left && right && compare(*left, *right) == 0;
+    }
+    return std::nullopt;
+}
+
+/** One pair: true when it is equal so far, having pushed the pairs of its children. */
+template <class EqualNumbers>
+bool equal_step(const value_pair& p, pair_stack& work, EqualNumbers& compare_numbers) {
+    if (const auto equal = compare_numbers(*p.left, *p.right)) {
+        return *equal;
     }
     if (p.left->kind() != p.right->kind()) {
         return false;
@@ -121,18 +125,25 @@ inline bool equal_step(const value_pair& p, pair_stack& work) {
  `std::pmr` resource, as in `deep_copy`: it is not a verdict, and json_schema reports no
  allocation failure as a value; built without exceptions, it ends the program.
 */
-inline bool equal(const boost::json::value& a, const boost::json::value& b,
-                  std::pmr::memory_resource& scratch) {
+template <class EqualNumbers>
+bool equal(const boost::json::value& a, const boost::json::value& b,
+           std::pmr::memory_resource& scratch, EqualNumbers compare_numbers) {
     pair_stack work{std::pmr::polymorphic_allocator<value_pair>(&scratch)};
     work.push_back({.left = &a, .right = &b});
     while (!work.empty()) {
         const value_pair p = work.back();
         work.pop_back();
-        if (!equal_step(p, work)) {
+        if (!equal_step(p, work, compare_numbers)) {
             return false;
         }
     }
     return true;
+}
+
+/** Compares ordinary JSON values using the numbers they hold. */
+inline bool equal(const boost::json::value& a, const boost::json::value& b,
+                  std::pmr::memory_resource& scratch) {
+    return equal(a, b, scratch, equal_numbers);
 }
 
 }  // namespace webcpp::json_schema::detail

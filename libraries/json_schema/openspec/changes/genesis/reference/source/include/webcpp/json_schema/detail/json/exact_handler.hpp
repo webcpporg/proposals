@@ -224,6 +224,15 @@ public:
         return found->second;
     }
 
+    /** Visits a node's children by their escaped tokens and indices. */
+    template <class Visitor>
+    void for_each_child(std::size_t parent, Visitor visit) const {
+        auto child = steps_.lower_bound(exact_table_step_view{.parent = parent, .token = {}});
+        for (; child != steps_.end() && child->first.parent == parent; ++child) {
+            visit(std::string_view(child->first.token), child->second);
+        }
+    }
+
     /** The child of `parent` whose escaped token is `token`, added when there is none. */
     std::size_t add_child(std::size_t parent, std::string_view token) {
         if (const auto child = child_of(parent, token)) {

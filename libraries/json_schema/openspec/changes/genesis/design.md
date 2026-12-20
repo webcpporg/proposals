@@ -394,8 +394,11 @@ solving their instance predicates. Lookup order: the document's resources, the
 user's `registry`, the bundled official meta-schemas (parsed only when referenced), the user's
 synchronous `resolver`; the library never touches network or disk; what was used is copied into
 the IR. `compile` validates each resource against its meta-schema by default
-(`validate_schema`), and a given registry caches the compiled meta-schemas. The suite's
-`remotes/` are registered under `http://localhost:1234/`.
+(`validate_schema`), and a given registry caches the compiled meta-schemas. The verdict and
+diagnostic use the same exact parsed numbers, including numeric operands from resources the
+meta-schema references. A numeric assertion that needs an unrepresentable value stops the
+check with `invalid_number`. This leaves vocabulary selection and the cache lifetime unchanged.
+The suite's `remotes/` are registered under `http://localhost:1234/`.
 
 ### D16. The compiled plan and the VM
 

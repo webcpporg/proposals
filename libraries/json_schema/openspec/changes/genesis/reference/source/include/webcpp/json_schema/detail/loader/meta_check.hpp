@@ -15,6 +15,7 @@
 
 #include <webcpp/json_schema/detail/compiler/compile.hpp>
 #include <webcpp/json_schema/detail/json/exact_handler.hpp>
+#include <webcpp/json_schema/detail/json/exact_values.hpp>
 #include <webcpp/json_schema/detail/json/pointer.hpp>
 #include <webcpp/json_schema/detail/json/value_arena.hpp>
 #include <webcpp/json_schema/detail/loader/dialects.hpp>
@@ -60,7 +61,8 @@ using compiled_handle = std::shared_ptr<const compiled_schema<Traits>>;
 template <traits Traits>
 result<compiled_handle<Traits>> compile_document(ir::basic_document<Traits>&& document,
                                                  const basic_compile_options<Traits>& options,
-                                                 const typename Traits::allocator_type& allocator) {
+                                                 const typename Traits::allocator_type& allocator,
+                                                 std::optional<exact_values<Traits>> numbers = {}) {
     auto code = compile_plan(document, allocator, options);
     if (!code) {
         return code.error();
@@ -68,8 +70,8 @@ result<compiled_handle<Traits>> compile_document(ir::basic_document<Traits>&& do
     using compiled = compiled_schema<Traits>;
     using rebound =
         std::allocator_traits<typename Traits::allocator_type>::template rebind_alloc<compiled>;
-    return compiled_handle<Traits>(
-        std::allocate_shared<compiled>(rebound(allocator), std::move(document), std::move(*code)));
+    return compiled_handle<Traits>(std::allocate_shared<compiled>(
+        rebound(allocator), std::move(document), std::move(*code), std::move(numbers)));
 }
 
 /**
@@ -111,8 +113,8 @@ public:
     /**
      Checks `document`, read as `read` says, against its meta-schema.
 
-     A fault of a number whose double is another is left to the load, which reads the exact one:
-     `1e-330`, a valid `multipleOf`, is 0 as a double.
+     The check uses the parsed numbers where the double differs. When a numeric assertion needs
+     a number the traits cannot represent, it returns @ref errc::invalid_number at its source.
 
      @param document The document.
      @param exact The exact numbers of its text, or null.
@@ -147,14 +149,23 @@ private:
     result<void> judge(const compiled_schema<Traits>& meta, const boost::json::value& document,
                        const exact_table<Traits>* exact, std::string_view uri) {
         resource_of<allocator_type> resource(allocator_);
+        exact_values<Traits> values(allocator_);
+        if (exact != nullptr) {
+            values.add(document, *exact, uri, resource.get());
+        }
+        const auto* numbers = values.empty() ? nullptr : &values;
         bool limited = false;
-        if (is_valid(meta, document, resource.get(), limited)) {
+        number_fault unsupported;
+        if (is_valid(meta, document, resource.get(), numbers, limited, unsupported)) {
             return {};
         }
         first_error_sink sink(resource.get());
-        find_first(meta, document, limited, sink, resource.get());
-        if (exact != nullptr && exact->find(sink.instance_location()) != nullptr) {
-            return {};
+        if (unsupported.value == nullptr) {
+            unsupported = find_first(meta, document, limited, sink, resource.get(), numbers);
+        }
+        if (unsupported.value != nullptr) {
+            return exact_values<Traits>::refusal(*unsupported.source, *unsupported.value,
+                                                 unsupported.keyword, resource.get());
         }
         auto where = basic_string<Traits>(sink.instance_location(), rebind<char>(allocator_));
         if (!uri.empty()) {
@@ -182,28 +193,34 @@ private:
 
     /** Whether `document` is valid against `meta`, and in `limited` whether a limit was reached. */
     bool is_valid(const compiled_schema<Traits>& meta, const boost::json::value& document,
-                  std::pmr::memory_resource& resource, bool& limited) {
+                  std::pmr::memory_resource& resource, const exact_values<Traits>* numbers,
+                  bool& limited, number_fault& unsupported) {
         flag_sink flags;
         machine<Traits, flag_sink> verdict(meta, flags, allocator_, resource,
-                                           {.max_depth = deepest()});
+                                           {.max_depth = deepest()}, numbers);
         const bool valid = verdict.run(document);
         limited = verdict.limited();
+        unsupported = verdict.unsupported_number();
         return valid;
     }
 
-    /** Leaves in `sink` the first error of `document`, which `meta` refuses. */
-    void find_first(const compiled_schema<Traits>& meta, const boost::json::value& document,
-                    bool limited, first_error_sink& sink, std::pmr::memory_resource& resource) {
+    /** Leaves the first error in `sink`, or returns an unsupported number. */
+    number_fault find_first(const compiled_schema<Traits>& meta, const boost::json::value& document,
+                            bool limited, first_error_sink& sink,
+                            std::pmr::memory_resource& resource,
+                            const exact_values<Traits>* numbers) {
         // The name an error of `propertyNames` is about, which the error refers to.
         value_arena<allocator_type> names(allocator_);
         alternative_bits noted{std::pmr::polymorphic_allocator<std::uint64_t>(&resource)};
+        number_fault unsupported;
         const bool limit_kept = run_first(meta, document, sink, resource,
                                           {
                                               .max_depth = deepest(),
                                               .noted = &noted,
                                               .names = names.storage(),
-                                          });
-        if (any_bit(noted) || (limited && !limit_kept)) {
+                                          },
+                                          numbers, unsupported);
+        if (unsupported.value == nullptr && (any_bit(noted) || (limited && !limit_kept))) {
             sink.discard(false);
             (void)run_first(meta, document, sink, resource,
                             {
@@ -211,17 +228,21 @@ private:
                                 .replayed = &noted,
                                 .names = names.storage(),
                                 .report_limit = limited,
-                            });
+                            },
+                            numbers, unsupported);
         }
+        return unsupported;
     }
 
     /** Runs `document` against `meta` into `sink`, and gives whether the error of a limit stayed.
      */
     bool run_first(const compiled_schema<Traits>& meta, const boost::json::value& document,
                    first_error_sink& sink, std::pmr::memory_resource& resource,
-                   const machine_options& options) {
-        machine<Traits, first_error_sink> run(meta, sink, allocator_, resource, options);
+                   const machine_options& options, const exact_values<Traits>* numbers,
+                   number_fault& unsupported) {
+        machine<Traits, first_error_sink> run(meta, sink, allocator_, resource, options, numbers);
         (void)run.run(document);
+        unsupported = run.unsupported_number();
         return run.limit_kept();
     }
 
@@ -296,12 +317,16 @@ private:
                                                   const exact_table<Traits>* exact,
                                                   const basic_compile_options<Traits>& options,
                                                   allocator_type allocator) {
-        walker<Traits> walk(dialects_, options, allocator);
+        std::optional<exact_values<Traits>> numbers(std::in_place, allocator);
+        walker<Traits> walk(dialects_, options, allocator, std::nullopt, &*numbers);
         auto document = walk.run(schema, exact);
         if (!document) {
             return document.error();
         }
-        return compile_document(std::move(*document), options, allocator);
+        if (numbers->empty()) {
+            numbers.reset();
+        }
+        return compile_document(std::move(*document), options, allocator, std::move(numbers));
     }
 
     /** A meta-schema compiled, or found in the registry. */

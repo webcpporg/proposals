@@ -1474,6 +1474,11 @@ threads at once). A violation is `errc::meta_schema_violation` whose `where`
 is the first error's instance location in the schema and whose `what` is its
 keyword (S5).
 
+Both runs of the check use the numbers kept by `parse`, in the document
+being checked and in the meta-schema's equality operands. When a numeric
+assertion needs a number the traits cannot represent, the check ends with
+`errc::invalid_number` at the number's source.
+
 ### 8.5 `$vocabulary`
 
 Read only from a meta-schema (2019-09, 2020-12). A required (`true`)

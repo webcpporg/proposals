@@ -16,10 +16,12 @@
 #include <webcpp/json_schema/detail/compiler/opcode.hpp>
 #include <webcpp/json_schema/detail/compiler/plan.hpp>
 #include <webcpp/json_schema/detail/json/equal.hpp>
+#include <webcpp/json_schema/detail/json/exact_values.hpp>
 #include <webcpp/json_schema/detail/json/json_resource.hpp>
 #include <webcpp/json_schema/detail/json/pointer.hpp>
 #include <webcpp/json_schema/detail/json/utf8.hpp>
 #include <webcpp/json_schema/detail/memory/inline_stack.hpp>
+#include <webcpp/json_schema/detail/numbers/arithmetic.hpp>
 #include <webcpp/json_schema/detail/numbers/compare.hpp>
 #include <webcpp/json_schema/detail/numbers/decompose.hpp>
 #include <webcpp/json_schema/detail/numbers/multiple_of.hpp>
@@ -71,6 +73,9 @@ struct compiled_schema {
     /** The plan compiled from it. */
     plan<Traits> code;
 
+    /** Exact numeric operands, kept only for meta-schemas that need them. */
+    std::optional<exact_values<Traits>> numbers{};
+
     /** The `expected` of an error of the schema `false`, which no keyword holds. */
     boost::json::value false_schema{false};
 
@@ -117,6 +122,16 @@ struct machine_options {
      the root: the run before met it and the instance is invalid for it.
     */
     bool report_limit = false;
+};
+
+/** An exact-number assertion that could not be evaluated, regardless of its applicators. */
+struct number_fault {
+    /** The unsupported number, in the instance or a meta-schema operand. */
+    const boost::json::value* value = nullptr;
+    /** Its source for the diagnostic. */
+    const exact_value* source = nullptr;
+    /** The keyword that needed the number. */
+    std::string_view keyword{};
 };
 
 /**
@@ -167,15 +182,18 @@ public:
      @param resource The validation's resource, for the machine's stacks past their inline buffers,
      its scratch strings and the names `propertyNames` reads; it must outlive the machine.
      @param options The run's depth limit and its applicator bits.
+     @param instance_numbers The parsed numbers of the instance during a meta-schema check.
     */
     machine(const compiled_schema<Traits>& schema, Sink& sink, allocator_type allocator,
-            std::pmr::memory_resource& resource, machine_options options) noexcept
+            std::pmr::memory_resource& resource, machine_options options,
+            const exact_values<Traits>* instance_numbers = nullptr) noexcept
         : schema_(schema),
           document_(schema.document),
           plan_(schema.code),
           sink_(sink),
           allocator_(allocator),
           resource_(&resource),
+          instance_numbers_(instance_numbers),
           name_arena_(name_buffer_.data(), name_buffer_.size(), &resource),
           name_json_(name_arena_),
           name_(boost::json::storage_ptr(&name_json_)),
@@ -235,6 +253,9 @@ public:
                 case next::wait: break;  // a child was pushed, or one past the limit is pending
                 case next::stop: frames_[top].pc = b.first + b.count; break;  // P6
             }
+            if (number_fault_.value != nullptr) {
+                return false;
+            }
             if constexpr (!Sink::records) {
                 if (limited_) {
                     return false;
@@ -264,6 +285,9 @@ public:
      @return Whether one was recorded and not discarded with its branch.
     */
     [[nodiscard]] bool limit_kept() const noexcept { return kept_limits_ != 0; }
+
+    /** The unsupported number reached during a meta-schema check, if any. */
+    [[nodiscard]] number_fault unsupported_number() const noexcept { return number_fault_; }
 
 private:
     using document_type = ir::basic_document<Traits>;
@@ -430,6 +454,10 @@ private:
     next step_assertion(std::size_t top, const instruction& in) {
         const boost::json::value& v = *frames_[top].instance;
         const std::optional<error_kind> failed = assertion_fails(in, v);
+        if (number_fault_.value != nullptr) {
+            number_fault_.keyword = document_.string(keyword_of(in.location)->name);
+            return next::stop;
+        }
         if (!failed) {
             return next::advance;
         }
@@ -459,7 +487,7 @@ private:
             case opcode::assert_type:
                 return holds_type(in, v) ? std::nullopt : std::optional(error_kind::type);
             case opcode::assert_const:
-                return equal(v, document_.value(ir::value_id{in.a}), *resource_)
+                return values_equal(v, document_.value(ir::value_id{in.a}))
                            ? std::nullopt
                            : std::optional(error_kind::const_value);
             case opcode::assert_enum:
@@ -495,7 +523,7 @@ private:
         }
     }
 
-    static bool holds_type(const instruction& in, const boost::json::value& v) noexcept {
+    bool holds_type(const instruction& in, const boost::json::value& v) noexcept {
         const ir::type_set set{.bits = static_cast<std::uint8_t>(in.small)};
         switch (v.kind()) {
             case boost::json::kind::null: return set.contains(ir::type_set::null);
@@ -506,13 +534,67 @@ private:
             default:
                 return set.contains(ir::type_set::number) ||
                        (set.contains(ir::type_set::integer) &&
-                        is_integer_value(v, (in.flags & flag_bit) != 0));
+                        holds_integer(v, (in.flags & flag_bit) != 0));
         }
+    }
+
+    /** Whether a number is integral, with the draft 4 representation rule when requested. */
+    bool holds_integer(const boost::json::value& v, bool integer_by_value) noexcept {
+        if (integer_by_value && instance_numbers_ != nullptr) {
+            if (const auto* exact = instance_numbers_->find(v)) {
+                if (!exact->decimal) {
+                    number_fault_ = {.value = &v, .source = exact};
+                    return false;
+                }
+                return normalize(*exact->decimal).exponent >= 0;
+            }
+        }
+        return is_integer_value(v, integer_by_value);
+    }
+
+    /** Decomposes a number, using the exact value of a parsed instance or operand when present. */
+    std::optional<decomposed> number_of(const boost::json::value& v) noexcept {
+        const auto* exact = instance_numbers_ == nullptr ? nullptr : instance_numbers_->find(v);
+        if (exact == nullptr && schema_.numbers) {
+            exact = schema_.numbers->find(v);
+        }
+        if (exact == nullptr) {
+            return decompose_value(v);
+        }
+        if (!exact->decimal && number_fault_.value == nullptr) {
+            number_fault_ = {.value = &v, .source = exact};
+        }
+        return exact->decimal;
+    }
+
+    /** Compares values recursively in the JSON data model, with an iterative walk. */
+    bool values_equal(const boost::json::value& a, const boost::json::value& b) {
+        if (instance_numbers_ == nullptr && !schema_.numbers) {
+            return equal(a, b, *resource_);
+        }
+        return equal(a, b, *resource_,
+                     [this](const boost::json::value& left,
+                            const boost::json::value& right) -> std::optional<bool> {
+                         if (!left.is_number() || !right.is_number()) {
+                             return left.is_number() != right.is_number() ? std::optional(false)
+                                                                          : std::nullopt;
+                         }
+                         const auto l = number_of(left);
+                         const auto r = number_of(right);
+                         if (number_fault_.value != nullptr) {
+                             return false;
+                         }
+                         if (l || r) {
+                             return l && r && compare(*l, *r) == 0;
+                         }
+                         return std::nullopt;
+                     });
     }
 
     bool in_enum(const instruction& in, const boost::json::value& v) {
         return std::ranges::any_of(operands(in.a, in.b), [&](std::uint32_t id) {
-            return equal(v, document_.value(ir::value_id{id}), *resource_);
+            return values_equal(v, document_.value(ir::value_id{id})) ||
+                   number_fault_.value != nullptr;
         });
     }
 
@@ -522,7 +604,7 @@ private:
     */
     std::optional<error_kind> number_fails(const instruction& in, const boost::json::value& v) {
         const error_kind kind = number_kind(in.op);
-        const std::optional<decomposed> x = decompose_value(v);
+        const std::optional<decomposed> x = number_of(v);
         if (!x) {
             return kind;
         }
@@ -578,8 +660,11 @@ private:
     std::optional<std::pair<std::size_t, std::size_t>> unique_pair(const boost::json::array& a) {
         for (std::size_t i = 0; i < a.size(); ++i) {
             for (std::size_t j = i + 1; j < a.size(); ++j) {
-                if (equal(a[i], a[j], *resource_)) {
+                if (values_equal(a[i], a[j])) {
                     return std::pair(i, j);
+                }
+                if (number_fault_.value != nullptr) {
+                    return std::nullopt;
                 }
             }
         }
@@ -1929,6 +2014,8 @@ private:
     Sink& sink_;
     allocator_type allocator_;
     std::pmr::memory_resource* resource_;
+    /** The exact numbers of the instance, present only in a meta-schema check. */
+    const exact_values<Traits>* instance_numbers_;
     /**
      The name `propertyNames` runs its block on, one at a time: in an inline buffer of
      @ref name_inline_bytes, then in the validation's resource.
@@ -1959,6 +2046,8 @@ private:
     std::optional<bool> pending_;
     /** Whether the run reached a limit. */
     bool limited_ = false;
+    /** The first unsupported number used during a meta-schema check. */
+    number_fault number_fault_;
     /** The limits' errors recorded and not discarded. */
     std::uint64_t kept_limits_ = 0;
     /** With `report_limit`, the first one. */

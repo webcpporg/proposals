@@ -8119,6 +8119,10 @@ $G commit -m "json_schema: \$dynamicRef in its dynamic scope, and in-place refer
 > - at 2,048 levels the check brings a compile's peak from 671,500 to 1,587,727 bytes on wasip2,
 >   and `default_max_schema_depth` is measured without it.
 
+The exact-number review replaced deferral to the walk. Both meta-schema VM runs use the same
+parsed numbers. The compiled meta-schema owns the numeric operands it needs, including those
+of referenced documents. An unsupported number used by an assertion now stops the check.
+
 After E2.4 (and E2.2 merged).
 
 **Files:**
