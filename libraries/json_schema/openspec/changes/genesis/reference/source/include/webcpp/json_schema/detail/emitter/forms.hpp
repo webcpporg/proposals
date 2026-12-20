@@ -265,6 +265,30 @@ public:
         }
     }
 
+    /**
+     Whether the dialect reads a name as one of its own keywords, so that an unknown keyword of
+     that name would not stay an annotation there.
+
+     @param word A member name.
+     @return `true` for the names the dialect gives the kinds it has, and for its core and
+     reference keywords.
+    */
+    [[nodiscard]] constexpr bool reserves(std::string_view word) const noexcept {
+        if (word.empty()) {
+            return false;
+        }
+        constexpr unsigned last_kind = 127;
+        for (unsigned i = 1; i <= last_kind; ++i) {
+            const auto kind = static_cast<ir::keyword_kind>(i);
+            if (supports(kind) && (name(kind, false) == word || name(kind, true) == word)) {
+                return true;
+            }
+        }
+        return word == "$schema" || word == id_name() || (has_anchor() && word == "$anchor") ||
+               (has_anchor() && word == "$vocabulary") || (is_2020() && word == "$dynamicAnchor") ||
+               (is_2019() && (word == "$recursiveRef" || word == "$recursiveAnchor"));
+    }
+
 private:
     dialect target_;
 };

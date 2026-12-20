@@ -220,6 +220,8 @@ rule suite-runner ( name : source : dialect )
 }
 
 suite-runner draft2020-12 : suite/suite_draft2020_12.cpp : draft2020-12 ;
+suite-runner draft2020-12-round-trip : suite/suite_draft2020_12_round_trip.cpp
+  : draft2020-12-round-trip ;
 webcpp.run suite_runner : suite/runner_test.cpp ;
 
 # What json_schema allocates outside the given allocators, over the suite's

@@ -40,6 +40,8 @@ include::numbers.adoc[]
 
 include::references.adoc[]
 
+include::emitting.adoc[]
+
 include::regex.adoc[]
 
 include::limits.adoc[]

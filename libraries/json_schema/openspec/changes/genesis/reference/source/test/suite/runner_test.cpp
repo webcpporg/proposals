@@ -105,10 +105,105 @@ void compiled_failures() {
     }
 }
 
+// The round-trip mode: a schema the emitter refuses is a failure of its own kind, listed by it and
+// matched only as that kind; one that is written and read again passes.
+void round_trip_mode() {
+    const js::validator_for<js::draft2020_12> validator;
+    const suite::test_id id{
+        .file = "vocabulary.json",
+        .case_description = "schema that uses custom metaschema with with no validation vocabulary",
+        .test_description = "applicator vocabulary still works",
+    };
+    suite::run_options normal;
+    normal.dialect = "draft2020-12";
+    auto record = normal;
+    record.record = true;
+    const auto refused =
+        js::detail::make_diagnostic(js::errc::unrepresentable, "/properties/a", "minimum");
+
+    suite::ledger recorded;
+    suite::note_refusal(recorded, record, id, refused, "emit_refusal");
+    BOOST_TEST_EQ(recorded.unexpected, 0);
+    webcpp::test::require(BOOST_TEST_EQ(recorded.recorded.size(), 1U));
+    const auto expected = suite::read_known(recorded.recorded);
+    if (!expected) {
+        BOOST_ERROR("the recorded list is not read again");
+        return;
+    }
+    BOOST_TEST_EQ(expected->at(id).kind, "emit_refusal");
+    suite::ledger as_emit;
+    as_emit.known = *expected;
+    suite::note_refusal(as_emit, normal, id, refused, "emit_refusal");
+    BOOST_TEST_EQ(as_emit.matched, 1);
+    suite::ledger as_compile;
+    as_compile.known = *expected;
+    suite::note_refusal(as_compile, normal, id, refused);
+    BOOST_TEST_EQ(as_compile.matched, 0);
+    BOOST_TEST_EQ(as_compile.unexpected, 1);
+
+    const boost::json::object test{{"description", "t"}, {"data", 1}, {"valid", true}};
+    const auto case_of = [&test](const boost::json::value& schema) {
+        return boost::json::object{
+            {"description", "case"},
+            {"schema", schema},
+            {"tests", boost::json::array{test}},
+        };
+    };
+    js::basic_registry<decltype(validator)::traits_type> registry;
+    // written and read again
+    suite::run_options again = normal;
+    again.round_trip = js::dialect::draft2020_12;
+    suite::ledger passes;
+    suite::run_case(validator, again, registry, "f.json",
+                    case_of(boost::json::parse(R"({"type":"integer"})")), nullptr, passes);
+    BOOST_TEST_EQ(passes.passed, 1);
+    BOOST_TEST_EQ(passes.unexpected, 0);
+    // a schema the target has no form for
+    again.round_trip = js::dialect::draft7;
+    suite::ledger refuses;
+    suite::run_case(validator, again, registry, "f.json",
+                    case_of(boost::json::parse(R"({"unevaluatedItems":false})")), nullptr, refuses);
+    BOOST_TEST_EQ(refuses.passed, 0);
+    BOOST_TEST_EQ(refuses.unexpected, 1);
+}
+
+// What a round trip finds: the reload refused, the graph changed, the verdict changed.
+void round_trip_findings() {
+    const js::validator_for<js::draft2020_12> validator;
+    using options_type = js::validator_for<js::draft2020_12>::compile_options;
+    const auto annotated = validator.compile(boost::json::parse(R"({"foo":1,"type":"string"})"));
+    webcpp::test::require(BOOST_TEST(annotated.has_value()));
+
+    const auto same =
+        suite::round_trip(validator, *annotated, js::dialect::draft2020_12, options_type{});
+    BOOST_TEST(same.why.empty());
+    BOOST_TEST(same.reloaded.has_value());
+    // the options of the reload read `foo` as ignored, which the first graph held as an annotation
+    options_type ignoring;
+    ignoring.unknown = js::unknown_keywords::ignore;
+    const auto changed =
+        suite::round_trip(validator, *annotated, js::dialect::draft2020_12, ignoring);
+    BOOST_TEST_EQ(changed.why, "not equivalent");
+    // a validator that reads 2020-12 only has no dialect to read draft 7 in
+    const auto refused =
+        suite::round_trip(validator, *annotated, js::dialect::draft7, options_type{});
+    BOOST_TEST(refused.why.starts_with("reload refused"));
+    BOOST_TEST(!refused.refused.has_value());
+
+    const auto valid = validator.compile(boost::json::value(true));
+    const auto invalid = validator.compile(boost::json::value(false));
+    webcpp::test::require(BOOST_TEST(valid.has_value()));
+    webcpp::test::require(BOOST_TEST(invalid.has_value()));
+    BOOST_TEST(suite::same_verdict(*valid, *valid, boost::json::value(1)));
+    BOOST_TEST(!suite::same_verdict(*valid, *invalid, boost::json::value(1)));
+}
+
 }  // namespace
 
 int main() {
     exact_refusals();
     compiled_failures();
+    round_trip_mode();
+    round_trip_findings();
     return boost::report_errors();
 }

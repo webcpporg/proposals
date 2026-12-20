@@ -6,12 +6,17 @@
 
 // The runner of the official JSON Schema Test Suite: every test of a dialect, through compile,
 // is_valid and validate, against the dialect's known failures, which its record mode writes and
-// no one edits by hand. Split so that no function passes clang-tidy's complexity of 25.
+// no one edits by hand. In its round-trip mode each compiled schema is also emitted, compiled
+// again and compared with the original, and the tests run against the one compiled again. Split
+// so that no function passes clang-tidy's complexity of 25.
 
 #ifndef WEBCPP_TEST_JSON_SCHEMA_SUITE_RUNNER_HPP
 #define WEBCPP_TEST_JSON_SCHEMA_SUITE_RUNNER_HPP
 
+#include <webcpp/json_schema/dialects/dialect.hpp>
+#include <webcpp/json_schema/emitter/emit.hpp>
 #include <webcpp/json_schema/errors.hpp>
+#include <webcpp/json_schema/ir/equivalent.hpp>
 #include <webcpp/json_schema/output/error.hpp>
 #include <webcpp/json_schema/output/outcome.hpp>
 #include <webcpp/json_schema/registry/registry.hpp>
@@ -63,6 +68,11 @@ struct run_options {
      the official output schema: a report it rejects fails the test.
     */
     bool output = false;
+    /**
+     Also emit each compiled schema as this dialect and compile what it wrote: the two graphs
+     must be equivalent, and the tests run against the one compiled again.
+    */
+    std::optional<js::dialect> round_trip{};
 };
 
 inline std::string read_file(const std::filesystem::path& path) {
@@ -113,6 +123,15 @@ inline std::string_view recordable_reason(std::string_view dialect, const test_i
     if (dialect != "draft2020-12") {
         return {};
     }
+    // A vocabulary a custom meta-schema switched off: its keywords were loaded as annotations,
+    // and written under their names in a schema of the standard dialect they would assert.
+    if (id.file == "vocabulary.json" &&
+        id.case_description ==
+            "schema that uses custom metaschema with with no validation vocabulary" &&
+        error.code == js::errc::unrepresentable && std::string_view(error.what) == "minimum") {
+        return "permanent until the IR names a resource's meta-schema: the emitted $schema "
+               "cannot switch the vocabulary off again";
+    }
     if (uses_format_assertion(id.file) &&
         is_refusal(error, js::errc::invalid_keyword_value, "options", "format_assertion")) {
         return "E5: formats";
@@ -134,11 +153,15 @@ inline std::string_view recordable_reason(std::string_view dialect, const test_i
     return {};
 }
 
-/** The failure promised by a recorded entry. Only compile refusals are eligible today. */
+/**
+ The failure promised by a recorded entry: a compile refusal, or, in the round-trip mode, the
+ emitter's refusal of the schema that compiled.
+*/
 struct expected_refusal {
     js::errc code;
     std::string where;
     std::string what;
+    std::string kind = "compile_refusal";
 };
 
 using known_failures = std::map<test_id, expected_refusal>;
@@ -172,7 +195,8 @@ inline std::optional<known_failures> read_known(const boost::json::array& list) 
         const auto* value = o->if_contains("failure");
         const auto* failure = value != nullptr ? value->if_object() : nullptr;
         if (failure == nullptr || !has_strings(*failure, {"kind", "where", "what"}) ||
-            failure->at("kind").as_string() != "compile_refusal") {
+            (failure->at("kind").as_string() != "compile_refusal" &&
+             failure->at("kind").as_string() != "emit_refusal")) {
             return std::nullopt;
         }
         const auto* code = failure->if_contains("code");
@@ -189,6 +213,7 @@ inline std::optional<known_failures> read_known(const boost::json::array& list) 
             .code = static_cast<js::errc>(code->as_int64()),
             .where = boost::json::value_to<std::string>(failure->at("where")),
             .what = boost::json::value_to<std::string>(failure->at("what")),
+            .kind = boost::json::value_to<std::string>(failure->at("kind")),
         };
         if (!known.emplace(id, refusal).second) {
             return std::nullopt;
@@ -209,7 +234,7 @@ inline void note_unexpected(ledger& l, const run_options& options, const test_id
 }
 
 inline void note_refusal(ledger& l, const run_options& options, const test_id& id,
-                         const js::diagnostic& error) {
+                         const js::diagnostic& error, std::string_view kind = "compile_refusal") {
     if (options.record) {
         const std::string_view reason = recordable_reason(options.dialect, id, error);
         if (!reason.empty()) {
@@ -220,7 +245,7 @@ inline void note_refusal(ledger& l, const run_options& options, const test_id& i
                 {"reason", reason},
                 {"failure",
                  {
-                     {"kind", "compile_refusal"},
+                     {"kind", kind},
                      {"code", error.code.value()},
                      {"where", std::string_view(error.where)},
                      {"what", std::string_view(error.what)},
@@ -230,7 +255,8 @@ inline void note_refusal(ledger& l, const run_options& options, const test_id& i
         }
     } else if (const auto it = l.known.find(id); it != l.known.end()) {
         const auto& expected = it->second;
-        if (is_refusal(error, expected.code, expected.where, expected.what)) {
+        if (expected.kind == kind &&
+            is_refusal(error, expected.code, expected.where, expected.what)) {
             ++l.matched;
             return;
         }
@@ -332,6 +358,47 @@ bool add_remotes(Registry& registry, std::string_view root) {
     return all;
 }
 
+/** A schema emitted and compiled again, or why that did not give the schema it began with. */
+template <class Validator>
+struct round_trip_of {
+    std::string why;
+    std::optional<js::diagnostic> refused;
+    std::optional<compiled_of<Validator>> reloaded;
+};
+
+/**
+ Emits `schema` as `target`, compiles the text with `compile` and compares the two graphs.
+
+ @return The schema compiled again, and a reason when there is none or it is not equivalent.
+*/
+template <class Validator, class Schema, class Options>
+round_trip_of<Validator> round_trip(const Validator& validator, const Schema& schema,
+                                    js::dialect target, const Options& compile) {
+    round_trip_of<Validator> result;
+    const auto out = js::emit(schema.ir(), target);
+    if (!out) {
+        result.refused = out.error();
+        return result;
+    }
+    Options again = compile;
+    again.default_dialect = target;
+    result.reloaded.emplace(validator.compile(out->schema, again));
+    if (!*result.reloaded) {
+        result.why = "reload refused: " + std::string(result.reloaded->error().where) + " " +
+                     std::string(result.reloaded->error().what);
+    } else if (!js::ir::equivalent(schema.ir(), schema.ir().root(), (**result.reloaded).ir(),
+                                   (**result.reloaded).ir().root())) {
+        result.why = "not equivalent";
+    }
+    return result;
+}
+
+/** Whether the original and the schema compiled again agree on a test's verdict. */
+template <class Schema>
+bool same_verdict(const Schema& original, const Schema& again, const boost::json::value& data) {
+    return original.is_valid(data) == again.is_valid(data);
+}
+
 template <class Validator>
 void run_case(const Validator& validator, const run_options& options,
               registry_of<Validator>& registry, const std::string& file,
@@ -341,6 +408,15 @@ void run_case(const Validator& validator, const run_options& options,
     compile.registry = &registry;
     compile.format_assertion = uses_format_assertion(file);
     const auto schema = validator.compile(c.at("schema"), compile);
+    round_trip_of<Validator> again;
+    if (options.round_trip && schema) {
+        again = round_trip(validator, *schema, *options.round_trip, compile);
+    }
+    // The schema the tests run against: the one compiled again, when there is one.
+    const auto* tested = schema ? &*schema : nullptr;
+    if (again.reloaded && *again.reloaded) {
+        tested = &**again.reloaded;
+    }
     for (const auto& t : c.at("tests").as_array()) {
         const auto& test = t.as_object();
         const test_id id{
@@ -353,7 +429,18 @@ void run_case(const Validator& validator, const run_options& options,
             note_refusal(l, options, id, schema.error());
             continue;
         }
-        const auto why = check_test(*schema, test, output_schema);
+        if (again.refused) {
+            l.seen[id] = false;
+            note_refusal(l, options, id, *again.refused, "emit_refusal");
+            continue;
+        }
+        std::string why = again.why;
+        if (why.empty()) {
+            why = check_test(*tested, test, output_schema);
+        }
+        if (why.empty() && tested != &*schema && !same_verdict(*schema, *tested, test.at("data"))) {
+            why = "the verdict changed";
+        }
         l.seen[id] = why.empty();
         if (why.empty()) {
             ++l.passed;

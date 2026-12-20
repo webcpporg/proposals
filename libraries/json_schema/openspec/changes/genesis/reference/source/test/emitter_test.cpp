@@ -146,6 +146,20 @@ void numbers_are_written_exactly() {
     round_trips(R"({"minimum":0.5,"multipleOf":0.1,"maximum":1e300})");
 }
 
+// A double that Boost.JSON's default parse reads one unit off the nearest is still written as
+// the decimal its shortest text is, and reads back as the same schema.
+void a_double_the_default_parse_misreads() {
+    const boost::json::value source =
+        boost::json::parse(R"({"exclusiveMaximum":972783798187987123879878123.18878137})");
+    const auto document = validator.load(source);
+    BOOST_TEST(document.has_value());
+    const auto out = js::emit(*document, js::dialect::draft2020_12, bare);
+    BOOST_TEST_EQ(text_of(out), R"({"exclusiveMaximum":9.727837981879871E26})");
+    const auto reloaded = validator.load(out->schema);
+    BOOST_TEST(reloaded.has_value());
+    BOOST_TEST(ir::equivalent(*document, document->root(), *reloaded, reloaded->root()));
+}
+
 void order_and_determinism() {
     BOOST_TEST_EQ(emitted_text(R"({"type":"object","$anchor":"a","$id":"urn:x"})"),
                   R"({"$id":"urn:x","$anchor":"a","type":"object"})");
@@ -1091,6 +1105,54 @@ ir::document ignoring(js::dialect source) {
     return doc;
 }
 
+// A keyword that was only an annotation in the schema's own vocabularies, because a custom
+// meta-schema switched its vocabulary off, is not written under a name the target reads as its
+// own: the schema would then mean something else.
+void unknown_keywords_the_target_reads() {
+    const js::emit_options drop{
+        .on_unrepresentable = js::unrepresentable::drop,
+        .write_schema_keyword = false,
+    };
+    const auto named = [](std::string_view name) {
+        ir::document doc;
+        const ir::resource_id resource = root_resource(doc);
+        const ir::node_id root = doc.reserve(resource, ir::empty_pointer);
+        const ir::value_id value = doc.add_value(boost::json::parse("10"));
+        const std::array keywords{make(doc, k::unknown, name, ir::constant{.value = value})};
+        doc.define(root, ir::node_kind::object, keywords);
+        doc.set_root(root);
+        return doc;
+    };
+    const ir::document minimum = named("minimum");
+    BOOST_TEST_EQ(text_of(js::emit(minimum, d::draft2020_12, bare)), "!");
+    BOOST_TEST_EQ(text_of(js::emit(minimum, d::draft7, bare)), "!");
+    BOOST_TEST_EQ(text_of(js::emit(minimum, d::draft2020_12, drop)),
+                  R"({"x-webcpp-dropped":["minimum"]})");
+    BOOST_TEST_EQ(text_of(js::emit(named("x-minimum"), d::draft7, bare)), R"({"x-minimum":10})");
+    // a name that only an older dialect reads is an annotation in the newer
+    BOOST_TEST_EQ(text_of(js::emit(named("definitions"), d::draft2020_12, bare)),
+                  R"({"definitions":10})");
+    BOOST_TEST_EQ(text_of(js::emit(named("definitions"), d::draft7, bare)), "!");
+    BOOST_TEST_EQ(text_of(js::emit(named("additionalItems"), d::draft2019_09, bare)), "!");
+    BOOST_TEST_EQ(text_of(js::emit(named("$recursiveRef"), d::draft2019_09, bare)), "!");
+    BOOST_TEST_EQ(text_of(js::emit(named("$recursiveRef"), d::draft2020_12, bare)),
+                  R"({"$recursiveRef":10})");
+    BOOST_TEST_EQ(text_of(js::emit(named("$id"), d::draft7, bare)), "!");
+    BOOST_TEST_EQ(text_of(js::emit(named("id"), d::draft7, bare)), R"({"id":10})");
+    BOOST_TEST_EQ(text_of(js::emit(named("id"), d::draft4, bare)), "!");
+    // an empty name is a name like any other; a keyword the target has no form for is only a name
+    BOOST_TEST_EQ(text_of(js::emit(named(""), d::draft2020_12, bare)), R"({"":10})");
+    BOOST_TEST_EQ(text_of(js::emit(named("unevaluatedItems"), d::draft2020_12, bare)), "!");
+    BOOST_TEST_EQ(text_of(js::emit(named("unevaluatedItems"), d::draft7, bare)),
+                  R"({"unevaluatedItems":10})");
+    BOOST_TEST_EQ(text_of(js::emit(named("$schema"), d::draft7, bare)), "!");
+    BOOST_TEST_EQ(text_of(js::emit(named("$anchor"), d::draft2020_12, bare)), "!");
+    BOOST_TEST_EQ(text_of(js::emit(named("$anchor"), d::draft7, bare)), R"({"$anchor":10})");
+    BOOST_TEST_EQ(text_of(js::emit(named("$dynamicAnchor"), d::draft2020_12, bare)), "!");
+    BOOST_TEST_EQ(text_of(js::emit(named("$dynamicAnchor"), d::draft2019_09, bare)),
+                  R"({"$dynamicAnchor":10})");
+}
+
 // An ignored keyword is written back into the dialect it was read in, whatever the others are.
 void ignored_keywords_in_every_dialect() {
     for (const js::dialect source : {d::draft4, d::draft7, d::draft2019_09, d::openapi3_0}) {
@@ -1254,6 +1316,7 @@ void allocation_is_the_callers() {
 int main() {
     keyword_forms();
     numbers_are_written_exactly();
+    a_double_the_default_parse_misreads();
     order_and_determinism();
     references_sharing_and_cycles();
     resources();
@@ -1268,6 +1331,7 @@ int main() {
     nested_definitions_in_openapi();
     nested_resource_in_openapi();
     ignored_keywords_in_every_dialect();
+    unknown_keywords_the_target_reads();
     integer_in_draft_4();
     recursive_forms_of_2019();
     deep_schemas_never_reach_the_stack();

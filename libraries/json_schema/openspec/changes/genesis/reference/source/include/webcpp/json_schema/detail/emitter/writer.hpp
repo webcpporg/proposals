@@ -36,6 +36,7 @@
 #include <boost/json/array.hpp>
 #include <boost/json/object.hpp>
 #include <boost/json/parse.hpp>
+#include <boost/json/parse_options.hpp>
 #include <boost/json/storage_ptr.hpp>
 #include <boost/json/string.hpp>
 #include <boost/json/value.hpp>
@@ -71,7 +72,7 @@ struct writer_options {
 };
 
 /** The value of a type's name, and the bit of the set it is. */
-struct type_name {
+struct type_spelling {
     /** The bit. */
     std::uint8_t bit = 0;
 
@@ -80,7 +81,7 @@ struct type_name {
 };
 
 /** The seven types, in the order of their bits. */
-inline constexpr auto type_names = std::to_array<type_name>({
+inline constexpr auto type_names = std::to_array<type_spelling>({
     {.bit = ir::type_set::null, .name = "null"},
     {.bit = ir::type_set::boolean, .name = "boolean"},
     {.bit = ir::type_set::object, .name = "object"},
@@ -97,7 +98,7 @@ inline constexpr auto type_names = std::to_array<type_name>({
  @return The bit, or 0 for a name that is none of the seven.
 */
 [[nodiscard]] constexpr std::uint8_t type_bit(std::string_view name) noexcept {
-    for (const type_name& t : type_names) {
+    for (const type_spelling& t : type_names) {
         if (t.name == name) {
             return t.bit;
         }
@@ -765,14 +766,14 @@ private:
         }
         const std::uint8_t bits = set.bits;
         if (std::popcount(static_cast<unsigned>(bits)) == 1) {
-            for (const type_name& t : type_names) {
+            for (const type_spelling& t : type_names) {
                 if (t.bit == bits) {
                     return boost::json::string(t.name, storage_);
                 }
             }
         }
         boost::json::array names(storage_);
-        for (const type_name& t : type_names) {
+        for (const type_spelling& t : type_names) {
             if ((bits & t.bit) != 0) {
                 names.emplace_back(boost::json::string(t.name, storage_));
             }
@@ -816,7 +817,7 @@ private:
             return {};
         }
         boost::json::array options(storage_);
-        for (const type_name& t : type_names) {
+        for (const type_spelling& t : type_names) {
             if ((others & t.bit) != 0) {
                 boost::json::object single(storage_);
                 single.emplace("type", boost::json::string(t.name, storage_));
@@ -839,7 +840,8 @@ private:
     }
 
     // A keyword nothing read in the dialect it was written in: an extension of OpenAPI 3.0 must be
-    // named `x-`, and one the dialect ignored is written back only into that dialect.
+    // named `x-`, one the target would read as its own (a vocabulary switched off in the source)
+    // has no form, and one the dialect ignored is written back only into that dialect.
     [[nodiscard]] result<void> write_unrecognized(const ir::keyword& kw, const ir::constant& c) {
         const std::string_view name = doc_.string(kw.name);
         if (kw.kind == ir::keyword_kind::ignored) {
@@ -848,7 +850,7 @@ private:
             if (res.source_dialect != forms_.target()) {
                 return {};
             }
-        } else if (forms_.components() && !name.starts_with("x-")) {
+        } else if ((forms_.components() && !name.starts_with("x-")) || forms_.reserves(name)) {
             return refuse(name);
         }
         obj_.emplace(name, copy(doc_.value(c.value)));
@@ -892,9 +894,13 @@ private:
         if (length == 0) {
             return std::nullopt;
         }
+        // Precisely: the default reading may be a unit off the nearest double, and a text that
+        // prints as another number than the schema's is not the schema's.
+        boost::json::parse_options precise;
+        precise.numbers = boost::json::number_precision::precise;
         boost::system::error_code ec;
         boost::json::value parsed =
-            boost::json::parse(std::string_view(text.data(), length), ec, storage_);
+            boost::json::parse(std::string_view(text.data(), length), ec, storage_, precise);
         const std::optional<decomposed> back = ec ? std::nullopt : decompose_value(parsed);
         if (!back || compare(decompose(n), *back) != 0) {
             return std::nullopt;
