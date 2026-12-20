@@ -9096,6 +9096,22 @@ that holds them is frozen.
 
 ### Task E3.1: The `.pot` catalogue, printed from the table
 
+> **Done 2026-12-19.** `source/` supersedes the steps below in these points:
+> - `tools/pot.hpp`, `tools/make_pot.cpp` and `tools/Jamfile` open with the licence notice, and
+>   `write_pot` has a Doc Comment; the test's comment says what it checks;
+> - Step 1 failed earlier than it expects: b2 stopped at the missing
+>   `i18n/webcpp_json_schema.pot`, a dependency of the test, before the compiler could look for
+>   `tools/pot.hpp`;
+> - the work is committed in this repository only, on `source/` after the review's fixes
+>   (`527efb98`, `d568d0f3`, `7da201a9`), built in a copy of it. There is no library commit, no
+>   task branch `pot` and no merge. The catalogue has 43 entries, and `msgfmt --check` accepts it;
+> - the lint's rules pass on the new files, but for clang-tidy's step, which writes no
+>   compilation database while a library's example needs a submodule that is absent. clang-tidy
+>   ran on the two programs with the lint's arguments: no finding in their files. The headers
+>   they include hold findings from the review's fixes (`url/boost_url.hpp`,
+>   `compiler/scoped_cycles.hpp`), and `dynamic_test.cpp` a fluent chain, which those fixes have
+>   to clear.
+
 Runs alongside E3.2 (slug `pot`).
 
 **Files:**

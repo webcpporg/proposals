@@ -2,8 +2,8 @@
 
 Written 2026-10-12, when this proposal revived the library; rewritten 2026-12-09, updated
 2026-12-16. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
-`source/` is the library's tree at `db32bba`, 2026-12-16, on the branch `e2`, four commits after the tag
-`contract-1`. The
+`source/` is the library's tree at `65e0c9d`, 2026-12-19, with the review's fixes and E3's work
+since, which are committed in this repository only. The
 earlier snapshot (branch `e1` at `80c3b69`) and `source-wip/` (task E1.10 in progress) are in this repository's
 history.
 
@@ -41,7 +41,8 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E2.9 | done: `unevaluatedProperties` and `unevaluatedItems`, by marks the loops leave in their scope (the plan's note says where the code differs) |
 | E2.10 | done: `default_max_depth` measured, 512 and not the 1024 the specification expected (the plan's note gives the table) |
 | E2.11 | done: the reasons cleaned, the page, the merge (the plan's note says what the merge did not run) |
-| E3, E4, E5, P | not started |
+| E3.1 | done: the `.pot` catalogue, printed from the message table and checked by a test (the plan's note says where the code differs) |
+| E3.2 to E3.4, E4, E5, P | not started |
 
 ## What was measured
 
@@ -122,6 +123,12 @@ E2.11, on 2026-12-19, from scratch: native 150, wasip2 148, wasip3 148, Emscript
 with its 8 examples and the line `suite draft2020-12: 1457 passed, 880 known failures, 0 unexpected,
 0 stale`, the `oracle` lane, and on GCC 15 the examples and `suite-draft2020-12`. The known failures
 are 878 of formats, one of other dialects and the permanent one; every required test passes.
+
+E3.1, on 2026-12-19, on `source/` after the review's fixes: native 152, wasip2 150, wasip3 150,
+Emscripten 150, each with `pot` and the suite's line unchanged, the `oracle`, `regex-oracle`,
+`threads-tsan` and `threads-asan` lanes, and on GCC 15 `pot`, `messages` and `make_pot`. Each lane
+has two tests more than `65e0c9d` rebuilt the same day (Emscripten 148 there, one more than E2.11
+recorded): `pot`, and the header check of `compiler/scoped_cycles.hpp`.
 
 At E1's end the 2020-12 suite runner had 1137 passed, 1200 known failures. The oracle,
 `regex-oracle`, `threads-tsan` and `threads-asan` lanes passed. The lint was clean but for its
