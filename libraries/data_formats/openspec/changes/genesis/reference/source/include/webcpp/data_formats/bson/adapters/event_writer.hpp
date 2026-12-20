@@ -29,7 +29,6 @@
 #include <cstring>
 #include <limits>
 #include <optional>
-#include <string>
 #include <string_view>
 #include <utility>
 
@@ -60,8 +59,9 @@ inline std::optional<std::string_view> string_encoding(byte_view b) noexcept {
 */
 template <class Sink>
 boost::system::result<void> replay(cursor& in, encoder<Sink>& out) {
-    std::string pattern;
-    std::string collection;
+    // The complete scope buffer outlives every borrowed field in this replay.
+    std::string_view pattern;
+    std::string_view collection;
     boost::system::error_code ec;
     while (!in.done()) {
         auto const& e = in.current();
@@ -97,9 +97,9 @@ boost::system::result<void> replay(cursor& in, encoder<Sink>& out) {
                 }
                 break;
             case event_kind::binary: r = out.binary(e.data, e.subtype); break;
-            case event_kind::regex_pattern: pattern.assign(e.text()); break;
+            case event_kind::regex_pattern: pattern = e.text(); break;
             case event_kind::regex_options: r = out.regex(pattern, e.text()); break;
-            case event_kind::db_pointer_namespace: collection.assign(e.text()); break;
+            case event_kind::db_pointer_namespace: collection = e.text(); break;
             case event_kind::db_pointer_id: r = out.db_pointer(collection, e.object_id()); break;
             case event_kind::code_with_scope_begin: break;
             case event_kind::code_with_scope_end: r = out.end_code_with_scope(); break;
@@ -406,6 +406,15 @@ private:
         }
         auto const scope = encoding.subspan(8 + static_cast<std::size_t>(n));
         boost::system::error_code ec;
+        // Priming only checks the root header. Validate through the final
+        // terminator and framing check before patching the pending key.
+        {
+            cursor check(scope, ec);
+            check.skip(ec);
+            if (ec) {
+                return refuse();
+            }
+        }
         cursor in(scope, ec);
         if (ec) {
             return refuse();

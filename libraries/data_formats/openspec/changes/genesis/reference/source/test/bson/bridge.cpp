@@ -91,10 +91,15 @@ void lossless() {
         elem(0x0d, "j", str("x()")),
         elem(0x0e, "y", str("sym")),
         elem(0x0f, "w",
-             code_with_scope("x", doc({
-                                      elem(0x0f, "in", code_with_scope("", doc({}))),
-                                      elem(0x04, "a", doc({elem(0x10, "0", i32(1))})),
-                                  }))),
+             code_with_scope(
+                 "x",
+                 doc({
+                     elem(0x0f, "in", code_with_scope("", doc({}))),
+                     elem(0x04, "a", doc({elem(0x10, "0", i32(1))})),
+                     elem(0x0b, "r", cat({cstr("long.expression.pattern"), cstr("im")})),
+                     elem(0x0c, "p",
+                          cat({str("database.collection.name"), hex("0102030405060708090a0b0c")})),
+                 }))),
         elem(0x11, "T", le(0xfffffffe00000001ULL, 8)),
         elem(0x13, "D", hex("ffffffffffffffffffffffffffffff7e")),
         elem(0xff, "m", {}),
@@ -193,6 +198,55 @@ void lossy() {
     BOOST_TEST(forward_value(native(0x0b, cat({cstr("a"), cstr("mi")}))) ==
                errc::unsorted_regex_options);
     BOOST_TEST(forward_value(native(0x0d, str("\xff"))) == errc::invalid_utf8);
+}
+
+// A cursor can fail after delivering the first event of the scope. No
+// previously supplied key or array index may be consumed by that failure.
+void refused_scope() {
+    auto const malformed = hex("05000000 01");
+    auto const extra = cat({doc({}), byte1(0)});
+    auto const nested = doc({elem(0x10, "valid", i32(1)), elem(0x03, "bad", malformed)});
+    for (auto const& scope : {malformed, extra, nested}) {
+        auto const payload = code_with_scope("x", scope);
+        wire::event event{};
+        event.kind = wire::event_kind::native;
+        event.subtype = 0x0f;
+        event.data = payload;
+        for (bool const generic : {false, true}) {
+            for (bool const array : {false, true}) {
+                bytes out;
+                sink_type sink(out);
+                encoder_type enc(sink);
+                writer_type writer{enc};
+                BOOST_TEST(enc.begin_document().has_value());
+                BOOST_TEST(enc.key("k").has_value());
+                if (array) {
+                    BOOST_TEST(enc.begin_array().has_value());
+                }
+                auto const prefix = out;
+                error_code ec;
+                if (generic) {
+                    wire::forward(event, writer, ec);
+                } else {
+                    bson::adapters::forward(event, writer, ec);
+                }
+                BOOST_TEST(ec == errc::unsupported_value);
+                BOOST_TEST_EQ(sink.position(), prefix.size());
+                BOOST_TEST(out == prefix);
+                BOOST_TEST(!enc.error());
+                BOOST_TEST(!enc.expects_key());
+                BOOST_TEST(enc.int32(7).has_value());
+                if (array) {
+                    BOOST_TEST(enc.end_array().has_value());
+                }
+                BOOST_TEST(enc.end_document().has_value());
+                BOOST_TEST(enc.done());
+                auto const expected = array ? elem(0x04, "k", doc({elem(0x10, "0", i32(7))}))
+                                            : elem(0x10, "k", i32(7));
+                BOOST_TEST(out == doc({expected}));
+            }
+        }
+    }
 }
 
 void placement() {
@@ -323,6 +377,7 @@ void generic_bridge() {
 int main() {
     lossless();
     lossy();
+    refused_scope();
     placement();
     type_bytes();
     generic_bridge();

@@ -13,6 +13,23 @@ component trees are migration inputs. Results obtained on them do not qualify th
 | CBOR Wire mapping | [wire/mapping](https://github.com/webcpporg/cbor/tree/wire/mapping) at `699f805` |
 | Codecs direct input | [wire/decode-into](https://github.com/webcpporg/codecs/tree/wire/decode-into) |
 
+## Refusal of malformed BSON scopes
+
+At `2bacff80`, a native JavaScript-with-scope event containing a bad
+terminator or an extra byte returned `unsupported_value` after advancing
+a seven-byte prefix to 21 or 22 bytes. The pending key was lost. Both
+the generic and BSON bridges reproduced this behavior. The adapter now
+checks the entire scope with the native cursor before patching a key
+or emitting an array element. Valid scopes use a second traversal for
+the encoder's own checks. Regex patterns and DBPointer namespaces borrow
+the stable input during that traversal.
+
+Apple Clang 21 passed the public consumer and bridge regression with
+exceptions on and off. The tests compare the complete prefix, position,
+error and final output after retry. They include a malformed nested
+document following a valid field. Full cross-platform qualification and
+the performance assessment of the additional scope traversal are pending.
+
 ## Deferred delivery and bounded output
 
 At `a556790f`, deferred delivery from a reused input slot changed
