@@ -80,7 +80,7 @@ same errors at the same offsets.
 |`codecs::decode_into` |Decoding a complete root straight into an application type |No index; the destination is filled as events arrive
 |`parser_for<T>` |Decoding an application type from fragments |The destination outlives the parser's use
 |`adapters::project` |Converting any value of a view into an application type |Navigates the index; reserves at most 1 MiB ahead of a sequence's elements
-|`encoder<Sink>` |Writing values operation by operation |The sink receives whole tokens
+|`encoder<Sink>` |Writing values operation by operation |The encoder checks each operation before writing
 |`codecs::encode` and `serializer` |Writing an application type, at once or into caller buffers of any size |The source stays unchanged until done
 |===
 
@@ -173,11 +173,18 @@ keep the result in a variable before borrowing from it.
 `encoder<Sink>` writes one root through a sink compatible with
 `webcpp::wire::byte_sink`: `span_sink` fills caller storage, `count_sink`
 sizes, and `append_sink` grows a container. An lvalue sink is referenced and
-an rvalue sink is held, so an encoder can be returned by value. Str, bin and
-ext payloads reach a `wire::borrowing_sink` without a copy.
+an rvalue sink is held, so an encoder can be returned by value. Direct str,
+bin and ext calls lend payloads to a `wire::borrowing_sink`. Keep the
+source alive and unchanged until delivery.
 
-Each operation writes one complete token or fails without repairing anything;
-the first failure is kept until `reset()`. Containers declare their count up
+Validation and capacity checks on a span or counting sink precede the
+first write of each call. For example, `str("abc")` requires four bytes.
+With three bytes free, a span sink stays unchanged. With separate
+`begin_str(3)` and `write_payload` calls the header from the first call
+remains if the second fails. An external sink can accept a header and
+then refuse a payload. `bytes_written()` includes every accepted span.
+
+The first failure is kept until `reset()`. Containers declare their count up
 front, and `end_array()` and `end_map()` write nothing but check that exactly
 the declared members were written. A second root is `trailing_data`, a missing
 member `count_mismatch`, a container closed with the wrong call
@@ -191,7 +198,11 @@ width when it holds the value, so a decoder test can produce `d0 05` or
 included. `begin_str`, `begin_bin` and `begin_ext` followed by
 `write_payload` stream a payload of a declared length. `write_event` writes any
 native event back with its exact format, so copying the events of a cursor
-reproduces its input byte for byte.
+reproduces its input byte for byte. A continuation must match the opening
+event's total, offset progression, family, format and extension type.
+Both `write_event` and the Wire event writer consume transient bytes
+before returning. This allows a parser to reuse its timestamp scratch
+or the caller to refill a transport buffer before a packet is drained.
 
 `encode_options` selects:
 

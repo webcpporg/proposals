@@ -22,6 +22,11 @@
 
 namespace webcpp::data_formats::cbor {
 
+namespace adapters {
+template <class Encoder>
+struct event_writer;
+}  // namespace adapters
+
 /** A synchronous sink accepting each entire span or reporting failure without a partial write.
  @tparam Sink The concrete value-owned output sink.
  @tparam Traits The matching diagnostic capacity policy.
@@ -51,6 +56,8 @@ concept borrowing_sink_for = byte_sink_for<Sink, Traits> && requires(Sink& sink,
 template <class Sink, class Traits = default_traits>
     requires byte_sink_for<Sink, Traits>
 class basic_encoder {
+    friend struct adapters::event_writer<basic_encoder>;
+
     /** One open container or string. */
     struct frame {
         /** Array, map, text or bytes major type. */
@@ -456,7 +463,10 @@ class basic_encoder {
         return {};
     }
 
-    /** Validates and emits one payload part without buffering the string. */
+    /** Validates and emits one payload part without buffering the string.
+     @tparam Borrow Whether a borrowing sink may retain the payload until delivery.
+    */
+    template <bool Borrow = true>
     basic_result<void, Traits> part(std::uint8_t major, bytes_view bytes) {
         const auto state = ready();
         if (!state) {
@@ -473,7 +483,7 @@ class basic_encoder {
         if (major == 3 && current.utf8.push_span(bytes) != bytes.size()) {
             return poison(error(errc::invalid_utf8, error_stage::text));
         }
-        const auto emitted = emit(bytes, true);
+        const auto emitted = emit(bytes, Borrow);
         if (!emitted) {
             return emitted.error();
         }

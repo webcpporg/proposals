@@ -419,6 +419,70 @@ void non_finite_policies() {
     BOOST_TEST(s.e.float64(std::nan("")).error() == ub::errc::unsupported_value);
 }
 
+// Sweep all remaining capacities up to an exact fit, including the case
+// where only the header fits. A failed operation preserves earlier calls.
+void span_boundaries(bytes const& expected, bool key, auto send) {
+    std::size_t const prefix = key ? 1u : 0u;
+    for (auto capacity = prefix; capacity <= expected.size(); ++capacity) {
+        bytes storage(capacity, std::byte{0xcc});
+        ub::encoder writer{ub::span_sink(storage)};
+        if (key) {
+            BOOST_TEST(writer.begin_object().has_value());
+        }
+        auto const result = send(writer);
+        auto const fits = capacity == expected.size();
+        auto const accepted = fits ? expected.size() : prefix;
+        if (fits) {
+            BOOST_TEST(result.has_value());
+            BOOST_TEST(!writer.error());
+        } else {
+            auto const ec = webcpp::wire::errc::insufficient_buffer;
+            BOOST_TEST(result.error() == ec);
+            BOOST_TEST(writer.error() == ec);
+            BOOST_TEST(writer.null().error() == ec);
+        }
+        BOOST_TEST_EQ(writer.bytes_written(), accepted);
+        BOOST_TEST_EQ(writer.sink().position(), accepted);
+        BOOST_TEST_EQ(to_hex(writer.sink().written()),
+                      to_hex(ub::byte_view(expected).first(accepted)));
+        BOOST_TEST_EQ(writer.done(), fits && !key);
+        BOOST_TEST_EQ(writer.expects_key(), key && !fits);
+        for (auto i = accepted; i < capacity; ++i) {
+            BOOST_TEST(storage[i] == std::byte{0xcc});
+        }
+        writer.reset();
+        BOOST_TEST(!writer.error());
+        BOOST_TEST(!writer.done());
+        BOOST_TEST_EQ(writer.depth(), 0u);
+        BOOST_TEST_EQ(writer.bytes_written(), 0u);
+        BOOST_TEST_EQ(writer.sink().position(), accepted);
+        if (accepted < capacity) {
+            BOOST_TEST(writer.null().has_value());
+            BOOST_TEST(writer.done());
+            BOOST_TEST_EQ(writer.bytes_written(), 1u);
+            BOOST_TEST_EQ(writer.sink().position(), accepted + 1);
+            BOOST_TEST(storage[accepted] == std::byte{0x5a});
+        }
+    }
+}
+
+void atomic_span_writes() {
+    span_boundaries(hex("53 55 03 61 62 63"), false, [](auto& w) { return w.string("abc"); });
+    span_boundaries(hex("48 55 03 31 32 33"), false,
+                    [](auto& w) { return w.high_precision("123"); });
+    auto const data = hex("00 fe 7f");
+    span_boundaries(hex("5b 24 55 23 55 03 00 fe 7f"), false,
+                    [&](auto& w) { return w.uint8_array(data); });
+    span_boundaries(hex("7b 55 03 61 62 63"), true, [](auto& w) { return w.key("abc"); });
+
+    // The root budget takes precedence over the sink limit.
+    std::array<std::byte, 3> storage{};
+    ub::encoder limited{ub::span_sink(storage), {.max_output_size = 5}};
+    BOOST_TEST(limited.string("abc").error() == ub::errc::output_limit_exceeded);
+    BOOST_TEST_EQ(limited.sink().position(), 0u);
+    BOOST_TEST_EQ(limited.bytes_written(), 0u);
+}
+
 void budgets_and_sinks() {
     ub::encode_options deep;
     deep.max_depth = 1;
@@ -437,20 +501,6 @@ void budgets_and_sinks() {
     session p(small);
     BOOST_TEST(p.e.string("ab").error() == ub::errc::output_limit_exceeded);
     BOOST_TEST(p.out.empty());
-    // A span sink that is too small reports the Wire condition and keeps it. The
-    // sink commits whole writes only: here the header fit and the payload did not.
-    std::array<std::byte, 3> storage{};
-    ub::encoder<ub::span_sink> tight{ub::span_sink(storage)};
-    auto const r = tight.string("abc");
-    BOOST_TEST(r.error() == webcpp::wire::errc::insufficient_buffer);
-    auto const kept = tight.sink().written();
-    BOOST_TEST_EQ(kept.size(), 3u);
-    std::array<std::byte, 2> tiny{};
-    ub::encoder<ub::span_sink> none{ub::span_sink(tiny)};
-    BOOST_TEST(none.string("abc").error() == webcpp::wire::errc::insufficient_buffer);
-    auto const nothing = none.sink().written();
-    BOOST_TEST_EQ(nothing.size(), 0u);
-    BOOST_TEST(tight.null().error() == webcpp::wire::errc::insufficient_buffer);
     // A counting sink sizes the output exactly.
     ub::encoder<ub::count_sink> count{ub::count_sink{}};
     (void)count.begin_array({.count = 2, .type = ub::marker::uint8});
@@ -535,6 +585,7 @@ int main() {
     misuses();
     unclosed();
     non_finite_policies();
+    atomic_span_writes();
     budgets_and_sinks();
     round_trip_of_every_construct();
     jsoncons_differences();

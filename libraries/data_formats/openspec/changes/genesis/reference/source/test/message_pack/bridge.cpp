@@ -20,6 +20,7 @@
 #include <boost/core/lightweight_test.hpp>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <print>
@@ -160,6 +161,69 @@ wire::event event_of(wire::event_kind kind) {
     return e;
 }
 
+// Only the packet survives until delivery. Every event reuses the same input slot.
+void queued_events() {
+    wire::packet packet;
+    mp::encoder writer{wire::packet_sink{&packet}};
+    adapters::event_writer<decltype(writer)&> events{writer};
+    error_code ec;
+    char slot = 'a';
+    auto const send = [&](wire::event item, char c) {
+        slot = c;
+        item.data = wire::as_bytes(std::string_view(&slot, 1));
+        wire::forward(item, events, ec);
+        BOOST_TEST(!ec);
+        slot = '?';
+    };
+    auto array = event_of(wire::event_kind::begin_array);
+    array.count = 5;
+    wire::forward(array, events, ec);
+    BOOST_TEST(!ec);
+    for (auto const kind : {wire::event_kind::text, wire::event_kind::bytes}) {
+        auto item = event_of(kind);
+        send(item, 'a');
+        item.count = 2;
+        item.partial = true;
+        send(item, 'b');
+        item.argument = 1;
+        item.partial = false;
+        send(item, 'c');
+    }
+    auto ext = event_of(wire::event_kind::extension);
+    ext.subtype = 7;
+    send(ext, 'd');
+    wire::forward(event_of(wire::event_kind::end_array), events, ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST(writer.done());
+    auto const expected = hex("95 a1 61 a2 62 63 c4 01 61 c4 02 62 63 d4 07 64");
+    bytes actual(expected.size());
+    BOOST_TEST_EQ(packet.copy_into(actual), expected.size());
+    BOOST_TEST(packet.empty());
+    BOOST_TEST_EQ(hex_of(actual), hex_of(expected));
+}
+
+void refused_opening() {
+    std::array<std::byte, 1> storage{};
+    mp::encoder writer{mp::span_sink(storage)};
+    adapters::event_writer events{writer};
+    error_code ec;
+    auto part = wire::make_text("a");
+    part.partial = true;
+    part.count = 3;
+    wire::forward(part, events, ec);
+    BOOST_TEST(ec == wire::errc::insufficient_buffer);
+    BOOST_TEST_EQ(events.fragments.remaining, 0u);
+    BOOST_TEST_EQ(writer.sink().position(), 0u);
+    BOOST_TEST_EQ(writer.bytes_written(), 0u);
+    BOOST_TEST(storage[0] == std::byte{});
+    writer.reset();
+    ec.clear();
+    part.count = std::uint64_t{1} << 32u;
+    wire::forward(part, events, ec);
+    BOOST_TEST(ec == mp::errc::length_overflow);
+    BOOST_TEST_EQ(writer.sink().position(), 0u);
+}
+
 void refusals() {
     std::vector<wire::event> lossy;
     lossy.push_back(event_of(wire::event_kind::undefined));
@@ -258,6 +322,8 @@ void refusals() {
 int main() {
     lossless();
     minimal_equivalent();
+    queued_events();
+    refused_opening();
     refusals();
     return boost::report_errors();
 }

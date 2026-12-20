@@ -36,8 +36,9 @@ namespace webcpp::data_formats::cbor::adapters {
     and an extension. A float of another width, a float the requested profile
     would change, a native event of another subtype or a malformed simple value
     encoding is refused with unsupported_representation. The encoder checks
-    the sequence and its profile. Successful forwarding of a wire_cursor to
-    this writer reproduces the input byte for byte.
+    the sequence and its profile. The writer consumes each payload during
+    the call, even when the sink supports borrowing stable input. Successful
+    forwarding of a wire_cursor to this writer reproduces the input byte for byte.
     @tparam Encoder A CBOR basic_encoder.
 */
 template <class Encoder>
@@ -72,10 +73,10 @@ struct event_writer {
                 return opened;
             }
         }
-        auto const part =
-            text ? out.text_part(wire::as_text(e.data))
-                 : out.bytes_part(bytes_view(reinterpret_cast<std::uint8_t const*>(e.data.data()),
-                                             e.data.size()));
+        // A parser may reuse its input immediately after the callback.
+        auto const bytes =
+            bytes_view(reinterpret_cast<std::uint8_t const*>(e.data.data()), e.data.size());
+        auto const part = out.template part<false>(text ? 3 : 2, bytes);
         if (!part || e.partial) {
             return part;
         }
@@ -159,16 +160,13 @@ struct event_writer {
         @param value UTF-8 text.
         @return Success or the encoder's first diagnostic.
     */
-    result_type text(std::string_view value) { return out.text(value); }
+    result_type text(std::string_view value) { return fragment(wire::make_text(value), true); }
 
     /** Write a complete byte string.
         @param value Octets.
         @return Success or the encoder's first diagnostic.
     */
-    result_type bytes(wire::byte_view value) {
-        return out.bytes(
-            bytes_view(reinterpret_cast<std::uint8_t const*>(value.data()), value.size()));
-    }
+    result_type bytes(wire::byte_view value) { return fragment(wire::make_bytes(value), true); }
 
     /** Write a tag of the next value.
         @param number Tag number.

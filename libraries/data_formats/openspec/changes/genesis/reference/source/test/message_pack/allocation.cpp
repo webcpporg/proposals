@@ -221,6 +221,29 @@ void readers() {
                   0u);
 }
 
+void refused_frame() {
+    for (bool const limit : {false, true}) {
+        std::array<std::byte, 17> storage{};
+        mp::span_sink sink{std::span(storage).first(limit ? 17u : 16u)};
+        mp::encode_options options;
+        options.max_output_bytes = limit ? 16u : 17u;
+        mp::encoder writer(sink, options);
+        for (unsigned depth = 0; depth != 16; ++depth) {
+            BOOST_TEST(writer.begin_array(1).has_value());
+        }
+        error_code ec;
+        auto const calls = counted([&] { ec = writer.begin_array(1).error(); });
+        BOOST_TEST_EQ(calls, 0u);
+        if (limit) {
+            BOOST_TEST(ec == mp::errc::output_limit_exceeded);
+        } else {
+            BOOST_TEST(ec == webcpp::wire::errc::insufficient_buffer);
+        }
+        BOOST_TEST_EQ(sink.position(), 16u);
+        BOOST_TEST_EQ(writer.bytes_written(), 16u);
+    }
+}
+
 void writers() {
     std::array<std::byte, 256> storage{};
     BOOST_TEST_EQ(counted([&] {
@@ -257,6 +280,7 @@ void writers() {
 
 int main() {
     readers();
+    refused_frame();
     writers();
     return boost::report_errors();
 }

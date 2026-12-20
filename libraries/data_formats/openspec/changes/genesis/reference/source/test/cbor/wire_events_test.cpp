@@ -21,6 +21,7 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <type_traits>
@@ -594,6 +595,40 @@ std::vector<std::uint8_t> forward(std::vector<std::uint8_t> const& input, error_
     return out;
 }
 
+// A handler borrows input only during the callback. Reuse the input
+// after each write and drain the queued output only after the entire root.
+void queued_strings() {
+    constexpr std::array<std::uint8_t, 9> input{
+        0x84,              // Four items.
+        0x62, 0xc3, 0xa9,  // Definite UTF-8 text.
+        0x42, 0x00, 0xff,  // Binary octets.
+        0x60, 0x40,        // Empty text and empty bytes.
+    };
+    for (bool const split : {false, true}) {
+        wire::packet packet;
+        cbor::basic_encoder encoder{cbor::adapters::basic_packet_sink<>{&packet}};
+        cbor::adapters::event_writer writer{encoder};
+        wire::encoder_visitor<decltype(writer)> visitor{writer};
+        auto parser = parser_for(visitor);
+        auto slot = input;
+        auto const n = split ? 1U : input.size();
+        for (std::size_t i = 0; i < input.size(); i += n) {
+            slot.front() = input[i];
+            auto const progress = parser.write_some(cbor::bytes_view(slot).first(n));
+            BOOST_TEST(progress.has_value() && progress->consumed == n);
+            slot.fill(0x21);
+        }
+        BOOST_TEST(parser.finish().has_value());
+        auto const written = encoder.finish();
+        BOOST_TEST(written.has_value() && *written == input.size());
+        BOOST_TEST(encoder.done());
+        std::array<std::uint8_t, input.size()> output{};
+        BOOST_TEST_EQ(packet.copy_into(std::as_writable_bytes(std::span(output))), input.size());
+        BOOST_TEST(packet.empty());
+        BOOST_TEST(output == input);
+    }
+}
+
 void lossless_forward() {
     error_code ec;
     for (auto const text : {canonical, wire_test::manifest_deterministic}) {
@@ -743,6 +778,7 @@ int main() {
     cursor_framing();
     key_printing_visitor();
     typed_reader_over_cursor();
+    queued_strings();
     lossless_forward();
     non_preferred_heads();
     exact_floating_heads();

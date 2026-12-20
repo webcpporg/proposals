@@ -31,6 +31,13 @@
 
 namespace webcpp::data_formats::csv {
 
+namespace adapters {
+
+template <class Encoder>
+struct event_writer;
+
+}  // namespace adapters
+
 /** Write one table through a sink, refusing every call the dialect cannot read back.
 
     The call sequence is `begin_table()`, then per record `begin_row()`, one
@@ -64,6 +71,9 @@ template <class Sink>
     requires byte_sink<std::remove_reference_t<Sink>>
 // Assigning header storage may allocate with unequal PMR resources.
 class encoder {  // NOLINT(bugprone-exception-escape)
+    template <class Encoder>
+    friend struct adapters::event_writer;
+
     using code = boost::system::error_code;
     using result_type = boost::system::result<void>;
     using sink_type = std::remove_reference_t<Sink>;
@@ -142,28 +152,18 @@ class encoder {  // NOLINT(bugprone-exception-escape)
         return errc::success;
     }
 
-    bool put(std::string_view s) {
-        if (s.empty()) {
-            return true;
-        }
-        code ec;
-        sink_.write(wire::as_bytes(s), ec);
-        if (ec) {
-            error_ = ec;
-            return false;
-        }
-        written_ += s.size();
-        record_bytes_ += s.size();
-        return true;
-    }
-
-    bool lend(std::string_view s) {
+    // Only a direct field call promises stable input until delivery.
+    bool put(std::string_view s, bool borrow = false) {
         if (s.empty()) {
             return true;
         }
         code ec;
         if constexpr (wire::borrowing_sink<sink_type>) {
-            sink_.write_borrowed(wire::as_bytes(s), ec);
+            if (borrow) {
+                sink_.write_borrowed(wire::as_bytes(s), ec);
+            } else {
+                sink_.write(wire::as_bytes(s), ec);
+            }
         } else {
             sink_.write(wire::as_bytes(s), ec);
         }
@@ -176,16 +176,15 @@ class encoder {  // NOLINT(bugprone-exception-escape)
         return true;
     }
 
-    // Write a value inside quotes, doubling each quote: every segment up to and
-    // including a quote is lent, then one more quote is written.
-    bool escaped(std::string_view v) {
+    // Preserve the input lifetime policy for each segment. Copy the extra quote.
+    bool escaped(std::string_view v, bool borrow) {
         auto const q = options_.dialect.quote;
         while (!v.empty()) {
             auto const cut = v.find(q);
             if (cut == std::string_view::npos) {
-                return lend(v);
+                return put(v, borrow);
             }
-            if (!lend(v.substr(0, cut + 1)) || !put(std::string_view(&q, 1))) {
+            if (!put(v.substr(0, cut + 1), borrow) || !put(std::string_view(&q, 1))) {
                 return false;
             }
             v.remove_prefix(cut + 1);
@@ -204,7 +203,7 @@ class encoder {  // NOLINT(bugprone-exception-escape)
         return complete ? header_.finish(written_) : errc::success;
     }
 
-    result_type write_field(std::string_view value) {
+    result_type write_field(std::string_view value, bool borrow) {
         if (auto const e = admit_field(); e != errc::success) {
             return refuse(e);
         }
@@ -232,10 +231,10 @@ class encoder {  // NOLINT(bugprone-exception-escape)
             return error_;
         }
         if (quoted) {
-            if (!put(q) || !escaped(value) || !put(q)) {
+            if (!put(q) || !escaped(value, borrow) || !put(q)) {
                 return error_;
             }
-        } else if (!lend(value)) {
+        } else if (!put(value, borrow)) {
             return error_;
         }
         last_empty_ = !quoted && value.empty();
@@ -344,12 +343,15 @@ public:
         @param value Unescaped text, borrowed until the sink delivered it.
         @return Success or the first failure.
     */
-    result_type field(std::string_view value) {
+    result_type field(std::string_view value) { return finish_field(value, true); }
+
+private:
+    result_type finish_field(std::string_view value, bool borrow) {
         if (error_) {
             return error_;
         }
         if (phase_ == phase::row) {
-            return write_field(value);
+            return write_field(value, borrow);
         }
         if (phase_ != phase::part) {
             return refuse(errc::invalid_state);
@@ -373,7 +375,7 @@ public:
             return refuse(e);
         }
         auto const q = std::string_view(&options_.dialect.quote, 1);
-        if (!escaped(value) || !put(q)) {
+        if (!escaped(value, borrow) || !put(q)) {
             return error_;
         }
         last_empty_ = false;
@@ -382,6 +384,7 @@ public:
         return {};
     }
 
+public:
     /** Write a piece of a field whose remaining text follows; the field is quoted.
         @param piece Unescaped text, borrowed until the sink delivered it.
         @return Success or the first failure.
@@ -436,7 +439,7 @@ public:
             part_bytes_ = 1;
             phase_ = phase::part;
         }
-        if (!escaped(piece)) {
+        if (!escaped(piece, true)) {
             return error_;
         }
         part_bytes_ += raw;

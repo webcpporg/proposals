@@ -35,6 +35,11 @@
 
 namespace webcpp::data_formats::ubjson {
 
+namespace adapters {
+template <class Encoder>
+struct event_writer;
+}  // namespace adapters
+
 namespace detail {
 
 /** A token header assembled before anything is written. */
@@ -85,8 +90,8 @@ struct token {
 
 /** A push encoder that validates the operation sequence and writes UBJSON Draft 12.
 
-    Exactly one root is written. Every operation either writes one complete
-    token or refuses the call without writing anything: a key outside an
+    Exactly one root is written. The encoder validates each operation
+    before writing any part of its token. A key outside an
     object, a value where a key is required, more or fewer elements than a
     counted container declared, a closing call of the wrong kind or with a
     pending value, a second root, invalid UTF-8, an invalid number text and
@@ -101,11 +106,12 @@ struct token {
     an optimized container whose elements are written without markers and
     must all have that type.
 
-    A sink failure can leave a partial token in the sink; the error is then
-    sticky like any other. With a borrowing sink, string, key and binary
-    payloads are lent, not copied: keep them alive until the sink has
-    delivered them. High-precision text is always copied, so an integer's
-    spelling or a transient decimal never dangles.
+    A span_sink or count_sink that lacks room for the whole token retains
+    only the bytes of earlier calls. Other sinks can refuse a payload after
+    accepting the header. With a borrowing sink, string, key and binary
+    payloads from direct calls are lent. Keep them alive until the sink has
+    delivered them. High-precision text and transient events forwarded by
+    adapters::event_writer are copied during the call.
     @tparam Sink A wire::byte_sink, held by value; use sink() to reach it.
 */
 template <class Sink>
@@ -116,6 +122,8 @@ public:
     using result_type = boost::system::result<void>;
 
 private:
+    friend struct adapters::event_writer<encoder>;
+
     struct frame {
         std::uint64_t remaining{};
         marker kind{};
@@ -230,16 +238,26 @@ private:
         return true;
     }
 
-    /** Write a header and an optional payload as one token, then complete it.
-        A payload in caller storage is lent to a borrowing sink; a copied
-        payload (transient storage of the encoder or of a caller's frame) is
-        always copied. */
-    result_type finish(detail::token const& head, byte_view payload = {}, bool copy = false) {
-        if (!budget(head.size) ||
-            payload.size() > options_.max_output_size - written_ - head.size) {
-            return fail(errc::output_limit_exceeded);
+    // Check the budget before adding the two sizes. A single span already
+    // has an atomic write, but a header and payload must fit together.
+    bool write_token(detail::token const& head, byte_view payload, bool copy = false) {
+        if (!budget(head.size)) {
+            return false;
         }
-        if (!put(head.view()) || !(copy ? put(payload) : lend(payload))) {
+        if (payload.empty()) {
+            return put(head.view());
+        }
+        if (payload.size() > options_.max_output_size - written_ - head.size) {
+            error_ = make_error_code(errc::output_limit_exceeded);
+            return false;
+        }
+        wire::check_capacity(sink_, head.size + payload.size(), error_);
+        return !error_ && put(head.view()) && (copy ? put(payload) : lend(payload));
+    }
+
+    /** Write a value, lending stable payloads and copying transient ones. */
+    result_type finish(detail::token const& head, byte_view payload = {}, bool copy = false) {
+        if (!write_token(head, payload, copy)) {
             return error_;
         }
         complete_value();
@@ -248,7 +266,7 @@ private:
 
     /** Write S or H. H text is short and often transient (the spelling of
         an integer, a generic decimal event), so it is copied, never lent. */
-    result_type write_text(marker m, std::string_view value) {
+    result_type write_text(marker m, std::string_view value, bool copy = false) {
         bool omit{};
         if (auto r = admit(m, omit); !r) {
             return r;
@@ -263,7 +281,44 @@ private:
             head.put(m);
         }
         head.length(value.size());
-        return finish(head, as_bytes(value), m == marker::high_precision);
+        return finish(head, as_bytes(value), copy || m == marker::high_precision);
+    }
+
+    result_type put_string(std::string_view value, bool copy) {
+        if (error_) {
+            return error_;
+        }
+        if (detail::check_utf8(as_bytes(value)) != detail::no_error) {
+            return fail(errc::invalid_utf8);
+        }
+        return write_text(marker::string, value, copy);
+    }
+
+    result_type put_key(std::string_view value, bool copy) {
+        if (error_) {
+            return error_;
+        }
+        if (frames_.empty() || frames_.back().kind != marker::object_begin ||
+            frames_.back().awaiting_value) {
+            return fail(errc::unexpected_key);
+        }
+        if (frames_.back().counted && frames_.back().remaining == 0) {
+            return fail(errc::count_mismatch);
+        }
+        if (detail::check_utf8(as_bytes(value)) != detail::no_error) {
+            return fail(errc::invalid_utf8);
+        }
+        detail::token head;
+        head.length(value.size());
+        if (!write_token(head, as_bytes(value), copy)) {
+            return error_;
+        }
+        frames_.back().awaiting_value = true;
+        return {};
+    }
+
+    result_type put_binary(byte_view bytes, bool copy) {
+        return open(marker::array_begin, {bytes.size(), marker::uint8}, bytes, copy);
     }
 
     result_type scalar(marker m, std::uint64_t bits, std::int64_t const* integer = nullptr) {
@@ -302,8 +357,8 @@ private:
         return scalar(m, bits);
     }
 
-    result_type open(marker m, container_header const& h, byte_view binary = {},
-                     bool whole = false) {
+    result_type open(marker m, container_header const& h, std::optional<byte_view> binary = {},
+                     bool copy = false) {
         if (error_) {
             return error_;
         }
@@ -340,8 +395,8 @@ private:
             head.put(marker::count);
             head.length(*h.count);
         }
-        if (whole) {
-            return finish(head, binary);
+        if (binary) {
+            return finish(head, *binary, copy);
         }
         if (!budget(head.size)) {
             return error_;
@@ -611,15 +666,7 @@ public:
         @param value Well-formed UTF-8.
         @return Success, invalid_utf8, or the sticky failure.
     */
-    result_type string(std::string_view value) {
-        if (error_) {
-            return error_;
-        }
-        if (detail::check_utf8(as_bytes(value)) != detail::no_error) {
-            return fail(errc::invalid_utf8);
-        }
-        return write_text(marker::string, value);
-    }
+    result_type string(std::string_view value) { return put_string(value, false); }
 
     /** Write an object key: a length and UTF-8 text, never an S marker.
         @param value Well-formed UTF-8.
@@ -627,31 +674,7 @@ public:
         required, count_mismatch after the declared pairs, invalid_utf8, or
         the sticky failure.
     */
-    result_type key(std::string_view value) {
-        if (error_) {
-            return error_;
-        }
-        if (frames_.empty() || frames_.back().kind != marker::object_begin ||
-            frames_.back().awaiting_value) {
-            return fail(errc::unexpected_key);
-        }
-        if (frames_.back().counted && frames_.back().remaining == 0) {
-            return fail(errc::count_mismatch);
-        }
-        if (detail::check_utf8(as_bytes(value)) != detail::no_error) {
-            return fail(errc::invalid_utf8);
-        }
-        detail::token head;
-        head.length(value.size());
-        if (!budget(head.size) || value.size() > options_.max_output_size - written_ - head.size) {
-            return fail(errc::output_limit_exceeded);
-        }
-        if (!put(head.view()) || !lend(as_bytes(value))) {
-            return error_;
-        }
-        frames_.back().awaiting_value = true;
-        return {};
-    }
+    result_type key(std::string_view value) { return put_key(value, false); }
 
     /** Open an array.
         @param header Optional count, and optional type (which requires the count).
@@ -687,9 +710,7 @@ public:
         @param bytes Element bytes.
         @return Success or the sticky failure.
     */
-    result_type uint8_array(byte_view bytes) {
-        return open(marker::array_begin, {bytes.size(), marker::uint8}, bytes, true);
-    }
+    result_type uint8_array(byte_view bytes) { return put_binary(bytes, false); }
 
     /** Write N, a valueless keep-alive byte, where decoders skip it: before
         and after the root and at any position of an unoptimized container

@@ -13,6 +13,27 @@ component trees are migration inputs. Results obtained on them do not qualify th
 | CBOR Wire mapping | [wire/mapping](https://github.com/webcpporg/cbor/tree/wire/mapping) at `699f805` |
 | Codecs direct input | [wire/decode-into](https://github.com/webcpporg/codecs/tree/wire/decode-into) |
 
+## Deferred delivery and bounded output
+
+At `a556790f`, deferred delivery from a reused input slot changed
+accepted values in four event writers. The MessagePack parser could
+turn timestamps 1 and 2 into two copies of 2. CBOR text and binary
+fragments, UBJSON keys and values and CSV quoted fields also changed
+after their callbacks. The corrected writers consume transient bytes
+during each call. Direct encoders still lend stable payloads.
+
+The MessagePack tests also reject changed fragment identities, invalid
+final UTF-8, duplicate and descending keys before writing those bytes.
+MessagePack and UBJSON cover insufficient space at each boundary through
+an exact fit. Earlier accepted calls remain committed. A failing external
+sink retains any spans it accepted.
+
+Apple Clang 21 with Boost 1.93 passed 24 focused programs in each exception
+mode, including the public reproducers and separate reference-parameter
+clients. The selected formatting and rules checks passed. All 20 selected
+clang-tidy commands passed. These checks cover the changed paths only.
+Full qualification of this revision remains pending.
+
 ## BSON relaxed real numbers
 
 At `6c5dc620` the public Extended JSON adapter accepted `1e-9999` and

@@ -260,6 +260,12 @@ a decimal beyond 64 bits and an extension are refused. A float that the selected
 profile would rewrite, or a native value other than a simple value, produces
 `unsupported_representation`.
 
+A push parser can reuse the input buffer as soon as the callback returns.
+The event writer consumes each text and byte string fragment during the
+call, even if the sink supports deferred delivery. A packet can therefore
+be drained after the next input block arrives. The direct encoder and
+the serializer still lend payloads from stable sources.
+
 [#cbor-wire-serializer]
 === Serialize into caller buffers
 

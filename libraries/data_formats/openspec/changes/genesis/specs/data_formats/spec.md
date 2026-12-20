@@ -75,6 +75,27 @@ before construction where a refused proxy in a nonthrowing constructor would ter
 - **WHEN** a growable index first needs storage
 - **THEN** the operation reports the component's allocation error and exposes no document
 
+### Requirement: Event payload lifetime
+
+Every native or Wire event writer SHALL consume borrowed input within the
+call. A sink that defers delivery SHALL retain the value seen by the writer
+even if the parser reuses its scratch space or the application immediately
+refills its input buffer. Direct encoder calls MAY lend stable application
+buffers under their declared lifetime contract.
+
+#### Scenario: A delayed packet after input reuse
+
+- **GIVEN** a parser whose input slot is overwritten after every callback
+- **WHEN** the event writer queues the output until the root completes
+- **THEN** delivery matches the output produced by draining after each callback
+- **AND** the guarantee covers a split UTF-8 character, a binary payload, object keys and escaped CSV fields
+
+#### Scenario: Consecutive MessagePack timestamps
+
+- **GIVEN** the MessagePack array `92 d6 ff 00 00 00 01 d6 ff 00 00 00 02`
+- **WHEN** the parser receives one byte at a time and the writer queues all events
+- **THEN** both the native and Wire paths deliver the two distinct timestamps in order
+
 ### Requirement: CBOR ownership and native representation
 
 The family SHALL preserve the [approved CBOR behavior](../../../../../../cbor/openspec/specs/cbor/spec.md)
@@ -563,9 +584,38 @@ errors and offsets, since all step one recognizer.
 
 ### Requirement: MessagePack M16 Encoder validation
 
-The encoder SHALL write each token completely or fail without writing, SHALL require exactly the
-declared members before a container closes, SHALL refuse a second root, and SHALL keep its first
+The encoder SHALL validate each call before writing. On a validation failure
+or insufficient capacity in a span or counting sink it SHALL leave the output
+unchanged. Previously accepted calls SHALL remain committed. If another sink
+accepts a header and refuses the payload, the encoder SHALL count all accepted
+bytes and retain the error. The encoder SHALL require exactly the declared
+members before a container closes, refuse a second root and keep its first
 failure until reset.
+
+Native payload events SHALL preserve the declared total, kind, format and
+extension type across fragments. Offsets and the partial flag SHALL agree
+with the delivered bytes. The encoder SHALL reject an inconsistent fragment
+before emitting its bytes.
+
+#### Scenario: MessagePack M16 One call and two calls
+
+- **GIVEN** a span sink with three bytes remaining
+- **WHEN** the caller submits `str("abc")`
+- **THEN** the call reports `insufficient_buffer` without publishing the header
+- **AND** a separate successful `begin_str(3)` followed by a refused payload retains its header
+
+#### Scenario: MessagePack M16 Last fragment
+
+- **GIVEN** a deterministic map with a previous key
+- **WHEN** a final string fragment would complete a duplicate key
+- **THEN** the encoder rejects the fragment without writing it
+- **AND** the prefix accepted in earlier calls remains intact
+
+#### Scenario: MessagePack M16 Changed total at an equal remaining length
+
+- **GIVEN** a three-byte string whose first byte was already written
+- **WHEN** an event announces a four-byte string at offset two with two bytes left
+- **THEN** the encoder reports `count_mismatch` and retains the previous position
 
 #### Scenario: MessagePack M16 Missing member
 
@@ -1315,10 +1365,19 @@ slots, and SHALL refuse temporary inputs and rvalue documents at compile time.
 
 ### Requirement: UBJSON U16 Encoder
 
-The encoder SHALL write one complete token per call or refuse the call without writing, SHALL
-keep its first error until reset, SHALL use the smallest integer markers, SHALL write an
-unsigned value above the int64 range as `H`, and SHALL check UTF-8, number text, counts, key
-positions and closing calls.
+The encoder SHALL validate each call before writing. On a validation failure
+or insufficient capacity in a span or counting sink it SHALL leave the output
+unchanged. If another sink refuses the payload after accepting the header,
+the accepted bytes SHALL remain in the count. The encoder SHALL keep its first
+error until reset, use the smallest integer markers, write an unsigned value
+above the int64 range as `H` and check UTF-8, number text, counts, key positions
+and closing calls.
+
+#### Scenario: UBJSON U16 A short destination
+
+- **GIVEN** a span sink with space for the header but one byte short of the whole token
+- **WHEN** the caller submits a string, a key, high-precision number text or an optimized byte array
+- **THEN** the encoder reports `insufficient_buffer` without changing the span, position or count
 
 #### Scenario: UBJSON U16 Too many elements
 

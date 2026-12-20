@@ -39,6 +39,8 @@ namespace webcpp::data_formats::message_pack::adapters {
     The encoder chooses minimal formats and checks the sequence, so
     forwarding the events of a cursor reproduces input that uses minimal
     formats exactly, and any other input as its minimal equivalent.
+    Transient event bytes are consumed before the call returns, even
+    when a sink can borrow stable payloads for direct encoder calls.
     @tparam Encoder A message_pack::encoder over any sink.
 */
 template <class Encoder>
@@ -66,14 +68,11 @@ struct event_writer {
         if (!e.count) {
             return refuse();
         }
-        if (first) {
-            auto const opened = e.kind == wire::event_kind::text ? out.begin_str(*e.count)
-                                                                 : out.begin_bin(*e.count);
-            if (!opened) {
-                return opened;
-            }
+        if (!first) {
+            return out.put_payload(e.data, false);
         }
-        return out.write_payload(e.data);
+        auto const k = e.kind == wire::event_kind::text ? kind::str : kind::bin;
+        return out.put_unsized(k, *e.count, 0, e.data, false, false);
     }
 
     /** Open an array of a declared count.
@@ -150,13 +149,17 @@ struct event_writer {
         @param value The bytes of the str.
         @return Success, or the first failure.
     */
-    result_type text(std::string_view value) { return out.str(value); }
+    result_type text(std::string_view value) {
+        return out.put_unsized(kind::str, value.size(), 0, wire::as_bytes(value), true, false);
+    }
 
     /** Write a complete bin.
         @param value The octets.
         @return Success, or the first failure.
     */
-    result_type bytes(wire::byte_view value) { return out.bin(value); }
+    result_type bytes(wire::byte_view value) {
+        return out.put_unsized(kind::bin, value.size(), 0, value, true, false);
+    }
 
     /** Write an extension, payload unchanged.
         @param type The extension type, from -128 to 127; another one is refused.
@@ -167,7 +170,8 @@ struct event_writer {
         if (!std::in_range<std::int8_t>(type)) {
             return refuse();
         }
-        return out.ext(static_cast<std::int8_t>(type), payload);
+        return out.put_unsized(kind::ext, payload.size(), static_cast<std::int8_t>(type), payload,
+                               true, false);
     }
 
     /** The error code of a failed result.

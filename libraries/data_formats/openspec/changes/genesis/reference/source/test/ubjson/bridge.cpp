@@ -24,6 +24,7 @@
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -295,6 +296,75 @@ void transient_text_is_copied() {
                   "48 55 15 2d 31 38 34 34 36 37 34 34 30 37 33 37 30 39 35 35 31 36 31 36");
 }
 
+// The producer can reuse a single byte as soon as forward returns.
+// Drain the packet only after the whole object has been accepted.
+void queued_payloads() {
+    wire::packet packet;
+    ub::encoder e{wire::packet_sink{&packet}};
+    ub::adapters::event_writer events{e};
+    code ec;
+    auto const send = [&](wire::event const& ev) {
+        BOOST_TEST(wire::forward(ev, events, ec) == wire::flow::next);
+        BOOST_TEST(!ec);
+    };
+    char slot{};
+    auto const text = [&](char c, wire::position where) {
+        slot = c;
+        auto ev = wire::make_text(std::string_view(&slot, 1));
+        ev.where = where;
+        ev.depth = 1;
+        send(ev);
+    };
+    send(begin(wire::event_kind::begin_map, 2));
+    text('k', wire::position::key);
+    text('v', wire::position::value);
+    text('b', wire::position::key);
+    slot = '*';
+    auto binary = wire::make_bytes(ub::as_bytes(std::string_view(&slot, 1)));
+    binary.where = wire::position::value;
+    binary.depth = 1;
+    send(binary);
+    slot = '!';
+    send(begin(wire::event_kind::end_map));
+    BOOST_TEST(e.done());
+    std::array<std::byte, 21> out{};
+    BOOST_TEST_EQ(packet.copy_into(out), out.size());
+    BOOST_TEST(packet.empty());
+    BOOST_TEST_EQ(to_hex(out), "7b 23 55 02 55 01 6b 53 55 01 76 55 01 62 5b 24 55 23 55 01 2a");
+
+    e.reset();
+    send(wire::make_bytes({}));
+    BOOST_TEST(e.done());
+    auto const n = packet.copy_into(out);
+    BOOST_TEST_EQ(to_hex(ub::byte_view(out).first(n)), "5b 24 55 23 55 00");
+}
+
+// Direct calls still lend stable payloads at their original addresses.
+void stable_payloads() {
+    struct probe_sink {
+        std::vector<wire::byte_view> loans;
+
+        void write(wire::byte_view /*input*/, code& /*ec*/) {}
+
+        void write_borrowed(wire::byte_view value, code& /*ec*/) { loans.push_back(value); }
+    };
+
+    std::string_view const values = "kvb*";
+    ub::encoder e{probe_sink{}};
+    BOOST_TEST(e.begin_object({2}).has_value());
+    BOOST_TEST(e.key(values.substr(0, 1)).has_value());
+    BOOST_TEST(e.string(values.substr(1, 1)).has_value());
+    BOOST_TEST(e.key(values.substr(2, 1)).has_value());
+    BOOST_TEST(e.uint8_array(ub::as_bytes(values.substr(3, 1))).has_value());
+    BOOST_TEST(e.end_object().has_value());
+    auto const& loans = e.sink().loans;
+    BOOST_TEST_EQ(loans.size(), values.size());
+    for (std::size_t i = 0; i < loans.size() && i < values.size(); ++i) {
+        BOOST_TEST_EQ(loans[i].size(), 1u);
+        BOOST_TEST(loans[i].data() == ub::as_bytes(values).data() + i);
+    }
+}
+
 /** Records keys and their depth; stops or skips on request. */
 struct probe {
     std::string seen;
@@ -420,6 +490,8 @@ int main() {
     values_kept_encoding_changed();
     lossy_forwards();
     transient_text_is_copied();
+    queued_payloads();
+    stable_payloads();
     handler_flow();
     generic_events_of_the_parser();
     BOOST_TEST(test::support_ok());

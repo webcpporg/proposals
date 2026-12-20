@@ -81,14 +81,16 @@ struct event_writer {
     }
 
     /** Write one complete field.
-        @param value Unescaped text, borrowed until the sink delivered it.
+        The producer may reuse the event buffer as soon as this call returns,
+        even when a packet sink delays delivery.
+        @param value Unescaped text valid for this call.
         @return Success, unsupported_shape outside a row, or the encoder's failure.
     */
     result_type text(std::string_view value) {
         if (depth != 2) {
             return make_error_code(errc::unsupported_shape);
         }
-        return out.field(value);
+        return out.finish_field(value, false);
     }
 
     /** The error code of a failed result.

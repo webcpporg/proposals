@@ -46,7 +46,8 @@ namespace webcpp::data_formats::ubjson::adapters {
     nothing, a float of another width, a native event of another subtype,
     and anything but text or a closing event where an object expects a key
     (UBJSON keys are strings). The encoder checks the sequence, counts, text
-    and numbers and keeps its UBJSON codes.
+    and numbers and keeps its UBJSON codes. Event payloads are consumed
+    during the call, even if the sink supports borrowing stable bytes.
 
     Forwarding the events of a UBJSON cursor reproduces its input byte for
     byte when the input uses the forms this writer gives to scalars and
@@ -203,7 +204,7 @@ struct event_writer {
         if (out.element_type() == marker::character) {
             return value.size() == 1 ? out.character(value.front()) : refuse();
         }
-        return out.expects_key() ? out.key(value) : out.string(value);
+        return out.expects_key() ? out.put_key(value, true) : out.put_string(value, true);
     }
 
     /** Write a complete byte string as the optimized uint8 array `[$U#n`.
@@ -214,7 +215,7 @@ struct event_writer {
         if (out.expects_key()) {
             return refuse();
         }
-        return out.uint8_array(value);
+        return out.put_binary(value, true);
     }
 
     /** Write H from a native high-precision event, or N from a native no-op.

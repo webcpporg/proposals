@@ -15,11 +15,14 @@
 
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <memory_resource>
 #include <numbers>
+#include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -474,6 +477,91 @@ void misuse() {
     BOOST_TEST_EQ(e.depth(), 0u);
 }
 
+void refused_payload() {
+    auto const check = [](std::string_view expected, auto write) {
+        auto const token = hex(expected);
+        for (std::size_t room = 0; room <= token.size(); ++room) {
+            std::array<std::byte, 16> storage{};
+            storage.fill(std::byte{0xdd});
+            mp::span_sink sink{std::span(storage).first(1 + room)};
+            mp::encoder writer(sink);
+            BOOST_TEST(writer.begin_array(1).has_value());
+            auto const prefix = storage;
+            auto const result = write(writer);
+            if (room == token.size()) {
+                BOOST_TEST(result.has_value());
+                BOOST_TEST(writer.end_array().has_value() && writer.done());
+                BOOST_TEST_EQ(writer.bytes_written(), 1 + room);
+                BOOST_TEST_EQ(sink.position(), writer.bytes_written());
+                BOOST_TEST_EQ(hex_of(sink.written().subspan(1)), expected);
+            } else {
+                BOOST_TEST(result.error() == webcpp::wire::errc::insufficient_buffer);
+                BOOST_TEST(writer.nil().error() == webcpp::wire::errc::insufficient_buffer);
+                BOOST_TEST(!writer.done());
+                BOOST_TEST_EQ(sink.position(), 1u);
+                BOOST_TEST_EQ(writer.bytes_written(), 1u);
+                BOOST_TEST(storage == prefix);
+                if (room != 0) {
+                    writer.reset();
+                    BOOST_TEST(writer.nil().has_value());
+                    BOOST_TEST_EQ(writer.bytes_written(), 1u);
+                    BOOST_TEST_EQ(sink.position(), 2u);
+                }
+            }
+        }
+    };
+    check("a3616263", [](auto& e) { return e.str("abc"); });
+    check("c403616263", [](auto& e) { return e.bin(mp::as_bytes("abc")); });
+    check("c70307616263", [](auto& e) { return e.ext(7, mp::as_bytes("abc")); });
+    check("d6ff00000001", [](auto& e) { return e.timestamp({1, 0}); });
+
+    // An earlier successful call stays committed if a later fragment does not fit.
+    std::array<std::byte, 2> storage{};
+    mp::span_sink sink(storage);
+    mp::encoder writer(sink);
+    BOOST_TEST(writer.begin_str(3).has_value());
+    BOOST_TEST(writer.write_payload(mp::as_bytes("abc")).error() ==
+               webcpp::wire::errc::insufficient_buffer);
+    BOOST_TEST_EQ(hex_of(sink.written()), "a3");
+    BOOST_TEST_EQ(writer.bytes_written(), 1u);
+
+    // One event can carry the head and just the first part of a string.
+    std::array<std::byte, 1> empty{};
+    mp::encoder event_writer{mp::span_sink(empty)};
+    mp::event part{};
+    part.kind = mp::event_kind::str;
+    part.format = mp::format::fixstr;
+    part.partial = true;
+    part.size = 3;
+    part.data = mp::as_bytes("a");
+    BOOST_TEST(event_writer.write_event(part).error() == webcpp::wire::errc::insufficient_buffer);
+    BOOST_TEST_EQ(event_writer.bytes_written(), 0u);
+    BOOST_TEST_EQ(event_writer.sink().position(), 0u);
+    BOOST_TEST(empty[0] == std::byte{});
+}
+
+struct refusing_sink {
+    std::size_t copied{};
+    std::size_t attempts{};
+
+    void write(mp::byte_view input, error_code& /*ec*/) { copied += input.size(); }
+
+    void write_borrowed(mp::byte_view /*input*/, error_code& ec) {
+        ++attempts;
+        ec = webcpp::wire::make_error_code(webcpp::wire::errc::sink_rejected);
+    }
+};
+
+void downstream_refusal() {
+    refusing_sink sink;
+    mp::encoder writer(sink);
+    BOOST_TEST(writer.str("abc").error() == webcpp::wire::errc::sink_rejected);
+    BOOST_TEST(writer.nil().error() == webcpp::wire::errc::sink_rejected);
+    BOOST_TEST_EQ(sink.attempts, 1u);
+    BOOST_TEST_EQ(sink.copied, 1u);
+    BOOST_TEST_EQ(writer.bytes_written(), sink.copied);
+}
+
 void budgets_and_sinks() {
     mp::encode_options o;
     o.max_depth = 2;
@@ -488,16 +576,6 @@ void budgets_and_sinks() {
     o.max_output_bytes = 3;
     BOOST_TEST(failure([](enc& e) { (void)e.str("abc"); }, o) == mp::errc::output_limit_exceeded);
     BOOST_TEST_EQ(written([](enc& e) { (void)e.str("ab"); }, o), "a26162");
-    // A sink refusal keeps the sink's own code and writes nothing of the token.
-    std::array<std::byte, 3> storage{};
-    mp::span_sink small(storage);
-    mp::encoder fixed(small);
-    BOOST_TEST(fixed.begin_array(2).has_value());
-    auto const refused = fixed.str("abc");
-    BOOST_TEST(refused.error() == webcpp::wire::errc::insufficient_buffer);
-    BOOST_TEST(fixed.nil().error() == webcpp::wire::errc::insufficient_buffer);
-    // The array head stays; at most the str head precedes the refused payload.
-    BOOST_TEST(small.position() >= 1 && small.position() <= 2);
     // Counting, then writing into exactly sized storage.
     mp::count_sink counter;
     mp::encoder measure(counter);
@@ -586,6 +664,52 @@ void compatibility_and_utf8() {
                        (void)e.write_payload(mp::as_bytes("\xc3"));
                    },
                    checked) == mp::errc::invalid_utf8);
+}
+
+// A local refusal preserves earlier successful calls, including earlier fragments.
+void local_refusal() {
+    auto const check = [](mp::encode_options options, mp::errc expected, auto prepare, auto write) {
+        bytes out;
+        enc e(mp::append_sink<bytes>(out), options);
+        BOOST_TEST(prepare(e));
+        auto const prefix = out;
+        auto const result = write(e);
+        BOOST_TEST(!result && result.error() == expected);
+        BOOST_TEST(!e.done() && e.error() == expected);
+        BOOST_TEST(e.nil().error() == expected);
+        BOOST_TEST_EQ(hex_of(out), hex_of(prefix));
+        BOOST_TEST_EQ(e.bytes_written(), prefix.size());
+        e.reset();
+        BOOST_TEST(e.nil().has_value() && e.done());
+        BOOST_TEST_EQ(e.bytes_written(), 1u);
+    };
+
+    mp::encode_options det;
+    det.profile = mp::encoding_profile::deterministic;
+    auto const text = [](enc& e) { return e.begin_map(2) && e.str("bb") && e.nil(); };
+    for (bool const duplicate : {false, true}) {
+        auto const why = duplicate ? mp::errc::duplicate_key : mp::errc::unordered_keys;
+        check(det, why, text, [duplicate](enc& e) { return e.str(duplicate ? "bb" : "ba"); });
+        check(
+            det, why, [](enc& e) { return e.begin_map(2) && e.integer(2) && e.nil(); },
+            [duplicate](enc& e) { return e.integer(duplicate ? 2 : 1); });
+        check(
+            det, why, [](enc& e) { return e.begin_map(2) && e.boolean(true) && e.nil(); },
+            [duplicate](enc& e) { return e.boolean(duplicate); });
+        check(
+            det, why,
+            [text](enc& e) {
+                return text(e) && e.begin_str(2) && e.write_payload(mp::as_bytes("b"));
+            },
+            [duplicate](enc& e) { return e.write_payload(mp::as_bytes(duplicate ? "b" : "a")); });
+    }
+
+    mp::encode_options checked;
+    checked.validate_utf8 = true;
+    check(
+        checked, mp::errc::invalid_utf8,
+        [](enc& e) { return e.begin_str(3) && e.write_payload(mp::as_bytes("x")); },
+        [](enc& e) { return e.write_payload(mp::as_bytes("\xe2\x82")); });
 }
 
 void deterministic() {
@@ -765,6 +889,115 @@ void storage_without_containers() {
     BOOST_TEST_EQ(watched.blocks(), 0u);
 }
 
+// A parser event can refer to its timestamp scratch or the caller's
+// current input fragment. Neither is stable after the callback returns.
+void queued_events() {
+    struct relay {
+        webcpp::wire::packet packet;
+        mp::encoder<webcpp::wire::packet_sink> writer{webcpp::wire::packet_sink{&packet}};
+
+        bool on_event(mp::event const& e, error_code& ec) {
+            if (auto const result = writer.write_event(e); !result) {
+                ec = result.error();
+                return false;
+            }
+            return true;
+        }
+    };
+
+    auto const check = [](bytes const& input, bool reuse) {
+        mp::basic_parser<relay> parser(mp::parse_options{});
+        error_code ec;
+        std::byte slot{};
+        for (std::size_t i = 0; i < input.size(); ++i) {
+            slot = input[i];
+            auto const part = reuse ? mp::byte_view(&slot, 1) : mp::byte_view(input).subspan(i, 1);
+            BOOST_TEST_EQ(parser.write_some(i + 1 < input.size(), part, ec), 1u);
+            BOOST_TEST(!ec);
+        }
+        auto& h = parser.handler();
+        BOOST_TEST(parser.done() && h.writer.done());
+        BOOST_TEST_EQ(h.writer.bytes_written(), input.size());
+        bytes out(input.size());
+        BOOST_TEST_EQ(h.packet.copy_into(out), input.size());
+        BOOST_TEST_EQ(hex_of(out), hex_of(input));
+    };
+
+    // Two timestamp32 values share the parser's scratch even with stable input.
+    check(hex("92 d6 ff 00 00 00 01 d6 ff 00 00 00 02"), false);
+    // Both initial and final fragments of a str, a bin and an ext reuse one input byte.
+    check(hex("93 a2 61 62 c4 02 63 64 d5 07 65 66"), true);
+}
+
+void inconsistent_fragments() {
+    auto const check = [](std::uint32_t offset, bool partial, std::string_view data) {
+        std::array<std::byte, 8> storage{};
+        mp::encoder writer{mp::span_sink(storage)};
+        mp::event e{};
+        e.kind = mp::event_kind::str;
+        e.format = mp::format::fixstr;
+        e.size = 3;
+        if (offset != 0) {
+            e.partial = true;
+            e.data = mp::as_bytes("a");
+            BOOST_TEST(writer.write_event(e).has_value());
+        }
+        auto const prefix = storage;
+        auto const count = writer.bytes_written();
+        e.fragment_offset = offset;
+        e.partial = partial;
+        e.data = mp::as_bytes(data);
+        BOOST_TEST(writer.write_event(e).error() == mp::errc::count_mismatch);
+        BOOST_TEST(!writer.done());
+        BOOST_TEST(writer.nil().error() == mp::errc::count_mismatch);
+        BOOST_TEST_EQ(writer.bytes_written(), count);
+        BOOST_TEST_EQ(writer.sink().position(), count);
+        BOOST_TEST(storage == prefix);
+    };
+    check(0, false, "a");
+    check(0, true, "abc");
+    check(2, false, "b");
+    check(1, false, "b");
+    check(4, false, "");
+    check(1, false, "bcd");
+}
+
+void changed_fragment_identity() {
+    auto const check = [](bool ext, auto change, mp::errc expected) {
+        bytes out;
+        mp::encoder writer{mp::append_sink<bytes>(out)};
+        mp::event part{};
+        part.kind = ext ? mp::event_kind::ext : mp::event_kind::str;
+        part.format = ext ? mp::format::ext8 : mp::format::fixstr;
+        part.ext_type = 1;
+        part.partial = true;
+        part.size = 3;
+        part.data = mp::as_bytes("a");
+        BOOST_TEST(writer.write_event(part).has_value());
+        auto const prefix = out;
+        part.partial = false;
+        part.fragment_offset = 1;
+        part.data = mp::as_bytes("bc");
+        change(part);
+        BOOST_TEST(writer.write_event(part).error() == expected);
+        BOOST_TEST(!writer.done());
+        BOOST_TEST(out == prefix);
+        BOOST_TEST_EQ(writer.bytes_written(), prefix.size());
+        BOOST_TEST(writer.finish().error() == expected);
+    };
+    // A matching remaining byte count does not identify the opening event.
+    check(
+        false,
+        [](mp::event& e) {
+            e.size = 4;
+            e.fragment_offset = 2;
+        },
+        mp::errc::count_mismatch);
+    check(false, [](mp::event& e) { e.kind = mp::event_kind::bin; }, mp::errc::invalid_state);
+    check(false, [](mp::event& e) { e.format = mp::format::str8; }, mp::errc::invalid_state);
+    check(true, [](mp::event& e) { e.ext_type = 2; }, mp::errc::invalid_state);
+}
+
 void event_copies() {
     // Writing back every native event reproduces the input, non-minimal widths included.
     for (const auto* text : {
@@ -828,10 +1061,16 @@ int main() {
     timestamps();
     streamed_payloads();
     misuse();
+    refused_payload();
+    downstream_refusal();
     budgets_and_sinks();
     compatibility_and_utf8();
+    local_refusal();
     deterministic();
     storage_without_containers();
+    queued_events();
+    inconsistent_fragments();
+    changed_fragment_identity();
     event_copies();
     return boost::report_errors();
 }

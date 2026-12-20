@@ -65,6 +65,30 @@ checks for contiguous ASCII runs preserve every fragment and encoded chunk bound
 Fixed-capacity frame storage constructs only the active prefix. Rebuild consumers
 that embed these types because their layouts and special member properties can change.
 
+### D5. Consume events during delivery
+
+CBOR, MessagePack, UBJSON and CSV accept event payloads whose storage
+can change as soon as a visitor returns. Their event writers use the
+ordinary sink operation so a queued packet owns the bytes. A parser can
+reuse its timestamp buffer or the caller can refill the next block
+without changing queued output. Direct operations and pull serializers
+still lend stable application data. Copying every direct payload would
+remove that useful fast path. Requiring a consumer to drain inside a
+callback would invalidate deferred delivery.
+
+MessagePack and UBJSON check the combined header and payload against the
+output budget and a span or counting sink before publishing either part.
+Local validation precedes writing. An arbitrary streaming sink can still
+accept the first span and refuse the next. Only the accepted spans count.
+Coalescing each token into a temporary buffer would duplicate large values
+and still offer no rollback of earlier successful calls.
+
+The event adapters target the documented component encoder types. Their
+private entry points distinguish transient and stable payloads without new
+public verbs. Custom types that only imitated public encoder operations
+are outside that contract. Rebuild consumers of MessagePack encoders
+because the representation of pending payload state changed.
+
 ## Risks and trade-offs
 
 - Checked MSVC containers can still terminate if the resource accepts a proxy probe and

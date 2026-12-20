@@ -10,8 +10,9 @@
 - [x] 2.1 Implement adapter hooks and route owning and direct reads through one handler.
 - [x] 2.2 Exercise retained string storage through one schema and all six adapters.
 - [x] 2.3 Verify nested storage, allocator propagation and recovery from failed input.
-- [ ] 2.5 Qualify allocation refusal and unsupported input paths on all final targets.
 - [x] 2.4 Exercise Extended JSON and Decimal128 text errors through the licensed corpus.
+- [ ] 2.5 Qualify allocation refusal and unsupported input paths on all final targets.
+- [x] 2.6 Check transient event delivery, fragmented metadata and fixed sink refusals in the affected components.
 
 ## 3. Verification
 

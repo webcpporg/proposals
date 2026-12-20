@@ -19,7 +19,8 @@ namespace webcpp::data_formats::message_pack {
     commits all of the span or none of it. A sink that also models
     webcpp::wire::borrowing_sink, such as wire::packet_sink, receives str,
     bin and ext payloads through `write_borrowed`, so the caller keeps those
-    bytes alive until the sink has delivered them.
+    bytes alive until the sink has delivered them. Native and Wire event
+    writers instead use synchronous writes for transient event payloads.
     @tparam S Sink type.
 */
 template <class S>

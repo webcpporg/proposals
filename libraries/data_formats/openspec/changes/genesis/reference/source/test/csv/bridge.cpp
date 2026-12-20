@@ -14,9 +14,11 @@
 
 #include <webcpp/wire/bridge.hpp>
 #include <webcpp/wire/cursor.hpp>
+#include <webcpp/wire/sink.hpp>
 
 #include <boost/core/lightweight_test.hpp>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
@@ -247,6 +249,44 @@ void lossless_forward() {
     BOOST_TEST(!ec);
 }
 
+// An event producer can reuse its buffer immediately after each callback.
+// Delay delivery until the entire row has been forwarded, including both
+// pieces of a field split at an escaped quote.
+void deferred_packet() {
+    wire::packet packet;
+    csv::encoder e{wire::packet_sink{&packet}};
+    csv::adapters::event_writer<decltype(e)> w{.out = e, .depth = 0};
+    error_code ec;
+    wire::event open{};
+    open.kind = wire::event_kind::begin_array;
+    wire::event close{};
+    close.kind = wire::event_kind::end_array;
+    wire::forward(open, w, ec);
+    BOOST_TEST(!ec);
+    wire::forward(open, w, ec);
+    BOOST_TEST(!ec);
+
+    std::array<char, 3> slot{};
+    for (auto const text : {"abc"sv, "d,e"sv, "f\"g"sv}) {
+        text.copy(slot.data(), slot.size());
+        wire::forward(wire::make_text(std::string_view(slot.data(), slot.size())), w, ec);
+        BOOST_TEST(!ec);
+        slot.fill('z');
+    }
+    wire::forward(close, w, ec);
+    BOOST_TEST(!ec);
+    wire::forward(close, w, ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST(e.done());
+
+    constexpr auto expected = "abc,\"d,e\",\"f\"\"g\"\r\n"sv;
+    BOOST_TEST_EQ(e.bytes_written(), expected.size());
+    std::array<std::byte, expected.size()> output{};
+    BOOST_TEST_EQ(packet.copy_into(output), output.size());
+    BOOST_TEST(packet.empty());
+    BOOST_TEST_EQ(wire::as_text(output), expected);
+}
+
 void lossy_forward() {
     std::string text;
     csv::string_sink sink(text);
@@ -299,6 +339,7 @@ int main() {
     pause_skip_and_failure();
     rows_from_events();
     lossless_forward();
+    deferred_packet();
     lossy_forward();
     return boost::report_errors();
 }

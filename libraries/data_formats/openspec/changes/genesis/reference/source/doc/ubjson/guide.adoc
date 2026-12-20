@@ -182,9 +182,14 @@ rvalue document, and a temporary owning input is refused at compile time.
 === The push encoder
 
 `encoder<Sink>` writes through any Wire byte sink (`span_sink`, `count_sink`,
-`append_sink`, `packet_sink`). Every operation writes one complete token or
-refuses the call without writing anything; the first failure is kept until
-`reset()`. It refuses a key outside an object, a value where a key is
+`append_sink`, `packet_sink`). The encoder validates the call before
+writing. A span or counting sink must have room for the complete operation.
+For example, `string("abc")` needs six bytes. With five bytes available
+a span sink retains its earlier content and position. An external sink
+can accept a header and refuse the payload. The accepted bytes remain
+in the count. The first error persists until `reset()`.
+
+The encoder refuses a key outside an object, a value where a key is
 required, more or fewer elements than a counted container declared, a
 closing call of the wrong kind or with a pending value, a second root,
 invalid UTF-8, an invalid number text and an exhausted budget. Integers use
@@ -209,9 +214,10 @@ the root and at any position of an unoptimized container that still expects
 an element, a key or a value. Infinity and NaN follow the option
 `encode_options::non_finite`: refused by default, written with their bits
 (`preserve`), or written as `Z` as Draft 12 says for infinity (`null`,
-lossy). With a
-borrowing sink, string, key and binary payloads are lent; high-precision
-text is always copied, so a transient spelling never dangles.
+lossy). Direct string, key and binary operations can lend stable payloads
+until delivery. The encoder copies high-precision text during the call.
+The Wire event writer also consumes keys, strings and binary data before
+returning. A producer can reuse its input slot before a packet is drained.
 
 [#ubjson-serializer]
 === The pull serializer

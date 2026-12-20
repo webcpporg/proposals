@@ -68,7 +68,12 @@ include::{examples}/csv/serializer.expected[]
 === Forwarding events
 
 `adapters::event_writer` writes Wire generic events into an encoder, for
-`wire::forward`. It declares only what a table represents exactly: arrays
+`wire::forward`. The writer consumes the field text during the call.
+A producer may reuse its buffer immediately, even for a field with
+doubled quotes. A `wire::packet_sink` copies those bytes for later delivery.
+Direct calls to `field` and the pull serializer still borrow stable text.
+
+The writer declares only what a table represents exactly: arrays
 for the table and its rows, and complete text inside a row. Every other
 kind (null, numbers, booleans, bytes, maps, tags) and every `partial`
 fragment is refused by `wire::forward` with `unsupported_value`, writing

@@ -39,6 +39,11 @@
 
 namespace webcpp::data_formats::message_pack {
 
+namespace adapters {
+template <class Encoder>
+struct event_writer;
+}  // namespace adapters
+
 /** Caller storage for the map keys the deterministic profile compares.
 
     The encoder retains the encoding of the previous key of each open map
@@ -111,9 +116,10 @@ namespace detail {
 
 /** Write MessagePack through a sink, validating every operation.
 
-    One encoder writes one root. Each operation either writes the complete
-    token it describes or fails without repairing anything; the first
-    failure is kept and returned by every later operation until reset().
+    One encoder writes one root. Validation and bounded sink capacity
+    checks precede publication. An external sink can accept a header and
+    refuse a later payload. bytes_written() counts each accepted span.
+    The first failure is kept until reset().
     Containers declare their count up front and are closed explicitly:
     end_array() and end_map() write nothing but check that exactly the
     declared number of members (two values per pair) was written. A map key
@@ -136,12 +142,15 @@ namespace detail {
     a value for an rvalue one. A sink failure is reported with the sink's
     own error code. Str, bin and ext payloads reach a borrowing sink through
     write_borrowed, so the caller keeps them alive until the sink has
-    delivered them.
+    delivered them. write_event() copies transient event data during the call.
     @tparam Sink A webcpp::wire::byte_sink type, or a reference to one.
 */
 template <class Sink>
     requires byte_sink<Sink>
 class encoder {
+    template <class Encoder>
+    friend struct adapters::event_writer;
+
     using code = boost::system::error_code;
     using status = boost::system::result<void>;
 
@@ -170,8 +179,11 @@ class encoder {
     std::size_t key_size_{};
     std::size_t capturing_{};
     std::size_t written_{};
-    std::uint64_t pending_{};
+    std::uint32_t pending_{};
+    std::uint32_t payload_size_{};
     detail::utf8_stream utf8_{};
+    format payload_format_{};
+    std::int8_t payload_type_{};
     bool pending_text_{};
     code error_{};
     bool started_{};
@@ -298,13 +310,24 @@ class encoder {
     // Write a head, then an optional payload, to the sink; the first failure stays.
     status write_token(byte_view head, byte_view payload, bool borrow) {
         code ec;
+        if (!head.empty() && !payload.empty()) {
+            wire::check_capacity(sink_, head.size() + payload.size(), ec);
+            if (ec) {
+                return fail(ec);
+            }
+        }
 #ifndef WEBCPP_DATA_FORMATS_MESSAGE_PACK_NO_EXCEPTIONS
         try {
 #endif
             if (!head.empty()) {
                 sink_.write(head, ec);
+                if (ec) {
+                    return fail(ec);
+                }
+                // A refused payload cannot roll back a head already accepted by the sink.
+                written_ += head.size();
             }
-            if (!ec && !payload.empty()) {
+            if (!payload.empty()) {
                 if constexpr (wire::borrowing_sink<Sink>) {
                     if (borrow) {
                         sink_.write_borrowed(payload, ec);
@@ -321,29 +344,24 @@ class encoder {
         }
 #endif
         if (ec) {
-            if (!error_) {
-                error_ = ec;
-            }
-            return error_;
+            return fail(ec);
         }
+        written_ += payload.size();
         return {};
     }
 
-    // Write one whole token: head, then an optional payload.
-    status emit(byte_view head, byte_view payload = {}, bool borrow = false) {
-        auto const n = head.size() + payload.size();
-        if (n > options_.max_output_bytes - written_) {
+    // Validate the bytes of this call before publishing them. Previous
+    // fragments of a key or container remain committed on later failure.
+    status prepare(byte_view head, byte_view payload, bool finishes) {
+        auto const available = options_.max_output_bytes - written_;
+        if (head.size() > available || payload.size() > available - head.size()) {
             return reject(errc::output_limit_exceeded);
         }
-        if ((capturing_ != 0u) && (n != 0u)) {
+        if (capturing_ != 0u) {
+            auto const n = head.size() + payload.size();
             if (auto const s = reserve_key(n); !s) {
                 return s;
             }
-        }
-        if (auto const s = write_token(head, payload, borrow); !s) {
-            return s;
-        }
-        if (capturing_ != 0u) {
             if (!head.empty()) {
                 std::memcpy(keys() + key_size_, head.data(), head.size());
             }
@@ -351,8 +369,46 @@ class encoder {
                 std::memcpy(keys() + key_size_ + head.size(), payload.data(), payload.size());
             }
             key_size_ += n;
+            if (finishes) {
+                if (auto const s = finish_item(); !s) {
+                    return s;
+                }
+            }
         }
-        written_ += n;
+        return {};
+    }
+
+    status emit(byte_view head, byte_view payload = {}, bool borrow = false, bool finishes = true) {
+        if (auto const s = prepare(head, payload, finishes); !s) {
+            return s;
+        }
+        if (auto const s = write_token(head, payload, borrow); !s) {
+            return s;
+        }
+        if (finishes && frames_.empty()) {
+            complete_ = true;
+        }
+        return {};
+    }
+
+    status put_payload(byte_view part, bool borrow) {
+        if (error_) {
+            return error_;
+        }
+        if (pending_ == 0u) {
+            return reject(errc::invalid_state);
+        }
+        if (part.size() > pending_) {
+            return reject(errc::count_mismatch);
+        }
+        auto const last = part.size() == pending_;
+        if (pending_text_ && (!utf8_.feed(part) || (last && !utf8_.finish()))) {
+            return reject(errc::invalid_utf8);
+        }
+        if (auto const s = emit({}, part, borrow, last); !s) {
+            return s;
+        }
+        pending_ -= static_cast<std::uint32_t>(part.size());
         return {};
     }
 
@@ -369,10 +425,7 @@ class encoder {
             head[0] = static_cast<std::byte>(detail::traits(f).marker);
         }
         detail::store_be(head.data() + 1, bits, n - 1);
-        if (auto const s = emit(byte_view(head.data(), n)); !s) {
-            return s;
-        }
-        return finish_item();
+        return emit(byte_view(head.data(), n));
     }
 
     status checked_integer(bool negative, std::uint64_t bits, format f) {
@@ -400,10 +453,7 @@ class encoder {
         auto const n = head_size(f);
         head[0] = static_cast<std::byte>(detail::traits(f).marker);
         detail::store_be(head.data() + 1, bits, n - 1);
-        if (auto const s = emit(byte_view(head.data(), n)); !s) {
-            return s;
-        }
-        return finish_item();
+        return emit(byte_view(head.data(), n));
     }
 
     // The head of a str, bin, ext, array or map with a declared size.
@@ -503,8 +553,64 @@ class encoder {
         return errc::success;
     }
 
+    status open_container(kind k, std::uint64_t size, byte_view opening) {
+        if (auto const s = prepare(opening, {}, false); !s) {
+            return s;
+        }
+        code ec;
+        wire::check_capacity(sink_, opening.size(), ec);
+        if (ec) {
+            return fail(ec);
+        }
+        frame opened{};
+        opened.mark = key_size_;
+        opened.remaining = k == kind::map ? 2 * size : size;
+        opened.map = k == kind::map;
+#ifndef WEBCPP_DATA_FORMATS_MESSAGE_PACK_NO_EXCEPTIONS
+        try {
+#endif
+            frames_.push_back(opened);
+#ifndef WEBCPP_DATA_FORMATS_MESSAGE_PACK_NO_EXCEPTIONS
+        } catch (std::bad_alloc const&) {
+            return reject(errc::allocation_failure);
+        }
+#endif
+        if (auto const s = write_token(opening, {}, false); !s) {
+            frames_.pop_back();
+            return s;
+        }
+        return {};
+    }
+
+    status write_payload_event(event const& e) {
+        if (e.fragment_offset > e.size) {
+            return reject(errc::count_mismatch);
+        }
+        auto const left = e.size - e.fragment_offset;
+        if (e.data.size() > left || e.partial != (e.data.size() < left)) {
+            return reject(errc::count_mismatch);
+        }
+        // A parser may reuse its scratch as soon as the callback returns.
+        if (e.fragment_offset == 0) {
+            return put_sized(payload_kind(e.kind), e.format, e.size, e.ext_type, e.data, !e.partial,
+                             false);
+        }
+        if (pending_ == 0u) {
+            return reject(errc::invalid_state);
+        }
+        if (payload_size_ != e.size || pending_ != left) {
+            return reject(errc::count_mismatch);
+        }
+        if (e.format != payload_format_ ||
+            payload_kind(e.kind) != detail::traits(payload_format_).kind ||
+            (e.kind == event_kind::ext && e.ext_type != payload_type_)) {
+            return reject(errc::invalid_state);
+        }
+        return put_payload(e.data, false);
+    }
+
     status put_sized(kind k, format f, std::uint64_t size, std::int8_t type, byte_view payload,
-                     bool whole) {
+                     bool whole, bool borrow = true) {
         if (error_) {
             return error_;
         }
@@ -532,45 +638,35 @@ class encoder {
         start_item();
         std::array<std::byte, 6> head{};
         auto const n = make_head(head, f, size, type);
-        if (auto const s = emit(byte_view(head.data(), n), payload, true); !s) {
-            return s;
-        }
         if (k == kind::array || k == kind::map) {
-            frame opened{};
-            opened.remaining = k == kind::map ? 2 * size : size;
-            opened.mark = key_size_;
-            opened.map = k == kind::map;
-#ifndef WEBCPP_DATA_FORMATS_MESSAGE_PACK_NO_EXCEPTIONS
-            try {
-#endif
-                frames_.push_back(opened);
-#ifndef WEBCPP_DATA_FORMATS_MESSAGE_PACK_NO_EXCEPTIONS
-            } catch (std::bad_alloc const&) {
-                return reject(errc::allocation_failure);
-            }
-#endif
-            return {};
+            return open_container(k, size, byte_view(head.data(), n));
         }
         if (!whole) {
-            pending_ = size;
+            if (payload.size() > size) {
+                return reject(errc::count_mismatch);
+            }
+            payload_size_ = static_cast<std::uint32_t>(size);
+            payload_format_ = f;
+            payload_type_ = type;
+            pending_ = static_cast<std::uint32_t>(size - payload.size());
             pending_text_ = k == kind::str && options_.validate_utf8;
             utf8_ = {};
-            if (pending_ != 0u) {
-                return {};
+            if (pending_text_ && (!utf8_.feed(payload) || (pending_ == 0u && !utf8_.finish()))) {
+                return reject(errc::invalid_utf8);
             }
         }
-        return finish_item();
+        return emit(byte_view(head.data(), n), payload, borrow, pending_ == 0u);
     }
 
-    status put_unsized(kind k, std::uint64_t size, std::int8_t type, byte_view payload,
-                       bool whole) {
+    status put_unsized(kind k, std::uint64_t size, std::int8_t type, byte_view payload, bool whole,
+                       bool borrow = true) {
         if (error_) {
             return error_;
         }
         if (size > 0xffffffffULL) {
             return reject(errc::length_overflow);
         }
-        return put_sized(k, minimal_sized(k, size), size, type, payload, whole);
+        return put_sized(k, minimal_sized(k, size), size, type, payload, whole, borrow);
     }
 
     status close(bool map) {
@@ -825,10 +921,7 @@ public:
         start_item();
         std::array<std::byte, 6> head{};
         auto const n = make_head(head, f, data.size(), timestamp_type);
-        if (auto const s = emit(byte_view(head.data(), n), data, false); !s) {
-            return s;
-        }
-        return finish_item();
+        return emit(byte_view(head.data(), n), data);
     }
 
     /** Start a str whose bytes follow through write_payload().
@@ -888,31 +981,7 @@ public:
         @return Success, count_mismatch beyond the declared length,
         invalid_state without a started value, invalid_utf8, or the first failure.
     */
-    status write_payload(byte_view part) {
-        if (error_) {
-            return error_;
-        }
-        if (pending_ == 0u) {
-            return reject(errc::invalid_state);
-        }
-        if (part.size() > pending_) {
-            return reject(errc::count_mismatch);
-        }
-        if (pending_text_ && !utf8_.feed(part)) {
-            return reject(errc::invalid_utf8);
-        }
-        if (auto const s = emit({}, part, true); !s) {
-            return s;
-        }
-        pending_ -= part.size();
-        if (pending_ != 0u) {
-            return {};
-        }
-        if (pending_text_ && !utf8_.finish()) {
-            return reject(errc::invalid_utf8);
-        }
-        return finish_item();
-    }
+    status write_payload(byte_view part) { return put_payload(part, true); }
 
     /** Open an array of a declared element count in its smallest format.
         @param count Elements that must follow before end_array().
@@ -958,7 +1027,9 @@ public:
 
         Every event of a cursor or parser can be written back, fragments
         included, which reproduces the original bytes; under the
-        deterministic profile a non-minimal format is refused.
+        deterministic profile a non-minimal format is refused. Continuations
+        must preserve the declared length, format, kind and extension type.
+        A borrowing sink receives these transient bytes by ordinary write.
         @param e Event whose payload is alive during the call.
         @return Success, or the first failure.
     */
@@ -972,16 +1043,7 @@ public:
             case event_kind::str:
             case event_kind::bin:
             case event_kind::ext: {
-                auto const k = payload_kind(e.kind);
-                if (e.fragment_offset == 0 && !e.partial) {
-                    return put_sized(k, e.format, e.size, e.ext_type, e.data, true);
-                }
-                if (e.fragment_offset == 0) {
-                    if (auto const s = put_sized(k, e.format, e.size, e.ext_type, {}, false); !s) {
-                        return s;
-                    }
-                }
-                return write_payload(e.data);
+                return write_payload_event(e);
             }
             case event_kind::begin_array: return begin_array(e.size, e.format);
             case event_kind::end_array: return end_array();
@@ -1029,6 +1091,7 @@ public:
     [[nodiscard]] code error() const noexcept { return error_; }
 
     /** Bytes of this root accepted by the sink.
+        A head accepted before a payload refusal remains in the count.
         @return The count since construction or reset().
     */
     [[nodiscard]] std::size_t bytes_written() const noexcept { return written_; }
