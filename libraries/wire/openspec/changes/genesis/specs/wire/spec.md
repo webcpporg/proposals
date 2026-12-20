@@ -192,7 +192,8 @@ SHALL cause the pump to fail before reporting exhaustion.
 A capable writer SHALL receive the container subtype and the fragments of a definite
 string without assembling a temporary string. The bridge SHALL reject unsupported
 fragments, inconsistent continuations and events marked non-preferred before emitting
-the offending event. A writer that accepts only a count SHALL still receive that count.
+the offending event. An event writer SHALL consume transient payloads before returning.
+A writer that accepts only a count SHALL still receive that count.
 
 #### Scenario: W14 Split string
 
@@ -203,3 +204,30 @@ the offending event. A writer that accepts only a count SHALL still receive that
 
 - **WHEN** a source marks an encoding that would be silently shortened
 - **THEN** the bridge reports unsupported_value without calling the writer
+
+#### Scenario: W14 A reusable input slot
+
+- **GIVEN** a producer that reuses one byte of storage after every callback
+- **WHEN** the writer queues each payload for later delivery
+- **THEN** delivery reproduces the bytes visible at each callback
+
+### Requirement: W15 Capacity checks for grouped writes
+
+`check_capacity` SHALL check a byte count against the remaining capacity of
+a span or counting sink without allocating, changing the destination or
+advancing its position. A refusal SHALL report the same error as a single
+write of that size. The check SHALL leave other sinks and the supplied
+error code unchanged. It SHALL NOT promise acceptance by an external sink.
+
+#### Scenario: W15 Partially filled span
+
+- **GIVEN** two accepted bytes in a five-byte span
+- **WHEN** the caller checks a three-byte group followed by a four-byte group
+- **THEN** the first fits and the second reports `insufficient_buffer`
+- **AND** the bytes and position remain unchanged after both checks
+
+#### Scenario: W15 Count overflow
+
+- **GIVEN** a counting sink with one accepted byte
+- **WHEN** the caller checks a group of `SIZE_MAX` bytes
+- **THEN** the check reports `output_limit_exceeded` and the count remains one

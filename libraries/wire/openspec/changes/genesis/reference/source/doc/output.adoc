@@ -81,6 +81,31 @@ comparisons when unsorted). It never builds a document or a textual intermediate
 source and every element it refers to alive and unchanged until the traversal completes.
 Allocation and iterator exceptions propagate.
 
+[#wire-sink-capacity]
+=== Checking a group of writes
+
+A `wire::byte_sink` accepts one span in full or reports an error. An
+encoder often writes a header and a payload separately. If the header
+fits and the payload does not, a caller with fixed storage needs to
+know this before the first write.
+
+`wire::check_capacity(sink, size, ec)` checks the combined size without
+allocating or advancing the sink. Pass a clear error code. A
+`wire::span_sink` reports `insufficient_buffer` when the size exceeds
+`remaining()`. A `wire::count_sink` reports `output_limit_exceeded` when
+the count would overflow. Other destinations are left untouched.
+Check each size against the remaining output budget before adding them.
+
+For example, after writing two bytes into a five-byte span, a one-byte
+header and two-byte payload fit together. A three-byte payload with the
+same header fails the check. The two original bytes, the position and
+all three unused bytes stay unchanged.
+
+The check reserves no storage. An external sink can still accept a
+header and refuse a subsequent payload. Count each successful write
+and stop on the first error. Retrying an entire operation is safe only
+when the writer can guarantee that the refused call made no change.
+
 [#wire-serializer]
 == The pull serializer
 

@@ -69,6 +69,12 @@ include::{examples}/bridge.expected[]
 the writer refuses keeps the writer's code (here `unsupported_shape` for the unsized array).
 A format that wants its own code for both wraps `forward`, as BSON's `adapters::forward` does.
 
+A parser can reuse a scratch buffer or its caller's input slot as soon
+as the callback returns. An event writer must consume each payload
+during the call. If a packet will be drained later, use its ordinary
+`write` operation for these bytes. Reserve `write_borrowed` for a
+source that remains alive and unchanged until delivery.
+
 A writer can receive the optional container marker by accepting a second
 `subtype` argument on either begin operation. UBJSON uses this to retain
 optimized arrays and objects. A writer that only needs a count stays unchanged.

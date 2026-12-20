@@ -131,6 +131,21 @@ index builder and typed parsing; Wire shares the event, cursor, typed input and 
 contracts around them. A generic driver can be extracted when two machines prove identical
 plumbing.
 
+### D13. Capacity checks keep payload writes separate
+
+An encoder may emit a header and a stable payload in separate writes
+without joining them in a temporary buffer. The span and counting
+sinks know their remaining capacity. A nonmutating check covers both
+writes before the first one commits. Adding a mandatory reservation
+operation to every sink would exclude existing streaming destinations.
+Such destinations can fail after a successful write, so the writer
+counts accepted spans and stops on the first failure.
+
+A parser event can borrow from a buffer that changes at the next step.
+The event writer must consume these bytes before returning. This leaves
+the direct encoder free to lend an application buffer with a longer
+lifetime. The core has no knowledge of any individual encoding.
+
 ## Risks
 
 Compile time grows with schema size (permutations, variants); measured per format. Generic

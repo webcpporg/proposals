@@ -23,6 +23,7 @@
 #include <cstring>
 #include <limits>
 #include <span>
+#include <type_traits>
 
 namespace webcpp::wire {
 
@@ -67,12 +68,17 @@ public:
     */
     explicit span_sink(std::span<std::byte> target) noexcept : target_(target) {}
 
+    /** Remaining writable storage.
+        @return The number of bytes that still fit after the accepted prefix.
+    */
+    [[nodiscard]] std::size_t remaining() const noexcept { return target_.size() - written_; }
+
     /** Copy a whole span or report insufficient_buffer, leaving the target intact.
         @param input Bytes to append.
         @param ec Set to insufficient_buffer when the rest of the storage is too small.
     */
     void write(byte_view input, boost::system::error_code& ec) noexcept {
-        if (input.size() > target_.size() - written_) {
+        if (input.size() > remaining()) {
             ec = make_error_code(errc::insufficient_buffer);
             return;
         }
@@ -134,6 +140,31 @@ public:
     void patch(std::size_t /*at*/, byte_view /*input*/,
                boost::system::error_code& /*ec*/) noexcept {}
 };
+
+/** Check a group of writes against a bounded sink without advancing it.
+
+    A span_sink reports insufficient_buffer if the group does not fit.
+    A count_sink reports output_limit_exceeded on count overflow. Other
+    destinations have no fixed Wire capacity and are left untouched.
+    This check cannot guarantee that an external destination will accept
+    later writes.
+    @tparam Sink A byte sink.
+    @param sink Destination whose current position is used.
+    @param size Combined byte count of the proposed writes.
+    @param ec Set on refusal and left unchanged otherwise.
+*/
+template <byte_sink Sink>
+void check_capacity(Sink const& sink, std::size_t size, boost::system::error_code& ec) noexcept {
+    if constexpr (std::same_as<std::remove_cvref_t<Sink>, span_sink>) {
+        if (size > sink.remaining()) {
+            ec = make_error_code(errc::insufficient_buffer);
+        }
+    } else if constexpr (std::same_as<std::remove_cvref_t<Sink>, count_sink>) {
+        if (size > std::numeric_limits<std::size_t>::max() - sink.position()) {
+            ec = make_error_code(errc::output_limit_exceeded);
+        }
+    }
+}
 
 /** Append to a growable container of bytes or characters.
     @tparam Container std::string, std::vector<std::byte> or a compatible type.

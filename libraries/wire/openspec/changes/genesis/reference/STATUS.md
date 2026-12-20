@@ -1,8 +1,17 @@
 # Wire reference status
 
-19 December 2026. Draft on `wire/work`. The [reference](source/) holds the core headers, the core tests
+20 December 2026. Draft on `wire/work`. The [reference](source/) holds the core headers, the core tests
 (schema, events, storage, output, projection, forwarding and each header alone), seven compiled examples, the
 documentation page and the cross-format conformance suite (`test/conformance`).
+
+## Bounded output
+
+The core exposes the remaining span capacity and a nonmutating group
+check for span and counting sinks. The direct output tests exercise
+exact fit, refusal, preservation of bytes and position, count overflow,
+explicit reference template arguments and an unrestricted append sink.
+Apple Clang 21 passed the focused test in both exception modes. The
+earlier integrated runs below qualify their recorded revisions only.
 
 ## Interrupted planning and input recovery
 

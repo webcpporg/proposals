@@ -129,7 +129,7 @@ The core tests use toy bindings only, so they build without any format:
   root after completion. It also interrupts construction of a root and a mapped value.
 * `test/output_contracts.cpp` refuses each operation in turn, checks that the
   next call repeats that exact operation and verifies move-only results,
-  serializer reset, partial reads and patch bounds. A planner interrupted after
+  serializer reset, partial reads, patch bounds and capacity checks on a\n  partially filled span and a counter near its limit. A planner interrupted after
   modifying its encoder must stay inactive until reset.
 * `test/hardening.cpp`: the eligibility rules, empty records, unknown keys on canonical
   views, a hostile size hint and a throwing serializer step (<<wire-invariant-12,guarantee 12>>,

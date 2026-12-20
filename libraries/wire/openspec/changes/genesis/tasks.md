@@ -14,6 +14,7 @@
 - [x] 3.1 Event, cursor contract, pump with stop, resume and skip (test events).
 - [x] 3.2 Typed input at every fragment split, closed records, overflow.
 - [x] 3.3 Pull serializer engine with one-byte reads and reuse; bridge loss checks.
+- [x] 3.4 Check bounded output groups without writing or counting their bytes.
 
 ## 4. Formats and qualification
 

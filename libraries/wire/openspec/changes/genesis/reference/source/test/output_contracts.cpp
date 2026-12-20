@@ -361,6 +361,43 @@ void backpatch(Sink& sink) {
     BOOST_TEST_EQ(sink.position(), 4u);
 }
 
+void group_capacity() {
+    error_code ec;
+    std::string storage = "-----";
+    wire::span_sink bounded(std::as_writable_bytes(std::span(storage)));
+    BOOST_TEST_EQ(bounded.remaining(), 5u);
+    bounded.write(wire::as_bytes("ab"), ec);
+    wire::check_capacity(bounded, 3, ec);
+    BOOST_TEST(!ec);
+    wire::check_capacity(bounded, 4, ec);
+    BOOST_TEST(ec == wire::errc::insufficient_buffer);
+    BOOST_TEST_EQ(storage, "ab---");
+    BOOST_TEST_EQ(bounded.position(), 2u);
+    BOOST_TEST_EQ(bounded.remaining(), 3u);
+    ec.clear();
+    wire::check_capacity<wire::span_sink&>(bounded, 4, ec);
+    BOOST_TEST(ec == wire::errc::insufficient_buffer);
+    ec.clear();
+
+    wire::count_sink count;
+    count.write(wire::as_bytes("x"), ec);
+    auto const max_size = std::numeric_limits<std::size_t>::max();
+    wire::check_capacity(count, max_size - 1, ec);
+    BOOST_TEST(!ec);
+    wire::check_capacity(count, max_size, ec);
+    BOOST_TEST(ec == wire::errc::output_limit_exceeded);
+    BOOST_TEST_EQ(count.position(), 1u);
+    ec.clear();
+    wire::check_capacity<wire::count_sink&>(count, max_size, ec);
+    BOOST_TEST(ec == wire::errc::output_limit_exceeded);
+
+    ec.clear();
+    wire::append_sink const dynamic(storage);
+    wire::check_capacity(dynamic, max_size, ec);
+    BOOST_TEST(!ec);
+    BOOST_TEST_EQ(storage, "ab---");
+}
+
 void sink_boundaries() {
     std::string storage = "------";
     wire::span_sink bounded(std::as_writable_bytes(std::span(storage)));
@@ -389,6 +426,7 @@ int main() {
     interrupted_plan();
 #endif
     segmented_packet();
+    group_capacity();
     sink_boundaries();
     return boost::report_errors();
 }
