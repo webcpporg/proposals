@@ -64,6 +64,11 @@ A relaxed date needs a calendar date, a time with seconds and at most
 three fractional digits, and either `Z` or a signed hour and minute offset.
 Unwrapped integers outside int64 fail with `integer_overflow` to avoid
 silently losing precision. Use explicit number wrappers to preserve widths.
+A relaxed real number that overflows or rounds from a nonzero value to
+zero returns `invalid_extended_json` before the first write. For example,
+`1e-9999` fails, `5e-324` rounds to the least positive binary64 subnormal
+and `-0e-9999` keeps the minus sign. The same range check applies to
+finite `$numberDouble` spellings. A wrapper error can leave a written prefix.
 Legacy wrapper spellings are outside this adapter's contract.
 
 [#bson-extended-json-errors]

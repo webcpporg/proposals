@@ -13,6 +13,16 @@ component trees are migration inputs. Results obtained on them do not qualify th
 | CBOR Wire mapping | [wire/mapping](https://github.com/webcpporg/cbor/tree/wire/mapping) at `699f805` |
 | Codecs direct input | [wire/decode-into](https://github.com/webcpporg/codecs/tree/wire/decode-into) |
 
+## BSON relaxed real numbers
+
+At `6c5dc620` the public Extended JSON adapter accepted `1e-9999` and
+`-1e-9999` as signed zeros while rejecting their `$numberDouble` forms.
+The correction distinguishes significand digits from exponent digits.
+Apple Clang 21 reproduced the silent conversion in both modes, then
+passed the regression with both exception settings. The tests check
+subnormal results, signed zero, input splits, rejection before writing
+and reuse of the encoder after reset.
+
 ## CBOR complete input budget
 
 At `10bb48a4`, an installed consumer decoded `82 01 02` into an existing

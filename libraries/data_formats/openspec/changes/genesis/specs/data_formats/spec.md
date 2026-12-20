@@ -1090,6 +1090,12 @@ SHALL introduce a JSON dependency into the native BSON reader.
 - **WHEN** a decimal requires discarding a nonzero digit to fit 34 significant digits
 - **THEN** conversion reports invalid_decimal128_text
 
+#### Scenario: Relaxed real number below the binary64 range
+
+- **WHEN** a relaxed real number such as `1e-9999` would round a nonzero value to zero
+- **THEN** the adapter reports `invalid_extended_json` before writing any BSON bytes
+- **AND** a true signed zero retains its sign and representable subnormal results remain valid
+
 #### Scenario: Invalid nested wrapper
 
 - **WHEN** a nested scope appears without its code

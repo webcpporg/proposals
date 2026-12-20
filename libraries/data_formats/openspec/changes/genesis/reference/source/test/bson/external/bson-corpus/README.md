@@ -70,12 +70,16 @@ record that commit, the counts and any change of licence here.
 
 ## How the tests use it
 
-The test `corpus` reads this directory by default on every target (natively, under Wasmtime and
-under Node); a first argument or the environment variable `WEBCPP_BSON_CORPUS` names another
-directory. Every valid case's `canonical_bson`, `degenerate_bson` and `converted_bson` and every
-decode error's `bson` go through the parser, the cursor and the views. The parse errors test
-Extended JSON and decimal128 text, which this library does not parse: the test counts them and
-runs none. The Extended JSON fields of the valid cases are not read either.
+The `bson_corpus` test reads this directory by default. Its first argument
+or the environment variable `WEBCPP_DATA_FORMATS_BSON_CORPUS` selects a
+different directory. The browser runner embeds all 31 JSON files at the
+path compiled into the test. The WASI runner grants access to the directory.
+
+The test checks 731 valid cases and 75 binary decoding errors through the
+parser, cursor and views. It checks 731 canonical, 325 degenerate, 27 relaxed
+and 11 converted Extended JSON spellings. All 180 text errors must be
+rejected. The Decimal128 parser handles 131 and the Extended JSON adapter
+handles the remaining 49.
 
 ## Decision
 

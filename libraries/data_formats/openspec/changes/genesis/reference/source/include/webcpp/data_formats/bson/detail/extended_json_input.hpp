@@ -46,7 +46,14 @@ class input_handler {
     std::size_t depth_{};
     json::value* field_{};
     std::string scratch_;
-    bool fractional_{};
+
+    struct number_token {
+        bool point{};
+        bool exponent{};
+        bool nonzero{};
+    };
+
+    number_token number_{};
 
     json::value& next() {
         if (depth_ == 0) {
@@ -150,16 +157,29 @@ public:
         return true;
     }
 
-    /** Remember whether a numeric token has a point or exponent. */
+    /** Track the real spelling and nonzero significand across fragments. */
     bool on_number_part(json::string_view s, code& /*ec*/) noexcept {
-        fractional_ = fractional_ || s.find_first_of(".Ee") != json::string_view::npos;
+        if (number_.exponent) {
+            return true;
+        }
+        for (char const c : s) {
+            if (c == 'e' || c == 'E') {
+                number_.exponent = true;
+                break;
+            }
+            if (c == '.') {
+                number_.point = true;
+            } else if (c >= '1' && c <= '9') {
+                number_.nonzero = true;
+            }
+        }
         return true;
     }
 
     /** Store an integer that fits in the BSON signed integer range. */
     bool on_int64(std::int64_t v, json::string_view /*text*/, code& /*ec*/) {
         next() = v;
-        fractional_ = false;
+        number_ = {};
         return true;
     }
 
@@ -172,14 +192,22 @@ public:
 
     /** Accept finite real values and diagnose oversized integer tokens. */
     bool on_double(double v, json::string_view s, code& ec) {
-        // Very large integers must not silently turn into doubles.
-        on_number_part(s, ec);
-        if (!fractional_ || !std::isfinite(v)) {
-            ec = fractional_ ? errc::invalid_extended_json : errc::integer_overflow;
+        // Boost.JSON can deliver signed zero for a nonzero token below the
+        // binary64 range. Only a zero result needs a significand check.
+        if (v == 0.0) {
+            on_number_part(s, ec);
+        }
+        if (!number_.point && !number_.exponent &&
+            s.find_first_of(".Ee") == json::string_view::npos) {
+            ec = errc::integer_overflow;
+            return false;
+        }
+        if (!std::isfinite(v) || (v == 0.0 && number_.nonzero)) {
+            ec = errc::invalid_extended_json;
             return false;
         }
         next() = v;
-        fractional_ = false;
+        number_ = {};
         return true;
     }
 

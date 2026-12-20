@@ -8,7 +8,7 @@
 // Boost.JSON. The corpus is committed unchanged in
 // test/bson/external/bson-corpus with its licence, CC BY-NC-SA 3.0 US, by the
 // owner's decision of 2026-12-19 (its README.md records the provenance). The
-// test reads that directory, which test/Jamfile names in
+// test reads that directory, which test/bson/Jamfile names in
 // WEBCPP_TEST_DATA_FORMATS_BSON_CORPUS and gives WASI programs; a first argument or the
 // environment variable WEBCPP_DATA_FORMATS_BSON_CORPUS names another directory.
 //
@@ -409,7 +409,7 @@ int main(int argc, char* const* argv) {
     for (auto const name : files) {
         run_file(directory, name, t);
     }
-    // The inventory of the corpus at 49d9ac2 (test/external/bson-corpus/README.md).
+    // The inventory of the corpus at 49d9ac2 (test/bson/external/bson-corpus/README.md).
     BOOST_TEST_EQ(t.files, files.size());
     BOOST_TEST_EQ(t.valid, 731U);
     BOOST_TEST_EQ(t.valid_passed, t.valid);

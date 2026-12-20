@@ -9,9 +9,13 @@
 #include "build.hpp"
 
 #include <webcpp/data_formats/bson/decimal128_text.hpp>
+#include <webcpp/data_formats/bson/detail/extended_json_input.hpp>
 #include <webcpp/data_formats/bson/extended_json.hpp>
 
 #include <boost/core/lightweight_test.hpp>
+#include <boost/json/basic_parser_impl.hpp>
+#include <boost/json/parse_options.hpp>
+#include <boost/system/error_code.hpp>
 
 #include <array>
 #include <cstddef>
@@ -34,17 +38,23 @@ void expect(std::string_view text, bytes const& expected) {
     BOOST_TEST(output == expected);
 }
 
-void reject(std::string_view text, errc reason) {
+std::size_t reject(std::string_view text, errc reason) {
     bytes output;
     bson::append_sink<bytes> sink(output);
     bson::encoder out(sink);
     auto const r = bson::adapters::write(out, bson::extended_json{text});
     BOOST_TEST(!r && r.error() == reason);
     BOOST_TEST(!out.done());
+    auto const written = output.size();
     out.reset();
     output.clear();
     BOOST_TEST(bson::adapters::write(out, bson::extended_json{"{}"}));
     BOOST_TEST(output == doc({}));
+    return written;
+}
+
+void reject_input(std::string_view text, errc reason) {
+    BOOST_TEST_EQ(reject(text, reason), 0U);
 }
 
 void wrappers() {
@@ -69,17 +79,66 @@ void wrappers() {
 }
 
 void inputs() {
-    reject("", errc::invalid_extended_json);
-    reject("[]", errc::root_not_document);
-    reject("{} {}", errc::invalid_extended_json);
-    reject(R"({"a":1,})", errc::invalid_extended_json);
-    reject(R"({"a":1,"\u0061":2})", errc::duplicate_key);
-    reject(R"({"a":[{"x":1,"x":1}]})", errc::duplicate_key);
-    reject(R"({"a":9223372036854775808})", errc::integer_overflow);
-    reject(R"({"a":-9223372036854775809})", errc::integer_overflow);
-    reject(R"({"a":11111111111111111111111111111111111111})", errc::integer_overflow);
-    reject(R"({"a":1e9999})", errc::invalid_extended_json);
-    reject("{\"a\":\"\xff\"}", errc::invalid_extended_json);
+    reject_input("", errc::invalid_extended_json);
+    reject_input("[]", errc::root_not_document);
+    reject_input("{} {}", errc::invalid_extended_json);
+    reject_input(R"({"a":1,})", errc::invalid_extended_json);
+    reject_input(R"({"a":1,"\u0061":2})", errc::duplicate_key);
+    reject_input(R"({"a":[{"x":1,"x":1}]})", errc::duplicate_key);
+    reject_input(R"({"a":9223372036854775808})", errc::integer_overflow);
+    reject_input(R"({"a":-9223372036854775809})", errc::integer_overflow);
+    reject_input(R"({"a":11111111111111111111111111111111111111})", errc::integer_overflow);
+    reject_input(R"({"a":1e9999})", errc::invalid_extended_json);
+    reject_input("{\"a\":\"\xff\"}", errc::invalid_extended_json);
+}
+
+// A fragment can end anywhere in the significand or exponent. Check the
+// actual callbacks, including a complete number followed by a second one.
+void split_number(std::string_view text, errc expected) {
+    namespace extjson = bson::adapters::detail::extjson;
+    boost::json::parse_options options;
+    options.numbers = boost::json::number_precision::precise;
+    for (std::size_t split = 1; split < text.size(); ++split) {
+        boost::json::basic_parser<extjson::input_handler> parser(options);
+        boost::system::error_code ec;
+        auto const prefix = text.substr(0, split);
+        parser.write_some(true, prefix.data(), prefix.size(), ec);
+        if (!ec) {
+            auto const suffix = text.substr(split);
+            parser.write_some(false, suffix.data(), suffix.size(), ec);
+        }
+        if (expected == errc::success) {
+            BOOST_TEST(!ec && parser.done());
+        } else {
+            BOOST_TEST(ec == expected);
+        }
+    }
+}
+
+void doubles() {
+    // A nonzero significand below half the least subnormal rounds to zero.
+    reject_input(R"({"x":1e-9999})", errc::invalid_extended_json);
+    reject_input(R"({"x":-1E-9999})", errc::invalid_extended_json);
+    reject_input(R"({"a":1,"x":[0,-0.001e-500]})", errc::invalid_extended_json);
+    reject_input(R"({"x":2.47e-324})", errc::invalid_extended_json);
+    reject_input(R"({"x":0.)" + std::string(512, '0') + "1}", errc::invalid_extended_json);
+    reject(R"({"x":{"$numberDouble":"1e-9999"}})", errc::invalid_extended_json);
+    reject(R"({"x":{"$numberDouble":"-1e-9999"}})", errc::invalid_extended_json);
+
+    // Exponent digits do not contribute to the significand.
+    expect(R"({"x":2.48e-324,"y":-0e-9999,"z":0.0E123})",
+           doc({
+               elem(0x01, "x", le(1, 8)),
+               elem(0x01, "y", le(0x8000000000000000ULL, 8)),
+               elem(0x01, "z", le(0, 8)),
+           }));
+    expect(R"({"x":-5e-324})", doc({elem(0x01, "x", le(0x8000000000000001ULL, 8))}));
+    expect(R"({"x":{"$numberDouble":"5e-324"}})", doc({elem(0x01, "x", le(1, 8))}));
+
+    split_number(R"({"x":-0.0001E-9999})", errc::invalid_extended_json);
+    split_number(R"({"x":0.0e23,"y":2.48e-324,"z":-0E-9999})", errc::success);
+    split_number(R"({"x":1,"y":-0.0})", errc::success);
+    split_number(R"({"x":-9223372036854775809})", errc::integer_overflow);
 }
 
 std::string nested(std::size_t depth) {
@@ -122,6 +181,7 @@ void decimals() {
 int main() {
     wrappers();
     inputs();
+    doubles();
     limits();
     decimals();
     return boost::report_errors();

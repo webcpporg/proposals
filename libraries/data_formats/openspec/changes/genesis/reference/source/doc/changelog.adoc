@@ -15,7 +15,7 @@
 * Added Bencode, CBOR, MessagePack, BSON, UBJSON and CSV with separate headers and build targets.
 * Added incremental parsing, cursors, borrowed views, validating encoders and pull serialization.
 * Added Wire bindings for described records and optional Codecs adapters for complete value conversions.
-* Added MongoDB Extended JSON input and Decimal128 text conversion for BSON.
+* Added MongoDB Extended JSON input and Decimal128 text conversion for BSON and rejected nonzero real numbers that rounded to zero.
 * Added six practical examples and tests for recognizer state, memory ownership, numeric conversions and fragmented input.
 * Added shared tests for output budget refusals and unchanged caller buffers across all six formats.
 * Improved benchmark checks for destination reuse, serializer buffers, index contents, complete traversals and encoded bytes.
