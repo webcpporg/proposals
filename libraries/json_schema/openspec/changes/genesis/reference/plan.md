@@ -9601,6 +9601,25 @@ $G commit -m "json_schema: every report of the suite valid against the official 
 
 ### Task E3.4: A golden per message kind, the page, the merge
 
+> **Done 2026-12-20.** `source/` supersedes the steps below in these points:
+> - Step 4 has no merge: the work is committed in this repository only, under `source/`, and no
+>   library repository takes it;
+> - the goldens passed as soon as they built: they record the messages as they are. A template
+>   changed in the message table fails its row, so they bite. The first table has 21 rows, the
+>   second 13, and a third test holds the depth limit's message at `max_depth = 1`; the tables
+>   are `std::to_array<golden>` so that clang-tidy's trailing comma has a place;
+> - the example shows the English message and a hook's, as the code of Step 2 does, and not the
+>   locale header's hook its prose names: that hook needs Boost.Locale, which the example's
+>   wasm lanes do not link. The page shows `locale_messages` through the test's catalogue;
+> - doc-check accepted the include `{library-root}/test/locale_test.cpp[tag=catalogue]`, so
+>   there is no `json_schema_locale.cpp`;
+> - `doc/limits.adoc` writes `{cpp}` where it wrote `C++`, a fault doc-check reported before
+>   this task;
+> - the page's build with MrDocs and Asciidoctor was not run, neither being installed here;
+>   doc-check passes. The lint fails only where it did before this task: its clang-tidy step
+>   (E3.1's note) and the fluent chain of `test/dynamic_test.cpp`; clang-tidy on
+>   `messages_test.cpp` and the example with the lint's arguments finds nothing.
+
 After E3.3.
 
 **Files:**
