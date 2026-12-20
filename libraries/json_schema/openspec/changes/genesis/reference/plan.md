@@ -9836,6 +9836,49 @@ adds its rule here and in E4.1's test in the same change.
 
 ### Task E4.1: `ir::equivalent`
 
+> **Done 2026-12-20.** `source/` supersedes the steps below in these points:
+> - There is no `~/dev/webcpp-json-schema-e4`, no `task_worktree`, no `merge_task` and no library
+>   commit, and E4.2 does not run alongside it: the work was built and tested in the local test
+>   copy (`webcpp-local-test`, json_schema branch `proposals-e4`, this repository's `source/`
+>   overlaid and staged, never committed) and is committed here only, under `source/`. Step 5 is
+>   that commit;
+> - the library is on E2, not on `contract-1`, so references exist: the test calls
+>   `modulo_the_emitter_s_rewrites` always, `WEBCPP_TEST_JSON_SCHEMA_WITH_REFERENCES` is defined
+>   nowhere, and E4.4 has no condition to remove;
+> - Step 2 stopped before any compile: b2 refused the Jamfile, `webcpp.headers-alone ...
+>   matches no public header`, the header not existing yet;
+> - the walk is a class, `detail::equivalence<Traits>`, in `ir/equivalent.hpp`; `through_refs` and
+>   `same_node` are its members, a pair of nodes is one 64-bit key in the `assumed` set, and the
+>   set, the work stack, the visited sets and the keyword lists all allocate through `scratch`;
+> - the rules, as the code reads them: keywords are compared sorted by kind, then by name for
+>   `unknown` and `user` (whose names tell them apart), so their order is not compared;
+>   `properties`, `patternProperties`, `dependentSchemas` and `dependentRequired` are compared by
+>   name, and not in the order written; `allOf`, `anyOf`, `oneOf`, `prefixItems`, `enum` and
+>   `required` in order; the URI of a `ref` or a `dynamic_ref` is not compared (its target is),
+>   nor are their names; a `dynamic_ref` also compares its anchor, its form and `bookended`;
+> - rule 3 reads an `allOf` of one node whose only comparable keyword is a `ref` as that `ref`
+>   (one level), wherever it stands, so a node that is only such an `allOf` is transparent too;
+>   where a node has both a `ref` and such an `allOf`, the plain one sorts first;
+> - a `through_refs` follows the chain afresh for each reference into it, and a chain is bounded by
+>   the load's `max_schema_depth`: there is no memo, and the cost is that bound times the
+>   references;
+> - the test has more cases than the plan's: each payload, each rule and its negation, the
+>   `dynamic_ref`, `defs`, `ignored`, `user`, `format`'s assertion, `$recursiveRef`'s form and
+>   `contains`'s flag (the last five built in code, which a 2020-12 schema cannot give), a
+>   schema nested 50,000 levels, a chain of 20,000 references and the allocation of both forms.
+>   Its Jamfile line takes `$(.deep)`: Emscripten's fixed 16 MiB ran out on the deep schemas;
+> - the mutation check: 30 changes to the header, one for each rule and payload, a loop left
+>   undetected and a missing visited set among them. 29 failed the test (three by never
+>   ending). One survived, an equivalent change: a looping chain standing for the node where the
+>   loop closes and not for its first node, since any two loops of lone references are the same
+>   graph. The first run left four alive (an `allOf` of two, the names of `dependentRequired`,
+>   `$recursiveRef`'s form, `contains`'s flag); the cases above close them;
+> - clang-tidy on the new header and test, with the lint's arguments and a database of
+>   `b2 -n -a` for the test and a translation unit of the header, finds nothing. The lint fails
+>   where it did before this task (its clang-tidy step, the fluent chain of
+>   `test/dynamic_test.cpp:90`) and in two places of earlier commits, `suite/runner_test.cpp`
+>   (fluent chains) and `custom_meta_schema_test.cpp` (JSON literals), which are not this task's.
+
 Runs alongside E4.2 (slug `equivalent`).
 
 **Files:**

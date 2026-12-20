@@ -45,7 +45,8 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E3.2 | done: `output/locale.hpp`, `locale_messages` over Boost.Locale, refused by name without exceptions (the plan's note says where the code differs) |
 | E3.3 | done: every report of the suite valid against the official output schema; no renderer needed a change (the plan's note says where the code differs) |
 | E3.4 | done: a golden per message kind, the example `json_schema_messages`, and the page's messages and translations (the plan's note says where the code differs) |
-| E4, E5, P | not started |
+| E4.1 | done: `ir::equivalent`, an iterative walk with the emitter's rewrites forgiven, mutation-checked (the plan's note says where the code differs) |
+| E4.2 to E4.4, E5, P | not started |
 
 ## What was measured
 
@@ -148,6 +149,17 @@ E3.4, on 2026-12-20, incrementally on E3.3's builds: the targets rebuilt passed 
 lanes (native 42, wasip2 41, wasip3 41, Emscripten 39), `messages` and the new example
 `json_schema_messages` among them; on GCC 15 `messages` passes and the example builds. doc-check
 passes; the page was not built with MrDocs or Asciidoctor.
+
+E4.1, on 2026-12-20, in the local test copy on proposals' source as of `db3c0a13`: the targets
+rebuilt passed on native (155), wasip2 and wasip3 (158 each); on Emscripten `equivalent` ran out
+of the fixed 16 MiB until its Jamfile line took `$(.deep)`, and passes after. On wasip2, wasip3
+and Emscripten `suite_runner` does not build: `test/suite/runner_test.cpp`, of the commit
+before this task, has six designated initializers that leave a field out, which those compilers
+refuse with `-Werror` and Apple clang does not; this task did not touch it. On GCC 15 `equivalent`
+passes only in a container of 1750 MB (at 1200 MB cc1plus swaps for over twenty minutes), and
+`ir` and the header-alone target pass at the default. clang-tidy and clang-format (the wasi-sdk
+ones the lint names) find nothing in the new files. The lint fails as the plan's note says;
+doc-check was not run, no page changed.
 
 E2 review, on 2026-12-20: with the suite pinned at `5b0ee16`, the verdict and output runners
 share one list. In standalone builds, each has 1,457 passes, 880 matching compile refusals
