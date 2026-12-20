@@ -56,7 +56,7 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 
 - [x] 3.1 The `.pot` catalogue, printed from the table (plan: Task E3.1)
 - [x] 3.2 The Boost.Locale header (plan: Task E3.2)
-- [ ] 3.3 Every report of the suite checked against the official output schema (plan: Task E3.3)
+- [x] 3.3 Every report of the suite checked against the official output schema (plan: Task E3.3)
 - [ ] 3.4 A golden per message kind, the page, the merge (plan: Task E3.4)
 
 ## 4. E4: the emitter

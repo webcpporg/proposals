@@ -9436,6 +9436,20 @@ $G commit -m "json_schema: an optional Boost.Locale header that translates the m
 
 ### Task E3.3: Every report of the suite checked against the official output schema
 
+> **Done 2026-12-19.** `source/` supersedes the steps below in these points:
+> - Step 1 has no rebase: the work is on `source/` after E2, the review's fixes, E3.1 and E3.2;
+> - no renderer changed. `output_suite` passed as soon as it built, and in output mode every
+>   test that passes its verdict has its basic, detailed and verbose reports valid against the
+>   official output schema; a check fed a report the schema rejects fails all 1457, so the check
+>   bites. `detail/output/render.hpp` is not in the commit;
+> - the recorded list is the main list, 880 tests, its reasons the two of E5 and the permanent
+>   one of `optional/bignum.json`, which the expected list of Step 3 leaves out;
+> - `output_suite_test.cpp` holds each parsed file before it walks its cases, and checks one file
+>   per function; the runner's check is a function of its own, `reports_of`, its output schema
+>   passed to `run_case` as a pointer, null when the reports are not checked;
+> - the lint's clang-tidy step does not run here (E3.1's note); clang-tidy on the two programs
+>   with the lint's arguments finds nothing in this task's files, `runner.hpp` among them.
+
 After E3.1 and E3.2, and after E2 is merged into the canonical `main`.
 
 **Files:**

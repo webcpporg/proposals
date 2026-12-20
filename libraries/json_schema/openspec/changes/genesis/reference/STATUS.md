@@ -43,7 +43,8 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E2.11 | done: the reasons cleaned, the page, the merge (the plan's note says what the merge did not run) |
 | E3.1 | done: the `.pot` catalogue, printed from the message table and checked by a test (the plan's note says where the code differs) |
 | E3.2 | done: `output/locale.hpp`, `locale_messages` over Boost.Locale, refused by name without exceptions (the plan's note says where the code differs) |
-| E3.3, E3.4, E4, E5, P | not started |
+| E3.3 | done: every report of the suite valid against the official output schema; no renderer needed a change (the plan's note says where the code differs) |
+| E3.4, E4, E5, P | not started |
 
 ## What was measured
 
@@ -135,6 +136,12 @@ E3.2, on 2026-12-19, incrementally on E3.1's builds: native 155, wasip2 153, was
 151, the new ones the header check of `output/locale.hpp` and `locale` on native, wasip2 and wasip3,
 and `locale_without_exceptions` on all four; on GCC 15 `locale` and the header check
 (`locale_without_exceptions` uses Clang's `-verify` and runs under Clang only).
+
+E3.3, on 2026-12-20, incrementally: native 157, wasip2 155, wasip3 155, Emscripten 153, the new ones
+`output_suite` and `suite-draft2020-12-output`, which prints the main runner's line, `1457 passed,
+880 known failures, 0 unexpected, 0 stale`. On GCC 15 `output_suite` passes in the usual 1200 MB
+container; `suite_draft2020_12_output.cpp` is killed compiling there and passes in a 1750 MB one,
+the machine still at 2 GiB.
 
 At E1's end the 2020-12 suite runner had 1137 passed, 1200 known failures. The oracle,
 `regex-oracle`, `threads-tsan` and `threads-asan` lanes passed. The lint was clean but for its
