@@ -107,6 +107,15 @@ event machine. Pull SHALL expose the same events and locations for the same
 contiguous input without dispatching a handler. Reset SHALL clear failure,
 partial heads, text state and budgets while leaving borrowed input caller-owned.
 
+On visitor refusal the push adapter SHALL report the physical offset of the
+rejected Wire event and preserve the containing item's offset and path.
+
+#### Scenario: Reject a final empty CBOR string fragment
+
+- **WHEN** a visitor rejects the final Wire text event of `7f ff`
+- **THEN** the sticky conversion diagnostic identifies the break at offset one and the item at offset zero
+- **AND** rejection of the empty definite string `60` instead reports offset zero
+
 #### Scenario: Independent sequence roots share one budget
 
 - **GIVEN** two consecutive CBOR roots and a header budget consumed by the first

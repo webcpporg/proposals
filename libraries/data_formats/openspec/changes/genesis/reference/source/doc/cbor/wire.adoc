@@ -67,10 +67,13 @@ parser itself always checks structure and UTF-8. A context member named
 unknown record keys; attach it with `adapters::with_context`.
 
 Failures reach `adapters::with_diagnostics` before Codecs reduces them to a
-code. A mapping failure carries the physical offset of the rejected event,
-the offset of its item, the stage `conversion` and the path of its position;
-a missing field is reported at the end of its record. Size queries never
-touch the collector.
+code. A mapping failure carries the physical offset of the rejected Wire
+event, the offset of its item, the stage `conversion` and the path of its
+position. An empty definite string points to its header. The final empty
+fragment of an indefinite string points to its break byte. The native
+string end callback still points just past the encoding. A missing field
+is reported at the end of its record. Size queries never touch the
+collector.
 
 [#cbor-wire-orders]
 === Choose a profile and its key order
@@ -237,12 +240,12 @@ include::{examples}/cbor/wire.cpp[tag=keys,indent=0]
 include::{examples}/cbor/wire.cpp[tag=cursor,indent=0]
 ----
 
-The cursor is primed by its constructor. A priming failure, such as empty or
-truncated input, also makes `done()` true, which `wire::drive` alone would
-read as a normal end, so the constructor and `reset` take an error code that
-reports it and no overload omits it. `error()` and `diagnostic()` return the
-sticky failure. `skip` consumes one
-complete value: a container, a tagged value or the rest of a string.
+The constructor and `reset` prime the cursor and report a failure through
+the supplied error code. A priming failure sets `done()` and remains
+available through `error()` and `diagnostic()`. `wire::drive` checks
+`error()` before its first visit and reports `drive_status::failed` even
+if no event was delivered. `skip` consumes a complete value, including a
+container, a tagged value or the rest of a string.
 
 [#cbor-wire-forward]
 === Forward events into an encoder

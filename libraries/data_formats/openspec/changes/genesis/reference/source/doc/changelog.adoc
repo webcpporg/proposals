@@ -21,5 +21,5 @@
 * Improved benchmark checks for destination reuse, serializer buffers, index contents, complete traversals and encoded bytes.
 * Fixed CSV header storage construction when a checked MSVC iterator allocation failed after a successful probe.
 * Changed CBOR parsing and cursors to share a state machine, construct only open frames and validate contiguous ASCII runs in blocks.
-* Fixed CBOR frame preservation across moves, rejected temporary cursor buffers on reset and preserved destinations on oversized input.
+* Fixed CBOR frame moves and visitor error offsets, rejected temporary cursor buffers on reset and preserved destinations on oversized input.
 // end::unreleased[]

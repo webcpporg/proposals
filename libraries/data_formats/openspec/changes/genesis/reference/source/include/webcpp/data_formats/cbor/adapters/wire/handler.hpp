@@ -70,7 +70,11 @@ public:
         boost::system::error_code ec;
         auto const action = visitor_(*event, ec);
         if (ec) {
-            return translator_.failure(ec, native.location());
+            // A final string event can point back to the head or break.
+            // All translated offsets come from native byte positions.
+            auto location = native.location();
+            location.offset = static_cast<std::size_t>(event->offset);
+            return translator_.failure(ec, location);
         }
         if (action == wire::flow::skip && (event->kind == wire::event_kind::begin_array ||
                                            event->kind == wire::event_kind::begin_map)) {

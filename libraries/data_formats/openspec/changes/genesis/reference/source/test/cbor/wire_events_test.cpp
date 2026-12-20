@@ -344,6 +344,19 @@ void located_failures() {
     BOOST_TEST(chunk && chunk->path[0].index == 1U);
     BOOST_TEST(chunk && chunk->path[1].kind == cbor::path_kind::string_chunk);
     BOOST_TEST(chunk && chunk->path[1].index == 1U);
+    // The visitor sees the empty string head or the break, even though
+    // the native end callback points just past the encoding.
+    auto const empty = failure_at(26);
+    BOOST_TEST(empty && empty->offset == 54U && empty->item_offset == 54U);
+    BOOST_TEST(empty && empty->path_size == 1U &&
+               empty->path[0].kind == cbor::path_kind::map_value && empty->path[0].index == 5U);
+    auto const text_end = failure_at(7);
+    BOOST_TEST(text_end && text_end->offset == 16U && text_end->item_offset == 8U);
+    auto const bytes_end = failure_at(28);
+    BOOST_TEST(bytes_end && bytes_end->offset == 56U && bytes_end->item_offset == 55U);
+    BOOST_TEST(bytes_end && bytes_end->path_size == 1U &&
+               bytes_end->path[0].kind == cbor::path_kind::map_key &&
+               bytes_end->path[0].index == 6U);
 }
 
 /** The manifest with chunked strings and an indefinite map. */

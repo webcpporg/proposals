@@ -23,6 +23,15 @@ passed the regression with both exception settings. The tests check
 subnormal results, signed zero, input splits, rejection before writing
 and reuse of the encoder after reset.
 
+## CBOR visitor diagnostics
+
+At `6c5dc620` a public visitor that refused a final empty string event
+received a diagnostic past the rejected byte in seven of eight cases
+per mode. The Wire adapter now reports the event offset, retaining the
+native item offset and path. Apple Clang 21 passed all eight client
+cases and the Wire event, Codecs and native parser tests in each mode.
+The native end callback still identifies the position after the string.
+
 ## CBOR complete input budget
 
 At `10bb48a4`, an installed consumer decoded `82 01 02` into an existing
