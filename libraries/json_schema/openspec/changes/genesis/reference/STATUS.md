@@ -42,7 +42,8 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E2.10 | done: `default_max_depth` measured, 512 and not the 1024 the specification expected (the plan's note gives the table) |
 | E2.11 | done: the reasons cleaned, the page, the merge (the plan's note says what the merge did not run) |
 | E3.1 | done: the `.pot` catalogue, printed from the message table and checked by a test (the plan's note says where the code differs) |
-| E3.2 to E3.4, E4, E5, P | not started |
+| E3.2 | done: `output/locale.hpp`, `locale_messages` over Boost.Locale, refused by name without exceptions (the plan's note says where the code differs) |
+| E3.3, E3.4, E4, E5, P | not started |
 
 ## What was measured
 
@@ -129,6 +130,11 @@ Emscripten 150, each with `pot` and the suite's line unchanged, the `oracle`, `r
 `threads-tsan` and `threads-asan` lanes, and on GCC 15 `pot`, `messages` and `make_pot`. Each lane
 has two tests more than `65e0c9d` rebuilt the same day (Emscripten 148 there, one more than E2.11
 recorded): `pot`, and the header check of `compiler/scoped_cycles.hpp`.
+
+E3.2, on 2026-12-19, incrementally on E3.1's builds: native 155, wasip2 153, wasip3 153, Emscripten
+151, the new ones the header check of `output/locale.hpp` and `locale` on native, wasip2 and wasip3,
+and `locale_without_exceptions` on all four; on GCC 15 `locale` and the header check
+(`locale_without_exceptions` uses Clang's `-verify` and runs under Clang only).
 
 At E1's end the 2020-12 suite runner had 1137 passed, 1200 known failures. The oracle,
 `regex-oracle`, `threads-tsan` and `threads-asan` lanes passed. The lint was clean but for its

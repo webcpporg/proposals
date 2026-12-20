@@ -9247,6 +9247,26 @@ $G commit -m "json_schema: the .pot catalogue, printed from the message table an
 
 ### Task E3.2: The Boost.Locale header
 
+> **Done 2026-12-19.** `source/` supersedes the steps below in these points:
+> - `test/mo.hpp` adds the catalogue's header, the translation of the empty msgid with
+>   `charset=UTF-8`: Boost.Locale refuses a catalogue that does not name its encoding ("Invalid
+>   mo-format, encoding is not specified");
+> - `locale_messages` keeps the six rendered parameters alive until the format is written:
+>   `boost::locale::format` holds a reference to each argument, and a temporary per argument left
+>   every position reading the last one. It translates with `str(locale, "webcpp_json_schema")`,
+>   so the domain is named rather than the locale's first, and a locale without a catalogue
+>   leaves every message English;
+> - the test finds each error by its kind rather than by its index, keeps the instance alive
+>   while the outcome's messages are read (an outcome refers to it), and adds a third case, the
+>   classic locale; the `#error` line and the test's `expected-error` are kept whole between
+>   `clang-format off` and `on`;
+> - the six parameters carry their positions as comments, one per line: packed on one line,
+>   clang-format and clang-tidy's `readability-trailing-comma` disagree;
+> - Boost.Locale now builds for Emscripten too (`CODING-GUIDELINES.md`, chapter 10), but the
+>   specification names native, wasip2 and wasip3, so the locale programs stay on those three;
+> - the lint's clang-tidy step does not run here (E3.1's note); clang-tidy on `locale_test.cpp`
+>   with the lint's arguments finds nothing in this task's files.
+
 Runs alongside E3.1 (slug `locale`). Needs S4b (`/webcpp//boost_locale`).
 
 **Files:**
