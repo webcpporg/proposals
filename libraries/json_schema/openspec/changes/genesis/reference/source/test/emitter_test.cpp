@@ -1,0 +1,785 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+// The emitter, into 2020-12: the forms of every keyword, the nodes it shares written once and
+// referenced, cycles ended by references, the resources a schema reaches, what 2020-12 cannot
+// express, a fixed order, and a round trip through the loader and ir::equivalent.
+
+#include <webcpp/json_schema.hpp>
+
+#include <webcpp/json_schema/detail/json/value_arena.hpp>
+
+#include "counting_resource.hpp"
+
+#include <boost/core/lightweight_test.hpp>
+#include <boost/json/array.hpp>
+#include <boost/json/monotonic_resource.hpp>
+#include <boost/json/object.hpp>
+#include <boost/json/parse.hpp>
+#include <boost/json/serialize.hpp>
+#include <boost/json/value.hpp>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <memory_resource>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+namespace js = webcpp::json_schema;
+namespace ir = js::ir;
+using k = ir::keyword_kind;
+
+namespace {
+
+const js::validator_for<js::draft2020_12> validator;
+
+// The options of a golden: no `$schema`, so that the text is the schema's alone.
+const js::emit_options bare{.write_schema_keyword = false};
+
+// The text of an emitted schema, "!" for a schema that cannot be written in the target, "error"
+// for any other refusal.
+std::string text_of(const js::result<js::emitted>& out) {
+    if (!out) {
+        return out.error().code == js::errc::unrepresentable ? "!" : "error";
+    }
+    return boost::json::serialize(out->schema);
+}
+
+std::string emitted_text(std::string_view source, const js::emit_options& options = bare) {
+    const auto parsed = js::parse(source);
+    if (!BOOST_TEST(parsed.has_value())) {
+        return "parse failed";
+    }
+    const auto document = validator.load(*parsed);
+    if (!BOOST_TEST(document.has_value())) {
+        return "load failed";
+    }
+    return text_of(js::emit(*document, js::dialect::draft2020_12, options));
+}
+
+// A schema loaded, emitted, loaded again and compared: the round trip of the emitter and of
+// ir::equivalent (spec 16.4), and the emitted text once more, which must not move.
+void round_trips(std::string_view source) {
+    const auto parsed = js::parse(source);
+    if (!BOOST_TEST(parsed.has_value())) {
+        return;
+    }
+    const auto document = validator.load(*parsed);
+    if (!BOOST_TEST(document.has_value())) {
+        return;
+    }
+    const auto first = js::emit(*document, js::dialect::draft2020_12);
+    if (!BOOST_TEST(first.has_value())) {
+        return;
+    }
+    const auto reloaded = validator.load(first->schema);
+    if (!BOOST_TEST(reloaded.has_value())) {
+        return;
+    }
+    BOOST_TEST(ir::equivalent(*document, document->root(), *reloaded, reloaded->root()));
+    const auto second = js::emit(*reloaded, js::dialect::draft2020_12);
+    BOOST_TEST_EQ(text_of(second), text_of(first));
+}
+
+// One 2020-12 schema each, written as it was.
+constexpr auto forms = std::to_array<std::string_view>({
+    R"({"prefixItems":[{"type":"string"}],"items":{"type":"integer"}})",
+    R"({"exclusiveMaximum":3})",
+    R"({"dependentRequired":{"a":["b"]},"dependentSchemas":{"c":{"required":["d"]}}})",
+    R"({"type":["string","null"]})",
+    R"({"type":"integer"})",
+    R"({"type":["null","boolean","object","array","number","string","integer"]})",
+    R"({"const":1})",
+    R"({"unevaluatedProperties":false})",
+    R"({"unevaluatedItems":{"type":"string"}})",
+    R"({"properties":{"a":false,"b":true}})",
+    R"({"if":{"type":"string"},"then":{"minLength":1},"else":{"maxLength":0}})",
+    R"({"title":"T","x-note":1,"foo":2})",
+    R"({"enum":[1,"a",null,{"k":[1,2]}]})",
+    R"({"required":["b","a"],"minProperties":1,"maxProperties":3})",
+    R"({"exclusiveMinimum":-2,"multipleOf":3})",
+    R"({"maximum":18446744073709551615,"minimum":-9223372036854775808})",
+    R"({"maxLength":3,"minLength":1,"pattern":"^a","format":"date"})",
+    R"({"maxItems":3,"minItems":1,"uniqueItems":true})",
+    R"({"contains":{},"minContains":0,"maxContains":2})",
+    R"({"contentEncoding":"base64","contentMediaType":"image/png","contentSchema":{}})",
+    R"({"$comment":"c","deprecated":true,"readOnly":true,"writeOnly":false})",
+    R"({"examples":[1],"default":{"a":1},"description":"d"})",
+    R"({"allOf":[true],"anyOf":[{},{}],"oneOf":[false],"not":{}})",
+    R"({"patternProperties":{"^a":{"type":"string"}},"additionalProperties":false})",
+    R"({"propertyNames":{"maxLength":2}})",
+    "true",
+    "false",
+    "{}",
+});
+
+void keyword_forms() {
+    for (const std::string_view form : forms) {
+        BOOST_TEST_EQ(emitted_text(form), std::string(form));
+        round_trips(form);
+    }
+}
+
+// Boost.JSON writes a double its own way (0.5 as 5E-1), so a number is compared as a value.
+void numbers_are_written_exactly() {
+    const auto parsed = js::parse(R"({"minimum":0.5,"multipleOf":0.1,"maximum":1e300})");
+    const auto document = validator.load(*parsed);
+    BOOST_TEST(document.has_value());
+    const auto out = js::emit(*document, js::dialect::draft2020_12, bare);
+    BOOST_TEST(out.has_value());
+    BOOST_TEST(out->schema ==
+               boost::json::parse(R"({"minimum":0.5,"multipleOf":0.1,"maximum":1e300})"));
+    // the order of the keys is the document's
+    const boost::json::object& written = out->schema.as_object();
+    BOOST_TEST_EQ(written.begin()->key(), "minimum");
+    // a number that no double holds is not written as one
+    BOOST_TEST_EQ(emitted_text(R"({"minimum":1e350})"), "!");
+    BOOST_TEST_EQ(emitted_text(R"({"minimum":4.940656458412465e-324})"), "!");
+    round_trips(R"({"minimum":0.5,"multipleOf":0.1,"maximum":1e300})");
+}
+
+void order_and_determinism() {
+    BOOST_TEST_EQ(emitted_text(R"({"type":"object","$anchor":"a","$id":"urn:x"})"),
+                  R"({"$id":"urn:x","$anchor":"a","type":"object"})");
+    BOOST_TEST_EQ(emitted_text(R"({"type":"object","$dynamicAnchor":"a","$anchor":"b"})"),
+                  R"({"$anchor":"b","$dynamicAnchor":"a","type":"object"})");
+    const auto document = validator.load(boost::json::parse(R"({"type":"string"})"));
+    const auto once = js::emit(*document, js::dialect::draft2020_12);
+    const auto twice = js::emit(*document, js::dialect::draft2020_12);
+    BOOST_TEST_EQ(boost::json::serialize(once->schema),
+                  R"({"$schema":"https://json-schema.org/draft/2020-12/schema","type":"string"})");
+    BOOST_TEST_EQ(boost::json::serialize(once->schema), boost::json::serialize(twice->schema));
+    BOOST_TEST(once->components.is_null());
+}
+
+constexpr std::string_view shared_property =
+    R"({"properties":{"a":{"$ref":"#/properties/b"},"b":{"type":"integer"}}})";
+constexpr std::string_view shared_property_emitted =
+    R"({"properties":{"a":{"$ref":"#/$defs/__schema0"},"b":{"$ref":"#/$defs/__schema0"}},)"
+    R"("$defs":{"__schema0":{"type":"integer"}}})";
+constexpr std::string_view mutual =
+    R"({"$defs":{"a":{"properties":{"b":{"$ref":"#/$defs/b"}}},)"
+    R"("b":{"properties":{"a":{"$ref":"#/$defs/a"}}}},"$ref":"#/$defs/a"})";
+constexpr std::string_view into_a_definition =
+    R"({"items":{"$ref":"#/$defs/t/properties/p"},)"
+    R"("$defs":{"t":{"properties":{"p":{"type":"string"}}}}})";
+constexpr std::string_view into_a_definition_emitted =
+    R"({"items":{"$ref":"#/$defs/__schema0"},)"
+    R"("$defs":{"t":{"properties":{"p":{"$ref":"#/$defs/__schema0"}}},)"
+    R"("__schema0":{"type":"string"}}})";
+constexpr std::string_view nested_definition =
+    R"({"properties":{"x":{"$defs":{"d":{"type":"string"}}},"y":{"$ref":"#/properties/x/$defs/d"}}})";
+constexpr std::string_view odd_names =
+    R"({"$defs":{"a b":{"type":"string"},"c/d":{"type":"integer"},"é":true},)"
+    R"("properties":{"x":{"$ref":"#/$defs/a%20b"},"y":{"$ref":"#/$defs/c~1d"},)"
+    R"("z":{"$ref":"#/$defs/%C3%A9"}}})";
+
+void references_sharing_and_cycles() {
+    constexpr std::string_view defined = R"({"$defs":{"a":{"type":"string"}},"$ref":"#/$defs/a"})";
+    BOOST_TEST_EQ(emitted_text(defined), std::string(defined));
+    BOOST_TEST_EQ(emitted_text(shared_property), std::string(shared_property_emitted));
+    constexpr std::string_view self = R"({"properties":{"next":{"$ref":"#"}}})";
+    BOOST_TEST_EQ(emitted_text(self), std::string(self));
+    BOOST_TEST_EQ(emitted_text(R"({"$ref":"#"})"), R"({"$ref":"#"})");
+    constexpr std::string_view dynamic = R"({"$dynamicAnchor":"n","items":{"$dynamicRef":"#n"}})";
+    BOOST_TEST_EQ(emitted_text(dynamic), std::string(dynamic));
+    BOOST_TEST_EQ(emitted_text(mutual), std::string(mutual));
+    constexpr std::string_view chain =
+        R"({"$defs":{"a":{"$ref":"#/$defs/b"},"b":{"type":"integer"}},"$ref":"#/$defs/a"})";
+    BOOST_TEST_EQ(emitted_text(chain), std::string(chain));
+    BOOST_TEST_EQ(emitted_text(into_a_definition), std::string(into_a_definition_emitted));
+    BOOST_TEST_EQ(emitted_text(nested_definition), std::string(nested_definition));
+    BOOST_TEST_EQ(emitted_text(odd_names), std::string(odd_names));
+    // a name with a leading zero is another name than the number's
+    BOOST_TEST_EQ(
+        emitted_text(R"({"$defs":{"__schema00":true},"properties":{"a":{"$ref":"#/properties/b"},)"
+                     R"("b":{"type":"integer"}}})"),
+        R"({"$defs":{"__schema00":true,"__schema0":{"type":"integer"}},)"
+        R"("properties":{"a":{"$ref":"#/$defs/__schema0"},"b":{"$ref":"#/$defs/__schema0"}}})");
+    // a name the document has already is not taken twice
+    BOOST_TEST_EQ(
+        emitted_text(
+            R"({"$defs":{"__schema0":true,"__schema2":true},"properties":{"a":{"$ref":"#/properties/b"},)"
+            R"("b":{"type":"integer"},"c":{"$ref":"#/properties/d"},"d":{"type":"string"}}})"),
+        R"({"$defs":{"__schema0":true,"__schema2":true,"__schema1":{"type":"integer"},)"
+        R"("__schema3":{"type":"string"}},"properties":{"a":{"$ref":"#/$defs/__schema1"},)"
+        R"("b":{"$ref":"#/$defs/__schema1"},"c":{"$ref":"#/$defs/__schema3"},)"
+        R"("d":{"$ref":"#/$defs/__schema3"}}})");
+    const auto sources = std::to_array<std::string_view>({
+        defined,
+        shared_property,
+        self,
+        dynamic,
+        mutual,
+        chain,
+        into_a_definition,
+        nested_definition,
+        odd_names,
+    });
+    for (const std::string_view source : sources) {
+        round_trips(source);
+    }
+}
+
+constexpr std::string_view nested_resource =
+    R"({"$id":"urn:a","properties":{"x":{"$id":"urn:b","type":"string"}}})";
+constexpr std::string_view into_a_resource =
+    R"({"$id":"urn:a","properties":{"x":{"$id":"urn:b","properties":{"p":{"type":"string"}}}},)"
+    R"("items":{"$ref":"urn:b#/properties/p"}})";
+constexpr std::string_view into_a_resource_emitted =
+    R"({"$id":"urn:a","properties":{"x":{"$id":"urn:b",)"
+    R"("properties":{"p":{"$ref":"#/$defs/__schema0"}},"$defs":{"__schema0":{"type":"string"}}}},)"
+    R"("items":{"$ref":"urn:b#/$defs/__schema0"}})";
+
+void resources() {
+    BOOST_TEST_EQ(emitted_text(nested_resource), std::string(nested_resource));
+    BOOST_TEST_EQ(emitted_text(into_a_resource), std::string(into_a_resource_emitted));
+    round_trips(nested_resource);
+    round_trips(into_a_resource);
+
+    // Another document, reached through the registry, comes along under the definitions.
+    js::registry registry;
+    BOOST_TEST(registry.add("urn:ext", boost::json::parse(R"({"type":"integer"})")).has_value());
+    BOOST_TEST(
+        registry.add("urn:ext2", boost::json::parse(R"({"properties":{"p":{"type":"string"}}})"))
+            .has_value());
+    const js::compile_options with_registry{.registry = &registry};
+    const auto whole = validator.load(boost::json::parse(R"({"$ref":"urn:ext"})"), with_registry);
+    BOOST_TEST(whole.has_value());
+    BOOST_TEST_EQ(
+        text_of(js::emit(*whole, js::dialect::draft2020_12, bare)),
+        R"({"$ref":"urn:ext","$defs":{"__resource0":{"$id":"urn:ext","type":"integer"}}})");
+    const auto inside =
+        validator.load(boost::json::parse(R"({"$ref":"urn:ext2#/properties/p"})"), with_registry);
+    BOOST_TEST(inside.has_value());
+    BOOST_TEST_EQ(text_of(js::emit(*inside, js::dialect::draft2020_12, bare)),
+                  R"({"$ref":"urn:ext2#/$defs/__schema0","$defs":{"__resource0":{"$id":"urn:ext2",)"
+                  R"("properties":{"p":{"$ref":"#/$defs/__schema0"}},)"
+                  R"("$defs":{"__schema0":{"type":"string"}}}}})");
+    // Each is numbered as it is first met; a dynamic reference brings its resource along too.
+    BOOST_TEST(
+        registry.add("urn:ext3", boost::json::parse(R"({"$dynamicAnchor":"n"})")).has_value());
+    const auto several = validator.load(
+        boost::json::parse(
+            R"({"properties":{"a":{"$ref":"urn:ext"},"b":{"$ref":"urn:ext2#/properties/p"},)"
+            R"("c":{"$dynamicRef":"urn:ext3#n"}}})"),
+        with_registry);
+    BOOST_TEST(several.has_value());
+    BOOST_TEST_EQ(
+        text_of(js::emit(*several, js::dialect::draft2020_12, bare)),
+        R"({"properties":{"a":{"$ref":"urn:ext"},"b":{"$ref":"urn:ext2#/$defs/__schema0"},)"
+        R"("c":{"$dynamicRef":"urn:ext3#n"}},"$defs":{"__resource0":{"$id":"urn:ext","type":"integer"},)"
+        R"("__resource1":{"$id":"urn:ext2","properties":{"p":{"$ref":"#/$defs/__schema0"}},)"
+        R"("$defs":{"__schema0":{"type":"string"}}},)"
+        R"("__resource2":{"$id":"urn:ext3","$dynamicAnchor":"n"}}})");
+    // What was embedded loads again, alone, to the same graph.
+    const auto emitted_whole = js::emit(*whole, js::dialect::draft2020_12);
+    const auto reloaded = validator.load(emitted_whole->schema);
+    BOOST_TEST(reloaded.has_value());
+    BOOST_TEST(ir::equivalent(*whole, whole->root(), *reloaded, reloaded->root()));
+}
+
+// A document built in code: the nodes of a graph that no JSON text can write down.
+ir::keyword make(ir::document& doc, k kind, std::string_view name, ir::payload data) {
+    return {.kind = kind, .name = doc.intern(name), .source = ir::no_value, .data = data};
+}
+
+ir::resource_id root_resource(ir::document& doc) {
+    return doc.add_resource({
+        .uri = doc.intern("urn:webcpp:root"),
+        .source_dialect = js::dialect::draft2020_12,
+        .root = ir::node_id{0},
+        .parent = ir::resource_id{0},
+        .vocabularies = 0,
+        .recursive_anchor = false,
+    });
+}
+
+ir::pointer_id member(ir::document& doc, ir::pointer_id parent, std::string_view name) {
+    return doc.add_pointer(parent, doc.intern(name));
+}
+
+// What the one node S of `two_properties` is.
+enum class shared_node : std::uint8_t {
+    schema,
+    boolean,
+    resource_root,
+    true_resource_root,
+    false_resource_root,
+};
+
+// {"properties": {"a": S, "b": S}} with the one node S.
+ir::document two_properties(shared_node form) {
+    const bool own_resource = form == shared_node::resource_root ||
+                              form == shared_node::true_resource_root ||
+                              form == shared_node::false_resource_root;
+    ir::document doc;
+    const ir::resource_id resource = root_resource(doc);
+    const ir::pointer_id properties = member(doc, ir::empty_pointer, "properties");
+    const ir::node_id root = doc.reserve(resource, ir::empty_pointer);
+    ir::node_id s{};
+    if (own_resource) {
+        const ir::resource_id own = doc.add_resource({
+            .uri = doc.intern("urn:s"),
+            .source_dialect = js::dialect::draft2020_12,
+            .root = ir::node_id{1},
+            .parent = resource,
+            .vocabularies = 0,
+            .recursive_anchor = false,
+        });
+        s = doc.reserve(own, ir::empty_pointer);
+    } else {
+        s = doc.reserve(resource, member(doc, properties, "a"));
+    }
+    const std::array entries{
+        ir::named_subschema{.name = doc.intern("a"), .schema = s},
+        ir::named_subschema{.name = doc.intern("b"), .schema = s},
+    };
+    const std::array root_keywords{
+        make(doc, k::properties, "properties",
+             ir::named_subschemas{.entries = doc.add_entries(entries)}),
+    };
+    doc.define(root, ir::node_kind::object, root_keywords);
+    if (form == shared_node::boolean || form == shared_node::true_resource_root) {
+        doc.define(s, ir::node_kind::always_valid, {});
+    } else if (form == shared_node::false_resource_root) {
+        doc.define(s, ir::node_kind::never_valid, {});
+    } else {
+        const ir::keyword type =
+            make(doc, k::type, "type", ir::types{.set = {.bits = ir::type_set::string}});
+        doc.define(s, ir::node_kind::object, std::array{type});
+    }
+    doc.set_root(root);
+    return doc;
+}
+
+// {"properties": {"x": N}} with N the root of the resource urn:n, which holds {"properties":
+// {"p": S, "q": S}} and S a keyword the target cannot say: S is written in N's definitions.
+ir::document nested_extracted() {
+    ir::document doc;
+    const ir::resource_id resource = root_resource(doc);
+    const ir::resource_id own = doc.add_resource({
+        .uri = doc.intern("urn:n"),
+        .source_dialect = js::dialect::draft2020_12,
+        .root = ir::node_id{1},
+        .parent = resource,
+        .vocabularies = 0,
+        .recursive_anchor = false,
+    });
+    const ir::node_id root = doc.reserve(resource, ir::empty_pointer);
+    const ir::node_id n = doc.reserve(own, ir::empty_pointer);
+    const ir::pointer_id properties = member(doc, ir::empty_pointer, "properties");
+    const ir::node_id s = doc.reserve(own, member(doc, properties, "p"));
+    const std::array in_root{ir::named_subschema{.name = doc.intern("x"), .schema = n}};
+    const std::array in_n{
+        ir::named_subschema{.name = doc.intern("p"), .schema = s},
+        ir::named_subschema{.name = doc.intern("q"), .schema = s},
+    };
+    const std::array root_keywords{
+        make(doc, k::properties, "properties",
+             ir::named_subschemas{.entries = doc.add_entries(in_root)}),
+    };
+    const std::array n_keywords{
+        make(doc, k::properties, "properties",
+             ir::named_subschemas{.entries = doc.add_entries(in_n)}),
+    };
+    const std::array s_keywords{make(doc, k::user, "x-user", ir::user_payload{})};
+    doc.define(root, ir::node_kind::object, root_keywords);
+    doc.define(n, ir::node_kind::object, n_keywords);
+    doc.define(s, ir::node_kind::object, s_keywords);
+    doc.set_root(root);
+    return doc;
+}
+
+// The root with the two plain anchors `a` and `b`, which a schema of 2020-12 cannot carry.
+ir::document two_anchors() {
+    ir::document doc;
+    const ir::resource_id resource = root_resource(doc);
+    const ir::node_id root = doc.reserve(resource, ir::empty_pointer);
+    doc.define(root, ir::node_kind::object, {});
+    doc.set_root(root);
+    for (const std::string_view name : {"a", "b"}) {
+        doc.add_anchor(
+            {.resource = resource, .name = doc.intern(name), .target = root, .dynamic = false});
+    }
+    return doc;
+}
+
+ir::node_id property_node(const ir::document& doc, std::string_view name) {
+    const ir::keyword* properties = doc.find(doc.root(), k::properties);
+    const auto* entries = std::get_if<ir::named_subschemas>(&properties->data);
+    for (const ir::named_subschema& e : doc.entries(entries->entries)) {
+        if (doc.string(e.name) == name) {
+            return e.schema;
+        }
+    }
+    return ir::no_node;
+}
+
+// The output's root need not be the document's: what a reference leads to from outside the
+// subschema goes under its definitions, the document's root included.
+void emitting_a_subschema() {
+    const auto outside =
+        js::parse(R"({"properties":{"a":{"$ref":"#/properties/b"},"b":{"type":"integer"}}})");
+    const auto document = validator.load(*outside);
+    BOOST_TEST(document.has_value());
+    BOOST_TEST_EQ(text_of(js::emit(*document, property_node(*document, "a"),
+                                   js::dialect::draft2020_12, bare)),
+                  R"({"$ref":"#/$defs/__schema0","$defs":{"__schema0":{"type":"integer"}}})");
+    const auto identified = js::parse(R"({"$id":"urn:x","properties":{"a":{"$ref":"#"}}})");
+    const auto whole = validator.load(*identified);
+    BOOST_TEST(whole.has_value());
+    BOOST_TEST_EQ(
+        text_of(js::emit(*whole, property_node(*whole, "a"), js::dialect::draft2020_12, bare)),
+        R"({"$ref":"#/$defs/__schema0","$defs":{"__schema0":)"
+        R"({"properties":{"a":{"$ref":"#"}}}}})");
+}
+
+// A graph of `not`: node i holds the `not` of the node `next[i]`, node 0 is the root; a node
+// whose successor is -1 is `{"type": "string"}`.
+ir::document nots(std::span<const int> next) {
+    ir::document doc;
+    const ir::resource_id resource = root_resource(doc);
+    std::pmr::vector<ir::node_id> nodes;
+    for (std::size_t i = 0; i < next.size(); ++i) {
+        const ir::pointer_id at = i == 0 ? ir::empty_pointer : member(doc, ir::empty_pointer, "x");
+        nodes.push_back(doc.reserve(resource, at));
+    }
+    for (std::size_t i = 0; i < next.size(); ++i) {
+        const ir::payload successor =
+            next[i] < 0
+                ? ir::payload{ir::types{.set = {.bits = ir::type_set::string}}}
+                : ir::payload{ir::subschema{.schema = nodes[static_cast<std::size_t>(next[i])]}};
+        const ir::keyword held =
+            make(doc, next[i] < 0 ? k::type : k::not_, next[i] < 0 ? "type" : "not", successor);
+        doc.define(nodes[i], ir::node_kind::object, std::array{held});
+    }
+    doc.set_root(nodes[0]);
+    return doc;
+}
+
+// {"properties": {"x": D}, "$defs": {"a": D}}: a definition that a subschema is too.
+ir::document defined_and_used() {
+    ir::document doc;
+    const ir::resource_id resource = root_resource(doc);
+    const ir::pointer_id defs = member(doc, ir::empty_pointer, "$defs");
+    const ir::node_id root = doc.reserve(resource, ir::empty_pointer);
+    const ir::node_id d = doc.reserve(resource, member(doc, defs, "a"));
+    const std::array use{ir::named_subschema{.name = doc.intern("x"), .schema = d}};
+    const std::array definition{ir::named_subschema{.name = doc.intern("a"), .schema = d}};
+    const std::array root_keywords{
+        make(doc, k::properties, "properties",
+             ir::named_subschemas{.entries = doc.add_entries(use)}),
+        make(doc, k::defs, "$defs", ir::named_subschemas{.entries = doc.add_entries(definition)}),
+    };
+    doc.define(root, ir::node_kind::object, root_keywords);
+    const ir::keyword type =
+        make(doc, k::type, "type", ir::types{.set = {.bits = ir::type_set::string}});
+    doc.define(d, ir::node_kind::object, std::array{type});
+    doc.set_root(root);
+    return doc;
+}
+
+void a_graph_built_in_code() {
+    const ir::document shared = two_properties(shared_node::schema);
+    BOOST_TEST_EQ(text_of(js::emit(shared, js::dialect::draft2020_12, bare)),
+                  R"({"properties":{"a":{"$ref":"#/$defs/__schema0"},)"
+                  R"("b":{"$ref":"#/$defs/__schema0"}},"$defs":{"__schema0":{"type":"string"}}})");
+    // a boolean is as short as the reference to it
+    const ir::document flag = two_properties(shared_node::boolean);
+    BOOST_TEST_EQ(text_of(js::emit(flag, js::dialect::draft2020_12, bare)),
+                  R"({"properties":{"a":true,"b":true}})");
+    // a definition keeps its name and its place, whichever edge reaches it first
+    const ir::document defined = defined_and_used();
+    BOOST_TEST(defined.check().has_value());
+    BOOST_TEST_EQ(text_of(js::emit(defined, js::dialect::draft2020_12, bare)),
+                  R"({"properties":{"x":{"$ref":"#/$defs/a"}},"$defs":{"a":{"type":"string"}}})");
+    // a resource whose root is a boolean can only say so with an `$id`
+    const ir::document yes = two_properties(shared_node::true_resource_root);
+    BOOST_TEST_EQ(text_of(js::emit(yes, js::dialect::draft2020_12, bare)),
+                  R"({"properties":{"a":{"$id":"urn:s"},"b":{"$ref":"urn:s"}}})");
+    const ir::document no = two_properties(shared_node::false_resource_root);
+    BOOST_TEST_EQ(text_of(js::emit(no, js::dialect::draft2020_12, bare)),
+                  R"({"properties":{"a":{"$id":"urn:s","not":{}},"b":{"$ref":"urn:s"}}})");
+    // the root of a resource is written where it first is, and referred to by its URI after
+    const ir::document nested_root = two_properties(shared_node::resource_root);
+    BOOST_TEST(nested_root.check().has_value());
+    BOOST_TEST_EQ(text_of(js::emit(nested_root, js::dialect::draft2020_12, bare)),
+                  R"({"properties":{"a":{"$id":"urn:s","type":"string"},"b":{"$ref":"urn:s"}}})");
+    // a cycle through the root, and one that does not reach it
+    const std::array through_the_root{1, 0};
+    const ir::document ring = nots(through_the_root);
+    BOOST_TEST_EQ(text_of(js::emit(ring, js::dialect::draft2020_12, bare)),
+                  R"({"not":{"not":{"$ref":"#"}}})");
+    const std::array beside_the_root{1, 2, 3, 2};
+    const ir::document loop = nots(beside_the_root);
+    BOOST_TEST_EQ(text_of(js::emit(loop, js::dialect::draft2020_12, bare)),
+                  R"({"not":{"not":{"$ref":"#/$defs/__schema0"}},"$defs":{"__schema0":{"not":)"
+                  R"({"not":{"$ref":"#/$defs/__schema0"}}}}})");
+    // a subschema as the root of the output
+    BOOST_TEST_EQ(text_of(js::emit(ring, ir::node_id{1}, js::dialect::draft2020_12, bare)),
+                  R"({"not":{"not":{"$ref":"#"}}})");
+}
+
+// A document of one node holding `kind`, at the root or in the property `a`.
+ir::document holding(k kind, std::string_view name, ir::payload data, bool in_a_property,
+                     ir::value_id* source = nullptr) {
+    ir::document doc;
+    const ir::resource_id resource = root_resource(doc);
+    const ir::node_id root = doc.reserve(resource, ir::empty_pointer);
+    const ir::pointer_id at = member(doc, member(doc, ir::empty_pointer, "properties"), "a");
+    const ir::node_id inner = in_a_property ? doc.reserve(resource, at) : root;
+    ir::keyword held = make(doc, kind, name, data);
+    if (source != nullptr) {
+        held.source = doc.add_value(boost::json::parse(R"({"a":1})"));
+        *source = held.source;
+    }
+    const std::array held_keywords{held};
+    if (in_a_property) {
+        const std::array entries{ir::named_subschema{.name = doc.intern("a"), .schema = inner}};
+        const std::array root_keywords{
+            make(doc, k::properties, "properties",
+                 ir::named_subschemas{.entries = doc.add_entries(entries)}),
+        };
+        doc.define(root, ir::node_kind::object, root_keywords);
+    }
+    doc.define(inner, ir::node_kind::object, held_keywords);
+    doc.set_root(root);
+    return doc;
+}
+
+// A keyword the options ignore is not written, where one they annotate is.
+void ignored_keywords_are_left_out() {
+    const auto parsed = js::parse(R"({"type":"string","foo":1})");
+    const js::compile_options ignoring{.unknown = js::unknown_keywords::ignore};
+    const auto ignored = validator.load(*parsed, ignoring);
+    BOOST_TEST(ignored.has_value());
+    BOOST_TEST_EQ(text_of(js::emit(*ignored, js::dialect::draft2020_12, bare)),
+                  R"({"type":"string"})");
+    const auto annotated = validator.load(*parsed);
+    BOOST_TEST(annotated.has_value());
+    BOOST_TEST_EQ(text_of(js::emit(*annotated, js::dialect::draft2020_12, bare)),
+                  R"({"type":"string","foo":1})");
+}
+
+void what_2020_12_cannot_say() {
+    const js::emit_options drop{
+        .on_unrepresentable = js::unrepresentable::drop,
+        .write_schema_keyword = false,
+    };
+    const ir::payload user = ir::user_payload{.vocabulary = 1, .keyword = 2};
+    const ir::document at_the_root = holding(k::user, "x-user", user, false);
+    BOOST_TEST_EQ(text_of(js::emit(at_the_root, js::dialect::draft2020_12, bare)), "!");
+    const auto refused = js::emit(at_the_root, js::dialect::draft2020_12, bare);
+    BOOST_TEST_EQ(std::string_view(refused.error().where), "");
+    BOOST_TEST_EQ(std::string_view(refused.error().what), "x-user");
+    BOOST_TEST_EQ(text_of(js::emit(at_the_root, js::dialect::draft2020_12, drop)),
+                  R"({"x-webcpp-dropped":["x-user"]})");
+    // a user keyword that was written down is written again
+    ir::value_id written = ir::no_value;
+    const ir::document known = holding(k::user, "x-user", user, true, &written);
+    BOOST_TEST_EQ(text_of(js::emit(known, js::dialect::draft2020_12, bare)),
+                  R"({"properties":{"a":{"x-user":{"a":1}}}})");
+
+    // a set of types built in code, which no text was read for: one name, or the names in order
+    constexpr auto string_or_null =
+        static_cast<std::uint8_t>(ir::type_set::string | ir::type_set::null);
+    const ir::document several =
+        holding(k::type, "type", ir::types{.set = {.bits = string_or_null}}, false);
+    BOOST_TEST_EQ(text_of(js::emit(several, js::dialect::draft2020_12, bare)),
+                  R"({"type":["null","string"]})");
+    const ir::document one =
+        holding(k::type, "type", ir::types{.set = {.bits = ir::type_set::string}}, false);
+    BOOST_TEST_EQ(text_of(js::emit(one, js::dialect::draft2020_12, bare)), R"({"type":"string"})");
+
+    // the path of a node written in the definitions of a resource of its own
+    const ir::document inside = nested_extracted();
+    BOOST_TEST(inside.check().has_value());
+    const auto within = js::emit(inside, js::dialect::draft2020_12, bare);
+    BOOST_TEST_EQ(text_of(within), "!");
+    BOOST_TEST_EQ(std::string_view(within.error().where), "/properties/x/$defs/__schema0");
+    BOOST_TEST_EQ(
+        text_of(js::emit(inside, js::dialect::draft2020_12, drop)),
+        R"({"properties":{"x":{"$id":"urn:n","properties":{"p":{"$ref":"#/$defs/__schema0"},)"
+        R"("q":{"$ref":"#/$defs/__schema0"}},"$defs":{"__schema0":)"
+        R"({"x-webcpp-dropped":["x-user"]}}}}})");
+
+    // two anchors of one kind on a node
+    const ir::document anchored = two_anchors();
+    BOOST_TEST(anchored.check().has_value());
+    const auto twice = js::emit(anchored, js::dialect::draft2020_12, bare);
+    BOOST_TEST_EQ(text_of(twice), "!");
+    BOOST_TEST_EQ(std::string_view(twice.error().what), "$anchor");
+    BOOST_TEST_EQ(text_of(js::emit(anchored, js::dialect::draft2020_12, drop)),
+                  R"({"$anchor":"a","x-webcpp-dropped":["$anchor"]})");
+
+    // draft 4's `integer`, which is not a number with no fraction, where the error says where
+    const ir::payload old_integer =
+        ir::types{.set = {.bits = ir::type_set::integer}, .integer_by_value = false};
+    const ir::document nested = holding(k::type, "type", old_integer, true);
+    const auto where = js::emit(nested, js::dialect::draft2020_12, bare);
+    BOOST_TEST_EQ(text_of(where), "!");
+    BOOST_TEST_EQ(std::string_view(where.error().where), "/properties/a");
+    BOOST_TEST_EQ(std::string_view(where.error().what), "type");
+    BOOST_TEST_EQ(text_of(js::emit(nested, js::dialect::draft2020_12, drop)),
+                  R"({"properties":{"a":{"x-webcpp-dropped":["type"]}}})");
+
+    // 2019-09's `$recursiveRef`, which 2020-12 has no form for
+    const ir::payload recursive = ir::dynamic_reference{
+        .initial_target = ir::node_id{0},
+        .uri = ir::string_id{},
+        .anchor = ir::string_id{},
+        .form = ir::dynamic_form::recursive,
+        .bookended = true,
+    };
+    const ir::document recursion = holding(k::dynamic_ref, "$recursiveRef", recursive, false);
+    BOOST_TEST_EQ(text_of(js::emit(recursion, js::dialect::draft2020_12, bare)), "!");
+}
+
+// Until the other forms are written, a target of another dialect is refused, not written wrongly.
+void other_dialects_are_not_written_yet() {
+    const auto document = validator.load(boost::json::parse(R"({"type":"string"})"));
+    const auto targets = std::to_array<js::dialect>({
+        js::dialect::draft4,
+        js::dialect::draft6,
+        js::dialect::draft7,
+        js::dialect::draft2019_09,
+        js::dialect::openapi3_0,
+    });
+    for (const js::dialect target : targets) {
+        BOOST_TEST_EQ(text_of(js::emit(*document, target, bare)), "!");
+    }
+}
+
+/** `{"not": {"not": ... leaf}}`, `depth` levels, in `storage`. */
+boost::json::value nested(boost::json::monotonic_resource& storage, std::size_t depth,
+                          std::string_view leaf) {
+    boost::json::value v = boost::json::parse(leaf, &storage);
+    for (std::size_t i = 0; i < depth; ++i) {
+        boost::json::object outer(&storage);
+        outer["not"] = std::move(v);
+        v = std::move(outer);
+    }
+    return v;
+}
+
+/** A root that refers to `d1`, a chain of `length` definitions each of which refers to the next. */
+boost::json::value chain(boost::json::monotonic_resource& storage, std::size_t length) {
+    boost::json::object defs(&storage);
+    for (std::size_t i = 1; i < length; ++i) {
+        defs["d" + std::to_string(i)] =
+            boost::json::object{{"$ref", "#/$defs/d" + std::to_string(i + 1)}};
+    }
+    defs["d" + std::to_string(length)] = boost::json::parse(R"({"type":"integer"})", &storage);
+    boost::json::object schema(&storage);
+    schema["$defs"] = std::move(defs);
+    schema["$ref"] = "#/$defs/d1";
+    return schema;
+}
+
+// The depth of a chain of `not`, counted without recursion, and the value that ends it.
+std::size_t depth_of_nots(const boost::json::value& schema, const boost::json::value*& leaf) {
+    std::size_t depth = 0;
+    leaf = &schema;
+    while (const boost::json::object* o = leaf->if_object()) {
+        const boost::json::value* inner = o->if_contains("not");
+        if (inner == nullptr) {
+            break;
+        }
+        leaf = inner;
+        ++depth;
+    }
+    return depth;
+}
+
+// A deep schema is written whole, into storage that frees nothing, and loads again to the same
+// graph. (Boost.JSON's serializer recurses, so the text of a value this deep is never made.)
+void emitted_into_an_arena_matches(const boost::json::value& source) {
+    const js::compile_options deep{.max_schema_depth = 200000};
+    js::detail::arena_resource arena(*std::pmr::new_delete_resource());
+    const js::emit_options into_arena{
+        .write_schema_keyword = false,
+        .storage = boost::json::storage_ptr(&arena),
+    };
+    const auto document = validator.load(source, deep);
+    if (!BOOST_TEST(document.has_value())) {
+        return;
+    }
+    const auto out = js::emit(*document, js::dialect::draft2020_12, into_arena);
+    if (!BOOST_TEST(out.has_value())) {
+        return;
+    }
+    BOOST_TEST(out->schema.storage().get() == &arena);
+    const auto reloaded = validator.load(out->schema, deep);
+    if (BOOST_TEST(reloaded.has_value())) {
+        BOOST_TEST(ir::equivalent(*document, document->root(), *reloaded, reloaded->root()));
+    }
+}
+
+// A deep schema and a long chain of references are written on a stack of the heap.
+void deep_schemas_never_reach_the_stack() {
+    boost::json::monotonic_resource storage;
+    const boost::json::value deep_nots = nested(storage, 50000, R"({"type":"string"})");
+    emitted_into_an_arena_matches(deep_nots);
+    emitted_into_an_arena_matches(chain(storage, 20000));
+
+    js::detail::arena_resource arena(*std::pmr::new_delete_resource());
+    const auto document =
+        validator.load(deep_nots, js::compile_options{.max_schema_depth = 200000});
+    const auto out =
+        js::emit(*document, js::dialect::draft2020_12,
+                 {.write_schema_keyword = false, .storage = boost::json::storage_ptr(&arena)});
+    const boost::json::value* leaf = nullptr;
+    BOOST_TEST_EQ(depth_of_nots(out->schema, leaf), 50000U);
+    BOOST_TEST(*leaf == boost::json::parse(R"({"type":"string"})"));
+}
+
+// The output lives in the storage it is given, the walk's tables in the scratch it is given, which
+// takes them all back; a program that gives neither uses the default resources.
+void allocation_is_the_callers() {
+    const auto document = validator.load(boost::json::parse(shared_property));
+    js::detail::arena_resource arena(*std::pmr::new_delete_resource());
+    webcpp::test::counting_resource scratch;
+    const js::emit_options options{
+        .write_schema_keyword = false,
+        .storage = boost::json::storage_ptr(&arena),
+        .scratch = &scratch,
+    };
+    const auto out = js::emit(*document, js::dialect::draft2020_12, options);
+    BOOST_TEST(out.has_value());
+    BOOST_TEST(out->schema.storage().get() == &arena);
+    BOOST_TEST_GT(scratch.allocations, 0U);
+    BOOST_TEST_EQ(scratch.live, 0U);
+    // a refusal takes the walk's tables back too
+    const ir::payload user_keyword = ir::user_payload{.vocabulary = 0, .keyword = 0};
+    const ir::document refused = holding(k::user, "x-user", user_keyword, false);
+    webcpp::test::counting_resource failing_scratch;
+    const js::emit_options failing{.scratch = &failing_scratch};
+    BOOST_TEST(!js::emit(refused, js::dialect::draft2020_12, failing).has_value());
+    BOOST_TEST_EQ(failing_scratch.live, 0U);
+}
+
+}  // namespace
+
+int main() {
+    keyword_forms();
+    numbers_are_written_exactly();
+    order_and_determinism();
+    references_sharing_and_cycles();
+    resources();
+    a_graph_built_in_code();
+    emitting_a_subschema();
+    ignored_keywords_are_left_out();
+    what_2020_12_cannot_say();
+    other_dialects_are_not_written_yet();
+    deep_schemas_never_reach_the_stack();
+    allocation_is_the_callers();
+    return boost::report_errors();
+}

@@ -49,6 +49,21 @@
         },
         {
             "headers": [
+                "include/webcpp/json_schema/emitter/*.hpp",
+                "include/webcpp/json_schema/detail/emitter/*.hpp"
+            ],
+            "must-not-include": [
+                "webcpp/json_schema/detail/compiler",
+                "webcpp/json_schema/detail/vm",
+                "boost/locale",
+                "srell",
+                "boost/url",
+                "webcpp/lexical"
+            ],
+            "why": "emitting needs only the IR"
+        },
+        {
+            "headers": [
                 "include/webcpp/json_schema/detail/json/*.hpp",
                 "include/webcpp/json_schema/detail/meta_schemas/*.hpp",
                 "include/webcpp/json_schema/detail/uri/*.hpp"

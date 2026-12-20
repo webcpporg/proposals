@@ -154,6 +154,13 @@ webcpp.headers-alone json_schema : ../include : json_schema/ir/equivalent.hpp ;
 # 16 MiB.
 webcpp.run equivalent : equivalent_test.cpp : $(.deep) ;
 
+# The emitter writes a graph back as JSON; it reads the IR and nothing else.
+webcpp.headers-alone json_schema : ../include : json_schema/emitter/*.hpp ;
+webcpp.headers-alone json_schema : ../include : json_schema/detail/emitter/*.hpp ;
+# A schema nested 50,000 levels deep needs more memory than emscripten's fixed
+# 16 MiB.
+webcpp.run emitter : emitter_test.cpp : $(.deep) ;
+
 webcpp.headers-alone json_schema : ../include : json_schema/output/message_hook.hpp ;
 webcpp.headers-alone json_schema : ../include
   : json_schema/validator/options.hpp json_schema/registry/*.hpp json_schema/formats/format_set.hpp
