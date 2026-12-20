@@ -58,4 +58,5 @@ int main(int argc, char** argv) {
     }
     std::printf("%zu %s peak %zu bytes, %zu live after\n", depth, valid ? "valid" : "invalid",
                 counted.peak, counted.live);
+    return valid && counted.live == 0 ? 0 : 1;
 }

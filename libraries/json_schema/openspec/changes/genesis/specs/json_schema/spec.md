@@ -734,7 +734,7 @@ For arrays of at most 64 items, a `contains` that contributes coverage SHALL kee
 - **THEN** it is invalid
 
 ### Requirement: The instance depth limit
-`validate_options::max_depth` SHALL bound instance nesting: descending past it MUST be an error of kind `depth_limit` at that instance location, and "A limit reached rejects the instance" applies. `default_max_depth` is measured: the largest power of two at which validating the 2020-12 meta-schema against an instance nested that deep uses at most 1 MiB of validation memory on wasip2 at `-O0`.
+`validate_options::max_depth` SHALL bound instance nesting: descending past it MUST be an error of kind `depth_limit` at that instance location, and "A limit reached rejects the instance" applies. `default_max_depth` is 512. For nested `{"properties": ...}` objects validated against the 2020-12 meta-schema with `collect::errors` on wasip2 at `-O0`, 512 is the largest power of two at which the validation allocator peaks at most 1 MiB. That measurement excludes the input and compiled schema, inline VM scratch space and global regex allocations.
 
 #### Scenario: A limit given by the caller
 - **WHEN** `max_depth` is 8 and an instance nests arrays 9 deep against `{"items": {"$ref": "#"}}`
@@ -951,7 +951,17 @@ One runner per dialect (`suite-draft2020-12`, `suite-draft2019-09`, `suite-draft
 - **THEN** it runs the draft 4 cases using only Schema Object keywords with `default_dialect = openapi3_0`, and the cases of `test/openapi/`
 
 ### Requirement: Known failures never lie
-Each runner's known failures SHALL be `test/known_failures/<runner>.json`, entries of `file`, `case`, `test` and `reason`, recorded from a native run, never edited by hand. The runner MUST fail on an unlisted failing test, on a listed test that passes and on a listed test it cannot find.
+The verdict and output runners for a dialect SHALL share `test/known_failures/<dialect>.json`. Its entries SHALL identify the `file`, `case` and `test`, give the `reason`, and specify the expected `failure`. A compile refusal matches only when its error code, location and detail match. The runner MUST fail on unlisted, changed, duplicate or stale failures. It SHALL record the list from a native run and MUST record a failure only when it matches an explicit rule for that reason.
+
+The output runner SHALL check all reports for every compiled case, including when the verdict differs from the suite's expectation. Disagreement among validation modes or a failure to produce or validate a report MUST fail the runner and MUST NOT be recordable.
+
+#### Scenario: A changed failure
+- **WHEN** a listed test fails with a different diagnostic
+- **THEN** the runner reports an unexpected failure
+
+#### Scenario: A verdict mismatch with bad output
+- **WHEN** a compiled test's verdict differs from the suite's expectation and a report fails the output schema
+- **THEN** the output runner reports the bad output as a failure that cannot be recorded
 
 #### Scenario: A fixed bug
 - **WHEN** a listed test starts to pass

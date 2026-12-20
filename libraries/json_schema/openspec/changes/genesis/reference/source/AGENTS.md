@@ -29,11 +29,10 @@ change is checked against.
   WASI test through wasmtime's `--dir`. The suite is MIT: it is test data read
   at run time, never copied into this repository, so no corpus, fixture or
   expected output here holds its text.
-- **Known failures never lie.** A runner's known failures are
-  `test/known_failures/<runner>.json`, each entry with its reason. The runner
-  fails on a failing test that is not listed, on a listed test that passes and
-  on a listed test it cannot find. A list is recorded from a native run, never
-  edited by hand.
+- **Known failures never lie.** Both runners for a dialect use
+  `test/known_failures/<dialect>.json`. Each entry names its reason and pins
+  the diagnostic. Unexpected failures and stale entries fail the run. A
+  list is recorded from a native run, never edited by hand.
 - **The meta-schemas are not webcpp's text.** The JSON files of `meta_schemas/`
   are the official ones, byte for byte, under the BSD 3-Clause License
   (`LICENSE-JSON-SCHEMA.txt`), the one exception to webcpp's rule that a
@@ -101,7 +100,7 @@ change is checked against.
 
 ## Recording the known failures
 
-A runner's list, `test/known_failures/<runner>.json` (`<runner>` is
+The dialect's list, `test/known_failures/<dialect>.json` (`<dialect>` is
 `draft2020-12`), is written by the runner itself, from a native run at the
 superproject's root, then laid out:
 
@@ -109,28 +108,17 @@ superproject's root, then laid out:
 b2 -a --build-dir=bin/record libs/json_schema/test//suite-draft2020-12
 runner=$(find bin/record -path '*libs/json_schema/test*' -name suite-draft2020-12 \
     -type f -perm -u+x | sort | head -1)
-"$runner" --record > /tmp/known-draft2020-12.json
-python3 -m json.tool --indent 4 /tmp/known-draft2020-12.json \
-    > libs/json_schema/test/known_failures/draft2020-12.json
+"$runner" --record > /tmp/known-draft2020-12.json &&
+    python3 -m json.tool --indent 4 /tmp/known-draft2020-12.json \
+        > libs/json_schema/test/known_failures/draft2020-12.json
 ```
 
-The list never lies and is never edited by hand: the runner fails on a
-failing test that is not listed, on a listed test that passes and on a listed
-test it cannot find, and `--record` exits 1, after a `not recordable:` line
-for each, when a failing test has no reason. That is a failure the current
-task fixes in the loader, the compiler or the machine, before it records
-again.
+In `--record` mode a refusal is eligible only if the rule in
+`test/suite/runner.hpp` matches its test and diagnostic, including the code,
+location and detail. Disagreement between validation modes and bad output
+always fail, including in `--record` mode.
 
-A failure's reason is decided in this order (`test/suite/runner.hpp`):
-
-1. **The permanent table**, a known deviation that stays, keyed by dialect,
-   file, case and test: today the suite's `optional/bignum.json` bound that
-   `decimal64_t` cannot hold, which a schema refuses rather than rounds.
-2. **The file**: `optional/format/` and `optional/format-assertion.json` are
-   `E5: formats`, `optional/cross-draft.json` is `E5: other dialects`, and
-   `optional/content.json` is `E5: content`.
-3. **The case's schema**, walked without recursion: `unevaluatedProperties`
-   or `unevaluatedItems` is `E2: unevaluated`; `$ref`, `$dynamicRef`,
-   `$anchor`, `$dynamicAnchor` or a nested `$id` is `E2: references`; a
-   `$schema` of no known dialect, or `$vocabulary`, is `E2: vocabularies`;
-   `definitions` or `dependencies` is `E2: compatibility keywords`.
+The current rules cover the permanent decimal64_t precision refusal, one
+historic-draft refusal in `optional/cross-draft.json`, and the refusal of
+the `format_assertion` option in the optional format cases. Changes to
+those rules accompany the work that changes the supported behavior.

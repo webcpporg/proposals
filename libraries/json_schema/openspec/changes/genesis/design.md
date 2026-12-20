@@ -472,9 +472,11 @@ The suite is the superproject's submodule `third_party/libs/JSON-Schema-Test-Sui
 read at run time (never copied: MIT test data). One runner per dialect on every target
 compiles each case with the dialect as default, registers the remotes, runs `is_valid` and
 `validate` on every test and requires them to agree. Known failures are
-`test/known_failures/<runner>.json`, recorded from a native run; the runner fails on an unlisted
-failure, on a listed test that passes and on a listed test it cannot find, so the lists never
-lie. Also: unit tests per module, the annotation and output suites, the emitter round trip, an
+`test/known_failures/<dialect>.json`, shared by the verdict and output runners. Each entry
+pins the expected failure, and recording from a native run requires a matching rule for the
+reason. A changed diagnostic, a stale entry, disagreement between validation modes or a bad
+report fails the run. The output runner checks reports even when the verdict differs from the
+suite's expectation. Also: unit tests per module, the annotation and output suites, the emitter round trip, an
 allocation-counting test, both exception modes, a 100,000-level hostile instance, libFuzzer
 targets (Linux clang lane), the Bowtie harness, and the benchmark.
 

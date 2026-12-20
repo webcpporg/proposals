@@ -35,8 +35,11 @@ MiB on wasip2, without the check against the meta-schema: 671,500 bytes at
 
 | `default_max_depth`, the deepest instance a validation descends into
 | 512
-| the largest power of two whose validation against the 2020-12 meta-schema
-peaks at most 1 MiB on wasip2: 522,664 bytes at 512, 1,234,744 at 1,024
+| the largest power of two at which the validation allocator peaks at most
+1 MiB for nested `{"properties": ...}` objects checked against the 2020-12
+meta-schema with `collect::errors` on wasip2 (522,664 bytes at 512 and
+1,234,744 at 1,024). The measurement excludes the input, compiled schema,
+inline VM scratch space and global regex allocations.
 
 | `regex_inline_bytes`, a search's results before they reach the allocator
 | 128

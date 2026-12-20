@@ -1,7 +1,7 @@
 # webcpp::json_schema: where the implementation stopped, and how to resume
 
 Written 2026-10-12, when this proposal revived the library; rewritten 2026-12-09, updated
-2026-12-16. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
+2026-12-20. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
 `source/` is the library's tree at `65e0c9d`, 2026-12-19, with the review's fixes and E3's work
 since, which are committed in this repository only. The
 earlier snapshot (branch `e1` at `80c3b69`) and `source-wip/` (task E1.10 in progress) are in this repository's
@@ -149,6 +149,23 @@ lanes (native 42, wasip2 41, wasip3 41, Emscripten 39), `messages` and the new e
 `json_schema_messages` among them; on GCC 15 `messages` passes and the example builds. doc-check
 passes; the page was not built with MrDocs or Asciidoctor.
 
+E2 review, on 2026-12-20: with the suite pinned at `5b0ee16`, the verdict and output runners
+share one list. In standalone builds, each has 1,457 passes, 880 matching compile refusals
+(878 for optional format assertion, one historic dialect and one decimal64_t bound), no
+unexpected failures and no stale entries on native, wasip2, wasip3 and Emscripten. The
+regression test rejects a changed code, location or detail, a malformed or duplicate entry,
+a stale entry, disagreement with the verdict when collecting everything and a bad report
+on a test with a verdict mismatch. The two native runners
+produce identical lists in `--record` mode.
+
+Rebuilt `test/measure/meta_depth_probe.cpp` from `source/` for `wasm32-wasip2` at `-O0`.
+Running `wasmtime run meta-depth-probe.wasm <depth>` at 256, 512, 1,024 and 2,048 levels gave
+valid outcomes, with peaks of 303,480, 522,664, 1,234,744 and 2,120,128 bytes, respectively, and
+zero live bytes after each outcome. The probe applies the bundled 2020-12 meta-schema to nested
+`{"properties": ...}` objects with `collect::errors` and a `max_depth` of `depth + 1`. It counts
+the validation allocator only. The inputs, compiled schema, inline VM scratch space and global
+regex allocations are outside that measurement. The default stays at 512.
+
 At E1's end the 2020-12 suite runner had 1137 passed, 1200 known failures. The oracle,
 `regex-oracle`, `threads-tsan` and `threads-asan` lanes passed. The lint was clean but for its
 clang-tidy step, which could not run whole there (a library's example needs a submodule that
@@ -246,8 +263,9 @@ Only a build from scratch (`-a`) counts as evidence. A test reading the suite ge
 
 ## What to verify first
 
-1. `libs/json_schema` holds every file of `source/`, 214 of them, and the two fuzz files
-   generated as "What is not in `source/`" says.
+1. Copy `source/` from the proposals revision under test into the test worktree's
+   `libs/json_schema` and check the staged copy against that revision. Generate the two fuzz
+   files as "What is not in `source/`" says.
 2. `b2 -a libs/json_schema/test libs/json_schema/example` ends with no failure, then the other
    lanes and the lint.
 

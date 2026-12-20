@@ -4,8 +4,8 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-// The official suite's draft 2020-12 with every passing test's reports checked against the
-// official output schema, against its known failures (known_failures/draft2020-12-output.json);
+// The official suite's draft 2020-12 with every compiled test's reports checked against the
+// official output schema, against its known failures (known_failures/draft2020-12.json);
 // `--record` prints the list instead, which record_known lays out.
 
 #include "runner.hpp"

@@ -25,12 +25,13 @@ b2 toolset=clang-wasip2 testing.launcher=wasmtime libs/json_schema/test
 Its evidence is the official JSON-Schema-Test-Suite, the superproject's
 submodule `third_party/libs/JSON-Schema-Test-Suite`, pinned at a commit. The
 runner of each dialect, `suite-draft2020-12`, runs every test through
-`compile`, `is_valid` and `validate`, and fails on a failing test its list of
-known failures does not name, on a listed test that passes and on a listed
-test it cannot find. A list, `test/known_failures/<runner>.json`, names each
-failure with its reason, the later work that removes it or a deviation that
-stays; it is recorded by the runner itself from a native run, never edited by
-hand.
+`compile`, `is_valid` and `validate`. The verdict and output runners share
+`test/known_failures/<dialect>.json`. Each entry gives the reason and the
+expected diagnostic. A different failure, an unlisted failure, a listed
+test that passes or a missing listed test fails the run. The output runner
+checks reports for every compiled test. Disagreement among validation modes
+and invalid reports always fail the run. The runner records the list from a
+native run under explicit rules for each reason.
 
 The other tests prove the rest of the page: the numbers against an exact
 oracle, the regex backend against V8 (<<json_schema-regex>>), what each call

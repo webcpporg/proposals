@@ -197,16 +197,17 @@ webcpp.run output : output_test.cpp ;
 path-constant KNOWN : known_failures ;
 .known = [ regex.replace $(KNOWN) "\\\\" "/" ] ;
 
-rule suite-runner ( name : source )
+rule suite-runner ( name : source : dialect )
 {
     webcpp.run suite-$(name) : $(source)
       : <library>/webcpp/third_party//json-schema-test-suite
-        <define>"\"WEBCPP_TEST_JSON_SCHEMA_KNOWN=\\\"$(.known)/$(name).json\\\"\""
+        <define>"\"WEBCPP_TEST_JSON_SCHEMA_KNOWN=\\\"$(.known)/$(dialect).json\\\"\""
         [ webcpp.data $(KNOWN) ]
-        <dependency>known_failures/$(name).json ;
+        <dependency>known_failures/$(dialect).json ;
 }
 
-suite-runner draft2020-12 : suite/suite_draft2020_12.cpp ;
+suite-runner draft2020-12 : suite/suite_draft2020_12.cpp : draft2020-12 ;
+webcpp.run suite_runner : suite/runner_test.cpp ;
 
 # What json_schema allocates outside the given allocators, over the suite's
 # 2020-12 cases, and hostile input as values.
@@ -271,4 +272,4 @@ webcpp.compile-diagnostic locale_without_exceptions : locale_without_exceptions.
 # and every passing test of the suite rendered in the three formats.
 webcpp.run output_suite : output_suite_test.cpp
   : <library>/webcpp/third_party//json-schema-test-suite ;
-suite-runner draft2020-12-output : suite/suite_draft2020_12_output.cpp ;
+suite-runner draft2020-12-output : suite/suite_draft2020_12_output.cpp : draft2020-12 ;
