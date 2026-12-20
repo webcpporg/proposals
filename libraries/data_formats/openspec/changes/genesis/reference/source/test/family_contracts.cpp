@@ -14,6 +14,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <limits>
 #include <memory_resource>
 #include <new>
@@ -46,9 +47,12 @@ BOOST_DESCRIBE_STRUCT(small_entry, (), (name, length))
 // necessarily have a finite maximum length we can exercise in a unit test.
 template <class Format>
 struct checked_format {
-    Format const& format;
-    unsigned& calls;
-    bool invalid{};
+    static constexpr std::string_view name = Format::name;
+    Format format{};
+    std::reference_wrapper<unsigned> calls;
+    bool invalid{true};
+
+    explicit checked_format(unsigned& counter) : calls(counter) {}
 };
 
 }  // namespace
@@ -70,7 +74,7 @@ struct value_codec<checked_format<Format>, entry> {
                                       std::span<std::uint8_t const>>;
 
     static result<void> decode_into(checked_format<Format> const& f, source bytes, entry& out) {
-        ++f.calls;
+        ++f.calls.get();
         return webcpp::codecs::decode_into(f.format, bytes, out);
     }
 };
@@ -93,9 +97,10 @@ auto transport(std::string_view bytes) {
 
 template <class Case>
 void preflight(Case const& fixture) {
-    typename Case::format_type const format{};
+    using transport_format = checked_format<typename Case::format_type>;
+    static_assert(codecs::format<transport_format>);
     unsigned calls{};
-    checked_format wrapper{.format = format, .calls = calls, .invalid = true};
+    transport_format wrapper(calls);
     entry out{.name = "previous", .length = 81};
     out.name.reserve(96);
     auto const* storage = out.name.data();
