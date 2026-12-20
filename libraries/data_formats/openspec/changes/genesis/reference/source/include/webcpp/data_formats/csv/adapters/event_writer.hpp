@@ -81,6 +81,7 @@ struct event_writer {
     }
 
     /** Write one complete field.
+
         The producer may reuse the event buffer as soon as this call returns,
         even when a packet sink delays delivery.
         @param value Unescaped text valid for this call.

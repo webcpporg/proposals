@@ -1091,6 +1091,7 @@ public:
     [[nodiscard]] code error() const noexcept { return error_; }
 
     /** Bytes of this root accepted by the sink.
+
         A head accepted before a payload refusal remains in the count.
         @return The count since construction or reset().
     */
