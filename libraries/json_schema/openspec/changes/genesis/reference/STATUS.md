@@ -48,7 +48,8 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E4.1 | done: `ir::equivalent`, an iterative walk with the emitter's rewrites forgiven, mutation-checked (the plan's note says where the code differs) |
 | E4.2 | done: the emitter, 2020-12: shared nodes and cycles written once under `$defs`, other resources embedded, a fixed key order; mutation-checked (the plan's note says where the code differs) |
 | E4.3 | done: every dialect's forms in the emitter, OpenAPI 3.0's components, both unrepresentable modes; mutation-checked (the plan's note says where the code differs) |
-| E4.4, E5, P | not started |
+| E4.4 | done: every 2020-12 suite schema round-trips through the emitter (1,454 tests, three listed emission refusals), the page "The emitter" and its example; E4 complete (the plan's note says where the code differs) |
+| E5, P | not started |
 
 ## What was measured
 
@@ -179,6 +180,21 @@ the four header-alone targets of the emitter among them. On wasip2, wasip3 and E
 clang-tidy and clang-format (the wasi-sdk ones the lint names) find nothing in the new and
 changed files. The lint fails as the plan's note says; doc-check was not run, no page changed.
 `openspec validate` was not run: the CLI is not installed here.
+
+E4.4, on 2026-12-20, in the local test copy on proposals' source as of `938b3293`: the targets
+rebuilt passed on native (25); on wasip2, wasip3 and Emscripten the lanes were run twice, once
+while the sources were still changing, so their counts are not given, and `emitter`,
+`suite-draft2020-12-round-trip` and the output of the new example `json_schema_emit` (equal to
+its `.expected`) were run again by themselves on each: they pass on all four. `suite_runner`
+still does not build on the three wasm lanes, with the errors it had before this task (missing
+designated initializers at lines 20 to 99 of `runner_test.cpp`). `suite-draft2020-12` has 1,457
+tests passing; the round trip has 1,454 passing, 880 compile refusals and 3 emission refusals
+listed. On GCC 15 `emitter` and three header-alone targets pass; the round trip's program is
+killed while compiling in a container of 1,900 MB (the machine has 2 GiB) and was not run, nor
+was the example, which has no GCC target here. clang-format and the wasi-sdk clang-tidy find
+nothing in the lines this task adds. The lint fails as the plan's note says. doc-check passes;
+the page was not built with MrDocs or Asciidoctor. `openspec validate` was not run: the CLI is
+not installed here.
 
 E2 review, on 2026-12-20: with the suite pinned at `5b0ee16`, the verdict and output runners
 share one list. In standalone builds, each has 1,457 passes, 880 matching compile refusals

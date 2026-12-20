@@ -64,7 +64,7 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [x] 4.1 `ir::equivalent` (plan: Task E4.1)
 - [x] 4.2 The emitter, 2020-12 (plan: Task E4.2)
 - [x] 4.3 Every dialect's forms, and OpenAPI 3.0's emit side (plan: Task E4.3)
-- [ ] 4.4 E4 complete: the round trip, the page, the merge (plan: Task E4.4)
+- [x] 4.4 E4 complete: the round trip, the page, the merge (plan: Task E4.4)
 
 ## 5. E5: every other dialect, formats, vocabularies, the proofs and the page
 

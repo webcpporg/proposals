@@ -10571,6 +10571,72 @@ $G commit -m "json_schema: each dialect's forms in the emitter, OpenAPI 3.0 incl
 
 ### Task E4.4: E4 complete: the round trip, the page, the merge
 
+> **Done 2026-12-20.** `source/` supersedes the steps below in these points:
+> - there is no `~/dev/webcpp-json-schema-e4`, no `task_worktree`, no `merge_task`, no
+>   `merge_track 4` and no library commit: the work was built and tested in the local test copy
+>   (`webcpp-local-test`, json_schema branch `proposals-e4`, this repository's `source/`
+>   overlaid and staged, never committed) and is committed here only, under `source/`. Step 1
+>   (the rebase on E2) and Step 5 (the merge) do not apply: E2 is in the canonical `main` and
+>   this branch carries E4 on top of it. The two conditions of Step 1 do not exist:
+>   `WEBCPP_TEST_JSON_SCHEMA_WITH_REFERENCES` is defined nowhere and the `$ref` cases of
+>   `equivalent_test.cpp` and `emitter_test.cpp` have run always since E4.1 and E4.2;
+> - `run_options::round_trip` is appended as the plan says, and the round trip is in
+>   `run_case` with the helpers `round_trip` and `same_verdict` and a struct `round_trip_of`.
+>   The tests run against the schema compiled again, and also have their verdict compared with
+>   the original's. The list of a refusal gains a second kind: `emit_refusal`, beside
+>   `compile_refusal`, for a schema that compiled and that the emitter refuses; `read_known` and
+>   `note_refusal` take it, and an entry matches only a refusal of its own kind. `runner_test.cpp`
+>   tests it, the mode, and the three findings of a round trip (the reload refused, the graph
+>   changed, the verdict changed). `suite_draft2020_12_round_trip.cpp` and its list are the
+>   plan's, with `.output = false` named. `test/suite/runner.hpp` and `runner_test.cpp` also
+>   hold another session's uncommitted edits; this commit holds only this task's hunks, and the
+>   working tree keeps both;
+> - the round trip found two faults of the emitter, and one of its headers. **A number**: the
+>   writer read the text of a number back with Boost.JSON's default parse, which is one unit off
+>   the nearest double for a decimal of sixteen digits and more, so the check that the double is
+>   the schema's number failed and the two `optional/bignum.json` cases with a bound of 27
+>   digits were refused; it now reads with `number_precision::precise`, and prints
+>   `9.727837981879871E26`. **An unknown keyword with a name the target reads as its own**:
+>   the cases of a custom meta-schema with no validation vocabulary hold `minimum` as an
+>   annotation, written under the standard `$schema` where it asserts, so the graphs and the
+>   verdicts differed. `forms::reserves(name)` says which names a target reads, and an `unknown`
+>   keyword of such a name is unrepresentable (also from 2020-12 into draft 7 for `definitions`,
+>   `dependencies`, `additionalItems`, `id` and the like). **A name**: `runner.hpp` includes
+>   `emit.hpp`, and `pot_test.cpp` includes `output/messages.hpp` first, whose function
+>   `detail::type_name` hid the writer's struct of the same name; the struct is now
+>   `type_spelling`;
+> - the list is `[]` first, as the plan says, then recorded. It has 883 entries: the 880 of
+>   `draft2020-12.json` (878 `E5: formats`, one `E5: other dialects` and the bignum `permanent` of
+>   E1) and three new, of the vocabulary case, `emit_refusal`,
+>   `unrepresentable` at `/properties/numberProperty`, `minimum`, with the reason
+>   "permanent until the IR names a resource's meta-schema: the emitted $schema cannot switch the
+>   vocabulary off again". **This is for the owner**: the IR keeps no custom meta-schema (the
+>   contract is frozen), so the emitter cannot write the `$schema` that switches `minimum` off
+>   again, and refuses; an IR that names a resource's meta-schema would let the three tests
+>   round-trip. 1,454 tests round-trip, equivalent, with the same verdicts;
+> - the page is `doc/emitting.adoc`, titled "The emitter" (the `@see "The emitter"` of the new
+>   headers names it), after the references page in `json_schema.adoc`. It holds the example,
+>   `emit` and its options, the forms table of OpenAPI 3.0 included (its emit side is E4.3's, so
+>   the plan's remark that it joins with its loader does not apply), sharing, cycles and order,
+>   and equivalence. `example/json_schema_emit.cpp` is the plan's, with `std::to_array` for the
+>   targets, and prints the plan's two lines;
+> - not done: the page was not built, as MrDocs is not installed here; doc-check passes on it,
+>   with the library's other pages. The spec's second half of 16.4, every other target
+>   dialect, waits for E5: only 2020-12 loads;
+> - the mutation check of what this task added: 19 changes, to `forms::reserves`, the number
+>   reading and the runner. Sixteen fail a test (five of the `reserves` ones after cases were
+>   added for them); three survive, all in `run_case`: the call that compares the verdicts, that
+>   the tests run against the schema compiled again, and `default_dialect` of the reload (the
+>   output holds its `$schema`, so it is redundant). Each takes an emitter that keeps the graph
+>   and changes verdicts, or one that drops `$schema`, to be seen; the functions they call are
+>   tested;
+> - checks as for E4.3: clang-tidy (the database of `b2 -n -a`) finds nothing in this task's
+>   lines; it finds `runner.hpp:252` and `runner_test.cpp` lines 19 to 99, which were already
+>   there. On GCC 15 `suite-draft2020-12-round-trip` is killed by the kernel while compiling, at
+>   1,900 MB in a Podman machine of 2 GiB, which is not changed here; `emitter` and the
+>   header-alone targets of the writer, the forms and `emit` pass, the example has no GCC
+>   target here. CI is the place for those two.
+
 After E4.3, and after E2 is merged into the canonical `main`.
 
 **Files:**
