@@ -82,6 +82,17 @@
             "why": "the engines are reached only through their policies: Boost.Locale through output/locale.hpp, Boost.Regex and lexical's walk through regex/boost_regex.hpp, Boost.URL through url/boost_url.hpp, formats through formats/default_formats.hpp"
         },
         {
+            "headers": ["include/webcpp/json_schema/output/locale.hpp"],
+            "must-not-include": [
+                "boost/regex",
+                "webcpp/regex",
+                "srell",
+                "boost/url",
+                "webcpp/lexical"
+            ],
+            "why": "the one header that includes Boost.Locale; the other engines are reached only through their policies"
+        },
+        {
             "headers": [
                 "include/webcpp/json_schema/dialects/*.hpp",
                 "include/webcpp/json_schema/json/*.hpp"

@@ -257,3 +257,12 @@ path-constant I18N : ../i18n ;
 webcpp.run pot : pot_test.cpp
   : <define>"\"WEBCPP_TEST_JSON_SCHEMA_POT=\\\"$(.i18n)/webcpp_json_schema.pot\\\"\""
     [ webcpp.data $(I18N) ] <dependency>../i18n/webcpp_json_schema.pot ;
+
+# Boost.Locale reports errors by throwing, so the locale header and its test
+# need exceptions; the specification names native, wasip2 and wasip3.
+webcpp.headers-alone json_schema : ../include : json_schema/output/locale.hpp
+  : <exception-handling>on <library>/webcpp//boost_locale : native wasip2 wasip3 ;
+webcpp.run locale : locale_test.cpp
+  : <exception-handling>on <library>/webcpp//boost_locale : native wasip2 wasip3 ;
+webcpp.compile-diagnostic locale_without_exceptions : locale_without_exceptions.cpp
+  : <define>WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS ;
