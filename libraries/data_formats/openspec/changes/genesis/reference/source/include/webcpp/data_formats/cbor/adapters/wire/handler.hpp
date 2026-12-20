@@ -12,6 +12,7 @@
 #include <webcpp/data_formats/cbor/adapters/wire/binding.hpp>
 #include <webcpp/data_formats/cbor/adapters/wire/events.hpp>
 #include <webcpp/data_formats/cbor/detail/event_receiver.hpp>
+#include <webcpp/data_formats/cbor/detail/header.hpp>
 #include <webcpp/data_formats/cbor/parser.hpp>
 
 #include <webcpp/wire/project.hpp>
@@ -149,6 +150,11 @@ namespace detail {
 template <class Traits, wire_destination T>
 basic_result<void, Traits> parse_typed(T& out, bytes_view input, read_options options,
                                        wire::project_options projection) {
+    // The streaming parser checks its budget as it consumes bytes. Here the entire
+    // span is known, so reject an oversized input before emitting the first event.
+    if (input.size() > options.max_input_bytes) {
+        return cbor::detail::check_read_options<Traits>(options, input.size());
+    }
     using reader_type = wire::typed_reader<T, wire_binding, true>;
     wire_parser<reader_type, Traits> parser(
         wire_handler<reader_type, Traits>(reader_type(out, projection)), options);

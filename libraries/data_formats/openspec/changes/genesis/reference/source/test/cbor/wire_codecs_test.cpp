@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <limits>
 #include <map>
+#include <memory_resource>
 #include <optional>
 #include <string>
 #include <vector>
@@ -278,6 +279,59 @@ void validation_policy() {
     BOOST_TEST(!nested.has_value() && nested.error() == cbor::errc::depth_limit);
 }
 
+void direct_input_budget() {
+    // Given the complete encoding of [1, 2] and an existing destination.
+    constexpr std::array<std::uint8_t, 3> input{0x82, 0x01, 0x02};
+    std::pmr::monotonic_buffer_resource resource;
+    std::pmr::vector<int> rows(&resource);
+    rows.reserve(8);
+    auto const* const storage = rows.data();
+    auto const capacity = rows.capacity();
+    std::optional<cbor::diagnostic> collector;
+
+    for (auto const profile :
+         {cbor::encoding_profile::general, cbor::encoding_profile::rfc8949_core_deterministic}) {
+        rows.assign({9, 8});
+        cbor::format settings;
+        settings.validation.profile = profile;
+        settings.reading.max_input_bytes = input.size() - 1;
+        auto const limited = cbor::adapters::with_diagnostics(settings, collector);
+
+        // When the second element lies beyond the input budget, reject the entire span.
+        auto const refused = codecs::decode_into(limited, input, rows);
+        BOOST_TEST(!refused && refused.error() == cbor::errc::size_limit);
+        BOOST_TEST(collector && collector->code == cbor::errc::size_limit);
+        BOOST_TEST(collector && collector->stage == cbor::error_stage::resource);
+        BOOST_TEST(collector && collector->offset == 0U && collector->item_offset == 0U);
+        BOOST_TEST(collector && collector->path_size == 0U);
+        BOOST_TEST(rows.size() == 2U && rows[0] == 9 && rows[1] == 8);
+        BOOST_TEST(rows.data() == storage && rows.capacity() == capacity);
+        BOOST_TEST(rows.get_allocator().resource() == &resource);
+        auto const owned = codecs::decode<std::vector<int>>(limited, input);
+        BOOST_TEST(!owned && owned.error() == cbor::errc::size_limit);
+        BOOST_TEST(collector && collector->offset == 0U);
+
+        // Invalid settings take precedence even for an oversized input.
+        rows.assign({9, 8});
+        cbor::format invalid = settings;
+        invalid.reading.max_depth = cbor::default_traits::max_depth + 1;
+        auto const rejected =
+            codecs::decode_into(cbor::adapters::with_diagnostics(invalid, collector), input, rows);
+        BOOST_TEST(!rejected && rejected.error() == cbor::errc::invalid_options);
+        BOOST_TEST(collector && collector->code == cbor::errc::invalid_options);
+        BOOST_TEST(rows.size() == 2U && rows[0] == 9 && rows[1] == 8);
+
+        // Then a retry at the exact limit replaces the values in the same storage.
+        settings.reading.max_input_bytes = input.size();
+        auto const exact = cbor::adapters::with_diagnostics(settings, collector);
+        BOOST_TEST(codecs::decode_into(exact, input, rows).has_value());
+        BOOST_TEST(!collector);
+        BOOST_TEST(rows.size() == 2U && rows[0] == 1 && rows[1] == 2);
+        BOOST_TEST(rows.data() == storage && rows.capacity() == capacity);
+        BOOST_TEST(rows.get_allocator().resource() == &resource);
+    }
+}
+
 void value_traits_precedence() {
     // The value_traits codec writes a bare integer, not a one-field map.
     auto const bytes = codecs::encode(cbor::format(), local::both{7});
@@ -311,6 +365,7 @@ int main() {
     located_encode_diagnostics();
     output_capacity_and_sizes();
     validation_policy();
+    direct_input_budget();
     value_traits_precedence();
     composed_sizes();
     return boost::report_errors();

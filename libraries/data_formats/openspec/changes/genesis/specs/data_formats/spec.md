@@ -83,6 +83,17 @@ migrated to `webcpp::data_formats::cbor` in the next incompatible release. The C
 remain independent of Wire and Codecs. The optional Wire mapping SHALL honor explicit application
 customization, preserve supported values and refuse an unrepresentable conversion.
 
+For complete Wire reads the CBOR adapter SHALL check invalid read settings before
+the total input byte limit. With valid settings, an oversized input SHALL fail
+with `size_limit` at offset zero before modifying the destination. This check
+SHALL NOT require incremental parsers to buffer a root.
+
+#### Scenario: Refuse an oversized complete CBOR input
+
+- **GIVEN** a destination containing `[9, 8]` and a two-byte input budget
+- **WHEN** the caller decodes `82 01 02` directly into it
+- **THEN** the contents and storage are unchanged and a retry with a three-byte budget produces `[1, 2]` in the same storage
+
 The mapping SHALL mark non-shortest integer, tag and length heads and refuse to forward
 them as preferred encodings. It SHALL stream split definite strings with a known total.
 

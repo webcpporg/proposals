@@ -13,6 +13,17 @@ component trees are migration inputs. Results obtained on them do not qualify th
 | CBOR Wire mapping | [wire/mapping](https://github.com/webcpporg/cbor/tree/wire/mapping) at `699f805` |
 | Codecs direct input | [wire/decode-into](https://github.com/webcpporg/codecs/tree/wire/decode-into) |
 
+## CBOR complete input budget
+
+At `10bb48a4`, an installed consumer decoded `82 01 02` into an existing
+PMR vector with a two-byte read limit. The default mapping reported
+`size_limit` at offset two after replacing the first element. The
+deterministic profile already refused the complete span before any update.
+The correction checks the known size before constructing the typed reader.
+The consumer and the Wire codec regression passed on Apple Clang 21 in
+both exception modes. They exercised the refusal, diagnostic priority and
+exact-limit retry. The streaming parser retains its incremental accounting.
+
 ## CBOR frame lifetime and string validation
 
 Four isolated executions reproduced the same regression at `e391f7d6` after
