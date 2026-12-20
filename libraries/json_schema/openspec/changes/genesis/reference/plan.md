@@ -10324,6 +10324,85 @@ $G commit -m "json_schema: the emitter: shared nodes extracted, cycles as refere
 
 ### Task E4.3: Every dialect's forms, and OpenAPI 3.0's emit side
 
+> **Done 2026-12-20.** `source/` supersedes the steps below in these points:
+> - there is no `~/dev/webcpp-json-schema-e4`, no `task_worktree`, no `merge_task` and no library
+>   commit: the work was built and tested in the local test copy (`webcpp-local-test`, json_schema
+>   branch `proposals-e4`, this repository's `source/` overlaid and staged, never committed) and
+>   is committed here only, under `source/`. Step 5 is that commit. The plan names `writer.hpp`
+>   and `forms.hpp` only; `emit.hpp` and `reach.hpp` change too, for the reasons below;
+> - this note corrects two lines of E4.2's. `ignored` keywords are written, back into their own
+>   dialect only (the resource's `source_dialect` is the target), as spec 11.1 says; E4.2 never
+>   wrote them. And `emitted::components` is a `boost::json::object` as spec 4.10 has it, not
+>   a `value` that stayed null: it is empty for every target but OpenAPI 3.0;
+> - `forms.hpp` is one class, `detail::forms(dialect)`, a table that the writer and the plan read:
+>   the name of each keyword (`definitions` or `$defs`, `id` or `$id`, `items` for `prefixItems`
+>   and `additionalItems` for `items` beside it, `dependencies`), the keywords a dialect has no
+>   form for (`supports`), and the few switches (`boolean_schemas`, `numeric_exclusive`,
+>   `has_const`, `ref_hides_siblings`, `merged_dependencies`). The rewrites themselves are in
+>   `writer.hpp`, one function each. 2020-12's `keyword_name` moved there from `reach.hpp`. A
+>   target that is none of the six is still `errc::unrepresentable`, now only for such a value;
+> - `reach_plan` takes the forms: its pointers spell each step in the target (`#/definitions/a`,
+>   `#/items/0/definitions/n`, `#/dependencies/c`, `#/components/schemas/a`), so a `$ref` always
+>   leads to where its target is now;
+> - the `$anchor` row of the table was a placeholder (`"definitions":{}`). An anchor in drafts 4,
+>   6 and 7 is the node's own `id`, `"#a"`, so a node that has an `$id` as well cannot say it:
+>   the row is `!`, and in `drop` mode the `$anchor` is named. A node's own anchor, with no
+>   `$id`, is `{"$id":"#a",...}` in 6 and 7 and `{"id":"#a",...}` in 4. A dynamic anchor, two
+>   anchors of a kind or an anchor in OpenAPI 3.0 are refused; 2019-09 writes a dynamic anchor
+>   with no name as `$recursiveAnchor: true` (the loader makes none yet: only the test builds
+>   one) and refuses a named one;
+> - the table's `dependentSchemas` `$ref` row was rewritten: a node a `$ref` targets is extracted
+>   and not written in place, so the rows say where the reference now points, and the ones with a
+>   definition in the node keep it where it is;
+> - a `$ref` with evaluated siblings, in drafts 4 to 7 and OpenAPI 3.0, is `"allOf":[{"$ref"}]`
+>   in the place of whichever of the `$ref` and the node's own `allOf` comes first in the IR; the
+>   reference is the first item, the node's `allOf` follows it and the other keyword is not
+>   written again. Evaluated is anything but `$ref`, `ignored`, `defs` and an annotation;
+> - draft 4 and OpenAPI 3.0 write `exclusiveMaximum` as `maximum` and the flag, refused when the
+>   node has a `maximum` already (`minimum` likewise), and `const` as `enum:[v]`, refused when
+>   the node has an `enum`. Draft 4 to 7 write `dependentRequired` and `dependentSchemas` as one
+>   `dependencies`, the lists first and then the schemas, and a name in both is refused;
+>   OpenAPI 3.0 refuses both. `then` and `else` are refused beside an `if` the target lacks, each
+>   named; `items` beside `prefixItems` is refused with it in OpenAPI 3.0, since alone it would
+>   mean something else. A refusal names the keyword as 2020-12 spells it (`prefixItems`, not
+>   `items`);
+> - `type` and `integer`: draft 4 refuses a set with `integer` when `integer_by_value` is true,
+>   every other target when it is false (E4.2 refused a false one whatever the set); the OpenAPI
+>   3.0 form is one type, with `nullable: true` when `null` is in the set, an `anyOf` of single
+>   types for several, and a refusal for `null` alone, for several and `null`, and for several
+>   beside an `anyOf`;
+> - boolean nodes in draft 4 and OpenAPI 3.0 are `{}` and `{"not":{}}` everywhere, the root and
+>   an extracted node included; `$schema` is the target's, and none in OpenAPI 3.0;
+> - OpenAPI 3.0: the root's `defs` entries, then the generated `__schema<N>`, then the resources
+>   of other documents as `__resource<N>` go to `emitted::components`, in that order, and the
+>   tree has no definitions; every `$ref` is `#/components/schemas/<name>`. A `defs` below the
+>   root has no name there, so its entries are left out and what a `$ref` leads to in one is
+>   written as a `__schema<N>`. A resource embedded loses its `$id` quietly, a `$id` anywhere
+>   else is refused, and so are `$comment`, `examples` and an unknown keyword that is not `x-`.
+>   A user keyword is written as in the other targets;
+> - what was left as it is: `minContains`, `maxContains` and the other counts are written in
+>   every target (a dialect that does not know them ignores them, as for any keyword), and the
+>   annotation-only keywords of OpenAPI (`discriminator`, `example`, `xml`, `externalDocs`) are
+>   written as they are;
+> - only 2020-12 loads here (the validators of drafts 4 and 7 do not compile), so the table's
+>   sources are 2020-12 schemas written to the other targets, and the round trip through each
+>   target's loader is E4.4's and E5's. The test has 86 cells (the plan's table, with its
+>   rows corrected as above and more of mine), the `$schema` of each target, the `drop` mode in
+>   each, the components of OpenAPI 3.0 (a definition, a shared node, a resource of another
+>   document and a node inside one, a nested resource, a definition below the root), and graphs
+>   built in code: an ignored keyword across four dialects, draft 4's `integer`, 2019-09's
+>   recursive reference and anchor;
+> - the mutation check: 56 changes to `forms.hpp`, `reach.hpp` and `writer.hpp`. The first run
+>   left eight alive (a `$ref` beside a keyword in OpenAPI 3.0, a target past the sixth,
+>   a node inside a foreign resource in OpenAPI 3.0, a `$ref` under an `items` beside
+>   `prefixItems`, that `items` dropped in OpenAPI 3.0, a name in both `dependent*` and its
+>   being refused once); the cases above close them, and the last run, on the code as committed,
+>   failed the test for all 56;
+> - clang-tidy on the new header, the changed ones and the test, with the lint's arguments and a
+>   database of `b2 -n -a`, finds nothing. The lint fails where it did before this task: its
+>   clang-tidy step, the fluent chain of `test/dynamic_test.cpp:90` and `suite/runner_test.cpp`,
+>   and `custom_meta_schema_test.cpp` (JSON literals), none of them this task's.
+
 After E4.1 and E4.2 are merged.
 
 **Files:**
