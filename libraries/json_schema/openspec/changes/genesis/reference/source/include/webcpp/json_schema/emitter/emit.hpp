@@ -8,8 +8,10 @@
  The emitter: a graph of the IR written back as a JSON schema.
 
  A node that more than one place needs, that a `$ref` targets, or that a cycle passes through is
- written once, under the `$defs` of its resource as `__schema<N>`, and referred to by a `$ref`;
- the others are written where they are. The keys of an object come in one order, so that a graph
+ written once, under the `$defs` of its resource as `__schema<N>` (`definitions` in the drafts
+ before 2019-09, the caller's components in OpenAPI 3.0), and referred to by a `$ref`; the others
+ are written where they are. Each target gets the forms its dialect has, and what it cannot say is
+ refused or dropped. The keys of an object come in one order, so that a graph
  emitted twice gives the same text.
 
  @see "The emitter", in the guide.
@@ -19,6 +21,7 @@
 
 #include <webcpp/json_schema/config.hpp>
 
+#include <webcpp/json_schema/detail/emitter/forms.hpp>
 #include <webcpp/json_schema/detail/emitter/reach.hpp>
 #include <webcpp/json_schema/detail/emitter/writer.hpp>
 #include <webcpp/json_schema/dialects/dialect.hpp>
@@ -27,6 +30,7 @@
 #include <webcpp/json_schema/ir/ids.hpp>
 #include <webcpp/json_schema/traits.hpp>
 
+#include <boost/json/object.hpp>
 #include <boost/json/storage_ptr.hpp>
 #include <boost/json/value.hpp>
 
@@ -67,8 +71,11 @@ struct emitted {
     /** The schema. */
     boost::json::value schema;
 
-    /** The components an OpenAPI document holds the schema's definitions in; null until used. */
-    boost::json::value components;
+    /**
+     The components of OpenAPI 3.0: the definitions and shared nodes the schema refers to, which
+     the caller places under `components/schemas`; empty for every other target.
+    */
+    boost::json::object components;
 };
 
 /**
@@ -77,22 +84,23 @@ struct emitted {
  @tparam Traits The document's traits.
  @param doc The document, which holds `root` and has passed `check()`.
  @param root The node written as the output's root.
- @param target The dialect of the output; 2020-12 is the one written so far.
+ @param target The dialect of the output.
  @param options What is asked.
  @return The schema, or `errc::unrepresentable` at the node and the keyword that the target cannot
- say, when nothing may be dropped, or when the target is not one the emitter writes.
+ say, when nothing may be dropped, or when the target is not one of the six dialects.
  @throws std::bad_alloc When an allocator throws it; without exceptions, the program ends.
 */
 template <traits Traits>
 [[nodiscard]] result<emitted> emit(const ir::basic_document<Traits>& doc, ir::node_id root,
                                    dialect target, const emit_options& options = {}) {
-    if (target != dialect::draft2020_12) {
+    const detail::forms target_forms(target);
+    if (!target_forms.valid()) {
         return detail::make_diagnostic(errc::unrepresentable, {}, "the target dialect");
     }
     std::pmr::memory_resource& scratch =
         options.scratch != nullptr ? *options.scratch : *std::pmr::get_default_resource();
-    const detail::reach_plan<Traits> plan(doc, root, scratch);
-    detail::writer<Traits> output(doc, plan,
+    const detail::reach_plan<Traits> plan(doc, root, target_forms, scratch);
+    detail::writer<Traits> output(doc, plan, target_forms,
                                   {
                                       .drop = options.on_unrepresentable == unrepresentable::drop,
                                       .write_schema = options.write_schema_keyword,
@@ -103,7 +111,7 @@ template <traits Traits>
     if (!schema) {
         return schema.error();
     }
-    return emitted{.schema = std::move(*schema), .components = boost::json::value(options.storage)};
+    return emitted{.schema = std::move(*schema), .components = output.take_components()};
 }
 
 /**

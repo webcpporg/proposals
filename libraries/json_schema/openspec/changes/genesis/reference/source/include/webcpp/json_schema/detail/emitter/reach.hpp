@@ -23,6 +23,7 @@
 
 #include <webcpp/json_schema/config.hpp>
 
+#include <webcpp/json_schema/detail/emitter/forms.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
 #include <webcpp/json_schema/ir/ids.hpp>
 #include <webcpp/json_schema/ir/keyword.hpp>
@@ -48,78 +49,6 @@ inline constexpr std::uint32_t no_number = 0xFFFF'FFFFU;
 
 /** The URI of a resource whose document had no base: never written as an `$id`. */
 inline constexpr std::string_view default_base_uri = "urn:webcpp:root";
-
-/**
- The name 2020-12 spells a kind with.
-
- @param kind The kind.
- @return The keyword's name, or `""` for a kind that is named by its own keyword.
-*/
-[[nodiscard]] constexpr std::string_view keyword_name(ir::keyword_kind kind) noexcept {
-    using k = ir::keyword_kind;
-    switch (kind) {
-        case k::ref: return "$ref";
-        case k::dynamic_ref: return "$dynamicRef";
-        case k::defs: return "$defs";
-        case k::comment: return "$comment";
-        case k::all_of: return "allOf";
-        case k::any_of: return "anyOf";
-        case k::one_of: return "oneOf";
-        case k::not_: return "not";
-        case k::if_: return "if";
-        case k::then_: return "then";
-        case k::else_: return "else";
-        case k::dependent_schemas: return "dependentSchemas";
-        case k::prefix_items: return "prefixItems";
-        case k::items: return "items";
-        case k::contains: return "contains";
-        case k::properties: return "properties";
-        case k::pattern_properties: return "patternProperties";
-        case k::additional_properties: return "additionalProperties";
-        case k::property_names: return "propertyNames";
-        case k::unevaluated_items: return "unevaluatedItems";
-        case k::unevaluated_properties: return "unevaluatedProperties";
-        case k::type: return "type";
-        case k::enum_: return "enum";
-        case k::const_: return "const";
-        case k::multiple_of: return "multipleOf";
-        case k::maximum: return "maximum";
-        case k::exclusive_maximum: return "exclusiveMaximum";
-        case k::minimum: return "minimum";
-        case k::exclusive_minimum: return "exclusiveMinimum";
-        case k::max_length: return "maxLength";
-        case k::min_length: return "minLength";
-        case k::pattern: return "pattern";
-        case k::max_items: return "maxItems";
-        case k::min_items: return "minItems";
-        case k::unique_items: return "uniqueItems";
-        case k::max_contains: return "maxContains";
-        case k::min_contains: return "minContains";
-        case k::max_properties: return "maxProperties";
-        case k::min_properties: return "minProperties";
-        case k::required: return "required";
-        case k::dependent_required: return "dependentRequired";
-        case k::format: return "format";
-        case k::content_encoding: return "contentEncoding";
-        case k::content_media_type: return "contentMediaType";
-        case k::content_schema: return "contentSchema";
-        case k::title: return "title";
-        case k::description: return "description";
-        case k::default_: return "default";
-        case k::deprecated: return "deprecated";
-        case k::read_only: return "readOnly";
-        case k::write_only: return "writeOnly";
-        case k::examples: return "examples";
-        case k::discriminator: return "discriminator";
-        case k::example: return "example";
-        case k::xml: return "xml";
-        case k::external_docs: return "externalDocs";
-        case k::unknown:
-        case k::ignored:
-        case k::user: return "";
-    }
-    return "";
-}
 
 /** What an edge of the graph is. */
 enum class edge_role : std::uint8_t {
@@ -340,11 +269,14 @@ public:
 
      @param doc The document, which the plan does not outlive.
      @param root The root of the output.
+     @param target The forms of the dialect written, which name the steps of a path.
      @param scratch The resource every table allocates through; the plan's tables go back to it.
      @throws std::bad_alloc When `scratch` throws it; without exceptions, the program ends.
     */
-    reach_plan(const document& doc, ir::node_id root, std::pmr::memory_resource& scratch)
+    reach_plan(const document& doc, ir::node_id root, const forms& target,
+               std::pmr::memory_resource& scratch)
         : doc_(doc),
+          forms_(target),
           root_(root),
           root_resource_(doc.at(root).resource),
           scratch_(&scratch),
@@ -376,7 +308,7 @@ public:
 
     /**
      Whether `n` stays where it is, whatever reaches it: the root, and the root of any other
-     resource.
+     resource, which a target with components embeds as one of them instead.
 
      @param n The node.
      @return `true` for the output's root or the root of a resource that is not the output's.
@@ -385,20 +317,23 @@ public:
         if (n == root_) {
             return true;
         }
-        const ir::resource_id r = doc_.at(n).resource;
-        return r != root_resource_ && doc_.resources()[static_cast<std::size_t>(r)].root == n;
+        return !forms_.components() && is_resource_root(n);
     }
 
     /**
      The node a resource's extracted nodes go into: the output's root for the output's resource,
-     the root of the resource for any other.
+     the root of the resource for any other; the output's root for all, when the target has
+     components.
 
      @param n A node.
-     @return The node whose `$defs` holds the extracted nodes of `n`'s resource.
+     @return The node whose definitions hold the extracted nodes of `n`'s resource.
     */
     [[nodiscard]] ir::node_id container_of(ir::node_id n) const noexcept {
         const ir::resource_id r = doc_.at(n).resource;
-        return r == root_resource_ ? root_ : doc_.resources()[static_cast<std::size_t>(r)].root;
+        if (r == root_resource_ || forms_.components()) {
+            return root_;
+        }
+        return doc_.resources()[static_cast<std::size_t>(r)].root;
     }
 
     /**
@@ -419,6 +354,12 @@ public:
     }
 
 private:
+    // Whether `n` is the root of a resource that is not the output's.
+    [[nodiscard]] bool is_resource_root(ir::node_id n) const noexcept {
+        const ir::resource_id r = doc_.at(n).resource;
+        return r != root_resource_ && doc_.resources()[static_cast<std::size_t>(r)].root == n;
+    }
+
     // The graph of the root, then of every node a reference leads to that it did not reach: a
     // node of the output's own resource is written under the definitions, the root of any other
     // resource is embedded.
@@ -432,7 +373,7 @@ private:
                 continue;
             }
             const bool own = doc_.at(target).resource == root_resource_;
-            const ir::node_id entry = own ? target : container_of(target);
+            const ir::node_id entry = own ? target : resource_root(target);
             if (!of(entry).visited) {
                 start(entry, !own);
                 drain();
@@ -440,12 +381,16 @@ private:
         }
     }
 
+    [[nodiscard]] ir::node_id resource_root(ir::node_id n) const noexcept {
+        return doc_.resources()[static_cast<std::size_t>(doc_.at(n).resource)].root;
+    }
+
     // Starts a walk at `n`; the root of another resource is embedded, and numbered as such.
     void start(ir::node_id n, bool embedded) {
         node_plan& p = mutable_of(n);
         p.visited = true;
         work_.push_back(n);
-        if (embedded && is_pinned(n)) {
+        if (embedded) {
             p.resource_number = static_cast<std::uint32_t>(embedded_.size());
             embedded_.push_back(n);
         }
@@ -465,6 +410,10 @@ private:
 
     void follow(ir::node_id from, const edge& e) {
         if (e.target == ir::no_node) {
+            return;
+        }
+        // OpenAPI 3.0 has components, not definitions, and keeps those of the root only.
+        if (e.role == edge_role::defs_entry && forms_.components() && from != root_) {
             return;
         }
         if (e.role == edge_role::reference) {
@@ -511,7 +460,7 @@ private:
     }
 
     [[nodiscard]] bool is_extracted(ir::node_id n, const node_plan& p) const noexcept {
-        if (is_pinned(n) || p.defs_owner != ir::no_node) {
+        if (is_pinned(n) || p.defs_owner != ir::no_node || p.resource_number != no_number) {
             return false;
         }
         const bool shared = p.reaches > 1 && doc_.at(n).kind == ir::node_kind::object;
@@ -558,11 +507,11 @@ private:
                 at = container_of(at);
                 continue;
             }
-            if (is_pinned(at) && !absolute) {
+            if (p.resource_number != no_number && (absolute || forms_.components())) {
+                path.push_back(definition_step(segment_kind::resource, p.resource_number));
                 return;
             }
-            if (p.resource_number != no_number) {
-                path.push_back(definition_step(segment_kind::resource, p.resource_number));
+            if (is_pinned(at) && !absolute) {
                 return;
             }
             if (p.home.parent == ir::no_node) {
@@ -595,14 +544,21 @@ private:
     }
 
     void append(const segment& s, bool percent, std::pmr::string& out) const {
+        const bool in_components = forms_.components();
         out += '/';
         if (s.kind != segment_kind::home) {
-            out += "$defs/";
+            out += in_components ? "components/schemas/" : std::string(forms_.defs_name()) + '/';
             out += s.kind == segment_kind::generated ? "__schema" : "__resource";
             out += std::to_string(s.number);
             return;
         }
-        out += keyword_name(s.place.kind);
+        if (in_components && s.place.kind == ir::keyword_kind::defs) {
+            out += "components/schemas/";
+            append_token(doc_.string(s.place.member), percent, out);
+            return;
+        }
+        const bool beside = doc_.find(s.place.parent, ir::keyword_kind::prefix_items) != nullptr;
+        out += forms_.name(s.place.kind, beside);
         if (s.place.form == token_form::member) {
             out += '/';
             append_token(doc_.string(s.place.member), percent, out);
@@ -617,6 +573,7 @@ private:
     }
 
     const document& doc_;
+    forms forms_;
     ir::node_id root_;
     ir::resource_id root_resource_;
     std::pmr::memory_resource* scratch_;

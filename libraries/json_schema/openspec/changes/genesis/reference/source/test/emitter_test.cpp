@@ -4,9 +4,10 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-// The emitter, into 2020-12: the forms of every keyword, the nodes it shares written once and
-// referenced, cycles ended by references, the resources a schema reaches, what 2020-12 cannot
-// express, a fixed order, and a round trip through the loader and ir::equivalent.
+// The emitter: the forms of every keyword, the nodes it shares written once and referenced,
+// cycles ended by references, the resources a schema reaches, the forms of each of the six
+// dialects and the components of OpenAPI 3.0, what a target cannot express, a fixed order, and a
+// round trip through the loader and ir::equivalent.
 
 #include <webcpp/json_schema.hpp>
 
@@ -156,7 +157,7 @@ void order_and_determinism() {
     BOOST_TEST_EQ(boost::json::serialize(once->schema),
                   R"({"$schema":"https://json-schema.org/draft/2020-12/schema","type":"string"})");
     BOOST_TEST_EQ(boost::json::serialize(once->schema), boost::json::serialize(twice->schema));
-    BOOST_TEST(once->components.is_null());
+    BOOST_TEST(once->components.empty());
 }
 
 constexpr std::string_view shared_property =
@@ -291,10 +292,10 @@ ir::keyword make(ir::document& doc, k kind, std::string_view name, ir::payload d
     return {.kind = kind, .name = doc.intern(name), .source = ir::no_value, .data = data};
 }
 
-ir::resource_id root_resource(ir::document& doc) {
+ir::resource_id root_resource(ir::document& doc, js::dialect source = js::dialect::draft2020_12) {
     return doc.add_resource({
         .uri = doc.intern("urn:webcpp:root"),
-        .source_dialect = js::dialect::draft2020_12,
+        .source_dialect = source,
         .root = ir::node_id{0},
         .parent = ir::resource_id{0},
         .vocabularies = 0,
@@ -555,14 +556,15 @@ ir::document holding(k kind, std::string_view name, ir::payload data, bool in_a_
     return doc;
 }
 
-// A keyword the options ignore is not written, where one they annotate is.
-void ignored_keywords_are_left_out() {
+// A keyword the options ignore is written back only into the dialect it was read in.
+void ignored_keywords_stay_in_their_dialect() {
     const auto parsed = js::parse(R"({"type":"string","foo":1})");
     const js::compile_options ignoring{.unknown = js::unknown_keywords::ignore};
     const auto ignored = validator.load(*parsed, ignoring);
     BOOST_TEST(ignored.has_value());
     BOOST_TEST_EQ(text_of(js::emit(*ignored, js::dialect::draft2020_12, bare)),
-                  R"({"type":"string"})");
+                  R"({"type":"string","foo":1})");
+    BOOST_TEST_EQ(text_of(js::emit(*ignored, js::dialect::draft7, bare)), R"({"type":"string"})");
     const auto annotated = validator.load(*parsed);
     BOOST_TEST(annotated.has_value());
     BOOST_TEST_EQ(text_of(js::emit(*annotated, js::dialect::draft2020_12, bare)),
@@ -643,19 +645,500 @@ void what_2020_12_cannot_say() {
     BOOST_TEST_EQ(text_of(js::emit(recursion, js::dialect::draft2020_12, bare)), "!");
 }
 
-// Until the other forms are written, a target of another dialect is refused, not written wrongly.
-void other_dialects_are_not_written_yet() {
-    const auto document = validator.load(boost::json::parse(R"({"type":"string"})"));
-    const auto targets = std::to_array<js::dialect>({
-        js::dialect::draft4,
-        js::dialect::draft6,
-        js::dialect::draft7,
-        js::dialect::draft2019_09,
-        js::dialect::openapi3_0,
-    });
-    for (const js::dialect target : targets) {
-        BOOST_TEST_EQ(text_of(js::emit(*document, target, bare)), "!");
+// One schema and one target, and what is written: "!" for a schema the target cannot say.
+struct form_cell {
+    std::string_view source;
+    js::dialect target;
+    std::string_view expected;
+};
+
+using d = js::dialect;
+
+constexpr std::string_view defs_ref = R"({"$defs":{"a":{"type":"string"}},"$ref":"#/$defs/a"})";
+constexpr std::string_view prefix_and_items =
+    R"({"prefixItems":[{"type":"string"}],"items":{"type":"number"}})";
+constexpr std::string_view dynamic_ref_source =
+    R"({"$dynamicAnchor":"n","items":{"$dynamicRef":"#n"}})";
+constexpr std::string_view dependent_both =
+    R"({"dependentRequired":{"a":["b"]},"dependentSchemas":{"c":{"required":["d"]}}})";
+constexpr std::string_view dependencies_both =
+    R"({"dependencies":{"a":["b"],"c":{"required":["d"]}}})";
+constexpr std::string_view booleans = R"({"properties":{"a":false,"b":true}})";
+constexpr std::string_view if_then = R"({"if":{"type":"string"},"then":{"minLength":1}})";
+constexpr std::string_view contains_string = R"({"contains":{"type":"string"}})";
+constexpr std::string_view unevaluated = R"({"unevaluatedProperties":false})";
+constexpr std::string_view max_flag = R"({"maximum":3,"exclusiveMaximum":true})";
+constexpr std::string_view as_definitions =
+    R"({"definitions":{"a":{"type":"string"}},"$ref":"#/definitions/a"})";
+constexpr std::string_view not_empty = R"({"properties":{"a":{"not":{}},"b":{}}})";
+
+constexpr auto other_forms = std::to_array<form_cell>({
+    // defs
+    {.source = defs_ref, .target = d::draft2019_09, .expected = defs_ref},
+    {.source = defs_ref, .target = d::draft7, .expected = as_definitions},
+    {
+        .source = R"({"$defs":{"a":{"type":"string"}},"$ref":"#/$defs/a","minimum":5})",
+        .target = d::draft7,
+        .expected =
+            R"({"definitions":{"a":{"type":"string"}},"allOf":[{"$ref":"#/definitions/a"}],)"
+            R"("minimum":5})",
+    },
+    {.source = defs_ref, .target = d::draft4, .expected = as_definitions},
+    {
+        .source = defs_ref,
+        .target = d::openapi3_0,
+        .expected = R"({"$ref":"#/components/schemas/a"})",
+    },
+    // prefix_items and items
+    {
+        .source = prefix_and_items,
+        .target = d::draft2019_09,
+        .expected = R"({"items":[{"type":"string"}],"additionalItems":{"type":"number"}})",
+    },
+    {
+        .source = prefix_and_items,
+        .target = d::draft6,
+        .expected = R"({"items":[{"type":"string"}],"additionalItems":{"type":"number"}})",
+    },
+    {
+        .source = prefix_and_items,
+        .target = d::draft4,
+        .expected = R"({"items":[{"type":"string"}],"additionalItems":{"type":"number"}})",
+    },
+    {.source = R"({"prefixItems":[{"type":"string"}]})", .target = d::openapi3_0, .expected = "!"},
+    {.source = prefix_and_items, .target = d::openapi3_0, .expected = "!"},
+    {
+        .source = R"({"prefixItems":[{"type":"string"}]})",
+        .target = d::draft7,
+        .expected = R"({"items":[{"type":"string"}]})",
+    },
+    {
+        .source = R"({"items":{"type":"integer"}})",
+        .target = d::openapi3_0,
+        .expected = R"({"items":{"type":"integer"}})",
+    },
+    // exclusive_maximum
+    {
+        .source = R"({"exclusiveMaximum":3})",
+        .target = d::draft7,
+        .expected = R"({"exclusiveMaximum":3})",
+    },
+    {.source = R"({"exclusiveMaximum":3})", .target = d::draft4, .expected = max_flag},
+    {.source = R"({"exclusiveMaximum":3})", .target = d::openapi3_0, .expected = max_flag},
+    {
+        .source = R"({"exclusiveMinimum":3})",
+        .target = d::draft4,
+        .expected = R"({"minimum":3,"exclusiveMinimum":true})",
+    },
+    {.source = R"({"maximum":4,"exclusiveMaximum":3})", .target = d::draft4, .expected = "!"},
+    {
+        .source = R"({"maximum":4,"exclusiveMaximum":3})",
+        .target = d::draft6,
+        .expected = R"({"maximum":4,"exclusiveMaximum":3})",
+    },
+    // dynamic_ref
+    {.source = dynamic_ref_source, .target = d::draft2019_09, .expected = "!"},
+    {.source = dynamic_ref_source, .target = d::draft7, .expected = "!"},
+    {.source = dynamic_ref_source, .target = d::draft4, .expected = "!"},
+    {.source = dynamic_ref_source, .target = d::openapi3_0, .expected = "!"},
+    // dependent_*
+    {.source = dependent_both, .target = d::draft2019_09, .expected = dependent_both},
+    {.source = dependent_both, .target = d::draft7, .expected = dependencies_both},
+    {.source = dependent_both, .target = d::draft4, .expected = dependencies_both},
+    {.source = R"({"dependentRequired":{"a":["b"]}})", .target = d::openapi3_0, .expected = "!"},
+    {
+        .source = R"({"dependentSchemas":{"c":{}}})",
+        .target = d::draft6,
+        .expected = R"({"dependencies":{"c":{}}})",
+    },
+    // type
+    {
+        .source = R"({"type":["string","null"]})",
+        .target = d::draft4,
+        .expected = R"({"type":["string","null"]})",
+    },
+    {.source = R"({"type":"integer"})", .target = d::draft4, .expected = "!"},
+    {.source = R"({"type":"integer"})", .target = d::draft7, .expected = R"({"type":"integer"})"},
+    {
+        .source = R"({"type":["string","null"]})",
+        .target = d::openapi3_0,
+        .expected = R"({"type":"string","nullable":true})",
+    },
+    {
+        .source = R"({"type":["string","integer"]})",
+        .target = d::openapi3_0,
+        .expected = R"({"anyOf":[{"type":"string"},{"type":"integer"}]})",
+    },
+    {
+        .source = R"({"type":["string","integer"],"anyOf":[true]})",
+        .target = d::openapi3_0,
+        .expected = "!",
+    },
+    {.source = R"({"type":["string","integer","null"]})", .target = d::openapi3_0, .expected = "!"},
+    {.source = R"({"type":"object"})", .target = d::openapi3_0, .expected = R"({"type":"object"})"},
+    {.source = R"({"type":"null"})", .target = d::openapi3_0, .expected = "!"},
+    // const
+    {.source = R"({"const":1})", .target = d::draft6, .expected = R"({"const":1})"},
+    {.source = R"({"const":1})", .target = d::draft4, .expected = R"({"enum":[1]})"},
+    {.source = R"({"const":1})", .target = d::openapi3_0, .expected = R"({"enum":[1]})"},
+    {.source = R"({"const":1,"enum":[1,2]})", .target = d::draft4, .expected = "!"},
+    // unevaluated
+    {.source = unevaluated, .target = d::draft2019_09, .expected = unevaluated},
+    {.source = unevaluated, .target = d::draft7, .expected = "!"},
+    {.source = unevaluated, .target = d::draft4, .expected = "!"},
+    {.source = unevaluated, .target = d::openapi3_0, .expected = "!"},
+    // boolean nodes
+    {.source = booleans, .target = d::draft6, .expected = booleans},
+    {.source = booleans, .target = d::draft4, .expected = not_empty},
+    {.source = booleans, .target = d::openapi3_0, .expected = not_empty},
+    {.source = "true", .target = d::draft4, .expected = "{}"},
+    {.source = "false", .target = d::openapi3_0, .expected = R"({"not":{}})"},
+    {.source = "false", .target = d::draft7, .expected = "false"},
+    // contains, if, propertyNames
+    {.source = contains_string, .target = d::draft6, .expected = contains_string},
+    {.source = contains_string, .target = d::draft4, .expected = "!"},
+    {.source = contains_string, .target = d::openapi3_0, .expected = "!"},
+    {.source = if_then, .target = d::draft7, .expected = if_then},
+    {.source = if_then, .target = d::draft6, .expected = "!"},
+    {.source = if_then, .target = d::draft4, .expected = "!"},
+    {.source = if_then, .target = d::openapi3_0, .expected = "!"},
+    {
+        .source = R"({"propertyNames":{"maxLength":3}})",
+        .target = d::draft6,
+        .expected = R"({"propertyNames":{"maxLength":3}})",
+    },
+    {.source = R"({"propertyNames":{"maxLength":3}})", .target = d::draft4, .expected = "!"},
+    {.source = R"({"propertyNames":{"maxLength":3}})", .target = d::openapi3_0, .expected = "!"},
+    // resource keywords
+    {
+        .source = R"({"$id":"urn:x","$anchor":"a","type":"string"})",
+        .target = d::draft7,
+        .expected = "!",
+    },
+    {
+        .source = R"({"$id":"urn:x","$anchor":"a","type":"string"})",
+        .target = d::draft2019_09,
+        .expected = R"({"$id":"urn:x","$anchor":"a","type":"string"})",
+    },
+    {
+        .source = R"({"$id":"urn:x","type":"string"})",
+        .target = d::draft4,
+        .expected = R"({"id":"urn:x","type":"string"})",
+    },
+    {.source = R"({"$id":"urn:x","type":"string"})", .target = d::openapi3_0, .expected = "!"},
+    {
+        .source = R"({"$anchor":"a","type":"string"})",
+        .target = d::draft7,
+        .expected = R"({"$id":"#a","type":"string"})",
+    },
+    {
+        .source = R"({"$anchor":"a","type":"string"})",
+        .target = d::draft4,
+        .expected = R"({"id":"#a","type":"string"})",
+    },
+    {.source = R"({"$anchor":"a","type":"string"})", .target = d::openapi3_0, .expected = "!"},
+    {.source = R"({"$dynamicAnchor":"a"})", .target = d::draft2019_09, .expected = "!"},
+    // annotations and unknown keywords
+    {.source = R"({"title":"T","x-note":1,"foo":2})", .target = d::openapi3_0, .expected = "!"},
+    {
+        .source = R"({"title":"T","x-note":1})",
+        .target = d::openapi3_0,
+        .expected = R"({"title":"T","x-note":1})",
+    },
+    {
+        .source = R"({"title":"T","foo":2})",
+        .target = d::draft7,
+        .expected = R"({"title":"T","foo":2})",
+    },
+    {.source = R"({"examples":[1]})", .target = d::openapi3_0, .expected = "!"},
+    {.source = R"({"$comment":"c"})", .target = d::openapi3_0, .expected = "!"},
+    {.source = R"({"$comment":"c"})", .target = d::draft4, .expected = R"({"$comment":"c"})"},
+    // a $ref whose siblings the target ignores
+    {
+        .source = defs_ref,
+        .target = d::openapi3_0,
+        .expected = R"({"$ref":"#/components/schemas/a"})",
+    },
+    {
+        .source = R"({"$defs":{"a":true},"$ref":"#/$defs/a","title":"T","allOf":[{"minimum":1}]})",
+        .target = d::draft4,
+        .expected = R"({"definitions":{"a":{}},"allOf":[{"$ref":"#/definitions/a"},{"minimum":1}],)"
+                    R"("title":"T"})",
+    },
+    {
+        .source =
+            R"({"$defs":{"a":true},"allOf":[{"minimum":1}],"$ref":"#/$defs/a","maxLength":3})",
+        .target = d::draft6,
+        .expected =
+            R"({"definitions":{"a":true},"allOf":[{"$ref":"#/definitions/a"},{"minimum":1}],)"
+            R"("maxLength":3})",
+    },
+    {
+        .source = R"({"$defs":{"a":true},"$ref":"#/$defs/a","maxLength":3})",
+        .target = d::draft2019_09,
+        .expected = R"({"$defs":{"a":true},"$ref":"#/$defs/a","maxLength":3})",
+    },
+    {
+        .source = R"({"$defs":{"a":true},"$ref":"#/$defs/a","$comment":"c"})",
+        .target = d::draft7,
+        .expected = R"({"definitions":{"a":true},"$ref":"#/definitions/a","$comment":"c"})",
+    },
+    {
+        .source = R"({"$defs":{"a":{"type":"string"}},"$ref":"#/$defs/a","minimum":5})",
+        .target = d::openapi3_0,
+        .expected = R"({"allOf":[{"$ref":"#/components/schemas/a"}],"minimum":5})",
+    },
+    {
+        .source = R"({"dependentRequired":{"a":["b"]},"dependentSchemas":{"a":{}}})",
+        .target = d::draft7,
+        .expected = "!",
+    },
+    {
+        .source = R"({"prefixItems":[true],"items":{"$defs":{"n":true}},)"
+                  R"("properties":{"x":{"$ref":"#/items/$defs/n"}}})",
+        .target = d::draft7,
+        .expected = R"({"items":[true],"additionalItems":{"definitions":{"n":true}},)"
+                    R"("properties":{"x":{"$ref":"#/additionalItems/definitions/n"}}})",
+    },
+    // shared nodes and where a reference into one points
+    {
+        .source = shared_property,
+        .target = d::draft7,
+        .expected = R"({"properties":{"a":{"$ref":"#/definitions/__schema0"},)"
+                    R"("b":{"$ref":"#/definitions/__schema0"}},)"
+                    R"("definitions":{"__schema0":{"type":"integer"}}})",
+    },
+    {
+        .source = R"({"dependentSchemas":{"c":{"$defs":{"n":true}}},)"
+                  R"("items":{"$ref":"#/dependentSchemas/c/$defs/n"}})",
+        .target = d::draft7,
+        .expected = R"({"dependencies":{"c":{"definitions":{"n":true}}},)"
+                    R"("items":{"$ref":"#/dependencies/c/definitions/n"}})",
+    },
+    {
+        .source =
+            R"({"prefixItems":[{"$defs":{"n":true}}],"items":{"$ref":"#/prefixItems/0/$defs/n"}})",
+        .target = d::draft2019_09,
+        .expected = R"({"items":[{"$defs":{"n":true}}],)"
+                    R"("additionalItems":{"$ref":"#/items/0/$defs/n"}})",
+    },
+    {
+        .source = shared_property,
+        .target = d::openapi3_0,
+        .expected = R"({"properties":{"a":{"$ref":"#/components/schemas/__schema0"},)"
+                    R"("b":{"$ref":"#/components/schemas/__schema0"}}})",
+    },
+});
+
+void every_form() {
+    for (const form_cell& c : other_forms) {
+        const auto parsed = js::parse(c.source);
+        const auto document = validator.load(*parsed);
+        if (!BOOST_TEST(document.has_value())) {
+            continue;
+        }
+        BOOST_TEST_EQ(text_of(js::emit(*document, c.target, bare)), std::string(c.expected));
     }
+}
+
+// Every target writes its own `$schema`, but OpenAPI 3.0, which has none.
+void schema_keywords_by_target() {
+    const auto document = validator.load(boost::json::parse(R"({"type":"string"})"));
+    const auto written = [&document](js::dialect target) {
+        return text_of(js::emit(*document, target));
+    };
+    BOOST_TEST_EQ(written(d::draft4),
+                  R"({"$schema":"http://json-schema.org/draft-04/schema#","type":"string"})");
+    BOOST_TEST_EQ(written(d::draft6),
+                  R"({"$schema":"http://json-schema.org/draft-06/schema#","type":"string"})");
+    BOOST_TEST_EQ(written(d::draft7),
+                  R"({"$schema":"http://json-schema.org/draft-07/schema#","type":"string"})");
+    BOOST_TEST_EQ(written(d::draft2019_09),
+                  R"({"$schema":"https://json-schema.org/draft/2019-09/schema","type":"string"})");
+    BOOST_TEST_EQ(written(d::openapi3_0), R"({"type":"string"})");
+    BOOST_TEST_EQ(written(static_cast<d>(0)), "!");
+    BOOST_TEST_EQ(written(static_cast<d>(7)), "!");
+}
+
+// What a target cannot say is dropped, and named, when the options say so.
+void dropping_in_every_target() {
+    const js::emit_options drop{
+        .on_unrepresentable = js::unrepresentable::drop,
+        .write_schema_keyword = false,
+    };
+    const auto dropped = [&drop](std::string_view source, js::dialect target) {
+        const auto parsed = js::parse(source);
+        const auto document = validator.load(*parsed);
+        return text_of(js::emit(*document, target, drop));
+    };
+    BOOST_TEST_EQ(dropped(R"({"title":"T","x-note":1,"foo":2})", d::openapi3_0),
+                  R"({"title":"T","x-note":1,"x-webcpp-dropped":["foo"]})");
+    BOOST_TEST_EQ(dropped(R"({"type":"object","unevaluatedProperties":false})", d::draft7),
+                  R"({"type":"object","x-webcpp-dropped":["unevaluatedProperties"]})");
+    BOOST_TEST_EQ(dropped(R"({"examples":[1],"$comment":"c"})", d::openapi3_0),
+                  R"({"x-webcpp-dropped":["examples","$comment"]})");
+    BOOST_TEST_EQ(dropped(R"({"$anchor":"a","contains":{}})", d::draft4),
+                  R"({"id":"#a","x-webcpp-dropped":["contains"]})");
+    BOOST_TEST_EQ(dropped(R"({"$id":"urn:x","$anchor":"a"})", d::draft7),
+                  R"({"$id":"urn:x","x-webcpp-dropped":["$anchor"]})");
+    BOOST_TEST_EQ(dropped(R"({"$id":"urn:x","type":"string"})", d::openapi3_0),
+                  R"({"type":"string","x-webcpp-dropped":["$id"]})");
+    BOOST_TEST_EQ(dropped(R"({"type":"integer","minimum":1})", d::draft4),
+                  R"({"minimum":1,"x-webcpp-dropped":["type"]})");
+    BOOST_TEST_EQ(dropped(prefix_and_items, d::openapi3_0),
+                  R"({"x-webcpp-dropped":["prefixItems","items"]})");
+    BOOST_TEST_EQ(
+        dropped(R"({"dependentRequired":{"a":["b"]},"dependentSchemas":{"a":{}}})", d::draft7),
+        R"({"dependencies":{"a":["b"]},"x-webcpp-dropped":["dependencies"]})");
+}
+
+// OpenAPI 3.0 has no `$defs`: the definitions are the components the caller places, and every
+// reference is to one of them.
+void components_of_openapi() {
+    const auto parsed = js::parse(defs_ref);
+    const auto document = validator.load(*parsed);
+    const auto out = js::emit(*document, d::openapi3_0, bare);
+    BOOST_TEST(out.has_value());
+    BOOST_TEST_EQ(boost::json::serialize(out->components), R"({"a":{"type":"string"}})");
+    BOOST_TEST_EQ(boost::json::serialize(out->schema), R"({"$ref":"#/components/schemas/a"})");
+
+    // the nodes shared, the definitions and the resources of another document, all in them
+    js::registry registry;
+    BOOST_TEST(registry.add("urn:ext", boost::json::parse(R"({"type":"integer"})")).has_value());
+    const js::compile_options with_registry{.registry = &registry};
+    const auto big =
+        js::parse(R"({"$defs":{"d":{"type":"string"}},"properties":{"a":{"$ref":"#/properties/b"},)"
+                  R"("b":{"type":"boolean"},"c":{"$ref":"urn:ext"},"e":{"$ref":"#/$defs/d"}}})");
+    const auto document_with = validator.load(*big, with_registry);
+    BOOST_TEST(document_with.has_value());
+    const auto all = js::emit(*document_with, d::openapi3_0, bare);
+    BOOST_TEST(all.has_value());
+    BOOST_TEST_EQ(boost::json::serialize(all->schema),
+                  R"({"properties":{"a":{"$ref":"#/components/schemas/__schema0"},)"
+                  R"("b":{"$ref":"#/components/schemas/__schema0"},)"
+                  R"("c":{"$ref":"#/components/schemas/__resource0"},)"
+                  R"("e":{"$ref":"#/components/schemas/d"}}})");
+    BOOST_TEST_EQ(boost::json::serialize(all->components),
+                  R"({"d":{"type":"string"},"__schema0":{"type":"boolean"},)"
+                  R"("__resource0":{"type":"integer"}})");
+
+    // a node inside a resource of another document is a component too, wherever it is
+    js::registry inner;
+    BOOST_TEST(inner.add("urn:in", boost::json::parse(R"({"properties":{"a":{"type":"integer"}}})"))
+                   .has_value());
+    const js::compile_options with_inner{.registry = &inner};
+    const auto into =
+        js::parse(R"({"properties":{"p":{"$ref":"urn:in#/properties/a"},"q":{"$ref":"urn:in"}}})");
+    const auto document_into = validator.load(*into, with_inner);
+    BOOST_TEST(document_into.has_value());
+    const auto both = js::emit(*document_into, d::openapi3_0, bare);
+    BOOST_TEST(both.has_value());
+    BOOST_TEST_EQ(boost::json::serialize(both->schema),
+                  R"({"properties":{"p":{"$ref":"#/components/schemas/__schema0"},)"
+                  R"("q":{"$ref":"#/components/schemas/__resource0"}}})");
+    BOOST_TEST_EQ(boost::json::serialize(both->components),
+                  R"({"__schema0":{"type":"integer"},"__resource0":{"properties":{"a":)"
+                  R"({"$ref":"#/components/schemas/__schema0"}}}})");
+
+    // the other targets leave them null
+    const auto plain = js::emit(*document, d::draft7, bare);
+    BOOST_TEST(plain->components.empty());
+}
+
+// A resource nested in the schema keeps its place unless something refers to it, and then it is a
+// component, without the `$id` that OpenAPI 3.0 has no word for.
+void nested_resource_in_openapi() {
+    const js::emit_options drop{
+        .on_unrepresentable = js::unrepresentable::drop,
+        .write_schema_keyword = false,
+    };
+    const auto parsed =
+        js::parse(R"({"properties":{"x":{"$id":"urn:n","type":"string"},"y":{"$ref":"urn:n"}}})");
+    const auto document = validator.load(*parsed);
+    BOOST_TEST(document.has_value());
+    BOOST_TEST_EQ(text_of(js::emit(*document, d::openapi3_0, bare)), "!");
+    const auto out = js::emit(*document, d::openapi3_0, drop);
+    BOOST_TEST(out.has_value());
+    BOOST_TEST_EQ(boost::json::serialize(out->schema),
+                  R"({"properties":{"x":{"$ref":"#/components/schemas/__schema0"},)"
+                  R"("y":{"$ref":"#/components/schemas/__schema0"}}})");
+    BOOST_TEST_EQ(boost::json::serialize(out->components),
+                  R"({"__schema0":{"type":"string","x-webcpp-dropped":["$id"]}})");
+}
+
+// A definition below the root is not a component: it has no name there, and what refers to
+// it is written under one.
+void nested_definitions_in_openapi() {
+    const auto parsed = js::parse(
+        R"({"properties":{"x":{"$defs":{"n":{"type":"string"}}},"y":{"$ref":"#/properties/x/$defs/n"}}})");
+    const auto document = validator.load(*parsed);
+    const auto out = js::emit(*document, d::openapi3_0, bare);
+    BOOST_TEST(out.has_value());
+    BOOST_TEST_EQ(boost::json::serialize(out->schema),
+                  R"({"properties":{"x":{},"y":{"$ref":"#/components/schemas/__schema0"}}})");
+    BOOST_TEST_EQ(boost::json::serialize(out->components), R"({"__schema0":{"type":"string"}})");
+}
+
+// A keyword the dialect it was read in ignored, in a document read in `source`.
+ir::document ignoring(js::dialect source) {
+    ir::document doc;
+    const ir::resource_id resource = root_resource(doc, source);
+    const ir::node_id root = doc.reserve(resource, ir::empty_pointer);
+    const ir::value_id value = doc.add_value(boost::json::parse("1"));
+    const std::array keywords{make(doc, k::ignored, "foo", ir::constant{.value = value})};
+    doc.define(root, ir::node_kind::object, keywords);
+    doc.set_root(root);
+    return doc;
+}
+
+// An ignored keyword is written back into the dialect it was read in, whatever the others are.
+void ignored_keywords_in_every_dialect() {
+    for (const js::dialect source : {d::draft4, d::draft7, d::draft2019_09, d::openapi3_0}) {
+        const ir::document doc = ignoring(source);
+        BOOST_TEST(doc.check().has_value());
+        for (const js::dialect target : {d::draft4, d::draft7, d::draft2019_09, d::openapi3_0}) {
+            BOOST_TEST_EQ(text_of(js::emit(doc, target, bare)),
+                          target == source ? R"({"foo":1})" : "{}");
+        }
+    }
+}
+
+// Draft 4's `integer` is its own, written only there; the others' is a number with no fraction.
+void integer_in_draft_4() {
+    const ir::payload old_integer =
+        ir::types{.set = {.bits = ir::type_set::integer}, .integer_by_value = false};
+    const ir::document doc = holding(k::type, "type", old_integer, false);
+    BOOST_TEST_EQ(text_of(js::emit(doc, d::draft4, bare)), R"({"type":"integer"})");
+    for (const js::dialect target : {d::draft6, d::draft7, d::draft2019_09, d::openapi3_0}) {
+        BOOST_TEST_EQ(text_of(js::emit(doc, target, bare)), "!");
+    }
+}
+
+// 2019-09's recursive reference and anchor, which only 2019-09 has a form for.
+void recursive_forms_of_2019() {
+    const ir::payload recursive = ir::dynamic_reference{
+        .initial_target = ir::node_id{0},
+        .uri = ir::string_id{},
+        .anchor = ir::string_id{},
+        .form = ir::dynamic_form::recursive,
+        .bookended = true,
+    };
+    const ir::document reference = holding(k::dynamic_ref, "$recursiveRef", recursive, false);
+    BOOST_TEST(
+        text_of(js::emit(reference, d::draft2019_09, bare)).starts_with(R"({"$recursiveRef":)"));
+    for (const js::dialect target : {d::draft4, d::draft7, d::draft2020_12, d::openapi3_0}) {
+        BOOST_TEST_EQ(text_of(js::emit(reference, target, bare)), "!");
+    }
+
+    ir::document doc;
+    const ir::resource_id resource = root_resource(doc);
+    const ir::node_id root = doc.reserve(resource, ir::empty_pointer);
+    doc.define(root, ir::node_kind::object, {});
+    doc.set_root(root);
+    doc.add_anchor({.resource = resource, .name = doc.intern(""), .target = root, .dynamic = true});
+    BOOST_TEST_EQ(text_of(js::emit(doc, d::draft2019_09, bare)), R"({"$recursiveAnchor":true})");
+    BOOST_TEST_EQ(text_of(js::emit(doc, d::draft2020_12, bare)), "!");
+    BOOST_TEST_EQ(text_of(js::emit(doc, d::draft7, bare)), "!");
 }
 
 /** `{"not": {"not": ... leaf}}`, `depth` levels, in `storage`. */
@@ -776,9 +1259,17 @@ int main() {
     resources();
     a_graph_built_in_code();
     emitting_a_subschema();
-    ignored_keywords_are_left_out();
+    ignored_keywords_stay_in_their_dialect();
     what_2020_12_cannot_say();
-    other_dialects_are_not_written_yet();
+    every_form();
+    schema_keywords_by_target();
+    dropping_in_every_target();
+    components_of_openapi();
+    nested_definitions_in_openapi();
+    nested_resource_in_openapi();
+    ignored_keywords_in_every_dialect();
+    integer_in_draft_4();
+    recursive_forms_of_2019();
     deep_schemas_never_reach_the_stack();
     allocation_is_the_callers();
     return boost::report_errors();
