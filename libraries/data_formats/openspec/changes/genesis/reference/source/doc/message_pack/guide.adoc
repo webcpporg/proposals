@@ -309,6 +309,11 @@ allocated or delivered for it:
 |`initial_index_capacity` |0 |First reservation of a growable view index
 |===
 
+The byte budget limits the root. A reader can inspect the next supplied
+marker to diagnose it. With a three-byte budget, `92 cc 80 01` fails with
+`input_limit_exceeded` at offset three. Replacing the last byte with `c1`
+produces `reserved_marker` there. Neither input delivers a second integer.
+
 Every value takes at least one byte, so an array header that declares more
 elements than bytes remain, or a map header that declares more than half as
 many pairs, fails at its head when the input is final. A map of N pairs has

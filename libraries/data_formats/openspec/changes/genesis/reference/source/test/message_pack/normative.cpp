@@ -682,6 +682,19 @@ void budgets() {
     check({.input = "a4 61 62 63 64", .expected = "error:input_limit_exceeded@0"}, o);
     check({.input = "92 a1 61 cd 00 01", .expected = "error:input_limit_exceeded@3"}, o);
     o = {};
+    // Given a three-byte budget, the integer consumes the last two allowed bytes.
+    // When another marker is present, the reserved marker has its own diagnostic.
+    o.max_input_bytes = 3;
+    check({.input = "92 cc 80 01", .expected = "error:input_limit_exceeded@3"}, o);
+    check({.input = "92 cc 80 c1", .expected = "error:reserved_marker@3"}, o);
+    check({.input = "92 01 c1", .expected = "error:reserved_marker@2"}, o);
+    check({.input = "92 01 02", .expected = "[2 1 2 ]"}, o);
+    // Then bytewise delivery must preserve the same first failure and offset.
+    for (auto const sample : {"92 cc 80 01", "92 cc 80 c1", "92 01 c1"}) {
+        auto const input = hex(sample);
+        BOOST_TEST(agree(by_cursor(input, o), by_parser(input, 1, o)));
+    }
+    o = {};
     o.max_payload_bytes = 3;
     check({.input = "a3 61 62 63", .expected = "s'616263'"}, o);
     check({.input = "a4 61 62 63 64", .expected = "error:payload_limit_exceeded@0"}, o);
