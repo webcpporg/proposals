@@ -14,10 +14,15 @@
 #include <iostream>
 #include <memory_resource>
 #include <span>
+#include <string_view>
 #include <vector>
 
 namespace {
-struct big_endian_t {};
+struct big_endian_t {
+    static constexpr std::string_view name = "big_endian";
+};
+
+static_assert(webcpp::codecs::format<big_endian_t>);
 
 inline constexpr big_endian_t big_endian{};
 

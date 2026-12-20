@@ -17,9 +17,13 @@ fallback or transaction mechanism is introduced.
 The format specializes `value_codec<F, T>` with a static `decode_into(F const&, View, T&)`
 returning `result<void>`. The view is a span of constant unsigned octets or a string view,
 as selected by `output`. A hook may stand alone for a non-movable application type.
-The declaration and the operation answer different questions. First apply the
-existing format and direction rules of `value_formats`. Then check the direct hook
-independently. Using the owning operation's eligibility would exclude a non-movable
+The declaration and the operation answer different questions. Check the format
+concept and the existing direction rules of `value_formats` before looking for
+the direct hook. A rejected composition must be queryable even if deducing an
+inner decoder's result would fail. Use a discarded branch to avoid instantiating
+that operation.
+
+Using the owning operation's eligibility would exclude a non-movable
 destination with only a direct hook. It could also admit a forbidden format when
 a separate byte decoder accepts the destination as fixed storage.
 

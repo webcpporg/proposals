@@ -13,7 +13,7 @@ a bounded input refusal, partial output and recovery.
 
 [Direct decoding into an existing object](decode_into.cpp) implements
 `value_codec::decode_into` for an application-defined format using
-[Codecs at 93ef8cdf](https://github.com/webcpporg/codecs/tree/93ef8cdfdb62e9917ebcc88c637057625775068d).
+[Codecs at 7378a830](https://github.com/webcpporg/codecs/tree/7378a830d95afa8ecee0d93b62fa3fd95bc6e1ff).
 A non-movable batch owns a vector on a caller-selected memory resource.
 The example accepts counted input. The format limit rejects seven bytes
 before dispatch and preserves the previous readings. A truncated final
@@ -29,7 +29,7 @@ or Wire.
 
 ## Direct hook eligibility
 
-The previous example had no declaration. At `35871d37` adding a
+The initial example had no declaration. At `35871d37` adding a
 `value_formats` list containing the format made it fail to compile.
 A separate client with an empty list and fixed byte storage could
 incorrectly invoke its direct hook and write 42. Both outcomes reproduced
@@ -40,7 +40,21 @@ Apple Clang 21 in both modes. The excluded byte client failed compilation
 at the declaration check in each mode. The `decode_into` and `value_formats`
 tests passed in both modes, including directional refusal and secret
 destination cases. This changes overload eligibility for these clients.
-Public signatures are unchanged. Other platforms remain to be checked.
+Independent review found two further problems at that revision. A listed
+type without a format name was accepted. Querying a composition that
+depended on an excluded inner decoder could instantiate its deduced
+return type and fail compilation. The reference now names its format
+and asserts the format concept. Tests also cover the availability of the
+independent owning byte path.
+
+At `7378a830` the named example recovered the original buffer in both
+modes on Apple Clang 21. The unlisted fixed byte client failed at the
+declaration check in both modes. The four tests for direct decoding,
+value declarations, value codecs and composition passed with exceptions
+enabled and disabled. Focused lint passed on the direct decoding test
+in both modes. The change excludes unnamed types from direct decoding
+and avoids instantiating excluded inner operations. Integrated builds
+and other platforms remain to be checked.
 
 ## Value output size regression
 

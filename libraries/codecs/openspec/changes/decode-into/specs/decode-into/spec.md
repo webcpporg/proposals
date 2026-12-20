@@ -9,10 +9,24 @@ moving or assigning a complete temporary value. The hook SHALL preserve the dest
 allocator and replace the logical contents on success. The caller SHALL provide input
 disjoint from storage modified during conversion.
 
+The format SHALL satisfy `codecs::format`. A refused direct pair SHALL
+be excluded before instantiating its value codec or deducing the return
+type of an owning hook for an excluded inner link.
+
 For a declared destination, Codecs SHALL apply the existing `value_formats`
 rules in the decode direction, including the `has_format` override, composition
 and any `has_reason` refusal. Direct decoding SHALL require no owning decode.
 Eligibility as byte storage SHALL NOT override a value declaration.
+
+#### Scenario: A listed type lacks a format name
+
+- **WHEN** the value lists a type without a format name and the pair provides a direct hook
+- **THEN** direct decoding does not participate in overload resolution
+
+#### Scenario: A composition has an excluded inner pair
+
+- **WHEN** a composition relies on an inner format that the value excludes
+- **THEN** checking direct availability yields false without instantiating the excluded inner decoder
 
 #### Scenario: Only the direct operation exists
 
