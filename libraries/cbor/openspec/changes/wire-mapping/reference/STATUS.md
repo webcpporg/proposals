@@ -48,6 +48,10 @@ use `/webcpp/data_formats//cbor_wire` and `/webcpp/data_formats//cbor_codecs` to
 The [event location](https://github.com/webcpporg/proposals/blob/b47733ca09cbf419ec3107c7f2611cd212b5303e/libraries/data_formats/openspec/changes/genesis/reference/source/include/webcpp/data_formats/cbor/events.hpp)
 now includes `non_preferred`. Replace two-name structured bindings with named
 field access when migrating a consumer that records the physical offsets.
+The cursor header now includes the shared machine directly. Include
+`<webcpp/data_formats/cbor/parser.hpp>` or the CBOR umbrella explicitly
+for `basic_parser` and `event_handler_for`. Rebuild wrappers that store a
+parser or cursor by value because their private storage changed.
 
 The [executable reference](forward.cpp) uses only the CBOR Wire target.
 It inspects a valid but overlong unsigned integer through the native cursor,
@@ -73,11 +77,13 @@ and the diagnostic and storage checks passed on each line in both modes.
 These copies do not qualify the original commits or an integrated
 editable implementation. Task 4.2 remains open.
 
-The integrated builds at `c74940f2` ran `cbor_wire_stack` in debug mode with
-exceptions on and off on WASIp2, WASIp3 and Emscripten. All six passed.
-The recorded link commands set the stack to 65,536 bytes in each case.
-Emscripten also set `-sSTACK_OVERFLOW_CHECK=2`. This checks the stack
-budget for one specific shape. It does not measure the minimum stack.
+The integrated builds at `b47733ca` repeated the `c74940f2` stack check.
+All six debug runs of `cbor_wire_stack` passed with exceptions on and off
+on WASIp2, WASIp3 and Emscripten. The WASI link commands set
+`-Wl,-z,stack-size=65536`. Emscripten used `-sSTACK_SIZE=65536` and
+`-sSTACK_OVERFLOW_CHECK=2`. Chrome and Firefox also passed this test in
+both modes. The six link commands establish a budget for this test shape.
+They do not measure the minimum stack or the stack used in a browser.
 
 ## Earlier development evidence
 

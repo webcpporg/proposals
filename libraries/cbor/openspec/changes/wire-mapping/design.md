@@ -39,8 +39,10 @@ outside the typed mapping. This change preserves the grammar, limits and diagnos
   order. The deterministic profiles write the length-first record permutation, which equals both
   RFC 8949 orders for definite text keys, and sort dynamic keys by complete preferred encoding.
   An unsized range writes an indefinite array, which the deterministic profiles refuse.
-- **D6. Projection is lazy and checks every key.** It never reparses or copies. Errors of
-  descendants appear when reached. Every text key is UTF-8 checked when its entry is reached,
+- **D6. Projection is lazy and checks every key.** It reads item views directly.
+  A contiguous record key borrows the input. The binding joins a fragmented record key
+  in a string that may allocate. Owning text and byte destinations copy their payloads.
+  Descendant errors appear when reached. Each text key is UTF-8 checked at its entry,
   so a malformed key is `invalid_utf8` in every path, while the value of an entry ignored by
   `unknown_keys::ignore` is checked only structurally. Codecs decoding checks every byte.
 - **D7. One event translation.** Push parsing and the cursor share one bounded, allocation-free
@@ -103,7 +105,9 @@ discard reserved capacity and exclude nonassignable values.
 The accepted editable value change is a separate integration dependency. Qualify its
 replay independently and report failures to its owner without editing its DOM here.
 
-## Open questions
+## Qualification boundary
 
-No namespace or transition decision remains open. Final stack and interoperability
-evidence is pending.
+The [unified results](reference/STATUS.md) cover the CBOR contracts and the
+64 KiB Wasm stack test. Neither original standalone revision contains the
+Codecs direct input hook. [Task 4.2](tasks.md#4-breaking-migration) remains open
+for those revisions.

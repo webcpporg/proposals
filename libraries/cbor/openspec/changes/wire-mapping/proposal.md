@@ -1,8 +1,8 @@
 ## Why
 
 A single described type should convert consistently across CBOR and the other five data
-formats. CBOR has a published API and a separate editable value change. The owner approved
-a breaking migration into the unified library at the next incompatible release on 2026-12-19.
+formats. CBOR has a published API and a separate editable value change. On 2026-12-19 the owner
+approved migration into the unified library for the next incompatible release.
 
 ## What Changes
 
@@ -30,7 +30,7 @@ None.
 ## Impact
 
 - **Kind:** own, header-only C++23, BSL-1.0, Copyright (c) 2026 WebCpp.org.
-- **Implementation:** [unified CBOR mapping](https://github.com/webcpporg/proposals/tree/ded2a7b5e0494ffb39c4dc7b240459f03a737a0b/libraries/data_formats/openspec/changes/genesis/reference/source/include/webcpp/data_formats/cbor)
+- **Implementation:** [unified CBOR mapping](https://github.com/webcpporg/proposals/tree/b47733ca09cbf419ec3107c7f2611cd212b5303e/libraries/data_formats/openspec/changes/genesis/reference/source/include/webcpp/data_formats/cbor)
   and [migration record](reference/STATUS.md).
 - **Status:** draft, dependent on Wire, the Codecs extension and the data_formats genesis.
 - **Breaking change:** replace `webcpp::cbor`, the `webcpp/cbor` include root and
