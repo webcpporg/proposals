@@ -13,6 +13,7 @@
 
 #include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/output/error.hpp>
+#include <webcpp/json_schema/output/outcome.hpp>
 #include <webcpp/json_schema/registry/registry.hpp>
 
 #include <boost/json.hpp>
@@ -27,6 +28,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace webcpp::test::suite {
@@ -53,6 +55,11 @@ struct run_options {
     std::string_view known_failures;
     /** Print the failing tests as a list, with their reasons, instead of checking the list. */
     bool record = false;
+    /**
+     Also render each passing test's basic, detailed and verbose reports, and check each against
+     the official output schema: a report it rejects fails the test.
+    */
+    bool output = false;
 };
 
 inline std::string read_file(const std::filesystem::path& path) {
@@ -203,6 +210,34 @@ std::string_view verdict_of(const Schema& schema, const boost::json::object& tes
     return {};
 }
 
+/** What a validator's compile returns: a schema, or why there is none. */
+template <class Validator>
+using compiled_of = decltype(std::declval<const Validator&>().compile(boost::json::value()));
+
+/**
+ Why one test's reports fail the output schema, or empty when every one is valid against it.
+
+ The test is validated collecting everything, and its basic, detailed and verbose reports are
+ checked.
+*/
+template <class Schema, class Output>
+std::string_view reports_of(const Schema& schema, const boost::json::object& test,
+                            const Output& output_schema) {
+    namespace js = webcpp::json_schema;
+    const auto outcome = schema.validate(test.at("data"), {.what = js::collect::everything});
+    if (!outcome) {
+        return "collecting everything fails the validation";
+    }
+    for (const auto format :
+         {js::output_format::basic, js::output_format::detailed, js::output_format::verbose}) {
+        const auto report = outcome->to_json(format);
+        if (!report || !output_schema.is_valid(*report)) {
+            return "a report fails the output schema";
+        }
+    }
+    return {};
+}
+
 /** The registry of a validator's traits. */
 template <class Validator>
 using registry_of = webcpp::json_schema::basic_registry<typename Validator::traits_type>;
@@ -235,7 +270,8 @@ bool add_remotes(Registry& registry, std::string_view root) {
 template <class Validator>
 void run_case(const Validator& validator, const run_options& options,
               registry_of<Validator>& registry, const std::string& file,
-              const boost::json::object& c, ledger& l) {
+              const boost::json::object& c, const compiled_of<Validator>* output_schema,
+              ledger& l) {
     typename Validator::compile_options compile;
     compile.registry = &registry;
     compile.format_assertion =
@@ -254,6 +290,9 @@ void run_case(const Validator& validator, const run_options& options,
                   std::string(schema.error().what) + " (" + schema.error().code.message() + ")";
         } else {
             why = std::string(verdict_of(*schema, test));
+        }
+        if (why.empty() && output_schema != nullptr) {
+            why = std::string(reports_of(*schema, test, **output_schema));
         }
         l.seen[id] = why.empty();
         if (why.empty()) {
@@ -297,9 +336,19 @@ int run(const Validator& validator, const run_options& options) {
     if (!add_remotes(registry, options.root)) {
         return 1;
     }
+    // The official output schema, compiled once, when the reports are checked.
+    const std::filesystem::path output_path = std::filesystem::path(options.root) / "output-tests" /
+                                              options.dialect / "output-schema.json";
+    const auto output_schema = validator.compile(
+        options.output ? boost::json::parse(read_file(output_path)) : boost::json::value(true));
+    if (!output_schema) {
+        std::cout << "output schema refused: " << output_path << '\n';
+        return 1;
+    }
+    const compiled_of<Validator>* checked = options.output ? &output_schema : nullptr;
     for_each_case(options.root, options.dialect,
                   [&](const std::string& file, const boost::json::object& c) {
-                      run_case(validator, options, registry, file, c, l);
+                      run_case(validator, options, registry, file, c, checked, l);
                   });
     return report(l, options);
 }
