@@ -1,7 +1,7 @@
 ## 1. Binding and conversions
 
 - [x] 1.1 Binding, push writer and exact leaves. The headers compile alone with the Wire target.
-- [ ] 1.2 Verify Codecs diagnostics, limits, context policy and the absence of a local conversion verb.
+- [x] 1.2 Verify Codecs diagnostics, limits, context policy and the absence of a local conversion verb.
 - [x] 1.3 Lazy projection with tags, floats, chunked and malformed keys, closed records.
 
 ## 2. Events and output
@@ -12,15 +12,15 @@
 
 ## 3. Qualification
 
-- [ ] 3.1 Differential and fuzz smoke tests: cursor, handler, typed parsing, projection and
+- [x] 3.1 Differential and fuzz smoke tests: cursor, handler, typed parsing, projection and
   Codecs agree, failures included on well-formed input.
 - [x] 3.2 Exercise the 64 KiB stack canary on all Wasm targets.
 - [x] 3.3 Guide page, compiled example, changelog.
 - [x] 3.4 Wire conformance milestone on `codecs::encode` with `/webcpp/data_formats//cbor_codecs` (Wire tree).
-- [ ] 3.5 Verify the final matrix, including Clang 18 on aarch64.
+- [x] 3.5 Verify the final matrix, including Clang 18 on aarch64.
 
 ## 4. Breaking migration
 
 - [x] 4.1 Move definitions, nested includes, macros and B2 targets into data_formats.
 - [ ] 4.2 Exercise direct decoding, allocator retention and collector entry on both CBOR lines.
-- [ ] 4.3 Verify the published grammar and diagnostics and record source and ABI impacts.
+- [x] 4.3 Verify the published grammar and diagnostics and record source and ABI impacts.

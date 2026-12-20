@@ -9,17 +9,43 @@ failure in dom_wire_test remains with the editable DOM stream.
 
 This proposal is based on proposals main 6500d67b084a591eca2993d9b8b578023f7c5e02.
 The unified library belongs to [data_formats](https://github.com/webcpporg/data_formats).
-The migration must be qualified at the new revisions before release.
+Changes to the tested sources require fresh qualification before release.
+
+## Integrated results on 20 December 2026
+
+The unified component at `b47733ca` passed all 1,215 applicable
+combinations of 68 CBOR contracts, nine platforms and two exception
+modes. Nine combinations were inapplicable. A contract inherits its
+program result. The platforms were Apple Clang 21, GCC 14.2 and Clang
+18.1 on Linux aarch64, MSVC 14.5 x64 Debug, WASIp2, WASIp3, Emscripten
+6.0.11, Chrome 155.0.8059.39 and Firefox 148.0.2 revision 1511.
+
+The [Codecs tests](https://github.com/webcpporg/proposals/blob/b47733ca09cbf419ec3107c7f2611cd212b5303e/libraries/data_formats/openspec/changes/genesis/reference/source/test/cbor/wire_codecs_test.cpp)
+cover located errors, input limits, context and retry. The
+[differential checks](https://github.com/webcpporg/proposals/blob/b47733ca09cbf419ec3107c7f2611cd212b5303e/libraries/data_formats/openspec/changes/genesis/reference/source/test/cbor/wire_fuzz_support.hpp)
+compare the push and pull event streams, forwarding, typed reads,
+projection and Codecs. The native fuzz smoke runs passed in both modes.
+The organization checker found no redundant complete conversion verbs.
+
+The standalone mapping and editable replay retain separate results.
+The mapping passed 167 MSVC test registrations and eight examples.
+The editable replay passed 194 of 196 MSVC test registrations and
+all 16 examples. Both modes failed to compile `dom_wire_test` because
+`basic_value` was incomplete. In each browser the mapping passed
+56 of 56 programs. The editable replay ran 68 of 70 successfully.
+The two missing programs require that same DOM compilation. These
+standalone checks used the same Wire source tree as the unified build.
+The editable implementation is outside the unified component.
 
 ## Unified implementation
 
-Review the [CBOR component](https://github.com/webcpporg/proposals/tree/ded2a7b5e0494ffb39c4dc7b240459f03a737a0b/libraries/data_formats/openspec/changes/genesis/reference/source/include/webcpp/data_formats/cbor)
-with [Codecs direct input](https://github.com/webcpporg/codecs/tree/35871d37a46521287f9c72400947221c6a96ec56).
-The [Wire guide](https://github.com/webcpporg/proposals/blob/ded2a7b5e0494ffb39c4dc7b240459f03a737a0b/libraries/data_formats/openspec/changes/genesis/reference/source/doc/cbor/wire.adoc)
-and [example](https://github.com/webcpporg/proposals/blob/ded2a7b5e0494ffb39c4dc7b240459f03a737a0b/libraries/data_formats/openspec/changes/genesis/reference/source/example/cbor/wire.cpp)
+Review the [CBOR component](https://github.com/webcpporg/proposals/tree/b47733ca09cbf419ec3107c7f2611cd212b5303e/libraries/data_formats/openspec/changes/genesis/reference/source/include/webcpp/data_formats/cbor)
+with [Codecs direct input](https://github.com/webcpporg/codecs/tree/7378a830d95afa8ecee0d93b62fa3fd95bc6e1ff).
+The [Wire guide](https://github.com/webcpporg/proposals/blob/b47733ca09cbf419ec3107c7f2611cd212b5303e/libraries/data_formats/openspec/changes/genesis/reference/source/doc/cbor/wire.adoc)
+and [example](https://github.com/webcpporg/proposals/blob/b47733ca09cbf419ec3107c7f2611cd212b5303e/libraries/data_formats/openspec/changes/genesis/reference/source/example/cbor/wire.cpp)
 use `/webcpp/data_formats//cbor_wire` and `/webcpp/data_formats//cbor_codecs` together.
 
-The [event location](https://github.com/webcpporg/proposals/blob/ded2a7b5e0494ffb39c4dc7b240459f03a737a0b/libraries/data_formats/openspec/changes/genesis/reference/source/include/webcpp/data_formats/cbor/events.hpp)
+The [event location](https://github.com/webcpporg/proposals/blob/b47733ca09cbf419ec3107c7f2611cd212b5303e/libraries/data_formats/openspec/changes/genesis/reference/source/include/webcpp/data_formats/cbor/events.hpp)
 now includes `non_preferred`. Replace two-name structured bindings with named
 field access when migrating a consumer that records the physical offsets.
 
