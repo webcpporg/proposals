@@ -249,3 +249,11 @@ webcpp.generated meta_schemas : ../meta_schemas/generate.py :
     $(.meta-schemas)/index.hpp ;
 webcpp.headers-alone json_schema : ../include : json_schema/detail/meta_schemas/*.hpp ;
 webcpp.run meta_schemas : meta_schemas_test.cpp ;
+
+# The .pot catalogue: what tools/pot.hpp prints from the message table, and
+# what i18n/ holds. A WASI program reaches the directory through webcpp.data.
+path-constant I18N : ../i18n ;
+.i18n = [ regex.replace $(I18N) "\\\\" "/" ] ;
+webcpp.run pot : pot_test.cpp
+  : <define>"\"WEBCPP_TEST_JSON_SCHEMA_POT=\\\"$(.i18n)/webcpp_json_schema.pot\\\"\""
+    [ webcpp.data $(I18N) ] <dependency>../i18n/webcpp_json_schema.pot ;

@@ -1,0 +1,183 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+#
+# The messages of webcpp::json_schema, domain webcpp_json_schema. Printed by
+# tools/make_pot.cpp from output/messages.hpp; never edited by hand.
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+
+msgctxt "false_schema"
+msgid "No value is allowed here."
+msgstr ""
+
+msgctxt "type"
+msgid "Expected {expected} but found {received}."
+msgstr ""
+
+msgctxt "enum_value"
+msgid "Expected one of {expected} but found {received}."
+msgstr ""
+
+msgctxt "const_value"
+msgid "Expected {expected} but found {received}."
+msgstr ""
+
+msgctxt "multiple_of"
+msgid "Expected a multiple of {expected} but found {received}."
+msgstr ""
+
+msgctxt "maximum"
+msgid "Expected at most {expected} but found {received}."
+msgstr ""
+
+msgctxt "exclusive_maximum"
+msgid "Expected less than {expected} but found {received}."
+msgstr ""
+
+msgctxt "minimum"
+msgid "Expected at least {expected} but found {received}."
+msgstr ""
+
+msgctxt "exclusive_minimum"
+msgid "Expected more than {expected} but found {received}."
+msgstr ""
+
+msgctxt "max_length"
+msgid "Expected at most {expected} characters but found {count}."
+msgstr ""
+
+msgctxt "min_length"
+msgid "Expected a length of at least {expected}, found {count}."
+msgstr ""
+
+msgctxt "pattern"
+msgid "Expected a string matching {expected} but found {received}."
+msgstr ""
+
+msgctxt "pattern_limit"
+msgid "The pattern {expected} is too costly to match against {received}."
+msgstr ""
+
+msgctxt "format"
+msgid "Expected a string of format {expected} but found {received}."
+msgstr ""
+
+msgctxt "max_items"
+msgid "Expected an item count of at most {expected}, found {count}."
+msgstr ""
+
+msgctxt "min_items"
+msgid "Expected an item count of at least {expected}, found {count}."
+msgstr ""
+
+msgctxt "unique_items"
+msgid "Expected unique items but items {indices} are equal."
+msgstr ""
+
+msgctxt "contains"
+msgid "Expected an item matching the contains schema but found none."
+msgstr ""
+
+msgctxt "min_contains"
+msgid "Expected a match count of at least {expected}, found {count}."
+msgstr ""
+
+msgctxt "max_contains"
+msgid "Expected a match count of at most {expected}, found {count}."
+msgstr ""
+
+msgctxt "max_properties"
+msgid "Expected a property count of at most {expected}, found {count}."
+msgstr ""
+
+msgctxt "min_properties"
+msgid "Expected a property count of at least {expected}, found {count}."
+msgstr ""
+
+msgctxt "required"
+msgid "Required properties {names} are missing."
+msgstr ""
+
+msgctxt "dependent_required"
+msgid "Required properties {names} are missing."
+msgstr ""
+
+msgctxt "properties"
+msgid "Properties {names} do not match their schemas."
+msgstr ""
+
+msgctxt "pattern_properties"
+msgid "Properties {names} do not match the schemas of their patterns."
+msgstr ""
+
+msgctxt "additional_properties"
+msgid "Additional properties {names} are not allowed."
+msgstr ""
+
+msgctxt "property_names"
+msgid "Property names {names} do not match the propertyNames schema."
+msgstr ""
+
+msgctxt "dependent_schemas"
+msgid "The schemas required by properties {names} do not match."
+msgstr ""
+
+msgctxt "prefix_items"
+msgid "Expected the first items to match their schemas; failing: {count}."
+msgstr ""
+
+msgctxt "items"
+msgid "Expected every item to match the items schema; failing: {count}."
+msgstr ""
+
+msgctxt "unevaluated_items"
+msgid "Unevaluated items are not allowed; found: {count}."
+msgstr ""
+
+msgctxt "unevaluated_properties"
+msgid "Unevaluated properties {names} are not allowed."
+msgstr ""
+
+msgctxt "all_of"
+msgid "Expected the value to match every allOf schema."
+msgstr ""
+
+msgctxt "any_of"
+msgid "Expected the value to match at least one anyOf schema."
+msgstr ""
+
+msgctxt "one_of"
+msgid "Expected the value to match exactly one oneOf schema; matching: {indices}."
+msgstr ""
+
+msgctxt "not_schema"
+msgid "Expected the value not to match the not schema."
+msgstr ""
+
+msgctxt "if_then_else"
+msgid "Expected the value to match the schema its if selects."
+msgstr ""
+
+msgctxt "reference"
+msgid "Expected the value to match the referenced schema {expected}."
+msgstr ""
+
+msgctxt "content"
+msgid "Expected content that decodes and matches its schema."
+msgstr ""
+
+msgctxt "schema"
+msgid "Expected the value to match the schema."
+msgstr ""
+
+msgctxt "user"
+msgid "Expected the value to satisfy {keyword}."
+msgstr ""
+
+msgctxt "depth_limit"
+msgid "The value nests deeper than the limit of {count}."
+msgstr ""
