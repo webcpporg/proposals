@@ -690,7 +690,7 @@ void budgets() {
     check({.input = "92 01 c1", .expected = "error:reserved_marker@2"}, o);
     check({.input = "92 01 02", .expected = "[2 1 2 ]"}, o);
     // Then bytewise delivery must preserve the same first failure and offset.
-    for (auto const sample : {"92 cc 80 01", "92 cc 80 c1", "92 01 c1"}) {
+    for (std::string_view const sample : {"92 cc 80 01", "92 cc 80 c1", "92 01 c1"}) {
         auto const input = hex(sample);
         BOOST_TEST(agree(by_cursor(input, o), by_parser(input, 1, o)));
     }
