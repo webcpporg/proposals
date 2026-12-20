@@ -17,8 +17,14 @@ fallback or transaction mechanism is introduced.
 The format specializes `value_codec<F, T>` with a static `decode_into(F const&, View, T&)`
 returning `result<void>`. The view is a span of constant unsigned octets or a string view,
 as selected by `output`. A hook may stand alone for a non-movable application type.
-The operation respects value-format declarations. Secret values and secret codecs are
-ineligible. They need a separate contract for erasure of previous and partial contents.
+The declaration and the operation answer different questions. First apply the
+existing format and direction rules of `value_formats`. Then check the direct hook
+independently. Using the owning operation's eligibility would exclude a non-movable
+destination with only a direct hook. It could also admit a forbidden format when
+a separate byte decoder accepts the destination as fixed storage.
+
+Secret values and secret codecs are ineligible. They need a separate contract for
+erasure of previous and partial contents.
 Existing secret owning operations are unchanged.
 
 Rejected decoding a temporary followed by assignment. It requires more operations on T,

@@ -33,6 +33,11 @@ struct temperatures {
 
 namespace webcpp::codecs {
 template <>
+struct value_formats<temperatures> {
+    using formats = format_list<big_endian_t>;
+};
+
+template <>
 struct value_codec<big_endian_t, temperatures> {
     static constexpr output_kind output = output_kind::bytes;
     static constexpr bool requires_counted_input = true;

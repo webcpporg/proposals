@@ -13,7 +13,7 @@ a bounded input refusal, partial output and recovery.
 
 [Direct decoding into an existing object](decode_into.cpp) implements
 `value_codec::decode_into` for an application-defined format using
-[Codecs at 35871d37](https://github.com/webcpporg/codecs/tree/35871d37a46521287f9c72400947221c6a96ec56).
+[Codecs at 93ef8cdf](https://github.com/webcpporg/codecs/tree/93ef8cdfdb62e9917ebcc88c637057625775068d).
 A non-movable batch owns a vector on a caller-selected memory resource.
 The example accepts counted input. The format limit rejects seven bytes
 before dispatch and preserves the previous readings. A truncated final
@@ -26,6 +26,21 @@ Apple Clang 21 passed the example with exceptions enabled and disabled.
 Both transcripts read `Recovered 3 readings in the original buffer`.
 The example needs Codecs, Config and Secure. It uses no format component
 or Wire.
+
+## Direct hook eligibility
+
+The previous example had no declaration. At `35871d37` adding a
+`value_formats` list containing the format made it fail to compile.
+A separate client with an empty list and fixed byte storage could
+incorrectly invoke its direct hook and write 42. Both outcomes reproduced
+with exceptions on and off. The updated reference includes the declaration.
+
+At `93ef8cdf` the original example and both declared variants passed on
+Apple Clang 21 in both modes. The excluded byte client failed compilation
+at the declaration check in each mode. The `decode_into` and `value_formats`
+tests passed in both modes, including directional refusal and secret
+destination cases. This changes overload eligibility for these clients.
+Public signatures are unchanged. Other platforms remain to be checked.
 
 ## Value output size regression
 

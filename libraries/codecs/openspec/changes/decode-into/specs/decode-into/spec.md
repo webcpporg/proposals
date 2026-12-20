@@ -9,6 +9,27 @@ moving or assigning a complete temporary value. The hook SHALL preserve the dest
 allocator and replace the logical contents on success. The caller SHALL provide input
 disjoint from storage modified during conversion.
 
+For a declared destination, Codecs SHALL apply the existing `value_formats`
+rules in the decode direction, including the `has_format` override, composition
+and any `has_reason` refusal. Direct decoding SHALL require no owning decode.
+Eligibility as byte storage SHALL NOT override a value declaration.
+
+#### Scenario: Only the direct operation exists
+
+- **WHEN** a non-movable public destination lists the format and supplies only a matching direct hook
+- **THEN** the caller can decode into that destination without enabling an owning decode
+
+#### Scenario: A separate byte decoder is available
+
+- **WHEN** a fixed byte destination has a matching direct hook but its declaration excludes the format
+- **THEN** direct decoding is absent from overload resolution even if owning byte decoding is available
+
+#### Scenario: Directional restriction
+
+- **WHEN** a declaration admits the format through `has_format` and refuses only encoding
+- **THEN** a matching direct hook remains available for decoding
+- **AND** a refusal in the decode direction instead excludes the direct hook
+
 #### Scenario: A retained buffer
 
 - **WHEN** a caller reads two values into a non-movable destination with a reserved vector and enough capacity
