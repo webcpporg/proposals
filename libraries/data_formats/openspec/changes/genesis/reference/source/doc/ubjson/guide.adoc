@@ -231,3 +231,18 @@ can still have steps after its last byte: a read that fills the buffer
 exactly with the final byte leaves `done()` false, and one more read
 returns nothing and completes. `codecs::encode` runs the remaining steps before
 returning the complete byte sequence.
+
+The three readings below fit in two five-byte chunks. The first chunk
+ends just after the marker of the first integer. The third read closes the
+counted array without producing another byte. Use `done()` to decide when
+to stop and consume only the prefix that `read` returned.
+
+[source,cpp]
+----
+include::{examples}/ubjson/serializer.cpp[tag=program,indent=0]
+----
+
+[listing]
+----
+include::{examples}/ubjson/serializer.expected[]
+----

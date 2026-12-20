@@ -6,11 +6,14 @@
 
 import webcpp ;
 
-project : requirements <library>/webcpp/data_formats//bson_codecs ;
+project : requirements <library>/webcpp/data_formats//bson ;
 webcpp.targets native emscripten wasip2 wasip3 ;
-webcpp.example-named bson_quick_start : quick_start.cpp ;
-webcpp.example-named bson_streaming : streaming.cpp ;
-webcpp.example-named bson_mapping : mapping.cpp ;
-webcpp.example-named bson_native_types : native_types.cpp ;
+webcpp.example-named bson_quick_start : quick_start.cpp
+    : <library>/webcpp/data_formats//bson_codecs ;
+webcpp.example-named bson_streaming : streaming.cpp : <library>/webcpp/data_formats//bson_codecs ;
+webcpp.example-named bson_mapping : mapping.cpp : <library>/webcpp/data_formats//bson_codecs ;
+webcpp.example-named bson_native_types : native_types.cpp
+    : <library>/webcpp/data_formats//bson_codecs ;
 webcpp.example-named bson_codecs : codecs.cpp : <library>/webcpp/data_formats//bson_codecs ;
 webcpp.example-named bson_invoice : invoice.cpp : <library>/webcpp/data_formats//bson_extended_json ;
+webcpp.example-named bson_serializer : serializer.cpp ;

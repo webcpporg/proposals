@@ -6,12 +6,13 @@
 
 import webcpp ;
 
-project : requirements <library>/webcpp/data_formats//csv <library>/webcpp/data_formats//csv_codecs ;
+project : requirements <library>/webcpp/data_formats//csv ;
 webcpp.targets native emscripten wasip2 wasip3 ;
-webcpp.example-named csv_quick_start : quick_start.cpp ;
+webcpp.example-named csv_quick_start : quick_start.cpp : <library>/webcpp/data_formats//csv_codecs ;
 webcpp.example-named csv_quoted_rows : quoted_rows.cpp ;
 webcpp.example-named csv_streaming : streaming.cpp ;
-webcpp.example-named csv_manifest : manifest.cpp ;
+webcpp.example-named csv_manifest : manifest.cpp : <library>/webcpp/data_formats//csv_codecs ;
 webcpp.example-named csv_inspect : inspect.cpp ;
-webcpp.example-named csv_codecs : codecs.cpp ;
-webcpp.example-named csv_tabular : tabular.cpp ;
+webcpp.example-named csv_codecs : codecs.cpp : <library>/webcpp/data_formats//csv_codecs ;
+webcpp.example-named csv_tabular : tabular.cpp : <library>/webcpp/data_formats//csv_codecs ;
+webcpp.example-named csv_serializer : serializer.cpp ;

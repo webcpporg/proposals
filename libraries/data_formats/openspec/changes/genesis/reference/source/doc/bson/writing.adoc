@@ -77,6 +77,21 @@ bytes. `adapters::write(encoder, value)` writes the same bytes with the
 push encoder into any seekable sink.
 The tests check that both agree for buffers of 1, 2, 3, 7 and 4096 bytes.
 
+Send a stock update through a three-byte buffer. Even the four-byte
+document length spans two reads. The sender can announce the planned size
+before passing the first fragment to `parser_for`. The receiver checks the
+result without keeping a copy of the encoded document.
+
+[source,cpp]
+----
+include::{examples}/bson/serializer.cpp[tag=program,indent=0]
+----
+
+[listing]
+----
+include::{examples}/bson/serializer.expected[]
+----
+
 [#bson-limits]
 === Limits and the resource model
 

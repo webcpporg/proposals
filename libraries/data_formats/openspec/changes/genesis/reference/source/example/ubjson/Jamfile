@@ -6,12 +6,14 @@
 
 import webcpp ;
 
-project : requirements <library>/webcpp/data_formats//ubjson_codecs ;
+project : requirements <library>/webcpp/data_formats//ubjson ;
 webcpp.targets native emscripten wasip2 wasip3 ;
-webcpp.example-named ubjson_quick_start : quick_start.cpp ;
+webcpp.example-named ubjson_quick_start : quick_start.cpp
+    : <library>/webcpp/data_formats//ubjson_codecs ;
 webcpp.example-named ubjson_streaming : streaming.cpp ;
-webcpp.example-named ubjson_manifest : manifest.cpp ;
+webcpp.example-named ubjson_manifest : manifest.cpp : <library>/webcpp/data_formats//ubjson_codecs ;
 webcpp.example-named ubjson_counted : counted.cpp ;
 webcpp.example-named ubjson_bridge : bridge.cpp ;
 webcpp.example-named ubjson_codecs : codecs.cpp : <library>/webcpp/data_formats//ubjson_codecs ;
-webcpp.example-named ubjson_samples : samples.cpp ;
+webcpp.example-named ubjson_samples : samples.cpp : <library>/webcpp/data_formats//ubjson_codecs ;
+webcpp.example-named ubjson_serializer : serializer.cpp ;

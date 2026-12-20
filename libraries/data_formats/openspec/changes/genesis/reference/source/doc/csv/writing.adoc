@@ -48,6 +48,22 @@ available with exceptions enabled.
 The header row needs all column names before the first field. The
 serializer obtains the resolved names from the record schema.
 
+Export a book list to a text stream. The header uses `in_stock` for
+`copies`. The writer quotes the title containing a comma and doubles each
+quote inside the second title. A three-character buffer can split a
+doubled quote between reads. Write each returned view before reusing the
+buffer. This example selects LF for the terminal.
+
+[source,cpp]
+----
+include::{examples}/csv/serializer.cpp[tag=program,indent=0]
+----
+
+[listing]
+----
+include::{examples}/csv/serializer.expected[]
+----
+
 [#csv-bridge]
 === Forwarding events
 
