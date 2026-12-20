@@ -148,6 +148,12 @@ webcpp.headers-alone json_schema : ../include
   : json_schema/ir/ids.hpp json_schema/ir/keyword.hpp json_schema/ir/node.hpp json_schema/ir/document.hpp ;
 webcpp.run ir : ir_test.cpp ;
 
+# Two IR graphs compared by structure, modulo the emitter's own rewrites.
+webcpp.headers-alone json_schema : ../include : json_schema/ir/equivalent.hpp ;
+# A schema nested 50,000 levels deep needs more memory than emscripten's fixed
+# 16 MiB.
+webcpp.run equivalent : equivalent_test.cpp : $(.deep) ;
+
 webcpp.headers-alone json_schema : ../include : json_schema/output/message_hook.hpp ;
 webcpp.headers-alone json_schema : ../include
   : json_schema/validator/options.hpp json_schema/registry/*.hpp json_schema/formats/format_set.hpp

@@ -26,6 +26,7 @@
 #include <webcpp/json_schema/formats/format_set.hpp>
 
 #include <webcpp/json_schema/ir/document.hpp>
+#include <webcpp/json_schema/ir/equivalent.hpp>
 #include <webcpp/json_schema/ir/ids.hpp>
 #include <webcpp/json_schema/ir/keyword.hpp>
 #include <webcpp/json_schema/ir/node.hpp>
