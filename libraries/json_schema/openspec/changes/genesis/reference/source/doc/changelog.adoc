@@ -20,4 +20,5 @@ of every version are on webcpp's index page.
 * Fixed the Boost regex backend accepting quantifiers beyond its supported range.
 * Fixed resource lookup for reserved escapes and dot segments in references and retrieval URIs.
 * Fixed fragment-only references exceeding the URL capacity without an error.
+* Fixed cycle detection rejecting unused definitions and shadowed dynamic references.
 // end::unreleased[]

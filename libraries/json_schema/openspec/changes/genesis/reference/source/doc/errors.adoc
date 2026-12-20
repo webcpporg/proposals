@@ -36,6 +36,7 @@ fixed: a value is never reused, and a new error takes the next one.
 | `unsupported_regex` | the regex backend cannot run the pattern, or it is too long or too deep
 | `dangerous_regex` | the regex backend is not proven safe for the pattern
 | `schema_too_deep` | the schema nests too deeply, or applies too long a chain of schemas to one value
+| `schema_analysis_limit` | the scope analysis exhausted `max_schema_analysis_steps`
 | `invalid_number` | the number cannot be represented exactly
 | `invalid_ir` | the IR breaks an invariant
 | `output_not_collected` | the output format needs more than was collected

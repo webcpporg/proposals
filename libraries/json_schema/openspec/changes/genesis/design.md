@@ -384,8 +384,13 @@ Every resource has a base URI (the root's from `compile_options::base_uri`, else
 `urn:webcpp:root`; each `$id` opens a resource). Nodes are reachable by JSON Pointer, plain
 anchors (and drafts 6/7's `"$id": "#name"`) and dynamic anchors. `$ref` is resolved at compile
 into a direct jump; `$dynamicRef` is a runtime lookup in the dynamic scope only where it is
-bookended, else a plain jump. A cycle of in-place references that consumes no instance is
-refused at compile (`errc::reference_cycle`). Lookup order: the document's resources, the
+bookended, else a plain jump. A reachable cycle of in-place references that consumes no instance
+is refused at compile (`errc::reference_cycle`). The first check shares candidate lists by
+anchor name. If it finds a possible cycle or long chain, the compiler discovers reachable pairs
+of a node and its outermost bindings from the root. A child instance carries those bindings but
+starts a new in-place chain. Discovery has a separate budget because one node can appear with
+many combinations of bindings. The compiler treats conditional calls as possible without
+solving their instance predicates. Lookup order: the document's resources, the
 user's `registry`, the bundled official meta-schemas (parsed only when referenced), the user's
 synchronous `resolver`; the library never touches network or disk; what was used is copied into
 the IR. `compile` validates each resource against its meta-schema by default

@@ -7869,6 +7869,13 @@ $G commit -m "json_schema: resources, anchors, the registry, the resolver, and \
 > - a cycle is refused wherever it is, in a schema nothing refers to as well;
 > - two tests of E1 and E2.3 compiled schemas with such a cycle, and now use `items`.
 
+The cycle review revised this check. The original graph is a first pass;
+the compiler confirms a possible cycle or overlong chain using reachable
+states and their outermost dynamic anchor bindings. The recheck follows
+child instance calls for reachability and counts only in-place calls for
+cycles and chain length. It reports `schema_analysis_limit` if discovery
+runs out of steps.
+
 After E2.3.
 
 **Files:**

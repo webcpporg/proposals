@@ -67,8 +67,11 @@ do. Any other `$dynamicRef` is a plain `$ref`.
 
 A schema may refer to itself, as `{"items": {"$ref": "#"}}` does, as long as
 each turn goes into a part of the instance, which ends. A cycle that stays on
-one value, such as `{"$ref": "#"}`, would never end: `compile` refuses it as
-`errc::reference_cycle`, wherever it is in the schema, and `what` lists the
-keywords around it. A `$dynamicRef` that is looked up counts as leading to
-every `$dynamicAnchor` of its name, so a schema is refused for a cycle that
-one of them would close, even one no validation would choose.
+one value, such as `{"$ref": "#"}`, would never end. `compile` refuses a
+reachable cycle as `errc::reference_cycle` and lists its keywords in `what`.
+The compiler first checks all candidate targets and rechecks suspected
+cycles and overlong chains from the root with the outermost bindings of
+each call. A shadowed target or an unreachable definition cannot cause a
+cycle by itself. The recheck considers conditional branches possible. If
+it exhausts `max_schema_analysis_steps`, compile returns
+`errc::schema_analysis_limit`.

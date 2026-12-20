@@ -126,6 +126,9 @@ enum class errc : int {
      are; `what` names both.
     */
     duplicate_keyword = 23,
+
+    /** A compile exhausted its budget for checking reachable dynamic scopes. */
+    schema_analysis_limit = 24,
 };
 
 namespace detail {
@@ -158,6 +161,7 @@ inline const char* message_of(int value) noexcept {
         case errc::output_not_collected: return "the output format needs more than was collected";
         case errc::vocabulary_conflict: return "a user keyword's name is taken";
         case errc::duplicate_keyword: return "a keyword is under its old name and its new one";
+        case errc::schema_analysis_limit: return "the schema scope analysis exhausted its budget";
     }
     return "unknown webcpp.json_schema error";
 }

@@ -74,6 +74,100 @@ bool valid(const js::schema& s, std::string_view instance) {
     return verdict;
 }
 
+void an_outer_anchor_shadows_a_cycle() {
+    auto schema = boost::json::parse(R"({
+        "$ref": "urn:generic",
+        "$defs": {
+            "override": {"$dynamicAnchor": "x", "type": "integer"},
+            "generic": {"$id": "urn:generic", "$dynamicAnchor": "x", "$dynamicRef": "#x"}
+        }
+    })");
+    const auto s = validator.compile(schema);
+    if (BOOST_TEST(s.has_value())) {
+        BOOST_TEST(valid(*s, "42"));
+        BOOST_TEST(!valid(*s, R"("hello")"));
+    }
+    schema.as_object().at("$defs").as_object().at("override").as_object().erase("$dynamicAnchor");
+    const auto cycle = validator.compile(schema);
+    if (BOOST_TEST(cycle.has_error())) {
+        BOOST_TEST(cycle.error().code == js::errc::reference_cycle);
+    }
+}
+
+void a_cycle_reached_on_a_child_is_refused() {
+    const auto s = validator.compile(boost::json::parse(R"({
+        "items": {"$ref": "urn:generic"},
+        "$defs": {
+            "override": {"type": "integer"},
+            "generic": {"$id": "urn:generic", "$dynamicAnchor": "x", "$dynamicRef": "#x"}
+        }
+    })"));
+    if (BOOST_TEST(s.has_error())) {
+        BOOST_TEST(s.error().code == js::errc::reference_cycle);
+        BOOST_TEST_EQ(std::string_view(s.error().where), "urn:generic#/$dynamicRef");
+        BOOST_TEST_EQ(std::string_view(s.error().what), "urn:generic#/$dynamicRef");
+    }
+}
+
+void a_dynamic_cycle_can_descend_into_an_item() {
+    const auto s = validator.compile(boost::json::parse(R"({
+        "$ref": "urn:generic",
+        "$defs": {
+            "override": {"$dynamicAnchor": "x", "type": ["array", "integer"],
+                         "items": {"$ref": "urn:generic"}},
+            "generic": {"$id": "urn:generic", "$dynamicAnchor": "x", "$dynamicRef": "#x"}
+        }
+    })"));
+    if (BOOST_TEST(s.has_value())) {
+        BOOST_TEST(valid(*s, "[1,[2,[3]]]"));
+        BOOST_TEST(!valid(*s, R"([1,["hello"]])"));
+    }
+}
+
+void a_binding_from_a_sibling_cannot_hide_a_cycle() {
+    const auto s = validator.compile(boost::json::parse(R"({
+        "allOf": [{"$ref": "urn:outer"}, {"$ref": "urn:generic"}],
+        "$defs": {
+            "outer": {"$id": "urn:outer", "$ref": "urn:generic",
+                      "$defs": {"override": {"$dynamicAnchor": "x", "type": "integer"}}},
+            "generic": {"$id": "urn:generic", "$dynamicAnchor": "x", "$dynamicRef": "#x"}
+        }
+    })"));
+    if (BOOST_TEST(s.has_error())) {
+        BOOST_TEST(s.error().code == js::errc::reference_cycle);
+        BOOST_TEST_EQ(std::string_view(s.error().where), "urn:generic#/$dynamicRef");
+    }
+}
+
+void the_scope_recheck_bounds_the_actual_chain() {
+    const auto schema = boost::json::parse(R"({
+        "$ref": "urn:generic",
+        "$defs": {
+            "override": {"$dynamicAnchor": "x", "$ref": "#/$defs/end"},
+            "generic": {"$id": "urn:generic", "$dynamicAnchor": "x", "$dynamicRef": "#x"},
+            "end": {"type": "integer"}
+        }
+    })");
+    const auto exact = validator.compile(schema, {.max_schema_depth = 3});
+    if (BOOST_TEST(exact.has_value())) {
+        BOOST_TEST(valid(*exact, "1"));
+        BOOST_TEST(!valid(*exact, "null"));
+    }
+    const auto too_long = validator.compile(schema, {.max_schema_depth = 2});
+    if (BOOST_TEST(too_long.has_error())) {
+        BOOST_TEST(too_long.error().code == js::errc::schema_too_deep);
+        BOOST_TEST_EQ(std::string_view(too_long.error().where), "/$ref");
+    }
+    const auto limited = validator.compile(schema, {.max_schema_analysis_steps = 1});
+    if (BOOST_TEST(limited.has_error())) {
+        BOOST_TEST(limited.error().code == js::errc::schema_analysis_limit);
+        BOOST_TEST_EQ(std::string_view(limited.error().where), "options");
+        BOOST_TEST_EQ(std::string_view(limited.error().what), "max_schema_analysis_steps");
+    }
+    BOOST_TEST(
+        validator.compile(boost::json::value(true), {.max_schema_analysis_steps = 0}).has_value());
+}
+
 // What makes a reference a lookup is the name of a $dynamicAnchor where it first resolves.
 void what_is_a_lookup() {
     const auto document = validator.load(*js::parse(R"({
@@ -244,6 +338,11 @@ void a_lookup_allocates_nothing() {
 int main() {
     a_dynamic_reference_finds_the_outermost_anchor();
     without_a_bookend_it_is_a_plain_jump();
+    an_outer_anchor_shadows_a_cycle();
+    a_cycle_reached_on_a_child_is_refused();
+    a_dynamic_cycle_can_descend_into_an_item();
+    a_binding_from_a_sibling_cannot_hide_a_cycle();
+    the_scope_recheck_bounds_the_actual_chain();
     what_is_a_lookup();
     both_references_in_one_schema();
     a_resource_left_is_out_of_the_scope();

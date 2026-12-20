@@ -170,6 +170,7 @@ void a_long_cycle_is_a_value() {
             boost::json::object{{"$ref", "#/$defs/d" + std::to_string((i + 1) % length)}};
     }
     boost::json::object schema(&storage);
+    schema["$ref"] = "#/$defs/d0";
     schema["$defs"] = std::move(defs);
     const auto cycle = validator.compile(schema, {.validate_schema = false});
     const js::diagnostic refusal = cycle.error();

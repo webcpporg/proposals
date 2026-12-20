@@ -211,12 +211,16 @@ public:
      than `longest` steps.
 
      @return Nothing, or, `where` the chain's first keyword, @ref errc::reference_cycle, `what` the
-     locations of the cycle's keywords, joined by ` -> `, or @ref errc::schema_too_deep.
+     locations of the cycle's keywords, joined by ` -> `, or @ref errc::schema_too_deep. If the
+     scope analysis exhausts `steps`, @ref errc::schema_analysis_limit.
     */
-    result<void> refuse_endless(std::size_t longest) {
-        const auto fault = cycle_search<Traits>(document_, longest, allocator_).find();
+    result<void> refuse_endless(std::size_t longest, std::size_t steps) {
+        const auto fault = cycle_search<Traits>(document_, longest, allocator_).find(steps);
         if (!fault) {
             return {};
+        }
+        if (fault->code == errc::schema_analysis_limit) {
+            return make_diagnostic(fault->code, "options", "max_schema_analysis_steps");
         }
         const keyword_location& first = fault->keywords.front();
         if (fault->code != errc::reference_cycle) {
@@ -1183,12 +1187,12 @@ private:
  @tparam Traits The traits of the document.
  @param document The document, which @ref ir::basic_document::check accepts.
  @param allocator The allocator of the plan, its compiled patterns and the scratch.
- @param options The options; the compiler reads `max_schema_depth`, `regex_step_budget`,
- `regex_limits` and `accept_dangerous_regex`.
+ @param options The options; the compiler reads `max_schema_depth`, `max_schema_analysis_steps`,
+ `regex_step_budget`, `regex_limits` and `accept_dangerous_regex`.
  @return The plan; @ref errc::reference_cycle, the cycle's keywords in `what`, for a document with
- a cycle of references that consumes no part of the instance, wherever it is, and
+ a reachable cycle of references that consumes no part of the instance, and
  @ref errc::schema_too_deep for a chain of schemas applied to one value of more than
- `max_schema_depth` steps;
+ `max_schema_depth` steps; @ref errc::schema_analysis_limit for an exhausted recheck;
  @ref errc::invalid_ir for a `$recursiveRef`, which no dialect read yet writes; or the refusal of
  the first pattern, in the walk's order, that is refused:
  @ref errc::invalid_regex, @ref errc::unsupported_regex or @ref errc::dangerous_regex, `where` its
@@ -1203,7 +1207,9 @@ result<plan<Traits>> compile_plan(
     const ir::basic_document<Traits>& document, typename Traits::allocator_type allocator,
     const basic_compile_options<Traits>& options = basic_compile_options<Traits>()) {
     lowering<Traits> lower(document, allocator, options);
-    if (const auto r = lower.refuse_endless(options.max_schema_depth); !r) {
+    if (const auto r =
+            lower.refuse_endless(options.max_schema_depth, options.max_schema_analysis_steps);
+        !r) {
         return r.error();
     }
     (void)lower.block_of(document.root());

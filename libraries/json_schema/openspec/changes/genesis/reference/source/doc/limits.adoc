@@ -72,6 +72,9 @@ code, on every target.
 `max_schema_depth` also bounds a chain of schemas applied to one value, each
 from the one before it through `$ref`, `$dynamicRef`, `allOf` or another
 keyword that stays on the value: a longer one is `errc::schema_too_deep` too.
+The scope recheck spends at most `max_schema_analysis_steps` (1,048,576 by
+default) discovering reachable calls and their bindings. If it runs out,
+compilation returns `errc::schema_analysis_limit`.
 When an instance fails at the end of a chain of _n_, `validate` records an
 error for each, whose location names every step before it, so time and memory
 grow as the square of _n_: some seconds for 25,000. `is_valid`, which records

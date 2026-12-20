@@ -14,6 +14,7 @@
 #include <webcpp/json_schema/config.hpp>
 
 #include <webcpp/json_schema/detail/compiler/plan.hpp>
+#include <webcpp/json_schema/detail/compiler/scoped_cycles.hpp>
 #include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
 #include <webcpp/json_schema/ir/ids.hpp>
@@ -35,14 +36,15 @@
 namespace webcpp::json_schema::detail {
 
 /**
- Searches a document for a cycle of its in-place edges, or a chain of too many, depth first, on a
- stack of its own.
+ Searches a document for a cycle of its in-place edges or a chain of too many, depth first, on a
+ stack of its own. A possible fault in the first graph is checked in the scopes reachable from the
+ root.
 
  An in-place edge goes from a node to one applied to the same instance: a subschema of `allOf`,
  `anyOf`, `oneOf`, `not`, `if`, `dependentSchemas`, of `then` and `else` beside an `if`, the target
  of a `$ref`, and every node a `$dynamicRef` may find: where it first resolves and, when it is a
- lookup, each dynamic anchor of its name, in whatever resource. Every other keyword descends into
- the instance, which ends.
+ lookup, each dynamic anchor of its name in the first graph. The second graph follows only the
+ target selected by the scope of each call.
 
  Tip: the anchors of one name are the edges of one vertex of their own, which each `$dynamicRef` of
  the name has an edge to. So the search reads each reference and each anchor once, where an edge
@@ -64,7 +66,7 @@ public:
 
     /** What the search refuses. */
     struct fault {
-        /** @ref errc::reference_cycle, or @ref errc::schema_too_deep for a chain too long. */
+        /** A cycle, a chain too long, or exhaustion of the scope analysis budget. */
         errc code = errc::reference_cycle;
         /** A cycle's keywords, each the one that leads to the next one's node; a chain's first. */
         keyword_list keywords;
@@ -76,10 +78,11 @@ public:
     */
     cycle_search(const document_type& document, std::size_t longest, allocator_type allocator)
         : document_(document),
+          allocator_(allocator),
           longest_(longest),
           anchors_(rebind<std::pair<ir::string_id, ir::node_id>>(allocator)),
           state_(rebind<colour>(allocator)),
-          lengths_(rebind<std::uint32_t>(allocator)),
+          lengths_(rebind<std::size_t>(allocator)),
           path_(rebind<step>(allocator)),
           found_(rebind<keyword_location>(allocator)) {
         for (const ir::anchor& a : document.anchors()) {
@@ -93,18 +96,25 @@ public:
     }
 
     /**
-     Finds the first cycle or chain too long, from the nodes in the order of their ids.
+     Checks the graph of all candidate edges first. If it finds a possible fault, confirms it
+     on states that can be reached under the dynamic scope of a call.
 
-     @return The fault, or nothing when there is none.
+     @return The fault, or nothing when the reachable states are safe.
     */
-    std::optional<fault> find() {
-        for (std::size_t start = 0; start < document_.size(); ++start) {
-            if (state_[start] != colour::white) {
-                continue;
-            }
-            if (const auto code = follow(start)) {
-                return fault{.code = *code, .keywords = std::move(found_)};
-            }
+    std::optional<fault> find(std::size_t steps) {
+        if (!scan(document_.size(), nullptr)) {
+            return std::nullopt;
+        }
+        scoped_calls<Traits> reachable(document_, steps, allocator_);
+        found_.clear();
+        if (!reachable.discover()) {
+            return fault{.code = errc::schema_analysis_limit, .keywords = std::move(found_)};
+        }
+        state_.assign(reachable.size(), colour::white);
+        lengths_.assign(reachable.size(), 0);
+        path_.clear();
+        if (const auto code = scan(reachable.size(), &reachable)) {
+            return fault{.code = *code, .keywords = std::move(found_)};
         }
         return std::nullopt;
     }
@@ -146,11 +156,23 @@ private:
         std::size_t item = 0;
     };
 
+    /** Searches the candidate graph or the graph of reachable scopes, in vertex order. */
+    std::optional<errc> scan(std::size_t count, const scoped_calls<Traits>* scoped) {
+        for (std::size_t start = 0; start < count; ++start) {
+            if (state_[start] == colour::white) {
+                if (const auto code = follow(start, scoped)) {
+                    return code;
+                }
+            }
+        }
+        return std::nullopt;
+    }
+
     /** Follows every edge from `start`, and returns the first fault, its keywords in `found_`. */
-    std::optional<errc> follow(std::size_t start) {
+    std::optional<errc> follow(std::size_t start, const scoped_calls<Traits>* scoped) {
         visit(start, std::nullopt);
         while (!path_.empty()) {
-            const std::optional<edge> next = next_edge(path_.back());
+            const std::optional<edge> next = next_edge(path_.back(), scoped);
             if (!next) {
                 const step done = path_.back();
                 state_[done.vertex] = colour::black;
@@ -186,8 +208,8 @@ private:
             found_.push_back(*e.via);
             return false;
         }
-        std::uint32_t& longest = lengths_[path_.back().vertex];
-        longest = std::max(longest, static_cast<std::uint32_t>(length));
+        std::size_t& longest = lengths_[path_.back().vertex];
+        longest = std::max(longest, length);
         return true;
     }
 
@@ -210,7 +232,15 @@ private:
     }
 
     /** The next edge of `at`, or nothing after its last. */
-    std::optional<edge> next_edge(step& at) const {
+    std::optional<edge> next_edge(step& at, const scoped_calls<Traits>* scoped) const {
+        if (scoped != nullptr) {
+            const auto edges = scoped->edges(at.vertex);
+            if (at.item < edges.size()) {
+                const auto& child = edges[at.item++];
+                return edge{.target = child.target, .via = child.via};
+            }
+            return std::nullopt;
+        }
         if (at.vertex >= document_.size()) {
             return next_anchor(at);
         }
@@ -244,38 +274,12 @@ private:
     /** The vertex the in-place edge `item` of `k`, a keyword of `node`, leads to, or nothing. */
     [[nodiscard]] std::optional<std::size_t> target_of(ir::node_id node, const ir::keyword& k,
                                                        std::size_t item) const {
-        using kind = ir::keyword_kind;
-        const auto vertex = [](ir::node_id id) { return static_cast<std::size_t>(id); };
-        switch (k.kind) {
-            case kind::all_of:
-            case kind::any_of:
-            case kind::one_of: {
-                const auto nodes = document_.nodes(std::get<ir::subschema_list>(k.data).nodes);
-                return item < nodes.size() ? std::optional(vertex(nodes[item])) : std::nullopt;
-            }
-            case kind::dependent_schemas: {
-                const auto entries =
-                    document_.entries(std::get<ir::named_subschemas>(k.data).entries);
-                return item < entries.size() ? std::optional(vertex(entries[item].schema))
-                                             : std::nullopt;
-            }
-            case kind::then_:
-            case kind::else_:
-                if (document_.find(node, kind::if_) == nullptr) {
-                    return std::nullopt;  // it applies to nothing
-                }
-                [[fallthrough]];
-            case kind::not_:
-            case kind::if_:
-                return item == 0 ? std::optional(vertex(std::get<ir::subschema>(k.data).schema))
-                                 : std::nullopt;
-            case kind::ref:
-                return item == 0 ? std::optional(vertex(std::get<ir::reference>(k.data).target))
-                                 : std::nullopt;
-            case kind::dynamic_ref:
-                return dynamic_target(std::get<ir::dynamic_reference>(k.data), item);
-            default: return std::nullopt;
+        if (k.kind == ir::keyword_kind::dynamic_ref) {
+            return dynamic_target(std::get<ir::dynamic_reference>(k.data), item);
         }
+        const auto call = schema_call_of(document_, node, k, item);
+        return call && !call->descends ? std::optional(static_cast<std::size_t>(call->target))
+                                       : std::nullopt;
     }
 
     /** The edges of a `$dynamicRef`: where it first resolves, then the vertex of its name. */
@@ -295,7 +299,10 @@ private:
         return document_.size() + static_cast<std::size_t>(first - anchors_.begin());
     }
 
+    /** The document whose calls are checked. */
     const document_type& document_;
+    /** The allocator of both graphs. */
+    allocator_type allocator_;
     /** The most edges a chain may have. */
     std::size_t longest_;
     /** The dynamic anchors, by name. */
@@ -303,7 +310,7 @@ private:
     /** Each vertex's: the nodes' by id, then the anchors', of which a name's first is its own. */
     table<colour> state_;
     /** The edges of the longest chain from each vertex done, in the order of `state_`. */
-    table<std::uint32_t> lengths_;
+    table<std::size_t> lengths_;
     table<step> path_;
     keyword_list found_;
 };

@@ -71,7 +71,7 @@ Every API that throws SHALL sit behind `#ifndef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
 - **THEN** each enumerator has the value listed, and no value is reused
 
 ### Requirement: Error codes after 15, and the category
-`errc` SHALL continue with `invalid_number` 16, `invalid_ir` 17, `unrepresentable` 18, `output_not_collected` 19, `vocabulary_conflict` 20, `unsupported_regex` 21, `dangerous_regex` 22 and `duplicate_keyword` 23; a new error MUST take the next value. The category's name SHALL be `webcpp.json_schema` and its fixed identity `0x6a736368656d6100`, with `make_error_code` and the `is_error_code_enum` specialization.
+`errc` SHALL continue with `invalid_number` 16, `invalid_ir` 17, `unrepresentable` 18, `output_not_collected` 19, `vocabulary_conflict` 20, `unsupported_regex` 21, `dangerous_regex` 22, `duplicate_keyword` 23 and `schema_analysis_limit` 24. A new error MUST take the next value. The category's name SHALL be `webcpp.json_schema` and its fixed identity `0x6a736368656d6100`, with `make_error_code` and the `is_error_code_enum` specialization.
 
 #### Scenario: The two regex error messages
 - **WHEN** a caller requests the category message for `unsupported_regex` or `dangerous_regex`
@@ -265,7 +265,7 @@ A resource's dialect SHALL be its `$schema`, else the enclosing resource's, else
 - **THEN** the compiled schema stays valid after the temporary is destroyed
 
 ### Requirement: Compile options
-`basic_compile_options` SHALL hold, with designated initializers: `registry` (null), `resolver` (none), `base_uri` (empty, meaning `urn:webcpp:root`), `default_dialect` (none), `format_assertion` (false), `formats`, `content_assertion` (false), `regex_step_budget` (0), `regex_limits` (65,536 bytes, nesting 32), `accept_dangerous_regex` (none), `unknown` (`dialect_default`), `compatibility_keywords` (true), `validate_schema` (true), `vocabularies` (empty), `max_schema_depth` (measured default).
+`basic_compile_options` SHALL hold, with designated initializers: `registry` (null), `resolver` (none), `base_uri` (empty, meaning `urn:webcpp:root`), `default_dialect` (none), `format_assertion` (false), `formats`, `content_assertion` (false), `regex_step_budget` (0), `regex_limits` (65,536 bytes, nesting 32), `accept_dangerous_regex` (none), `unknown` (`dialect_default`), `compatibility_keywords` (true), `validate_schema` (true), `vocabularies` (empty), `max_schema_depth` (measured default) and `max_schema_analysis_steps` (1,048,576).
 
 #### Scenario: Default options
 - **WHEN** a schema is compiled with `compile_options()`
@@ -466,14 +466,26 @@ A `$dynamicRef` whose initial target carries the matching `$dynamicAnchor` (book
 - **THEN** the second branch does not find the first's anchor
 
 ### Requirement: Reference cycles that consume nothing are refused
-Before lowering, the compiler SHALL build the graph of in-place edges (the in-place applicators, `not`, and every candidate of a `$dynamicRef`) and refuse a cycle made of them alone with `errc::reference_cycle`, naming the keyword locations around it: `where` the first, `what` all of them joined by ` -> `, cut as every `what` is. Every node of the document counts, reached from the root or not, and the search MUST take time linear in the schema. Reaching one node twice without such a cycle MUST be accepted, and so MUST `then` and `else` without an `if`, which apply nothing.
+Before lowering, the compiler SHALL check the graph of calls that stay on one instance location. The first check MAY consider all nodes and all candidates of a `$dynamicRef`. It MUST share the candidate list of each anchor name across references to that name. When this check finds a possible cycle or an overlong chain, the compiler SHALL recheck states reachable from the root. Each state consists of a node and the outermost dynamic anchor binding for each name. A bookended reference SHALL use the binding of its name or its initial target when that name has no binding. Each child inherits its parent's scope independently of its siblings. Calls on child instance locations SHALL discover reachable states without contributing to a cycle or chain on one location.
+
+The compiler SHALL refuse a cycle of in-place edges between reachable states with `errc::reference_cycle`. The diagnostic SHALL give the first keyword location in `where` and all cycle keyword locations joined by ` -> ` in `what`, with the usual truncation. Reaching one state by two paths does not itself form a cycle. The compiler SHALL treat conditionally applied children as possible. A `then` or `else` without an `if` applies nothing.
+
+The recheck SHALL bound discovery with `max_schema_analysis_steps`, counting attempts to enter a state, inspected keywords, and the bindings inspected when merging a scope. If the budget runs out, compile MUST fail with `errc::schema_analysis_limit`, `where` set to `options` and `what` set to `max_schema_analysis_steps`. A budget of zero permits the first check only.
 
 #### Scenario: A self-reference that consumes nothing
 - **WHEN** `{"$ref": "#"}` is compiled
 - **THEN** the compile fails with `reference_cycle`
 
+#### Scenario: A dynamic anchor shadows a self-reference
+- **WHEN** a reachable resource contains a bookended reference to itself, and an outer resource always binds that name to a schema that ends
+- **THEN** compile accepts the schema and validation follows the outer binding
+
+#### Scenario: A cycle only in an unused definition
+- **WHEN** a definition refers to itself on one value and the root cannot reach it
+- **THEN** that cycle does not cause compile to refuse the root
+
 ### Requirement: A chain applied to one value is bounded
-`compile` SHALL refuse a path of more than `max_schema_depth` in-place edges, wherever it is in the document, with `errc::schema_too_deep`, `where` the first keyword of a path that long. The edges are those of the search for cycles, a `$dynamicRef` one edge to each of its candidates, and the same search measures them. `validate` records an error for each step of a failing path, with its whole location, so its cost grows as the square of the path; the page MUST say so.
+`compile` SHALL refuse a reachable path of more than `max_schema_depth` in-place edges with `errc::schema_too_deep`, `where` the first keyword of a path that long. The cycle check SHALL measure these paths with one edge for a `$dynamicRef` to the target selected in that scope. `validate` records an error for each step of a failing path, with its whole location, so its cost grows as the square of the path. The page MUST say so.
 
 #### Scenario: A chain one reference too long
 - **WHEN** a chain of 2049 references, the first the root's and each to the next, is compiled with the default options

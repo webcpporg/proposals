@@ -46,6 +46,8 @@ compile honours:
 * `default_dialect`, the dialect of a schema without `$schema`;
 * `max_schema_depth`, the deepest nesting it reads, and the longest chain of
   schemas applied to one value;
+* `max_schema_analysis_steps`, the budget for rechecking possible reference
+  cycles and overlong chains in the scopes reachable from the root;
 * `registry`, `resolver` and `base_uri`, which say what a reference reaches
   (<<json_schema-references>>);
 * `regex_step_budget`, `regex_limits` and `accept_dangerous_regex`, which

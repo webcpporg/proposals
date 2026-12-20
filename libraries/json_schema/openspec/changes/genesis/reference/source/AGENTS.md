@@ -49,7 +49,7 @@ change is checked against.
   is proposed to the owner and applied in one change to every open branch.
   Appending a value to `keyword_kind`, `errc` or `error_kind` is not a change
   of the contract; reusing or reordering one is forbidden.
-- **The errors are fixed.** `errc`'s values 1 to 23 never change and are
+- **The errors are fixed.** `errc`'s values 1 to 24 never change and are
   never reused; a new error takes the next value. The category's name,
   `webcpp.json_schema`, and its identity, `0x6a736368656d6100`, never change
   either. `test/errors_test.cpp` pins them.

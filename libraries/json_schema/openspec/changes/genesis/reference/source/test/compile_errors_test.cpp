@@ -149,11 +149,16 @@ void cycles() {
                           "$defs": {"t": {"$dynamicAnchor": "t"}}}}})",
                "/$ref", "/$ref -> urn:in#/$dynamicRef");
     refused_at(R"({"$dynamicRef": "#"})", "/$dynamicRef", "/$dynamicRef");
-    // Through a later subschema of each list, and in a schema nothing reaches.
+    // Through a later subschema of each list.
     refused_at(R"({"oneOf": [true, {"$ref": "#"}]})", "/oneOf", "/oneOf -> /oneOf/1/$ref");
     refused_at(R"({"dependentSchemas": {"a": true, "b": {"$ref": "#"}}})", "/dependentSchemas",
                "/dependentSchemas -> /dependentSchemas/b/$ref");
-    refused_at(R"({"$defs": {"a": {"$ref": "#/$defs/a"}}})", "/$defs/a/$ref", "/$defs/a/$ref");
+    const auto unused = validator.compile(
+        *js::parse(R"({"$defs": {"a": {"$ref": "#/$defs/a"}}, "type": "integer"})"));
+    if (BOOST_TEST(unused.has_value())) {
+        BOOST_TEST(unused->is_valid(boost::json::value(1)));
+        BOOST_TEST(!unused->is_valid(boost::json::value(nullptr)));
+    }
     // A keyword that descends into the instance consumes it.
     for (const std::string_view schema : {
              R"({"properties": {"a": {"$ref": "#"}}})",
@@ -215,16 +220,17 @@ void chains() {
         "a": {"allOf": [true, {"not": {"$ref": "#/$defs/b"}}]}, "b": true}})";
     BOOST_TEST_EQ(where(mixed, 5), "compiled");
     BOOST_TEST_EQ(where(mixed, 4), "/anyOf");
-    // A chain met again from elsewhere counts whole, in a schema nothing refers to too.
-    constexpr std::string_view again = R"({"$defs": {
+    // A chain met again from another child location counts its shared suffix.
+    constexpr std::string_view again = R"({"properties": {
+        "a": {"$ref": "#/$defs/a"}, "z": {"$ref": "#/$defs/z"}}, "$defs": {
         "a": {"$ref": "#/$defs/b"}, "b": {"$ref": "#/$defs/c"}, "c": true,
         "z": {"$ref": "#/$defs/a"}}})";
-    BOOST_TEST_EQ(where(again, 3), "compiled");
-    BOOST_TEST_EQ(where(again, 2), "/$defs/z/$ref");
+    BOOST_TEST_EQ(where(again, 4), "compiled");
+    BOOST_TEST_EQ(where(again, 3), "/properties/z/$ref");
     // A $dynamicRef is one step to whatever it may find.
     constexpr std::string_view dynamic = R"({"$id": "urn:root", "$defs": {
-        "t": {"$dynamicAnchor": "t", "$ref": "#/$defs/a"}, "a": {"$ref": "#/$defs/b"}, "b": true,
-        "in": {"$id": "urn:in", "$dynamicRef": "#t", "$defs": {"t": {"$dynamicAnchor": "t"}}}}})";
+        "t": {"$dynamicAnchor": "t", "$ref": "#/$defs/a"}, "a": {"$ref": "#/$defs/b"}, "b": true},
+        "items": {"$id": "urn:in", "$dynamicRef": "#t", "$defs": {"t": {"$dynamicAnchor": "t"}}}})";
     BOOST_TEST_EQ(where(dynamic, 3), "compiled");
     BOOST_TEST_EQ(where(dynamic, 2), "urn:in#/$dynamicRef");
     // What descends into the instance starts another.

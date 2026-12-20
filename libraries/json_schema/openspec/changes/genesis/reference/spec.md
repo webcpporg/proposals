@@ -271,6 +271,7 @@ enum class errc : int {
     unsupported_regex = 21,     // a valid pattern the regex backend cannot run
     dangerous_regex = 22,       // a pattern the backend is not proven safe for
     duplicate_keyword = 23,     // a keyword under its old name and its new one (section 6.2)
+    schema_analysis_limit = 24, // the reachability analysis ran out of steps
 };
 
 const boost::system::error_category& error_category() noexcept;   // "webcpp.json_schema"
@@ -510,6 +511,7 @@ struct basic_compile_options {
     bool validate_schema = true;                     // S5: check against the meta-schema
     std::span<const basic_vocabulary<Traits>> vocabularies = {};
     std::size_t max_schema_depth = default_max_schema_depth;
+    std::size_t max_schema_analysis_steps = 1'048'576;
 };
 
 enum class collect : std::uint8_t { errors, errors_and_annotations, everything };
@@ -1394,14 +1396,16 @@ scope that holds a dynamic anchor of that name (2020-12), or applies
 2019-09's `$recursiveAnchor` rule for `form = recursive`; the suite is the
 oracle for both.
 
-Before lowering, the compiler builds the graph of in-place edges (the
-applicators of 7.4 and `not`; every keyword that descends into a member, an
-item, a property name or decoded content consumes) and refuses a cycle made
-of in-place edges alone with `errc::reference_cycle`, naming the keyword
-locations around it (S5). A `$dynamicRef` adds an edge to every candidate,
-through one vertex for each anchor name, so the search stays linear.
-Reaching one node twice without a cycle is fine
-(`infinite-loop-detection.json`).
+Before lowering, the compiler checks in-place calls, including `not`.
+Its first graph shares the candidates of a `$dynamicRef` by name. A
+possible failure is rechecked from the root, with a node and its
+outermost bindings making up a state. A call on a child instance can
+reach another state but cannot close an in-place cycle or extend an
+in-place chain. A cycle of reachable in-place states is
+`errc::reference_cycle`, naming the keyword locations around it (S5).
+If discovery exceeds `max_schema_analysis_steps`, compile reports
+`errc::schema_analysis_limit`. Reaching one state twice by different
+paths does not form a cycle (`infinite-loop-detection.json`).
 
 ### 7.6 The depth limit
 

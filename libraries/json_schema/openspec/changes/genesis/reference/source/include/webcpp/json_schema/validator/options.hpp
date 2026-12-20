@@ -210,6 +210,14 @@ struct basic_compile_options {
      of its length.
     */
     std::size_t max_schema_depth = default_max_schema_depth;
+
+    /**
+     The budget of the scope analysis used to recheck a possible cycle or a long chain.
+
+     Past it the compile returns @ref errc::schema_analysis_limit. Zero allows only the first
+     check, which accepts a schema when all candidate paths are safe.
+    */
+    std::size_t max_schema_analysis_steps = 1'048'576;
 };
 
 /** The compile options of the default traits. */
