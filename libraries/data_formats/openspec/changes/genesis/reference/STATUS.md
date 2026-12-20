@@ -13,6 +13,45 @@ component trees are migration inputs. Results obtained on them do not qualify th
 | CBOR Wire mapping | [wire/mapping](https://github.com/webcpporg/cbor/tree/wire/mapping) at `699f805` |
 | Codecs direct input | [wire/decode-into](https://github.com/webcpporg/codecs/tree/wire/decode-into) |
 
+## Integrated qualification on 20 December 2026
+
+The [tested revision](https://github.com/webcpporg/proposals/commit/b47733ca09cbf419ec3107c7f2611cd212b5303e)
+has Data Formats tree `51738be0fd5a429df1885ad996f0a75e57e1697c`.
+The build used Wire from the same revision, Codecs `7378a830`,
+Config `a0a2954`, Secure `2bb3cb1`, Document `e435ca9` and C++23.
+The following counts cover Data Formats alone. The test columns include
+header checks and required compiler rejections on B2 platforms. Browser
+rows count portable programs only.
+
+| Platforms | Tests on | Tests off | Examples per mode |
+|---|---:|---:|---:|
+| Apple Clang 21, Linux GCC 14.2, Linux Clang 18.1, MSVC 14.5 x64 Debug | 405 | 412 | 45 |
+| WASIp2, WASIp3, Emscripten 6.0.11 | 401 | 408 | 45 |
+| Chrome for Testing 155.0.8059.39, Firefox 148.0.2 revision 1511 | 108 | 108 | 45 |
+
+Every listed platform passed its row. Four allocation checks require a
+native host. The browser runs embedded all 31 BSON corpus files at the
+path compiled into the test. Firefox warned about legacy Wasm exception
+instructions in exception-enabled programs. The build flags were unchanged.
+
+The shared qualification with Wire and selected Codecs clients covered
+337 contracts. All 5,936 applicable combinations passed. The other 130
+were excluded by contract and platform. These are program-level results.
+The Apple sanitizer suite passed. Fourteen fuzz targets completed 140,000
+seeded invocations across both modes. All four documentation checks and
+the selected Apple lint checks passed. The full Linux lint verdict and
+isolated performance measurements are separate.
+
+Independent allocator probes exercised all six formats on Apple Clang,
+Linux GCC and Clang, and MSVC 14.5. The Windows run recovered in each
+of 680 isolated processes. With only the outer vector reserved, every
+format reached row staging before the first refusal. The request used
+16 bytes aligned to eight. No incomplete row was published. The tracked
+resources had zero live allocations after cleanup. Deliberate allocation
+refusal was confined to exception-enabled runs. These results cover
+the tested nested vectors. A refusal inside another non-throwing checked
+iterator constructor or move can still terminate an MSVC debug process.
+
 ## Refusal of malformed BSON scopes
 
 At `2bacff80`, a native JavaScript-with-scope event containing a bad
@@ -27,8 +66,8 @@ the stable input during that traversal.
 Apple Clang 21 passed the public consumer and bridge regression with
 exceptions on and off. The tests compare the complete prefix, position,
 error and final output after retry. They include a malformed nested
-document following a valid field. Full cross-platform qualification and
-the performance assessment of the additional scope traversal are pending.
+document following a valid field. The cross-platform suite above
+includes this regression. The cost of the extra traversal remains unmeasured.
 
 ## Deferred delivery and bounded output
 
@@ -49,7 +88,7 @@ Apple Clang 21 with Boost 1.93 passed 24 focused programs in each exception
 mode, including the public reproducers and separate reference-parameter
 clients. The selected formatting and rules checks passed. All 20 selected
 clang-tidy commands passed. These checks cover the changed paths only.
-Full qualification of this revision remains pending.
+The integrated results above cover the corrected writers.
 
 ## BSON relaxed real numbers
 
@@ -93,8 +132,9 @@ compile time. Views and encoders validate contiguous text spans in blocks.
 
 Apple Clang 21 passed the corrected CBOR suite with 37 tests with exceptions,
 38 without and ten example comparisons. The two changed string consumers
-also passed their added tests on the previous implementation. The full
-integration matrix and comparative measurements are pending.
+also passed their added tests on the previous implementation. The integrated
+results above cover the current implementation. Comparative measurements
+remain pending.
 
 ## CBOR direct pull candidate
 
@@ -104,8 +144,8 @@ The machine, cursor, frame storage and text checks at `e391f7d6` passed separate
 Apple Clang 21 and WASIp2 CBOR runs with 75 test registrations and ten example
 comparisons per platform across both exception modes. These include the machine and cursor regression
 suites. The six changed headers compiled individually with Config and Boost.
-The full integration matrix and release comparisons must be repeated on the
-new revision. No latency or memory improvement is claimed.
+The current matrix covers the revised machine. No latency or memory
+improvement is claimed.
 
 ## Shared contracts and release controls
 
@@ -144,8 +184,8 @@ engine and mode. No performance result is inferred from the correctness runs.
 The first Apple Clang adapter run passed six focused targets in both exception modes.
 A subsequent public reuse test reproduced replacement of a reserved string buffer for
 each format. The first full migration build exposed stale includes, binary literals with
-interior zeroes, size refusal expectations and invalid negative cases. The new integration
-suite and release measurements remain under qualification.
+interior zeroes, size refusal expectations and invalid negative cases. The current suite
+includes the corrected tests. Release measurements remain pending.
 
 ## Focused verification
 
@@ -177,8 +217,8 @@ allocator and recreate nodes.
 Chrome for Testing 155.0.8059.39 and Firefox revision 1511 passed the two
 BSON corpus programs in both exception modes in a development build. Firefox
 warned about legacy Wasm exception encoding. The C++23 language probes passed
-on MSVC 14.3 and 14.5. Full browser, Windows, sanitizer and lint verdicts on
-the final revisions remain pending.
+on MSVC 14.3 and 14.5. The integrated results
+above use MSVC 14.5 for Windows.
 
 ## Fragment error handling
 

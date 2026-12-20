@@ -9,6 +9,22 @@ The working implementation passed the targeted Apple Clang test with exceptions 
 and off, including a non-movable PMR target, text input, configuration precedence,
 a bounded input refusal, partial output and recovery.
 
+## Integrated qualification on 20 December 2026
+
+[Codecs `7378a830`](https://github.com/webcpporg/codecs/commit/7378a830d95afa8ecee0d93b62fa3fd95bc6e1ff)
+was tested with Wire and Data Formats at `b47733ca`. Apple Clang 21,
+GCC 14.2 and Clang 18.1 on Linux, MSVC 14.5 x64 Debug, WASIp2, WASIp3,
+Emscripten 6.0.11, Chrome 155.0.8059.39 and Firefox 148.0.2 each passed
+the direct read and value codec tests and the `own_format` example in
+both exception modes. The additional no-exceptions client passed on
+each platform. The direct test includes compile-time checks for secret
+and restricted destinations and for declared byte values.
+
+The separate MSVC 14.5 Codecs suite passed 383 test registrations and
+35 examples. The integrated suite includes a subset of that suite.
+The family tests cover each of the six destination adapters with
+independent inputs. The four documentation gates passed.
+
 ## Standalone reference
 
 [Direct decoding into an existing object](decode_into.cpp) implements
@@ -53,8 +69,8 @@ declaration check in both modes. The four tests for direct decoding,
 value declarations, value codecs and composition passed with exceptions
 enabled and disabled. Focused lint passed on the direct decoding test
 in both modes. The change excludes unnamed types from direct decoding
-and avoids instantiating excluded inner operations. Integrated builds
-and other platforms remain to be checked.
+and avoids instantiating excluded inner operations. The integrated builds
+above include the direct test.
 
 ## Value output size regression
 
@@ -83,4 +99,4 @@ The direct hook is optional. A destination can retain its allocator without
 retaining every allocation or every element. The public guarantee covers
 reuse after failure, including when input ends after partial progress.
 
-Final cross-platform checks and release measurements remain open.
+Full Linux lint and isolated release measurements remain open.

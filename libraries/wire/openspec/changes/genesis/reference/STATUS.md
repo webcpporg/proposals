@@ -4,6 +4,32 @@
 (schema, events, storage, output, projection, forwarding and each header alone), seven compiled examples, the
 documentation page and the cross-format conformance suite (`test/conformance`).
 
+## Integrated qualification on 20 December 2026
+
+Wire tree `bb34ab5e485fdf833f49746166bfde171c052666` and
+[Data Formats](../../../../../data_formats/openspec/changes/genesis/reference/STATUS.md)
+were tested together at
+[`b47733ca`](https://github.com/webcpporg/proposals/commit/b47733ca09cbf419ec3107c7f2611cd212b5303e)
+with WebCPP `16a373ab`, Codecs `7378a830`, Boost 1.93.0 and C++23.
+The core and conformance projects ran with exceptions on and off.
+
+| Platform group | Core test registrations | Conformance | Examples |
+|---|---:|---:|---:|
+| Apple Clang 21, Linux GCC 14.2, Linux Clang 18.1, MSVC 14.5 x64 Debug | 24 | 16 | 7 |
+| WASIp2, WASIp3, Emscripten 6.0.11 | 24 | 16 | 7 |
+
+Each cell counts passing registrations per platform and mode. The core
+column includes compile checks. Chrome for Testing 155.0.8059.39 and
+Firefox 148.0.2 revision 1511 each passed 22 portable test programs
+including conformance and seven examples per mode. All 22 registered
+Wire contracts passed across nine platforms and both modes, giving
+396 executable verdicts. Several contracts share a program.
+
+The Apple sanitizer replay passed. The four documentation gates passed.
+The selected Apple lint checks passed. Full Linux lint and isolated
+release measurements require separate verdicts. The current matrix uses
+MSVC 14.5. The earlier 14.3 language probes are separate.
+
 ## Bounded output
 
 The core exposes the remaining span capacity and a nonmutating group
@@ -27,8 +53,8 @@ and recovery. The [input tests](source/test/input_contracts.cpp) verify
 the next root survives a completed reader's refusal. With exceptions
 enabled they also check interrupted root and mapped value construction.
 Both test programs and their focused lint checks passed on Apple Clang
-21 and the pinned lint toolchain respectively in both modes. Integrated
-builds and release measurements for this change remain pending.
+21 and the pinned lint toolchain respectively in both modes. The integrated
+builds above include both tests. Release measurements remain pending.
 
 ## Contract qualification
 
@@ -65,8 +91,8 @@ changed. Rebuild consumers. The full matrix below predates the integrated tree.
 ## Unified qualification snapshots
 
 The Apple Clang 21 run at `88fa95b` passed 36 registrations and seven example
-transcripts per exception setting. The registrations include the 16 cross-format
-programs. The four documentation gates passed at the same revision. This run
+transcripts per exception setting. That total includes 16 cross-format
+conformance registrations. The four documentation gates passed at the same revision. This run
 used WebCPP `16a373ab9ceb012fd4167529ba007802ad18da2e`, Boost 1.93.0,
 Codecs `ccb2035`, Config `a0a2954`, Secure `2bb3cb1` and Document `e435ca9`.
 
@@ -77,7 +103,7 @@ on Apple Clang 21, GCC 14 and Clang 18 on Linux, WASIp2, WASIp3 and Emscripten
 with and without exceptions. These runs do not establish final matrix coverage.
 
 Both MSVC 14.3 and 14.5 compiled the C++23 lambda and preprocessor probes in
-both modes. The separate full Windows build still needs a final verdict.
+both modes. The current integrated run used MSVC 14.5.
 
 ## Cross-format follow-up
 
@@ -91,8 +117,7 @@ fragments without a count in both CBOR and MessagePack. The focused set
 passed seven registrations per mode on Apple Clang and WASIp2. The two
 conformance programs passed in both modes on Linux GCC 14.
 
-The C++23 language probes are independent of the full Windows suite. Final
-qualification remains open while the platform-specific builds run.
+The C++23 language probes are independent of the full Windows suite.
 
 ## Historical qualification before consolidation
 
@@ -137,7 +162,7 @@ file belongs to the config library, whose pending change fixes them. The pattern
 
 ## Remaining checks
 
-Repeat qualification at the release revisions, including MSVC 14.5, Chrome,
-Firefox, sanitizers, the full lint and performance comparisons on an idle host.
+Finish the full Linux lint audit and the performance comparisons on an idle
+host. Repeat the checks if any exported source or dependency changes.
 The earlier MSVC 14.3 language probes are separate from this release matrix.
 Counts above are executions of registrations, including compile-only checks.

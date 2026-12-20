@@ -6,6 +6,21 @@ is authoritative. This directory contains checks for that implementation and the
 The previous generator and its 20 outputs were retired together after byte comparison
 with a fresh generation. There is no separate installable package in this change.
 
+## Integrated review on 20 December 2026
+
+At [`b47733ca`](https://github.com/webcpporg/proposals/commit/b47733ca09cbf419ec3107c7f2611cd212b5303e)
+the family and Wire checker reported zero problems. Its 19 tests passed
+under Python 3.11 and 3.14. Apple Clang 21 accepted both modes of the
+namespace probe with the staged headers and Boost 1.93.0.
+
+The [conformance suite](../../../../../libraries/wire/openspec/changes/genesis/reference/source/test/conformance/)
+ran the six isolation clients and the per-format programs in both
+exception modes on all nine platforms. The [installed sources](../../../../../libraries/data_formats/openspec/changes/genesis/reference/source/)
+also passed the separate migration and retained-storage checks on Apple
+Clang. The consumer suite had 54 successful runs and six required
+compiler rejections across 30 clients. The incompatible CBOR namespace,
+headers and target changes require rebuilding consumers.
+
 ## Observed checks
 
 - The old facade failed the new checks for component ownership, dependencies and adapters.
@@ -61,5 +76,6 @@ python3 -B "$tools/check_family.py" --compiler clang++ \
 ```
 
 The checker also accepts `--source` and `--wire` to inspect staged library roots. It writes
-no library files. Repeat the repository index and proposal checks with each set of changes. Cross-platform qualification, superproject
-registration and the incompatible CBOR release remain pending.
+no library files. Repeat the repository index and proposal checks with each set of changes. The full Linux lint
+verdict, isolated measurements, superproject registration and the incompatible
+CBOR release remain pending.

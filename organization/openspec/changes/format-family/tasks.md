@@ -8,9 +8,9 @@
 
 ## 2. Qualify the integration
 
-- [ ] 2.1 Verify every independent component target, the CBOR core and the optional integrations on the final reference.
-- [ ] 2.2 Qualify complete typed conversions and retained storage through all six Codecs adapters.
-- [ ] 2.3 Rebuild migrated CBOR applications and document the source and ABI break.
+- [x] 2.1 Verify every independent component target, the CBOR core and the optional integrations on the final reference.
+- [x] 2.2 Qualify complete typed conversions and retained storage through all six Codecs adapters.
+- [x] 2.3 Rebuild migrated CBOR applications and document the source and ABI break.
 - [ ] 2.4 Record the completed cross-platform, lint, documentation and measurement results.
 
 ## 3. Integrate after approval
