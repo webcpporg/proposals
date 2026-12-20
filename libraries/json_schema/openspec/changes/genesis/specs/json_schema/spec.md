@@ -199,7 +199,7 @@ A backend whose strategy is `shared` SHALL pass a threads test, eight threads se
 - **THEN** both pass with no report from either sanitizer
 
 ### Requirement: The URL policy
-A URL policy SHALL resolve a reference against a base as a strict parser does (RFC 3986 5.2), normalize it (6.2.2) with the fragment kept apart, and answer `is_absolute`, whether a reference has a scheme, writing into a `static_string<Capacity>`. The default, `boost_url<4096>`, reads and normalizes with Boost.URL and allocates nothing on the heap; it MUST NOT call `boost::urls::resolve`, it MUST refuse what RFC 3986 refuses and Boost.URL reads, and no text of a schema may make it raise or end the program. A policy answers `boost::system::errc::value_too_large` for a URI longer than the capacity, its dot segments counted; the schema that holds one MUST fail with `errc::invalid_uri`.
+A URL policy SHALL resolve a reference against a base as a strict parser does (RFC 3986 5.2), normalize it (6.2.2) with the fragment kept apart, and answer `is_absolute`, whether a reference has a scheme, writing into a `static_string<Capacity>`. Normalization SHALL preserve percent encodings for reserved octets and decode unreserved octets before removing dot segments. The default, `boost_url<4096>`, reads with Boost.URL, normalizes in the output buffer and allocates nothing on the heap. It MUST avoid `boost::urls::resolve` and MUST refuse URIs that RFC 3986 forbids and Boost.URL accepts. No text of a schema may make it raise or end the program. A policy answers `boost::system::errc::value_too_large` when the joined URI exceeds the capacity with dot segments counted. The schema that holds one MUST fail with `errc::invalid_uri`.
 
 #### Scenario: A relative $id resolves against its base
 - **WHEN** a resource with base `http://example.com/root.json` holds `"$id": "nested/a.json"`
@@ -212,6 +212,14 @@ A URL policy SHALL resolve a reference against a base as a strict parser does (R
 #### Scenario: Dot segments above the root
 - **WHEN** `%2e%2E/%2e%2e/g` is resolved against `http://a/b/`
 - **THEN** the result is `http://a/g`
+
+#### Scenario: Mixed encoded and literal dot segments
+- **WHEN** `%2e/../g` is resolved against `http://a/b/`
+- **THEN** the result is `http://a/g`, as it is for `./../g`
+
+#### Scenario: Escaped reserved characters
+- **WHEN** `http://a/p%3aq?x=%2f` is normalized
+- **THEN** the result is `http://a/p%3Aq?x=%2F`
 
 #### Scenario: A base Boost.URL's resolve stops at
 - **WHEN** `//h` is resolved against `x:%7e`
@@ -407,7 +415,11 @@ A reference's absolute URI, fragment removed, SHALL be looked up among the docum
 - **THEN** the compile fails with `unresolvable_reference`, `what` holding that URI and `where` the reference's location
 
 ### Requirement: Base URIs and resources
-The root's base URI SHALL be `compile_options::base_uri`, else `urn:webcpp:root`. A `$id` (draft 4's `id`) that is not an RFC 3986 URI-reference MUST be `errc::invalid_uri` at its `$id`, and a root whose resolved URI is not an RFC 3986 absolute URI (section 4.3) MUST be `errc::unresolvable_reference`. Each `$id` without a fragment MUST open a resource whose URI is resolved against the enclosing base and normalized; in 2019-09 and 2020-12 an empty fragment is dropped and a non-empty one is `errc::invalid_uri`. Two resources with one URI are `errc::duplicate_resource`. A refusal's `where` SHALL be a JSON Pointer in the root's resource, and `<resource URI>#<pointer>` in any other.
+The root's base URI SHALL be `compile_options::base_uri`, else `urn:webcpp:root`. A relative path that merges with this initial base SHALL use the supplied path before normalization. The normalized retrieval URI SHALL be used for lookup. A `$id` (draft 4's `id`) that is not an RFC 3986 URI-reference MUST be `errc::invalid_uri` at its `$id`, and a root whose resolved URI is not an RFC 3986 absolute URI (section 4.3) MUST be `errc::unresolvable_reference`. Each `$id` without a fragment MUST open a resource whose URI is resolved against the enclosing base and normalized. In 2019-09 and 2020-12 an empty fragment is dropped and a non-empty one is `errc::invalid_uri`. Two resources with one URI are `errc::duplicate_resource`. A refusal's `where` SHALL be a JSON Pointer in the root's resource, and `<resource URI>#<pointer>` in any other.
+
+#### Scenario: A retrieval URI ends in a dot segment
+- **WHEN** the initial base is `http://a/b/..` and the schema has `"$ref": "c"`
+- **THEN** the reference selects `http://a/b/c`
 
 #### Scenario: A fragment in a 2020-12 $id
 - **WHEN** a 2020-12 schema holds `"$id": "http://example.com/a.json#foo"`

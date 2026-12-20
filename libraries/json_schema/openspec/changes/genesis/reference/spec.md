@@ -109,7 +109,7 @@ decisions after approval"; REL marks `WEBCPP_RELEASE_DESIGN.md`.
 | D9 | One engine compiled at runtime into an instruction list; `validate` only runs it; no separate interpreter; the suite is the oracle; build-time compilation out of scope | 7, 20 |
 | D10 | `format` follows each dialect by default (annotation in 4 to 2020-12, assertion in v1); `format_assertion` forces assertion with the extensible set from the options; the suite runs both ways | 10 |
 | D11 | Regex engine: `webcpp::regex`, whose default backend is SRELL through the mirror; the policy stays a template parameter, and its default, `webcpp_regex`, is the only one shipped | 4.2, 3 |
-| D12 | URLs: Boost.URL, extended, never reimplemented; a program using the default URL policy links `/boost//url`; json_schema stays header-only | 4.2, 8 |
+| D12 | URLs: Boost.URL parses URIs, the URL policy resolves and normalizes them, and a program using the default policy links `/webcpp//boost_url`; json_schema stays header-only | 4.2, 8 |
 | S1 | Pipeline `boost::json -> load -> IR -> compile -> plan -> validate -> events -> output`, `IR -> emit(dialect)`; the components; policies grouped in one `traits`; `load`/`compile`/`validate` return `boost::system::result`; a throwing form only when exceptions are enabled | 3, 4 |
 | S2 | `js::validator`, `js::validator_for<D...>`, `js::basic_validator<Traits, D...>`; `compile(doc, compile_options, allocator)` with designated initializers; the compiled schema self-contained, immutable, thread-safe; `is_valid` allocation-free on the common path; `validate(instance, validate_options, allocator)` returning an `outcome` with `errors()` and `to_json(format, storage_ptr)`; hook and resolver are function references; `schema->ir()`; `js::emit` | 4 |
 | S3 | A pattern compiled once, at compile, through webcpp::regex, an invalid pattern fails compile, a runaway search is a validation error; Boost.URL as D12; locale header on every target with exceptions, refused by name under `WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS`; numbers read exactly from text through a `basic_parser` handler, a `double` converted once, `Number` a parameter (`decimal64_t` default), integers exact, `multipleOf` exact | 4.2, 4.4, 12 |
@@ -418,12 +418,11 @@ concept url_policy = requires(std::string_view base, std::string_view ref,
 
 template <std::size_t Capacity = 4096>
 struct boost_url { static constexpr std::size_t capacity = Capacity; /* parsed by Boost.URL,
-    joined as 5.2.2 to 5.2.4 say, normalized in a static_url<Capacity> */ };
+    joined as 5.2.2 to 5.2.4 say, normalized in the caller's static_string<Capacity> */ };
 ```
 
-Resolution writes into a fixed buffer on the stack, then into the schema's
-allocator; Boost.URL's own types never allocate on the heap here. A URI
-longer than the capacity is `errc::invalid_uri`.
+Resolution writes into the caller's fixed buffer without allocation. If the
+joined URI exceeds the capacity, the loader reports `errc::invalid_uri`.
 
 ### 4.3 Dialects (`dialects/dialect.hpp`)
 
@@ -1422,6 +1421,8 @@ on the loader and the compiler.
 ### 8.1 Base URIs and identification
 
 The root's base URI is `compile_options::base_uri`, else `urn:webcpp:root`.
+The loader merges against the supplied retrieval path when resolving a relative
+reference against that base. It uses the normalized retrieval URI for lookup.
 Each `$id` (or `id`) opens a resource whose URI is resolved against the
 enclosing base by the URL policy (D12) and normalized (RFC 3986 section
 6.2.2); a trailing empty fragment is dropped. A node is reachable by its

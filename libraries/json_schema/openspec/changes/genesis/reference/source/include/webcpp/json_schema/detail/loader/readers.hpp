@@ -404,7 +404,7 @@ private:
     /** The diagnostic of `code` at `path_`, a pointer in the current resource. */
     diagnostic refusal_at_path(boost::system::error_code code, std::string_view what) {
         if (current_ != ir::resource_id{0}) {
-            make_absolute(path_, doc.string(resources[current_].uri));
+            make_absolute(path_, doc.string(resources[current_].uris.canonical));
         }
         return make_diagnostic(code, path_, what);
     }

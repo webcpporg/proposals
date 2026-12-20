@@ -238,9 +238,9 @@ policy stays a template parameter.
   global state).
 
 **The policy joins the base and the reference itself** (task 2.1, 2026-12-15). Boost.URL parses
-both and normalizes the result; RFC 3986's pseudocode of 5.2.2 to 5.2.4, about 60 lines, stands
-in place of `boost::urls::resolve`, which in Boost 1.92, over 2.8 million pairs of a base and a
-reference:
+both. The policy follows RFC 3986 sections 5.2.2 to 5.2.4 when joining them. In a test of
+2.8 million pairs of a base and a reference, Boost 1.92's `boost::urls::resolve` had three
+problems.
 
 - merges the path of a reference that has the base's scheme (`urn:x` against `urn:a/b/c` gives
   `urn:a/b/x`), which the RFC allows only to parsers that are not strict, and which would give
@@ -255,6 +255,13 @@ reference:
 A string is held to RFC 3986 by `detail/uri/rfc3986.hpp` first, since Boost.URL also reads `[` in
 a query, a second `#` and a zone identifier. **Alternative:** mending what `resolve` gives; the
 assertion fails inside it, and a merged path cannot be told from a right one.
+
+The policy normalizes the joined URI in the output buffer. Boost.URL's `normalize()` also decodes
+escapes for reserved characters that the component allows, which can give distinct schemas the
+same URI. The policy decodes only unreserved octets, including encoded dots before dot-segment
+removal. The loader retains the supplied retrieval path for merging and uses its normalized URI
+for lookup, so a trailing `/..` in a retrieval URI cannot change which directory a relative
+reference is merged into.
 
 ### D7. Blaze's ideas only
 

@@ -151,6 +151,62 @@ js::result<js::schema> compile(std::string_view schema, const js::compile_option
     return compiled;
 }
 
+void normalization_preserves_resource_identity() {
+    js::registry registry;
+    BOOST_TEST(registry.add("http://a/p:q", boost::json::value(true)).has_value());
+    BOOST_TEST(registry.add("http://a/x", boost::json::value(true)).has_value());
+    int calls = 0;
+    auto resolve =
+        [&](std::string_view uri,
+            const boost::json::storage_ptr& storage) -> boost::system::result<boost::json::value> {
+        ++calls;
+        BOOST_TEST_EQ(uri, "http://a/p%3Aq");
+        return boost::json::value(false, storage);
+    };
+    const js::compile_options options{.registry = &registry, .resolver = js::resolver_ref(resolve)};
+    const auto encoded = compile(R"({"$ref": "http://a/p%3aq"})", options);
+    if (encoded) {
+        BOOST_TEST(!valid(*encoded, "null"));
+    }
+    const auto literal = compile(R"({"$ref": "http://a/p:q"})", options);
+    if (literal) {
+        BOOST_TEST(valid(*literal, "null"));
+    }
+    BOOST_TEST_EQ(calls, 1);
+
+    const auto dots = compile(R"({
+        "allOf": [{"$ref": "http://a/b/%2e/../x"}, {"$ref": "http://a/b/./../x"}]
+    })",
+                              {.registry = &registry});
+    if (dots) {
+        BOOST_TEST(valid(*dots, "null"));
+    }
+}
+
+void relative_uris_use_the_retrieval_path() {
+    js::registry registry;
+    BOOST_TEST(registry.add("http://a/b/c", boost::json::value(true)).has_value());
+    BOOST_TEST(registry.add("http://a/c", boost::json::value(false)).has_value());
+    const js::compile_options options{.registry = &registry, .base_uri = "http://a/b/..#old"};
+    const auto reference = compile(R"({"$ref": "c"})", options);
+    if (reference) {
+        BOOST_TEST(valid(*reference, "null"));
+        BOOST_TEST_EQ(reference->ir().string(reference->ir().resources()[0].uri), "http://a/");
+    }
+    const auto declared = validator.load(boost::json::parse(R"({"$id": "c"})"), options);
+    if (BOOST_TEST(declared.has_value())) {
+        BOOST_TEST_EQ(declared->string(declared->resources()[0].uri), "http://a/b/c");
+    }
+    const auto embedded = compile(R"({
+        "$ref": "#/$defs/child",
+        "$defs": {"child": {"$id": "child", "$ref": "c"}}
+    })",
+                                  options);
+    if (embedded) {
+        BOOST_TEST(valid(*embedded, "null"));
+    }
+}
+
 void fragment_references_obey_the_url_capacity() {
     constexpr std::string_view base = "https://example.com/";
     constexpr std::string_view pointer = "#/$defs/";
@@ -576,6 +632,8 @@ int main() {
     recursion_is_a_loop_of_the_plan();
     bases_resources_and_the_registry();
     the_lookup_order_and_the_resolver();
+    normalization_preserves_resource_identity();
+    relative_uris_use_the_retrieval_path();
     fragment_references_obey_the_url_capacity();
     fragment_references_stay_in_their_resource();
     pointer_fragments();

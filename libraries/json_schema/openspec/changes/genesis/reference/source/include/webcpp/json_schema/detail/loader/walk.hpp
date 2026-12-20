@@ -270,15 +270,16 @@ private:
     }
 
     /**
-     The base URI of the root: `base_uri`, normalized, without its fragment, or @ref default_base.
+     The root's retrieval URI without its fragment, and its normalized form for lookup.
 
-     @return The URI; or, `where` `"options"`, @ref errc::invalid_uri for a `base_uri` that is no
+     @return Both forms; or, `where` `"options"`, @ref errc::invalid_uri for a `base_uri` that is no
      URI reference, and @ref errc::unresolvable_reference for one that is not absolute.
     */
-    result<ir::string_id> root_base() {
+    result<resource_uris> root_base() {
         const std::string_view given = options_.base_uri;
         if (given.empty()) {
-            return build_.doc.intern(default_base);
+            const ir::string_id uri = build_.doc.intern(default_base);
+            return resource_uris{.canonical = uri, .base = uri};
         }
         if (is_uri_reference(given) && !Traits::url_policy::is_absolute(given)) {
             return make_diagnostic(errc::unresolvable_reference, "options", given);
@@ -286,7 +287,10 @@ private:
         if (!Traits::url_policy::resolve(given, "", resolved())) {
             return make_diagnostic(errc::invalid_uri, "options", given);
         }
-        return build_.doc.intern(resolved());
+        return resource_uris{
+            .canonical = build_.doc.intern(resolved()),
+            .base = build_.doc.intern(rfc3986::before(given, given.find('#'))),
+        };
     }
 
     /**
@@ -358,16 +362,16 @@ private:
      Reserves the root of the document `fetched`, opens its resource and queues it.
 
      @param fetched The document's copy of it, and its exact numbers.
-     @param retrieval The URI it was retrieved by, its base, which finds it whatever its `$id`.
+     @param retrieval Its base before its `$id`, and the normalized URI that still finds it.
      @param inherited The dialect it has without a `$schema`.
      @return Its resource, or the refusal of its `$schema`, of the check or of its `$id`.
     */
     result<ir::resource_id> open_document(const fetched_document<Traits>& fetched,
-                                          ir::string_id retrieval,
+                                          resource_uris retrieval,
                                           const resource_dialect* inherited) {
         const boost::json::value& root = build_.doc.value(fetched.value);
         const ir::resource_id id = build_.resources.reserve({
-            .uri = retrieval,
+            .uris = retrieval,
             .parent = build_.resources.next(),
             .view = fetched.value,
             .exact = fetched.exact,
@@ -384,8 +388,9 @@ private:
             if (!entry) {
                 return entry.error();
             }
-            const std::string_view uri =
-                id == ir::resource_id{0} ? std::string_view() : build_.doc.string(retrieval);
+            const std::string_view uri = id == ir::resource_id{0}
+                                             ? std::string_view()
+                                             : build_.doc.string(retrieval.canonical);
             if (const auto r = (*check)(root, fetched.exact, **entry, uri); !r) {
                 return r.error();
             }
@@ -394,48 +399,51 @@ private:
             return r.error();
         }
         // Not one's own URI: a document without a base names nothing by the default one.
-        if (build_.doc.string(retrieval) != default_base && !build_.resources.name(retrieval, id)) {
-            return build_.refusal(errc::duplicate_resource, ir::empty_pointer,
-                                  build_.doc.string(retrieval));
+        const std::string_view uri = build_.doc.string(retrieval.canonical);
+        if (uri != default_base && !build_.resources.name(retrieval.canonical, id)) {
+            return build_.refusal(errc::duplicate_resource, ir::empty_pointer, uri);
         }
         return id;
     }
 
     /**
      Opens the resource `id`, whose root is `object`: its dialect, and its URI, its `$id` resolved
-     against `base`, else `base`. The current resource is the one its `place` is in.
+     against the inherited base, or that base when there is no `$id`. The current resource is the
+     one its `place` is in.
 
      @return Nothing, or the refusal of its `$schema` or its `$id`, at its place:
      @ref errc::duplicate_resource when another resource has its URI.
     */
     result<void> open_resource(ir::resource_id id, const boost::json::object* object,
-                               ir::string_id base, const resource_dialect* inherited) {
+                               resource_uris uris, const resource_dialect* inherited) {
         const ir::pointer_id where = build_.resources[id].place;
         const auto entry = dialect_of(object, inherited, where);
         if (!entry) {
             return entry.error();
         }
-        ir::string_id uri = base;
         if (object != nullptr) {
             const auto written = read_id(*object, where);
             if (!written) {
                 return written.error();
             }
-            if (*written && !(*written)->uri.empty()) {
-                if (!Traits::url_policy::resolve(build_.doc.string(base), (*written)->uri,
-                                                 resolved())) {
-                    return build_.refusal_at_member(errc::invalid_uri, where, "$id",
-                                                    (*written)->written);
+            if (*written) {
+                if (!(*written)->uri.empty()) {
+                    if (!Traits::url_policy::resolve(build_.doc.string(uris.base), (*written)->uri,
+                                                     resolved())) {
+                        return build_.refusal_at_member(errc::invalid_uri, where, "$id",
+                                                        (*written)->written);
+                    }
+                    uris.canonical = build_.doc.intern(resolved());
                 }
-                uri = build_.doc.intern(resolved());
+                uris.base = uris.canonical;
             }
         }
-        if (!build_.resources.name(uri, id)) {
+        if (!build_.resources.name(uris.canonical, id)) {
             return build_.refusal_at_member(errc::duplicate_resource, where, "$id",
-                                            build_.doc.string(uri));
+                                            build_.doc.string(uris.canonical));
         }
         auto& resource = build_.resources[id];
-        resource.uri = uri;
+        resource.uris = uris;
         resource.entry = *entry;
         return {};
     }
@@ -501,7 +509,7 @@ private:
     result<ir::node_id> target_of(const open_reference& ref) {
         build_.enter(ref.resource);
         const std::string_view written = build_.doc.string(ref.uri);
-        const std::string_view base = build_.doc.string(build_.resources[ref.resource].uri);
+        const std::string_view base = build_.doc.string(build_.resources[ref.resource].uris.base);
         if (!Traits::url_policy::resolve(base, written, resolved())) {
             return build_.refusal(errc::invalid_uri, ref.where, written);
         }
@@ -533,7 +541,8 @@ private:
         if (!fetched) {
             return fetched.error();
         }
-        auto opened = open_document(*fetched, name, build_.resources[ref.resource].entry);
+        auto opened = open_document(*fetched, {.canonical = name, .base = name},
+                                    build_.resources[ref.resource].entry);
         if (!opened) {
             return opened.error();
         }
@@ -589,7 +598,7 @@ private:
         }
         if (opens) {
             const loading_resource<Traits>& outer = build_.resources[resource.parent];
-            if (auto r = open_resource(p.resource, p.value->if_object(), outer.uri, outer.entry);
+            if (auto r = open_resource(p.resource, p.value->if_object(), outer.uris, outer.entry);
                 !r) {
                 return r;
             }

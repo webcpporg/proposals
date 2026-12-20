@@ -58,14 +58,23 @@ struct resource_dialect {
     std::string_view custom{};
 };
 
+/** The two forms of a resource's URI used while loading it. */
+struct resource_uris {
+    /** The normalized URI used for names and locations. */
+    ir::string_id canonical{};
+
+    /** The base used before path merging, which can be an unnormalized retrieval URI. */
+    ir::string_id base{};
+};
+
 /**
  A resource of a load: reserved where its root is found, opened when the walk reaches it, which
  gives it its URI and its dialect.
 */
 template <class Traits>
 struct loading_resource {
-    /** Its URI, once it is open. */
-    ir::string_id uri{};
+    /** Its URIs, once it is open. */
+    resource_uris uris{};
 
     /** How it is read; null until it is open. */
     const resource_dialect* entry = nullptr;
@@ -147,7 +156,7 @@ public:
     void add_to(ir::basic_document<Traits>& document) const {
         for (const resource_type& r : resources_) {
             document.add_resource({
-                .uri = r.uri,
+                .uri = r.uris.canonical,
                 .source_dialect = r.entry->dialect->id,
                 .root = r.root,
                 .parent = r.parent,

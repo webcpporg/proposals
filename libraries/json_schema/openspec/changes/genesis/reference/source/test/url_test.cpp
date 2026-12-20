@@ -135,6 +135,22 @@ void normalized() {
     BOOST_TEST_EQ(resolved("x:/a", "/b/..//c"), "x:/.//c");
 }
 
+void reserved_escapes_keep_their_meaning() {
+    BOOST_TEST_EQ(resolved("http://a/", "p%3aq"), "http://a/p%3Aq");
+    BOOST_TEST_EQ(resolved("http://a/", "./p:q"), "http://a/p:q");
+    BOOST_TEST_EQ(resolved("http://a/", "?x=%2f#%2f"), "http://a/?x=%2F#%2F");
+    BOOST_TEST_EQ(resolved("http://a/", "?x=/#/"), "http://a/?x=/#/");
+    BOOST_TEST_EQ(resolved("http://a/", "//%41%21:Pa%2ass@EX%41MPLE%2a:/"),
+                  "http://A%21:Pa%2Ass@example%2A:/");
+}
+
+void encoded_and_literal_dot_segments_are_equivalent() {
+    BOOST_TEST_EQ(resolved("http://a/b/", "%2e/../x"), "http://a/x");
+    BOOST_TEST_EQ(resolved("http://a/b/", "./../x"), "http://a/x");
+    BOOST_TEST_EQ(resolved("http://a/", "http://a/b/%2e/../x"), "http://a/x");
+    BOOST_TEST_EQ(resolved("http://a/", "http://a/b/./../x"), "http://a/x");
+}
+
 void refused() {
     for (const std::string_view ref : {
              "a b",
@@ -173,6 +189,16 @@ void bounded() {
     boost::static_strings::static_string<url::capacity> large;
     BOOST_TEST(url::resolve("http://a/", tail, large).error() ==
                boost::system::errc::value_too_large);
+    // The escaped dot and the parent segment count toward the merged size.
+    constexpr std::string_view ref = "%2e/../x";
+    constexpr std::string_view prefix = "http://a/";
+    const std::string base = std::string(prefix) +
+                             std::string(url::capacity - prefix.size() - ref.size() - 1, 'x') +
+                             "/b";
+    BOOST_TEST_EQ(resolved(base, ref), "http://a/x");
+    BOOST_TEST(url::resolve(base, "%2e/../xx", large).error() ==
+               boost::system::errc::value_too_large);
+    BOOST_TEST(large.empty());
 }
 
 // RFC 3986 5.2.2 to 5.2.4 as its pseudocode reads, over strings.
@@ -388,8 +414,7 @@ void every_result_is_normal_and_fits() {
     }
 }
 
-// Boost.URL's static_url raises past its capacity, and ends a program without exceptions: at
-// every capacity the answer is the whole URI or value_too_large.
+// At every capacity the answer is the whole URI or value_too_large.
 template <std::size_t... Capacities>
 void at_every_capacity(std::index_sequence<Capacities...> /*capacities*/) {
     for (const std::string_view base : {"x:/a", "x:a", "x://h", "x://h/a/b?q"}) {
@@ -437,6 +462,8 @@ int main() {
     the_rfc_s_abnormal_examples();
     a_reference_with_a_scheme_stands_alone();
     normalized();
+    reserved_escapes_keep_their_meaning();
+    encoded_and_literal_dot_segments_are_equivalent();
     refused();
     bounded();
     every_combination_agrees_with_the_rfc();
