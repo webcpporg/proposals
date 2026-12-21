@@ -196,7 +196,7 @@ A few rules sit behind the table:
   ignored. A `$ref` that has siblings which assert, anything but annotations,
   is written `"allOf": [{"$ref": ...}]` in those dialects, with the schemas of
   the node's own `allOf` after it, so that the schema keeps the verdicts it
-  had.
+  had. A reference to a schema inside that array uses its new index.
 * An unknown keyword that the target would read as its own keyword has no form
   either: a custom meta-schema that left out the validation vocabulary makes
   `minimum` an annotation, and writing it as `minimum` under the standard
@@ -218,7 +218,17 @@ every place that needs it holds a `$ref` to it. A definition keeps its own name
 and place, and the number of a generated name skips any a definition already
 has, so that emitting a schema again gives the same text. A `$ref` is written
 from where its target now is, and a schema from another document that a
-reference reaches is embedded as `__resource0`, with its `$id`.
+reference reaches is embedded with its `$id`, under the first available
+`__resource<N>` name in the root's definitions. If only references reach a
+schema inside a plain value, such as an unknown keyword's, the emitter writes
+it once under the definitions of the resource that holds it. Every `$ref` or
+`$dynamicRef` to the schema points there.
+
+In 2020-12, a `$dynamicRef` with a JSON Pointer is written from the new
+location of its initial target. A named fragment keeps its anchor name;
+across resources it uses the `$id` of the resource that holds the anchor.
+This preserves both plain anchor references and lookups in the dynamic
+scope.
 
 OpenAPI 3.0 has no definitions inside a schema. The definitions of the root, the
 shared nodes and the embedded documents are in `emitted::components`, in that

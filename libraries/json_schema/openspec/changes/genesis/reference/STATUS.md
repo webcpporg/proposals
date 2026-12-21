@@ -1,9 +1,9 @@
 # webcpp::json_schema: where the implementation stopped, and how to resume
 
 Written 2026-10-12, when this proposal revived the library; rewritten 2026-12-09, updated
-2026-12-20. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
-`source/` is the library's tree at `65e0c9d`, 2026-12-19, with the review's fixes and E3's work
-since, which are committed in this repository only. The
+2026-12-21. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
+`source/` is the library's tree at `65e0c9d`, 2026-12-19, with the review's fixes and the E3
+and E4 work since, which are committed in this repository only. The
 earlier snapshot (branch `e1` at `80c3b69`) and `source-wip/` (task E1.10 in progress) are in this repository's
 history.
 
@@ -195,6 +195,14 @@ was the example, which has no GCC target here. clang-format and the wasi-sdk cla
 nothing in the lines this task adds. The lint fails as the plan's note says. doc-check passes;
 the page was not built with MrDocs or Asciidoctor. `openspec validate` was not run: the CLI is
 not installed here.
+
+The E4 reference fixes rebuild `$dynamicRef` from its resolved target, place hidden targets in
+their resource's definitions, choose unused names for embedded resources, and use the emitted
+`allOf` indexes in pointers. On 2026-12-21, fresh builds of these fixes passed the emitter,
+its three header-alone tests, the `json_schema_emit` example, and the 2020-12 round trip on native,
+wasip2, wasip3 and Emscripten. Each round trip reported 1,454 passes, 883 known failures, zero
+unexpected failures and zero stale entries. The native emitter test also passed with exceptions
+disabled.
 
 E2 review, on 2026-12-20: with the suite pinned at `5b0ee16`, the verdict and output runners
 share one list. In standalone builds, each has 1,457 passes, 880 matching compile refusals

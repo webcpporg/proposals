@@ -390,7 +390,6 @@ private:
         dependencies_written_ = false;
         const std::span<const ir::keyword> keywords = doc_.keywords(node_);
         beside_prefix_items_ = doc_.find(node_, ir::keyword_kind::prefix_items) != nullptr;
-        wraps_ref_ = hides_siblings_of_ref(keywords);
         obj_.reserve(keywords.size() + 6);
         if (auto r = write_preamble(); !r) {
             return r;
@@ -415,22 +414,6 @@ private:
         queue_children(*t.slot);
         queue_components();
         return {};
-    }
-
-    // Whether the node has a `$ref` beside a keyword that evaluates, where the target ignores
-    // everything beside a `$ref`.
-    [[nodiscard]] bool hides_siblings_of_ref(std::span<const ir::keyword> keywords) const noexcept {
-        if (!forms_.ref_hides_siblings()) {
-            return false;
-        }
-        bool has_ref = false;
-        bool has_sibling = false;
-        for (const ir::keyword& kw : keywords) {
-            has_ref = has_ref || kw.kind == ir::keyword_kind::ref;
-            has_sibling =
-                has_sibling || (kw.kind != ir::keyword_kind::ref && !is_annotation(kw.kind));
-        }
-        return has_ref && has_sibling;
     }
 
     // The nodes written under the components, whose slots are found once all are in place.
@@ -595,23 +578,28 @@ private:
     }
 
     [[nodiscard]] result<void> write_payload(const ir::keyword& kw, const ir::subschema_list& l) {
-        if (wraps_ref_ && kw.kind == ir::keyword_kind::all_of) {
+        if (plan_.of(node_).wraps_ref && kw.kind == ir::keyword_kind::all_of) {
             const ir::keyword* ref = doc_.find(node_, ir::keyword_kind::ref);
             return &kw < ref ? write_all_of(ref, &kw) : result<void>();
         }
         const std::string_view key = name_of(kw);
-        const std::span<const ir::node_id> nodes = doc_.nodes(l.nodes);
         boost::json::array items(storage_);
-        items.reserve(nodes.size());
+        add_elements(items, key, kw.kind, doc_.nodes(l.nodes));
+        obj_.emplace(key, std::move(items));
+        return {};
+    }
+
+    void add_elements(boost::json::array& items, std::string_view key, ir::keyword_kind kind,
+                      std::span<const ir::node_id> nodes) {
+        items.reserve(items.size() + nodes.size());
         for (std::size_t i = 0; i < nodes.size(); ++i) {
             bool task = false;
             items.push_back(child_value(nodes[i], {}, task));
             if (task) {
-                children_.push_back(element_of(key, static_cast<std::uint32_t>(i), nodes[i]));
+                const auto index = plan_.output_index(node_, kind, static_cast<std::uint32_t>(i));
+                children_.push_back(element_of(key, index, nodes[i]));
             }
         }
-        obj_.emplace(key, std::move(items));
-        return {};
     }
 
     [[nodiscard]] result<void> write_payload(const ir::keyword& kw, const ir::named_subschemas& m) {
@@ -667,11 +655,18 @@ private:
         }
         for (ir::node_id n = plan_.of(node_).first_definition; n != ir::no_node;
              n = plan_.of(n).next_definition) {
-            add_definition(defs, key, "__schema", plan_.of(n).number, n);
+            if (auto r = add_definition(defs, key, schema_definition_prefix, plan_.of(n).number, n);
+                !r) {
+                return r;
+            }
         }
         if (node_ == plan_.root()) {
             for (const ir::node_id n : plan_.embedded()) {
-                add_definition(defs, key, "__resource", plan_.of(n).resource_number, n);
+                if (auto r = add_definition(defs, key, resource_definition_prefix,
+                                            plan_.of(n).resource_number, n);
+                    !r) {
+                    return r;
+                }
             }
         }
         if (!components && !local.empty()) {
@@ -697,25 +692,31 @@ private:
         }
     }
 
-    void add_definition(boost::json::object& defs, std::string_view key, std::string_view stem,
-                        std::uint32_t number, ir::node_id target) {
+    [[nodiscard]] result<void> add_definition(boost::json::object& defs, std::string_view key,
+                                              std::string_view stem, std::uint32_t number,
+                                              ir::node_id target) {
         std::pmr::string& name = names_.emplace_back();
         name += stem;
         name += std::to_string(number);
-        defs.emplace(name, boost::json::value(storage_));
+        if (!defs.emplace(name, boost::json::value(storage_)).second) {
+            std::pmr::string where(scratch_);
+            plan_.write_pointer(target, true, false, where);
+            return make_diagnostic(errc::unrepresentable, where, name);
+        }
         placed_[static_cast<std::size_t>(target)] = 1;
         if (forms_.components()) {
             component_tasks_.push_back({.name = name, .node = target});
         } else {
             children_.push_back(member_of(key, name, target));
         }
+        return {};
     }
 
     [[nodiscard]] result<void> write_payload(const ir::keyword& kw, const ir::reference& r) {
         if (r.target == ir::no_node) {
             return refuse(source_name(kw));
         }
-        if (wraps_ref_) {
+        if (plan_.of(node_).wraps_ref) {
             const ir::keyword* all_of = doc_.find(node_, ir::keyword_kind::all_of);
             return all_of == nullptr || &kw < all_of ? write_all_of(&kw, all_of) : result<void>();
         }
@@ -730,22 +731,30 @@ private:
         const auto* target = std::get_if<ir::reference>(&ref->data);
         boost::json::array items(storage_);
         items.push_back(reference_value(target->target));
-        std::span<const ir::node_id> nodes;
         if (all_of != nullptr) {
-            nodes = doc_.nodes(std::get<ir::subschema_list>(all_of->data).nodes);
-        }
-        for (std::size_t i = 0; i < nodes.size(); ++i) {
-            bool task = false;
-            items.push_back(child_value(nodes[i], {}, task));
-            if (task) {
-                children_.push_back(
-                    element_of("allOf", static_cast<std::uint32_t>(i + 1), nodes[i]));
-            }
+            add_elements(items, "allOf", ir::keyword_kind::all_of,
+                         doc_.nodes(std::get<ir::subschema_list>(all_of->data).nodes));
         }
         obj_.emplace("allOf", std::move(items));
         return {};
     }
 
+    // The anchor `name` of `target`: `#name` from the current node's resource, the URI of the
+    // target's resource first from any other.
+    [[nodiscard]] std::pmr::string named_address(ir::node_id target, std::string_view name) const {
+        std::pmr::string out(scratch_);
+        const ir::resource_id there = doc_.at(target).resource;
+        if (there != doc_.at(node_).resource) {
+            out += doc_.string(doc_.resources()[static_cast<std::size_t>(there)].uri);
+        }
+        out += '#';
+        out += name;
+        return out;
+    }
+
+    // `$dynamicRef` is written from where its initial target now is: a JSON Pointer as a `$ref`
+    // writes one, a name as the same name, which keeps the lookup in the dynamic scope. 2019-09's
+    // `$recursiveRef` is written as it was.
     [[nodiscard]] result<void> write_payload([[maybe_unused]] const ir::keyword& kw,
                                              const ir::dynamic_reference& r) {
         const bool recursive = r.form == ir::dynamic_form::recursive;
@@ -753,7 +762,14 @@ private:
         if (recursive ? !forms_.is_2019() : !forms_.is_2020()) {
             return refuse(name);
         }
-        obj_.emplace(name, boost::json::string(doc_.string(r.uri), storage_));
+        if (recursive) {
+            obj_.emplace(name, boost::json::string(doc_.string(r.uri), storage_));
+            return {};
+        }
+        const std::string_view anchor = doc_.string(r.anchor);
+        const std::pmr::string uri =
+            anchor.empty() ? address(r.initial_target) : named_address(r.initial_target, anchor);
+        obj_.emplace(name, boost::json::string(uri, storage_));
         return {};
     }
 
@@ -1031,7 +1047,6 @@ private:
     bool defs_written_ = false;
     bool dependencies_written_ = false;
     bool beside_prefix_items_ = false;
-    bool wraps_ref_ = false;
 };
 
 }  // namespace webcpp::json_schema::detail

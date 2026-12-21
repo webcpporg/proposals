@@ -10,11 +10,15 @@
 
  The analysis is one iterative walk. A node is reached by the subschema edges that lead to it,
  and a `$ref` that targets it marks it a target. A node is extracted, written once under its
- resource's `$defs` as `__schema<N>`, when it is a target or is reached more than once, unless it
- is the root, a root of a resource, a definition that already has a name, or a boolean nothing
- refers to. Every cycle of the graph crosses a node that is one of these, or reaches the root, or
- passes a definition, since a cycle entered from outside gives its first node two edges: no
- colouring of the graph is needed to end the writer's descent.
+ resource's `$defs` as `__schema<N>`, when it is a target, is reached more than once or has no
+ place of its own, unless it is the root, a root of a resource, a definition that already has a
+ name, or a boolean nothing refers to. Every cycle of the graph crosses a node that is one of
+ these, or reaches the root, or passes a definition, since a cycle entered from outside gives its
+ first node two edges: no colouring of the graph is needed to end the writer's descent.
+
+ A node has no place of its own when the walk first comes to it through a reference, as to a
+ schema inside a keyword written as a plain value: the reference, `$ref` or `$dynamicRef`, then
+ leads to its definition.
 
  @see "The emitter", in the guide.
 */
@@ -49,6 +53,12 @@ inline constexpr std::uint32_t no_number = 0xFFFF'FFFFU;
 
 /** The URI of a resource whose document had no base: never written as an `$id`. */
 inline constexpr std::string_view default_base_uri = "urn:webcpp:root";
+
+/** The prefix of the definition for an extracted schema. */
+inline constexpr std::string_view schema_definition_prefix = "__schema";
+
+/** The prefix of the definition for an embedded resource. */
+inline constexpr std::string_view resource_definition_prefix = "__resource";
 
 /** What an edge of the graph is. */
 enum class edge_role : std::uint8_t {
@@ -189,6 +199,9 @@ struct node_plan {
     /** Whether a `$ref` targets it. */
     bool ref_target = false;
 
+    /** Whether the output puts the node's `$ref` first in an `allOf` array. */
+    bool wraps_ref = false;
+
     /** Whether it is written once under the definitions, as `__schema<number>`. */
     bool extracted = false;
 
@@ -198,7 +211,7 @@ struct node_plan {
     /** Its name in that `$defs`. */
     ir::string_id defs_name{};
 
-    /** Where it is written in place. */
+    /** Where it is written in place in the target dialect. */
     step_in home;
 
     /** The N of `__schema<N>`, for an extracted node. */
@@ -286,7 +299,8 @@ public:
           fresh_(&scratch),
           pending_(&scratch),
           embedded_(&scratch),
-          reserved_(&scratch) {
+          reserved_schemas_(&scratch),
+          reserved_resources_(&scratch) {
         nodes_.resize(doc.size());
         walk();
         number();
@@ -303,8 +317,21 @@ public:
         return nodes_[static_cast<std::size_t>(n)];
     }
 
-    /** The roots of the resources the output embeds, in order: `__resource<N>` for the Nth. */
+    /** The roots of the resources the output embeds, in their order of first reach. */
     [[nodiscard]] std::span<const ir::node_id> embedded() const noexcept { return embedded_; }
+
+    /**
+     The index a subschema has in an output array, accounting for a prepended `$ref`.
+
+     @param parent The node that holds the array.
+     @param kind The kind of the array's keyword.
+     @param index The subschema's index in the IR.
+     @return The subschema's index in the emitted array.
+    */
+    [[nodiscard]] std::uint32_t output_index(ir::node_id parent, ir::keyword_kind kind,
+                                             std::uint32_t index) const noexcept {
+        return kind == ir::keyword_kind::all_of && of(parent).wraps_ref ? index + 1 : index;
+    }
 
     /**
      Whether `n` stays where it is, whatever reaches it: the root, and the root of any other
@@ -360,22 +387,25 @@ private:
         return r != root_resource_ && doc_.resources()[static_cast<std::size_t>(r)].root == n;
     }
 
-    // The graph of the root, then of every node a reference leads to that it did not reach: a
-    // node of the output's own resource is written under the definitions, the root of any other
-    // resource is embedded.
+    // The graph of the root, then of every node a reference leads to that it did not reach. The
+    // root of a resource other than the output's is embedded; a target the walks still do not
+    // reach, in any resource, is walked on its own, which leaves it no place but a definition.
     void walk() {
-        start(root_, false);
+        start(root_);
         drain();
         // `pending_` grows while it is walked, which a range-for would not survive.
         for (std::size_t i = 0; i < pending_.size(); ++i) {  // NOLINT(modernize-loop-convert)
             const ir::node_id target = pending_[i];
-            if (of(target).visited) {
-                continue;
+            if (doc_.at(target).resource != root_resource_) {
+                const ir::node_id entry = resource_root(target);
+                if (!of(entry).visited) {
+                    embedded_.push_back(entry);
+                    start(entry);
+                    drain();
+                }
             }
-            const bool own = doc_.at(target).resource == root_resource_;
-            const ir::node_id entry = own ? target : resource_root(target);
-            if (!of(entry).visited) {
-                start(entry, !own);
+            if (!of(target).visited) {
+                start(target);
                 drain();
             }
         }
@@ -385,15 +415,24 @@ private:
         return doc_.resources()[static_cast<std::size_t>(doc_.at(n).resource)].root;
     }
 
-    // Starts a walk at `n`; the root of another resource is embedded, and numbered as such.
-    void start(ir::node_id n, bool embedded) {
-        node_plan& p = mutable_of(n);
-        p.visited = true;
+    void start(ir::node_id n) {
+        mutable_of(n).visited = true;
         work_.push_back(n);
-        if (embedded) {
-            p.resource_number = static_cast<std::uint32_t>(embedded_.size());
-            embedded_.push_back(n);
+    }
+
+    // Put a reference in `allOf` where the target would ignore its evaluated siblings.
+    [[nodiscard]] bool wraps_reference(ir::node_id n) const noexcept {
+        if (!forms_.ref_hides_siblings()) {
+            return false;
         }
+        bool has_ref = false;
+        bool has_sibling = false;
+        for (const ir::keyword& kw : doc_.keywords(n)) {
+            has_ref = has_ref || kw.kind == ir::keyword_kind::ref;
+            has_sibling =
+                has_sibling || (kw.kind != ir::keyword_kind::ref && !is_annotation(kw.kind));
+        }
+        return has_ref && has_sibling;
     }
 
     // Walks in preorder, the first subschema of a node first, and records the order.
@@ -402,6 +441,7 @@ private:
             const ir::node_id n = work_.back();
             work_.pop_back();
             order_.push_back(n);
+            mutable_of(n).wraps_ref = wraps_reference(n);
             fresh_.clear();
             for_each_edge(doc_, n, [this, n](const edge& e) { follow(n, e); });
             work_.insert(work_.end(), fresh_.rbegin(), fresh_.rend());
@@ -427,11 +467,20 @@ private:
         ++p.reaches;
         step_in place = e.place;
         place.parent = from;
-        if (e.role == edge_role::defs_entry && p.defs_owner == ir::no_node) {
-            p.defs_owner = from;
-            p.defs_name = e.place.member;
-            p.home = place;
-            reserve_name(doc_.string(e.place.member));
+        if (place.form == token_form::element) {
+            place.index = output_index(from, place.kind, place.index);
+        }
+        if (e.role == edge_role::defs_entry) {
+            const std::string_view name = doc_.string(place.member);
+            reserve_name(name, schema_definition_prefix, reserved_schemas_);
+            if (from == root_) {
+                reserve_name(name, resource_definition_prefix, reserved_resources_);
+            }
+            if (p.defs_owner == ir::no_node) {
+                p.defs_owner = from;
+                p.defs_name = place.member;
+                p.home = place;
+            }
         }
         if (!p.visited) {
             p.visited = true;
@@ -442,9 +491,9 @@ private:
         }
     }
 
-    // A definition named `__schema<N>` keeps the number from being generated again.
-    void reserve_name(std::string_view name) {
-        constexpr std::string_view prefix = "__schema";
+    // The writer uses whole decimal numbers without leading zeroes in generated names.
+    static void reserve_name(std::string_view name, std::string_view prefix,
+                             std::pmr::vector<std::uint32_t>& reserved) {
         if (!name.starts_with(prefix)) {
             return;
         }
@@ -455,8 +504,16 @@ private:
         const auto read = std::from_chars(name.data(), end, value);
         if (read.ec == std::errc{} && read.ptr == end &&
             (name.size() == 1 || name.front() != '0')) {
-            reserved_.push_back(value);
+            reserved.push_back(value);
         }
+    }
+
+    [[nodiscard]] static std::uint32_t next_number(std::span<const std::uint32_t> reserved,
+                                                   std::uint32_t& next) noexcept {
+        while (std::ranges::binary_search(reserved, next)) {
+            ++next;
+        }
+        return next++;
     }
 
     [[nodiscard]] bool is_extracted(ir::node_id n, const node_plan& p) const noexcept {
@@ -464,22 +521,25 @@ private:
             return false;
         }
         const bool shared = p.reaches > 1 && doc_.at(n).kind == ir::node_kind::object;
-        return p.ref_target || shared;
+        return p.ref_target || shared || p.home.parent == ir::no_node;
     }
 
     void number() {
-        std::ranges::sort(reserved_);
-        std::uint32_t next = 0;
+        std::ranges::sort(reserved_resources_);
+        std::uint32_t next_resource = 0;
+        for (const ir::node_id n : embedded_) {
+            mutable_of(n).resource_number = next_number(reserved_resources_, next_resource);
+        }
+
+        std::ranges::sort(reserved_schemas_);
+        std::uint32_t next_schema = 0;
         for (const ir::node_id n : order_) {
             node_plan& p = mutable_of(n);
             p.extracted = is_extracted(n, p);
             if (!p.extracted) {
                 continue;
             }
-            while (std::ranges::binary_search(reserved_, next)) {
-                ++next;
-            }
-            p.number = next++;
+            p.number = next_number(reserved_schemas_, next_schema);
             append_definition(container_of(n), n);
         }
     }
@@ -547,8 +607,10 @@ private:
         const bool in_components = forms_.components();
         out += '/';
         if (s.kind != segment_kind::home) {
-            out += in_components ? "components/schemas/" : std::string(forms_.defs_name()) + '/';
-            out += s.kind == segment_kind::generated ? "__schema" : "__resource";
+            out += in_components ? "components/schemas" : forms_.defs_name();
+            out += '/';
+            out += s.kind == segment_kind::generated ? schema_definition_prefix
+                                                     : resource_definition_prefix;
             out += std::to_string(s.number);
             return;
         }
@@ -583,7 +645,8 @@ private:
     std::pmr::vector<ir::node_id> fresh_;
     std::pmr::vector<ir::node_id> pending_;
     std::pmr::vector<ir::node_id> embedded_;
-    std::pmr::vector<std::uint32_t> reserved_;
+    std::pmr::vector<std::uint32_t> reserved_schemas_;
+    std::pmr::vector<std::uint32_t> reserved_resources_;
 };
 
 }  // namespace webcpp::json_schema::detail

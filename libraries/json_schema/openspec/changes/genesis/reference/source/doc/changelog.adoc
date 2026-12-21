@@ -18,8 +18,9 @@ of every version are on webcpp's index page.
 // tag::unreleased[]
 * Added the library: a header-only JSON Schema validator for {cpp}20, every dialect from draft 4 to 2020-12 and OpenAPI 3.0.
 * Fixed the Boost regex backend accepting quantifiers beyond its supported range.
-* Fixed resource lookup for reserved escapes and dot segments in references and retrieval URIs.
-* Fixed fragment-only references exceeding the URL capacity without an error.
+* Fixed resource lookup for reserved escapes and dot segments in references and retrieval URIs,
+  and the missing capacity error for overlong fragment-only references.
+* Fixed emitted references to moved or hidden schemas and generated names that overwrote existing definitions.
 * Fixed cycle detection rejecting unused definitions and shadowed dynamic references.
 * Fixed meta-schema checks that rounded numbers or skipped independent errors.
 * Fixed unnecessary allocations while tracking small `contains` match sets.

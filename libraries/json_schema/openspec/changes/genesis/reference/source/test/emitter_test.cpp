@@ -243,6 +243,251 @@ void references_sharing_and_cycles() {
     }
 }
 
+[[nodiscard]] js::result<js::schema> compile_for_verdicts(const boost::json::value& source,
+                                                          js::registry* registry = nullptr) {
+    const js::compile_options options{
+        .registry = registry,
+#ifdef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
+        // The default regex policy refuses the bundled meta-schema's patterns in this build.
+        .validate_schema = false,
+#endif
+    };
+    return validator.compile(source, options);
+}
+
+void check_round_trip_verdict(const js::schema& original, const js::schema& reloaded,
+                              std::string_view instance, bool expected) {
+    const auto data = boost::json::parse(instance);
+    for (const js::schema* schema : {&original, &reloaded}) {
+        BOOST_TEST_EQ(schema->is_valid(data), expected);
+        const auto outcome = schema->validate(data);
+        if (BOOST_TEST(outcome.has_value())) {
+            BOOST_TEST_EQ(outcome->valid(), expected);
+        }
+    }
+}
+
+void dynamic_reference_to_moved_subschema() {
+    const auto source = boost::json::parse(R"({
+        "properties": {
+            "a": {"properties": {"nested /~": {"type": "string"}}},
+            "b": {"$ref": "#/properties/a"},
+            "c": {"$dynamicRef": "#/properties/a/properties/nested%20~1~0"}
+        }
+    })");
+    const auto original = compile_for_verdicts(source);
+    if (!BOOST_TEST(original.has_value())) {
+        return;
+    }
+    const auto& document = original->ir();
+    const auto written = js::emit(document, js::dialect::draft2020_12, bare);
+    if (!BOOST_TEST(written.has_value())) {
+        return;
+    }
+    const auto& schema = written->schema.as_object();
+    const auto& properties = schema.at("properties").as_object();
+    BOOST_TEST(
+        properties.at("c") ==
+        boost::json::parse(R"({"$dynamicRef":"#/$defs/__schema0/properties/nested%20~1~0"})"));
+    const auto reloaded = compile_for_verdicts(written->schema);
+    if (!BOOST_TEST(reloaded.has_value())) {
+        return;
+    }
+    const auto& again = reloaded->ir();
+    BOOST_TEST(ir::equivalent(document, document.root(), again, again.root()));
+    check_round_trip_verdict(*original, *reloaded, R"({"c":"text"})", true);
+    check_round_trip_verdict(*original, *reloaded, R"({"c":1})", false);
+}
+
+void dynamic_references_to_an_embedded_resource() {
+    js::registry registry;
+    const auto remote = boost::json::parse(R"({
+        "$id": "urn:actual",
+        "$defs": {
+            "target": {
+                "$anchor": "plain",
+                "$dynamicAnchor": "n",
+                "type": "string"
+            }
+        }
+    })");
+    if (!BOOST_TEST(registry.add("urn:alias", remote).has_value())) {
+        return;
+    }
+    const auto source = boost::json::parse(R"({
+        "$defs": {
+            "override": {"$dynamicAnchor": "n", "type": "integer"},
+            "other": {"$dynamicAnchor": "plain", "type": "integer"}
+        },
+        "properties": {
+            "named": {"$dynamicRef": "urn:alias#%6E"},
+            "pointer": {"$dynamicRef": "urn:alias#/$defs/target"},
+            "plain": {"$dynamicRef": "urn:alias#plain"}
+        }
+    })");
+    const auto original = compile_for_verdicts(source, &registry);
+    if (!BOOST_TEST(original.has_value())) {
+        return;
+    }
+    const auto& document = original->ir();
+    const auto written = js::emit(document, js::dialect::draft2020_12, bare);
+    if (!BOOST_TEST(written.has_value())) {
+        return;
+    }
+    const auto& schema = written->schema.as_object();
+    BOOST_TEST(schema.at("properties") == boost::json::parse(R"({
+        "named": {"$dynamicRef": "urn:actual#n"},
+        "pointer": {"$dynamicRef": "urn:actual#/$defs/target"},
+        "plain": {"$dynamicRef": "urn:actual#plain"}
+    })"));
+    const auto reloaded = compile_for_verdicts(written->schema);
+    if (!BOOST_TEST(reloaded.has_value())) {
+        return;
+    }
+    const auto& again = reloaded->ir();
+    BOOST_TEST(ir::equivalent(document, document.root(), again, again.root()));
+    check_round_trip_verdict(*original, *reloaded, R"({"named":1,"pointer":"x","plain":"x"})",
+                             true);
+    check_round_trip_verdict(*original, *reloaded, R"({"named":"x"})", false);
+    check_round_trip_verdict(*original, *reloaded, R"({"pointer":1})", false);
+    check_round_trip_verdict(*original, *reloaded, R"({"plain":1})", false);
+}
+
+// A schema emitted into 2020-12 as `expected`: it loads again, without a registry, to the same
+// graph, and keeps its verdicts on `accepted` and `rejected`.
+void emits_and_reloads(const js::schema& original, std::string_view expected,
+                       std::string_view accepted, std::string_view rejected) {
+    const auto& document = original.ir();
+    const auto written = js::emit(document, js::dialect::draft2020_12, bare);
+    BOOST_TEST_EQ(text_of(written), expected);
+    if (!written) {
+        return;
+    }
+    const auto reloaded = compile_for_verdicts(written->schema);
+    if (!BOOST_TEST(reloaded.has_value())) {
+        return;
+    }
+    const auto& again = reloaded->ir();
+    BOOST_TEST(ir::equivalent(document, document.root(), again, again.root()));
+    check_round_trip_verdict(original, *reloaded, accepted, true);
+    check_round_trip_verdict(original, *reloaded, rejected, false);
+}
+
+// A value inside an unknown keyword is written as a plain value, so what a reference reaches in it,
+// by `$ref` or `$dynamicRef`, in the output's resource or in another, is written to a definition
+// of the resource that holds it.
+void references_into_an_unknown_keyword() {
+    js::registry registry;
+    const auto remote = boost::json::parse(R"({"x-hidden":{"type":"string"}})");
+    if (!BOOST_TEST(registry.add("urn:r", remote).has_value())) {
+        return;
+    }
+    const auto by_ref =
+        compile_for_verdicts(boost::json::parse(R"({"$ref":"urn:r#/x-hidden"})"), &registry);
+    if (BOOST_TEST(by_ref.has_value())) {
+        emits_and_reloads(*by_ref,
+                          R"({"$ref":"urn:r#/$defs/__schema0","$defs":{"__resource0":)"
+                          R"({"$id":"urn:r","x-hidden":{"type":"string"},)"
+                          R"("$defs":{"__schema0":{"type":"string"}}}}})",
+                          R"("x")", "1");
+        // OpenAPI 3.0 has it among the components
+        const auto openapi = js::emit(by_ref->ir(), js::dialect::openapi3_0, bare);
+        if (BOOST_TEST(openapi.has_value())) {
+            BOOST_TEST_EQ(boost::json::serialize(openapi->schema),
+                          R"({"$ref":"#/components/schemas/__schema0"})");
+            BOOST_TEST_EQ(boost::json::serialize(openapi->components),
+                          R"({"__schema0":{"type":"string"},)"
+                          R"("__resource0":{"x-hidden":{"type":"string"}}})");
+        }
+    }
+    const auto by_dynamic =
+        compile_for_verdicts(boost::json::parse(R"({"$dynamicRef":"urn:r#/x-hidden"})"), &registry);
+    if (BOOST_TEST(by_dynamic.has_value())) {
+        emits_and_reloads(*by_dynamic,
+                          R"({"$dynamicRef":"urn:r#/$defs/__schema0","$defs":{"__resource0":)"
+                          R"({"$id":"urn:r","x-hidden":{"type":"string"},)"
+                          R"("$defs":{"__schema0":{"type":"string"}}}}})",
+                          R"("x")", "1");
+    }
+    // a resource nested in the same document
+    const auto nested = compile_for_verdicts(
+        boost::json::parse(R"({"properties":{"x":{"$id":"urn:b","x-hidden":{"type":"string"}}},)"
+                           R"("$ref":"urn:b#/x-hidden"})"));
+    if (BOOST_TEST(nested.has_value())) {
+        emits_and_reloads(*nested,
+                          R"({"properties":{"x":{"$id":"urn:b","x-hidden":{"type":"string"},)"
+                          R"("$defs":{"__schema0":{"type":"string"}}}},)"
+                          R"("$ref":"urn:b#/$defs/__schema0"})",
+                          R"("x")", "1");
+    }
+    // the output's own resource
+    const auto own = compile_for_verdicts(
+        boost::json::parse(R"({"properties":{"a":{"x-hidden":{"type":"string"}},)"
+                           R"("c":{"$ref":"#/properties/a/x-hidden"}}})"));
+    if (BOOST_TEST(own.has_value())) {
+        emits_and_reloads(*own,
+                          R"({"properties":{"a":{"x-hidden":{"type":"string"}},)"
+                          R"("c":{"$ref":"#/$defs/__schema0"}},)"
+                          R"("$defs":{"__schema0":{"type":"string"}}})",
+                          R"({"c":"x"})", R"({"c":1})");
+    }
+}
+
+// A `$dynamicRef` into an unknown keyword reaches its schema by a JSON Pointer, never by an anchor,
+// which a value there does not name: the schema is written as for a `$ref`, once, on its own.
+void dynamic_reference_into_an_unknown_keyword() {
+    const auto original = compile_for_verdicts(boost::json::parse(R"({
+        "properties": {
+            "a": {"x-hidden": {"type": "string"}},
+            "b": {"$ref": "#/properties/a"},
+            "c": {"$dynamicRef": "#/properties/a/x-hidden"}
+        }
+    })"));
+    if (BOOST_TEST(original.has_value())) {
+        emits_and_reloads(*original,
+                          R"({"properties":{"a":{"$ref":"#/$defs/__schema0"},)"
+                          R"("b":{"$ref":"#/$defs/__schema0"},)"
+                          R"("c":{"$dynamicRef":"#/$defs/__schema1"}},)"
+                          R"("$defs":{"__schema0":{"x-hidden":{"type":"string"}},)"
+                          R"("__schema1":{"type":"string"}}})",
+                          R"({"c":"x"})", R"({"c":1})");
+    }
+}
+
+// What only a dynamic reference reaches is written to a definition, its own definitions with it,
+// and a `$ref` into those follows it there, never to the root's of the same name; in either order
+// of the two references.
+void reference_into_what_only_a_dynamic_reference_reaches() {
+    const auto dynamic_first = compile_for_verdicts(
+        boost::json::parse(R"({"$defs":{"q":{"type":"integer"}},"properties":{)"
+                           R"("a":{"x-hidden":{"$defs":{"q":{"type":"string"}}}},)"
+                           R"("c":{"$dynamicRef":"#/properties/a/x-hidden"},)"
+                           R"("d":{"$ref":"#/properties/a/x-hidden/$defs/q"}}})"));
+    if (BOOST_TEST(dynamic_first.has_value())) {
+        emits_and_reloads(*dynamic_first,
+                          R"({"$defs":{"q":{"type":"integer"},)"
+                          R"("__schema0":{"$defs":{"q":{"type":"string"}}}},"properties":{)"
+                          R"("a":{"x-hidden":{"$defs":{"q":{"type":"string"}}}},)"
+                          R"("c":{"$dynamicRef":"#/$defs/__schema0"},)"
+                          R"("d":{"$ref":"#/$defs/__schema0/$defs/q"}}})",
+                          R"({"c":1,"d":"x"})", R"({"d":1})");
+    }
+    const auto reference_first = compile_for_verdicts(
+        boost::json::parse(R"({"$defs":{"q":{"type":"integer"}},"properties":{)"
+                           R"("a":{"x-hidden":{"$defs":{"q":{"type":"string"}}}},)"
+                           R"("d":{"$ref":"#/properties/a/x-hidden/$defs/q"},)"
+                           R"("c":{"$dynamicRef":"#/properties/a/x-hidden"}}})"));
+    if (BOOST_TEST(reference_first.has_value())) {
+        emits_and_reloads(*reference_first,
+                          R"({"$defs":{"q":{"type":"integer"},)"
+                          R"("__schema0":{"$defs":{"q":{"type":"string"}}}},"properties":{)"
+                          R"("a":{"x-hidden":{"$defs":{"q":{"type":"string"}}}},)"
+                          R"("d":{"$ref":"#/$defs/__schema0/$defs/q"},)"
+                          R"("c":{"$dynamicRef":"#/$defs/__schema0"}}})",
+                          R"({"c":1,"d":"x"})", R"({"d":1})");
+    }
+}
+
 constexpr std::string_view nested_resource =
     R"({"$id":"urn:a","properties":{"x":{"$id":"urn:b","type":"string"}}})";
 constexpr std::string_view into_a_resource =
@@ -299,6 +544,51 @@ void resources() {
     const auto reloaded = validator.load(emitted_whole->schema);
     BOOST_TEST(reloaded.has_value());
     BOOST_TEST(ir::equivalent(*whole, whole->root(), *reloaded, reloaded->root()));
+}
+
+void generated_resource_names_skip_existing_definitions() {
+    js::registry registry;
+    if (!BOOST_TEST(
+            registry.add("urn:first", boost::json::parse(R"({"type":"integer"})")).has_value()) ||
+        !BOOST_TEST(
+            registry.add("urn:second", boost::json::parse(R"({"type":"string"})")).has_value())) {
+        return;
+    }
+    const auto source = boost::json::parse(R"({
+        "$defs": {
+            "__resource0": false,
+            "__resource2": {"$defs": {"__resource1": true}, "type": "boolean"}
+        },
+        "properties": {
+            "saved": {"$ref": "#/$defs/__resource0"},
+            "first": {"$ref": "urn:first"},
+            "second": {"$ref": "urn:second"}
+        }
+    })");
+    const auto original = compile_for_verdicts(source, &registry);
+    if (!BOOST_TEST(original.has_value())) {
+        return;
+    }
+    emits_and_reloads(*original,
+                      R"({"$defs":{"__resource0":false,)"
+                      R"("__resource2":{"$defs":{"__resource1":true},"type":"boolean"},)"
+                      R"("__resource1":{"$id":"urn:first","type":"integer"},)"
+                      R"("__resource3":{"$id":"urn:second","type":"string"}},)"
+                      R"("properties":{"saved":{"$ref":"#/$defs/__resource0"},)"
+                      R"("first":{"$ref":"urn:first"},"second":{"$ref":"urn:second"}}})",
+                      R"({"first":1,"second":"text"})", R"({"saved":1})");
+
+    const auto api = js::emit(original->ir(), js::dialect::openapi3_0, bare);
+    if (!BOOST_TEST(api.has_value())) {
+        return;
+    }
+    BOOST_TEST_EQ(text_of(api),
+                  R"({"properties":{"saved":{"$ref":"#/components/schemas/__resource0"},)"
+                  R"("first":{"$ref":"#/components/schemas/__resource1"},)"
+                  R"("second":{"$ref":"#/components/schemas/__resource3"}}})");
+    BOOST_TEST_EQ(boost::json::serialize(api->components),
+                  R"({"__resource0":{"not":{}},"__resource2":{"type":"boolean"},)"
+                  R"("__resource1":{"type":"integer"},"__resource3":{"type":"string"}})");
 }
 
 // A document built in code: the nodes of a graph that no JSON text can write down.
@@ -455,6 +745,37 @@ void emitting_a_subschema() {
         text_of(js::emit(*whole, property_node(*whole, "a"), js::dialect::draft2020_12, bare)),
         R"({"$ref":"#/$defs/__schema0","$defs":{"__schema0":)"
         R"({"properties":{"a":{"$ref":"#"}}}}})");
+
+    // and so does what a `$dynamicRef` leads to, by a name or by a pointer; `a` leads back to the
+    // root, which is an object whose `a` is `a` again
+    const auto by_name = validator.load(boost::json::parse(
+        R"({"$dynamicAnchor":"meta","type":"object","properties":{"a":{"$dynamicRef":"#meta"}}})"));
+    const auto by_pointer = validator.load(
+        boost::json::parse(R"({"type":"object","properties":{"a":{"$dynamicRef":"#"}}})"));
+    if (!BOOST_TEST(by_name.has_value()) || !BOOST_TEST(by_pointer.has_value())) {
+        return;
+    }
+    const auto named_out =
+        js::emit(*by_name, property_node(*by_name, "a"), js::dialect::draft2020_12, bare);
+    BOOST_TEST_EQ(text_of(named_out), R"({"$dynamicRef":"#meta","$defs":{"__schema0":)"
+                                      R"({"$dynamicAnchor":"meta","type":"object",)"
+                                      R"("properties":{"a":{"$ref":"#"}}}}})");
+    const auto pointer_out =
+        js::emit(*by_pointer, property_node(*by_pointer, "a"), js::dialect::draft2020_12, bare);
+    BOOST_TEST_EQ(text_of(pointer_out), R"({"$dynamicRef":"#/$defs/__schema0","$defs":)"
+                                        R"({"__schema0":{"type":"object",)"
+                                        R"("properties":{"a":{"$ref":"#"}}}}})");
+    for (const auto* out : {&named_out, &pointer_out}) {
+        if (!*out) {
+            continue;
+        }
+        const auto reloaded = compile_for_verdicts((*out)->schema);
+        if (BOOST_TEST(reloaded.has_value())) {
+            BOOST_TEST(reloaded->is_valid(boost::json::parse(R"({"a":{"a":{}}})")));
+            BOOST_TEST(!reloaded->is_valid(boost::json::parse(R"({"a":{"a":1}})")));
+            BOOST_TEST(!reloaded->is_valid(boost::json::parse("1")));
+        }
+    }
 }
 
 // A graph of `not`: node i holds the `not` of the node `next[i]`, node 0 is the root; a node
@@ -955,6 +1276,33 @@ void every_form() {
     }
 }
 
+void references_into_wrapped_all_of() {
+    // A named definition stays inside its `allOf` entry, so a stale index can name its neighbour.
+    constexpr auto sources = std::to_array<std::string_view>({
+        R"({"$defs":{"p":{}},"$ref":"#/$defs/p",)"
+        R"("allOf":[{"$defs":{"n":{"type":"string"}}},{"$defs":{"n":{"type":"number"}}}],)"
+        R"("properties":{"x":{"$ref":"#/allOf/0/$defs/n"},"y":{"$ref":"#/allOf/1/$defs/n"}}})",
+        R"({"$defs":{"p":{}},)"
+        R"("allOf":[{"$defs":{"n":{"type":"string"}}},{"$defs":{"n":{"type":"number"}}}],)"
+        R"("$ref":"#/$defs/p",)"
+        R"("properties":{"x":{"$ref":"#/allOf/0/$defs/n"},"y":{"$ref":"#/allOf/1/$defs/n"}}})",
+    });
+    constexpr std::string_view expected =
+        R"({"definitions":{"p":{}},"allOf":[{"$ref":"#/definitions/p"},)"
+        R"({"definitions":{"n":{"type":"string"}}},{"definitions":{"n":{"type":"number"}}}],)"
+        R"("properties":{"x":{"$ref":"#/allOf/1/definitions/n"},)"
+        R"("y":{"$ref":"#/allOf/2/definitions/n"}}})";
+    for (const std::string_view source : sources) {
+        const auto document = validator.load(boost::json::parse(source));
+        if (!BOOST_TEST(document.has_value())) {
+            continue;
+        }
+        for (const d target : {d::draft4, d::draft6, d::draft7}) {
+            BOOST_TEST_EQ(text_of(js::emit(*document, target, bare)), expected);
+        }
+    }
+}
+
 // Every target writes its own `$schema`, but OpenAPI 3.0, which has none.
 void schema_keywords_by_target() {
     const auto document = validator.load(boost::json::parse(R"({"type":"string"})"));
@@ -1053,6 +1401,23 @@ void components_of_openapi() {
     BOOST_TEST_EQ(boost::json::serialize(both->components),
                   R"({"__schema0":{"type":"integer"},"__resource0":{"properties":{"a":)"
                   R"({"$ref":"#/components/schemas/__schema0"}}}})");
+
+    // a definition of such a resource too, which has no name there
+    js::registry defining;
+    BOOST_TEST(defining.add("urn:d", boost::json::parse(R"({"$defs":{"x":{"type":"string"}}})"))
+                   .has_value());
+    const js::compile_options with_defining{.registry = &defining};
+    const auto into_definitions = js::parse(R"({"$ref":"urn:d#/$defs/x"})");
+    const auto document_definitions = validator.load(*into_definitions, with_defining);
+    if (BOOST_TEST(document_definitions.has_value())) {
+        const auto defined = js::emit(*document_definitions, d::openapi3_0, bare);
+        if (BOOST_TEST(defined.has_value())) {
+            BOOST_TEST_EQ(boost::json::serialize(defined->schema),
+                          R"({"$ref":"#/components/schemas/__schema0"})");
+            BOOST_TEST_EQ(boost::json::serialize(defined->components),
+                          R"({"__schema0":{"type":"string"},"__resource0":{}})");
+        }
+    }
 
     // the other targets leave them null
     const auto plain = js::emit(*document, d::draft7, bare);
@@ -1319,12 +1684,19 @@ int main() {
     a_double_the_default_parse_misreads();
     order_and_determinism();
     references_sharing_and_cycles();
+    dynamic_reference_to_moved_subschema();
+    dynamic_references_to_an_embedded_resource();
+    references_into_an_unknown_keyword();
+    dynamic_reference_into_an_unknown_keyword();
+    reference_into_what_only_a_dynamic_reference_reaches();
     resources();
+    generated_resource_names_skip_existing_definitions();
     a_graph_built_in_code();
     emitting_a_subschema();
     ignored_keywords_stay_in_their_dialect();
     what_2020_12_cannot_say();
     every_form();
+    references_into_wrapped_all_of();
     schema_keywords_by_target();
     dropping_in_every_target();
     components_of_openapi();
