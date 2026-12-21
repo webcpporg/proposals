@@ -204,6 +204,15 @@ wasip2, wasip3 and Emscripten. Each round trip reported 1,454 passes, 883 known 
 unexpected failures and zero stale entries. The native emitter test also passed with exceptions
 disabled.
 
+The E4 equivalence fixes follow singleton `allOf` children and compare bookended references
+using the outermost dynamic bindings on each path. Generated definitions keep boolean literals,
+and an embedded boolean resource carries its identifier alongside a singleton `allOf`. On
+2026-12-21, the focused tests, emitter example and 2020-12 round trip passed on native, wasip2,
+wasip3 and Emscripten. Each round trip had 1,454 passes, 883 known failures, zero unexpected
+failures and zero stale entries. The full native build passed 167 tests and 10 examples, and the
+focused tests also passed with exceptions disabled. GCC 15 passed the focused tests and example
+with reduced-memory settings. The local 2 GiB VM killed its round-trip compilation.
+
 E2 review, on 2026-12-20: with the suite pinned at `5b0ee16`, the verdict and output runners
 share one list. In standalone builds, each has 1,457 passes, 880 matching compile refusals
 (878 for optional format assertion, one historic dialect and one decimal64_t bound), no

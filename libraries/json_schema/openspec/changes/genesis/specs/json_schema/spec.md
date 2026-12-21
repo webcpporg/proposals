@@ -608,9 +608,15 @@ At the end of E1 the IR headers (`ir/ids.hpp`, `ir/number.hpp`, `ir/keyword.hpp`
 ### Requirement: Structural equivalence of IRs
 `ir::equivalent(a, node, b, node)` SHALL compare two graphs structurally (kinds, payloads, constants by JSON equality, numbers by value, the reached graph including cycles), ignoring names, sources, pointers, resource URIs, `defs` and `ignored` keywords, and treating a lone `ref` (and an `all_of` of one) as transparent.
 
+For a dynamic reference it SHALL compare the form, anchor name, bookended flag and initial target. For a bookended reference it SHALL also compare the target selected by the outermost binding on each path. Every resource entered on the path contributes its dynamic anchors, including resources of transparent nodes. A shadowed initial target is compared structurally.
+
 #### Scenario: Equivalence after a round trip
 - **WHEN** a schema is loaded, emitted in its own dialect and reloaded
 - **THEN** `equivalent` holds between the two roots
+
+#### Scenario: A scope changes a dynamic reference's target
+- **WHEN** the same bookended reference is reached through two callers and one of their resources changes the outermost binding to a different schema
+- **THEN** `equivalent` finds the difference even after comparing the reference through the other caller
 
 ### Requirement: The loader walks iteratively
 `load` SHALL walk the schema with an explicit work list in the document's allocator: determine each resource's dialect on entry, reserve a node, record `$id`, anchors and `$schema`, read every member through the dialect's keyword table, then resolve every reference until none is open. Nesting past `max_schema_depth` MUST be `errc::schema_too_deep`.
@@ -871,6 +877,10 @@ A user keyword's `check` error SHALL refuse the load naming the keyword. Its `va
 
 ### Requirement: The emitter writes each dialect's forms
 `js::emit(document, [root,] dialect, options)` SHALL write the target's forms: `$defs` or `definitions` (OpenAPI 3.0: `emitted::components`), `prefixItems` or array `items` with `additionalItems`, numeric or draft 4's boolean `exclusiveMaximum`, `$dynamicRef` or `$recursiveRef`, split dependents or `dependencies`, `const` or a one-value `enum`, boolean nodes or `{}`/`{"not": {}}`, `nullable` for OpenAPI 3.0.
+
+#### Scenario: A boolean definition with a resource identifier
+- **WHEN** a registered resource whose schema is `false` is emitted in a dialect with boolean schemas
+- **THEN** its embedded definition keeps its `$id` and has `"allOf": [false]`, so the schema reloads without the registry and is equivalent
 
 #### Scenario: 2020-12 emitted as draft 7
 - **WHEN** `{"prefixItems": [{}], "items": false}` is emitted as draft 7

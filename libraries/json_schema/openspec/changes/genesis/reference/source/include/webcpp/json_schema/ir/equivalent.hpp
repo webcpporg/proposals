@@ -26,27 +26,29 @@
 #include <webcpp/json_schema/traits.hpp>
 
 #include <boost/container_hash/hash.hpp>
+#include <boost/unordered/unordered_flat_map.hpp>
 #include <boost/unordered/unordered_flat_set.hpp>
 
 #include <algorithm>
 #include <cstddef>
-#include <cstdint>
 #include <functional>
 #include <memory_resource>
 #include <optional>
+#include <set>
 #include <span>
 #include <string_view>
 #include <tuple>
 #include <type_traits>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace webcpp::json_schema::detail {
 
 /** One keyword as the comparison reads it: its kind, the name that tells it apart, what it holds.
  */
 struct comparable_keyword {
-    /** The kind; `ref` for an `allOf` of one node that is a lone `ref` (rule 3). */
+    /** The kind; `ref` for an `allOf` of one node (rule 3). */
     ir::keyword_kind kind = ir::keyword_kind::unknown;
 
     /** The name, for the kinds `unknown` and `user`, which names tell apart; else empty. */
@@ -59,6 +61,90 @@ struct comparable_keyword {
     ir::payload data;
 };
 
+// The immutable outermost bindings on paths through one IR. An empty scope can acquire
+// bindings. A null scope denotes a structural walk of a shadowed initial target.
+class equivalence_scopes {
+public:
+    using binding = std::pair<ir::string_id, ir::node_id>;
+    using bindings = std::pmr::vector<binding>;
+    using scope = const bindings*;
+
+    equivalence_scopes(std::span<const ir::anchor> anchors, std::pmr::memory_resource& scratch)
+        : anchors_(&scratch),
+          scopes_(&scratch),
+          entries_(&scratch),
+          empty_(&scratch),
+          merged_(&scratch) {
+        for (const ir::anchor& a : anchors) {
+            if (a.dynamic) {
+                anchors_.push_back(a);
+            }
+        }
+        std::ranges::sort(anchors_, {},
+                          [](const ir::anchor& a) { return std::pair{a.resource, a.name}; });
+    }
+
+    [[nodiscard]] scope empty() const noexcept { return &empty_; }
+
+    [[nodiscard]] scope enter(scope inherited, ir::resource_id resource) {
+        if (inherited == nullptr || anchors_.empty()) {
+            return inherited;
+        }
+        const auto [at, inserted] =
+            entries_.try_emplace(scope_entry{inherited, resource}, inherited);
+        if (inserted) {
+            const auto local =
+                std::ranges::equal_range(anchors_, resource, {}, &ir::anchor::resource);
+            if (!local.empty()) {
+                at->second = merge(*inherited, local);
+            }
+        }
+        return at->second;
+    }
+
+    [[nodiscard]] static ir::node_id resolve(const ir::dynamic_reference& ref, const bindings& in) {
+        const auto at = std::ranges::lower_bound(in, ref.anchor, {}, &binding::first);
+        return at != in.end() && at->first == ref.anchor ? at->second : ref.initial_target;
+    }
+
+private:
+    using scope_entry = std::pair<scope, ir::resource_id>;
+
+    // Merge sorted bindings with the outer scope taking precedence. Intern the result so a
+    // path that revisits resources with the same bindings reaches a state already seen.
+    [[nodiscard]] scope merge(const bindings& inherited, std::span<const ir::anchor> local) {
+        merged_.clear();
+        auto outer = inherited.begin();
+        for (const ir::anchor& a : local) {
+            while (outer != inherited.end() && outer->first < a.name) {
+                merged_.push_back(*outer++);
+            }
+            if (outer != inherited.end() && outer->first == a.name) {
+                merged_.push_back(*outer++);
+            } else {
+                merged_.emplace_back(a.name, a.target);
+            }
+        }
+        merged_.insert(merged_.end(), outer, inherited.end());
+        if (merged_.size() == inherited.size()) {
+            return &inherited;
+        }
+        auto at = scopes_.lower_bound(merged_);
+        if (at == scopes_.end() || merged_ < *at) {
+            at = scopes_.emplace_hint(at, merged_);
+        }
+        return &*at;
+    }
+
+    std::pmr::vector<ir::anchor> anchors_;
+    std::pmr::set<bindings> scopes_;
+    boost::unordered_flat_map<scope_entry, scope, boost::hash<scope_entry>, std::equal_to<>,
+                              std::pmr::polymorphic_allocator<std::pair<const scope_entry, scope>>>
+        entries_;
+    bindings empty_;
+    bindings merged_;
+};
+
 /** Two nodes still to compare, one of each document. */
 struct node_pair {
     /** The node of the first document. */
@@ -66,6 +152,12 @@ struct node_pair {
 
     /** The node of the second document. */
     ir::node_id right{};
+
+    /** The outermost bindings after entering the first node's resource. */
+    equivalence_scopes::scope left_scope = nullptr;
+
+    /** The outermost bindings after entering the second node's resource. */
+    equivalence_scopes::scope right_scope = nullptr;
 };
 
 /**
@@ -113,6 +205,8 @@ public:
         : a_(a),
           b_(b),
           scratch_(scratch),
+          a_scopes_(a.anchors(), scratch),
+          b_scopes_(b.anchors(), scratch),
           assumed_(&scratch),
           work_(std::pmr::polymorphic_allocator<node_pair>(&scratch)) {}
 
@@ -126,14 +220,22 @@ public:
      ends.
     */
     [[nodiscard]] bool run(ir::node_id a_root, ir::node_id b_root) {
-        push(a_root, b_root);
+        push({
+            .left = a_root,
+            .right = b_root,
+            .left_scope = a_scopes_.empty(),
+            .right_scope = b_scopes_.empty(),
+        });
         while (!work_.empty()) {
-            const node_pair p = work_.back();
+            current_ = work_.back();
             work_.pop_back();
-            if (!assumed_.insert(key(p)).second) {
-                continue;  // being compared already: a cycle, or a node reached twice
+            if (!assumed_
+                     .emplace(current_.left, current_.right, current_.left_scope,
+                              current_.right_scope)
+                     .second) {
+                continue;
             }
-            if (!same_node(p)) {
+            if (!same_node(current_)) {
                 return false;
             }
         }
@@ -144,12 +246,8 @@ private:
     using keyword_list = inline_stack<comparable_keyword, 12>;
     template <class Entry>
     using entry_list = inline_stack<Entry, 16>;
-    using allocator = std::pmr::polymorphic_allocator<std::byte>;
-
-    static std::uint64_t key(const node_pair& p) noexcept {
-        return (std::uint64_t{static_cast<std::uint32_t>(p.left)} << 32U) |
-               static_cast<std::uint32_t>(p.right);
-    }
+    using scope = equivalence_scopes::scope;
+    using state_key = std::tuple<ir::node_id, ir::node_id, scope, scope>;
 
     // The one comparable keyword of a node, or nullptr when it has none or several.
     static const ir::keyword* sole_keyword(const document& d, ir::node_id id) {
@@ -169,72 +267,74 @@ private:
         return only;
     }
 
-    // The target of a node whose one comparable keyword is a `ref` (rule 2).
-    static std::optional<ir::node_id> plain_target(const document& d, ir::node_id id) {
-        const ir::keyword* only = sole_keyword(d, id);
-        if (only == nullptr || only->kind != ir::keyword_kind::ref) {
-            return std::nullopt;
-        }
-        const auto* ref = std::get_if<ir::reference>(&only->data);
-        return ref == nullptr ? std::nullopt : std::optional<ir::node_id>(ref->target);
-    }
-
-    // The target of an `allOf` of one node that is a lone `ref` (rule 3).
-    static std::optional<ir::node_id> wrapped_target(const document& d, const ir::keyword& kw) {
+    // The child of an `allOf` of one node (rule 3).
+    static std::optional<ir::node_id> singleton_child(const document& d, const ir::keyword& kw) {
         const auto* list = std::get_if<ir::subschema_list>(&kw.data);
         if (kw.kind != ir::keyword_kind::all_of || list == nullptr) {
             return std::nullopt;
         }
         const std::span<const ir::node_id> nodes = d.nodes(list->nodes);
-        return nodes.size() == 1 ? plain_target(d, nodes.front()) : std::nullopt;
+        return nodes.size() == 1 ? std::optional(nodes.front()) : std::nullopt;
     }
 
-    // The target a node is the whole of: its one comparable keyword is a `ref`, or an `allOf` of
-    // one node that is.
+    // Where a transparent node leads: the target of a lone `ref` or the child of a lone
+    // singleton `allOf`.
     static std::optional<ir::node_id> lone_target(const document& d, ir::node_id id) {
         const ir::keyword* only = sole_keyword(d, id);
         if (only == nullptr) {
             return std::nullopt;
         }
-        if (only->kind == ir::keyword_kind::all_of) {
-            return wrapped_target(d, *only);
+        if (const auto* ref = std::get_if<ir::reference>(&only->data)) {
+            return ref->target;
         }
-        return plain_target(d, id);
+        return singleton_child(d, *only);
     }
 
-    // The node a node stands for: following the nodes that are only a `ref`, each once; a chain
-    // that loops stands for its first node, which is compared as itself (rule 2).
-    ir::node_id through(const document& d, ir::node_id id) {
+    // Follow transparent edges, entering the resource of each node along the way. A chain
+    // that loops is compared from its entry node and scope.
+    std::pair<ir::node_id, scope> through(const document& d, equivalence_scopes& scopes,
+                                          ir::node_id id, scope inherited) {
+        const scope first = scopes.enter(inherited, d.at(id).resource);
         std::optional<ir::node_id> next = lone_target(d, id);
         if (!next) {
-            return id;
+            return {id, first};
         }
-        boost::unordered_flat_set<std::uint32_t, boost::hash<std::uint32_t>, std::equal_to<>,
-                                  std::pmr::polymorphic_allocator<std::uint32_t>>
+        boost::unordered_flat_set<ir::node_id, boost::hash<ir::node_id>, std::equal_to<>,
+                                  std::pmr::polymorphic_allocator<ir::node_id>>
             seen(&scratch_);
-        seen.insert(static_cast<std::uint32_t>(id));
-        ir::node_id at = *next;
-        while (seen.insert(static_cast<std::uint32_t>(at)).second) {
-            next = lone_target(d, at);
-            if (!next) {
-                return at;
-            }
+        seen.insert(id);
+        ir::node_id at = id;
+        scope context = first;
+        while (next && seen.insert(*next).second) {
             at = *next;
+            context = scopes.enter(context, d.at(at).resource);
+            next = lone_target(d, at);
         }
-        return id;
+        return next ? std::pair{id, first} : std::pair{at, context};
+    }
+
+    void push(node_pair p) {
+        std::tie(p.left, p.left_scope) = through(a_, a_scopes_, p.left, p.left_scope);
+        std::tie(p.right, p.right_scope) = through(b_, b_scopes_, p.right, p.right_scope);
+        work_.push_back(p);
     }
 
     void push(ir::node_id left, ir::node_id right) {
-        work_.push_back({.left = through(a_, left), .right = through(b_, right)});
+        push({
+            .left = left,
+            .right = right,
+            .left_scope = current_.left_scope,
+            .right_scope = current_.right_scope,
+        });
     }
 
     static comparable_keyword read(const document& d, const ir::keyword& kw) {
-        if (const auto wrapped = wrapped_target(d, kw)) {
+        if (const auto child = singleton_child(d, kw)) {
             return {
                 .kind = ir::keyword_kind::ref,
                 .name = {},
                 .derived = true,
-                .data = ir::reference{.target = *wrapped, .uri = {}},
+                .data = ir::reference{.target = *child, .uri = {}},
             };
         }
         const bool named =
@@ -349,9 +449,22 @@ private:
     }
 
     [[nodiscard]] bool same(const ir::dynamic_reference& l, const ir::dynamic_reference& r) {
-        push(l.initial_target, r.initial_target);
-        return l.form == r.form && l.bookended == r.bookended &&
-               a_.string(l.anchor) == b_.string(r.anchor);
+        if (l.form != r.form || l.bookended != r.bookended ||
+            a_.string(l.anchor) != b_.string(r.anchor)) {
+            return false;
+        }
+        if (!l.bookended || current_.left_scope == nullptr) {
+            push(l.initial_target, r.initial_target);
+            return true;
+        }
+        const ir::node_id left = equivalence_scopes::resolve(l, *current_.left_scope);
+        const ir::node_id right = equivalence_scopes::resolve(r, *current_.right_scope);
+        if (left != l.initial_target || right != r.initial_target) {
+            // Keep the initial targets' structure without adding their bindings to this call.
+            push({.left = l.initial_target, .right = r.initial_target});
+        }
+        push(left, right);
+        return true;
     }
 
     [[nodiscard]] static bool same(const ir::types& l, const ir::types& r) noexcept {
@@ -420,10 +533,13 @@ private:
     const document& a_;
     const document& b_;
     std::pmr::memory_resource& scratch_;
-    boost::unordered_flat_set<std::uint64_t, boost::hash<std::uint64_t>, std::equal_to<>,
-                              std::pmr::polymorphic_allocator<std::uint64_t>>
+    equivalence_scopes a_scopes_;
+    equivalence_scopes b_scopes_;
+    boost::unordered_flat_set<state_key, boost::hash<state_key>, std::equal_to<>,
+                              std::pmr::polymorphic_allocator<state_key>>
         assumed_;
     inline_stack<node_pair, 32> work_;
+    node_pair current_;
 };
 
 }  // namespace webcpp::json_schema::detail
@@ -449,10 +565,15 @@ namespace webcpp::json_schema::ir {
  2. A node whose one comparable keyword is a `ref` is transparent: its target is compared in its
     place. A chain of such nodes is followed with a visited set, and a chain that loops is compared
     as itself.
- 3. An `allOf` of exactly one subschema that is a transparent node reads as that node's `ref`.
+ 3. An `allOf` of exactly one subschema reads as a reference to its child.
  4. The keywords of kind `ignored` are not compared, nor are the keywords' names (but for the
     kinds `unknown` and `user`), their sources, the pointers, the URIs of references and the URIs
     of resources.
+
+ Dynamic references compare their form, name, bookended flag and initial target. A bookended
+ reference also compares the target selected by the outermost dynamic anchor on each path.
+ The path enters every applied resource, including those of transparent nodes. The walk
+ remembers which bindings it has already compared with each pair of nodes.
 
  It walks iteratively, on a stack of the scratch resource, so no depth of nesting or of references
  reaches the call stack.

@@ -230,6 +230,10 @@ across resources it uses the `$id` of the resource that holds the anchor.
 This preserves both plain anchor references and lookups in the dynamic
 scope.
 
+Generated definitions keep boolean schemas as `true` or `false` when the
+target supports them. A boolean schema that needs an object for a resource
+identifier or an anchor puts the literal in a single-element `allOf`.
+
 OpenAPI 3.0 has no definitions inside a schema. The definitions of the root, the
 shared nodes and the embedded documents are in `emitted::components`, in that
 order, for the program to place under `components/schemas`, and every `$ref`
@@ -248,8 +252,13 @@ lists of names by name, `allOf` and the other lists in order, constants by JSON
 equality, numbers by their exact value, and cycles as cycles. It forgives only
 what the emitter rewrites: the order of keywords, the definitions a graph does
 not reach, a `$ref` held by a node of its own where the other graph holds it
-inline, an `allOf` of one that carries only a `$ref`, the `ignored` keywords,
-and the URIs. It walks iteratively on a stack of its scratch resource.
+inline, an `allOf` of one, the `ignored` keywords, and the URIs. A singleton
+`allOf` compares as a reference to its child, with any sibling keywords still
+compared. For a dynamic reference it compares the initial target, anchor name,
+form and bookended flag. For a bookended reference it also compares the target
+selected by the outermost binding on each path, including bindings from
+resources entered through transparent nodes. It walks iteratively on a stack
+of its scratch resource.
 
 A schema that the suite's custom meta-schema case describes does not round
 trip: its `minimum` was an annotation there, and the emitter's `$schema` names

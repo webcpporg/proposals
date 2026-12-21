@@ -6,8 +6,8 @@
 
 // ir::equivalent: two graphs compared by structure, in keyword order and member order apart,
 // modulo exactly the emitter's rewrites (spec 5.4 and 16.4): `defs` and `ignored` keywords, names,
-// sources, pointers and URIs are left out, a lone `ref` is transparent, an `allOf` of one such node
-// reads as its `ref`, and a cycle ends.
+// sources, pointers and URIs are left out, a lone `ref` or singleton `allOf` is transparent,
+// and dynamic references are compared in the scope of each path through the graph.
 
 #include <webcpp/json_schema.hpp>
 
@@ -48,15 +48,19 @@ constexpr std::string_view with_siblings =
 constexpr std::string_view mutual =
     R"({"$defs": {"a": {"$ref": "#/$defs/b"}, "b": {"$ref": "#/$defs/a"}}, "$ref": "#/$defs/a"})";
 
+bool same_ir(const ir::document& a, const ir::document& b) {
+    const bool forward = ir::equivalent(a, a.root(), b, b.root());
+    BOOST_TEST_EQ(ir::equivalent(b, b.root(), a, a.root()), forward);
+    return forward;
+}
+
 bool same(std::string_view a, std::string_view b) {
     const auto x = validator.load(boost::json::parse(a));
     const auto y = validator.load(boost::json::parse(b));
     if (!BOOST_TEST(x.has_value()) || !BOOST_TEST(y.has_value())) {
         return false;
     }
-    const bool forward = js::ir::equivalent(*x, x->root(), *y, y->root());
-    BOOST_TEST_EQ(js::ir::equivalent(*y, y->root(), *x, x->root()), forward);  // symmetric
-    return forward;
+    return same_ir(*x, *y);
 }
 
 void structure() {
@@ -111,6 +115,88 @@ void dynamic_references() {
     BOOST_TEST(!same(n, m));
     BOOST_TEST(!same(n, typed));
     BOOST_TEST(!same(n, R"({"properties": {"c": {"$ref": "#/$defs/x"}}, "$defs": {"x": {}}})"));
+}
+
+// The call to urn:shared for b compares equal first. Its call for a enters a resource with
+// an override even though that resource's root is a transparent reference.
+void dynamic_scope_through_two_callers() {
+    const auto source = boost::json::parse(R"({
+        "$defs": {
+            "shared": {"$id": "urn:shared", "$dynamicRef": "urn:initial#n"},
+            "initial": {"$id": "urn:initial", "$dynamicAnchor": "n", "type": "string"}
+        },
+        "properties": {
+            "a": {
+                "$id": "urn:caller",
+                "$defs": {"override": {"$dynamicAnchor": "n", "type": "integer"}},
+                "$ref": "urn:shared"
+            },
+            "b": {"$ref": "urn:shared"}
+        }
+    })");
+    auto changed = source;
+    auto& schema = changed.as_object();
+    auto& properties = schema.at("properties").as_object();
+    auto& caller = properties.at("a").as_object();
+    auto& local = caller.at("$defs").as_object();
+    local.at("override").as_object().erase("$dynamicAnchor");
+    const js::compile_options options{.validate_schema = false};
+    const auto a = validator.compile(source, options);
+    const auto b = validator.compile(changed, options);
+    if (!BOOST_TEST(a.has_value()) || !BOOST_TEST(b.has_value())) {
+        return;
+    }
+    BOOST_TEST(!same_ir(a->ir(), b->ir()));
+    const auto instance = boost::json::parse(R"({"a": 1, "b": "text"})");
+    BOOST_TEST(a->is_valid(instance));
+    BOOST_TEST(!b->is_valid(instance));
+
+    // A plain anchor at the initial target makes the call static.
+    auto static_source = source;
+    auto& initial_defs = static_source.as_object().at("$defs").as_object();
+    auto& initial = initial_defs.at("initial").as_object();
+    initial.erase("$dynamicAnchor");
+    initial.emplace("$anchor", "n");
+    auto& defs = schema.at("$defs").as_object();
+    defs.at("initial") = initial;
+    const auto plain = validator.load(static_source);
+    const auto plain_changed = validator.load(changed);
+    if (BOOST_TEST(plain.has_value()) && BOOST_TEST(plain_changed.has_value())) {
+        BOOST_TEST(same_ir(*plain, *plain_changed));
+        BOOST_TEST(!same_ir(a->ir(), *plain));
+    }
+}
+
+void shadowed_dynamic_target() {
+    const auto source = boost::json::parse(R"({
+        "$defs": {
+            "override": {"$dynamicAnchor": "n"},
+            "initial": {
+                "$id": "urn:initial",
+                "$dynamicAnchor": "n",
+                "$defs": {"hidden": {"$dynamicAnchor": "m", "type": "boolean"}},
+                "properties": {"p": {"$dynamicRef": "urn:last#m"}}
+            },
+            "last": {"$id": "urn:last", "$dynamicAnchor": "m", "type": "string"}
+        },
+        "$dynamicRef": "urn:initial#n"
+    })");
+    auto changed = source;
+    auto& defs = changed.as_object().at("$defs").as_object();
+    auto& initial = defs.at("initial").as_object();
+    auto& local = initial.at("$defs").as_object();
+    local.at("hidden").as_object().erase("$dynamicAnchor");
+    const auto original = validator.load(source);
+    const auto unbound = validator.load(changed);
+    if (!BOOST_TEST(original.has_value()) || !BOOST_TEST(unbound.has_value())) {
+        return;
+    }
+    BOOST_TEST(same_ir(*original, *unbound));
+    initial.emplace("type", "object");
+    const auto changed_initial = validator.load(changed);
+    if (BOOST_TEST(changed_initial.has_value())) {
+        BOOST_TEST(!same_ir(*original, *changed_initial));
+    }
 }
 
 void subschemas() {
@@ -323,6 +409,7 @@ void modulo_the_emitter_s_rewrites() {
         !same(shared, R"({"properties": {"a": {"type": "integer"}, "b": {"type": "string"}}})"));
     // a $ref with siblings, wrapped in an allOf of one
     BOOST_TEST(same(with_siblings, wrapped));
+    BOOST_TEST(same(with_siblings, R"({"allOf": [{"type": "integer"}], "minimum": 5})"));
     BOOST_TEST(
         !same(with_siblings, R"({"$defs": {"i": {"type": "integer"}}, "$ref": "#/$defs/i"})"));
     BOOST_TEST(!same(
@@ -338,6 +425,8 @@ void modulo_the_emitter_s_rewrites() {
                      R"({"type": "string"})"));
     BOOST_TEST(same(R"({"$defs": {"i": {"type": "integer"}}, "allOf": [{"$ref": "#/$defs/i"}]})",
                     R"({"type": "integer"})"));
+    BOOST_TEST(same(R"({"allOf": [{"allOf": [false]}]})", "false"));
+    BOOST_TEST(!same(R"({"allOf": [true]})", "{}"));
     // cycles end
     BOOST_TEST(same(R"({"properties": {"next": {"$ref": "#"}}, "type": "object"})",
                     R"({"type": "object", "properties": {"next": {"$ref": "#"}}})"));
@@ -431,17 +520,41 @@ void allocation_is_the_callers() {
     BOOST_TEST_EQ(fallback.live, 0U);
 }
 
+void dynamic_scope_cycles() {
+    constexpr std::string_view tree =
+        R"({"$dynamicAnchor": "n", "$defs": {"tree": {"$id": "urn:tree", "$dynamicAnchor": "n",)"
+        R"("type": "object", "properties": {"next": {"$dynamicRef": "#n"}}}}, "$ref": "urn:tree"})";
+    constexpr std::string_view wrapped_tree =
+        R"({"$dynamicAnchor": "n", "$defs": {"tree": {"$id": "urn:tree", "$dynamicAnchor": "n",)"
+        R"("type": "object", "properties": {"next": {"$dynamicRef": "#n"}}}},)"
+        R"("allOf": [{"$ref": "urn:tree"}]})";
+    const auto a = validator.load(boost::json::parse(tree));
+    const auto b = validator.load(boost::json::parse(wrapped_tree));
+    if (!BOOST_TEST(a.has_value()) || !BOOST_TEST(b.has_value())) {
+        return;
+    }
+    webcpp::test::counting_resource scratch;
+    webcpp::test::counting_resource fallback;
+    const default_resource_guard guard(&fallback);
+    BOOST_TEST(ir::equivalent(*a, a->root(), *b, b->root(), scratch));
+    BOOST_TEST_EQ(scratch.live, 0U);
+    BOOST_TEST_EQ(fallback.allocations, 0U);
+}
+
 }  // namespace
 
 int main() {
     structure();
     payloads();
     dynamic_references();
+    dynamic_scope_through_two_callers();
+    shadowed_dynamic_target();
     subschemas();
     defs_and_ignored_are_left_out();
     built_payloads();
     modulo_the_emitter_s_rewrites();
     deep_graphs_never_reach_the_stack();
     allocation_is_the_callers();
+    dynamic_scope_cycles();
     return boost::report_errors();
 }

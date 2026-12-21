@@ -185,9 +185,8 @@ public:
         boost::json::value out(storage_);
         const ir::node_id root = plan_.root();
         placed_[static_cast<std::size_t>(root)] = 1;
-        if (forms_.boolean_schemas() && is_boolean(root) && id_of(root).empty()) {
-            out = doc_.at(root).kind == ir::node_kind::always_valid;
-            return out;
+        if (forms_.boolean_schemas() && bare_boolean(root)) {
+            return boolean_value(root);
         }
         stack_.push_back({.slot = &out, .node = root});
         while (!stack_.empty()) {
@@ -280,6 +279,12 @@ private:
         return doc_.at(n).kind != ir::node_kind::object;
     }
 
+    [[nodiscard]] auto anchors_of(ir::node_id n) const {
+        const std::span<const ir::anchor> all = doc_.anchors();
+        return std::ranges::equal_range(anchors_, n, {},
+                                        [&all](std::uint32_t i) { return all[i].target; });
+    }
+
     // The `$id` of a node: the URI of the resource it is the root of, unless it is the default.
     [[nodiscard]] std::string_view id_of(ir::node_id n) const {
         const ir::resource_id r = doc_.at(n).resource;
@@ -289,6 +294,13 @@ private:
         }
         const std::string_view uri = doc_.string(res.uri);
         return uri == default_base_uri ? std::string_view() : uri;
+    }
+
+    // A boolean schema that needs no object to hold its metadata, keywords or definitions.
+    [[nodiscard]] bool bare_boolean(ir::node_id n) const {
+        return is_boolean(n) && doc_.keywords(n).empty() && id_of(n).empty() &&
+               anchors_of(n).empty() && plan_.of(n).first_definition == ir::no_node &&
+               (n != plan_.root() || plan_.embedded().empty());
     }
 
     [[nodiscard]] std::string_view name_of(const ir::keyword& kw) const {
@@ -303,7 +315,8 @@ private:
     }
 
     // `true` or `false`, or the schemas that say the same in a dialect without them.
-    [[nodiscard]] boost::json::value boolean_value(bool valid) const {
+    [[nodiscard]] boost::json::value boolean_value(ir::node_id n) const {
+        const bool valid = doc_.at(n).kind == ir::node_kind::always_valid;
         if (forms_.boolean_schemas()) {
             boost::json::value literal(valid, storage_);
             return literal;
@@ -353,8 +366,8 @@ private:
         if (p.extracted || !home) {
             return reference_value(target);
         }
-        if (is_boolean(target) && id_of(target).empty()) {
-            return boolean_value(doc_.at(target).kind == ir::node_kind::always_valid);
+        if (bare_boolean(target)) {
+            return boolean_value(target);
         }
         unsigned char& placed = placed_[static_cast<std::size_t>(target)];
         if (placed != 0) {
@@ -383,6 +396,10 @@ private:
     // One node: its object, then the slots of the subschemas it holds.
     [[nodiscard]] result<void> write(const task& t) {
         node_ = t.node;
+        if (forms_.boolean_schemas() && bare_boolean(node_)) {
+            *t.slot = boolean_value(node_);
+            return {};
+        }
         obj_ = boost::json::object(storage_);
         dropped_ = boost::json::array(storage_);
         children_.clear();
@@ -395,7 +412,13 @@ private:
             return r;
         }
         if (is_boolean(node_)) {
-            if (doc_.at(node_).kind == ir::node_kind::never_valid) {
+            const bool valid = doc_.at(node_).kind == ir::node_kind::always_valid;
+            // Keep the literal when an object is needed for the identifier or anchor.
+            if (forms_.boolean_schemas() && doc_.find(node_, ir::keyword_kind::all_of) == nullptr) {
+                boost::json::array clause(storage_);
+                clause.emplace_back(valid);
+                obj_.emplace("allOf", std::move(clause));
+            } else if (!valid) {
                 obj_.emplace("not", boost::json::object(storage_));
             }
         }
@@ -476,8 +499,7 @@ private:
     // an anchor of its own name, which the document holds twice and the output says once.
     [[nodiscard]] result<void> write_anchors() {
         const std::span<const ir::anchor> all = doc_.anchors();
-        const auto key = [&all](std::uint32_t i) { return all[i].target; };
-        const auto [first, last] = std::ranges::equal_range(anchors_, node_, {}, key);
+        const auto [first, last] = anchors_of(node_);
         std::optional<std::string_view> dynamic;
         std::optional<std::string_view> plain;
         for (const bool want_dynamic : {true, false}) {

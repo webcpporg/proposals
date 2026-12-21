@@ -498,6 +498,54 @@ constexpr std::string_view into_a_resource_emitted =
     R"("properties":{"p":{"$ref":"#/$defs/__schema0"}},"$defs":{"__schema0":{"type":"string"}}}},)"
     R"("items":{"$ref":"urn:b#/$defs/__schema0"}})";
 
+void shared_singleton_all_of() {
+    constexpr std::string_view source =
+        R"({"allOf":[{"type":"object"}],"properties":{"x":{"$ref":"#/allOf/0"}}})";
+    BOOST_TEST_EQ(emitted_text(source), R"({"allOf":[{"$ref":"#/$defs/__schema0"}],)"
+                                        R"("properties":{"x":{"$ref":"#/$defs/__schema0"}},)"
+                                        R"("$defs":{"__schema0":{"type":"object"}}})");
+    round_trips(source);
+}
+
+void boolean_definitions() {
+    constexpr std::string_view source = R"({"properties":{"a":false,"b":{"$ref":"#/properties/a"},)"
+                                        R"("c":true,"d":{"$ref":"#/properties/c"}}})";
+    BOOST_TEST_EQ(
+        emitted_text(source),
+        R"({"properties":{"a":{"$ref":"#/$defs/__schema0"},)"
+        R"("b":{"$ref":"#/$defs/__schema0"},"c":{"$ref":"#/$defs/__schema1"},)"
+        R"("d":{"$ref":"#/$defs/__schema1"}},"$defs":{"__schema0":false,"__schema1":true}})");
+    round_trips(source);
+    const auto document = validator.load(boost::json::parse(source));
+    if (!BOOST_TEST(document.has_value())) {
+        return;
+    }
+    BOOST_TEST_EQ(
+        text_of(js::emit(*document, js::dialect::draft4, bare)),
+        R"({"properties":{"a":{"$ref":"#/definitions/__schema0"},)"
+        R"("b":{"$ref":"#/definitions/__schema0"},"c":{"$ref":"#/definitions/__schema1"},)"
+        R"("d":{"$ref":"#/definitions/__schema1"}},"definitions":{"__schema0":{"not":{}},)"
+        R"("__schema1":{}}})");
+}
+
+void embedded_boolean_resources() {
+    js::registry registry;
+    if (!BOOST_TEST(registry.add("urn:yes", boost::json::value(true)).has_value()) ||
+        !BOOST_TEST(registry.add("urn:no", boost::json::value(false)).has_value())) {
+        return;
+    }
+    const auto source =
+        boost::json::parse(R"({"properties":{"a":{"$ref":"urn:yes"},"b":{"$ref":"urn:no"}}})");
+    const auto original = compile_for_verdicts(source, &registry);
+    if (BOOST_TEST(original.has_value())) {
+        emits_and_reloads(*original,
+                          R"({"properties":{"a":{"$ref":"urn:yes"},"b":{"$ref":"urn:no"}},)"
+                          R"("$defs":{"__resource0":{"$id":"urn:yes","allOf":[true]},)"
+                          R"("__resource1":{"$id":"urn:no","allOf":[false]}}})",
+                          R"({"a":1})", R"({"b":1})");
+    }
+}
+
 void resources() {
     BOOST_TEST_EQ(emitted_text(nested_resource), std::string(nested_resource));
     BOOST_TEST_EQ(emitted_text(into_a_resource), std::string(into_a_resource_emitted));
@@ -829,9 +877,21 @@ void a_graph_built_in_code() {
                   R"({"properties":{"a":{"$ref":"#/$defs/__schema0"},)"
                   R"("b":{"$ref":"#/$defs/__schema0"}},"$defs":{"__schema0":{"type":"string"}}})");
     // a boolean is as short as the reference to it
-    const ir::document flag = two_properties(shared_node::boolean);
+    ir::document flag = two_properties(shared_node::boolean);
     BOOST_TEST_EQ(text_of(js::emit(flag, js::dialect::draft2020_12, bare)),
                   R"({"properties":{"a":true,"b":true}})");
+    const auto anchored = property_node(flag, "a");
+    flag.add_anchor({
+        .resource = flag.at(anchored).resource,
+        .name = flag.intern("flag"),
+        .target = anchored,
+        .dynamic = false,
+    });
+    BOOST_TEST_EQ(text_of(js::emit(flag, js::dialect::draft2020_12, bare)),
+                  R"({"properties":{"a":{"$anchor":"flag","allOf":[true]},)"
+                  R"("b":{"$ref":"#/properties/a"}}})");
+    BOOST_TEST_EQ(text_of(js::emit(flag, anchored, js::dialect::draft2020_12, bare)),
+                  R"({"$anchor":"flag","allOf":[true]})");
     // a definition keeps its name and its place, whichever edge reaches it first
     const ir::document defined = defined_and_used();
     BOOST_TEST(defined.check().has_value());
@@ -840,10 +900,10 @@ void a_graph_built_in_code() {
     // a resource whose root is a boolean can only say so with an `$id`
     const ir::document yes = two_properties(shared_node::true_resource_root);
     BOOST_TEST_EQ(text_of(js::emit(yes, js::dialect::draft2020_12, bare)),
-                  R"({"properties":{"a":{"$id":"urn:s"},"b":{"$ref":"urn:s"}}})");
+                  R"({"properties":{"a":{"$id":"urn:s","allOf":[true]},"b":{"$ref":"urn:s"}}})");
     const ir::document no = two_properties(shared_node::false_resource_root);
     BOOST_TEST_EQ(text_of(js::emit(no, js::dialect::draft2020_12, bare)),
-                  R"({"properties":{"a":{"$id":"urn:s","not":{}},"b":{"$ref":"urn:s"}}})");
+                  R"({"properties":{"a":{"$id":"urn:s","allOf":[false]},"b":{"$ref":"urn:s"}}})");
     // the root of a resource is written where it first is, and referred to by its URI after
     const ir::document nested_root = two_properties(shared_node::resource_root);
     BOOST_TEST(nested_root.check().has_value());
@@ -1689,6 +1749,9 @@ int main() {
     references_into_an_unknown_keyword();
     dynamic_reference_into_an_unknown_keyword();
     reference_into_what_only_a_dynamic_reference_reaches();
+    shared_singleton_all_of();
+    boolean_definitions();
+    embedded_boolean_resources();
     resources();
     generated_resource_names_skip_existing_definitions();
     a_graph_built_in_code();

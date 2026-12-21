@@ -9826,10 +9826,16 @@ defined modulo exactly those rewrites:
 2. A node whose one comparable keyword is a `ref` is transparent: its
    target is compared in its place. A chain of such nodes is followed with
    a visited set, and a chain that loops is compared as itself.
-3. An `all_of` of exactly one subschema that is a transparent node compares
-   as that node's `ref`.
+3. An `all_of` of exactly one subschema compares as a reference to its
+   child. It is transparent when it is the node's only comparable keyword.
 4. `ignored` keywords are not compared, and neither are `name`, `source`,
    pointers and resource URIs (spec 5.4).
+
+The dynamic reference comparison preserves the form, anchor name, bookended
+flag and initial target's structure. For bookended references it also compares
+the targets selected by the outermost bindings on each path, including the
+resources entered through transparent nodes. The walk records comparisons by
+both node and bindings on each side.
 
 The emitter introduces no other rewrite into the same dialect; any new one
 adds its rule here and in E4.1's test in the same change.
@@ -9847,21 +9853,18 @@ adds its rule here and in E4.1's test in the same change.
 >   nowhere, and E4.4 has no condition to remove;
 > - Step 2 stopped before any compile: b2 refused the Jamfile, `webcpp.headers-alone ...
 >   matches no public header`, the header not existing yet;
-> - the walk is a class, `detail::equivalence<Traits>`, in `ir/equivalent.hpp`; `through_refs` and
->   `same_node` are its members, a pair of nodes is one 64-bit key in the `assumed` set, and the
->   set, the work stack, the visited sets and the keyword lists all allocate through `scratch`;
+> - the walk is a class, `detail::equivalence<Traits>`, in `ir/equivalent.hpp`. It tracks the
+>   node and interned bindings of each side in its visited pairs. The bindings, visited sets,
+>   work stack and keyword lists allocate through `scratch`;
 > - the rules, as the code reads them: keywords are compared sorted by kind, then by name for
 >   `unknown` and `user` (whose names tell them apart), so their order is not compared;
 >   `properties`, `patternProperties`, `dependentSchemas` and `dependentRequired` are compared by
 >   name, and not in the order written; `allOf`, `anyOf`, `oneOf`, `prefixItems`, `enum` and
 >   `required` in order; the URI of a `ref` or a `dynamic_ref` is not compared (its target is),
 >   nor are their names; a `dynamic_ref` also compares its anchor, its form and `bookended`;
-> - rule 3 reads an `allOf` of one node whose only comparable keyword is a `ref` as that `ref`
->   (one level), wherever it stands, so a node that is only such an `allOf` is transparent too;
->   where a node has both a `ref` and such an `allOf`, the plain one sorts first;
-> - a `through_refs` follows the chain afresh for each reference into it, and a chain is bounded by
->   the load's `max_schema_depth`: there is no memo, and the cost is that bound times the
->   references;
+> - when a node has both a `ref` and a singleton `allOf`, the plain `ref` sorts first. Following
+>   a transparent chain adds the bindings of each resource it enters. Chains are followed
+>   afresh, with a visited set to end cycles;
 > - the test has more cases than the plan's: each payload, each rule and its negation, the
 >   `dynamic_ref`, `defs`, `ignored`, `user`, `format`'s assertion, `$recursiveRef`'s form and
 >   `contains`'s flag (the last five built in code, which a 2020-12 schema cannot give), a
@@ -15699,10 +15702,10 @@ deviation from spec 6.2's "unknown" rows for drafts 4 to 7, which the
 conformance chapter states.
 
 **PD3. Equivalence is modulo the emitter's rewrites (section E4, E4.1).**
-`defs` is not compared; a node whose one comparable keyword is a `ref` is
-transparent; an `all_of` of one transparent node reads as its `ref`;
-`ignored` keywords are not compared. So E4.4's and E5.11's round trips pass
-by construction.
+`defs` and `ignored` are skipped. A node whose one comparable keyword is a
+`ref` is transparent. A singleton `all_of` reads as a reference to its child.
+This covers the wrapper that carries a boolean resource's `$id` as well as a
+singleton whose shared child the emitter extracts.
 
 **PD4. A `$ref` with evaluated siblings is written `"allOf": [{"$ref":
 ...}]`** in drafts 4 to 7 and OpenAPI 3.0 (E4.3), the one form that keeps

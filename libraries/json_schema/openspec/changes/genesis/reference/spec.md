@@ -1171,6 +1171,12 @@ payloads, constants by JSON equality, numbers by value, the reached graph
 including cycles), ignoring `name`, `source`, pointers and resource URIs: the
 emitter's round trip test (section 16.4).
 
+It follows lone references and singleton `allOf` schemas as transparent
+edges. A singleton `allOf` beside other keywords compares as a reference to
+its child. Bookended dynamic references compare both the initial target's
+structure and the target selected by the outermost binding on each path.
+Transparent edges still enter their resources' dynamic scopes.
+
 ### 5.5 The freeze
 
 At the end of E1 the IR headers (`ir/*.hpp` but `equivalent.hpp`) and the
@@ -1606,6 +1612,9 @@ only into their own dialect.
   convention, ZOD 7). Every IR `ref` is written as a `$ref` to its target's
   location. Resources of other documents are embedded with their `$id`, in
   the target's forms.
+- A generated definition of a boolean schema is a literal in dialects that
+  support it. When an object is needed to carry an identifier or anchor, its
+  `allOf` contains the literal as its only child.
 - Keys follow the IR's keyword order (invariant 5), with `$schema`, `$id`,
   `$anchor`, `$dynamicAnchor` first; the output is identical for the same
   IR, byte for byte once serialized.

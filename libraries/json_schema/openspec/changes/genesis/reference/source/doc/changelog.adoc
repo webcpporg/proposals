@@ -20,7 +20,8 @@ of every version are on webcpp's index page.
 * Fixed the Boost regex backend accepting quantifiers beyond its supported range.
 * Fixed resource lookup for reserved escapes and dot segments in references and retrieval URIs,
   and the missing capacity error for overlong fragment-only references.
-* Fixed emitted references to moved or hidden schemas and generated names that overwrote existing definitions.
+* Fixed reference relocation and generated name collisions, preserved boolean definitions,
+  and accounted for singleton `allOf` and dynamic scope in IR equivalence.
 * Fixed cycle detection rejecting unused definitions and shadowed dynamic references.
 * Fixed meta-schema checks that rounded numbers or skipped independent errors.
 * Fixed unnecessary allocations while tracking small `contains` match sets.
