@@ -4,7 +4,8 @@ The owner decided this on 2026-12-16, in two statements made during the design o
 cryptographic data structures: that the library would be taken to C++23, and then that MSVC 14.3
 may be removed from all of webcpp and the whole project moved to C++23. This document records
 what the decision changes and the choices its implementation made; those choices are marked as
-the implementer's.
+the implementer's. On 2026-12-21, after the first CI of webcpporg/webcpp#84, the owner decided
+that the Apple Clang lane moves to a newer runner rather than the code back to C++20's forms (D9).
 
 ## Context
 
@@ -24,7 +25,8 @@ compilers that have an option for it; the rules and the pages saying so; no libr
 interface changed.
 
 **Non-Goals:** adopting a C++23 feature in any existing library (a later change of that library's
-does it); changing which other compilers are lanes; changing a third-party pin.
+does it); changing which other compilers are lanes, but for the Apple Clang lane's runner (D9);
+changing a third-party pin.
 
 ## Decisions
 
@@ -126,12 +128,34 @@ arguments.
 - **Why not a lambda:** the handler posts itself, and the test goes through a function pointer so
   that `misc-no-recursion` sees no cycle.
 
+### D9. The Apple Clang lane runs on macos-26
+
+`tools/ci/matrix.py` runs the lane `clang-darwin-<version>` on the `macos-26` runner, whose
+default Xcode 26.6 gives Apple Clang 21, in place of `macos-15`, whose Xcode 16.4 gives Apple
+Clang 17. The lane is named after the version it reads: `clang-darwin-21`.
+
+- **Why:** the owner's decision of 2026-12-21. The first CI of webcpporg/webcpp#84 failed ten
+  programs on `clang-darwin-17` alone: clang-tidy's `modernize-use-ranges` had moved twelve calls
+  of `std::iota` in examples and tests of codecs, crypto, hash and secure to `std::ranges::iota`,
+  which Apple Clang 17's libc++ does not have; every other lane compiled them. Apple Clang 21 has
+  it, and is the compiler D4's list was measured with. GitHub begins retiring its macOS 15 images
+  on 2027-08-02.
+- **Alternative rejected by the owner:** `std::iota` back, each call with a
+  `NOLINT(modernize-use-ranges)` exemption: a lasting exception to the C++23 lint, for a compiler
+  whose runner is being retired.
+- **Consequence:** on macOS a library needs Apple Clang 21 (Xcode 26.6), which chapter 4 of
+  `CODING-GUIDELINES.md` states. crypto's three message tests that say what a compiler's typo
+  correction offers name Apple Clang 21 beside Clang 22, whose corrections it makes.
+
 ## Risks / Trade-offs
 
 - A program that includes webcpp is compiled as C++23 from this change on. A user on a compiler
   without C++23 stays at the last release before it.
 - Windows users on Visual Studio 2022 lose their lane. `/std:c++23preview` builds the probes
   there, and nothing in the tree forbids it, but no lane proves it.
+- macOS users on Xcode 16 (Apple Clang 17) lose their lane (D9). In the first CI of
+  webcpporg/webcpp#84 every header and every other program compiled with it, but no lane proves
+  that from now on.
 - Botan is linked across two standards: its objects are C++20, and a consumer reads its headers
   as C++23. hash's Botan tests pass that way on the lanes `reference/STATUS.md` lists; no other
   proof of agreement between the two readings is claimed.

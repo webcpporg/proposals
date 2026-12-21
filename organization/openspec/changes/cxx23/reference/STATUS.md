@@ -1,8 +1,9 @@
 # Status
 
 Accepted on 2026-12-16. The implementation is on branches named `cxx23` of the superproject
-(five commits), of each of the eighteen libraries (two commits each: the text, then the forms
-clang-tidy asks of C++23) and of the site (one commit). Everything below was built and run on the
+(six commits), of each of the eighteen libraries (two commits each: the text, then the forms
+clang-tidy asks of C++23; crypto and xstate a third, after the first CI) and of the site (one
+commit). Everything below was built and run on the
 implementer's machine before the branches were pushed; what the CI says is on the pull requests.
 
 The superproject's branch was rebased, after those runs, onto two commits of main that add
@@ -25,7 +26,8 @@ project /webcpp
 ## What was measured before the decision
 
 One small program per feature, compiled with warnings as errors and run, on the compilers of the
-CI's lanes: Apple Clang 21, wasi-sdk's Clang 23 and Emscripten 6.0.11 (libc++); GCC 14.2 and 15.3,
+CI's lanes: Apple Clang 21 (this machine's: the CI's lane ran Apple Clang 17 until design D9
+moved it to Apple Clang 21), wasi-sdk's Clang 23 and Emscripten 6.0.11 (libc++); GCC 14.2 and 15.3,
 Clang 18.1.3 and Clang 22.1.2 (libstdc++, the last two in the CI's own containers); MSVC 14.3
 (cl 19.44) and MSVC 14.5 (cl 19.52).
 
@@ -110,3 +112,22 @@ MSVC 14.5 (cl 19.52), x64 programs on Windows 11 ARM64, with the CI lane's b2 co
 - The own lanes of the libraries: oracle, constant-time, fuzz, sizes, browser, interop, relayed
   and the others, but for the two generated-file lanes above.
 - MSVC 14.5 beyond what "MSVC" above lists: no other library on the final tree.
+
+## The CI
+
+The first run of webcpporg/webcpp#84's CI, on 2026-12-20: 190 checks passed, 3 were skipped and
+one failed. Every lane was green, the Linux lanes as the CI runs them (GCC 14 and Clang 18 in
+their container, GCC 15 and Clang 22 on Ubuntu 26.04) and MSVC 14.5 on every library among them.
+`CI / Report` failed on ten programs of `clang-darwin-17`, Apple Clang 17 of the `macos-15`
+runner, built from eight files of codecs, crypto, hash and secure: `no member named 'iota' in
+namespace 'std::ranges'`. Each library's own pull request failed as foreseen, since its CI builds
+it inside the superproject's main, C++20 until #84 merges: `#elifdef` and lambdas without `()`
+read as C++23 extensions, `contains` missing, and hash's `doc/llms.txt` against main's generator.
+
+Before the second run: the Apple Clang lane moved to `macos-26` (design D9). Main had meanwhile
+moved crypto's and hash's pins (archived proposal links, three lines of `doc/jamfile.adoc` each),
+so both libraries' branches were rebased onto their main, and the superproject's onto its own;
+crypto's generated pages were written again by `doc/tables/generate.py`. What the three message
+tests of crypto now say Apple Clang 21 offers was compiled here, with Apple Clang 21, and with
+Clang 22 in the CI's own container: the two make the same corrections. xstate's
+`test/CONVERSION.md` still named the Jamroot's `<cxxstd>20`, and names `<cxxstd>23`.

@@ -29,10 +29,11 @@
 ## 4. Verification
 
 - [x] 4.1 Every library's tests and examples natively (Apple Clang, GCC 15 and GCC 14 on macOS), on wasip2, wasip3 and Emscripten
-- [ ] 4.1b MSVC 14.5 on every library (run here: crypto and hash on the final tree, eight small libraries before the last commits)
-- [ ] 4.2 The Linux lanes: GCC 14, Clang 18 and Clang 22
+- [x] 4.1b MSVC 14.5 on every library (run here: crypto and hash on the final tree, eight small libraries before the last commits; every library in the CI of webcpporg/webcpp#84)
+- [x] 4.2 The Linux lanes: GCC 14, Clang 18 and Clang 22 (the CI of webcpporg/webcpp#84)
 - [x] 4.3 The lint, `b2 doc` and every `tools/**/*_test.py`
 - [ ] 4.4 The CI green on the superproject and on each library
+- [x] 4.5 The Apple Clang lane on `macos-26`, Apple Clang 21 (design D9)
 
 ## 5. The specifications
 
