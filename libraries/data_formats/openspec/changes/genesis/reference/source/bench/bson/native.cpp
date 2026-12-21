@@ -20,9 +20,9 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iostream>
 #include <map>
 #include <memory_resource>
 #include <span>
@@ -37,19 +37,19 @@ using code = boost::system::error_code;
 namespace {
 
 [[noreturn]] void fail(char const* what) {
-    std::fprintf(stderr, "check failed: %s\n", what);
+    std::cerr << "check failed: " << what << '\n';
     std::exit(1);
 }
 
 void require(bool ok, char const* what) {
-    if (!ok)
+    if (!ok) {
         fail(what);
+    }
 }
 
 /** Opaque use of a value, so the optimizer keeps the work. */
-volatile std::uint64_t sink_value = 0;
-
 void keep(std::uint64_t v) {
+    static volatile std::uint64_t sink_value = 0;
     sink_value = sink_value + v;
 }
 
@@ -65,77 +65,84 @@ struct counter {
         return true;
     }
 
-    bool on_document_begin(std::size_t, code&) { return hit(); }
+    bool on_document_begin(std::size_t /*size*/, code& /*ec*/) { return hit(); }
 
-    bool on_document_end(std::size_t, code&) { return hit(); }
+    bool on_document_end(std::size_t /*size*/, code& /*ec*/) { return hit(); }
 
-    bool on_array_begin(std::size_t, code&) { return hit(); }
+    bool on_array_begin(std::size_t /*size*/, code& /*ec*/) { return hit(); }
 
-    bool on_array_end(std::size_t, code&) { return hit(); }
+    bool on_array_end(std::size_t /*size*/, code& /*ec*/) { return hit(); }
 
-    bool on_key_part(std::string_view s, code&) { return bytes += s.size(), true; }
+    bool on_key_part(std::string_view s, code& /*ec*/) { return bytes += s.size(), true; }
 
-    bool on_key(std::string_view s, code&) { return bytes += s.size(), hit(); }
+    bool on_key(std::string_view s, code& /*ec*/) { return bytes += s.size(), hit(); }
 
-    bool on_double(double, code&) { return hit(); }
+    bool on_double(double /*value*/, code& /*ec*/) { return hit(); }
 
-    bool on_int32(std::int32_t, code&) { return hit(); }
+    bool on_int32(std::int32_t /*value*/, code& /*ec*/) { return hit(); }
 
-    bool on_int64(std::int64_t v, code&) {
-        return bytes += static_cast<std::uint64_t>(v & 1), hit();
+    bool on_int64(std::int64_t v, code& /*ec*/) {
+        bytes += static_cast<std::uint64_t>(v) & 1U;
+        return hit();
     }
 
-    bool on_bool(bool, code&) { return hit(); }
+    bool on_bool(bool /*value*/, code& /*ec*/) { return hit(); }
 
-    bool on_null(code&) { return hit(); }
+    bool on_null(code& /*ec*/) { return hit(); }
 
-    bool on_undefined(code&) { return hit(); }
+    bool on_undefined(code& /*ec*/) { return hit(); }
 
-    bool on_min_key(code&) { return hit(); }
+    bool on_min_key(code& /*ec*/) { return hit(); }
 
-    bool on_max_key(code&) { return hit(); }
+    bool on_max_key(code& /*ec*/) { return hit(); }
 
-    bool on_datetime(std::int64_t, code&) { return hit(); }
+    bool on_datetime(std::int64_t /*value*/, code& /*ec*/) { return hit(); }
 
-    bool on_timestamp(bson::timestamp, code&) { return hit(); }
+    bool on_timestamp(bson::timestamp /*value*/, code& /*ec*/) { return hit(); }
 
-    bool on_object_id(bson::object_id const&, code&) { return hit(); }
+    bool on_object_id(bson::object_id const& /*id*/, code& /*ec*/) { return hit(); }
 
-    bool on_decimal128(bson::decimal128 const&, code&) { return hit(); }
+    bool on_decimal128(bson::decimal128 const& /*value*/, code& /*ec*/) { return hit(); }
 
-    bool on_string_part(std::string_view s, code&) { return bytes += s.size(), true; }
+    bool on_string_part(std::string_view s, code& /*ec*/) { return bytes += s.size(), true; }
 
-    bool on_string(std::string_view s, code&) { return bytes += s.size(), hit(); }
+    bool on_string(std::string_view s, code& /*ec*/) { return bytes += s.size(), hit(); }
 
-    bool on_javascript_part(std::string_view, code&) { return true; }
+    static bool on_javascript_part(std::string_view /*text*/, code& /*ec*/) { return true; }
 
-    bool on_javascript(std::string_view, code&) { return hit(); }
+    bool on_javascript(std::string_view /*text*/, code& /*ec*/) { return hit(); }
 
-    bool on_symbol_part(std::string_view, code&) { return true; }
+    static bool on_symbol_part(std::string_view /*text*/, code& /*ec*/) { return true; }
 
-    bool on_symbol(std::string_view, code&) { return hit(); }
+    bool on_symbol(std::string_view /*text*/, code& /*ec*/) { return hit(); }
 
-    bool on_binary_part(bson::byte_view b, std::uint8_t, code&) { return bytes += b.size(), true; }
+    bool on_binary_part(bson::byte_view b, std::uint8_t /*subtype*/, code& /*ec*/) {
+        return bytes += b.size(), true;
+    }
 
-    bool on_binary(bson::byte_view b, std::uint8_t, code&) { return bytes += b.size(), hit(); }
+    bool on_binary(bson::byte_view b, std::uint8_t /*subtype*/, code& /*ec*/) {
+        return bytes += b.size(), hit();
+    }
 
-    bool on_regex_pattern_part(std::string_view, code&) { return true; }
+    static bool on_regex_pattern_part(std::string_view /*text*/, code& /*ec*/) { return true; }
 
-    bool on_regex_pattern(std::string_view, code&) { return true; }
+    static bool on_regex_pattern(std::string_view /*text*/, code& /*ec*/) { return true; }
 
-    bool on_regex_options_part(std::string_view, code&) { return true; }
+    static bool on_regex_options_part(std::string_view /*text*/, code& /*ec*/) { return true; }
 
-    bool on_regex_options(std::string_view, code&) { return hit(); }
+    bool on_regex_options(std::string_view /*text*/, code& /*ec*/) { return hit(); }
 
-    bool on_db_pointer_namespace_part(std::string_view, code&) { return true; }
+    static bool on_db_pointer_namespace_part(std::string_view /*text*/, code& /*ec*/) {
+        return true;
+    }
 
-    bool on_db_pointer_namespace(std::string_view, code&) { return true; }
+    static bool on_db_pointer_namespace(std::string_view /*text*/, code& /*ec*/) { return true; }
 
-    bool on_db_pointer_id(bson::object_id const&, code&) { return hit(); }
+    bool on_db_pointer_id(bson::object_id const& /*id*/, code& /*ec*/) { return hit(); }
 
-    bool on_code_with_scope_begin(std::size_t, code&) { return hit(); }
+    bool on_code_with_scope_begin(std::size_t /*size*/, code& /*ec*/) { return hit(); }
 
-    bool on_code_with_scope_end(code&) { return hit(); }
+    bool on_code_with_scope_end(code& /*ec*/) { return hit(); }
 };
 
 std::uint64_t parser_events(bson::byte_view in, std::size_t chunk) {
@@ -165,7 +172,7 @@ std::uint64_t cursor_events(bson::byte_view in) {
 struct wire_counter {
     std::uint64_t n{};
 
-    wire::flow operator()(wire::event const& e, code&) {
+    wire::flow operator()(wire::event const& e, code& /*ec*/) {
         n += e.data.size() + 1;
         return wire::flow::next;
     }
@@ -181,7 +188,7 @@ std::uint64_t wire_cursor_events(bson::byte_view in) {
 }
 
 std::uint64_t view_index(bson::byte_view in, std::pmr::memory_resource* r) {
-    auto doc = bson::parse_view(in, bson::parse_options{}, r);
+    auto doc = bson::parse_view(in, bson::parse_options(), r);
     require(doc.has_value(), "view");
     sample::retain(*doc);
     return doc->record_count();
@@ -202,10 +209,11 @@ model::manifest manual_manifest(bson::byte_view in) {
             case bson::event_kind::array_begin: at = where::files; break;
             case bson::event_kind::array_end: at = where::root; break;
             case bson::event_kind::document_begin:
-                if (at == where::files)
+                if (at == where::files) {
                     at = where::entry;
-                else if (at == where::root && key == "tags")
+                } else if (at == where::root && key == "tags") {
                     at = where::tags;
+                }
                 break;
             case bson::event_kind::document_end:
                 if (at == where::entry) {
@@ -217,10 +225,11 @@ model::manifest manual_manifest(bson::byte_view in) {
                 }
                 break;
             case bson::event_kind::text:
-                if (at == where::entry)
+                if (at == where::entry) {
                     current.name.assign(e.text());
-                else if (at == where::tags)
+                } else if (at == where::tags) {
                     m.tags.emplace(key, e.text());
+                }
                 break;
             case bson::event_kind::scalar:
                 current.size = static_cast<std::uint64_t>(e.int64());
@@ -236,13 +245,16 @@ model::manifest manual_manifest(bson::byte_view in) {
 /** The native direct loop over a view: navigate and copy by hand. */
 model::manifest manual_projection(bson::views::value_view root) {
     model::manifest m;
-    for (auto item : *root.at("files")->as_array()) {
-        auto entry = *item.as_document();
-        m.files.push_back({std::string(*entry.at("name")->as_string()),
-                           *entry.at("length")->to_integer<std::uint64_t>()});
+    for (auto const item : *root.at("files")->as_array()) {
+        auto const entry = *item.as_document();
+        m.files.push_back({
+            .name = std::string(*entry.at("name")->as_string()),
+            .size = *entry.at("length")->to_integer<std::uint64_t>(),
+        });
     }
-    for (auto [k, v] : *root.at("tags")->as_document())
+    for (auto [k, v] : *root.at("tags")->as_document()) {
         m.tags.emplace(std::string(k), std::string(*v.as_string()));
+    }
     return m;
 }
 
@@ -279,14 +291,14 @@ std::uint64_t witness(model::blob const& v) {
 template <class T>
 void measure(char const* name, T const& value, std::size_t repeat) {
     code ec;
-    auto const bytes_result = webcpp::codecs::encode(bson::format{}, value);
+    auto const bytes_result = webcpp::codecs::encode(bson::format(), value);
     require(bytes_result.has_value(), "encode");
     auto const& bytes = std::as_bytes(std::span(*bytes_result));
     bson::byte_view const in(bytes);
     require(std::ranges::equal(push_encode(value), bytes), "push equals pull");
     {
         T a;
-        ec = webcpp::codecs::decode_into(bson::format{}, in, a).error();
+        ec = webcpp::codecs::decode_into(bson::format(), in, a).error();
         require(!ec && a == value, "decode_into result");
         auto doc = bson::parse_view(in);
         T b;
@@ -295,12 +307,12 @@ void measure(char const* name, T const& value, std::size_t repeat) {
     }
 
     std::vector<std::byte> storage(bytes.size());
-    std::vector<bson::views::index_record> records(bytes.size() / 2 + 1);
-    std::array<std::byte, 1 << 16> arena{};
+    std::vector<bson::views::index_record> records((bytes.size() / 2) + 1);
+    std::array<std::byte, 1U << 16U> arena{};
 
-    sample::workload const group{name, bytes.size(), repeat};
-    group.conversions<bson::serializer>(bson::format{}, in, value);
-    auto add = [&](char const* op, auto&& f) { group.measure(op, f); };
+    sample::workload const group{.name = name, .bytes = bytes.size(), .iterations = repeat};
+    group.conversions<bson::serializer>(bson::format(), in, value);
+    auto const add = [&](char const* op, auto&& f) { group.measure(op, f); };
     add("parser_events", [&] { keep(parser_events(in, in.size())); });
     add("parser_events_64", [&] { keep(parser_events(in, 64)); });
     add("cursor", [&] { keep(cursor_events(in)); });
@@ -338,9 +350,10 @@ void measure(char const* name, T const& value, std::size_t repeat) {
     });
     add("push_encoder_span", [&](bool verify) {
         auto const n = push_encode_span(value, storage);
-        if (verify)
+        if (verify) {
             require(n == bytes.size() && std::ranges::equal(storage, bytes),
                     "push_encoder_span result");
+        }
         keep(n);
     });
     if constexpr (std::same_as<T, model::manifest>) {
@@ -348,11 +361,13 @@ void measure(char const* name, T const& value, std::size_t repeat) {
         add("manual_cursor_loop", [&] { sample::retain(manual_manifest(in)); });
         add("manual_view_loop", [&](bool verify) {
             auto doc = bson::parse_view(in);
-            if (verify)
+            if (verify) {
                 require(doc.has_value(), "manual_view_loop index");
+            }
             auto const out = manual_projection(doc->root());
-            if (verify)
+            if (verify) {
                 require(out == value, "manual_view_loop result");
+            }
             sample::retain(out);
         });
     }
@@ -360,10 +375,13 @@ void measure(char const* name, T const& value, std::size_t repeat) {
 
 }  // namespace
 
+// An escaping exception invalidates the run. Preserve the benchmark's process failure.
+// NOLINTNEXTLINE(bugprone-exception-escape)
 int main(int argc, char** argv) {
     if (!sample::begin<bson::basic_parser<counter>, bson::cursor, bson::views::index_record,
-                       bson::serializer>(argc, argv))
+                       bson::serializer>(argc, argv)) {
         return 0;
+    }
     measure("small", small_value(), 300);
     measure("records", records_value(), 3);
     measure("binary", binary_value(), 4);

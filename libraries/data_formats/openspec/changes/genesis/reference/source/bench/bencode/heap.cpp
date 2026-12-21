@@ -8,7 +8,6 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
-#include <limits>
 #include <new>
 #include "cases.hpp"
 
@@ -20,75 +19,98 @@ struct record {
     std::size_t generation;
 };
 
-sample::counts stats;
-bool tracking{};
-std::size_t generation{};
+struct counter_state {
+    sample::counts stats;
+    bool tracking{};
+    std::size_t generation{};
+};
+
+counter_state& counters() noexcept {
+    // The replacement operators can run before main. Never allocate to initialize the counters.
+    static constinit counter_state state{};
+    return state;
+}
 
 void* allocate(std::size_t size, std::size_t alignment) {
     alignment = (std::max)(alignment, alignof(record));
     auto const extra = alignment + sizeof(record);
-    if (size > (std::numeric_limits<std::size_t>::max)() - extra)
+    if (size > SIZE_MAX - extra) {
         std::abort();
-    auto* raw = std::malloc(size + extra);
-    if (!raw)
+    }
+    auto* const raw = std::malloc(size + extra);
+    if (raw == nullptr) {
         std::abort();
-    auto addr = reinterpret_cast<std::uintptr_t>(raw) + sizeof(record);
-    auto* p = reinterpret_cast<void*>((addr + alignment - 1) & ~(alignment - 1));
-    ::new (static_cast<unsigned char*>(p) - sizeof(record))
-        record{raw, size, tracking ? generation : 0};
-    if (tracking) {
-        ++stats.calls;
-        stats.live += size;
-        stats.peak = (std::max)(stats.live, stats.peak);
+    }
+    auto* const first = static_cast<unsigned char*>(raw) + sizeof(record);
+    auto const addr = reinterpret_cast<std::uintptr_t>(first);
+    auto const aligned = (addr + alignment - 1) & ~(alignment - 1);
+    auto* const p = first + (aligned - addr);
+    auto& state = counters();
+    ::new (p - sizeof(record)) record{
+        .raw = raw,
+        .size = size,
+        .generation = state.tracking ? state.generation : 0,
+    };
+    if (state.tracking) {
+        ++state.stats.calls;
+        state.stats.live += size;
+        state.stats.peak = (std::max)(state.stats.live, state.stats.peak);
     }
     return p;
 }
 
 void release(void* p) noexcept {
-    if (!p)
+    if (p == nullptr) {
         return;
-    auto* header = reinterpret_cast<record*>(static_cast<unsigned char*>(p) - sizeof(record));
-    if (tracking && header->generation == generation) {
-        if (stats.live < header->size)
+    }
+    auto const* const header =
+        reinterpret_cast<record const*>(static_cast<unsigned char*>(p) - sizeof(record));
+    auto& state = counters();
+    if (state.tracking && header->generation == state.generation) {
+        if (state.stats.live < header->size) {
             std::abort();
-        stats.live -= header->size;
+        }
+        state.stats.live -= header->size;
     }
     std::free(header->raw);
 }
 }  // namespace
 
 void sample::start_count() {
-    ++generation;
-    stats = {};
-    tracking = true;
+    auto& state = counters();
+    ++state.generation;
+    state.stats = {};
+    state.tracking = true;
 }
 
 void sample::retain_count() {
-    if (tracking) {
-        stats.retained = stats.live;
-        stats.captured = true;
+    auto& state = counters();
+    if (state.tracking) {
+        state.stats.retained = state.stats.live;
+        state.stats.captured = true;
     }
 }
 
 sample::counts sample::stop_count() {
-    tracking = false;
-    return stats;
+    auto& state = counters();
+    state.tracking = false;
+    return state.stats;
 }
 
-void* operator new(std::size_t n) {
-    return allocate(n, alignof(std::max_align_t));
+void* operator new(std::size_t sz) {
+    return allocate(sz, alignof(std::max_align_t));
 }
 
-void* operator new[](std::size_t n) {
-    return ::operator new(n);
+void* operator new[](std::size_t sz) {
+    return ::operator new(sz);
 }
 
-void* operator new(std::size_t n, std::align_val_t a) {
-    return allocate(n, std::size_t(a));
+void* operator new(std::size_t sz, std::align_val_t a) {
+    return allocate(sz, static_cast<std::size_t>(a));
 }
 
-void* operator new[](std::size_t n, std::align_val_t a) {
-    return ::operator new(n, a);
+void* operator new[](std::size_t sz, std::align_val_t a) {
+    return ::operator new(sz, a);
 }
 
 void operator delete(void* p) noexcept {
@@ -99,26 +121,26 @@ void operator delete[](void* p) noexcept {
     release(p);
 }
 
-void operator delete(void* p, std::size_t) noexcept {
+void operator delete(void* p, std::size_t /*unused*/) noexcept {
     release(p);
 }
 
-void operator delete[](void* p, std::size_t) noexcept {
+void operator delete[](void* p, std::size_t /*unused*/) noexcept {
     release(p);
 }
 
-void operator delete(void* p, std::align_val_t) noexcept {
+void operator delete(void* p, std::align_val_t /*unused*/) noexcept {
     release(p);
 }
 
-void operator delete[](void* p, std::align_val_t) noexcept {
+void operator delete[](void* p, std::align_val_t /*unused*/) noexcept {
     release(p);
 }
 
-void operator delete(void* p, std::size_t, std::align_val_t) noexcept {
+void operator delete(void* p, std::size_t /*unused*/, std::align_val_t /*unused*/) noexcept {
     release(p);
 }
 
-void operator delete[](void* p, std::size_t, std::align_val_t) noexcept {
+void operator delete[](void* p, std::size_t /*unused*/, std::align_val_t /*unused*/) noexcept {
     release(p);
 }

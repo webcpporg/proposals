@@ -27,6 +27,8 @@
 
 namespace sample {
 
+// Each single-threaded driver sets this mode once before registering any samples.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables)
 inline bool check_only{};
 
 inline void require(bool ok, std::string_view operation) {
@@ -107,11 +109,12 @@ struct workload {
 
     template <class F>
     void measure(std::string_view operation, F&& run) const {
-        auto invoke = [&](bool verify) {
-            if constexpr (std::is_invocable_v<F&, bool>)
+        auto const invoke = [&](bool verify) {
+            if constexpr (std::is_invocable_v<F&, bool>) {
                 run(verify);
-            else
+            } else {
                 run();
+            }
         };
         invoke(true);
         if (check_only) {
@@ -124,17 +127,20 @@ struct workload {
         auto const stats = stop_count();
         std::cout << name << ',' << operation << ',' << bytes << ',' << stats.calls << ','
                   << stats.peak << ',';
-        if (stats.captured)
+        if (stats.captured) {
             std::cout << stats.retained;
+        }
         std::cout << '\n';
 #else
         using clock = std::chrono::steady_clock;
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < 4; ++i) {
             invoke(false);
+        }
         for (int i = 1; i <= 31; ++i) {
             auto const start = clock::now();
-            for (std::size_t j = 0; j < iterations; ++j)
+            for (std::size_t j = 0; j < iterations; ++j) {
                 invoke(false);
+            }
             auto const ns =
                 std::chrono::duration_cast<std::chrono::nanoseconds>(clock::now() - start);
             require(ns.count() > 0, operation);
@@ -184,11 +190,13 @@ struct workload {
             }
             retain(out);
         });
-        auto drain = [&](std::string_view name, std::size_t size) {
+        auto const drain = [&](std::string_view name, std::size_t size) {
             measure(name, [&](bool verify) {
                 Serializer serializer;
                 serializer.reset(&value);
                 boost::system::error_code ec;
+                // Only the written prefix is read. Clearing the whole buffer would time extra work.
+                // NOLINTNEXTLINE(cppcoreguidelines-pro-type-member-init)
                 std::array<char, 4096> buffer;
                 std::size_t at = 0;
                 while (!serializer.done()) {

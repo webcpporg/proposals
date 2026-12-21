@@ -21,9 +21,9 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
-#include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <iostream>
 #include <memory_resource>
 #include <string>
 #include <string_view>
@@ -79,15 +79,14 @@ items make_items(std::size_t rows, unsigned quoted) {
 
 void require(bool ok, char const* what) {
     if (!ok) {
-        std::fprintf(stderr, "check failed: %s\n", what);
+        std::cerr << "check failed: " << what << '\n';
         std::exit(1);
     }
 }
 
 // Keep a value observable so that the optimizer cannot drop the work.
-std::uint64_t volatile sink_value = 0;
-
 void observe(std::uint64_t v) {
+    static std::uint64_t volatile sink_value = 0;
     sink_value = sink_value + v;
 }
 
@@ -129,54 +128,19 @@ struct wire_counter {
     }
 };
 
-void run(char const* corpus, items const& data) {
-    code ec;
-    auto const text_result = webcpp::codecs::encode(csv::format{}, data);
-    require(text_result.has_value(), "encode");
-    auto const& text = *text_result;
-    csv::read_options const read;
-    csv::parse_options const& parsing = read.parsing;
-    std::size_t const rows = data.size();
-
-    // Every path reads the same table back; the checks run before any timing.
-    items typed;
-    ec = webcpp::codecs::decode_into(csv::format{}, text, typed).error();
-    require(!ec && typed == data, "decode_into");
-    auto doc = csv::parse_view(text, parsing);
-    require(doc.has_value() && doc->rows().size() == rows, "parse_view");
-    items projected;
-    csv::adapters::project(*doc, projected, ec);
-    require(!ec && projected == data, "project");
-    std::string direct;
-    {
-        csv::string_sink sink(direct);
-        csv::encoder e(sink, csv::encode_options{.dialect = csv::table_dialect});
-        require(csv::adapters::write(e, data).has_value(), "write");
-    }
-    require(direct == text, "write equals encode");
-    auto const fields = (rows + 1) * 4;
-    std::size_t field_bytes = 0;
-    for (auto const row : doc->records()) {
-        require(row.size() == 4, "row width");
-        for (auto const field : row)
-            field_bytes += field.size();
-    }
-    auto check_events = [&](counter const& counts) {
-        require(counts.fields == fields && counts.bytes == field_bytes + rows + 1,
-                "parser field totals");
-    };
-    auto const bytes = text.size();
-    sample::workload const group{corpus, bytes, 1};
-    group.conversions<csv::serializer>(csv::format{}, text, data);
+void measure_parsers(sample::workload const& group, auto const& text,
+                     csv::parse_options const& parsing, auto const& check_events) {
     group.measure("parser_events", [&](bool verify) {
         csv::basic_parser<counter> p(parsing);
         code e;
         auto const consumed = p.write_some(false, text, e);
-        if (verify)
-            require(consumed == bytes, "parser consumption");
+        if (verify) {
+            require(consumed == group.bytes, "parser consumption");
+        }
         require(!e && p.done(), "parser events");
-        if (verify)
+        if (verify) {
             check_events(p.handler());
+        }
         observe(p.handler().fields);
     });
     group.measure("parser_events_4k", [&](bool verify) {
@@ -186,18 +150,25 @@ void run(char const* corpus, items const& data) {
         while (!rest.empty()) {
             auto const n = std::min<std::size_t>(rest.size(), 4096);
             auto const consumed = p.write_some(true, rest.substr(0, n), e);
-            if (verify)
+            if (verify) {
                 require(!e && consumed == n, "parser fragment consumption");
+            }
             rest.remove_prefix(n);
         }
         auto const consumed = p.write_some(false, std::string_view(), e);
-        if (verify)
+        if (verify) {
             require(consumed == 0, "parser final consumption");
+        }
         require(!e && p.done(), "parser events");
-        if (verify)
+        if (verify) {
             check_events(p.handler());
+        }
         observe(p.handler().fields);
     });
+}
+
+void measure_cursors(sample::workload const& group, auto const& text,
+                     csv::parse_options const& parsing, std::size_t fields) {
     group.measure("cursor_native", [&](bool verify) {
         code e;
         csv::cursor c(text, e, parsing);
@@ -219,7 +190,51 @@ void run(char const* corpus, items const& data) {
                 "wire cursor");
         observe(v.texts);
     });
-    auto check_view = [&](auto const& table) {
+}
+
+void run(char const* corpus, items const& data) {
+    code ec;
+    auto const text_result = webcpp::codecs::encode(csv::format(), data);
+    require(text_result.has_value(), "encode");
+    auto const& text = *text_result;
+    csv::read_options const read;
+    csv::parse_options const& parsing = read.parsing;
+    std::size_t const rows = data.size();
+
+    // Every path reads the same table back; the checks run before any timing.
+    items typed;
+    ec = webcpp::codecs::decode_into(csv::format(), text, typed).error();
+    require(!ec && typed == data, "decode_into");
+    auto doc = csv::parse_view(text, parsing);
+    require(doc.has_value() && doc->rows().size() == rows, "parse_view");
+    items projected;
+    csv::adapters::project(*doc, projected, ec);
+    require(!ec && projected == data, "project");
+    std::string direct;
+    {
+        csv::string_sink sink(direct);
+        csv::encoder e(sink, csv::encode_options{.dialect = csv::table_dialect});
+        require(csv::adapters::write(e, data).has_value(), "write");
+    }
+    require(direct == text, "write equals encode");
+    auto const fields = (rows + 1) * 4;
+    std::size_t field_bytes = 0;
+    for (auto const row : doc->records()) {
+        require(row.size() == 4, "row width");
+        for (auto const field : row) {
+            field_bytes += field.size();
+        }
+    }
+    auto const check_events = [&](counter const& counts) {
+        require(counts.fields == fields && counts.bytes == field_bytes + rows + 1,
+                "parser field totals");
+    };
+    auto const bytes = text.size();
+    sample::workload const group{.name = corpus, .bytes = bytes, .iterations = 1};
+    group.conversions<csv::serializer>(csv::format(), text, data);
+    measure_parsers(group, text, parsing, check_events);
+    measure_cursors(group, text, parsing, fields);
+    auto const check_view = [&](auto const& table) {
         require(table.record_count() == rows + 1 && table.field_count() == fields, "index shape");
         items out;
         code error;
@@ -229,8 +244,9 @@ void run(char const* corpus, items const& data) {
     group.measure("view_index", [&](bool verify) {
         auto d = csv::parse_view(text, parsing);
         require(d.has_value(), "view");
-        if (verify)
+        if (verify) {
             check_view(*d);
+        }
         sample::retain(*d);
         observe(d->field_count());
     });
@@ -239,8 +255,9 @@ void run(char const* corpus, items const& data) {
     group.measure("view_fixed", [&](bool verify) {
         auto d = csv::parse_view(text, row_slots, field_slots, parsing);
         require(d.has_value(), "view");
-        if (verify)
+        if (verify) {
             check_view(*d);
+        }
         sample::retain(*d);
         observe(d->field_count());
     });
@@ -288,10 +305,13 @@ void run(char const* corpus, items const& data) {
 
 }  // namespace
 
+// An escaping exception invalidates the run. Preserve the benchmark's process failure.
+// NOLINTNEXTLINE(bugprone-exception-escape)
 int main(int argc, char** argv) {
     if (!sample::begin<csv::basic_parser<counter>, csv::cursor, csv::views::field_record,
-                       csv::serializer>(argc, argv))
+                       csv::serializer>(argc, argv)) {
         return 0;
+    }
     run("plain", make_items(20000, 0));
     run("quoted", make_items(20000, 30));
 }

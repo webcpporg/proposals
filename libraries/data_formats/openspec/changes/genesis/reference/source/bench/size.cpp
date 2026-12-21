@@ -32,18 +32,23 @@ constexpr auto format = webcpp::data_formats::ubjson::format{};
 #include <cstdint>
 #include <string>
 
+namespace {
 struct item {
     std::string name;
     std::uint64_t size{};
     bool operator==(item const&) const = default;
 };
 BOOST_DESCRIBE_STRUCT(item, (), (name, size))
+}  // namespace
 
+// Keep the standard main signature. Allocation failure invalidates this probe.
+// NOLINTNEXTLINE(bugprone-exception-escape,misc-const-correctness)
 int main(int argc, char** argv) {
-    item const source{argc > 1 ? argv[1] : "demo", 42};
+    item const source{.name = argc > 1 ? argv[1] : "demo", .size = 42};
     auto const encoded = webcpp::codecs::encode(format, source);
-    if (!encoded)
+    if (!encoded) {
         return 1;
+    }
     item destination;
     auto const result = webcpp::codecs::decode_into(format, *encoded, destination);
     return result && destination == source ? 0 : 2;

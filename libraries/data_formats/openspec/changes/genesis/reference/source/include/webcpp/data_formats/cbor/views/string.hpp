@@ -130,7 +130,9 @@ public:
     */
     [[nodiscard]] result_type operator*() const {
         assert(cached_.has_value());
-        return *cached_;
+        // End is exactly the disengaged cache. The iterator precondition
+        // above is checked by the assertion unless NDEBUG is defined.
+        return *cached_;  // NOLINT(bugprone-unchecked-optional-access)
     }
 
     /** Advances to another chunk, or consumes the error element.

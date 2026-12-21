@@ -54,13 +54,15 @@ std::size_t events(cbor::bytes_view rest, std::size_t chunk) {
 // Hand-written encoder for the same declaration order as the general profile.
 void direct(cbor::bytes_encoder& e, model::manifest const& m) {
     require(e.begin_map(2) && e.text("files") && e.begin_array(m.files.size()), "manifest");
-    for (auto const& file : m.files)
+    for (auto const& file : m.files) {
         require(e.begin_map(2) && e.text("name") && e.text(file.name) && e.text("length") &&
                     e.unsigned_integer(file.size) && e.end_map(),
                 "file");
+    }
     require(e.end_array() && e.text("tags") && e.begin_map(m.tags.size()), "tags");
-    for (auto const& [key, value] : m.tags)
+    for (auto const& [key, value] : m.tags) {
         require(e.text(key) && e.text(value), "tag");
+    }
     require(e.end_map() && e.end_map(), "manifest end");
 }
 
@@ -73,7 +75,16 @@ struct totals {
     static std::size_t weight(kind event) { return 1 + static_cast<std::size_t>(event); }
 
     static std::size_t head(std::uint64_t n) {
-        return n < 24 ? 1 : n <= 0xff ? 2 : n <= 0xffff ? 3 : n <= 0xffffffff ? 5 : 9;
+        if (n < 24) {
+            return 1;
+        }
+        if (n <= 0xff) {
+            return 2;
+        }
+        if (n <= 0xffff) {
+            return 3;
+        }
+        return n <= 0xffffffff ? 5 : 9;
     }
 
     void container(std::size_t count, kind begin, kind end) {
@@ -92,7 +103,7 @@ struct totals {
         // Each 64-byte boundary strictly inside the payload adds one part.
         if (size != 0) {
             events += weight(part);
-            extra += ((bytes + size - 1) / 64 - bytes / 64) * weight(part);
+            extra += (((bytes + size - 1) / 64) - (bytes / 64)) * weight(part);
         }
         bytes += size;
         wire_count += 1 + size;
@@ -115,8 +126,9 @@ struct totals {
             container(2, kind::begin_map, kind::end_map);
             string(5);  // files
             container(value.files.size(), kind::begin_array, kind::end_array);
-            for (auto const& item : value.files)
+            for (auto const& item : value.files) {
                 file(item);
+            }
             string(4);  // tags
             container(value.tags.size(), kind::begin_map, kind::end_map);
             for (auto const& [key, text] : value.tags) {
@@ -135,20 +147,13 @@ struct totals {
     }
 };
 
-template <class T>
-void run(std::string_view name, T const& value, std::size_t repeat) {
-    auto const source = webcpp::codecs::encode(cbor::format{}, value);
-    require(source.has_value(), "fixture");
-    cbor::bytes_view const input(*source);
-    sample::workload const group{name, input.size(), repeat};
-    group.conversions<cbor::adapters::serializer>(cbor::format{}, input, value);
-
-    totals const expected(value);
-    require(input.size() == expected.bytes && input.front() == 0xa2, "fixture layout");
-    auto parse = [&](std::size_t chunk, std::size_t total, bool verify) {
+void measure_events(sample::workload const& group, cbor::bytes_view const& input,
+                    totals const& expected) {
+    auto const parse = [&](std::size_t chunk, std::size_t total, bool verify) {
         auto const seen = events(input, chunk);
-        if (verify)
+        if (verify) {
             require(seen == total, "parser trace");
+        }
         sample::observe(seen);
     };
     group.measure("parser_events",
@@ -161,8 +166,9 @@ void run(std::string_view name, T const& value, std::size_t repeat) {
         for (;;) {
             auto const result = cursor.next();
             require(result.has_value(), "cursor");
-            if (!*result)
+            if (!*result) {
                 break;
+            }
             seen += 1 + static_cast<std::size_t>((**result).type());
         }
         require(!verify || seen == expected.events, "cursor trace");
@@ -172,16 +178,58 @@ void run(std::string_view name, T const& value, std::size_t repeat) {
         code ec;
         cbor::adapters::wire_cursor cursor(input, ec);
         std::size_t count = 0;
-        auto visit = [&](wire::event const& event, code& /*error*/) {
+        auto const visit = [&](wire::event const& event, code& /*error*/) {
             count += 1 + event.data.size();
             return wire::flow::next;
         };
         require(!ec && wire::drive(cursor, visit, ec) == wire::drive_status::completed && !ec,
                 "Wire drive");
-        if (verify)
+        if (verify) {
             require(cursor.done() && count == expected.wire_count, "wire trace");
+        }
         sample::observe(count);
     });
+}
+
+template <class T>
+void measure_encoders(sample::workload const& group, cbor::bytes_view const& input,
+                      T const& value) {
+    std::vector<std::uint8_t> storage(input.size());
+    auto const push = [&](auto write, bool verify) {
+        // A previous encoder can leave a valid buffer behind even if this write skips bytes.
+        if (verify) {
+            for (std::size_t i = 0; i != storage.size(); ++i) {
+                storage[i] = static_cast<std::uint8_t>(~input[i]);
+            }
+        }
+        cbor::bytes_encoder encoder{cbor::span_sink(cbor::writable_bytes(storage))};
+        write(encoder);
+        auto const n = encoder.finish();
+        require(n && *n == input.size() && (!verify || std::ranges::equal(input, storage)),
+                "encoder bytes");
+        sample::observe(storage);
+    };
+    group.measure("encoder_wire", [&](bool verify) {
+        push([&](auto& e) { require(cbor::adapters::write(e, value).has_value(), "write"); },
+             verify);
+    });
+    if constexpr (std::same_as<T, model::manifest>) {
+        group.measure("encoder_direct",
+                      [&](bool verify) { push([&](auto& e) { direct(e, value); }, verify); });
+    }
+}
+
+template <class T>
+void run(std::string_view name, T const& value, std::size_t repeat) {
+    auto const source = webcpp::codecs::encode(cbor::format(), value);
+    require(source.has_value(), "fixture");
+    cbor::bytes_view const input(*source);
+    sample::workload const group{.name = name, .bytes = input.size(), .iterations = repeat};
+    group.conversions<cbor::adapters::serializer>(cbor::format(), input, value);
+
+    totals const expected(value);
+    require(input.size() == expected.bytes && input.front() == 0xa2, "fixture layout");
+    measure_events(group, input, expected);
 
     auto const view = cbor::views::read(input);
     require(view.has_value(), "lazy view");
@@ -215,18 +263,21 @@ void run(std::string_view name, T const& value, std::size_t repeat) {
     group.measure("view_index_fixed", [&](bool verify) {
         auto const index = root->indexed(workspace);
         require(index && index->size() == slots.size(), "map index");
-        if (verify)
+        if (verify) {
             check_index(*index);
+        }
         sample::retain(*index);
     });
     auto const index = root->indexed(workspace);
     require(index.has_value(), "index");
     group.measure("index_reuse", [&](bool verify) {
         std::size_t bytes = 0;
-        for (auto const& entry : *index)
+        for (auto const& entry : *index) {
             bytes += entry.key.encoded_bytes().size() + entry.value.encoded_bytes().size();
-        if (verify)
+        }
+        if (verify) {
             require(bytes == input.size() - 1, "reused index coverage");
+        }
         sample::observe(bytes);
     });
     group.measure("project_only", [&](bool verify) {
@@ -236,36 +287,19 @@ void run(std::string_view name, T const& value, std::size_t repeat) {
         require(!ec && (!verify || out == value), "project");
         sample::retain(out);
     });
-    std::vector<std::uint8_t> storage(input.size());
-    auto push = [&](auto write, bool verify) {
-        // A previous encoder can leave a valid buffer behind even if this write skips bytes.
-        if (verify)
-            for (std::size_t i = 0; i != storage.size(); ++i)
-                storage[i] = static_cast<std::uint8_t>(~input[i]);
-        cbor::bytes_encoder encoder{cbor::span_sink(cbor::writable_bytes(storage))};
-        write(encoder);
-        auto const n = encoder.finish();
-        require(n && *n == input.size() && (!verify || std::ranges::equal(input, storage)),
-                "encoder bytes");
-        sample::observe(storage);
-    };
-    group.measure("encoder_wire", [&](bool verify) {
-        push([&](auto& e) { require(cbor::adapters::write(e, value).has_value(), "write"); },
-             verify);
-    });
-    if constexpr (std::same_as<T, model::manifest>) {
-        group.measure("encoder_direct",
-                      [&](bool verify) { push([&](auto& e) { direct(e, value); }, verify); });
-    }
+    measure_encoders(group, input, value);
 }
 
 }  // namespace
 
+// An escaping exception invalidates the run. Preserve the benchmark's process failure.
+// NOLINTNEXTLINE(bugprone-exception-escape)
 int main(int argc, char** argv) {
     using parser = decltype(parser_for(std::declval<std::size_t&>()));
     if (!sample::begin<parser, cbor::bytes_cursor, cbor::views::index_record,
-                       cbor::adapters::serializer>(argc, argv))
+                       cbor::adapters::serializer>(argc, argv)) {
         return 0;
+    }
     run("small", small_value(), 300);
     run("records", records_value(), 3);
     run("binary", binary_value(), 4);
