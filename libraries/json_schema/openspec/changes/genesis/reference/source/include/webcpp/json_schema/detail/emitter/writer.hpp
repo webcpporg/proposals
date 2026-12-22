@@ -23,6 +23,7 @@
 #include <webcpp/json_schema/detail/emitter/forms.hpp>
 #include <webcpp/json_schema/detail/emitter/reach.hpp>
 #include <webcpp/json_schema/detail/json/deep_copy.hpp>
+#include <webcpp/json_schema/detail/json/equal.hpp>
 #include <webcpp/json_schema/detail/numbers/compare.hpp>
 #include <webcpp/json_schema/detail/numbers/decompose.hpp>
 #include <webcpp/json_schema/errors.hpp>
@@ -392,7 +393,7 @@ private:
 
     void write_raw_value(std::string_view name, const boost::json::value& value) {
         // Reserve the key's position. Its original value may be superseded by a new report.
-        if (forms_.components() && options_.drop && name == drop_report_name) {
+        if (options_.drop && name == drop_report_name) {
             if (obj_.emplace(name, boost::json::value(storage_)).second) {
                 source_drop_report_ = &value;
             }
@@ -456,8 +457,9 @@ private:
         dependencies_written_ = false;
         const std::span<const ir::keyword> keywords = doc_.keywords(node_);
         beside_prefix_items_ = doc_.find(node_, ir::keyword_kind::prefix_items) != nullptr;
+        const bool nonempty_enum = forms_.old_draft() || forms_.components();
         const auto* enumeration =
-            forms_.components() ? doc_.find(node_, ir::keyword_kind::enum_) : nullptr;
+            nonempty_enum ? doc_.find(node_, ir::keyword_kind::enum_) : nullptr;
         empty_enum_as_false_ =
             enumeration != nullptr && std::get<ir::constants>(enumeration->data).values.count == 0;
         obj_.reserve(keywords.size() + 6);
@@ -979,7 +981,14 @@ private:
         }
         boost::json::array items(storage_);
         for (const ir::value_id v : doc_.values(c.values)) {
-            items.push_back(copy(doc_.value(v)));
+            const boost::json::value& value = doc_.value(v);
+            if (forms_.old_draft() &&
+                std::ranges::any_of(items, [&](const boost::json::value& old) {
+                    return equal(old, value, *scratch_);
+                })) {
+                continue;
+            }
+            items.push_back(copy(value));
         }
         obj_.emplace(name_of(kw), std::move(items));
         return {};
@@ -1076,7 +1085,7 @@ private:
     }
 
     [[nodiscard]] result<void> write_payload(const ir::keyword& kw, const ir::names& n) {
-        if (forms_.components() && n.strings.count == 0) {
+        if (forms_.draft4_forms() && n.strings.count == 0) {
             return {};
         }
         obj_.emplace(name_of(kw), strings_value(n.strings));
@@ -1096,6 +1105,9 @@ private:
             if (const auto* d = std::get_if<ir::dependencies>(&kw.data);
                 d != nullptr && kw.kind == ir::keyword_kind::dependent_required) {
                 for (const ir::dependency& e : doc_.dependencies(d->entries)) {
+                    if (forms_.target() == dialect::draft4 && e.strings.count == 0) {
+                        continue;
+                    }
                     clash =
                         !entries.emplace(doc_.string(e.name), strings_value(e.strings)).second ||
                         clash;
@@ -1111,7 +1123,9 @@ private:
                 }
             }
         }
-        obj_.emplace("dependencies", std::move(entries));
+        if (forms_.target() != dialect::draft4 || !entries.empty()) {
+            obj_.emplace("dependencies", std::move(entries));
+        }
         return clash ? refuse("dependencies") : result<void>();
     }
 

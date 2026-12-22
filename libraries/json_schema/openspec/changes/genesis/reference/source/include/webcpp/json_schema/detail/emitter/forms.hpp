@@ -26,7 +26,7 @@
 namespace webcpp::json_schema::detail {
 
 /**
- The name 2020-12 spells a kind with.
+ The canonical name of a kind, including the additional annotations of OpenAPI 3.0.
 
  @param kind The kind.
  @return The keyword's name, or `""` for a kind that is named by its own keyword.
@@ -234,6 +234,8 @@ public:
             case k::if_:
             case k::then_:
             case k::else_: return target_ >= dialect::draft7;
+            case k::max_contains:
+            case k::min_contains:
             case k::unevaluated_items:
             case k::unevaluated_properties: return is_2019() || is_2020();
             default: return true;
@@ -284,11 +286,18 @@ public:
         if (word.empty()) {
             return false;
         }
+        using k = ir::keyword_kind;
         constexpr unsigned last_kind = 127;
         for (unsigned i = 1; i <= last_kind; ++i) {
-            const auto kind = static_cast<ir::keyword_kind>(i);
+            const auto kind = static_cast<k>(i);
             if (supports(kind) && (name(kind, false) == word || name(kind, true) == word)) {
-                return true;
+                switch (kind) {
+                    case k::discriminator:
+                    case k::example:
+                    case k::xml:
+                    case k::external_docs: return components();
+                    default: return true;
+                }
             }
         }
         return word == "$schema" || word == id_name() || (has_anchor() && word == "$anchor") ||

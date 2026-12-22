@@ -43,9 +43,10 @@ What to do with a keyword the target has no form for. `error`, the default,
 refuses the schema with `errc::unrepresentable`, whose `where` is the node
 in the output and whose `what` is the keyword, spelled as 2020-12 spells it.
 `drop` leaves the keyword out and adds its name to that node's
-`x-webcpp-dropped` array. In OpenAPI 3.0, new names follow any existing
-array of strings at that node. If a new report replaces a value with a
-different shape, it also lists `x-webcpp-dropped` to record the replacement.
+`x-webcpp-dropped` array. New names follow any existing array of strings
+at that node. If a new report replaces a value with a different shape, it
+also lists `x-webcpp-dropped` to record the replacement. With no new names,
+the emitter preserves the existing value as an annotation.
 
 `write_schema_keyword`::
 Whether the root says which dialect it is in, with the target's `$schema`.
@@ -149,6 +150,13 @@ unrepresentable: refused, or dropped, as the options say.
 | no form
 | no form
 
+| `minContains`, `maxContains`
+| as is
+| as is
+| no form
+| no form
+| no form
+
 | `if`, `then`, `else`
 | as is
 | as is
@@ -203,9 +211,16 @@ A few rules sit behind the table:
 * An unknown keyword that the target would read as its own keyword has no form
   either: a custom meta-schema that left out the validation vocabulary makes
   `minimum` an annotation, and writing it as `minimum` under the standard
-  `$schema` would make it assert.
-* OpenAPI 3.0 omits empty `required` and writes an empty `enum` as a final
-  `allOf` clause containing `{"not": {}}`.
+  `$schema` would make it assert. The names `example`, `xml`, `discriminator`,
+  and `externalDocs` are reserved for OpenAPI 3.0. JSON Schema targets can
+  carry them as unknown keywords.
+* Draft 4 and OpenAPI 3.0 omit empty `required`. Draft 4 omits empty
+  property-dependency lists. An empty list for a trigger leaves any schema
+  dependency for it in place.
+* Drafts 4, 6, and 7 keep the first occurrence of each `enum` value using
+  JSON equality. An empty `enum` becomes a final `allOf` clause that always
+  fails, written as `{"not": {}}` in Draft 4 and OpenAPI 3.0 and `false`
+  in Drafts 6 and 7.
 * A keyword that a dialect ignored in a schema it read, such as one beside a
   `$ref` in draft 7, is written back only when the target is that JSON Schema
   dialect. OpenAPI 3.0 omits ignored keywords.

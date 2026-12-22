@@ -223,6 +223,15 @@ failures and zero stale entries. The emitter test also passed with exceptions di
 and on GCC 15 with reduced-memory settings. An independent check validated 14 OpenAPI
 documents, resolved 13 references, checked 66 instance verdicts and verified six refusals.
 
+The E4 dialect emission fixes refuse `minContains` and `maxContains` in drafts 4 to 7,
+preserve OpenAPI field names used as unknown JSON Schema annotations, and normalize
+empty property lists and enums for older drafts. JSON Schema drop reports now retain
+earlier names and record when they replace an incompatible value. On 2026-12-22, fresh
+builds with these changes and the OpenAPI fixes passed the emitter and 2020-12 round
+trip on native, wasip2, wasip3 and Emscripten. Each round trip reported 1,454 passes,
+883 known failures, zero unexpected failures and zero stale entries. The native emitter
+test also passed with exceptions disabled.
+
 E2 review, on 2026-12-20: with the suite pinned at `5b0ee16`, the verdict and output runners
 share one list. In standalone builds, each has 1,457 passes, 880 matching compile refusals
 (878 for optional format assertion, one historic dialect and one decimal64_t bound), no

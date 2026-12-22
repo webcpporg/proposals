@@ -886,6 +886,22 @@ A user keyword's `check` error SHALL refuse the load naming the keyword. Its `va
 - **WHEN** `{"prefixItems": [{}], "items": false}` is emitted as draft 7
 - **THEN** the result is `{"items": [{}], "additionalItems": false}` with draft 7's `$schema`
 
+#### Scenario: Empty property lists emitted to Draft 4
+- **WHEN** a schema is emitted to Draft 4
+- **THEN** empty `required` and property-dependency lists are omitted, and schema dependencies for their triggers are preserved
+
+#### Scenario: An empty enum emitted to older drafts
+- **WHEN** a schema with an empty `enum` is emitted to Draft 4, 6, or 7
+- **THEN** the emitter appends an always-false clause to its `allOf`, preserving the locations of existing children
+
+#### Scenario: Duplicate enum values emitted to an older draft
+- **WHEN** a schema with repeated `enum` values is emitted to Draft 4, 6, or 7
+- **THEN** the first occurrence of each value under JSON equality is emitted in order
+
+#### Scenario: OpenAPI names used as JSON Schema annotations
+- **WHEN** a 2020-12 schema with the unknown keywords `example`, `xml`, `discriminator` or `externalDocs` is emitted into the same dialect
+- **THEN** the emitted document keeps each annotation's name and value and reloads to an equivalent IR
+
 #### Scenario: An OpenAPI 3.0 array type
 - **WHEN** a JSON Schema type set containing `array` is emitted to OpenAPI 3.0
 - **THEN** every emitted `type` is a string, and every Schema Object declaring `"type": "array"` has `items`, using an empty schema where it has no item constraint
@@ -899,11 +915,19 @@ What a target cannot express SHALL be `errc::unrepresentable` naming the node by
 
 OpenAPI 3.0 SHALL emit built-in keywords only when its Schema Object or Reference Object has a form for them. Raw unknown and user keywords MUST be specification extensions named with `x-`. Keywords recorded as ignored are omitted when emitting to OpenAPI 3.0.
 
-In OpenAPI 3.0, new drop names SHALL follow any existing array of strings at the node. When a new drop report replaces a value of a different shape, it SHALL also list `x-webcpp-dropped` to record that loss. If there are no new drops, the existing value is written as an ordinary annotation.
+New drop names SHALL follow any existing array of strings at the node. When a new drop report replaces a value of a different shape, it SHALL also list `x-webcpp-dropped` to record that loss. If there are no new drops, the existing value is written as an ordinary annotation.
 
 #### Scenario: unevaluatedProperties to draft 7
 - **WHEN** `{"unevaluatedProperties": false}` is emitted as draft 7 with the default options
 - **THEN** the result is `unrepresentable`, naming the node
+
+#### Scenario: A contains bound emitted to Draft 7
+- **WHEN** `{"contains": {"type": "string"}, "minContains": 2}` is emitted as Draft 7
+- **THEN** error mode refuses `minContains`, and drop mode lists it in `x-webcpp-dropped`
+
+#### Scenario: A node already has a drop report
+- **WHEN** `{"x-webcpp-dropped": ["previous"], "unevaluatedProperties": false}` is emitted as Draft 7 in drop mode
+- **THEN** `x-webcpp-dropped` holds `["previous", "unevaluatedProperties"]`
 
 #### Scenario: Pattern properties dropped from OpenAPI 3.0
 - **WHEN** a schema combines nonempty `patternProperties` with a restrictive `additionalProperties` and is emitted to OpenAPI 3.0

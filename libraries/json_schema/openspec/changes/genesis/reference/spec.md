@@ -1594,6 +1594,7 @@ with `boost::locale::format`. It links `/boost//locale`, needs exceptions
 | `type` with several types | array | array | array | array | one type plus `nullable: true`, else `anyOf` of single types |
 | `const_` | `const` | `const` | `const` | `enum: [v]` | `enum: [v]` |
 | `unevaluated_*` | as is | as is | unrepresentable | unrepresentable | unrepresentable |
+| `minContains`, `maxContains` | as is | as is | unrepresentable | unrepresentable | unrepresentable |
 | boolean nodes | `true`/`false` | likewise | likewise | `{}` / `{"not": {}}` | likewise |
 | `contains`, `if_`, `property_names` | as is | as is | as is (6: no `if`) | unrepresentable | unrepresentable |
 | `unknown` | as is | as is | as is | as is | `x-` names only, else unrepresentable |
@@ -1601,15 +1602,19 @@ with `boost::locale::format`. It links `/boost//locale`, needs exceptions
 
 Unrepresentable means `errc::unrepresentable` naming the node, or under
 `unrepresentable::drop` the keyword is left out and its name added to the
-node's `"x-webcpp-dropped"` array (S9). In OpenAPI 3.0, new names follow
-an existing array of strings. A replacement of another kind of value also
-reports `x-webcpp-dropped`. With no new drops the existing value is written
-as an ordinary annotation. `ignored` keywords are written back only into
-their own dialect among the JSON Schema targets. OpenAPI 3.0 omits them so
-that an ignored value cannot become an active field.
+node's `"x-webcpp-dropped"` array (S9). New names follow an existing array
+of strings. A replacement of another kind of value reports
+`x-webcpp-dropped` as well. With no new drops the existing value is
+written as an ordinary annotation. `ignored` keywords are written back
+only into their own dialect among the JSON Schema targets. OpenAPI 3.0
+omits them so that an ignored value cannot become an active field.
 
-OpenAPI 3.0 omits empty `required` and appends an always-false `allOf`
-clause for an empty `enum`.
+OpenAPI's `example`, `xml`, `discriminator` and `externalDocs` are available
+as unknown keywords when written from JSON Schema into another JSON Schema
+dialect. Draft 4 and OpenAPI 3.0 omit empty `required`. Draft 4 omits empty
+property-dependency lists. Drafts 4 to 7 keep only the first occurrence of
+each `enum` value under JSON equality. Drafts 4 to 7 and OpenAPI 3.0 append an
+always-false `allOf` clause for an empty `enum`.
 
 OpenAPI 3.0 writes a single type as a string, adds `items: {}` to a declared
 array with no item constraint and supplies it in generated array branches of

@@ -10363,8 +10363,10 @@ $G commit -m "json_schema: the emitter: shared nodes extracted, cycles as refere
 >   written again. Evaluated is anything but `$ref`, `ignored`, `defs` and an annotation;
 > - draft 4 and OpenAPI 3.0 write `exclusiveMaximum` as `maximum` and the flag, refused when the
 >   node has a `maximum` already (`minimum` likewise), and `const` as `enum:[v]`, refused when
->   the node has an `enum`. Draft 4 to 7 write `dependentRequired` and `dependentSchemas` as one
->   `dependencies`, the lists first and then the schemas, and a name in both is refused;
+>   the node already emits an `enum`. Draft 4 to 7 write `dependentRequired` and
+>   `dependentSchemas` as one `dependencies`, the lists first and then the schemas. Draft 4
+>   omits empty `required` and filters empty property-dependency lists before merging.
+>   A name remaining in both lists and schemas is refused.
 >   OpenAPI 3.0 refuses both. `then` and `else` are refused beside an `if` the target lacks, each
 >   named; `items` beside `prefixItems` is refused with it in OpenAPI 3.0, since alone it would
 >   mean something else. A refusal names the keyword as 2020-12 spells it (`prefixItems`, not
@@ -10383,10 +10385,14 @@ $G commit -m "json_schema: the emitter: shared nodes extracted, cycles as refere
 >   written as a `__schema<N>`. A resource embedded loses its `$id` quietly, a `$id` anywhere
 >   else is refused, and so are `$comment`, `examples` and an unknown keyword that is not `x-`.
 >   A user keyword is written as in the other targets;
-> - what was left as it is: `minContains`, `maxContains` and the other counts are written in
->   every target (a dialect that does not know them ignores them, as for any keyword), and the
->   annotation-only keywords of OpenAPI (`discriminator`, `example`, `xml`, `externalDocs`) are
->   written as they are;
+> - `minContains` and `maxContains` are written in 2019-09 and 2020-12. The other targets
+>   refuse them or record the drop. Only OpenAPI 3.0 reserves `discriminator`, `example`,
+>   `xml` and `externalDocs`. JSON Schema targets can carry them as unknown keywords.
+> - drafts 4 to 7 keep the first occurrence of each `enum` value under JSON equality and
+>   append an always-false `allOf` clause for an empty `enum`. Appending keeps the indexes
+>   of the schemas and references already written there.
+> - new drop names follow any existing `x-webcpp-dropped` array of strings at the node. If a
+>   new report needs to replace a different value, it records that keyword's name too.
 > - only 2020-12 loads here (the validators of drafts 4 and 7 do not compile), so the table's
 >   sources are 2020-12 schemas written to the other targets, and the round trip through each
 >   target's loader is E4.4's and E5's. The test has 86 cells (the plan's table, with its

@@ -1069,6 +1069,7 @@ constexpr std::string_view dependencies_both =
 constexpr std::string_view booleans = R"({"properties":{"a":false,"b":true}})";
 constexpr std::string_view if_then = R"({"if":{"type":"string"},"then":{"minLength":1}})";
 constexpr std::string_view contains_string = R"({"contains":{"type":"string"}})";
+constexpr std::string_view contains_bounds = R"({"contains":{},"minContains":0,"maxContains":2})";
 constexpr std::string_view unevaluated = R"({"unevaluatedProperties":false})";
 constexpr std::string_view max_flag = R"({"maximum":3,"exclusiveMaximum":true})";
 constexpr std::string_view as_definitions =
@@ -1154,7 +1155,21 @@ constexpr auto other_forms = std::to_array<form_cell>({
         .target = d::draft6,
         .expected = R"({"dependencies":{"c":{}}})",
     },
+    {.source = R"({"required":[]})", .target = d::draft4, .expected = "{}"},
+    {.source = R"({"required":[]})", .target = d::draft6, .expected = R"({"required":[]})"},
     {.source = R"({"required":[]})", .target = d::openapi3_0, .expected = "{}"},
+    {.source = R"({"dependentRequired":{"a":[]}})", .target = d::draft4, .expected = "{}"},
+    {
+        .source = R"({"dependentRequired":{"a":[]}})",
+        .target = d::draft7,
+        .expected = R"({"dependencies":{"a":[]}})",
+    },
+    {
+        .source =
+            R"({"dependentRequired":{"a":[],"b":["c"]},"dependentSchemas":{"a":{"required":["b"]}}})",
+        .target = d::draft4,
+        .expected = R"({"dependencies":{"b":["c"],"a":{"required":["b"]}}})",
+    },
     // type
     {
         .source = R"({"type":["string","null"]})",
@@ -1217,6 +1232,11 @@ constexpr auto other_forms = std::to_array<form_cell>({
         .expected = R"({"allOf":[{"$ref":"#/components/schemas/base"},{},{"not":{}}]})",
     },
     {.source = R"({"const":1,"enum":[1,2]})", .target = d::draft4, .expected = "!"},
+    {
+        .source = R"({"const":1,"enum":[]})",
+        .target = d::draft4,
+        .expected = R"({"enum":[1],"allOf":[{"not":{}}]})",
+    },
     // unevaluated
     {.source = unevaluated, .target = d::draft2019_09, .expected = unevaluated},
     {.source = unevaluated, .target = d::draft7, .expected = "!"},
@@ -1231,6 +1251,9 @@ constexpr auto other_forms = std::to_array<form_cell>({
     {.source = "false", .target = d::draft7, .expected = "false"},
     // contains, if, propertyNames
     {.source = contains_string, .target = d::draft6, .expected = contains_string},
+    {.source = contains_string, .target = d::draft7, .expected = contains_string},
+    {.source = contains_bounds, .target = d::draft2019_09, .expected = contains_bounds},
+    {.source = contains_bounds, .target = d::draft2020_12, .expected = contains_bounds},
     {.source = contains_string, .target = d::draft4, .expected = "!"},
     {.source = contains_string, .target = d::openapi3_0, .expected = "!"},
     {.source = if_then, .target = d::draft7, .expected = if_then},
@@ -1376,6 +1399,42 @@ void every_form() {
     }
 }
 
+void legacy_enums() {
+    constexpr std::string_view empty_enum = R"({"enum":[]})";
+    constexpr std::string_view repeated_values =
+        R"({"enum":[1,true,1.0,{"a":1,"b":2},{"b":2,"a":1},[1,true],[1,true],0]})";
+    constexpr std::string_view distinct_values = R"({"enum":[1,true,{"a":1,"b":2},[1,true],0]})";
+    const auto empty = validator.load(boost::json::parse(empty_enum));
+    const auto repeated = validator.load(boost::json::parse(repeated_values));
+    if (!BOOST_TEST(empty.has_value()) || !BOOST_TEST(repeated.has_value())) {
+        return;
+    }
+    for (const d target : {d::draft4, d::draft6, d::draft7}) {
+        const std::string_view expected_empty =
+            target == d::draft4 ? R"({"allOf":[{"not":{}}]})" : R"({"allOf":[false]})";
+        BOOST_TEST_EQ(text_of(js::emit(*empty, target, bare)), expected_empty);
+        BOOST_TEST_EQ(text_of(js::emit(*repeated, target, bare)), distinct_values);
+    }
+    round_trips(empty_enum);
+    round_trips(repeated_values);
+}
+
+// The failing clause follows both the prepended reference and the original allOf children.
+void empty_enum_beside_a_reference() {
+    constexpr std::string_view source =
+        R"({"$defs":{"base":{}},"$ref":"#/$defs/base","enum":[],)"
+        R"("allOf":[{"$defs":{"a":{"type":"number"}}}],"not":{"type":"string"},)"
+        R"("properties":{"p":{"$ref":"#/allOf/0/$defs/a"}}})";
+    constexpr std::string_view expected =
+        R"({"definitions":{"base":{}},"allOf":[{"$ref":"#/definitions/base"},)"
+        R"({"definitions":{"a":{"type":"number"}}},{"not":{}}],"not":{"type":"string"},)"
+        R"("properties":{"p":{"$ref":"#/allOf/1/definitions/a"}}})";
+    const auto document = validator.load(boost::json::parse(source));
+    if (BOOST_TEST(document.has_value())) {
+        BOOST_TEST_EQ(text_of(js::emit(*document, d::draft4, bare)), expected);
+    }
+}
+
 void references_into_wrapped_all_of() {
     // A named definition stays inside its `allOf` entry, so a stale index can name its neighbour.
     constexpr auto sources = std::to_array<std::string_view>({
@@ -1399,6 +1458,27 @@ void references_into_wrapped_all_of() {
         }
         for (const d target : {d::draft4, d::draft6, d::draft7}) {
             BOOST_TEST_EQ(text_of(js::emit(*document, target, bare)), expected);
+        }
+    }
+}
+
+// A target without count bounds must not silently change what `contains` accepts.
+void contains_bounds_are_refused() {
+    for (const std::string_view name : {"minContains", "maxContains"}) {
+        boost::json::object items;
+        items.emplace(name, 2);
+        items.emplace("contains", boost::json::object{});
+        const auto document = validator.load(boost::json::object{{"items", std::move(items)}});
+        if (!BOOST_TEST(document.has_value())) {
+            return;
+        }
+        for (const d target : {d::draft4, d::draft6, d::draft7, d::openapi3_0}) {
+            const auto out = js::emit(*document, target, bare);
+            if (BOOST_TEST(!out.has_value())) {
+                BOOST_TEST(out.error().code == js::errc::unrepresentable);
+                BOOST_TEST_EQ(std::string_view(out.error().where), "/items");
+                BOOST_TEST_EQ(std::string_view(out.error().what), name);
+            }
         }
     }
 }
@@ -1449,9 +1529,33 @@ void dropping_in_every_target() {
                   R"({"minimum":1,"x-webcpp-dropped":["type"]})");
     BOOST_TEST_EQ(dropped(prefix_and_items, d::openapi3_0),
                   R"({"x-webcpp-dropped":["prefixItems","items"]})");
+    for (const d target : {d::draft6, d::draft7}) {
+        BOOST_TEST_EQ(dropped(contains_bounds, target),
+                      R"({"contains":{},"x-webcpp-dropped":["minContains","maxContains"]})");
+    }
+    for (const d target : {d::draft4, d::openapi3_0}) {
+        BOOST_TEST_EQ(dropped(contains_bounds, target),
+                      R"({"x-webcpp-dropped":["contains","minContains","maxContains"]})");
+    }
     BOOST_TEST_EQ(
         dropped(R"({"dependentRequired":{"a":["b"]},"dependentSchemas":{"a":{}}})", d::draft7),
         R"({"dependencies":{"a":["b"]},"x-webcpp-dropped":["dependencies"]})");
+    BOOST_TEST_EQ(
+        dropped(R"({"x-webcpp-dropped":["previous"],"unevaluatedProperties":false})", d::draft7),
+        R"({"x-webcpp-dropped":["previous","unevaluatedProperties"]})");
+    BOOST_TEST_EQ(
+        dropped(R"({"unevaluatedProperties":false,"x-webcpp-dropped":["previous",1]})", d::draft7),
+        R"({"x-webcpp-dropped":["unevaluatedProperties","x-webcpp-dropped"]})");
+    BOOST_TEST_EQ(dropped(R"({"x-webcpp-dropped":{"note":1}})", d::draft7),
+                  R"({"x-webcpp-dropped":{"note":1}})");
+    BOOST_TEST_EQ(
+        dropped(R"({"x-webcpp-dropped":["root"],)"
+                R"("properties":{"a":{"x-webcpp-dropped":["child"],"unevaluatedProperties":false},)"
+                R"("b":{"unevaluatedItems":false}}})",
+                d::draft7),
+        R"({"x-webcpp-dropped":["root"],)"
+        R"("properties":{"a":{"x-webcpp-dropped":["child","unevaluatedProperties"]},)"
+        R"("b":{"x-webcpp-dropped":["unevaluatedItems"]}}})");
 }
 
 // OpenAPI 3.0 has no `$defs`: the definitions are the components the caller places, and every
@@ -1819,6 +1923,19 @@ void unknown_keywords_the_target_reads() {
                   R"({"$dynamicAnchor":10})");
 }
 
+void openapi_names_in_json_schema() {
+    constexpr auto sources = std::to_array<std::string_view>({
+        R"({"example":1})",
+        R"({"xml":{"name":"object"}})",
+        R"({"discriminator":{"propertyName":"type"}})",
+        R"({"externalDocs":{"url":"https://example.org"}})",
+    });
+    for (const std::string_view source : sources) {
+        BOOST_TEST_EQ(emitted_text(source), source);
+        round_trips(source);
+    }
+}
+
 // JSON Schema targets can copy their ignored keywords. OpenAPI 3.0 omits them.
 void ignored_keywords_in_every_dialect() {
     for (const js::dialect source : {d::draft4, d::draft7, d::draft2019_09, d::openapi3_0}) {
@@ -1952,6 +2069,28 @@ void deep_schemas_never_reach_the_stack() {
     BOOST_TEST(*leaf == boost::json::parse(R"({"type":"string"})"));
 }
 
+// A malformed report can hold arbitrarily deep annotation data.
+void replacing_a_deep_drop_report() {
+    boost::json::monotonic_resource storage;
+    boost::json::object source(&storage);
+    source.emplace("x-webcpp-dropped", nested(storage, 50000, "{}"));
+    source.emplace("unevaluatedProperties", false);
+    const auto document = validator.load(boost::json::value(std::move(source)));
+    if (!BOOST_TEST(document.has_value())) {
+        return;
+    }
+    const auto out =
+        js::emit(*document, d::draft7,
+                 {.on_unrepresentable = js::unrepresentable::drop, .write_schema_keyword = false});
+    if (BOOST_TEST(out.has_value())) {
+        const auto* report = out->schema.as_object().if_contains("x-webcpp-dropped");
+        if (BOOST_TEST(report != nullptr) && BOOST_TEST(report->is_array())) {
+            BOOST_TEST_EQ(boost::json::serialize(*report),
+                          R"(["unevaluatedProperties","x-webcpp-dropped"])");
+        }
+    }
+}
+
 // The output lives in the storage it is given, the walk's tables in the scratch it is given, which
 // takes them all back; a program that gives neither uses the default resources.
 void allocation_is_the_callers() {
@@ -2000,7 +2139,10 @@ int main() {
     ignored_keywords_stay_in_their_dialect();
     what_2020_12_cannot_say();
     every_form();
+    legacy_enums();
+    empty_enum_beside_a_reference();
     references_into_wrapped_all_of();
+    contains_bounds_are_refused();
     schema_keywords_by_target();
     dropping_in_every_target();
     components_of_openapi();
@@ -2013,9 +2155,11 @@ int main() {
     openapi_recursive_subschema();
     ignored_keywords_in_every_dialect();
     unknown_keywords_the_target_reads();
+    openapi_names_in_json_schema();
     integer_in_draft_4();
     recursive_forms_of_2019();
     deep_schemas_never_reach_the_stack();
+    replacing_a_deep_drop_report();
     allocation_is_the_callers();
     return boost::report_errors();
 }
