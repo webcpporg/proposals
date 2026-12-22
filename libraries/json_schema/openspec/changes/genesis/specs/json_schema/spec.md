@@ -910,6 +910,17 @@ A user keyword's `check` error SHALL refuse the load naming the keyword. Its `va
 - **WHEN** a schema with an empty `required` or `enum` list is emitted to OpenAPI 3.0
 - **THEN** the emitter omits the empty `required` and writes the empty `enum` as a final always-false `allOf` clause
 
+### Requirement: The storage of an emitted schema
+`emit` SHALL write every value of its output in `emit_options::storage` when one is given, and otherwise in a trivially deallocating arena over the default memory resource, which the returned `emitted` owns and which outlives what was written before a refusal. Its working tables SHALL use `emit_options::scratch`, or the default memory resource, and be given back before it returns. Nothing MUST be allocated elsewhere. `emitted` SHALL be movable and not copyable, and MUST free its values before its arena.
+
+#### Scenario: A deep constant in the default storage
+- **WHEN** a schema whose `const` is nested 200,000 levels is emitted with the default options, once into a dialect that can express it and once into one that refuses another of its keywords
+- **THEN** the output and the refusal are both destroyed without a stack overflow, and so is an output replaced by move assignment
+
+#### Scenario: Many anchors
+- **WHEN** a schema with 300 anchors is emitted under a replaced global `operator new`, with a storage and a scratch, and again with the default options and a counting default resource
+- **THEN** the global count is zero both times and every block is given back
+
 ### Requirement: Unrepresentable features
 What a target cannot express SHALL be `errc::unrepresentable` naming the node by default. Under `unrepresentable::drop` the keyword MUST be left out and its name added to the node's `"x-webcpp-dropped"` array. A `$ref` with evaluated siblings is written in `allOf` in drafts 4 to 7. OpenAPI 3.0 SHALL use that form for any emitted siblings, including annotations and drop reports.
 

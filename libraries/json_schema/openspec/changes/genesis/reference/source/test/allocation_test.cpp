@@ -12,6 +12,8 @@
 
 #include <webcpp/json_schema.hpp>
 
+#include <webcpp/json_schema/detail/json/value_arena.hpp>
+
 #include "counting_resource.hpp"
 #include "suite/runner.hpp"
 
@@ -247,9 +249,80 @@ void flag_frames_start_inline() {
     }
 }
 
+/** Makes `resource` the default one for as long as it lives. */
+class default_resource_scope {
+public:
+    explicit default_resource_scope(std::pmr::memory_resource& resource)
+        : previous_(std::pmr::set_default_resource(&resource)) {}
+
+    default_resource_scope(const default_resource_scope&) = delete;
+    default_resource_scope& operator=(const default_resource_scope&) = delete;
+
+    ~default_resource_scope() { std::pmr::set_default_resource(previous_); }
+
+private:
+    std::pmr::memory_resource* previous_;
+};
+
+// The emitter allocates in the storage and the scratch it is given, or in the default resource,
+// and gives all of it back. The schema holds 300 anchors, three to a node, since a sort that takes
+// a buffer may take none for a few.
+void emitting_allocates_nothing_globally() {
+    boost::json::object defs;
+    for (int i = 0; i < 100; ++i) {
+        const std::string n = std::to_string(i);
+        defs["d" + n] = boost::json::object{
+            {"$anchor", "plain" + n},
+            {"$dynamicAnchor", "dynamic" + n},
+        };
+    }
+    const boost::json::value source = boost::json::object{{"$defs", std::move(defs)}};
+    const js::validator_for<js::draft2020_12> validator;
+    const auto document = validator.load(source);
+    if (!BOOST_TEST(document.has_value())) {
+        return;
+    }
+    BOOST_TEST_EQ(document->anchors().size(), 300U);
+
+    malloc_resource upstream;
+    webcpp::test::counting_resource memory(&upstream);
+    webcpp::test::counting_resource scratch(&upstream);
+    const std::size_t before = global_allocations;
+    {
+        js::detail::arena_resource arena(memory);
+        counting = true;
+        const auto out = js::emit(*document, js::dialect::draft2020_12,
+                                  {
+                                      .write_schema_keyword = false,
+                                      .storage = boost::json::storage_ptr(&arena),
+                                      .scratch = &scratch,
+                                  });
+        counting = false;
+        BOOST_TEST(out.has_value() && out->schema == source);
+    }
+    BOOST_TEST_EQ(global_allocations, before);
+    BOOST_TEST_GT(memory.allocations, 0U);
+    BOOST_TEST_EQ(memory.live, 0U);
+    BOOST_TEST_EQ(scratch.live, 0U);
+
+    webcpp::test::counting_resource defaults(&upstream);
+    {
+        const default_resource_scope scope(defaults);
+        counting = true;
+        const auto out =
+            js::emit(*document, js::dialect::draft2020_12, {.write_schema_keyword = false});
+        counting = false;
+        BOOST_TEST(out.has_value() && out->schema == source);
+    }
+    BOOST_TEST_EQ(global_allocations, before);
+    BOOST_TEST_GT(defaults.allocations, 0U);
+    BOOST_TEST_EQ(defaults.live, 0U);
+}
+
 }  // namespace
 
 int main() {
+    emitting_allocates_nothing_globally();
     resolving_allocates_nothing();
     flag_frames_start_inline();
     const std::vector<sample> samples = read_samples();

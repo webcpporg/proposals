@@ -24,6 +24,7 @@
 #include <webcpp/json_schema/detail/emitter/forms.hpp>
 #include <webcpp/json_schema/detail/emitter/reach.hpp>
 #include <webcpp/json_schema/detail/emitter/writer.hpp>
+#include <webcpp/json_schema/detail/json/value_arena.hpp>
 #include <webcpp/json_schema/dialects/dialect.hpp>
 #include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
@@ -34,8 +35,11 @@
 #include <boost/json/storage_ptr.hpp>
 #include <boost/json/value.hpp>
 
+#include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <memory_resource>
+#include <optional>
 #include <utility>
 
 namespace webcpp::json_schema {
@@ -57,17 +61,82 @@ struct emit_options {
     bool write_schema_keyword = true;
 
     /**
-     The storage of the output, which every value of it lives in; a schema nested a great many
-     levels deep needs one that frees nothing, as an arena, to be destroyed without recursion.
+     The storage of the output, which every value of it lives in; when empty, an arena that the
+     @ref emitted owns, over the default memory resource.
+
+     Boost.JSON destroys a value in any other storage than one that frees nothing, and that the
+     value does not share, by recursion. An output nested a great many levels deep, or what was
+     written of it before a refusal, needs such an arena here too.
     */
-    boost::json::storage_ptr storage{};
+    std::optional<boost::json::storage_ptr> storage{};
 
     /** The resource the emitter's own tables allocate through; the default one when null. */
     std::pmr::memory_resource* scratch = nullptr;
 };
 
-/** What the emitter gives. */
-struct emitted {
+/**
+ What the emitter gives.
+
+ Unless the options name a storage, the output lives in an arena of its own, which frees it all at
+ once, so that an output nested however deep dies without recursion. A value moved out of it still
+ lives in that arena, and must not outlive the last owner of @ref storage. An output moves and is
+ not copied; an assignment frees the output it replaces, values then arena, and takes the other's.
+*/
+struct emitted final {
+    /** The arena an output owns when the options name no storage. */
+    using arena_type = detail::value_arena<std::pmr::polymorphic_allocator<std::byte>>;
+
+    /** An empty output, a null schema and no components, in an arena of its own. */
+    emitted() : emitted(std::nullopt) {}
+
+    /**
+     An empty output, a null schema and no components.
+
+     @param output The storage of the values; when empty, an arena of the output's own, over the
+     default memory resource.
+     @throws std::bad_alloc When that resource throws it; without exceptions, the program ends.
+    */
+    explicit emitted(const std::optional<boost::json::storage_ptr>& output)
+        : storage(output ? nullptr : make_arena()),
+          schema(output ? *output : storage->storage()),
+          components(schema.storage()) {}
+
+    /** Takes the arena and the values of `other`, which holds none after. */
+    emitted(emitted&& other) noexcept = default;
+
+    /**
+     Frees this output, values then arena, and takes the arena and the values of `other`.
+
+     Tip: the members cannot be assigned one by one. The arena would die before the values in it,
+     and Boost.JSON's assignment copies a value whose storage is not the target's.
+
+     @param other The output taken.
+     @return This output.
+    */
+    emitted& operator=(emitted&& other) noexcept {
+        if (this == &other) {
+            return *this;
+        }
+        std::destroy_at(this);
+        std::construct_at(this, std::move(other));
+        return *this;
+    }
+
+    /** Not copied: a copy would share the arena, which frees nothing until the last owner. */
+    emitted(const emitted&) = delete;
+
+    /** Not copied, as the copy constructor is not. */
+    emitted& operator=(const emitted&) = delete;
+
+    /** Frees the values, and then the arena. */
+    ~emitted() = default;
+
+    /**
+     The arena of the values, declared first so that it dies last; null when the options name a
+     storage.
+    */
+    std::shared_ptr<arena_type> storage;
+
     /** The schema, or its Reference Object when the OpenAPI 3.0 root is a component. */
     boost::json::value schema;
 
@@ -76,6 +145,12 @@ struct emitted {
      places them under `components/schemas`. This is empty for every other target.
     */
     boost::json::object components;
+
+private:
+    [[nodiscard]] static std::shared_ptr<arena_type> make_arena() {
+        const std::pmr::polymorphic_allocator<std::byte> allocator;
+        return std::allocate_shared<arena_type>(allocator, allocator);
+    }
 };
 
 /**
@@ -99,19 +174,23 @@ template <traits Traits>
     }
     std::pmr::memory_resource& scratch =
         options.scratch != nullptr ? *options.scratch : *std::pmr::get_default_resource();
+    // Made before the writer, so that its arena outlives what the writer holds when it refuses.
+    emitted out(options.storage);
     const detail::reach_plan<Traits> plan(doc, root, target_forms, scratch);
     detail::writer<Traits> output(doc, plan, target_forms,
                                   {
                                       .drop = options.on_unrepresentable == unrepresentable::drop,
                                       .write_schema = options.write_schema_keyword,
-                                      .storage = options.storage,
+                                      .storage = out.schema.storage(),
                                   },
                                   scratch);
     auto schema = output.run();
     if (!schema) {
         return schema.error();
     }
-    return emitted{.schema = std::move(*schema), .components = output.take_components()};
+    out.schema = std::move(*schema);
+    out.components = output.take_components();
+    return out;
 }
 
 /**

@@ -779,10 +779,12 @@ enum class unrepresentable : std::uint8_t {
 struct emit_options {
     unrepresentable on_unrepresentable = unrepresentable::error;
     bool write_schema_keyword = true;          // $schema at the root (none for OpenAPI 3.0)
-    boost::json::storage_ptr storage = {};
+    std::optional<boost::json::storage_ptr> storage{};   // empty: an arena `emitted` owns
+    std::pmr::memory_resource* scratch = nullptr;        // null: the default resource
 };
 
-struct emitted {
+struct emitted final {                // moves, is not copied; frees its values, then the arena
+    std::shared_ptr<arena_type> storage;   // null when the options name a storage
     boost::json::value schema;
     boost::json::object components;   // OpenAPI 3.0 only: the shared nodes, which the
                                       // caller places under components/schemas

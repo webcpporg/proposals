@@ -31,6 +31,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <type_traits>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -2069,6 +2070,88 @@ void deep_schemas_never_reach_the_stack() {
     BOOST_TEST(*leaf == boost::json::parse(R"({"type":"string"})"));
 }
 
+// A constant `depth` levels deep, which no limit on the depth of a schema bounds, in a root that
+// only a dialect with `unevaluatedProperties` can say.
+ir::document deep_constant(std::size_t depth) {
+    boost::json::monotonic_resource storage;
+    boost::json::object source(&storage);
+    source.emplace("const", nested(storage, depth, "{}"));
+    source.emplace("unevaluatedProperties", false);
+    auto document = validator.load(boost::json::value(std::move(source)));
+    BOOST_TEST(document.has_value());
+    return std::move(*document);
+}
+
+constexpr std::size_t hostile_depth = 200000;
+
+// The depth of the constant of an emitted schema.
+std::size_t depth_of_constant(const js::emitted& out) {
+    const boost::json::value* leaf = nullptr;
+    return depth_of_nots(out.schema.at("const"), leaf);
+}
+
+// The output of the default options is destroyed without recursion.
+void a_deep_output_dies_in_default_storage() {
+    const ir::document document = deep_constant(hostile_depth);
+    const auto out = js::emit(document, d::draft2020_12);
+    if (BOOST_TEST(out.has_value())) {
+        BOOST_TEST_EQ(depth_of_constant(*out), hostile_depth);
+    }
+}
+
+// What was written before a refusal is destroyed inside `emit`, without recursion too, in the
+// default storage and in an arena of the caller's.
+void a_deep_refusal_dies_without_recursion() {
+    const ir::document document = deep_constant(hostile_depth);
+    BOOST_TEST_EQ(text_of(js::emit(document, d::draft7)), "!");
+    js::detail::arena_resource arena(*std::pmr::new_delete_resource());
+    BOOST_TEST_EQ(
+        text_of(js::emit(document, d::draft7, {.storage = boost::json::storage_ptr(&arena)})), "!");
+}
+
+// An output outlives the result it came in, and an assignment frees the one it replaces.
+void a_deep_output_moves() {
+    static_assert(std::is_nothrow_move_constructible_v<js::emitted>);
+    static_assert(std::is_nothrow_move_assignable_v<js::emitted>);
+    const ir::document document = deep_constant(hostile_depth);
+    js::emitted kept;
+    for (int i = 0; i < 2; ++i) {
+        auto out = js::emit(document, d::draft2020_12);
+        if (BOOST_TEST(out.has_value())) {
+            kept = std::move(*out);
+        }
+    }
+    BOOST_TEST_EQ(depth_of_constant(kept), hostile_depth);
+    const js::emitted last = std::move(kept);
+    BOOST_TEST_EQ(depth_of_constant(last), hostile_depth);
+}
+
+// The components move with the schema, whose arena holds both.
+void components_move_with_the_schema() {
+    const auto document = validator.load(
+        boost::json::parse(R"({"$defs":{"a":{"type":"string"}},"$ref":"#/$defs/a"})"));
+    js::emitted kept;
+    {
+        auto out = js::emit(*document, d::openapi3_0);
+        if (BOOST_TEST(out.has_value())) {
+            kept = std::move(*out);
+        }
+    }
+    BOOST_TEST_EQ(boost::json::serialize(kept.schema), R"({"$ref":"#/components/schemas/a"})");
+    BOOST_TEST_EQ(boost::json::serialize(kept.components), R"({"a":{"type":"string"}})");
+}
+
+// The output does not depend on the scratch, which may die before it.
+void the_output_outlives_the_scratch() {
+    const auto document = validator.load(boost::json::parse(shared_property));
+    const std::string expected = text_of(js::emit(*document, d::draft2020_12));
+    webcpp::test::counting_resource scratch;
+    const auto out = js::emit(*document, d::draft2020_12, {.scratch = &scratch});
+    BOOST_TEST_GT(scratch.allocations, 0U);
+    BOOST_TEST_EQ(scratch.live, 0U);
+    BOOST_TEST_EQ(text_of(out), expected);
+}
+
 // A malformed report can hold arbitrarily deep annotation data.
 void replacing_a_deep_drop_report() {
     boost::json::monotonic_resource storage;
@@ -2159,6 +2242,11 @@ int main() {
     integer_in_draft_4();
     recursive_forms_of_2019();
     deep_schemas_never_reach_the_stack();
+    a_deep_output_dies_in_default_storage();
+    a_deep_refusal_dies_without_recursion();
+    a_deep_output_moves();
+    components_move_with_the_schema();
+    the_output_outlives_the_scratch();
     replacing_a_deep_drop_report();
     allocation_is_the_callers();
     return boost::report_errors();

@@ -460,7 +460,9 @@ extracts nodes reached more than once into definitions (named by their `defs` na
 `__schema<N>`), turns cycles into `$ref`, keeps a deterministic key order, writes a `$ref` with
 evaluated siblings as `allOf` in drafts 4 to 7 (PD4), and treats what the target cannot express
 as `errc::unrepresentable` (default) or drops it into `"x-webcpp-dropped"`. OpenAPI 3.0's
-shared nodes come back in `emitted::components`. Proven by a round trip of the whole suite:
+shared nodes come back in `emitted::components`. The output lives in the storage the options name,
+else in an arena `emitted` owns, so that a deep output, or a refused one, dies without recursion
+(D20). Proven by a round trip of the whole suite:
 load, emit, reload, equivalent IR (`ir::equivalent`) and identical verdicts.
 
 ### D20. Deep input, allocation and exceptions

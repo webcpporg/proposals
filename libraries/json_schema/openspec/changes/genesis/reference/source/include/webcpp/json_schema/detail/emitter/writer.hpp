@@ -277,7 +277,10 @@ private:
         for (std::size_t i = 0; i < all.size(); ++i) {
             anchors_[i] = static_cast<std::uint32_t>(i);
         }
-        std::ranges::stable_sort(anchors_, {}, [&all](std::uint32_t i) { return all[i].target; });
+        // By node, then in the document's order. Not `stable_sort`: its buffer comes from the
+        // global operator new, outside the scratch.
+        std::ranges::sort(anchors_, {},
+                          [&all](std::uint32_t i) { return std::pair(all[i].target, i); });
     }
 
     [[nodiscard]] bool is_boolean(ir::node_id n) const noexcept {

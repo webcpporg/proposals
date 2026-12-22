@@ -53,13 +53,23 @@ Whether the root says which dialect it is in, with the target's `$schema`.
 OpenAPI 3.0 has none.
 
 `storage`::
-The storage of every value of the output. A schema nested a great many levels
-deep needs one that frees nothing, such as an arena, to be destroyed without
-recursion: Boost.JSON's own destructor and serializer recurse.
+The storage of every value of the output. When empty, the default, the
+`emitted` owns an arena over the default memory resource, and its values are
+destroyed without recursion however deep they are. A storage given here is
+used as it is. Boost.JSON's destructor recurses in every storage but one that
+frees nothing and that the values do not share, such as a
+`boost::json::monotonic_resource` given by its address; one made with
+`make_shared_resource` recurses. A schema nested a great many levels deep needs
+such an arena here, even when the target refuses it.
 
 `scratch`::
 The memory resource the emitter's own tables allocate through, and give back.
 It is the default resource when null.
+
+An `emitted` moves and is not copied. A `schema` or `components` moved out of
+one that owns its arena still lives there, so keep the `emitted`, or a copy of
+its `storage`, for as long as the value. Boost.JSON's copy goes to a storage of
+its own; it recurses, as its serializer does.
 
 Nothing the emitter does recurses on the depth of the schema or on the length
 of a chain of references.
