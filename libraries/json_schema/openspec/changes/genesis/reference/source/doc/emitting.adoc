@@ -10,9 +10,12 @@
 A loaded schema is a graph, and `emit` writes the graph back as a schema: a
 `boost::json::value` in the forms of the dialect it is asked for, which need
 not be the one the schema was read in. The output loads again to the same
-graph, which is how json_schema checks its own emitter: every schema of the
-official suite is emitted, compiled again, found equivalent by
-`ir::equivalent`, and has the verdicts it had.
+graph, which is how json_schema checks its own emitter: every 2020-12 schema of
+the official suite that compiles and that the emitter can write is emitted,
+compiled again without the documents it was first compiled with, found
+equivalent by `ir::equivalent`, and has the verdicts it had. The schemas
+refused, by the compiler or by the emitter, are listed with their reasons in
+`test/known_failures/draft2020-12-round-trip.json`.
 
 [source]
 ----

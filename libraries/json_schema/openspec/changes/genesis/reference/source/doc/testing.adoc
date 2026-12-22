@@ -34,7 +34,10 @@ with the validation result, checks the structure for the requested format,
 and applies the official output schema. A structural failure names the
 format and the JSON Pointer into the report. Disagreement among validation
 modes and invalid reports always fail the run. The runner records the list
-from a native run under explicit rules for each reason.
+from a native run under explicit rules for each reason. The round-trip runner
+emits each compiled schema and compiles it again without the first registry, so
+that a document the emitter lost is not found there; its list also holds the
+schemas that the emitter refuses.
 
 The other tests prove the rest of the page: the numbers against an exact
 oracle, the regex backend against V8 (<<json_schema-regex>>), what each call

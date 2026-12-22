@@ -119,9 +119,15 @@ inline bool is_refusal(const js::diagnostic& error, js::errc code, std::string_v
            std::string_view(error.what) == what;
 }
 
+/** The tests of the vocabulary case, whose schema the emitter refuses. */
+inline bool is_vocabulary_test(std::string_view test) {
+    return test == "applicator vocabulary still works" || test == "no validation: valid number" ||
+           test == "no validation: invalid number, but it still validates";
+}
+
 /** A reason permits recording only the refusal that the deferred feature accounts for. */
 inline std::string_view recordable_reason(std::string_view dialect, const test_id& id,
-                                          const js::diagnostic& error) {
+                                          const js::diagnostic& error, std::string_view kind) {
     if (dialect != "draft2020-12") {
         return {};
     }
@@ -130,9 +136,13 @@ inline std::string_view recordable_reason(std::string_view dialect, const test_i
     if (id.file == "vocabulary.json" &&
         id.case_description ==
             "schema that uses custom metaschema with with no validation vocabulary" &&
-        error.code == js::errc::unrepresentable && std::string_view(error.what) == "minimum") {
+        is_vocabulary_test(id.test_description) && kind == "emit_refusal" &&
+        is_refusal(error, js::errc::unrepresentable, "/properties/numberProperty", "minimum")) {
         return "permanent until the IR names a resource's meta-schema: the emitted $schema "
                "cannot switch the vocabulary off again";
+    }
+    if (kind != "compile_refusal") {
+        return {};
     }
     if (uses_format_assertion(id.file) &&
         is_refusal(error, js::errc::invalid_keyword_value, "options", "format_assertion")) {
@@ -238,7 +248,7 @@ inline void note_unexpected(ledger& l, const run_options& options, const test_id
 inline void note_refusal(ledger& l, const run_options& options, const test_id& id,
                          const js::diagnostic& error, std::string_view kind = "compile_refusal") {
     if (options.record) {
-        const std::string_view reason = recordable_reason(options.dialect, id, error);
+        const std::string_view reason = recordable_reason(options.dialect, id, error, kind);
         if (!reason.empty()) {
             l.recorded.push_back({
                 {"file", id.file},
@@ -374,6 +384,9 @@ struct round_trip_of {
 /**
  Emits `schema` as `target`, compiles the text with `compile` and compares the two graphs.
 
+ The registry of `compile` is left out: what is emitted holds every document it refers to, and one
+ that it lost would be found there again.
+
  @return The schema compiled again, and a reason when there is none or it is not equivalent.
 */
 template <class Validator, class Schema, class Options>
@@ -387,6 +400,7 @@ round_trip_of<Validator> round_trip(const Validator& validator, const Schema& sc
     }
     Options again = compile;
     again.default_dialect = target;
+    again.registry = nullptr;
     result.reloaded.emplace(validator.compile(out->schema, again));
     if (!*result.reloaded) {
         result.why = "reload refused: " + std::string(result.reloaded->error().where) + " " +

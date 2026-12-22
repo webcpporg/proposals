@@ -57,6 +57,10 @@ void exact_refusals() {
         BOOST_TEST(changed_record.recorded.empty());
         BOOST_TEST_EQ(suite::report(changed_record, record), 1);
     }
+    suite::ledger emitting;
+    suite::note_refusal(emitting, record, id, refused, "emit_refusal");
+    BOOST_TEST(emitting.recorded.empty());
+    BOOST_TEST_EQ(emitting.unexpected, 1);
 
     suite::ledger stale{.known = *expected, .seen = {}, .recorded = {}};
     BOOST_TEST_EQ(suite::report(stale, normal), 1);
@@ -198,8 +202,8 @@ void round_trip_mode() {
     normal.dialect = "draft2020-12";
     auto record = normal;
     record.record = true;
-    const auto refused =
-        js::detail::make_diagnostic(js::errc::unrepresentable, "/properties/a", "minimum");
+    const auto refused = js::detail::make_diagnostic(js::errc::unrepresentable,
+                                                     "/properties/numberProperty", "minimum");
 
     suite::ledger recorded;
     suite::note_refusal(recorded, record, id, refused, "emit_refusal");
@@ -220,6 +224,27 @@ void round_trip_mode() {
     suite::note_refusal(as_compile, normal, id, refused);
     BOOST_TEST_EQ(as_compile.matched, 0);
     BOOST_TEST_EQ(as_compile.unexpected, 1);
+
+    // a refusal elsewhere, of another keyword or of another kind, or of another test, is not the
+    // one the reason accounts for
+    const auto not_recorded = [&record](const suite::test_id& of, const js::diagnostic& error,
+                                        std::string_view kind) {
+        suite::ledger changed;
+        suite::note_refusal(changed, record, of, error, kind);
+        BOOST_TEST(changed.recorded.empty());
+        BOOST_TEST_EQ(changed.unexpected, 1);
+    };
+    not_recorded(id,
+                 js::detail::make_diagnostic(js::errc::unrepresentable, "/properties/a", "minimum"),
+                 "emit_refusal");
+    not_recorded(id,
+                 js::detail::make_diagnostic(js::errc::unrepresentable,
+                                             "/properties/numberProperty", "maximum"),
+                 "emit_refusal");
+    not_recorded(id, refused, "compile_refusal");
+    suite::test_id another = id;
+    another.test_description = "a test the suite adds";
+    not_recorded(another, refused, "emit_refusal");
 
     const boost::json::object test{{"description", "t"}, {"data", 1}, {"valid", true}};
     const auto case_of = [&test](const boost::json::value& schema) {
@@ -278,6 +303,40 @@ void round_trip_findings() {
     BOOST_TEST(!suite::same_verdict(*valid, *invalid, boost::json::value(1)));
 }
 
+// A validator that loses the definitions of what it compiles, as an emitter that forgot to embed
+// the documents a schema refers to would.
+struct without_definitions {
+    using compile_options = js::validator_for<js::draft2020_12>::compile_options;
+
+    js::validator_for<js::draft2020_12> validator;
+
+    [[nodiscard]] auto compile(const boost::json::value& schema,
+                               const compile_options& options = {}) const {
+        boost::json::object rest = schema.as_object();
+        rest.erase("$defs");
+        return validator.compile(rest, options);
+    }
+};
+
+// The schema is read again alone: a document that only the registry of the first compile holds
+// must have come with it.
+void a_reload_has_no_registry() {
+    const without_definitions losing;
+    js::basic_registry<decltype(losing.validator)::traits_type> registry;
+    webcpp::test::require(BOOST_TEST(
+        registry.add("urn:ext", boost::json::parse(R"({"type":"integer"})")).has_value()));
+    without_definitions::compile_options options;
+    options.registry = &registry;
+    const auto schema =
+        losing.validator.compile(boost::json::parse(R"({"$ref":"urn:ext"})"), options);
+    webcpp::test::require(BOOST_TEST(schema.has_value()));
+    const auto whole =
+        suite::round_trip(losing.validator, *schema, js::dialect::draft2020_12, options);
+    BOOST_TEST_EQ(whole.why, "");
+    const auto lost = suite::round_trip(losing, *schema, js::dialect::draft2020_12, options);
+    BOOST_TEST_EQ(lost.why, "reload refused: /$ref urn:ext");
+}
+
 }  // namespace
 
 int main() {
@@ -286,5 +345,6 @@ int main() {
     malformed_reports_fail_even_under_a_permissive_schema();
     round_trip_mode();
     round_trip_findings();
+    a_reload_has_no_registry();
     return boost::report_errors();
 }

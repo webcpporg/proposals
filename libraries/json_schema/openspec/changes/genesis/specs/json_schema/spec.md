@@ -958,11 +958,15 @@ For OpenAPI 3.0, references SHALL use paths in `#/components/schemas/`. A node t
 - **THEN** the two serialized results are identical
 
 ### Requirement: The round trip
-Every suite schema of every runner SHALL load, emit into its own dialect, reload to an equivalent IR, and give every test the same verdict. Emitting into each other dialect MUST give the same verdicts where `emit` succeeds; an unrepresentable case is counted and reported, not failed.
+Every suite schema of every runner SHALL load, emit into its own dialect, reload without the registry it was compiled with to an equivalent IR, and give every test the same verdict, but for the refusals listed as known failures. An entry SHALL be recorded only for the exact kind, code, location and detail of a refusal, in a test, that a reason accounts for. Emitting into each other dialect MUST give the same verdicts where `emit` succeeds; an unrepresentable case is counted and reported, not failed.
 
 #### Scenario: The 2020-12 suite round trip
 - **WHEN** the round-trip mode of the 2020-12 runner runs
-- **THEN** every case reloads equivalent and every verdict is unchanged
+- **THEN** every case not listed as a known failure reloads equivalent and every verdict is unchanged
+
+#### Scenario: A document lost by the emitter
+- **WHEN** a schema that refers to a registered document is emitted without that document and compiled again by the round trip
+- **THEN** the reload is refused and the run fails, though the first registry holds the document
 
 ### Requirement: Two allocators
 The schema's allocator, given to `load` and `compile`, SHALL hold the IR, the plan, constants, the emitter's output and the walk's scratch for patterns, and the shared control block; the validation's, given to `validate` and `is_valid`, the frames, marks, dynamic scope, events, strings, messages and a search's state. Nothing MUST allocate outside them except what the next requirement states.

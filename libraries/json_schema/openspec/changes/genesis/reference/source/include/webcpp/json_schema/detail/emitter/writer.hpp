@@ -26,6 +26,7 @@
 #include <webcpp/json_schema/detail/json/equal.hpp>
 #include <webcpp/json_schema/detail/numbers/compare.hpp>
 #include <webcpp/json_schema/detail/numbers/decompose.hpp>
+#include <webcpp/json_schema/dialects/dialect.hpp>
 #include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
 #include <webcpp/json_schema/ir/ids.hpp>
@@ -526,7 +527,7 @@ private:
     }
 
     [[nodiscard]] result<void> write_preamble() {
-        const std::string_view schema_uri = forms_.schema_uri();
+        const std::string_view schema_uri = uri_of(forms_.target());
         if (node_ == plan_.root() && options_.write_schema && !schema_uri.empty()) {
             obj_.emplace("$schema", boost::json::string(schema_uri, storage_));
         }

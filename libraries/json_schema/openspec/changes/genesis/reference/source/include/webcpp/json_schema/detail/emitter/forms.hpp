@@ -21,6 +21,7 @@
 #include <webcpp/json_schema/dialects/dialect.hpp>
 #include <webcpp/json_schema/ir/keyword.hpp>
 
+#include <cstdint>
 #include <string_view>
 
 namespace webcpp::json_schema::detail {
@@ -203,19 +204,6 @@ public:
         return target_ == dialect::draft4 ? "id" : "$id";
     }
 
-    /** The `$schema` of the dialect; `""` for OpenAPI 3.0, which has none. */
-    [[nodiscard]] constexpr std::string_view schema_uri() const noexcept {
-        switch (target_) {
-            case dialect::draft4: return "http://json-schema.org/draft-04/schema#";
-            case dialect::draft6: return "http://json-schema.org/draft-06/schema#";
-            case dialect::draft7: return "http://json-schema.org/draft-07/schema#";
-            case dialect::draft2019_09: return "https://json-schema.org/draft/2019-09/schema";
-            case dialect::draft2020_12: return "https://json-schema.org/draft/2020-12/schema";
-            case dialect::openapi3_0: return "";
-        }
-        return "";
-    }
-
     /**
      Whether the dialect has a form for a kind.
 
@@ -287,8 +275,8 @@ public:
             return false;
         }
         using k = ir::keyword_kind;
-        constexpr unsigned last_kind = 127;
-        for (unsigned i = 1; i <= last_kind; ++i) {
+        constexpr std::uint8_t last_kind = 127;
+        for (std::uint8_t i = 1; i <= last_kind; ++i) {
             const auto kind = static_cast<k>(i);
             if (supports(kind) && (name(kind, false) == word || name(kind, true) == word)) {
                 switch (kind) {
