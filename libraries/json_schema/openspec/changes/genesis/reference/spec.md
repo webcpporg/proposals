@@ -1596,13 +1596,29 @@ with `boost::locale::format`. It links `/boost//locale`, needs exceptions
 | `unevaluated_*` | as is | as is | unrepresentable | unrepresentable | unrepresentable |
 | boolean nodes | `true`/`false` | likewise | likewise | `{}` / `{"not": {}}` | likewise |
 | `contains`, `if_`, `property_names` | as is | as is | as is (6: no `if`) | unrepresentable | unrepresentable |
-| annotations, `unknown` | as is | as is | as is | as is | `x-` names only, else unrepresentable |
-| `user` | its `write`, else the value | likewise | likewise | likewise | likewise |
+| `unknown` | as is | as is | as is | as is | `x-` names only, else unrepresentable |
+| `user` | its `write`, else the value | likewise | likewise | likewise | `x-` names only, else unrepresentable |
 
 Unrepresentable means `errc::unrepresentable` naming the node, or under
 `unrepresentable::drop` the keyword is left out and its name added to the
-node's `"x-webcpp-dropped"` array (S9). `ignored` keywords are written back
-only into their own dialect.
+node's `"x-webcpp-dropped"` array (S9). In OpenAPI 3.0, new names follow
+an existing array of strings. A replacement of another kind of value also
+reports `x-webcpp-dropped`. With no new drops the existing value is written
+as an ordinary annotation. `ignored` keywords are written back only into
+their own dialect among the JSON Schema targets. OpenAPI 3.0 omits them so
+that an ignored value cannot become an active field.
+
+OpenAPI 3.0 omits empty `required` and appends an always-false `allOf`
+clause for an empty `enum`.
+
+OpenAPI 3.0 writes a single type as a string, adds `items: {}` to a declared
+array with no item constraint and supplies it in generated array branches of
+`anyOf`. It retains the node's own `items` where that constraint has a form.
+The OpenAPI 3.0 form list excludes `patternProperties`, `contentEncoding`,
+`contentMediaType` and `contentSchema`. A restrictive `additionalProperties`
+has no form beside nonempty `patternProperties`, for the same reason that
+`items` beside `prefixItems` has none. A reference with an emitted sibling
+is written in `allOf`, even when the sibling is an annotation or a drop report.
 
 ### 11.2 Sharing, cycles, order
 
@@ -1612,6 +1628,12 @@ only into their own dialect.
   convention, ZOD 7). Every IR `ref` is written as a `$ref` to its target's
   location. Resources of other documents are embedded with their `$id`, in
   the target's forms.
+- In OpenAPI 3.0 the root's named definitions, extracted nodes and embedded
+  resources go into `emitted::components`, for `components/schemas`. The
+  emitter replaces a definition name outside `[A-Za-z0-9._-]+` with an
+  available `__schema<N>` before it writes any references. If the emitted
+  root needs a reference, it is also extracted, and `emitted::schema`
+  holds its component reference.
 - A generated definition of a boolean schema is a literal in dialects that
   support it. When an object is needed to carry an identifier or anchor, its
   `allOf` contains the literal as its only child.

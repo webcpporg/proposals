@@ -11,10 +11,10 @@
  The analysis is one iterative walk. A node is reached by the subschema edges that lead to it,
  and a `$ref` that targets it marks it a target. A node is extracted, written once under its
  resource's `$defs` as `__schema<N>`, when it is a target, is reached more than once or has no
- place of its own, unless it is the root, a root of a resource, a definition that already has a
- name, or a boolean nothing refers to. Every cycle of the graph crosses a node that is one of
- these, or reaches the root, or passes a definition, since a cycle entered from outside gives its
- first node two edges: no colouring of the graph is needed to end the writer's descent.
+ place of its own, with exceptions for the roots and for nodes that already have a name.
+ OpenAPI 3.0 also extracts a root that needs a reference because its location has to be in
+ `components/schemas`. Every cycle crosses an extracted node or reaches a root or definition.
+ A cycle entered from outside gives its first node two edges.
 
  A node has no place of its own when the walk first comes to it through a reference, as to a
  schema inside a keyword written as a plain value: the reference, `$ref` or `$dynamicRef`, then
@@ -35,6 +35,7 @@
 #include <webcpp/json_schema/traits.hpp>
 
 #include <algorithm>
+#include <array>
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
@@ -59,6 +60,21 @@ inline constexpr std::string_view schema_definition_prefix = "__schema";
 
 /** The prefix of the definition for an embedded resource. */
 inline constexpr std::string_view resource_definition_prefix = "__resource";
+
+/**
+ Appends a generated definition name to a string of the emitter's scratch resource.
+
+ @param out The string.
+ @param prefix The kind of definition.
+ @param number The decimal suffix.
+*/
+inline void append_definition_name(std::pmr::string& out, std::string_view prefix,
+                                   std::uint32_t number) {
+    std::array<char, 10> digits{};
+    const char* end = std::to_chars(digits.data(), digits.data() + digits.size(), number).ptr;
+    out += prefix;
+    out.append(digits.data(), static_cast<std::size_t>(end - digits.data()));
+}
 
 /** What an edge of the graph is. */
 enum class edge_role : std::uint8_t {
@@ -300,7 +316,8 @@ public:
           pending_(&scratch),
           embedded_(&scratch),
           reserved_schemas_(&scratch),
-          reserved_resources_(&scratch) {
+          reserved_resources_(&scratch),
+          renamed_definitions_(&scratch) {
         nodes_.resize(doc.size());
         walk();
         number();
@@ -321,6 +338,48 @@ public:
     [[nodiscard]] std::span<const ir::node_id> embedded() const noexcept { return embedded_; }
 
     /**
+     Whether a keyword has a form at this node.
+
+     @param n The node that holds the keyword.
+     @param kind Its kind.
+     @return Whether the form exists and keeps the keyword's scope in the target.
+    */
+    [[nodiscard]] bool supports(ir::node_id n, ir::keyword_kind kind) const noexcept {
+        if (!forms_.components()) {
+            return forms_.supports(kind);
+        }
+        using k = ir::keyword_kind;
+        if (kind == k::items) {
+            return doc_.find(n, k::prefix_items) == nullptr;
+        }
+        if (kind == k::additional_properties) {
+            const auto* patterns = doc_.find(n, k::pattern_properties);
+            const auto* entries =
+                std::get_if<ir::named_subschemas>(patterns == nullptr ? nullptr : &patterns->data);
+            if (entries != nullptr && entries->entries.count != 0) {
+                const auto* additional = doc_.find(n, k::additional_properties);
+                const auto* schema =
+                    std::get_if<ir::subschema>(additional == nullptr ? nullptr : &additional->data);
+                return schema != nullptr &&
+                       doc_.at(schema->schema).kind == ir::node_kind::always_valid;
+            }
+        }
+        return forms_.supports(kind);
+    }
+
+    /**
+     Gets the generated number for a root definition whose name OpenAPI cannot use.
+
+     @param name The original name.
+     @return The N of `__schema<N>`, or @ref no_number when the name is kept.
+    */
+    [[nodiscard]] std::uint32_t component_number(ir::string_id name) const noexcept {
+        const auto it =
+            std::ranges::lower_bound(renamed_definitions_, name, {}, &renamed_definition::name);
+        return it != renamed_definitions_.end() && it->name == name ? it->number : no_number;
+    }
+
+    /**
      The index a subschema has in an output array, accounting for a prepended `$ref`.
 
      @param parent The node that holds the array.
@@ -334,11 +393,11 @@ public:
     }
 
     /**
-     Whether `n` stays where it is, whatever reaches it: the root, and the root of any other
-     resource, which a target with components embeds as one of them instead.
+     Whether `n` keeps its resource location under the ordinary extraction rule.
+     OpenAPI 3.0 has a separate extraction rule for the selected root.
 
      @param n The node.
-     @return `true` for the output's root or the root of a resource that is not the output's.
+     @return `true` for the output's root or for a resource root in a JSON Schema target.
     */
     [[nodiscard]] bool is_pinned(ir::node_id n) const noexcept {
         if (n == root_) {
@@ -381,6 +440,19 @@ public:
     }
 
 private:
+    struct renamed_definition {
+        ir::string_id name{};
+        std::uint32_t number = no_number;
+    };
+
+    // OpenAPI 3.0 component keys follow [A-Za-z0-9._-]+.
+    [[nodiscard]] static bool component_name_is_valid(std::string_view name) noexcept {
+        return !name.empty() && std::ranges::all_of(name, [](char c) {
+            return (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+                   c == '.' || c == '_' || c == '-';
+        });
+    }
+
     // Whether `n` is the root of a resource that is not the output's.
     [[nodiscard]] bool is_resource_root(ir::node_id n) const noexcept {
         const ir::resource_id r = doc_.at(n).resource;
@@ -420,7 +492,8 @@ private:
         work_.push_back(n);
     }
 
-    // Put a reference in `allOf` where the target would ignore its evaluated siblings.
+    // OpenAPI wraps whenever siblings would be emitted, so annotations and drop reports
+    // belong to a Schema Object themselves.
     [[nodiscard]] bool wraps_reference(ir::node_id n) const noexcept {
         if (!forms_.ref_hides_siblings()) {
             return false;
@@ -428,9 +501,14 @@ private:
         bool has_ref = false;
         bool has_sibling = false;
         for (const ir::keyword& kw : doc_.keywords(n)) {
-            has_ref = has_ref || kw.kind == ir::keyword_kind::ref;
-            has_sibling =
-                has_sibling || (kw.kind != ir::keyword_kind::ref && !is_annotation(kw.kind));
+            using k = ir::keyword_kind;
+            if (kw.kind == k::ref) {
+                has_ref = true;
+            } else if (forms_.components()) {
+                has_sibling = has_sibling || (kw.kind != k::defs && kw.kind != k::ignored);
+            } else {
+                has_sibling = has_sibling || !is_annotation(kw.kind);
+            }
         }
         return has_ref && has_sibling;
     }
@@ -449,7 +527,7 @@ private:
     }
 
     void follow(ir::node_id from, const edge& e) {
-        if (e.target == ir::no_node) {
+        if (e.target == ir::no_node || (forms_.components() && !supports(from, e.place.kind))) {
             return;
         }
         // OpenAPI 3.0 has components, not definitions, and keeps those of the root only.
@@ -475,6 +553,9 @@ private:
             reserve_name(name, schema_definition_prefix, reserved_schemas_);
             if (from == root_) {
                 reserve_name(name, resource_definition_prefix, reserved_resources_);
+                if (forms_.components() && !component_name_is_valid(name)) {
+                    renamed_definitions_.push_back({.name = place.member});
+                }
             }
             if (p.defs_owner == ir::no_node) {
                 p.defs_owner = from;
@@ -517,10 +598,14 @@ private:
     }
 
     [[nodiscard]] bool is_extracted(ir::node_id n, const node_plan& p) const noexcept {
+        if (forms_.components() && n == root_) {
+            return p.ref_target || p.reaches != 0;
+        }
         if (is_pinned(n) || p.defs_owner != ir::no_node || p.resource_number != no_number) {
             return false;
         }
-        const bool shared = p.reaches > 1 && doc_.at(n).kind == ir::node_kind::object;
+        const bool shared =
+            p.reaches > 1 && (forms_.components() || doc_.at(n).kind == ir::node_kind::object);
         return p.ref_target || shared || p.home.parent == ir::no_node;
     }
 
@@ -533,6 +618,10 @@ private:
 
         std::ranges::sort(reserved_schemas_);
         std::uint32_t next_schema = 0;
+        for (renamed_definition& def : renamed_definitions_) {
+            def.number = next_number(reserved_schemas_, next_schema);
+        }
+        std::ranges::sort(renamed_definitions_, {}, &renamed_definition::name);
         for (const ir::node_id n : order_) {
             node_plan& p = mutable_of(n);
             p.extracted = is_extracted(n, p);
@@ -557,15 +646,18 @@ private:
     // The path of `n`, from the last step to the first.
     void collect(ir::node_id n, bool absolute, std::pmr::vector<segment>& path) const {
         ir::node_id at = n;
-        while (at != root_) {
+        for (;;) {
             const node_plan& p = of(at);
             if (p.extracted) {
                 path.push_back(definition_step(segment_kind::generated, p.number));
-                if (!absolute) {
+                if (!absolute || forms_.components()) {
                     return;
                 }
                 at = container_of(at);
                 continue;
+            }
+            if (at == root_) {
+                return;
             }
             if (p.resource_number != no_number && (absolute || forms_.components())) {
                 path.push_back(definition_step(segment_kind::resource, p.resource_number));
@@ -578,6 +670,9 @@ private:
                 return;
             }
             path.push_back({.kind = segment_kind::home, .place = p.home});
+            if (forms_.components() && p.home.kind == ir::keyword_kind::defs) {
+                return;
+            }
             at = p.home.parent;
         }
     }
@@ -609,14 +704,20 @@ private:
         if (s.kind != segment_kind::home) {
             out += in_components ? "components/schemas" : forms_.defs_name();
             out += '/';
-            out += s.kind == segment_kind::generated ? schema_definition_prefix
-                                                     : resource_definition_prefix;
-            out += std::to_string(s.number);
+            append_definition_name(out,
+                                   s.kind == segment_kind::generated ? schema_definition_prefix
+                                                                     : resource_definition_prefix,
+                                   s.number);
             return;
         }
         if (in_components && s.place.kind == ir::keyword_kind::defs) {
             out += "components/schemas/";
-            append_token(doc_.string(s.place.member), percent, out);
+            const auto number = component_number(s.place.member);
+            if (number == no_number) {
+                append_token(doc_.string(s.place.member), percent, out);
+            } else {
+                append_definition_name(out, schema_definition_prefix, number);
+            }
             return;
         }
         const bool beside = doc_.find(s.place.parent, ir::keyword_kind::prefix_items) != nullptr;
@@ -647,6 +748,7 @@ private:
     std::pmr::vector<ir::node_id> embedded_;
     std::pmr::vector<std::uint32_t> reserved_schemas_;
     std::pmr::vector<std::uint32_t> reserved_resources_;
+    std::pmr::vector<renamed_definition> renamed_definitions_;
 };
 
 }  // namespace webcpp::json_schema::detail

@@ -213,6 +213,16 @@ failures and zero stale entries. The full native build passed 167 tests and 10 e
 focused tests also passed with exceptions disabled. GCC 15 passed the focused tests and example
 with reduced-memory settings. The local 2 GiB VM killed its round-trip compilation.
 
+The E4 OpenAPI 3.0 fixes write supported schema forms, complete array schemas, and preserve
+reference siblings through `allOf`. A referenced root and definitions that need new names
+get component addresses from the same plan as their references. On 2026-12-22, fresh
+builds passed the emitter, equivalence, the four emitter header-alone tests, the
+`json_schema_emit` example, and the 2020-12 round trip on native, wasip2, wasip3 and
+Emscripten. Each round trip reported 1,454 passes, 883 known failures, zero unexpected
+failures and zero stale entries. The emitter test also passed with exceptions disabled
+and on GCC 15 with reduced-memory settings. An independent check validated 14 OpenAPI
+documents, resolved 13 references, checked 66 instance verdicts and verified six refusals.
+
 E2 review, on 2026-12-20: with the suite pinned at `5b0ee16`, the verdict and output runners
 share one list. In standalone builds, each has 1,457 passes, 880 matching compile refusals
 (878 for optional format assertion, one historic dialect and one decimal64_t bound), no

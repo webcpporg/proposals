@@ -886,15 +886,37 @@ A user keyword's `check` error SHALL refuse the load naming the keyword. Its `va
 - **WHEN** `{"prefixItems": [{}], "items": false}` is emitted as draft 7
 - **THEN** the result is `{"items": [{}], "additionalItems": false}` with draft 7's `$schema`
 
+#### Scenario: An OpenAPI 3.0 array type
+- **WHEN** a JSON Schema type set containing `array` is emitted to OpenAPI 3.0
+- **THEN** every emitted `type` is a string, and every Schema Object declaring `"type": "array"` has `items`, using an empty schema where it has no item constraint
+
+#### Scenario: Empty required and enum lists emitted to OpenAPI 3.0
+- **WHEN** a schema with an empty `required` or `enum` list is emitted to OpenAPI 3.0
+- **THEN** the emitter omits the empty `required` and writes the empty `enum` as a final always-false `allOf` clause
+
 ### Requirement: Unrepresentable features
-What a target cannot express SHALL be `errc::unrepresentable` naming the node by default; under `unrepresentable::drop` the keyword MUST be left out and its name added to the node's `"x-webcpp-dropped"` array. A `$ref` with evaluated siblings is written as `allOf` of the reference and the siblings in drafts 4 to 7 and OpenAPI 3.0.
+What a target cannot express SHALL be `errc::unrepresentable` naming the node by default. Under `unrepresentable::drop` the keyword MUST be left out and its name added to the node's `"x-webcpp-dropped"` array. A `$ref` with evaluated siblings is written in `allOf` in drafts 4 to 7. OpenAPI 3.0 SHALL use that form for any emitted siblings, including annotations and drop reports.
+
+OpenAPI 3.0 SHALL emit built-in keywords only when its Schema Object or Reference Object has a form for them. Raw unknown and user keywords MUST be specification extensions named with `x-`. Keywords recorded as ignored are omitted when emitting to OpenAPI 3.0.
+
+In OpenAPI 3.0, new drop names SHALL follow any existing array of strings at the node. When a new drop report replaces a value of a different shape, it SHALL also list `x-webcpp-dropped` to record that loss. If there are no new drops, the existing value is written as an ordinary annotation.
 
 #### Scenario: unevaluatedProperties to draft 7
 - **WHEN** `{"unevaluatedProperties": false}` is emitted as draft 7 with the default options
 - **THEN** the result is `unrepresentable`, naming the node
 
+#### Scenario: Pattern properties dropped from OpenAPI 3.0
+- **WHEN** a schema combines nonempty `patternProperties` with a restrictive `additionalProperties` and is emitted to OpenAPI 3.0
+- **THEN** error mode refuses the unsupported forms, and drop mode reports and omits both keywords because the additional property constraint would apply to more names on its own
+
 ### Requirement: Shared nodes, cycles and order in emitted schemas
 A node reached more than once, or by a cycle, SHALL be written once under the target's definitions (its `defs` name, else `__schema<N>` in order of first reach) and referenced by `$ref`. Keys MUST follow the IR's order with `$schema`, `$id`, `$anchor`, `$dynamicAnchor` first, identical byte for byte for the same IR; the emitter is iterative.
+
+For OpenAPI 3.0, references SHALL use paths in `#/components/schemas/`. A node that needs to be referenced MUST have a component location, including the node selected as the emitted root. Component names preserve legal definition names and use distinct generated names for definitions whose names OpenAPI 3.0 cannot use.
+
+#### Scenario: A reference to the emitted OpenAPI 3.0 root
+- **WHEN** a retained schema refers to the node selected as the emitted root
+- **THEN** the root body is written once in `emitted::components`, and `emitted::schema` and the reference to the root both point to that component
 
 #### Scenario: Two emits of one IR
 - **WHEN** one document is emitted twice into the same dialect

@@ -220,27 +220,34 @@ public:
      Whether the dialect has a form for a kind.
 
      @param kind The kind.
-     @return `false` for a kind the dialect lacks: `unevaluated*` before 2019-09, `contains` and
-     `propertyNames` in draft 4 and OpenAPI 3.0, `if` before draft 7, and in OpenAPI 3.0
-     `prefixItems`, the `dependent*` keywords, `examples` and `$comment`.
+     @return Whether the kind has a writer for the target. OpenAPI 3.0 allows only kinds
+     with a defined mapping to a Schema Object, Reference Object or component.
     */
     [[nodiscard]] constexpr bool supports(ir::keyword_kind kind) const noexcept {
+        if (components()) {
+            return openapi_supports(kind);
+        }
         using k = ir::keyword_kind;
         switch (kind) {
             case k::contains:
-            case k::property_names: return !draft4_forms();
+            case k::property_names: return target_ != dialect::draft4;
             case k::if_:
             case k::then_:
-            case k::else_: return target_ >= dialect::draft7 && !components();
+            case k::else_: return target_ >= dialect::draft7;
             case k::unevaluated_items:
             case k::unevaluated_properties: return is_2019() || is_2020();
-            case k::prefix_items:
-            case k::dependent_required:
-            case k::dependent_schemas:
-            case k::examples:
-            case k::comment: return !components();
             default: return true;
         }
+    }
+
+    /**
+     Whether an unknown or user keyword of this name can be copied.
+
+     @param name The keyword's name.
+     @return Whether the target admits raw names, or the name is an OpenAPI extension.
+    */
+    [[nodiscard]] constexpr bool allows_raw(std::string_view name) const noexcept {
+        return !components() || name.starts_with("x-");
     }
 
     /**
@@ -290,6 +297,53 @@ public:
     }
 
 private:
+    [[nodiscard]] static constexpr bool openapi_supports(ir::keyword_kind kind) noexcept {
+        using k = ir::keyword_kind;
+        switch (kind) {
+            case k::ref:
+            case k::defs:
+            case k::all_of:
+            case k::any_of:
+            case k::one_of:
+            case k::not_:
+            case k::items:
+            case k::properties:
+            case k::additional_properties:
+            case k::type:
+            case k::enum_:
+            case k::const_:
+            case k::multiple_of:
+            case k::maximum:
+            case k::exclusive_maximum:
+            case k::minimum:
+            case k::exclusive_minimum:
+            case k::max_length:
+            case k::min_length:
+            case k::pattern:
+            case k::max_items:
+            case k::min_items:
+            case k::unique_items:
+            case k::max_properties:
+            case k::min_properties:
+            case k::required:
+            case k::format:
+            case k::title:
+            case k::description:
+            case k::default_:
+            case k::deprecated:
+            case k::read_only:
+            case k::write_only:
+            case k::discriminator:
+            case k::example:
+            case k::xml:
+            case k::external_docs:
+            case k::unknown:
+            case k::ignored:
+            case k::user: return true;
+            default: return false;
+        }
+    }
+
     dialect target_;
 };
 

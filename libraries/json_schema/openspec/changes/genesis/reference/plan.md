@@ -10406,6 +10406,14 @@ $G commit -m "json_schema: the emitter: shared nodes extracted, cycles as refere
 >   clang-tidy step, the fluent chain of `test/dynamic_test.cpp:90` and `suite/runner_test.cpp`,
 >   and `custom_meta_schema_test.cpp` (JSON literals), none of them this task's.
 
+The E4.3 review fixes complete the OpenAPI 3.0 form list and write each type
+as a string, with `items` for every declared array. OpenAPI 3.0 omits empty
+`required`, writes empty `enum` as an always-false clause and wraps references
+when there are annotations or drop reports beside them. The reference plan
+assigns legal names to the components and places a referenced root under a
+generated component. Its reference destinations are checked in the assembled
+OpenAPI document.
+
 After E4.1 and E4.2 are merged.
 
 **Files:**

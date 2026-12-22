@@ -186,7 +186,7 @@ public:
         const ir::node_id root = plan_.root();
         placed_[static_cast<std::size_t>(root)] = 1;
         if (forms_.boolean_schemas() && bare_boolean(root)) {
-            return boolean_value(root);
+            return boolean_value(doc_.at(root).kind == ir::node_kind::always_valid);
         }
         stack_.push_back({.slot = &out, .node = root});
         while (!stack_.empty()) {
@@ -195,6 +195,10 @@ public:
             if (const auto r = write(t); !r) {
                 return r.error();
             }
+        }
+        if (!root_component_.empty()) {
+            components_.find(root_component_)->value() = std::move(out);
+            return reference_value(root);
         }
         return out;
     }
@@ -310,13 +314,15 @@ private:
 
     // The name of a keyword as the schema it was read from spells it, which a refusal names.
     [[nodiscard]] std::string_view source_name(const ir::keyword& kw) const {
+        if (const auto* ref = std::get_if<ir::dynamic_reference>(&kw.data)) {
+            return ref->form == ir::dynamic_form::recursive ? "$recursiveRef" : "$dynamicRef";
+        }
         const std::string_view canonical = keyword_name(kw.kind);
         return canonical.empty() ? doc_.string(kw.name) : canonical;
     }
 
     // `true` or `false`, or the schemas that say the same in a dialect without them.
-    [[nodiscard]] boost::json::value boolean_value(ir::node_id n) const {
-        const bool valid = doc_.at(n).kind == ir::node_kind::always_valid;
+    [[nodiscard]] boost::json::value boolean_value(bool valid) const {
         if (forms_.boolean_schemas()) {
             boost::json::value literal(valid, storage_);
             return literal;
@@ -367,7 +373,7 @@ private:
             return reference_value(target);
         }
         if (bare_boolean(target)) {
-            return boolean_value(target);
+            return boolean_value(doc_.at(target).kind == ir::node_kind::always_valid);
         }
         unsigned char& placed = placed_[static_cast<std::size_t>(target)];
         if (placed != 0) {
@@ -380,6 +386,48 @@ private:
 
     [[nodiscard]] boost::json::value copy(const boost::json::value& v) const {
         return deep_copy(v, storage_, *scratch_);
+    }
+
+    static constexpr std::string_view drop_report_name = "x-webcpp-dropped";
+
+    void write_raw_value(std::string_view name, const boost::json::value& value) {
+        // Reserve the key's position. Its original value may be superseded by a new report.
+        if (forms_.components() && options_.drop && name == drop_report_name) {
+            if (obj_.emplace(name, boost::json::value(storage_)).second) {
+                source_drop_report_ = &value;
+            }
+            return;
+        }
+        obj_.emplace(name, copy(value));
+    }
+
+    void write_drop_report() {
+        if (source_drop_report_ == nullptr) {
+            if (!dropped_.empty()) {
+                obj_.emplace(drop_report_name, std::move(dropped_));
+            }
+            return;
+        }
+        boost::json::value& report = obj_.find(drop_report_name)->value();
+        if (dropped_.empty()) {
+            report = copy(*source_drop_report_);
+            return;
+        }
+        const auto* previous = source_drop_report_->if_array();
+        if (previous == nullptr ||
+            !std::ranges::all_of(*previous, &boost::json::value::is_string)) {
+            dropped_.emplace_back(boost::json::string(drop_report_name, storage_));
+            report = std::move(dropped_);
+            return;
+        }
+        auto& names = report.emplace_array();
+        names.reserve(previous->size() + dropped_.size());
+        for (const boost::json::value& name : *previous) {
+            names.push_back(copy(name));
+        }
+        for (boost::json::value& name : dropped_) {
+            names.push_back(std::move(name));
+        }
     }
 
     // The keyword the target cannot say: an error, or a name in `x-webcpp-dropped`.
@@ -397,16 +445,21 @@ private:
     [[nodiscard]] result<void> write(const task& t) {
         node_ = t.node;
         if (forms_.boolean_schemas() && bare_boolean(node_)) {
-            *t.slot = boolean_value(node_);
+            *t.slot = boolean_value(doc_.at(node_).kind == ir::node_kind::always_valid);
             return {};
         }
         obj_ = boost::json::object(storage_);
         dropped_ = boost::json::array(storage_);
+        source_drop_report_ = nullptr;
         children_.clear();
         defs_written_ = false;
         dependencies_written_ = false;
         const std::span<const ir::keyword> keywords = doc_.keywords(node_);
         beside_prefix_items_ = doc_.find(node_, ir::keyword_kind::prefix_items) != nullptr;
+        const auto* enumeration =
+            forms_.components() ? doc_.find(node_, ir::keyword_kind::enum_) : nullptr;
+        empty_enum_as_false_ =
+            enumeration != nullptr && std::get<ir::constants>(enumeration->data).values.count == 0;
         obj_.reserve(keywords.size() + 6);
         if (auto r = write_preamble(); !r) {
             return r;
@@ -427,12 +480,19 @@ private:
                 return r;
             }
         }
+        if (forms_.components()) {
+            const auto* type = obj_.if_contains("type");
+            if (type != nullptr && type->get_string() == "array") {
+                obj_.emplace("items", boost::json::object(storage_));
+            }
+        }
+        if (auto r = write_empty_enum(); !r) {
+            return r;
+        }
         if (auto r = write_defs(); !r) {
             return r;
         }
-        if (!dropped_.empty()) {
-            obj_.emplace("x-webcpp-dropped", std::move(dropped_));
-        }
+        write_drop_report();
         *t.slot = std::move(obj_);
         queue_children(*t.slot);
         queue_components();
@@ -556,20 +616,11 @@ private:
         return refuse("$dynamicAnchor");
     }
 
-    // Whether the target has a form for the keyword, node by node: `items` beside `prefixItems`
-    // has none where `prefixItems` has none either, since it would then mean something else.
-    [[nodiscard]] bool can_say(const ir::keyword& kw) const noexcept {
-        if (kw.kind == ir::keyword_kind::items && forms_.components() && beside_prefix_items_) {
-            return false;
-        }
-        return forms_.supports(kw.kind);
-    }
-
     [[nodiscard]] result<void> write_keyword(const ir::keyword& kw) {
         if (kw.kind == ir::keyword_kind::defs) {
             return write_defs();
         }
-        if (!can_say(kw)) {
+        if (!plan_.supports(node_, kw.kind)) {
             return refuse(source_name(kw));
         }
         return std::visit([&](const auto& payload) { return write_payload(kw, payload); }, kw.data);
@@ -703,7 +754,10 @@ private:
             add_member(defs, key, e, true);
             return;
         }
-        const std::string_view name = doc_.string(e.name);
+        const auto number = plan_.component_number(e.name);
+        const std::string_view name = number == no_number
+                                          ? doc_.string(e.name)
+                                          : definition_name(schema_definition_prefix, number);
         if (defs.contains(name)) {
             return;
         }
@@ -714,12 +768,16 @@ private:
         }
     }
 
+    [[nodiscard]] std::string_view definition_name(std::string_view prefix, std::uint32_t number) {
+        std::pmr::string& name = names_.emplace_back();
+        append_definition_name(name, prefix, number);
+        return name;
+    }
+
     [[nodiscard]] result<void> add_definition(boost::json::object& defs, std::string_view key,
                                               std::string_view stem, std::uint32_t number,
                                               ir::node_id target) {
-        std::pmr::string& name = names_.emplace_back();
-        name += stem;
-        name += std::to_string(number);
+        const auto name = definition_name(stem, number);
         if (!defs.emplace(name, boost::json::value(storage_)).second) {
             std::pmr::string where(scratch_);
             plan_.write_pointer(target, true, false, where);
@@ -727,7 +785,12 @@ private:
         }
         placed_[static_cast<std::size_t>(target)] = 1;
         if (forms_.components()) {
-            component_tasks_.push_back({.name = name, .node = target});
+            if (target == plan_.root()) {
+                // The writer fills the root's temporary slot before moving it here.
+                root_component_ = name;
+            } else {
+                component_tasks_.push_back({.name = name, .node = target});
+            }
         } else {
             children_.push_back(member_of(key, name, target));
         }
@@ -738,7 +801,7 @@ private:
         if (r.target == ir::no_node) {
             return refuse(source_name(kw));
         }
-        if (plan_.of(node_).wraps_ref) {
+        if (plan_.of(node_).wraps_ref || (forms_.components() && !dropped_.empty())) {
             const ir::keyword* all_of = doc_.find(node_, ir::keyword_kind::all_of);
             return all_of == nullptr || &kw < all_of ? write_all_of(&kw, all_of) : result<void>();
         }
@@ -843,12 +906,13 @@ private:
         const auto others =
             static_cast<std::uint8_t>(nullable ? set.bits - ir::type_set::null : set.bits);
         const int count = std::popcount(static_cast<unsigned>(others));
-        if (count == 0 || (count > 1 && nullable) ||
+        if (set.bits > ir::type_set::all().bits || count == 0 || (count > 1 && nullable) ||
             (count > 1 && doc_.find(node_, ir::keyword_kind::any_of) != nullptr)) {
             return refuse(source_name(kw));
         }
         if (count == 1) {
-            obj_.emplace("type", types_value(kw, {.bits = others}));
+            const auto& type = *std::ranges::find(type_names, others, &type_spelling::bit);
+            obj_.emplace("type", boost::json::string(type.name, storage_));
             if (nullable) {
                 obj_.emplace("nullable", true);
             }
@@ -859,6 +923,9 @@ private:
             if ((others & t.bit) != 0) {
                 boost::json::object single(storage_);
                 single.emplace("type", boost::json::string(t.name, storage_));
+                if (t.bit == ir::type_set::array) {
+                    single.emplace("items", boost::json::object(storage_));
+                }
                 options.push_back(std::move(single));
             }
         }
@@ -868,7 +935,7 @@ private:
 
     // `const`, where the dialect has none, is an `enum` of the one value.
     [[nodiscard]] result<void> write_const_as_enum(const ir::keyword& kw, const ir::constant& c) {
-        if (doc_.find(node_, ir::keyword_kind::enum_) != nullptr) {
+        if (!empty_enum_as_false_ && doc_.find(node_, ir::keyword_kind::enum_) != nullptr) {
             return refuse(source_name(kw));
         }
         boost::json::array one(storage_);
@@ -879,19 +946,19 @@ private:
 
     // A keyword nothing read in the dialect it was written in: an extension of OpenAPI 3.0 must be
     // named `x-`, one the target would read as its own (a vocabulary switched off in the source)
-    // has no form, and one the dialect ignored is written back only into that dialect.
+    // has no form. JSON Schema targets can copy ignored keywords from their own dialect.
     [[nodiscard]] result<void> write_unrecognized(const ir::keyword& kw, const ir::constant& c) {
         const std::string_view name = doc_.string(kw.name);
         if (kw.kind == ir::keyword_kind::ignored) {
             const ir::resource& res =
                 doc_.resources()[static_cast<std::size_t>(doc_.at(node_).resource)];
-            if (res.source_dialect != forms_.target()) {
+            if (forms_.components() || res.source_dialect != forms_.target()) {
                 return {};
             }
-        } else if ((forms_.components() && !name.starts_with("x-")) || forms_.reserves(name)) {
+        } else if (!forms_.allows_raw(name) || forms_.reserves(name)) {
             return refuse(name);
         }
-        obj_.emplace(name, copy(doc_.value(c.value)));
+        write_raw_value(name, doc_.value(c.value));
         return {};
     }
 
@@ -907,11 +974,28 @@ private:
     }
 
     [[nodiscard]] result<void> write_payload(const ir::keyword& kw, const ir::constants& c) {
+        if (empty_enum_as_false_) {
+            return {};
+        }
         boost::json::array items(storage_);
         for (const ir::value_id v : doc_.values(c.values)) {
             items.push_back(copy(doc_.value(v)));
         }
         obj_.emplace(name_of(kw), std::move(items));
+        return {};
+    }
+
+    // Append the failing clause after the children whose positions the reach plan recorded.
+    [[nodiscard]] result<void> write_empty_enum() {
+        if (!empty_enum_as_false_) {
+            return {};
+        }
+        boost::json::value& all_of =
+            obj_.emplace("allOf", boost::json::array(storage_)).first->value();
+        if (!all_of.is_array()) {
+            return refuse("enum");
+        }
+        all_of.get_array().push_back(boolean_value(false));
         return {};
     }
 
@@ -992,6 +1076,9 @@ private:
     }
 
     [[nodiscard]] result<void> write_payload(const ir::keyword& kw, const ir::names& n) {
+        if (forms_.components() && n.strings.count == 0) {
+            return {};
+        }
         obj_.emplace(name_of(kw), strings_value(n.strings));
         return {};
     }
@@ -1043,10 +1130,11 @@ private:
     // A keyword of a user vocabulary is written as it was read, or not at all.
     [[nodiscard]] result<void> write_payload(const ir::keyword& kw,
                                              [[maybe_unused]] const ir::user_payload& payload) {
-        if (kw.source == ir::no_value) {
+        const std::string_view name = name_of(kw);
+        if (kw.source == ir::no_value || !forms_.allows_raw(name)) {
             return refuse(source_name(kw));
         }
-        obj_.emplace(name_of(kw), copy(doc_.value(kw.source)));
+        write_raw_value(name, doc_.value(kw.source));
         return {};
     }
 
@@ -1065,10 +1153,13 @@ private:
     boost::json::object components_;
     boost::json::object obj_;
     boost::json::array dropped_;
+    const boost::json::value* source_drop_report_ = nullptr;
+    std::string_view root_component_{};
     ir::node_id node_{};
     bool defs_written_ = false;
     bool dependencies_written_ = false;
     bool beside_prefix_items_ = false;
+    bool empty_enum_as_false_ = false;
 };
 
 }  // namespace webcpp::json_schema::detail

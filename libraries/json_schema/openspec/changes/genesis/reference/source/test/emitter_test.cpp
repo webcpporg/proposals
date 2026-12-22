@@ -22,6 +22,7 @@
 #include <boost/json/parse.hpp>
 #include <boost/json/serialize.hpp>
 #include <boost/json/value.hpp>
+#include <boost/system/error_code.hpp>
 
 #include <array>
 #include <cstddef>
@@ -31,6 +32,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace js = webcpp::json_schema;
@@ -914,6 +916,12 @@ void a_graph_built_in_code() {
     const ir::document ring = nots(through_the_root);
     BOOST_TEST_EQ(text_of(js::emit(ring, js::dialect::draft2020_12, bare)),
                   R"({"not":{"not":{"$ref":"#"}}})");
+    const auto component_ring = js::emit(ring, js::dialect::openapi3_0, bare);
+    if (BOOST_TEST(component_ring.has_value())) {
+        BOOST_TEST_EQ(text_of(component_ring), R"({"$ref":"#/components/schemas/__schema0"})");
+        BOOST_TEST_EQ(boost::json::serialize(component_ring->components),
+                      R"({"__schema0":{"not":{"not":{"$ref":"#/components/schemas/__schema0"}}}})");
+    }
     const std::array beside_the_root{1, 2, 3, 2};
     const ir::document loop = nots(beside_the_root);
     BOOST_TEST_EQ(text_of(js::emit(loop, js::dialect::draft2020_12, bare)),
@@ -1146,6 +1154,7 @@ constexpr auto other_forms = std::to_array<form_cell>({
         .target = d::draft6,
         .expected = R"({"dependencies":{"c":{}}})",
     },
+    {.source = R"({"required":[]})", .target = d::openapi3_0, .expected = "{}"},
     // type
     {
         .source = R"({"type":["string","null"]})",
@@ -1154,6 +1163,32 @@ constexpr auto other_forms = std::to_array<form_cell>({
     },
     {.source = R"({"type":"integer"})", .target = d::draft4, .expected = "!"},
     {.source = R"({"type":"integer"})", .target = d::draft7, .expected = R"({"type":"integer"})"},
+    {
+        .source = R"({"type":["string"]})",
+        .target = d::openapi3_0,
+        .expected = R"({"type":"string"})",
+    },
+    {
+        .source = R"({"type":"array"})",
+        .target = d::openapi3_0,
+        .expected = R"({"type":"array","items":{}})",
+    },
+    {
+        .source = R"({"type":["array","null"]})",
+        .target = d::openapi3_0,
+        .expected = R"({"type":"array","nullable":true,"items":{}})",
+    },
+    {
+        .source = R"({"type":["string","array"],"items":{"type":"integer"}})",
+        .target = d::openapi3_0,
+        .expected =
+            R"({"anyOf":[{"type":"array","items":{}},{"type":"string"}],"items":{"type":"integer"}})",
+    },
+    {
+        .source = R"({"type":["array"],"items":false})",
+        .target = d::openapi3_0,
+        .expected = R"({"type":"array","items":{"not":{}}})",
+    },
     {
         .source = R"({"type":["string","null"]})",
         .target = d::openapi3_0,
@@ -1176,6 +1211,11 @@ constexpr auto other_forms = std::to_array<form_cell>({
     {.source = R"({"const":1})", .target = d::draft6, .expected = R"({"const":1})"},
     {.source = R"({"const":1})", .target = d::draft4, .expected = R"({"enum":[1]})"},
     {.source = R"({"const":1})", .target = d::openapi3_0, .expected = R"({"enum":[1]})"},
+    {
+        .source = R"({"$defs":{"base":{}},"$ref":"#/$defs/base","enum":[],"allOf":[true]})",
+        .target = d::openapi3_0,
+        .expected = R"({"allOf":[{"$ref":"#/components/schemas/base"},{},{"not":{}}]})",
+    },
     {.source = R"({"const":1,"enum":[1,2]})", .target = d::draft4, .expected = "!"},
     // unevaluated
     {.source = unevaluated, .target = d::draft2019_09, .expected = unevaluated},
@@ -1518,7 +1558,208 @@ void nested_definitions_in_openapi() {
     BOOST_TEST_EQ(boost::json::serialize(out->components), R"({"__schema0":{"type":"string"}})");
 }
 
-// A keyword the dialect it was read in ignored, in a document read in `source`.
+void unrepresentable_openapi_keywords() {
+    for (const std::string_view name :
+         {"patternProperties", "contentEncoding", "contentMediaType", "contentSchema"}) {
+        boost::json::object schema;
+        if (name == "patternProperties") {
+            schema.emplace(name, boost::json::parse(R"({"^x":true})"));
+        } else if (name == "contentSchema") {
+            schema.emplace(name, boost::json::object{});
+        } else {
+            schema.emplace(name, "text/plain");
+        }
+        const auto document = validator.load(boost::json::object{{"properties", {{"a", schema}}}});
+        if (!BOOST_TEST(document.has_value())) {
+            continue;
+        }
+        const auto out = js::emit(*document, d::openapi3_0, bare);
+        if (BOOST_TEST(!out)) {
+            BOOST_TEST(out.error().code == js::errc::unrepresentable);
+            BOOST_TEST_EQ(std::string_view(out.error().where), "/properties/a");
+            BOOST_TEST_EQ(std::string_view(out.error().what), name);
+        }
+    }
+
+    const ir::payload user = ir::user_payload{.vocabulary = 1, .keyword = 2};
+    ir::value_id source = ir::no_value;
+    const auto extension = holding(k::user, "x-user", user, false, &source);
+    BOOST_TEST_EQ(text_of(js::emit(extension, d::openapi3_0, bare)), R"({"x-user":{"a":1}})");
+    const auto custom = holding(k::user, "user-rule", user, false, &source);
+    BOOST_TEST_EQ(text_of(js::emit(custom, d::openapi3_0, bare)), "!");
+
+    const js::emit_options drop{
+        .on_unrepresentable = js::unrepresentable::drop,
+        .write_schema_keyword = false,
+    };
+    BOOST_TEST_EQ(text_of(js::emit(custom, d::openapi3_0, drop)),
+                  R"({"x-webcpp-dropped":["user-rule"]})");
+    const auto content = validator.load(boost::json::parse(
+        R"({"contentEncoding":"base64","contentMediaType":"text/plain","contentSchema":{}})"));
+    if (BOOST_TEST(content.has_value())) {
+        BOOST_TEST_EQ(
+            text_of(js::emit(*content, d::openapi3_0, drop)),
+            R"({"x-webcpp-dropped":["contentEncoding","contentMediaType","contentSchema"]})");
+    }
+}
+
+void openapi_drops_applicators() {
+    const js::emit_options drop{
+        .on_unrepresentable = js::unrepresentable::drop,
+        .write_schema_keyword = false,
+    };
+    // A retained reference can still reach a dropped keyword's child. The other child's
+    // reference to the root has no place in the output.
+    const auto document = validator.load(boost::json::parse(R"({
+        "patternProperties": {"^a": {"type": "string"}, "^b": {"$ref": "#"}},
+        "additionalProperties": false,
+        "properties": {"a": {"$ref": "#/patternProperties/%5Ea"}}
+    })"));
+    if (BOOST_TEST(document.has_value())) {
+        const auto out = js::emit(*document, d::openapi3_0, drop);
+        if (BOOST_TEST(out.has_value())) {
+            BOOST_TEST_EQ(text_of(out),
+                          R"({"properties":{"a":{"$ref":"#/components/schemas/__schema0"}},)"
+                          R"("x-webcpp-dropped":["patternProperties","additionalProperties"]})");
+            BOOST_TEST_EQ(boost::json::serialize(out->components),
+                          R"({"__schema0":{"type":"string"}})");
+        }
+    }
+
+    const auto tuple = validator.load(
+        boost::json::parse(R"({"type":"array","prefixItems":[{"type":"integer"}],"items":false})"));
+    if (BOOST_TEST(tuple.has_value())) {
+        BOOST_TEST_EQ(text_of(js::emit(*tuple, d::openapi3_0, drop)),
+                      R"({"type":"array","items":{},"x-webcpp-dropped":["prefixItems","items"]})");
+    }
+    const auto vacuous = validator.load(
+        boost::json::parse(R"({"patternProperties":{"^a":false},"additionalProperties":true})"));
+    if (BOOST_TEST(vacuous.has_value())) {
+        BOOST_TEST_EQ(text_of(js::emit(*vacuous, d::openapi3_0, drop)),
+                      R"({"additionalProperties":{},"x-webcpp-dropped":["patternProperties"]})");
+    }
+}
+
+void openapi_reference_siblings() {
+    const auto annotated = validator.load(boost::json::parse(
+        R"({"$defs":{"a":{}},"$ref":"#/$defs/a","description":"A","x-note":1})"));
+    if (BOOST_TEST(annotated.has_value())) {
+        BOOST_TEST_EQ(
+            text_of(js::emit(*annotated, d::openapi3_0, bare)),
+            R"({"allOf":[{"$ref":"#/components/schemas/a"}],"description":"A","x-note":1})");
+    }
+
+    const js::emit_options drop{
+        .on_unrepresentable = js::unrepresentable::drop,
+        .write_schema_keyword = false,
+    };
+    const auto reported = validator.load(boost::json::parse(
+        R"({"$defs":{"a":{}},"$ref":"#/$defs/a","x-webcpp-dropped":["old"],"foo":1})"));
+    if (BOOST_TEST(reported.has_value())) {
+        BOOST_TEST_EQ(
+            text_of(js::emit(*reported, d::openapi3_0, drop)),
+            R"({"allOf":[{"$ref":"#/components/schemas/a"}],"x-webcpp-dropped":["old","foo"]})");
+    }
+    const auto identified = validator.load(
+        boost::json::parse(R"({"$id":"urn:identified","$defs":{"a":{}},"$ref":"#/$defs/a"})"));
+    if (BOOST_TEST(identified.has_value())) {
+        BOOST_TEST_EQ(
+            text_of(js::emit(*identified, d::openapi3_0, drop)),
+            R"({"allOf":[{"$ref":"#/components/schemas/a"}],"x-webcpp-dropped":["$id"]})");
+    }
+}
+
+void openapi_recursive_root() {
+    const auto source = boost::json::parse(R"({
+        "type": "object",
+        "required": ["name"],
+        "$defs": {
+            "__schema0": {"type": "string"},
+            "next/part~": {
+                "type": "object",
+                "required": ["parent"],
+                "properties": {"parent": {"$ref": "#"}}
+            }
+        },
+        "properties": {
+            "name": {"$ref": "#/$defs/__schema0"},
+            "child": {"$ref": "#"},
+            "next": {"$ref": "#/$defs/next~1part~0"}
+        }
+    })");
+    const auto original = compile_for_verdicts(source);
+    if (!BOOST_TEST(original.has_value())) {
+        return;
+    }
+    const auto out = js::emit(original->ir(), d::openapi3_0, bare);
+    if (!BOOST_TEST(out.has_value())) {
+        return;
+    }
+    if (!BOOST_TEST(text_of(out) == R"({"$ref":"#/components/schemas/__schema2"})")) {
+        return;
+    }
+    BOOST_TEST_EQ(
+        boost::json::serialize(out->components),
+        R"({"__schema0":{"type":"string"},)"
+        R"("__schema1":{"type":"object","required":["parent"],)"
+        R"("properties":{"parent":{"$ref":"#/components/schemas/__schema2"}}},)"
+        R"("__schema2":{"type":"object","required":["name"],)"
+        R"("properties":{"name":{"$ref":"#/components/schemas/__schema0"},)"
+        R"("child":{"$ref":"#/components/schemas/__schema2"},"next":{"$ref":"#/components/schemas/__schema1"}}}})");
+
+    // Install the emitted result at the addresses it names, then resolve from that document.
+    boost::json::object schemas = out->components;
+    schemas.emplace("Entry", out->schema);
+    const boost::json::value api = boost::json::object{
+        {"openapi", "3.0.4"},
+        {"info", {{"title", "Recursive schema"}, {"version", "1"}}},
+        {"paths", boost::json::object{}},
+        {"components", {{"schemas", std::move(schemas)}}},
+    };
+    boost::system::error_code ec;
+    const auto& address = out->schema.as_object().at("$ref").as_string();
+    const auto* destination = api.find_pointer(std::string_view(address).substr(1), ec);
+    if (!BOOST_TEST(destination != nullptr)) {
+        return;
+    }
+    BOOST_TEST(*destination == out->components.at("__schema2"));
+
+    js::registry registry;
+    if (!BOOST_TEST(registry.add("urn:api", api).has_value())) {
+        return;
+    }
+    // The fixture uses the subset whose verdicts agree with the 2020-12 validator.
+    const auto reloaded = compile_for_verdicts(
+        boost::json::parse(R"({"$ref":"urn:api#/components/schemas/Entry"})"), &registry);
+    if (BOOST_TEST(reloaded.has_value())) {
+        check_round_trip_verdict(
+            *original, *reloaded,
+            R"({"name":"a","child":{"name":"b"},"next":{"parent":{"name":"c"}}})", true);
+        check_round_trip_verdict(*original, *reloaded, R"({"name":"a","child":{"name":1}})", false);
+        check_round_trip_verdict(*original, *reloaded, R"({"name":"a","next":{"parent":{}}})",
+                                 false);
+    }
+}
+
+void openapi_recursive_subschema() {
+    const auto document = validator.load(
+        boost::json::parse(R"({"$defs":{"sub":{"type":"array","items":{"$ref":"#/$defs/sub"}}}})"));
+    if (!BOOST_TEST(document.has_value())) {
+        return;
+    }
+    const auto& definitions = *document->find(document->root(), k::defs);
+    const auto root =
+        document->entries(std::get<ir::named_subschemas>(definitions.data).entries).front().schema;
+    const auto out = js::emit(*document, root, d::openapi3_0, bare);
+    if (BOOST_TEST(out.has_value())) {
+        BOOST_TEST_EQ(text_of(out), R"({"$ref":"#/components/schemas/__schema0"})");
+        BOOST_TEST_EQ(
+            boost::json::serialize(out->components),
+            R"({"__schema0":{"type":"array","items":{"$ref":"#/components/schemas/__schema0"}}})");
+    }
+}
+
+// An ignored keyword in a document read in `source`.
 ir::document ignoring(js::dialect source) {
     ir::document doc;
     const ir::resource_id resource = root_resource(doc, source);
@@ -1578,14 +1819,14 @@ void unknown_keywords_the_target_reads() {
                   R"({"$dynamicAnchor":10})");
 }
 
-// An ignored keyword is written back into the dialect it was read in, whatever the others are.
+// JSON Schema targets can copy their ignored keywords. OpenAPI 3.0 omits them.
 void ignored_keywords_in_every_dialect() {
     for (const js::dialect source : {d::draft4, d::draft7, d::draft2019_09, d::openapi3_0}) {
         const ir::document doc = ignoring(source);
         BOOST_TEST(doc.check().has_value());
         for (const js::dialect target : {d::draft4, d::draft7, d::draft2019_09, d::openapi3_0}) {
-            BOOST_TEST_EQ(text_of(js::emit(doc, target, bare)),
-                          target == source ? R"({"foo":1})" : "{}");
+            const bool retained = target == source && target != d::openapi3_0;
+            BOOST_TEST_EQ(text_of(js::emit(doc, target, bare)), retained ? R"({"foo":1})" : "{}");
         }
     }
 }
@@ -1765,6 +2006,11 @@ int main() {
     components_of_openapi();
     nested_definitions_in_openapi();
     nested_resource_in_openapi();
+    unrepresentable_openapi_keywords();
+    openapi_drops_applicators();
+    openapi_reference_siblings();
+    openapi_recursive_root();
+    openapi_recursive_subschema();
     ignored_keywords_in_every_dialect();
     unknown_keywords_the_target_reads();
     integer_in_draft_4();

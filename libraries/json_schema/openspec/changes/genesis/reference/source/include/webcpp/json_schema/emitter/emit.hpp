@@ -68,12 +68,12 @@ struct emit_options {
 
 /** What the emitter gives. */
 struct emitted {
-    /** The schema. */
+    /** The schema, or its Reference Object when the OpenAPI 3.0 root is a component. */
     boost::json::value schema;
 
     /**
-     The components of OpenAPI 3.0: the definitions and shared nodes the schema refers to, which
-     the caller places under `components/schemas`; empty for every other target.
+     The components of OpenAPI 3.0, including the root when a reference needs it. The caller
+     places them under `components/schemas`. This is empty for every other target.
     */
     boost::json::object components;
 };
