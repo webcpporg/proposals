@@ -1,7 +1,7 @@
 # pratt Specification
 
 ## Purpose
-webcpp::pratt is a header-only C++20 library of webcpp's own: a generic engine for Pratt parsing
+webcpp::pratt is a header-only C++23 library of webcpp's own: a generic engine for Pratt parsing
 (top-down operator precedence) that knows no token, no operator, no tree and no number type, and a
 calculator built on it that computes exactly in decimal by default. A program gives the engine a
 token stream and a grammar, both checked as concepts, and gets back the grammar's node or an
@@ -12,7 +12,7 @@ built (`../../changes/archive/2026-10-08-genesis/reference/source/`).
 ## Requirements
 
 ### Requirement: Library: Header-only library in its namespaces
-The library SHALL be header-only C++20 (`"cxxstd": "20"`), with the engine's names in namespace `webcpp::pratt`, the calculator's in `webcpp::pratt::calc`, internals in `webcpp::pratt::detail` and `webcpp::pratt::calc::detail`, public headers under `<webcpp/pratt/...>` (one per responsibility), the one macro it defines prefixed `WEBCPP_PRATT_` and include guards `WEBCPP_PRATT_<PATH>_HPP` (`WEBCPP_PRATT_HPP`, `WEBCPP_PRATT_CONFIG_HPP`, `WEBCPP_PRATT_ERRORS_HPP`, `WEBCPP_PRATT_PARSER_HPP`, `WEBCPP_PRATT_CALCULATOR_HPP`). It ports nothing: `meta/libraries.json` has `"port-of": null`, and the library has no oracle, no twins and no "Differences" appendix; its page and the Doc Comments of its headers are what a change is checked against. Every source file MUST carry the notice "Copyright (c) 2026 WebCpp.org" under the Boost Software License, Version 1.0 (`LICENSE_1_0.txt`).
+The library SHALL be header-only C++23 (`"cxxstd": "23"`), with the engine's names in namespace `webcpp::pratt`, the calculator's in `webcpp::pratt::calc`, internals in `webcpp::pratt::detail` and `webcpp::pratt::calc::detail`, public headers under `<webcpp/pratt/...>` (one per responsibility), the one macro it defines prefixed `WEBCPP_PRATT_` and include guards `WEBCPP_PRATT_<PATH>_HPP` (`WEBCPP_PRATT_HPP`, `WEBCPP_PRATT_CONFIG_HPP`, `WEBCPP_PRATT_ERRORS_HPP`, `WEBCPP_PRATT_PARSER_HPP`, `WEBCPP_PRATT_CALCULATOR_HPP`). It ports nothing: `meta/libraries.json` has `"port-of": null`, and the library has no oracle, no twins and no "Differences" appendix; its page and the Doc Comments of its headers are what a change is checked against. Every source file MUST carry the notice "Copyright (c) 2026 WebCpp.org" under the Boost Software License, Version 1.0 (`LICENSE_1_0.txt`).
 
 #### Scenario: A program uses the engine without building anything
 - **WHEN** a b2 program names `/webcpp/pratt//pratt` and includes `<webcpp/pratt.hpp>`
@@ -20,7 +20,7 @@ The library SHALL be header-only C++20 (`"cxxstd": "20"`), with the engine's nam
 
 #### Scenario: The metadata says the library is not a port
 - **WHEN** `meta/libraries.json` is read
-- **THEN** it has key and name `pratt`, authors `["R"]`, category `["Parsing"]`, `"cxxstd": "20"`, maintainers `["R <github.overboard312@passmail.net>"]`, the description "A generic Pratt parser engine for C++20, with a decimal calculator built on it." and `"port-of": null`
+- **THEN** it has key and name `pratt`, authors `["R"]`, category `["Parsing"]`, `"cxxstd": "23"`, maintainers `["R <github.overboard312@passmail.net>"]`, the description "A generic Pratt parser engine for C++23, with a decimal calculator built on it." and `"port-of": null`
 
 ### Requirement: Library: Public headers and the convenience header
 The library SHALL ship these public headers under `include/webcpp/pratt/`: `config.hpp`, `errors.hpp`, `parser.hpp` and `calculator.hpp`, and the convenience header `include/webcpp/pratt.hpp`, which MUST include `config.hpp`, `errors.hpp` and `parser.hpp` and MUST NOT include `calculator.hpp`: the calculator brings Boost.Decimal, a heavy dependency the engine does not need, and is included by name. Every public header but `config.hpp` itself MUST include `<webcpp/pratt/config.hpp>` first, and `config.hpp` includes `<webcpp/config.hpp>` first. Each public header MUST compile alone as the only include of its translation unit (`webcpp.headers-alone pratt : ../include`).

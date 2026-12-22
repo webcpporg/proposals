@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-16
+webcpp:
+  library: pratt
+  title: "pratt: C++23, by the organization's decision"
+  kind: own
+  port_of: null
+  status: implemented
+  release: "0.1.0"
+  implementation: https://github.com/webcpporg/pratt/tree/3a435dd782e046abfa9d912986dab62cc401fb15
+  decided: 2026-12-16

@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-16
+webcpp:
+  library: document
+  title: "document: C++23, by the organization's decision"
+  kind: own
+  port_of: null
+  status: implemented
+  release: "0.1.0"
+  implementation: https://github.com/webcpporg/document/tree/12569fcbcef1d0d55febd1f0c94632a229546f33
+  decided: 2026-12-16

@@ -2,7 +2,7 @@
 
 ## Purpose
 webcpp::config is webcpp's configuration, the counterpart of Boost.Config: a header-only,
-macros-only C++20 library that every webcpp library includes first. `<webcpp/config.hpp>` tells a
+macros-only C++23 library that every webcpp library includes first. `<webcpp/config.hpp>` tells a
 program the target it is built for (native, wasm32-wasip2, wasm32-wasip3 or Emscripten) and
 whether webcpp has exceptions, and `<webcpp/version.hpp>` webcpp's version. These requirements
 describe 0.1.0 as built (`../../changes/archive/2026-10-09-genesis/reference/source/`).
@@ -10,7 +10,7 @@ describe 0.1.0 as built (`../../changes/archive/2026-10-09-genesis/reference/sou
 ## Requirements
 
 ### Requirement: Library: Macros only, header-only, no namespace
-The library SHALL be header-only and macros only, as Boost.Config is: it MUST declare no namespace, no type and no function, it needs Boost's headers and nothing to build or link, and its macros are the collection's own, `WEBCPP_*` (never `WEBCPP_CONFIG_*`), where every other library's are `WEBCPP_<LIBRARY>_*`. Its include guards are `WEBCPP_CONFIG_HPP` for `<webcpp/config.hpp>` and `WEBCPP_VERSION_HPP` for `<webcpp/version.hpp>`. It is webcpp's own and ports nothing. Its sources are C++20-compatible and carry the Boost Software License, Version 1.0 notice "Copyright (c) 2026 WebCpp.org".
+The library SHALL be header-only and macros only, as Boost.Config is: it MUST declare no namespace, no type and no function, it needs Boost's headers and nothing to build or link, and its macros are the collection's own, `WEBCPP_*` (never `WEBCPP_CONFIG_*`), where every other library's are `WEBCPP_<LIBRARY>_*`. Its include guards are `WEBCPP_CONFIG_HPP` for `<webcpp/config.hpp>` and `WEBCPP_VERSION_HPP` for `<webcpp/version.hpp>`. It is webcpp's own and ports nothing. Its sources are C++23-compatible and carry the Boost Software License, Version 1.0 notice "Copyright (c) 2026 WebCpp.org".
 
 #### Scenario: A header declares no name but macros
 - **WHEN** `<webcpp/config.hpp>` and `<webcpp/version.hpp>` are read
@@ -65,11 +65,11 @@ The library SHALL reserve the macro families `WEBCPP_HAS_*`, `WEBCPP_LIB_*`, `WE
 - **THEN** config's `include` directory and Boost's headers are on its include path
 
 ### Requirement: Library: Library metadata
-`meta/libraries.json` SHALL describe the library with `"key": "config"`, `"name": "config"`, `"authors": ["R"]`, the description "webcpp's configuration, which every webcpp library includes first: the target a program is built for, whether webcpp has exceptions, and webcpp's version.", `"category": ["Miscellaneous"]`, `"maintainers": ["R <github.overboard312@passmail.net>"]`, `"cxxstd": "20"` and `"port-of": null`.
+`meta/libraries.json` SHALL describe the library with `"key": "config"`, `"name": "config"`, `"authors": ["R"]`, the description "webcpp's configuration, which every webcpp library includes first: the target a program is built for, whether webcpp has exceptions, and webcpp's version.", `"category": ["Miscellaneous"]`, `"maintainers": ["R <github.overboard312@passmail.net>"]`, `"cxxstd": "23"` and `"port-of": null`.
 
 #### Scenario: The metadata is its own
 - **WHEN** `meta/libraries.json` is read
-- **THEN** `key` is `config`, `cxxstd` is `"20"` and `port-of` is `null`, since config is not a port
+- **THEN** `key` is `config`, `cxxstd` is `"23"` and `port-of` is `null`, since config is not a port
 
 ### Requirement: Library: Repository files and rules
 The library's repository SHALL hold `LICENSE_1_0.txt` (the Boost Software License), `.gitignore` (`doc/html/`), `.gitattributes` (`* text=auto eol=lf` and `*.bat text eol=crlf`), `README.md`, `AGENTS.md` and `.github/workflows/ci.yml`. `AGENTS.md` MUST send the reader to webcpp's rulebook first and hold only what is config's own: the macros are the collection's `WEBCPP_*` and no namespace is declared; `<webcpp/version.hpp>` lies outside `webcpp/config/`; the version is written once, in `version.hpp`, and moves only by the release procedure right after a tag; the target comes from the compiler and never from b2, and the target block comes before Boost.Config.

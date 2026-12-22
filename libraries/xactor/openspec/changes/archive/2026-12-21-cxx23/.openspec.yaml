@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-16
+webcpp:
+  library: xactor
+  title: "xactor: C++23, by the organization's decision"
+  kind: own
+  port_of: null
+  status: implemented
+  release: "0.1.0"
+  implementation: https://github.com/webcpporg/xactor/tree/b937ab305090dd636a3e55e83bf7d5b7902bb644
+  decided: 2026-12-16

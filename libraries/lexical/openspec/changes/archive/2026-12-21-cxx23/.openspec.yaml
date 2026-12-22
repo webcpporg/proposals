@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-16
+webcpp:
+  library: lexical
+  title: "lexical: C++23, by the organization's decision"
+  kind: own
+  port_of: null
+  status: implemented
+  release: "0.1.0"
+  implementation: https://github.com/webcpporg/lexical/tree/c104b3952608344cce47fe5ba0c6faa471706126
+  decided: 2026-12-16

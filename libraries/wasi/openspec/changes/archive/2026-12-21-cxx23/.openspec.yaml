@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-16
+webcpp:
+  library: wasi
+  title: "wasi: C++23, by the organization's decision"
+  kind: own
+  port_of: null
+  status: implemented
+  release: "0.1.0"
+  implementation: https://github.com/webcpporg/wasi/tree/575db0beba1499a629b88a5b89f099aa3ffc2052
+  decided: 2026-12-16

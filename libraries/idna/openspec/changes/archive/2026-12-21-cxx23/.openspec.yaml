@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-16
+webcpp:
+  library: idna
+  title: "idna: C++23, by the organization's decision"
+  kind: own
+  port_of: null
+  status: implemented
+  release: "0.1.0"
+  implementation: https://github.com/webcpporg/idna/tree/9526f78a5abc196e10539ef3af427a004e361c56
+  decided: 2026-12-16

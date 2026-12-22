@@ -1,7 +1,7 @@
 # xactor Specification
 
 ## Purpose
-webcpp::xactor is a header-only, deterministic actor system for C++20. An actor is a logic that
+webcpp::xactor is a header-only, deterministic actor system for C++23. An actor is a logic that
 handles one message at a time in a turn that lets it send and reply, spawn and stop children, arm
 timers and finish with an output; the scheduler gives each actor its messages in an order that
 depends on the order they were sent alone, every execution is paid from a budget of fuel, and time
@@ -11,7 +11,7 @@ only Boost's headers and webcpp's configuration, and is generic over the program
 ## Requirements
 
 ### Requirement: Library: Header-only library in its namespace
-The library SHALL be header-only C++20, with every name in the namespace `webcpp::xactor` (the
+The library SHALL be header-only C++23, with every name in the namespace `webcpp::xactor` (the
 internals of `errors.hpp` in `webcpp::xactor::detail`), under `include/webcpp/`, and MUST need
 nothing to build or link: no source file, no compiled Boost library. The code of the documentation
 writes the names as `xactor::scheduler`, after `namespace xactor = webcpp::xactor;`.
@@ -134,11 +134,11 @@ eol=lf`, `*.bat text eol=crlf`) and `.github/workflows/ci.yml`; every header, so
 `meta/libraries.json` MUST hold the key and name `xactor`, the authors `["R"]`, the description "A
 header-only, deterministic actor system: actors that handle one message at a time, with fuel per
 execution, timers and a lifecycle.", the category `["Concurrent"]`, the maintainer `R
-<github.overboard312@passmail.net>`, `"cxxstd": "20"` and `"port-of": null`.
+<github.overboard312@passmail.net>`, `"cxxstd": "23"` and `"port-of": null`.
 
 #### Scenario: The metadata
 - **WHEN** `meta/libraries.json` is read
-- **THEN** `key` is `xactor`, `cxxstd` is `20`, `port-of` is `null` and `category` is `["Concurrent"]`
+- **THEN** `key` is `xactor`, `cxxstd` is `23`, `port-of` is `null` and `category` is `["Concurrent"]`
 
 ### Requirement: Library: AGENTS.md states the library's rules
 `AGENTS.md` SHALL point to the superproject's `AGENTS.md` and state only what is specific to xactor:
@@ -1083,7 +1083,7 @@ change that a user sees, in a section "Unreleased" (`xactor-changelog-unreleased
 
 ### Requirement: Documentation: Introduction and requirements
 The introduction SHALL state what an actor is, the three promises (the same input makes the same run;
-every execution ends; time is the host's), and the requirements: a C++20 compiler, Boost's headers
+every execution ends; time is the host's), and the requirements: a C++23 compiler, Boost's headers
 1.92 or newer, webcpp's configuration, a definition of `boost::throw_exception` in a build without
 exceptions (Boost defines it when exceptions are on), and nothing else. It MUST say that what an
 actor system may add (a child's end reaching its parent, a registry of actors by name, the
