@@ -1,0 +1,18 @@
+./negative/03_parsed_as_checked.cpp: In function 'void rejected(const webcpp::bitcoin::reference::transaction<webcpp::bitcoin::reference::backends::decoder>&)':
+./negative/03_parsed_as_checked.cpp:7:49: error: no matching function for call to 'accept_checked_transaction_contract(const webcpp::bitcoin::reference::transaction<webcpp::bitcoin::reference::backends::decoder>&)'
+    7 |     bitcoin::accept_checked_transaction_contract(input);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~
+In file included from ./negative/03_parsed_as_checked.cpp:2:
+./type_contracts.hpp:300:6: note: candidate: 'template<class value>  requires  structure_checked_transaction_type<value> void webcpp::bitcoin::reference::accept_checked_transaction_contract(const value&)'
+  300 | void accept_checked_transaction_contract(const value&);
+      |      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+./type_contracts.hpp:300:6: note:   template argument deduction/substitution failed:
+./type_contracts.hpp:300:6: note: constraints not satisfied
+./type_contracts.hpp: In substitution of 'template<class value>  requires  structure_checked_transaction_type<value> void webcpp::bitcoin::reference::accept_checked_transaction_contract(const value&) [with value = webcpp::bitcoin::reference::transaction<webcpp::bitcoin::reference::backends::decoder>]':
+./negative/03_parsed_as_checked.cpp:7:49:   required from here
+    7 |     bitcoin::accept_checked_transaction_contract(input);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~
+./type_contracts.hpp:245:9:   required for the satisfaction of 'structure_checked_transaction_type<value>' [with value = webcpp::bitcoin::reference::transaction<webcpp::bitcoin::reference::backends::decoder>]
+./type_contracts.hpp:246:75: note: the expression 'webcpp::bitcoin::reference::detail::is_structure_checked_transaction<typename std::remove_cvref<_Tp>::type>::value [with value = webcpp::bitcoin::reference::transaction<webcpp::bitcoin::reference::backends::decoder>]' evaluated to 'false'
+  246 |     detail::is_structure_checked_transaction<detail::unqualified<value>>::value;
+      |                                                                           ^~~~~

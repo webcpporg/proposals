@@ -1,0 +1,18 @@
+./negative/07_wrong_header_extent.cpp: In function 'void rejected(std::span<const std::byte, 79>)':
+./negative/07_wrong_header_extent.cpp:7:42: error: no matching function for call to 'accept_header_bytes_contract(std::span<const std::byte, 79>&)'
+    7 |     bitcoin::accept_header_bytes_contract(input);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~
+In file included from ./negative/07_wrong_header_extent.cpp:2:
+./type_contracts.hpp:321:6: note: candidate: 'template<class byte, long unsigned int extent>  requires  header_extent_80<byte, extent> void webcpp::bitcoin::reference::accept_header_bytes_contract(std::span<_Tp, _Num>)'
+  321 | void accept_header_bytes_contract(std::span<byte, extent>);
+      |      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~
+./type_contracts.hpp:321:6: note:   template argument deduction/substitution failed:
+./type_contracts.hpp:321:6: note: constraints not satisfied
+./type_contracts.hpp: In substitution of 'template<class byte, long unsigned int extent>  requires  header_extent_80<byte, extent> void webcpp::bitcoin::reference::accept_header_bytes_contract(std::span<_Tp, _Num>) [with byte = const std::byte; long unsigned int extent = 79]':
+./negative/07_wrong_header_extent.cpp:7:42:   required from here
+    7 |     bitcoin::accept_header_bytes_contract(input);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~
+./type_contracts.hpp:285:9:   required for the satisfaction of 'header_extent_80<byte, extent>' [with byte = const std::byte; extent = 79]
+./type_contracts.hpp:286:63: note: the expression 'extent == 80 [with extent = 79]' evaluated to 'false'
+  286 |     std::same_as<std::remove_cv_t<byte>, std::byte> && extent == 80;
+      |                                                        ~~~~~~~^~~~~

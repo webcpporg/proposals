@@ -1,0 +1,23 @@
+schema: spec-driven
+
+context: |
+  This root holds the OpenSpec proposals of webcpp::bitcoin, beginning with
+  its genesis. webcpp is a collection of header-only C++20 interfaces, with
+  explicitly linked backend dependencies, developed inside the webcpporg/webcpp
+  superproject and licensed BSL-1.0. The superproject's CODING-GUIDELINES.md
+  defines the rules; its AGENTS.md defines the build and test workflow.
+  Public names use snake_case. Fallible operations use boost::system::result<T>.
+  Runtime domain objects wrap immutable backend handles; rich values distinguish
+  Bitcoin meanings that share a primitive representation. Concepts constrain
+  composition and operations, while runtime checks establish facts about data,
+  instance identity, chain state and resource lifetimes.
+  libbitcoinkernel is the first backend, through its public C API. Its API pin,
+  linked build, resource behavior and supported targets must be explicit.
+  The proposed backend target is Bitcoin Core v32.1 at commit
+  f0de87f040621468b956f01f526a43a010310501. This is different from the existing
+  superproject Bitcoin dependency, 9be056a8a72b624dae9623b2f7bded92c2a21c91.
+  A pin migration is separate, explicit work with tests of existing consumers.
+  This proposal is a draft specification with reference contracts, not a claim
+  of a completed backend, consensus implementation or supported deployment.
+  Files are written in English without the em dash. No external repository
+  change or published proposal status is implied by this local draft.

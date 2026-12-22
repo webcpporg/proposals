@@ -1,0 +1,18 @@
+./negative/12_forged_structural_evidence.cpp: In function 'void rejected(const forged_checked_transaction&)':
+./negative/12_forged_structural_evidence.cpp:12:49: error: no matching function for call to 'accept_checked_transaction_contract(const forged_checked_transaction&)'
+   12 |     bitcoin::accept_checked_transaction_contract(input);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~
+In file included from ./negative/12_forged_structural_evidence.cpp:2:
+./type_contracts.hpp:300:6: note: candidate: 'template<class value>  requires  structure_checked_transaction_type<value> void webcpp::bitcoin::reference::accept_checked_transaction_contract(const value&)'
+  300 | void accept_checked_transaction_contract(const value&);
+      |      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+./type_contracts.hpp:300:6: note:   template argument deduction/substitution failed:
+./type_contracts.hpp:300:6: note: constraints not satisfied
+./type_contracts.hpp: In substitution of 'template<class value>  requires  structure_checked_transaction_type<value> void webcpp::bitcoin::reference::accept_checked_transaction_contract(const value&) [with value = forged_checked_transaction]':
+./negative/12_forged_structural_evidence.cpp:12:49:   required from here
+   12 |     bitcoin::accept_checked_transaction_contract(input);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~
+./type_contracts.hpp:245:9:   required for the satisfaction of 'structure_checked_transaction_type<value>' [with value = forged_checked_transaction]
+./type_contracts.hpp:246:75: note: the expression 'webcpp::bitcoin::reference::detail::is_structure_checked_transaction<typename std::remove_cvref<_Tp>::type>::value [with value = forged_checked_transaction]' evaluated to 'false'
+  246 |     detail::is_structure_checked_transaction<detail::unqualified<value>>::value;
+      |                                                                           ^~~~~

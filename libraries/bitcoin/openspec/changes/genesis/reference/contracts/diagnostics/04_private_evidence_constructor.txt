@@ -1,0 +1,8 @@
+./negative/04_private_evidence_constructor.cpp: In function 'void rejected(const webcpp::bitcoin::reference::transaction<webcpp::bitcoin::reference::backends::decoder>&)':
+./negative/04_private_evidence_constructor.cpp:7:84: error: 'webcpp::bitcoin::reference::structure_checked_transaction<backend>::structure_checked_transaction(const webcpp::bitcoin::reference::transaction<backend>&) [with backend = webcpp::bitcoin::reference::backends::decoder]' is private within this context
+    7 |     bitcoin::structure_checked_transaction<bitcoin::backends::decoder> forged{input};
+      |                                                                                    ^
+In file included from ./negative/04_private_evidence_constructor.cpp:2:
+./type_contracts.hpp:166:14: note: declared private here
+  166 |     explicit structure_checked_transaction(const transaction<backend>&);
+      |              ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -1,0 +1,52 @@
+PASS verify 136 exports, header and binary manifest
+PASS live API positive control
+PASS auto amount=money::constant<-1>();
+PASS auto amount=money::constant<money::limit+1>();
+PASS auto h=header::parse(std::array<byte,79>{});
+PASS void f(transaction t){checked_transaction x(t,nullptr);}
+PASS unrelated missing include does not count
+PASS wrong bitcoinkernel.h
+PASS kernel manifest mismatch
+PASS draft snapshot does not certify integration
+PASS test clock is opt-in
+PASS portable umbrella
+PASS complete 32-scenario index
+PASS compile_positive.cpp
+PASS negative/01_txid_as_block_hash.cpp
+PASS negative/02_backend_mismatch.cpp
+PASS negative/03_parsed_as_checked.cpp
+PASS negative/04_private_evidence_constructor.cpp
+PASS negative/05_network_mismatch.cpp
+PASS negative/06_money_out_of_range.cpp
+PASS negative/07_wrong_header_extent.cpp
+PASS negative/08_denied_script_capability.cpp
+PASS negative/09_script_sig_as_script_pubkey.cpp
+PASS negative/10_integer_as_money.cpp
+PASS negative/11_unknown_backend.cpp
+PASS negative/12_forged_structural_evidence.cpp
+Compiler: g++ (Debian 14.2.0-19) 14.2.0
+Passed: 13/13
+PASS isolated source/include/webcpp/bitcoin.hpp
+PASS isolated source/include/webcpp/bitcoin/chain.hpp
+PASS isolated source/include/webcpp/bitcoin/config.hpp
+PASS isolated source/include/webcpp/bitcoin/consensus.hpp
+PASS isolated source/include/webcpp/bitcoin/kernel.hpp
+PASS isolated source/include/webcpp/bitcoin/logging.hpp
+PASS isolated source/include/webcpp/bitcoin/primitives.hpp
+PASS isolated source/include/webcpp/bitcoin/test_clock.hpp
+PASS isolated source/include/webcpp/bitcoin/values.hpp
+No errors detected.
+PASS normal unit
+No errors detected.
+PASS normal contracts
+No errors detected.
+PASS normal acceptance
+No errors detected.
+PASS noexceptions unit
+No errors detected.
+PASS noexceptions contracts
+No errors detected.
+PASS noexceptions acceptance
+PASS example
+No errors detected.
+PASS ASan and UBSan on the facade. ASAN_OPTIONS=detect_leaks=0

@@ -1,0 +1,23 @@
+./negative/02_backend_mismatch.cpp: In function 'void rejected(const webcpp::bitcoin::reference::block<webcpp::bitcoin::reference::backends::decoder>&, const webcpp::bitcoin::reference::chain_parameters<webcpp::bitcoin::reference::backends::alternate_decoder, webcpp::bitcoin::reference::networks::mainnet>&)':
+./negative/02_backend_mismatch.cpp:11:43: error: no matching function for call to 'accept_block_context_contract(const webcpp::bitcoin::reference::block<webcpp::bitcoin::reference::backends::decoder>&, const webcpp::bitcoin::reference::chain_parameters<webcpp::bitcoin::reference::backends::alternate_decoder, webcpp::bitcoin::reference::networks::mainnet>&)'
+   11 |     bitcoin::accept_block_context_contract(block, parameters);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+In file included from ./negative/02_backend_mismatch.cpp:2:
+./type_contracts.hpp:304:6: note: candidate: 'template<class object, class parameters>  requires (block_type<object>) && (chain_parameters_type<parameters>) && (same_backend_family<object, parameters>) void webcpp::bitcoin::reference::accept_block_context_contract(const object&, const parameters&)'
+  304 | void accept_block_context_contract(const object&, const parameters&);
+      |      ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+./type_contracts.hpp:304:6: note:   template argument deduction/substitution failed:
+./type_contracts.hpp:304:6: note: constraints not satisfied
+In file included from /usr/include/c++/14/compare:40,
+                 from /usr/include/c++/14/array:38,
+                 from ./type_contracts.hpp:8:
+/usr/include/c++/14/concepts: In substitution of 'template<class object, class parameters>  requires (block_type<object>) && (chain_parameters_type<parameters>) && (same_backend_family<object, parameters>) void webcpp::bitcoin::reference::accept_block_context_contract(const object&, const parameters&) [with object = webcpp::bitcoin::reference::block<webcpp::bitcoin::reference::backends::decoder>; parameters = webcpp::bitcoin::reference::chain_parameters<webcpp::bitcoin::reference::backends::alternate_decoder, webcpp::bitcoin::reference::networks::mainnet>]':
+./negative/02_backend_mismatch.cpp:11:43:   required from here
+   11 |     bitcoin::accept_block_context_contract(block, parameters);
+      |     ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^~~~~~~~~~~~~~~~~~~
+/usr/include/c++/14/concepts:57:15:   required for the satisfaction of '__same_as<_Tp, _Up>' [with _Tp = webcpp::bitcoin::reference::backends::decoder; _Up = webcpp::bitcoin::reference::backends::alternate_decoder]
+/usr/include/c++/14/concepts:62:13:   required for the satisfaction of 'same_as<typename std::remove_cvref<_Tp>::type::backend_type, typename std::remove_cvref<_Tp2>::type::backend_type>' [with left = webcpp::bitcoin::reference::block<webcpp::bitcoin::reference::backends::decoder>; right = webcpp::bitcoin::reference::chain_parameters<webcpp::bitcoin::reference::backends::alternate_decoder, webcpp::bitcoin::reference::networks::mainnet>]
+./type_contracts.hpp:266:9:   required for the satisfaction of 'same_backend_family<object, parameters>' [with object = webcpp::bitcoin::reference::block<webcpp::bitcoin::reference::backends::decoder>; parameters = webcpp::bitcoin::reference::chain_parameters<webcpp::bitcoin::reference::backends::alternate_decoder, webcpp::bitcoin::reference::networks::mainnet>]
+/usr/include/c++/14/concepts:57:32: note: the expression 'is_same_v<_Tp, _Up> [with _Tp = webcpp::bitcoin::reference::backends::decoder; _Up = webcpp::bitcoin::reference::backends::alternate_decoder]' evaluated to 'false'
+   57 |       concept __same_as = std::is_same_v<_Tp, _Up>;
+      |                           ~~~~~^~~~~~~~~~~~~~~~~~~
