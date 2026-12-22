@@ -15,6 +15,7 @@
 #include <boost/json.hpp>
 
 #include <string_view>
+#include <utility>
 
 namespace js = webcpp::json_schema;
 
@@ -78,33 +79,90 @@ void detailed_collapses_single_children() {
                 "absoluteKeywordLocation": "urn:webcpp:root#/properties/a/type",
                 "instanceLocation": "/a",
                 "error": "Expected string but found integer."
-            },
-            {
-                "valid": false,
-                "keywordLocation": "/properties",
-                "absoluteKeywordLocation": "urn:webcpp:root#/properties",
-                "instanceLocation": "",
-                "error": "Properties \"a\" do not match their schemas."
             }
         ]
     })");
     BOOST_TEST_EQ(report(schema, R"({"a": 1, "b": 2})", js::output_format::detailed), expected);
 }
 
-// A node's own error recorded before a child's comes first: minProperties stands before
-// properties, whose child fails after it.
+// The earlier assertion precedes the applicator and its two failing branches.
 void detailed_keeps_evaluation_order() {
     const auto ordered = report(
         R"({"minProperties": 3, "properties": {"a": {"type": "string"}, "b": {"type": "string"}}})",
         R"({"a": 1, "b": 2})", js::output_format::detailed);
     const auto& errors = ordered.at("errors").as_array();
-    if (!BOOST_TEST_EQ(errors.size(), 4U)) {
+    if (!BOOST_TEST_EQ(errors.size(), 2U)) {
         return;
     }
     BOOST_TEST_EQ(errors[0].at("keywordLocation"), "/minProperties");
-    BOOST_TEST_EQ(errors[1].at("keywordLocation"), "/properties/a/type");
-    BOOST_TEST_EQ(errors[2].at("keywordLocation"), "/properties/b/type");
-    BOOST_TEST_EQ(errors[3].at("keywordLocation"), "/properties");
+    BOOST_TEST_EQ(errors[1].at("keywordLocation"), "/properties");
+    const auto& properties = errors[1].at("errors").as_array();
+    if (BOOST_TEST_EQ(properties.size(), 2U)) {
+        BOOST_TEST_EQ(properties[0].at("keywordLocation"), "/properties/a/type");
+        BOOST_TEST_EQ(properties[1].at("keywordLocation"), "/properties/b/type");
+    }
+}
+
+void detailed_groups_failing_branches_by_applicator() {
+    const auto expected = boost::json::parse(R"({
+        "valid": false,
+        "keywordLocation": "",
+        "absoluteKeywordLocation": "urn:webcpp:root#",
+        "instanceLocation": "",
+        "errors": [
+            {
+                "valid": false,
+                "keywordLocation": "/allOf",
+                "absoluteKeywordLocation": "urn:webcpp:root#/allOf",
+                "instanceLocation": "",
+                "error": "Expected the value to match every allOf schema.",
+                "errors": [
+                    {
+                        "valid": false,
+                        "keywordLocation": "/allOf/0/type",
+                        "absoluteKeywordLocation": "urn:webcpp:root#/allOf/0/type",
+                        "instanceLocation": "",
+                        "error": "Expected string but found integer."
+                    },
+                    {
+                        "valid": false,
+                        "keywordLocation": "/allOf/1/minimum",
+                        "absoluteKeywordLocation": "urn:webcpp:root#/allOf/1/minimum",
+                        "instanceLocation": "",
+                        "error": "Expected at least 3 but found 1."
+                    }
+                ]
+            }
+        ]
+    })");
+    constexpr std::string_view all = R"({"allOf": [{"type": "string"}, {"minimum": 3}]})";
+    BOOST_TEST_EQ(report(all, "1", js::output_format::detailed), expected);
+    BOOST_TEST_EQ(report(all, "1", js::output_format::detailed, js::collect::everything), expected);
+}
+
+void verbose_keeps_passing_assertions() {
+    const auto all = report(R"({"type": "integer", "minimum": 0})", "1", js::output_format::verbose,
+                            js::collect::everything);
+    BOOST_TEST_EQ(all, boost::json::parse(R"({
+        "valid": true,
+        "keywordLocation": "",
+        "absoluteKeywordLocation": "urn:webcpp:root#",
+        "instanceLocation": "",
+        "annotations": [
+            {
+                "valid": true,
+                "keywordLocation": "/type",
+                "absoluteKeywordLocation": "urn:webcpp:root#/type",
+                "instanceLocation": ""
+            },
+            {
+                "valid": true,
+                "keywordLocation": "/minimum",
+                "absoluteKeywordLocation": "urn:webcpp:root#/minimum",
+                "instanceLocation": ""
+            }
+        ]
+    })"));
 }
 
 void verbose_keeps_the_failed_branches() {
@@ -119,28 +177,118 @@ void verbose_keeps_the_failed_branches() {
         "instanceLocation": "",
         "annotations": [
             {
-                "valid": false,
-                "keywordLocation": "/anyOf/0",
-                "absoluteKeywordLocation": "urn:webcpp:root#/anyOf/0",
+                "valid": true,
+                "keywordLocation": "/anyOf",
+                "absoluteKeywordLocation": "urn:webcpp:root#/anyOf",
                 "instanceLocation": "",
-                "errors": [
+                "annotations": [
                     {
                         "valid": false,
-                        "keywordLocation": "/anyOf/0/type",
-                        "absoluteKeywordLocation": "urn:webcpp:root#/anyOf/0/type",
+                        "keywordLocation": "/anyOf/0",
+                        "absoluteKeywordLocation": "urn:webcpp:root#/anyOf/0",
                         "instanceLocation": "",
-                        "error": "Expected string but found integer."
+                        "errors": [
+                            {
+                                "valid": false,
+                                "keywordLocation": "/anyOf/0/type",
+                                "absoluteKeywordLocation": "urn:webcpp:root#/anyOf/0/type",
+                                "instanceLocation": "",
+                                "error": "Expected string but found integer."
+                            }
+                        ]
+                    },
+                    {
+                        "valid": true,
+                        "keywordLocation": "/anyOf/1",
+                        "absoluteKeywordLocation": "urn:webcpp:root#/anyOf/1",
+                        "instanceLocation": "",
+                        "annotations": [
+                            {
+                                "valid": true,
+                                "keywordLocation": "/anyOf/1/type",
+                                "absoluteKeywordLocation": "urn:webcpp:root#/anyOf/1/type",
+                                "instanceLocation": ""
+                            }
+                        ]
                     }
                 ]
-            },
-            {
-                "valid": true,
-                "keywordLocation": "/anyOf/1",
-                "absoluteKeywordLocation": "urn:webcpp:root#/anyOf/1",
-                "instanceLocation": ""
             }
         ]
     })"));
+}
+
+void expect_verbose_locations(std::string_view schema_text, std::string_view instance,
+                              std::string_view expected) {
+    const auto verbose =
+        report(schema_text, instance, js::output_format::verbose, js::collect::everything);
+    boost::json::array locations;
+    for (const auto& item : verbose.at("errors").as_array()) {
+        locations.push_back(item.at("keywordLocation"));
+    }
+    BOOST_TEST_EQ(boost::json::value(std::move(locations)), boost::json::parse(expected));
+}
+
+void verbose_keeps_evaluation_order() {
+    expect_verbose_locations(R"({"properties": {"x": true}, "required": ["z"]})", R"({"x": 1})",
+                             R"(["/properties", "/required"])");
+    // No properties child runs here, so the annotation and the error share a unit position.
+    expect_verbose_locations(R"({"properties": {}, "required": ["z"]})", R"({"x": 1})",
+                             R"(["/properties", "/required"])");
+    expect_verbose_locations(R"({"type": "string", "title": "T"})", "1", R"(["/type", "/title"])");
+    // The failing anyOf causes a second evaluation. The report follows that run's order.
+    expect_verbose_locations(R"({"properties": {}, "required": ["z"], "anyOf": [false, false]})",
+                             R"({"x": 1})", R"(["/properties", "/required", "/anyOf"])");
+}
+
+void expect_location(const boost::json::value& value, std::string_view pointer,
+                     std::string_view expected) {
+    boost::system::error_code ec;
+    const auto* found = value.find_pointer(pointer, ec);
+    if (BOOST_TEST(found != nullptr)) {
+        BOOST_TEST_EQ(*found, boost::json::value(expected));
+    }
+}
+
+void hierarchy_groups_interleaved_subschemas() {
+    const auto detailed = report(R"({
+        "properties": {
+            "a": {"type": "string"},
+            "b": {"type": "string"}
+        },
+        "patternProperties": {
+            "^[ab]$": {"minimum": 2}
+        }
+    })",
+                                 R"({"a": 1, "b": 1})", js::output_format::detailed);
+    expect_location(detailed, "/errors/0/keywordLocation", "/properties");
+    expect_location(detailed, "/errors/0/errors/0/instanceLocation", "/a");
+    expect_location(detailed, "/errors/0/errors/1/instanceLocation", "/b");
+    expect_location(detailed, "/errors/1/keywordLocation", "/patternProperties");
+    expect_location(detailed, "/errors/1/errors/0/instanceLocation", "/a");
+    expect_location(detailed, "/errors/1/errors/1/instanceLocation", "/b");
+}
+
+void verbose_keeps_reference_and_target_locations() {
+    const auto verbose = report(R"({
+        "$id": "https://example.com/root",
+        "$defs": {
+            "n": {
+                "$id": "https://example.com/target",
+                "type": "integer"
+            }
+        },
+        "$ref": "https://example.com/target"
+    })",
+                                "1", js::output_format::verbose, js::collect::everything);
+    expect_location(verbose, "/annotations/0/keywordLocation", "/$ref");
+    expect_location(verbose, "/annotations/0/absoluteKeywordLocation",
+                    "https://example.com/root#/$ref");
+    expect_location(verbose, "/annotations/0/annotations/0/absoluteKeywordLocation",
+                    "https://example.com/target#");
+    expect_location(verbose, "/annotations/0/annotations/0/annotations/0/keywordLocation",
+                    "/$ref/type");
+    expect_location(verbose, "/annotations/0/annotations/0/annotations/0/absoluteKeywordLocation",
+                    "https://example.com/target#/type");
 }
 
 void a_report_lives_in_the_storage_given() {
@@ -159,7 +307,12 @@ int main() {
     flag_and_basic();
     detailed_collapses_single_children();
     detailed_keeps_evaluation_order();
+    detailed_groups_failing_branches_by_applicator();
+    verbose_keeps_passing_assertions();
     verbose_keeps_the_failed_branches();
+    verbose_keeps_evaluation_order();
+    hierarchy_groups_interleaved_subschemas();
+    verbose_keeps_reference_and_target_locations();
     a_report_lives_in_the_storage_given();
     return boost::report_errors();
 }

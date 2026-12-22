@@ -51,6 +51,8 @@ struct unit {
     bool valid = true;
     /** False once discarded, which only `collect::everything` keeps. */
     bool counts = true;
+    /** Whether this unit is a passing keyword result rather than a schema node. */
+    bool keyword_result = false;
 };
 
 /**
@@ -98,6 +100,7 @@ public:
           annotation_units_(&arena_),
           annotation_counts_(&arena_),
           annotation_positions_(&arena_),
+          annotation_errors_before_(&arena_),
           counting_errors_(&arena_),
           counting_error_units_(&arena_),
           counting_error_positions_(&arena_),
@@ -197,6 +200,17 @@ public:
         return annotation_positions_;
     }
 
+    /**
+     How many errors preceded each recorded annotation, under `collect::everything`.
+
+     The renderer uses the count to order errors and annotations that share a unit position.
+     Other collection modes have no entries here.
+    */
+    [[nodiscard]] std::span<const std::uint32_t> recorded_annotation_errors_before()
+        const noexcept {
+        return annotation_errors_before_;
+    }
+
     /** The arena, monotonic over the given resource, which holds everything recorded. */
     std::pmr::memory_resource& arena() noexcept { return arena_; }
 
@@ -251,6 +265,15 @@ public:
     /** The open unit that errors and annotations are recorded in, or `no_unit`. */
     [[nodiscard]] std::uint32_t current_unit() const noexcept { return current_; }
 
+    /** Adds a passing keyword result at its location, under the current node. */
+    void add_keyword_success(std::string_view keyword_location, std::string_view absolute,
+                             std::string_view instance_location) {
+        BOOST_ASSERT(what_ == collect::everything);
+        const auto index = open_unit();
+        units_[index].keyword_result = true;
+        close_unit(true, keyword_location, absolute, instance_location);
+    }
+
     /** Records `e` in the current unit, its strings and details copied into the arena. */
     void add_error(const error& e) {
         errors_.push_back(error_access::copy_into(e, arena_));
@@ -275,6 +298,9 @@ public:
         annotation_units_.push_back(current_);
         annotation_counts_.push_back(1);
         annotation_positions_.push_back(index_of(units_.size()));
+        if (what_ == collect::everything) {
+            annotation_errors_before_.push_back(index_of(errors_.size()));
+        }
     }
 
     /** What was recorded since `p` no longer counts: removed, or flagged under `everything`. */
@@ -325,6 +351,7 @@ public:
         annotation_units_.clear();
         annotation_counts_.clear();
         annotation_positions_.clear();
+        annotation_errors_before_.clear();
         counting_errors_.clear();
         counting_error_units_.clear();
         counting_error_positions_.clear();
@@ -398,6 +425,7 @@ private:
     std::pmr::vector<std::uint32_t> annotation_units_;
     std::pmr::vector<std::uint8_t> annotation_counts_;
     std::pmr::vector<std::uint32_t> annotation_positions_;
+    std::pmr::vector<std::uint32_t> annotation_errors_before_;
     std::pmr::vector<error> counting_errors_;
     std::pmr::vector<std::uint32_t> counting_error_units_;
     std::pmr::vector<std::uint32_t> counting_error_positions_;

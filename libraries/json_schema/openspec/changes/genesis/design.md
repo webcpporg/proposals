@@ -424,6 +424,19 @@ and `output/message_hook.hpp` freeze (tag `contract-1`): a later change is propo
 to every open branch at once; appending a `keyword_kind`, `errc` or `error_kind` value is not a
 change; reusing or reordering one is forbidden.
 
+The verbose evaluation-order repair adds one count per recorded annotation under
+`collect::everything`. It stores how many errors preceded that annotation, so a
+renderer can order events that share a unit position. Replay clears the counts
+with the rest of the record. The existing position accessors keep their meaning.
+Integrate the added count and its renderer together across open branches.
+
+The output hierarchy repair adds passing keyword results to the verbose record.
+The renderer groups subschema results by the applicator in their evaluation path.
+A group appears at its first recorded result and preserves the order of its own
+results, including when fused loops interleave different applicators. Detailed
+output collapses a group with a single failing child. Keep the record and
+renderer changes together when integrating the open branches.
+
 - **Why:** E2, E3 and E4 then run in parallel against a stable interface.
 
 ### D18. Formats through webcpp::lexical and webcpp::idna

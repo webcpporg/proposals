@@ -22,6 +22,7 @@
 // clang-format on
 #endif
 
+#include <webcpp/json_schema/detail/json/utf8.hpp>
 #include <webcpp/json_schema/output/error.hpp>
 #include <webcpp/json_schema/output/messages.hpp>
 #include <webcpp/json_schema/traits.hpp>
@@ -41,11 +42,10 @@ namespace webcpp::json_schema {
  A message hook that translates each template through a locale's Boost.Locale catalogue.
 
  The template of an error's kind is translated in the domain `webcpp_json_schema`, its context
- the kind's name, as `i18n/webcpp_json_schema.pot` lists them; a template the catalogue does not
- translate, and every template under a locale without a catalogue, stays English. The named
- parameters of the translation are filled as the English messages fill them, through
- `boost::locale::format`. Boost.Locale allocates outside the validation's allocators and may
- throw.
+ the kind's name, as `i18n/webcpp_json_schema.pot` lists them. The locale's message facet should
+ return UTF-8. Missing translations and templates with invalid UTF-8 use the English template.
+ The named parameters of a translation are filled as the English messages fill them, through
+ `boost::locale::format`. Boost.Locale allocates outside the validation's allocators and may throw.
 
  @tparam Traits The traits, whose allocator the message's string uses.
  @see "Output", in the guide.
@@ -76,6 +76,10 @@ public:
         const std::string translated =
             boost::locale::translate(std::string(entry.name), std::string(entry.text))
                 .str(locale_, "webcpp_json_schema");
+        if (!detail::is_valid_utf8(translated)) {
+            detail::format_message(entry.text, e, out);
+            return;
+        }
         // format keeps a reference to each argument until it is written, so the six live here.
         std::array<std::string, parameters.size()> values;
         boost::locale::format format(positional(translated));

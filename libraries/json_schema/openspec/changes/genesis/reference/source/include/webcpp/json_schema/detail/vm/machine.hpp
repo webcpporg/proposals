@@ -466,6 +466,12 @@ private:
             return next::stop;
         }
         if (!failed) {
+            if constexpr (requires {
+                              sink_.wants_keyword_results();
+                              sink_.pass(keyword_location_, absolute_location_, instance_location_);
+                          }) {
+                pass_at(top, in.location);
+            }
             return next::advance;
         }
         if (*failed == error_kind::pattern_limit) {
@@ -484,6 +490,14 @@ private:
         } else {
             frames_[top].valid = false;
             return next::stop;
+        }
+    }
+
+    /** Records a passing keyword when the sink needs its result for verbose output. */
+    void pass_at(std::size_t top, std::uint32_t location) {
+        if (location != no_location && sink_.wants_keyword_results()) {
+            spell_location(top, keyword_of(location));
+            sink_.pass(keyword_location_, absolute_location_, instance_location_);
         }
     }
 

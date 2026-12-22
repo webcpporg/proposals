@@ -14,30 +14,44 @@
 #include <boost/core/lightweight_test.hpp>
 
 #include <filesystem>
-#include <string>
-#include <string_view>
+#include <iostream>
 
 namespace js = webcpp::json_schema;
+namespace suite = webcpp::test::suite;
 
 namespace {
 
-js::output_format format_named(std::string_view name) {
-    if (name == "basic") {
-        return js::output_format::basic;
-    }
-    if (name == "detailed") {
-        return js::output_format::detailed;
-    }
-    return name == "verbose" ? js::output_format::verbose : js::output_format::flag;
-}
-
 const js::validator_for<js::draft2020_12> validator;
+
+int check_outputs(const std::filesystem::path& path, const boost::json::object& test,
+                  const js::outcome& outcome, const js::compile_options& options) {
+    int checked = 0;
+    for (const auto& [name, expected] : test.at("output").as_object()) {
+        const auto format = suite::output_format_named(name);
+        BOOST_TEST(format.has_value());
+        if (!format) {
+            std::cerr << path << ": unknown output format " << name << '\n';
+            continue;
+        }
+        const auto report = outcome.to_json(*format);
+        const auto check = validator.compile(expected, options);
+        if (!BOOST_TEST(report.has_value() && check.has_value())) {
+            continue;
+        }
+        const auto why = suite::report_problem(*report, *format, outcome.valid(), *check);
+        if (!BOOST_TEST(why.empty())) {
+            std::cerr << path << " / " << test.at("description").as_string() << ": " << why << '\n';
+        }
+        ++checked;
+    }
+    return checked;
+}
 
 // Checks every test of one file of content/, and returns how many reports it checked.
 int check_file(const std::filesystem::path& path, const js::compile_options& options) {
     int checked = 0;
     // Held: a range-for over parse(...).as_array() would read the parsed value after it died.
-    const boost::json::value cases = boost::json::parse(webcpp::test::suite::read_file(path));
+    const boost::json::value cases = boost::json::parse(suite::read_file(path));
     for (const auto& c : cases.as_array()) {
         const auto schema = validator.compile(c.at("schema"));
         if (!BOOST_TEST(schema.has_value())) {
@@ -45,11 +59,8 @@ int check_file(const std::filesystem::path& path, const js::compile_options& opt
         }
         for (const auto& t : c.at("tests").as_array()) {
             const auto outcome = schema->validate(t.at("data"), {.what = js::collect::everything});
-            for (const auto& [format, expected] : t.at("output").as_object()) {
-                const auto report = outcome->to_json(format_named(format));
-                const auto check = validator.compile(expected, options);
-                BOOST_TEST(report.has_value() && check.has_value() && check->is_valid(*report));
-                ++checked;
+            if (BOOST_TEST(outcome.has_value())) {
+                checked += check_outputs(path, t.as_object(), *outcome, options);
             }
         }
     }
@@ -63,8 +74,10 @@ int main() {
         std::filesystem::path(WEBCPP_TEST_JSON_SCHEMA_TEST_SUITE) / "output-tests/draft2020-12";
     js::registry registry;
     const boost::json::value output_schema =
-        boost::json::parse(webcpp::test::suite::read_file(base / "output-schema.json"));
-    BOOST_TEST(registry.add(output_schema.at("$id").as_string(), output_schema).has_value());
+        boost::json::parse(suite::read_file(base / "output-schema.json"));
+    if (!BOOST_TEST(registry.add(output_schema.at("$id").as_string(), output_schema).has_value())) {
+        return boost::report_errors();
+    }
     const js::compile_options options{.registry = &registry};
     int checked = 0;
     for (const auto& entry : std::filesystem::directory_iterator(base / "content")) {

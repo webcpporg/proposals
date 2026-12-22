@@ -13,6 +13,8 @@
 #ifndef WEBCPP_TEST_JSON_SCHEMA_SUITE_RUNNER_HPP
 #define WEBCPP_TEST_JSON_SCHEMA_SUITE_RUNNER_HPP
 
+#include "output.hpp"
+
 #include <webcpp/json_schema/dialects/dialect.hpp>
 #include <webcpp/json_schema/emitter/emit.hpp>
 #include <webcpp/json_schema/errors.hpp>
@@ -65,7 +67,7 @@ struct run_options {
     bool record = false;
     /**
      Also render each compiled test's basic, detailed and verbose reports, and check each against
-     the official output schema: a report it rejects fails the test.
+     the validation verdict, the requested shape and the official output schema.
     */
     bool output = false;
     /**
@@ -287,14 +289,14 @@ template <class Validator>
 using compiled_of = decltype(std::declval<const Validator&>().compile(boost::json::value()));
 
 /**
- Why one test's reports fail the output schema, or empty when every one is valid against it.
+ Why one test's reports fail, or empty when they pass all the output checks.
 
  The test is validated collecting everything, and its basic, detailed and verbose reports are
  checked.
 */
 template <class Schema, class Output>
-std::string_view reports_of(const Schema& schema, const boost::json::value& data, bool flag,
-                            const Output& output_schema) {
+std::string reports_of(const Schema& schema, const boost::json::value& data, bool flag,
+                       const Output& output_schema) {
     const auto outcome = schema.validate(data, {.what = js::collect::everything});
     if (!outcome || outcome->valid() != flag) {
         return "collecting everything changes the outcome";
@@ -302,20 +304,23 @@ std::string_view reports_of(const Schema& schema, const boost::json::value& data
     for (const auto format :
          {js::output_format::basic, js::output_format::detailed, js::output_format::verbose}) {
         const auto report = outcome->to_json(format);
-        if (!report || !output_schema.is_valid(*report)) {
-            return "a report fails the output schema";
+        if (!report) {
+            return std::string(output_format_name(format)) + " report could not be rendered";
+        }
+        if (auto why = report_problem(*report, format, flag, output_schema); !why.empty()) {
+            return why;
         }
     }
     return {};
 }
 
 template <class Schema, class Output>
-std::string_view check_test(const Schema& schema, const boost::json::object& test,
-                            const Output* output_schema) {
+std::string check_test(const Schema& schema, const boost::json::object& test,
+                       const Output* output_schema) {
     const auto& data = test.at("data");
     bool flag = false;
     if (const auto why = verdict_of(schema, data, flag); !why.empty()) {
-        return why;
+        return std::string(why);
     }
     if (output_schema != nullptr) {
         if (const auto why = reports_of(schema, data, flag, *output_schema); !why.empty()) {

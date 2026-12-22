@@ -14,6 +14,7 @@
 #include <webcpp/json_schema/config.hpp>
 
 #include <webcpp/json_schema/detail/json/deep_copy.hpp>
+#include <webcpp/json_schema/detail/json/pointer.hpp>
 #include <webcpp/json_schema/detail/output/record.hpp>
 #include <webcpp/json_schema/detail/output/units.hpp>
 #include <webcpp/json_schema/errors.hpp>
@@ -21,17 +22,21 @@
 #include <webcpp/json_schema/output/messages.hpp>
 #include <webcpp/json_schema/traits.hpp>
 
+#include <boost/assert.hpp>
 #include <boost/json/array.hpp>
 #include <boost/json/object.hpp>
 #include <boost/json/storage_ptr.hpp>
 #include <boost/json/string.hpp>
 #include <boost/json/value.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <memory_resource>
+#include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -117,14 +122,17 @@ public:
         }
         const std::span<const unit> units = events_.units();
         const unit_tree tree(units, events_.error_units(), {}, scratch());
+        const report_events leaves{
+            .errors = events_.errors(),
+            .error_positions = events_.error_positions(),
+        };
         written outputs(units.size(), storage_, scratch());
         for (std::size_t i = units.size(); i-- > 0;) {
             const auto u = static_cast<std::uint32_t>(i);
             if (!units[u].counts || units[u].valid) {
                 continue;
             }
-            boost::json::array items =
-                items_of(u, tree, outputs, events_.errors(), events_.error_positions(), {}, {});
+            boost::json::array items = items_of(u, tree, outputs, leaves, false);
             if (units[u].parent == no_unit) {
                 boost::json::object root = unit_object(units[u]);
                 root.emplace("errors", std::move(items));
@@ -156,12 +164,17 @@ public:
         const std::span<const unit> units = events_.units();
         const unit_tree tree(units, events_.recorded_error_units(),
                              events_.recorded_annotation_units(), scratch());
+        const report_events leaves{
+            .errors = events_.recorded_errors(),
+            .error_positions = events_.recorded_error_positions(),
+            .annotations = events_.recorded_annotations(),
+            .annotation_positions = events_.recorded_annotation_positions(),
+            .annotation_errors_before = events_.recorded_annotation_errors_before(),
+        };
         written outputs(units.size(), storage_, scratch());
         for (std::size_t i = units.size(); i-- > 0;) {
             const auto u = static_cast<std::uint32_t>(i);
-            boost::json::array items = items_of(
-                u, tree, outputs, events_.recorded_errors(), events_.recorded_error_positions(),
-                events_.recorded_annotations(), events_.recorded_annotation_positions());
+            boost::json::array items = items_of(u, tree, outputs, leaves, true);
             boost::json::object node = unit_object(units[u]);
             if (!items.empty()) {
                 node.emplace(units[u].valid ? "annotations" : "errors", std::move(items));
@@ -203,40 +216,173 @@ private:
 
     [[nodiscard]] std::pmr::memory_resource& scratch() const noexcept { return *state_.scratch; }
 
+    struct report_events {
+        std::span<const error> errors;
+        std::span<const std::uint32_t> error_positions;
+        std::span<const annotation> annotations{};
+        std::span<const std::uint32_t> annotation_positions{};
+        std::span<const std::uint32_t> annotation_errors_before{};
+    };
+
+    struct applicator_branch {
+        std::string_view location;
+        boost::json::array items;
+        std::optional<std::size_t> slot{};
+        std::optional<std::size_t> error{};
+        std::optional<std::size_t> annotation{};
+        bool failed = false;
+    };
+
+    using branches = std::pmr::vector<applicator_branch>;
+
     /**
-     The items of `u` in evaluation order: its kept children, its errors and its annotations. An
-     item's key is its position among the units times four, plus 0 for an error, 1 for an
-     annotation and 2 for a child, so that a child comes after the items recorded before it was
-     entered.
+     The applicator that called a child is the first token after the parent's evaluation path.
+     A conditional's subschema already has the location and verdict of its own keyword.
+    */
+    [[nodiscard]] static std::string_view applicator_location(const unit& parent,
+                                                              const unit& child) {
+        if (child.keyword_result || !child.keyword_location.starts_with(parent.keyword_location)) {
+            return {};
+        }
+        const auto suffix = child.keyword_location.substr(parent.keyword_location.size());
+        if (!suffix.starts_with('/') || suffix == "/if" || suffix == "/then" || suffix == "/else") {
+            return {};
+        }
+        const auto keyword = suffix.substr(0, suffix.find('/', 1));
+        return child.keyword_location.substr(0, parent.keyword_location.size() + keyword.size());
+    }
+
+    [[nodiscard]] static applicator_branch* find_branch(branches& groups, std::string_view path) {
+        const auto it = std::ranges::find(groups, path, &applicator_branch::location);
+        return it == groups.end() ? nullptr : &*it;
+    }
+
+    /** Discover the branches before merging so an early error can also belong to its group. */
+    [[nodiscard]] branches branches_of(std::uint32_t u, const unit_tree& tree,
+                                       const written& outputs) const {
+        const auto units = events_.units();
+        branches groups(&scratch());
+        for (auto c = tree.first_child(u); c != no_item; c = tree.next_sibling(c)) {
+            if (outputs.kept(c)) {
+                const auto path = applicator_location(units[u], units[c]);
+                if (!path.empty() && find_branch(groups, path) == nullptr) {
+                    groups.push_back({.location = path, .items = boost::json::array(storage_)});
+                }
+            }
+        }
+        return groups;
+    }
+
+    /** Places a group at the first result belonging to it. */
+    void append_item(boost::json::array& items, applicator_branch* group,
+                     boost::json::value value) const {
+        if (group == nullptr) {
+            items.push_back(std::move(value));
+            return;
+        }
+        if (!group->slot) {
+            group->slot = items.size();
+            items.emplace_back(nullptr);
+        }
+        group->items.push_back(std::move(value));
+    }
+
+    void append_error(boost::json::array& items, branches& groups, const unit& parent,
+                      const error& e) const {
+        auto* group = find_branch(groups, e.keyword_location());
+        if (group == nullptr &&
+            (e.kind() == error_kind::min_contains || e.kind() == error_kind::max_contains)) {
+            // A bounds failure belongs with the items evaluated by contains.
+            const auto it = std::ranges::find_if(groups, [&](const applicator_branch& branch) {
+                return branch.location.substr(parent.keyword_location.size()) == "/contains";
+            });
+            if (it != groups.end()) {
+                group = &*it;
+            }
+        }
+        if (group != nullptr) {
+            group->failed = true;
+            if (!group->error && e.keyword_location() == group->location &&
+                e.instance_location() == parent.instance_location) {
+                group->error = group->items.size();
+            }
+        }
+        append_item(items, group, error_leaf(e));
+    }
+
+    void append_annotation(boost::json::array& items, branches& groups, const annotation& a) const {
+        auto* group = find_branch(groups, a.keyword_location());
+        if (group != nullptr && !group->annotation) {
+            group->annotation = group->items.size();
+        }
+        append_item(items, group, annotation_leaf(a));
+    }
+
+    [[nodiscard]] boost::json::value branch_object(const unit& parent, applicator_branch& group,
+                                                   bool verbose) const {
+        const bool valid = verbose && !group.failed;
+        const auto local = valid ? group.annotation : group.error;
+        const auto child_count = group.items.size() - (local.has_value() ? 1U : 0U);
+        if (!verbose && child_count == 1) {
+            return std::move(group.items[local && *local == 0 ? 1 : 0]);
+        }
+
+        std::pmr::string absolute(parent.absolute_keyword_location, &scratch());
+        append_fragment(absolute, group.location.substr(parent.keyword_location.size()));
+        boost::json::object node = unit_object({
+            .keyword_location = group.location,
+            .absolute_keyword_location = absolute,
+            .instance_location = parent.instance_location,
+            .valid = valid,
+        });
+        if (local) {
+            const auto* key = valid ? "annotation" : "error";
+            auto it = group.items.begin() + static_cast<std::ptrdiff_t>(*local);
+            node.emplace(key, std::move(it->at(key)));
+            group.items.erase(it);
+        }
+        if (!group.items.empty()) {
+            node.emplace(valid ? "annotations" : "errors", std::move(group.items));
+        }
+        return node;
+    }
+
+    /**
+     Merges a unit's children, errors and annotations in evaluation order.
+
+     A leaf at a child's index was recorded before that child opened. When both leaves
+     share a position, the error comes first if its index is below the annotation's count.
     */
     boost::json::array items_of(std::uint32_t u, const unit_tree& tree, written& outputs,
-                                std::span<const error> errors,
-                                std::span<const std::uint32_t> error_positions,
-                                std::span<const annotation> annotations,
-                                std::span<const std::uint32_t> annotation_positions) const {
+                                const report_events& leaves, bool verbose) const {
         boost::json::array items(storage_);
+        const auto units = events_.units();
+        auto groups = branches_of(u, tree, outputs);
         std::uint32_t c = tree.first_child(u);
-        std::uint32_t e = errors.empty() ? no_item : tree.first_error(u);
-        std::uint32_t a = annotations.empty() ? no_item : tree.first_annotation(u);
-        constexpr std::uint64_t last = ~std::uint64_t{0};
+        std::uint32_t e = tree.first_error(u);
+        std::uint32_t a = tree.first_annotation(u);
         while (c != no_item || e != no_item || a != no_item) {
-            const std::uint64_t child = c == no_item ? last : ((std::uint64_t{c} << 2U) | 2U);
-            const std::uint64_t err =
-                e == no_item ? last : (std::uint64_t{error_positions[e]} << 2U);
-            const std::uint64_t ann =
-                a == no_item ? last : ((std::uint64_t{annotation_positions[a]} << 2U) | 1U);
-            if (err <= ann && err <= child) {
-                items.push_back(error_leaf(errors[e]));
+            const auto err = e == no_item ? no_item : leaves.error_positions[e];
+            const auto ann = a == no_item ? no_item : leaves.annotation_positions[a];
+            const bool error_first =
+                err < ann || (err == ann && a != no_item && e < leaves.annotation_errors_before[a]);
+            if (error_first && err <= c) {
+                append_error(items, groups, units[u], leaves.errors[e]);
                 e = tree.next_error(e);
-            } else if (ann <= child) {
-                items.push_back(annotation_leaf(annotations[a]));
+            } else if (ann <= c) {
+                append_annotation(items, groups, leaves.annotations[a]);
                 a = tree.next_annotation(a);
             } else {
                 if (outputs.kept(c)) {
-                    items.push_back(outputs.take(c));
+                    auto* group = find_branch(groups, applicator_location(units[u], units[c]));
+                    append_item(items, group, outputs.take(c));
                 }
                 c = tree.next_sibling(c);
             }
+        }
+        for (auto& group : groups) {
+            BOOST_ASSERT(group.slot.has_value());
+            items[*group.slot] = branch_object(units[u], group, verbose);
         }
         return items;
     }

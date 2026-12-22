@@ -26,4 +26,7 @@ of every version are on webcpp's index page.
 * Fixed cycle detection rejecting unused definitions and shadowed dynamic references.
 * Fixed meta-schema checks that rounded numbers or skipped independent errors.
 * Fixed unnecessary allocations while tracking small `contains` match sets.
+* Fixed invalid JSON reports caused by non-UTF-8 translations.
+* Fixed verbose reports reordering errors and annotations.
+* Fixed missing applicator groups and passing assertions in hierarchical reports.
 // end::unreleased[]

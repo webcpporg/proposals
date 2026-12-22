@@ -25,6 +25,7 @@
 #include <memory_resource>
 #include <span>
 #include <string>
+#include <string_view>
 
 namespace webcpp::json_schema::detail {
 
@@ -95,6 +96,16 @@ public:
 
     /** Records `e`, copied, in the open unit. */
     void fail(const error& e) { record_->add_error(e); }
+
+    /** Whether passing keyword results are needed for verbose output. */
+    [[nodiscard]] bool wants_keyword_results() const noexcept {
+        return record_->collected() == collect::everything;
+    }
+
+    /** Records a passing keyword at its locations. */
+    void pass(std::string_view keyword, std::string_view absolute, std::string_view instance) {
+        record_->add_keyword_success(keyword, absolute, instance);
+    }
 
     /**
      Whether an annotation of the open node, `valid` so far, would be kept: one of a node that

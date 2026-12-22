@@ -10,6 +10,9 @@
 
 #include <webcpp/json_schema/validator/validator.hpp>
 
+#include <optional>
+#include <string_view>
+
 namespace js = webcpp::json_schema;
 namespace suite = webcpp::test::suite;
 
@@ -17,7 +20,11 @@ namespace {
 
 void exact_refusals() {
     const suite::test_id id{"optional/format/example.json", "case", "test"};
-    const suite::run_options normal{.dialect = "draft2020-12"};
+    const suite::run_options normal{
+        .root = {},
+        .dialect = "draft2020-12",
+        .known_failures = {},
+    };
     auto record = normal;
     record.record = true;
     const auto refused =
@@ -29,7 +36,7 @@ void exact_refusals() {
     webcpp::test::require(BOOST_TEST_EQ(recorded.recorded.size(), 1U));
     const auto expected = suite::read_known(recorded.recorded);
     webcpp::test::require(BOOST_TEST(expected.has_value()));
-    suite::ledger run{.known = *expected};
+    suite::ledger run{.known = *expected, .seen = {}, .recorded = {}};
     suite::note_refusal(run, normal, id, refused);
     BOOST_TEST_EQ(run.matched, 1);
     BOOST_TEST_EQ(run.unexpected, 0);
@@ -40,7 +47,7 @@ void exact_refusals() {
                                          "format_assertion"),
              js::detail::make_diagnostic(js::errc::invalid_keyword_value, "options", "format"),
          }) {
-        suite::ledger changed_run{.known = *expected};
+        suite::ledger changed_run{.known = *expected, .seen = {}, .recorded = {}};
         suite::note_refusal(changed_run, normal, id, changed);
         BOOST_TEST_EQ(changed_run.matched, 0);
         BOOST_TEST_EQ(changed_run.unexpected, 1);
@@ -51,7 +58,7 @@ void exact_refusals() {
         BOOST_TEST_EQ(suite::report(changed_record, record), 1);
     }
 
-    suite::ledger stale{.known = *expected};
+    suite::ledger stale{.known = *expected, .seen = {}, .recorded = {}};
     BOOST_TEST_EQ(suite::report(stale, normal), 1);
     stale.seen[id] = true;
     BOOST_TEST_EQ(suite::report(stale, normal), 1);
@@ -76,7 +83,7 @@ void compiled_failures() {
                "collecting everything changes the outcome");
     BOOST_TEST(suite::check_test(*schema, test, &*schema) == "expected invalid");
     BOOST_TEST(suite::check_test(*schema, test, &*rejected_output) ==
-               "a report fails the output schema");
+               "basic report fails the output schema");
 
     const suite::test_id id{"optional/cross-draft.json",
                             "refs to historic drafts are processed as historic drafts",
@@ -95,14 +102,87 @@ void compiled_failures() {
     };
     js::basic_registry<typename decltype(validator)::traits_type> registry;
     for (const bool recording : {false, true}) {
-        const suite::run_options options{.dialect = "draft2020-12", .record = recording};
-        suite::ledger run{.known = {{id, expected}}};
+        const suite::run_options options{
+            .root = {},
+            .dialect = "draft2020-12",
+            .known_failures = {},
+            .record = recording,
+        };
+        suite::ledger run{.known = {{id, expected}}, .seen = {}, .recorded = {}};
         suite::run_case(validator, options, registry, id.file, c, &*rejected_output, run);
         BOOST_TEST_EQ(run.unexpected, 1);
         BOOST_TEST_EQ(run.matched, 0);
         BOOST_TEST(run.recorded.empty());
         BOOST_TEST_EQ(suite::report(run, options), 1);
     }
+}
+
+// A renderer that substitutes one report while the other formats still render normally.
+struct changed_report {
+    const js::outcome& outcome;
+    js::output_format format;
+    const boost::json::value& replacement;
+
+    [[nodiscard]] bool valid() const { return outcome.valid(); }
+
+    [[nodiscard]] js::result<boost::json::value> to_json(js::output_format requested) const {
+        if (requested == format) {
+            return boost::json::value(replacement);
+        }
+        return outcome.to_json(requested);
+    }
+};
+
+struct changed_schema {
+    changed_report report;
+
+    [[nodiscard]] std::optional<changed_report> validate(
+        const boost::json::value& /*data*/, const js::validate_options& /*options*/) const {
+        return report;
+    }
+};
+
+void malformed_reports_fail_even_under_a_permissive_schema() {
+    const js::validator_for<js::draft2020_12> validator;
+    const boost::json::value instance(1);
+    const auto accepts_anything = validator.compile(boost::json::value(true));
+    const auto rejects_instance = validator.compile(boost::json::value(false));
+    webcpp::test::require(BOOST_TEST(accepts_anything && rejects_instance));
+    const auto valid = accepts_anything->validate(instance, {.what = js::collect::everything});
+    const auto invalid = rejects_instance->validate(instance, {.what = js::collect::everything});
+    webcpp::test::require(BOOST_TEST(valid && invalid));
+
+    using format = js::output_format;
+    const auto check = [&](const js::outcome& outcome, format which, std::string_view replacement) {
+        const auto value = boost::json::parse(replacement);
+        const changed_schema schema{
+            .report = {.outcome = outcome, .format = which, .replacement = value},
+        };
+        return suite::reports_of(schema, instance, outcome.valid(), *accepts_anything);
+    };
+    BOOST_TEST(check(*invalid, format::basic, R"({"valid": true})") ==
+               "basic report at \"/valid\": does not match the expected verdict");
+    BOOST_TEST(check(*invalid, format::basic, R"({"valid": false, "errors": "broken"})") ==
+               "basic report at \"/errors\": expected an array");
+    BOOST_TEST(check(*invalid, format::basic, R"({"valid": false, "errors": [{}]})") ==
+               "basic report at \"/errors/0/valid\": expected a Boolean");
+    BOOST_TEST(check(*invalid, format::detailed, R"({"valid": false})") ==
+               "detailed report at \"/keywordLocation\": expected a location string");
+    BOOST_TEST(check(*valid, format::verbose, R"({"valid": true})") ==
+               "verbose report at \"/keywordLocation\": expected a location string");
+    BOOST_TEST(check(*valid, format::verbose, R"({
+        "valid": true,
+        "keywordLocation": "",
+        "absoluteKeywordLocation": "urn:webcpp:root#",
+        "instanceLocation": "",
+        "annotations": [{
+            "valid": true,
+            "keywordLocation": "/anyOf/0",
+            "absoluteKeywordLocation": "urn:webcpp:root#/anyOf/0",
+            "instanceLocation": "",
+            "annotations": [{}]
+        }]
+    })") == "verbose report at \"/annotations/0/annotations/0/valid\": expected a Boolean");
 }
 
 // The round-trip mode: a schema the emitter refuses is a failure of its own kind, listed by it and
@@ -203,6 +283,7 @@ void round_trip_findings() {
 int main() {
     exact_refusals();
     compiled_failures();
+    malformed_reports_fail_even_under_a_permissive_schema();
     round_trip_mode();
     round_trip_findings();
     return boost::report_errors();

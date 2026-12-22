@@ -13,15 +13,18 @@ Schema 2020-12 (core, section 12.4), in the storage given:
 * `flag`, the verdict alone, `{"valid": false}`;
 * `basic`, the errors as a flat list in evaluation order, or the annotations
   of a valid instance when some were collected;
-* `detailed`, the failing nodes as the schema nests them: a node with no item
-  is removed, a node with one is replaced by it, and the root is kept;
-* `verbose`, every node evaluated, those that no longer count included, each
-  with its verdict, its errors and its annotations. It needs
+* `detailed`, the failing nodes grouped under the applicators that evaluated
+  them. Empty branches are removed, branches with a single failing child
+  collapse to that child, and the root is kept.
+* `verbose`, evaluated subschemas grouped by applicator, including discarded
+  branches and passing assertions. Each group appears at its first result
+  and keeps its members in evaluation order. This format needs
   `validate_options::what` set to `collect::everything`; anything less is
   `errc::output_not_collected`.
 
 Each unit holds `valid`, `keywordLocation`, `absoluteKeywordLocation` and
-`instanceLocation`, and `error`, the message, or `annotation`. A report needs
+`instanceLocation`. A unit may also carry an `error` message or an
+`annotation` value alongside its children. A report needs
 neither the instance nor the outcome once written.
 
 [source]
@@ -100,12 +103,13 @@ from it misses no template.
 out, gives `locale_messages`, a ready hook over Boost.Locale. It translates
 each template in the domain, its kind's name the context, through the
 locale's catalogue, and fills the translation's parameters, which keep their
-names. A template the catalogue does not translate stays English, as every
-one does under a locale without a catalogue. Boost.Locale is compiled and
-throws: a program that includes the header links `/webcpp//boost_locale`,
-builds with exceptions, and runs natively, on wasip2 and on wasip3. Under
-`WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS` the header stops compilation, naming
-Boost.Locale. Boost.Locale allocates outside the validation's allocators.
+names. Configure the locale's message facet to return UTF-8. Missing
+translations and templates that contain invalid UTF-8 use the English
+template. A program that includes the header links `/webcpp//boost_locale`
+and builds with exceptions, which Boost.Locale uses. The hook supports
+native, wasip2 and wasip3. Under `WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS` the header
+stops compilation, naming Boost.Locale. Boost.Locale allocates outside the
+validation's allocators.
 
 The locale test makes its catalogue in memory, so that it needs no file:
 
