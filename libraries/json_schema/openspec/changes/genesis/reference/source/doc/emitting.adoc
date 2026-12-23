@@ -10,12 +10,14 @@
 A loaded schema is a graph, and `emit` writes the graph back as a schema: a
 `boost::json::value` in the forms of the dialect it is asked for, which need
 not be the one the schema was read in. The output loads again to the same
-graph, which is how json_schema checks its own emitter: every 2020-12 schema of
-the official suite that compiles and that the emitter can write is emitted,
-compiled again without the documents it was first compiled with, found
-equivalent by `ir::equivalent`, and has the verdicts it had. The schemas
-refused, by the compiler or by the emitter, are listed with their reasons in
-`test/known_failures/draft2020-12-round-trip.json`.
+graph, which is how json_schema checks its own emitter: every schema of the
+official suite, in each dialect, that compiles and that the emitter can write is
+emitted into that dialect, compiled again without the documents it was first
+compiled with, found equivalent by `ir::equivalent`, and has the verdicts it
+had. The schemas refused, by the compiler or by the emitter, are listed with
+their reasons in `test/known_failures/<dialect>-round-trip.json`. Every schema
+of a dialect's required tests is also emitted into each other dialect that has a
+form for it, where its verdicts stay the same.
 
 [source]
 ----
@@ -364,9 +366,9 @@ lists of names by name, `allOf` and the other lists in order, constants by JSON
 equality, numbers by their exact value, and cycles as cycles. It forgives only
 what the emitter rewrites: the order of keywords, the definitions a graph does
 not reach, a `$ref` held by a node of its own where the other graph holds it
-inline, an `allOf` of one, the `ignored` keywords, and the URIs. A singleton
-`allOf` compares as a reference to its child, with any sibling keywords still
-compared. For a dynamic reference it compares the initial target, anchor name,
+inline, an `allOf` of one, the `ignored` keywords, the URIs, and, in OpenAPI 3.0,
+the empty `items` that an array there must have. A singleton `allOf` compares as
+a reference to its child, with any sibling keywords still compared. For a dynamic reference it compares the initial target, anchor name,
 form and bookended flag. For a bookended reference it also compares the target
 selected by the outermost binding on each path, including bindings from
 resources entered through transparent nodes. It walks iteratively on a stack
@@ -374,5 +376,5 @@ of its scratch resource.
 
 A schema that the suite's custom meta-schema case describes does not round
 trip: its `minimum` was an annotation there, and the emitter's `$schema` names
-the standard dialect, so the emitter refuses it. The suite's list of known
-failures records those three tests as such.
+the standard dialect, so the emitter refuses it. The round trips' lists of known
+failures, in 2020-12 and 2019-09, record its three tests as such.

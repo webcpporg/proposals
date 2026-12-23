@@ -543,6 +543,33 @@ void dynamic_scope_cycles() {
     BOOST_TEST_EQ(fallback.allocations, 0U);
 }
 
+// An array of OpenAPI 3.0 must have an `items`, which the emitter supplies, empty, when the schema
+// has none.
+void items_supplied_in_openapi() {
+    const js::validator every;
+    const auto same_in = [&every](js::dialect d, std::string_view a, std::string_view b) {
+        const auto x = every.load(boost::json::parse(a), {.default_dialect = d});
+        const auto y = every.load(boost::json::parse(b), {.default_dialect = d});
+        return BOOST_TEST(x.has_value() && y.has_value()) && same_ir(*x, *y);
+    };
+    constexpr std::string_view array = R"({"type": "array"})";
+    constexpr std::string_view supplied = R"({"type": "array", "items": {}})";
+    BOOST_TEST(same_in(js::dialect::openapi3_0, array, supplied));
+    BOOST_TEST(same_in(js::dialect::openapi3_0, R"({"type": "array", "nullable": true})",
+                       R"({"items": {}, "nullable": true, "type": "array"})"));
+    // one that says something, and one that no `type` of an array is beside, are the schema's
+    BOOST_TEST(!same_in(js::dialect::openapi3_0, array,
+                        R"({"type": "array", "items": {"type": "string"}})"));
+    BOOST_TEST(
+        !same_in(js::dialect::openapi3_0, array, R"({"type": "array", "items": {"title": "T"}})"));
+    BOOST_TEST(!same_in(js::dialect::openapi3_0, "{}", R"({"items": {}})"));
+    BOOST_TEST(!same_in(js::dialect::openapi3_0, R"({"type": "object"})",
+                        R"({"type": "object", "items": {}})"));
+    // the other dialects need none, and the emitter writes none there
+    BOOST_TEST(!same_in(js::dialect::draft2020_12, array, supplied));
+    BOOST_TEST(!same_in(js::dialect::draft4, array, supplied));
+}
+
 }  // namespace
 
 int main() {
@@ -555,6 +582,7 @@ int main() {
     defs_and_ignored_are_left_out();
     built_payloads();
     modulo_the_emitter_s_rewrites();
+    items_supplied_in_openapi();
     deep_graphs_never_reach_the_stack();
     allocation_is_the_callers();
     dynamic_scope_cycles();

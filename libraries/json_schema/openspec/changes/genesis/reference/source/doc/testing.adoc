@@ -36,10 +36,18 @@ with the validation result, checks the structure for the requested format,
 and applies the official output schema. A structural failure names the
 format and the JSON Pointer into the report. Disagreement among validation
 modes and invalid reports always fail the run. The runner records the list
-from a native run under explicit rules for each reason. The round-trip runner
-emits each compiled schema and compiles it again without the first registry, so
-that a document the emitter lost is not found there; its list also holds the
-schemas that the emitter refuses.
+from a native run under explicit rules for each reason.
+
+A round-trip runner for each dialect emits each compiled schema into the
+dialect itself and compiles it again without the first registry, so that a
+document the emitter lost is not found there; the components of OpenAPI 3.0 go
+in a whole document, as a program places them. Its list,
+`test/known_failures/<dialect>-round-trip.json`, also holds the schemas that
+the emitter refuses. `suite-cross-dialect` emits the schemas of each dialect's
+required tests into every other dialect: a verdict that changes fails the run,
+and a schema that the target has no form for is counted. The suite's annotation
+tests run in the five dialects that they name, and its output tests in 2019-09
+and 2020-12.
 
 The other tests prove the rest of the page: the numbers against an exact
 oracle, the regex backend against V8 (<<json_schema-regex>>), what each call

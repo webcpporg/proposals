@@ -109,8 +109,9 @@ change is checked against.
 
 The dialect's list, `test/known_failures/<dialect>.json` (`<dialect>` is
 `draft2020-12`, `draft2019-09`, `draft7`, `draft6`, `draft4` or `openapi3-0`),
-is written by the runner itself, from a native run at the
-superproject's root, then laid out:
+and that of its round trip, `<dialect>-round-trip.json`, whose program is
+`suite-<dialect>-round-trip`, are written by the runner itself, from a native
+run at the superproject's root, then laid out:
 
 ```sh
 b2 -a --build-dir=bin/record libs/json_schema/test//suite-draft2020-12
@@ -127,7 +128,7 @@ location and detail. Disagreement between validation modes and bad output
 always fail, including in `--record` mode.
 
 The current rules cover, in every dialect, the permanent decimal64_t precision
-refusal; and, in the 2020-12 round trip, what the emitter cannot say of a
-vocabulary switched off, of one that makes `format` assert, and of a 2019-09
-document. A wrong verdict has no rule: a dialect is no reason. Changes to
+refusal; and, in the round trips, what the emitter cannot say: in 2020-12 and
+2019-09 of a vocabulary switched off, and in 2020-12 of one that makes `format`
+assert and of a 2019-09 document. A wrong verdict has no rule: a dialect is no reason. Changes to
 those rules accompany the work that changes the supported behavior.

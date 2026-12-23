@@ -4,8 +4,8 @@
 // accompanying file LICENSE_1_0.txt or copy at
 // https://www.boost.org/LICENSE_1_0.txt)
 
-// What a validation annotates: the official annotation suite for 2020-12, then what it leaves
-// out: the values the applicators compute, where nothing is annotated, and what a run costs.
+// What a validation annotates: the official annotation suite for every dialect it has, then what it
+// leaves out: the values the applicators compute, where nothing is annotated, and what a run costs.
 
 #include <webcpp/json_schema.hpp>
 
@@ -19,6 +19,7 @@
 #include <boost/static_string/static_string.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -37,6 +38,25 @@ namespace {
 const js::validator_for<js::draft2020_12> validator;
 
 // ---- the official suite
+
+/**
+ A dialect of the annotation suite: the version its "compatibility" compares, the word for a
+ schema's URI, and how many assertions the suite has for it.
+*/
+struct suite_dialect {
+    js::dialect tag;
+    int version;
+    std::string_view id;
+    int assertions;
+};
+
+constexpr auto annotated_dialects = std::to_array<suite_dialect>({
+    {.tag = js::dialect::draft2020_12, .version = 2020, .id = "$id", .assertions = 84},
+    {.tag = js::dialect::draft2019_09, .version = 2019, .id = "$id", .assertions = 62},
+    {.tag = js::dialect::draft7, .version = 7, .id = "$id", .assertions = 31},
+    {.tag = js::dialect::draft6, .version = 6, .id = "$id", .assertions = 23},
+    {.tag = js::dialect::draft4, .version = 4, .id = "id", .assertions = 17},
+});
 
 int number_of(std::string_view digits) {
     int n = 0;
@@ -71,7 +91,8 @@ bool admits_all(std::string_view compatibility, int version) {
 }
 
 // Each resource's URI and the pointer of its root in the document, as a URI fragment.
-std::map<std::string, std::string> resource_pointers(const boost::json::value& schema) {
+std::map<std::string, std::string> resource_pointers(const boost::json::value& schema,
+                                                     std::string_view id_keyword) {
     struct item {
         const boost::json::value* value;
         std::pmr::string pointer;
@@ -88,7 +109,7 @@ std::map<std::string, std::string> resource_pointers(const boost::json::value& s
         if (object == nullptr) {
             continue;
         }
-        if (const auto* id = object->if_contains("$id"); id != nullptr && id->is_string()) {
+        if (const auto* id = object->if_contains(id_keyword); id != nullptr && id->is_string()) {
             boost::static_strings::static_string<4096> absolute;
             BOOST_TEST(js::boost_url<>::resolve(it.base, id->get_string(), absolute).has_value());
             it.base.assign(absolute.data(), absolute.size());
@@ -137,12 +158,12 @@ boost::json::object found_by(const js::outcome& outcome, const boost::json::obje
     return found;
 }
 
-int run_case(const boost::json::object& c) {
-    const auto schema = validator.compile(c.at("schema"));
+int run_case(const js::validator& every, const suite_dialect& in, const boost::json::object& c) {
+    const auto schema = every.compile(c.at("schema"), {.default_dialect = in.tag});
     if (!BOOST_TEST(schema.has_value())) {
         return 0;
     }
-    const auto resources = resource_pointers(c.at("schema"));
+    const auto resources = resource_pointers(c.at("schema"), in.id);
     int assertions = 0;
     const auto& description = c.at("description").as_string();
     for (const auto& t : c.at("tests").as_array()) {
@@ -157,14 +178,15 @@ int run_case(const boost::json::object& c) {
             const auto& assertion = a.as_object();
             const boost::json::object found = found_by(*outcome, assertion, resources);
             if (!BOOST_TEST_EQ(boost::json::value(found), assertion.at("expected"))) {
-                std::printf("in %s\n", description.c_str());
+                std::printf("in %d: %s\n", in.version, description.c_str());
             }
         }
     }
     return assertions;
 }
 
-void the_official_suite() {
+void the_official_suite(const suite_dialect& in) {
+    const js::validator every;
     const std::filesystem::path tests =
         std::filesystem::path(WEBCPP_TEST_JSON_SCHEMA_TEST_SUITE) / "annotations" / "tests";
     int assertions = 0;
@@ -174,14 +196,14 @@ void the_official_suite() {
         for (const auto& c : whole.at("suite").as_array()) {
             const auto& o = c.as_object();
             const auto* compatibility = o.if_contains("compatibility");
-            if (compatibility != nullptr && !admits_all(compatibility->as_string(), 2020)) {
+            if (compatibility != nullptr && !admits_all(compatibility->as_string(), in.version)) {
                 continue;
             }
-            assertions += run_case(o);
+            assertions += run_case(every, in, o);
         }
     }
-    std::printf("annotation suite: %d assertions\n", assertions);
-    BOOST_TEST_EQ(assertions, 84);
+    std::printf("annotation suite, %d: %d assertions\n", in.version, assertions);
+    BOOST_TEST_EQ(assertions, in.assertions);
 }
 
 // ---- what the suite leaves out
@@ -435,7 +457,9 @@ void a_failed_node_copies_nothing() {
 }  // namespace
 
 int main() {
-    the_official_suite();
+    for (const suite_dialect& each : annotated_dialects) {
+        the_official_suite(each);
+    }
     the_names_an_applicator_evaluated();
     one_name_in_two_objects();
     the_items_an_applicator_evaluated();

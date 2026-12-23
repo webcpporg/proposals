@@ -202,6 +202,26 @@ void a_vocabulary_that_asserts() {
     BOOST_TEST_EQ(reason("draft2019-09", "", "format", "emit_refusal"), "");
 }
 
+// The one case whose meta-schema leaves the validation vocabulary out, in the suites of the two
+// dialects that have vocabularies.
+void a_vocabulary_switched_off() {
+    const suite::test_id id{
+        .file = "vocabulary.json",
+        .case_description = "schema that uses custom metaschema with with no validation vocabulary",
+        .test_description = "no validation: valid number",
+    };
+    const auto reason = [&id](std::string_view dialect) {
+        return suite::recordable_reason(
+            dialect, id,
+            js::detail::make_diagnostic(js::errc::unrepresentable, "/properties/numberProperty",
+                                        "minimum"),
+            "emit_refusal");
+    };
+    BOOST_TEST(reason("draft2020-12").starts_with("permanent until the IR names a resource's"));
+    BOOST_TEST_EQ(reason("draft2019-09"), reason("draft2020-12"));
+    BOOST_TEST_EQ(reason("draft7"), "");
+}
+
 // The draft 4 cases that mean the same in OpenAPI 3.0: the Schema Object's keywords, wherever a
 // schema is, and references inside the schema alone.
 void draft_4_cases_of_openapi() {
@@ -463,6 +483,48 @@ void a_reload_has_no_registry() {
     BOOST_TEST_EQ(lost.why, "reload refused: /$ref urn:ext");
 }
 
+// Only a reference into the components is moved, wherever it is.
+void references_into_components() {
+    boost::json::value schema = boost::json::parse(R"({
+        "$ref": "#/components/schemas/a",
+        "allOf": [{"not": {"$ref": "#/components/schemas/b"}}, {"$ref": "#/definitions/a"}],
+        "properties": {"$ref": {"title": "#/components/schemas/c"}}
+    })");
+    suite::point_into(schema, "urn:u");
+    BOOST_TEST_EQ(schema, boost::json::parse(R"({
+        "$ref": "urn:u#/components/schemas/a",
+        "allOf": [{"not": {"$ref": "urn:u#/components/schemas/b"}}, {"$ref": "#/definitions/a"}],
+        "properties": {"$ref": {"title": "#/components/schemas/c"}}
+    })"));
+}
+
+// OpenAPI 3.0 is read again with its components, and with nothing but them.
+void a_reload_has_the_components() {
+    const js::validator validator;
+    const js::compile_options options{.default_dialect = js::dialect::openapi3_0};
+    const auto schema = validator.compile(boost::json::parse(R"({
+        "properties": {"child": {"$ref": "#"}, "names": {"type": "array"}},
+        "additionalProperties": false
+    })"),
+                                          options);
+    webcpp::test::require(BOOST_TEST(schema.has_value()));
+    const auto whole = suite::round_trip(validator, *schema, js::dialect::openapi3_0, options);
+    BOOST_TEST_EQ(whole.why, "");
+    if (!whole.reloaded || !*whole.reloaded) {
+        BOOST_ERROR("the schema is not compiled again");
+        return;
+    }
+    const js::schema& again = **whole.reloaded;
+    BOOST_TEST(again.is_valid(boost::json::parse(R"({"child": {"names": []}})")));
+    BOOST_TEST(!again.is_valid(boost::json::parse(R"({"child": {"a": []}})")));
+
+    auto out = js::emit(schema->ir(), js::dialect::openapi3_0);
+    webcpp::test::require(BOOST_TEST(out.has_value()));
+    BOOST_TEST(!out->components.empty());
+    out->components.clear();
+    BOOST_TEST(!suite::reload(validator, *out, js::dialect::openapi3_0, options).has_value());
+}
+
 }  // namespace
 
 int main() {
@@ -471,11 +533,14 @@ int main() {
     reasons_of_each_dialect();
     a_document_of_another_dialect();
     a_vocabulary_that_asserts();
+    a_vocabulary_switched_off();
     draft_4_cases_of_openapi();
     openapi_refusals();
     malformed_reports_fail_even_under_a_permissive_schema();
     round_trip_mode();
     round_trip_findings();
     a_reload_has_no_registry();
+    references_into_components();
+    a_reload_has_the_components();
     return boost::report_errors();
 }

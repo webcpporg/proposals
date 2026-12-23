@@ -19,6 +19,7 @@
 #include <webcpp/json_schema/detail/memory/inline_stack.hpp>
 #include <webcpp/json_schema/detail/numbers/compare.hpp>
 #include <webcpp/json_schema/detail/numbers/decompose.hpp>
+#include <webcpp/json_schema/dialects/dialect.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
 #include <webcpp/json_schema/ir/ids.hpp>
 #include <webcpp/json_schema/ir/keyword.hpp>
@@ -358,10 +359,29 @@ private:
         };
     }
 
-    // The comparable keywords of a node, sorted: their order is not compared (rules 1 and 4).
+    static bool holds_array(const ir::keyword& kw) noexcept {
+        const auto* types = std::get_if<ir::types>(&kw.data);
+        return types != nullptr && types->set.contains(ir::type_set::array);
+    }
+
+    // Whether `kw`, a keyword of the node `id`, is the empty `items` that the emitter supplies
+    // beside the `type` of an array of OpenAPI 3.0 (rule 5).
+    static bool is_supplied(const document& d, ir::node_id id, const ir::keyword& kw) {
+        const auto* items = std::get_if<ir::subschema>(&kw.data);
+        const ir::resource& in = d.resources()[static_cast<std::size_t>(d.at(id).resource)];
+        if (kw.kind != ir::keyword_kind::items || items == nullptr ||
+            in.source_dialect != dialect::openapi3_0) {
+            return false;
+        }
+        return d.at(items->schema).kind == ir::node_kind::object &&
+               std::ranges::none_of(d.keywords(items->schema), is_comparable, &ir::keyword::kind) &&
+               std::ranges::any_of(d.keywords(id), holds_array);
+    }
+
+    // The comparable keywords of a node, sorted: their order is not compared (rules 1, 4 and 5).
     static void list_keywords(const document& d, ir::node_id id, keyword_list& out) {
         for (const ir::keyword& kw : d.keywords(id)) {
-            if (is_comparable(kw.kind)) {
+            if (is_comparable(kw.kind) && !is_supplied(d, id, kw)) {
                 out.push_back(read(d, kw));
             }
         }
@@ -580,6 +600,8 @@ namespace webcpp::json_schema::ir {
  4. The keywords of kind `ignored` are not compared, nor are the keywords' names (but for the
     kinds `unknown` and `user`), their sources, the pointers, the URIs of references and the URIs
     of resources.
+ 5. In OpenAPI 3.0, where an array must have an `items`, an empty one beside a `type` of `array` is
+    as none: the emitter supplies it.
 
  Dynamic references compare their form, name, bookended flag and initial target. A bookended
  reference also compares the target selected by the outermost dynamic anchor on each path.

@@ -38,6 +38,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -139,7 +140,7 @@ inline std::string_view recordable_reason(std::string_view dialect, const test_i
                                           const js::diagnostic& error, std::string_view kind) {
     // A vocabulary a custom meta-schema switched off: its keywords were loaded as annotations,
     // and written under their names in a schema of the standard dialect they would assert.
-    if (dialect == "draft2020-12" && id.file == "vocabulary.json" &&
+    if ((dialect == "draft2020-12" || dialect == "draft2019-09") && id.file == "vocabulary.json" &&
         id.case_description ==
             "schema that uses custom metaschema with with no validation vocabulary" &&
         is_vocabulary_test(id.test_description) && kind == "emit_refusal" &&
@@ -389,11 +390,64 @@ struct round_trip_of {
     std::optional<compiled_of<Validator>> reloaded;
 };
 
+/** The URI of the document that holds the components of what is emitted as OpenAPI 3.0. */
+inline constexpr std::string_view components_uri = "urn:webcpp:components";
+
+/** Points every `$ref` of `schema` to a component, `#/components/...`, into the document `uri`. */
+inline void point_into(boost::json::value& schema, std::string_view uri) {
+    std::vector<boost::json::value*> work{&schema};
+    while (!work.empty()) {
+        boost::json::value& value = *work.back();
+        work.pop_back();
+        if (auto* array = value.if_array()) {
+            for (auto& item : *array) {
+                work.push_back(&item);
+            }
+        }
+        if (auto* object = value.if_object()) {
+            for (auto& member : *object) {
+                auto* text = member.value().if_string();
+                if (member.key() == "$ref" && text != nullptr &&
+                    text->starts_with("#/components/")) {
+                    text->insert(0, uri);
+                }
+                work.push_back(&member.value());
+            }
+        }
+    }
+}
+
+/**
+ Compiles what was emitted as `target`, without the registry of `compile`: the text holds every
+ document it refers to, and one that the emitter lost would be found there again.
+
+ The components of OpenAPI 3.0 are given as a program gives them, in a whole document, which the
+ references of the schema then point into.
+*/
+template <class Validator, class Options>
+compiled_of<Validator> reload(const Validator& validator, js::emitted& out, js::dialect target,
+                              Options compile) {
+    std::remove_pointer_t<decltype(compile.registry)> registry;
+    compile.default_dialect = target;
+    compile.registry = nullptr;
+    if (target == js::dialect::openapi3_0) {
+        const boost::json::object document{
+            {"openapi", "3.0.4"},
+            {"info", {{"title", "components"}, {"version", "1"}}},
+            {"paths", boost::json::object()},
+            {"components", {{"schemas", out.components}}},
+        };
+        if (const auto added = registry.add(components_uri, document); !added) {
+            return added.error();
+        }
+        point_into(out.schema, components_uri);
+        compile.registry = &registry;
+    }
+    return validator.compile(out.schema, compile);
+}
+
 /**
  Emits `schema` as `target`, compiles the text with `compile` and compares the two graphs.
-
- The registry of `compile` is left out: what is emitted holds every document it refers to, and one
- that it lost would be found there again.
 
  @return The schema compiled again, and a reason when there is none or it is not equivalent.
 */
@@ -401,15 +455,12 @@ template <class Validator, class Schema, class Options>
 round_trip_of<Validator> round_trip(const Validator& validator, const Schema& schema,
                                     js::dialect target, const Options& compile) {
     round_trip_of<Validator> result;
-    const auto out = js::emit(schema.ir(), target);
+    auto out = js::emit(schema.ir(), target);
     if (!out) {
         result.refused = out.error();
         return result;
     }
-    Options again = compile;
-    again.default_dialect = target;
-    again.registry = nullptr;
-    result.reloaded.emplace(validator.compile(out->schema, again));
+    result.reloaded.emplace(reload(validator, *out, target, compile));
     if (!*result.reloaded) {
         result.why = "reload refused: " + std::string(result.reloaded->error().where) + " " +
                      std::string(result.reloaded->error().what);
