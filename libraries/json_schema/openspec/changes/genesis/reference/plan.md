@@ -12912,6 +12912,23 @@ $G commit -m "json_schema: formats through webcpp::lexical, as annotations or as
 
 ### Task E5.6: User vocabularies
 
+> **Done 2026-12-23.** It differs from the text below, and PD21 has the rules it settled:
+>
+> - `emit` takes the vocabularies in its options, `basic_emit_options<Traits>::vocabularies`, of
+>   which `emit_options` is the alias with the default traits: the test's `written_back` calls it
+>   without them, and the IR, which holds a keyword's place alone, cannot name its `write`;
+> - `write` answers an object of members, as that test has it, and not the keyword's value, as
+>   the header said;
+> - a name in conflict is refused in `detail/loader/user_keywords.hpp`, which finds the keywords
+>   by name; `detail/user_keyword.hpp` finds one by its place, for the compiler and the emitter;
+> - `resource_dialect::listed` holds the `$vocabulary` a resource is read by, and a required URI of
+>   the options' vocabularies is known;
+> - an own error ends the run of the VM, `next::fault`, and `detail/loader/meta_check.hpp` passes
+>   one of a custom meta-schema on;
+> - `vocabulary_throw_test` covers functions that throw, and the test of the emitter's part is
+>   `vocabulary_test`'s;
+> - the page's section, `doc/vocabularies.adoc`, is written here, without its example.
+
 Runs alongside E5.1 to E5.5, E5.7 and E5.8 (slug `vocabularies`).
 
 **Files:**
@@ -15533,8 +15550,8 @@ After E5.18.
 
 **Files:**
 - Create:
-  - `doc/dialects.adoc`, `doc/vocabularies.adoc` (`doc/formats.adoc` is there since E5.5,
-    and gains content and its example);
+  - `doc/dialects.adoc` (`doc/formats.adoc` is there since E5.5, and gains content and its
+    example; `doc/vocabularies.adoc` since E5.6, and gains its example);
   - `example/json_schema_dialects.cpp`, `example/json_schema_formats.cpp`,
     `example/json_schema_vocabulary.cpp`, each with its `.expected`.
 - Modify:
@@ -15984,6 +16001,10 @@ the owner. `design.md` lists the rules. The one place where the code follows the
 specification of this change and not the dialect's: under 2020-12's `format-assertion`
 vocabulary a format the set does not hold annotates, where that dialect asks for a failure. The
 owner kept that for now on 2026-12-23.
+
+**PD21. User vocabularies (E5.6),** settled while writing them and not yet judged by the
+owner. `design.md` lists the rules. Two change what this plan had: the emitter is given the
+vocabularies of the document's load, and the compiler refuses a document without them.
 
 ## What the owner must decide
 

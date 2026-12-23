@@ -279,21 +279,21 @@ A resource's dialect SHALL be its `$schema`, else the enclosing resource's, else
 - **THEN** every verdict and every outcome is identical to a single-threaded run
 
 ### Requirement: is_valid
-`basic_schema::is_valid(instance, options, allocator)` SHALL return `bool`, stop at the first failure (`allOf` at the first failing child, `anyOf` at the first passing one unless an `unevaluated*` consumer needs its annotations, `oneOf` at the second passing one), record nothing and build no message. A user keyword's own error MUST make it `false`.
+`basic_schema::is_valid(instance, options, allocator)` SHALL return `bool`, stop at the first failure (`allOf` at the first failing child, `anyOf` at the first passing one unless an `unevaluated*` consumer needs its annotations, `oneOf` at the second passing one), record nothing and build no message. A user keyword's own error, where it reaches one, MUST make it `false`, whatever applicator is around it.
 
 #### Scenario: A failing instance
 - **WHEN** `{"type": "object", "required": ["name"]}` checks `{"age": 3}` with `is_valid`
 - **THEN** it returns `false`, and no error or message is built
 
 ### Requirement: validate
-`basic_schema::validate(instance, options, allocator)` SHALL return `result<outcome>` collecting what `validate_options::what` asks (`errors`, `errors_and_annotations`, `everything`), evaluating failing branches in full so every error is reported. It MUST fail as a `result` only with a user keyword's own error, carrying the keyword's location; a verdict is never an error.
+`basic_schema::validate(instance, options, allocator)` SHALL return `result<outcome>` collecting what `validate_options::what` asks (`errors`, `errors_and_annotations`, `everything`), evaluating failing branches in full so every error is reported. It MUST fail as a `result` only with a user keyword's own error, wherever in the schema that keyword is, with the error's code, the keyword's location and its name; a verdict is never an error.
 
 #### Scenario: Every error is reported
 - **WHEN** `{"properties": {"a": {"type": "string"}, "b": {"minimum": 3}}}` validates `{"a": 1, "b": 1}`
 - **THEN** the outcome is invalid with two errors, at `/a` and `/b`
 
 ### Requirement: The two modes agree
-For every instance and schema, `is_valid` SHALL return the same verdict as `validate(...)->valid()`. The suite runner MUST check this on every test of every runner.
+For every instance and schema to which `validate` gives an outcome, `is_valid` SHALL return the same verdict as `validate(...)->valid()`. Where `validate` fails with a user keyword's own error, `is_valid` is `false`, or `true` when its verdict was known before it reached that keyword. The suite runner MUST check this on every test of every runner.
 
 #### Scenario: Agreement over the suite
 - **WHEN** a suite runner validates a test
@@ -746,7 +746,7 @@ Each keyword that applies to one instance type SHALL open with `type_guard <type
 - **THEN** the root block holds one `loop_properties` naming one name and an additional block
 
 ### Requirement: Opcode values are fixed
-`detail::opcode` SHALL number instructions from 0 (`ret` 0, `type_guard` 1, `fail` 2, `assert_type` 3 to `assert_dependent_required` 17, `all_of` 18 to `if_then_else` 22, `loop_properties` 23 to `loop_contains` 27), each later instruction (`jump` 28, `dynamic_jump` 29, `annotate` 32, `loop_unevaluated_properties` 34, `loop_unevaluated_items` 35, `assert_format` 36, `assert_content`, `call_user`, `assert_enum_hash`) MUST take a new value.
+`detail::opcode` SHALL number instructions from 0 (`ret` 0, `type_guard` 1, `fail` 2, `assert_type` 3 to `assert_dependent_required` 17, `all_of` 18 to `if_then_else` 22, `loop_properties` 23 to `loop_contains` 27), each later instruction (`jump` 28, `dynamic_jump` 29, `annotate` 32, `loop_unevaluated_properties` 34, `loop_unevaluated_items` 35, `assert_format` 36, `call_user` 37, `assert_content`, `assert_enum_hash`) MUST take a new value.
 
 #### Scenario: opcode_name
 - **WHEN** `opcode_name(opcode::not_)` is called
@@ -920,18 +920,36 @@ A `format` SHALL assert when `format_payload::assertion` is set (by a meta-schem
 - **THEN** the instance is invalid with an error of kind `content`
 
 ### Requirement: User vocabularies
-A program SHALL register vocabularies in `compile_options::vocabularies`: a URI, keywords (`name`, `check` at load, `validate`, `applies_to` types, `annotates`, optional `write`) and an activation, `always` or `when_declared` (only where the meta-schema lists its URI). A user keyword MUST load as `keyword_kind::user` and compile to `call_user`, its value data, never a subschema.
+A program SHALL register vocabularies in `compile_options::vocabularies`: a URI, keywords (`name`, `check` at load, `validate`, `applies_to` types, `annotates`, optional `write`) and an activation, `always` or `when_declared` (only where the meta-schema lists its URI, with either value). A `$vocabulary` that requires the URI of a registered vocabulary is understood, whatever that one's activation. A user keyword MUST load as `keyword_kind::user` and compile to `call_user`, its value data, never a subschema.
+
+`validate` SHALL be asked once for each value the plan applies the keyword to, and only for one of a type in `applies_to`, where a number with no fraction is an `integer`; a value of another type passes and is not annotated. With `annotates`, a value of those types that passes MUST be annotated with the keyword's value. What a dialect does with every keyword it SHALL do with these: one beside a `$ref` is ignored up to draft 7. A user keyword active in a custom meta-schema checks the schemas that use it.
+
+The vocabularies and their keywords must outlive the call they are given to, and the `validate` of a keyword every schema compiled with it. A document names a user keyword by its place in the vocabularies of its load: compiling it with others, or with none, MUST be `errc::unknown_vocabulary` at the keyword, and a user keyword without a value `errc::invalid_ir`.
 
 #### Scenario: A keyword of a user vocabulary
 - **WHEN** a vocabulary declares `even` validating integers and `{"even": true}` validates `3`
 - **THEN** the outcome holds an error of kind `user` at `/even`
 
+#### Scenario: A vocabulary active where it is declared
+- **WHEN** a vocabulary active `when_declared` has the keyword `even`, and `{"even": true}` is compiled once under a custom meta-schema that lists its URI and once without
+- **THEN** `3` is invalid under the first schema and valid under the second, where `even` is an unknown keyword
+
+#### Scenario: A document compiled without its vocabularies
+- **WHEN** a document loaded with a user vocabulary is compiled with default options
+- **THEN** the compile fails with `unknown_vocabulary`, `where` the keyword's location and `what` its name
+
 ### Requirement: User keyword failures and conflicts
-A user keyword's `check` error SHALL refuse the load naming the keyword. Its `validate` error MUST make `validate()` fail with that error at the keyword's location and `is_valid` answer `false`. A name an active official keyword or another user keyword already takes is `errc::vocabulary_conflict`.
+A user keyword's `check` error SHALL refuse the load, as `errc::invalid_keyword_value` naming the keyword. Its `validate` error MUST make `validate()` fail with that error at the keyword's location and `is_valid` answer `false`; in the check of a schema by a custom meta-schema it MUST refuse the schema with that error, `where` starting with the meta-schema's URI.
+
+A name that the dialect of a resource reads there, or that another user keyword active there has, SHALL be `errc::vocabulary_conflict`, `where` `options` and `what` the name, whether or not the schema has the keyword, and before the schema is checked against its meta-schema. A name the resource's dialect does not read, a vocabulary left out included, is free.
 
 #### Scenario: A user keyword named type
 - **WHEN** a vocabulary active always declares a keyword `type`
 - **THEN** the load fails with `vocabulary_conflict`
+
+#### Scenario: A user keyword that cannot decide
+- **WHEN** `{"anyOf": [true, {"even": true}]}` is asked about a value for which `even` answers an error
+- **THEN** `validate` fails with that error, `where` `/anyOf/1/even`, and `is_valid` answers `true`, which the first alternative decides
 
 ### Requirement: The emitter writes each dialect's forms
 `js::emit(document, [root,] dialect, options)` SHALL write the target's forms: `$defs` or `definitions` (OpenAPI 3.0: `emitted::components`), `prefixItems` or array `items` with `additionalItems`, numeric or draft 4's boolean `exclusiveMaximum`, `$dynamicRef` or `$recursiveRef`, split dependents or `dependencies`, `const` or a one-value `enum`, boolean nodes or `{}`/`{"not": {}}`, `nullable` for OpenAPI 3.0. In draft 4 and OpenAPI 3.0 a boolean node SHALL be written as a boolean where the dialect reads one, in `additionalProperties` and draft 4's `additionalItems`.
@@ -968,6 +986,17 @@ A user keyword's `check` error SHALL refuse the load naming the keyword. Its `va
 - **WHEN** a schema with an empty `required` or `enum` list is emitted to OpenAPI 3.0
 - **THEN** the emitter omits the empty `required` and writes the empty `enum` as a final always-false `allOf` clause
 
+### Requirement: User keywords in an emitted schema
+`emit` SHALL copy a user keyword, name and value, unless `emit_options::vocabularies` has a `write` for it. `write` is given the value, the target and the output's storage, and answers an object: its members MUST be written as they are in the keyword's place, after the node's other keywords, and none leaves the keyword out. An error, a value that is not an object, a member the node already has, or one named `x-webcpp-dropped` makes the keyword unrepresentable. Vocabularies that do not have the keyword where the document says MUST be refused as `errc::unknown_vocabulary`, under `unrepresentable::drop` too.
+
+#### Scenario: A user keyword written as an official one
+- **WHEN** `{"x-divisibleBy": 3}` is loaded and emitted with a vocabulary whose `write` answers `{"multipleOf": <the value>}`
+- **THEN** the result is `{"multipleOf": 3}`
+
+#### Scenario: A user keyword without a form
+- **WHEN** a user keyword named `rule` that has no `write` is emitted to OpenAPI 3.0
+- **THEN** the emission fails with `unrepresentable`, `what` `rule`
+
 ### Requirement: The storage of an emitted schema
 `emit` SHALL write every value of its output in `emit_options::storage` when one is given, and otherwise in a trivially deallocating arena over the default memory resource, which the returned `emitted` owns and which outlives what was written before a refusal. Its working tables SHALL use `emit_options::scratch`, or the default memory resource, and be given back before it returns. Nothing MUST be allocated elsewhere. `emitted` SHALL be movable and not copyable, and MUST free its values before its arena.
 
@@ -982,9 +1011,9 @@ A user keyword's `check` error SHALL refuse the load naming the keyword. Its `va
 ### Requirement: Unrepresentable features
 What a target cannot express SHALL be `errc::unrepresentable` naming the node by default. Under `unrepresentable::drop` the keyword MUST be left out and its name added to the node's `"x-webcpp-dropped"` array. In drafts 4 to 7 a `$ref` SHALL be written in `allOf` when the node also has siblings that assert, an `$id` or an anchor, or definitions that hold one, since those dialects read nothing beside a `$ref`. OpenAPI 3.0 SHALL use that form for any emitted siblings, including annotations and drop reports.
 
-OpenAPI 3.0 SHALL emit built-in keywords only when its Schema Object or Reference Object has a form for them. Raw unknown and user keywords MUST be specification extensions named with `x-`. Keywords recorded as ignored are omitted when emitting to OpenAPI 3.0.
+OpenAPI 3.0 SHALL emit built-in keywords only when its Schema Object or Reference Object has a form for them. Raw unknown keywords and copied user ones MUST be specification extensions named with `x-`. Keywords recorded as ignored are omitted when emitting to OpenAPI 3.0.
 
-An unknown keyword MUST NOT be written under a name the target reads as its own keyword by default, `definitions` and `dependencies` in 2019-09 and 2020-12 included. An `ignored` keyword SHALL be written only into its own dialect, and only where that ignores it again: MUST NOT be written beside a `$ref` that goes into an `allOf`, nor in place of the definitions the output holds.
+An unknown keyword, or a copied user one, MUST NOT be written under a name the target reads as its own keyword by default, `definitions` and `dependencies` in 2019-09 and 2020-12 included. An `ignored` keyword SHALL be written only into its own dialect, and only where that ignores it again: MUST NOT be written beside a `$ref` that goes into an `allOf`, nor in place of the definitions the output holds.
 
 A `format` that a vocabulary makes assert has no form in any dialect, since no official meta-schema asserts formats: written as an ordinary one, its reader would accept what the schema refuses.
 

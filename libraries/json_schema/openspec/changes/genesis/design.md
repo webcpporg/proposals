@@ -372,7 +372,7 @@ inert in drafts 4 to 7, and are refused in OpenAPI 3.0 and v1 (except `x-`), wit
 `unknown_keywords` (dialect default, annotate, ignore, reject). A public extension point lets a
 user register a vocabulary (its URI, keywords with a `check`, a `validate`, the types it
 applies to, whether it annotates, an optional `write` for the emitter, and an activation
-`always` or `when_declared`), compiled to `call_user`; zod's refinements use it.
+`always` or `when_declared`), compiled to `call_user`; zod's refinements use it. PD21 has the rest of the rules.
 
 - **Why:** the compiler, the emitter and zod read one IR; no consumer reads the source dialect
   for semantics, so every difference is an explicit field ([ir-3]).
@@ -553,6 +553,23 @@ with a slice of the suite passing on every target.
     constructor in Boost 1.92; options that name another set still are.
   - `load` ignores `format_assertion` and `formats`, which a compile alone reads.
   - The emitter refuses a `format` that a vocabulary makes assert, or drops it on request.
+- **PD21:** user vocabularies (E5.6, 2026-12-23; not yet judged by the owner).
+  - The IR holds a user keyword by its place in the options' vocabularies, and no pointer, so
+    what compiles or emits a document is given the vocabularies of its load. The compiler refuses
+    others, or none, as `unknown_vocabulary`; the emitter refuses others, and with none copies.
+    So `emit_options` is now the alias of a template on the traits.
+  - `write` answers an object, whose members replace the keyword; `{}` leaves it out. An error of
+    its own is not passed on: the keyword is unrepresentable.
+  - A keyword that annotates does it from its own instruction, so that `validate` is asked once
+    for each value, and only on a value of its types.
+  - `integer` in `applies_to` is by value, `9.0` too, in every dialect, draft 4 included.
+  - A conflict of names is the program's mistake: it is looked for in each dialect the schema
+    uses, whatever the schema holds, and told before the check by the meta-schema.
+  - An error of `validate` ends the validation also in a branch that would not count, and
+    `is_valid` may accept before it reaches that keyword.
+  - A vocabulary of the options is known to every `$vocabulary`, and active in one that lists it
+    as `false`, as an official one is.
+  - User keywords active in a custom meta-schema assert when it checks a schema.
 
 ## Risks / Trade-offs
 
@@ -609,6 +626,7 @@ Rollback: the change is a proposal; withdrawing it archives
 - The owner's go to revive the library, and where its canonical local repository lives now.
 - Amendment A1 (numbers, the exact decimal of the shortest text), which E1.2 implements; and A2
   (`format_entry::check_in`), which E5.5 implements.
+- PD21.
 - PD20, and whether a schema under 2020-12's `format-assertion` vocabulary is to be refused for
   a format the set does not hold: that dialect asks for a failure (validation, 7.2.3), and
   this specification annotates, which the owner kept for now on 2026-12-23.

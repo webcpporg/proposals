@@ -75,7 +75,7 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [x] 5.3 Draft 4 whole (plan: Task E5.3)
 - [x] 5.4 OpenAPI 3.0 whole, and its page (plan: Task E5.4)
 - [x] 5.5 Formats through `webcpp::lexical`, `default_formats()` and `format_entry::check_in` (plan: Task E5.5)
-- [ ] 5.6 User vocabularies (plan: Task E5.6)
+- [x] 5.6 User vocabularies (plan: Task E5.6)
 - [x] 5.7 The fuzz lane (plan: Task E5.7)
 - [x] 5.8 The Bowtie harness and its lane (plan: Task E5.8)
 - [ ] 5.8b Verdicts compared with Hyperjump and Corvus over generated schemas, the own lane `differential` (plan: Task E5.8b)
