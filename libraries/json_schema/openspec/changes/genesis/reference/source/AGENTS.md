@@ -34,8 +34,9 @@ change is checked against.
   the diagnostic. Unexpected failures and stale entries fail the run. A
   list is recorded from a native run, never edited by hand.
 - **The meta-schemas are not webcpp's text.** The JSON files of `meta_schemas/`
-  are the official ones, byte for byte, under the BSD 3-Clause License
-  (`LICENSE-JSON-SCHEMA.txt`), the one exception to webcpp's rule that a
+  are the official ones, byte for byte: JSON Schema's under the BSD 3-Clause
+  License (`LICENSE-JSON-SCHEMA.txt`), OpenAPI 3.0's under the Apache License
+  2.0 (`LICENSE-OPENAPI.txt`), the two exceptions to webcpp's rule that a
   library of its own has no `LICENSE-<ORIGIN>.txt`. `meta_schemas/generate.py`
   alone writes the headers of `detail/meta_schemas/`, from files whose SHA-256
   `meta_schemas/README.md` records, which also says how to change them.
@@ -101,7 +102,8 @@ change is checked against.
 ## Recording the known failures
 
 The dialect's list, `test/known_failures/<dialect>.json` (`<dialect>` is
-`draft2020-12`), is written by the runner itself, from a native run at the
+`draft2020-12`, `draft2019-09`, `draft7`, `draft6`, `draft4` or `openapi3-0`),
+is written by the runner itself, from a native run at the
 superproject's root, then laid out:
 
 ```sh
@@ -118,7 +120,10 @@ In `--record` mode a refusal is eligible only if the rule in
 location and detail. Disagreement between validation modes and bad output
 always fail, including in `--record` mode.
 
-The current rules cover the permanent decimal64_t precision refusal, one
-historic-draft refusal in `optional/cross-draft.json`, and the refusal of
-the `format_assertion` option in the optional format cases. Changes to
-those rules accompany the work that changes the supported behavior.
+The current rules cover, in every dialect, the permanent decimal64_t precision
+refusal and the refusal of the `format_assertion` option in the optional format
+cases; the refusal of `content_assertion` in draft 7's `optional/content.json`;
+and, in the 2020-12 round trip, what the emitter cannot say of a vocabulary
+switched off and of a 2019-09 document. A wrong verdict has no rule: a dialect
+is no reason. Changes to those rules accompany the work that changes the
+supported behavior.

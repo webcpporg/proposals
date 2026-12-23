@@ -14,6 +14,7 @@
 #include <webcpp/json_schema/config.hpp>
 
 #include <webcpp/json_schema/detail/compiler/compile.hpp>
+#include <webcpp/json_schema/detail/dialects/draft4.hpp>
 #include <webcpp/json_schema/detail/json/exact_handler.hpp>
 #include <webcpp/json_schema/detail/json/exact_values.hpp>
 #include <webcpp/json_schema/detail/json/pointer.hpp>
@@ -34,9 +35,11 @@
 #include <webcpp/json_schema/traits.hpp>
 #include <webcpp/json_schema/validator/options.hpp>
 
+#include <boost/json/object.hpp>
 #include <boost/json/value.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -113,6 +116,9 @@ public:
     /**
      Checks `document`, read as `read` says, against its meta-schema.
 
+     A Reference Object of OpenAPI 3.0 is not checked: its meta-schema is not the Schema Object's,
+     and asks what the load does, that its `$ref` be a string.
+
      The check uses the parsed numbers where the double differs. When a numeric assertion needs
      a number the traits cannot represent, it returns @ref errc::invalid_number at its source.
 
@@ -120,20 +126,21 @@ public:
      @param exact The exact numbers of its text, or null.
      @param read How it is read, one of the finder's.
      @param uri The URI it was retrieved by, or empty for the schema being compiled.
-     @return Nothing when it is valid, or when json_schema bundles no meta-schema of its dialect;
-     else
-     @ref errc::meta_schema_violation, `where` the first error's instance location, after `uri` and
-     a `#` when there is one, and `what` its keyword; @ref errc::schema_too_deep in its place when
-     `document` nests deeper than any schema a load with these options reads; or the refusal of the
-     meta-schema itself, which of a bundled one only the traits' regex backend can give.
+     @return Nothing when it is valid; else @ref errc::meta_schema_violation, `where` the first
+     error's instance location, after `uri` and a `#` when there is one, and `what` its keyword;
+     @ref errc::schema_too_deep in its place when `document` nests deeper than any schema a load
+     with these options reads; or the refusal of the meta-schema itself, which of a bundled one only
+     the traits' regex backend can give.
     */
     result<void> check(const boost::json::value& document, const exact_table<Traits>* exact,
                        const resource_dialect& read, std::string_view uri) {
-        const auto meta = meta_schema(read);
-        if (!meta) {
-            return meta.error();
+        const auto* object = document.if_object();
+        if (read.dialect->id == dialect::openapi3_0 && object != nullptr &&
+            object->contains("$ref")) {
+            return {};
         }
-        return *meta == nullptr ? result<void>() : judge(**meta, document, exact, uri);
+        const auto meta = meta_schema(read);
+        return meta ? judge(**meta, document, exact, uri) : result<void>(meta.error());
     }
 
 private:
@@ -246,7 +253,7 @@ private:
         return run.limit_kept();
     }
 
-    /** The compiled meta-schema of `read`, null when none is bundled. */
+    /** The compiled meta-schema of `read`. */
     result<compiled_handle<Traits>> meta_schema(const resource_dialect& read) {
         const auto known = std::ranges::find(compiled_, &read, &compiled_entry::read);
         if (known != compiled_.end()) {
@@ -262,22 +269,43 @@ private:
 
     /** The compiled meta-schema of the dialect `d`, its own: the registry's, else compiled. */
     result<compiled_handle<Traits>> own_meta_schema(dialect d) {
-        const struct meta_schema* bundled = find_meta_schema(uri_of(d));
-        if (bundled == nullptr) {
-            return compiled_handle<Traits>();
-        }
         basic_registry<Traits>* registry = options_.registry;
         if (registry == nullptr) {
-            return compile_bundled(*bundled, allocator_);
+            return compile_own(d, allocator_);
         }
-        if (auto kept = registry_access::meta_schema(*registry, bundled->uri)) {
+        const std::string_view uri = meta_schema_of(d);
+        if (auto kept = registry_access::meta_schema(*registry, uri)) {
             return kept;
         }
-        auto compiled = compile_bundled(*bundled, registry->get_allocator());
+        auto compiled = compile_own(d, registry->get_allocator());
         if (compiled) {
-            registry_access::keep_meta_schema(*registry, bundled->uri, *compiled);
+            registry_access::keep_meta_schema(*registry, uri, *compiled);
         }
         return compiled;
+    }
+
+    /**
+     Compiles the meta-schema of the dialect `d` in `allocator`: a bundled document, or, for
+     OpenAPI 3.0, a reference to one of its definitions.
+
+     Tip: OpenAPI 3.0's is written in draft 4, which the validator's set may not have, so it is
+     read with a set of its own.
+    */
+    [[nodiscard]] result<compiled_handle<Traits>> compile_own(dialect d, allocator_type allocator) {
+        const basic_compile_options<Traits> options;
+        const std::string_view uri = meta_schema_of(d);
+        if (d != dialect::openapi3_0) {
+            const auto parsed = parse<Traits>(find_meta_schema(uri)->text, allocator);
+            return parsed ? compile_value(parsed->value, &parsed->exact_numbers, dialects_, options,
+                                          allocator)
+                          : result<compiled_handle<Traits>>(parsed.error());
+        }
+        const std::array<dialect_keywords, 1> draft4_alone{tables_of<draft4>()};
+        dialect_finder<Traits> dialects(draft4_alone, options, allocator);
+        value_arena<allocator_type> arena(allocator);
+        boost::json::object reference(arena.storage());
+        reference.emplace("$ref", uri);
+        return compile_value(std::move(reference), nullptr, dialects, options, allocator);
     }
 
     /** Compiles the custom meta-schema `uri`; what it is refused for is spelled from its URI. */
@@ -287,7 +315,8 @@ private:
         // What the caller asks of unknown keywords is about the schema, not about what checks it.
         options.unknown = unknown_keywords::dialect_default;
         const basic_parsed_json<Traits>& meta = dialects_.document(uri);
-        auto compiled = compile_value(meta.value, &meta.exact_numbers, options, allocator_);
+        auto compiled =
+            compile_value(meta.value, &meta.exact_numbers, dialects_, options, allocator_);
         if (compiled) {
             return compiled;
         }
@@ -301,24 +330,15 @@ private:
         return fault;
     }
 
-    /** Compiles `bundled` in `allocator`. */
-    [[nodiscard]] result<compiled_handle<Traits>> compile_bundled(const struct meta_schema& bundled,
-                                                                  allocator_type allocator) {
-        const auto parsed = parse<Traits>(bundled.text, allocator);
-        if (!parsed) {
-            return parsed.error();
-        }
-        return compile_value(parsed->value, &parsed->exact_numbers, basic_compile_options<Traits>(),
-                             allocator);
-    }
-
-    /** Compiles `schema`, unchecked, with `options`, in `allocator`. */
+    /** Compiles `schema`, unchecked, with `options` and the dialects of `dialects`, in
+     * `allocator`. */
     result<compiled_handle<Traits>> compile_value(const boost::json::value& schema,
                                                   const exact_table<Traits>* exact,
+                                                  dialect_finder<Traits>& dialects,
                                                   const basic_compile_options<Traits>& options,
                                                   allocator_type allocator) {
         std::optional<exact_values<Traits>> numbers(std::in_place, allocator);
-        walker<Traits> walk(dialects_, options, allocator, std::nullopt, &*numbers);
+        walker<Traits> walk(dialects, options, allocator, std::nullopt, &*numbers);
         auto document = walk.run(schema, exact);
         if (!document) {
             return document.error();
@@ -333,7 +353,7 @@ private:
     struct compiled_entry {
         /** What it is the meta-schema of. */
         const resource_dialect* read = nullptr;
-        /** It, or null when none is bundled. */
+        /** It. */
         compiled_handle<Traits> schema;
     };
 

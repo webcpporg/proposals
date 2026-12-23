@@ -38,6 +38,9 @@ struct dialect_machinery<draft2020_12> {
         .has_vocabulary = true,
         .underscore_begins_anchor = true,
         .contains_annotates_items = true,
+        .boolean_schemas = true,
+        .integer_by_value = true,
+        .empty_name_lists = true,
     };
 
     /**

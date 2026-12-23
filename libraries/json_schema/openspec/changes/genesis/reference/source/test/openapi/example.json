@@ -1,0 +1,23 @@
+[
+    {
+        "description": "example, xml and externalDocs validate nothing",
+        "schema": {
+            "type": "object",
+            "example": {"a": 1},
+            "xml": {"name": "a"},
+            "externalDocs": {"url": "https://example.com"}
+        },
+        "tests": [
+            {"description": "an object", "data": {"b": 2}, "valid": true},
+            {"description": "a string", "data": "b", "valid": false}
+        ]
+    },
+    {
+        "description": "an extension validates nothing",
+        "schema": {"x-anything": {"type": "number"}, "type": "string"},
+        "tests": [
+            {"description": "a string", "data": "a", "valid": true},
+            {"description": "a number", "data": 1, "valid": false}
+        ]
+    }
+]

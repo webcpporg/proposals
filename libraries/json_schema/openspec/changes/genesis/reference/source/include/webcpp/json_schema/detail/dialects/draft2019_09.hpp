@@ -37,6 +37,9 @@ struct dialect_machinery<draft2019_09> {
         .has_recursive_anchor = true,
         .has_vocabulary = true,
         .colon_in_anchor = true,
+        .boolean_schemas = true,
+        .integer_by_value = true,
+        .empty_name_lists = true,
     };
 
     /**

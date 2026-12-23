@@ -131,6 +131,100 @@ void compiled_failures() {
     }
 }
 
+// Each dialect's list holds the exact refusals its reasons account for, and no other failure: a
+// dialect is no reason.
+void reasons_of_each_dialect() {
+    const auto reason = [](std::string_view dialect, std::string_view file, std::string_view of,
+                           std::string_view test, const js::diagnostic& error) {
+        const suite::test_id id{
+            .file = std::string(file),
+            .case_description = std::string(of),
+            .test_description = std::string(test),
+        };
+        return suite::recordable_reason(dialect, id, error, "compile_refusal");
+    };
+    const auto option = [](std::string_view name) {
+        return js::detail::make_diagnostic(js::errc::invalid_keyword_value, "options", name);
+    };
+    const auto bound = js::detail::make_diagnostic(js::errc::invalid_number, "/minimum", "minimum");
+    constexpr std::string_view integers = "minimum integer comparison";
+    constexpr std::string_view negative = "comparison works for very negative numbers";
+    for (const std::string_view dialect :
+         {"draft2020-12", "draft2019-09", "draft7", "draft6", "draft4"}) {
+        BOOST_TEST_EQ(
+            reason(dialect, "optional/format/uri.json", "c", "t", option("format_assertion")),
+            "E5: formats");
+        BOOST_TEST(reason(dialect, "optional/bignum.json", integers, negative, bound)
+                       .starts_with("permanent: decimal64_t"));
+        BOOST_TEST_EQ(reason(dialect, "format.json", "c", "t", option("format_assertion")), "");
+        BOOST_TEST_EQ(reason(dialect, "type.json", "c", "t", bound), "");
+        const bool content = dialect == "draft7";
+        BOOST_TEST_EQ(
+            reason(dialect, "optional/content.json", "c", "t", option("content_assertion")),
+            content ? "E5: content" : "");
+    }
+}
+
+// The one document of another dialect the 2020-12 suite reaches: 2019-09 leaves its `prefixItems`
+// unknown, and 2020-12 would read it.
+void a_document_of_another_dialect() {
+    const suite::test_id id{
+        .file = "optional/cross-draft.json",
+        .case_description = "refs to historic drafts are processed as historic drafts",
+        .test_description = "first item not a string is valid",
+    };
+    const auto reason = [&id](std::string_view dialect, std::string_view where,
+                              std::string_view what, std::string_view kind) {
+        return suite::recordable_reason(
+            dialect, id, js::detail::make_diagnostic(js::errc::unrepresentable, where, what), kind);
+    };
+    constexpr std::string_view where = "/$defs/__resource0";
+    BOOST_TEST(reason("draft2020-12", where, "prefixItems", "emit_refusal")
+                   .starts_with("permanent while the emitter writes one dialect"));
+    BOOST_TEST_EQ(reason("draft2020-12", where, "prefixItems", "compile_refusal"), "");
+    BOOST_TEST_EQ(reason("draft2020-12", where, "items", "emit_refusal"), "");
+    BOOST_TEST_EQ(reason("draft2020-12", "", "prefixItems", "emit_refusal"), "");
+    BOOST_TEST_EQ(reason("draft7", where, "prefixItems", "emit_refusal"), "");
+}
+
+// The draft 4 cases that mean the same in OpenAPI 3.0: the Schema Object's keywords, wherever a
+// schema is, and references inside the schema alone.
+void draft_4_cases_of_openapi() {
+    const auto only = [](std::string_view schema) {
+        return suite::schema_object_only(boost::json::parse(schema));
+    };
+    for (const std::string_view kept :
+         {"{}", R"({"properties":{"definitions":{"type":"string"}},"additionalProperties":false})",
+          R"({"allOf":[{"$ref":"#"}],"items":{"not":{"enum":[{"id":1}]}}})",
+          R"({"maximum":3,"exclusiveMaximum":true,"default":{"$schema":1}})"}) {
+        BOOST_TEST(only(kept));
+    }
+    for (const std::string_view left :
+         {R"({"definitions":{}})", R"({"properties":{"a":{"patternProperties":{}}}})",
+          R"({"items":[{}]})", R"({"type":["string","null"]})", R"({"not":{"type":"null"}})",
+          R"({"anyOf":[{"id":"a"}]})", R"({"additionalProperties":{"dependencies":{}}})",
+          R"({"$ref":"http://localhost:1234/draft4/integer.json"})"}) {
+        BOOST_TEST(!only(left));
+    }
+}
+
+// A case that names where its schema fails the meta-schema passes when it fails right there.
+void openapi_refusals() {
+    const js::validator validator;
+    const auto outcome = [&](const boost::json::value& schema, std::string_view where) {
+        suite::ledger l;
+        suite::run_refusal(validator, {.root = {}, .dialect = "openapi3-0", .known_failures = {}},
+                           "f.json", {{"description", "c"}, {"schema", schema}, {"refused", where}},
+                           l);
+        BOOST_TEST_EQ(l.seen.size(), 1U);
+        BOOST_TEST_EQ(l.passed + l.unexpected, 1);
+        return l.passed == 1;
+    };
+    BOOST_TEST(outcome(boost::json::parse(R"({"const":1})"), "/const"));
+    BOOST_TEST(!outcome(boost::json::parse(R"({"const":1})"), "/other"));
+    BOOST_TEST(!outcome(boost::json::parse(R"({"type":"string"})"), ""));
+}
+
 // A renderer that substitutes one report while the other formats still render normally.
 struct changed_report {
     const js::outcome& outcome;
@@ -352,6 +446,10 @@ void a_reload_has_no_registry() {
 int main() {
     exact_refusals();
     compiled_failures();
+    reasons_of_each_dialect();
+    a_document_of_another_dialect();
+    draft_4_cases_of_openapi();
+    openapi_refusals();
     malformed_reports_fail_even_under_a_permissive_schema();
     round_trip_mode();
     round_trip_findings();

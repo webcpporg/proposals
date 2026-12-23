@@ -15,12 +15,12 @@
         "file": "optional/cross-draft.json",
         "case": "refs to historic drafts are processed as historic drafts",
         "test": "first item not a string is valid",
-        "reason": "E5: other dialects",
+        "reason": "permanent while the emitter writes one dialect: 2020-12 would read the prefixItems that the document's own, 2019-09, leaves unknown",
         "failure": {
-            "kind": "compile_refusal",
-            "code": 4,
-            "where": "http://localhost:1234/draft2019-09/ignore-prefixItems.json#/$schema",
-            "what": "https://json-schema.org/draft/2019-09/schema"
+            "kind": "emit_refusal",
+            "code": 18,
+            "where": "/$defs/__resource0",
+            "what": "prefixItems"
         }
     },
     {
@@ -386,7 +386,7 @@
     {
         "file": "optional/format/date-time.json",
         "case": "validation of date-time strings",
-        "test": "invalid non-ASCII '৪' (a Bengali 4) in date portion",
+        "test": "invalid non-ASCII '\u09ea' (a Bengali 4) in date portion",
         "reason": "E5: formats",
         "failure": {
             "kind": "compile_refusal",
@@ -398,7 +398,7 @@
     {
         "file": "optional/format/date-time.json",
         "case": "validation of date-time strings",
-        "test": "invalid non-ASCII '৪' (a Bengali 4) in time portion",
+        "test": "invalid non-ASCII '\u09ea' (a Bengali 4) in time portion",
         "reason": "E5: formats",
         "failure": {
             "kind": "compile_refusal",
@@ -1046,7 +1046,7 @@
     {
         "file": "optional/format/date.json",
         "case": "validation of date strings",
-        "test": "invalid non-ASCII '৪' (a Bengali 4)",
+        "test": "invalid non-ASCII '\u09ea' (a Bengali 4)",
         "reason": "E5: formats",
         "failure": {
             "kind": "compile_refusal",
@@ -1850,7 +1850,7 @@
     {
         "file": "optional/format/duration.json",
         "case": "validation of duration strings",
-        "test": "invalid non-ASCII '২' (a Bengali 2)",
+        "test": "invalid non-ASCII '\u09e8' (a Bengali 2)",
         "reason": "E5: formats",
         "failure": {
             "kind": "compile_refusal",
@@ -5582,7 +5582,7 @@
     {
         "file": "optional/format/ipv4.json",
         "case": "validation of IP addresses",
-        "test": "invalid non-ASCII '২' (a Bengali 2)",
+        "test": "invalid non-ASCII '\u09e8' (a Bengali 2)",
         "reason": "E5: formats",
         "failure": {
             "kind": "compile_refusal",
@@ -6362,7 +6362,7 @@
     {
         "file": "optional/format/ipv6.json",
         "case": "validation of IPv6 addresses",
-        "test": "invalid non-ASCII '৪' (a Bengali 4)",
+        "test": "invalid non-ASCII '\u09ea' (a Bengali 4)",
         "reason": "E5: formats",
         "failure": {
             "kind": "compile_refusal",
@@ -6374,7 +6374,7 @@
     {
         "file": "optional/format/ipv6.json",
         "case": "validation of IPv6 addresses",
-        "test": "invalid non-ASCII '৪' (a Bengali 4) in the IPv4 portion",
+        "test": "invalid non-ASCII '\u09ea' (a Bengali 4) in the IPv4 portion",
         "reason": "E5: formats",
         "failure": {
             "kind": "compile_refusal",
@@ -8462,7 +8462,7 @@
     {
         "file": "optional/format/time.json",
         "case": "validation of time strings",
-        "test": "invalid non-ASCII '২' (a Bengali 2)",
+        "test": "invalid non-ASCII '\u09e8' (a Bengali 2)",
         "reason": "E5: formats",
         "failure": {
             "kind": "compile_refusal",
@@ -10514,7 +10514,7 @@
     {
         "file": "optional/format/uuid.json",
         "case": "uuid format",
-        "test": "non-ASCII digit '২' (a Bengali 2) is invalid",
+        "test": "non-ASCII digit '\u09e8' (a Bengali 2) is invalid",
         "reason": "E5: formats",
         "failure": {
             "kind": "compile_refusal",

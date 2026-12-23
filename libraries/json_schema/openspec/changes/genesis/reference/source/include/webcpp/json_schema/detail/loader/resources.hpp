@@ -51,6 +51,17 @@ struct dialect_keywords {
     std::span<const vocabulary_rule> vocabularies{};
 };
 
+/** The tables of the dialect of the tag `D`, whose machinery is included. */
+template <class D>
+dialect_keywords tables_of() noexcept {
+    return {
+        .id = D::id,
+        .rules = dialect_machinery<D>::rules,
+        .keywords = dialect_machinery<D>::keywords(),
+        .vocabularies = dialect_machinery<D>::vocabularies(),
+    };
+}
+
 /** How a resource is read, as its `$schema` says: its dialect, and the vocabularies in use. */
 struct resource_dialect {
     /** The dialect, an entry of the validator's set. */
@@ -69,8 +80,10 @@ struct resource_dialect {
 */
 inline const boost::json::value* id_of(const boost::json::object& object,
                                        const dialect_rules& rules) {
-    const boost::json::value* id = object.if_contains(rules.id);
-    return id == nullptr || (rules.ref_hides_siblings && object.contains("$ref")) ? nullptr : id;
+    if (rules.id.empty() || (rules.ref_hides_siblings && object.contains("$ref"))) {
+        return nullptr;
+    }
+    return object.if_contains(rules.id);
 }
 
 /**

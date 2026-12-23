@@ -1940,7 +1940,7 @@ void openapi_drops_applicators() {
         boost::json::parse(R"({"patternProperties":{"^a":false},"additionalProperties":true})"));
     if (BOOST_TEST(vacuous.has_value())) {
         BOOST_TEST_EQ(text_of(js::emit(*vacuous, d::openapi3_0, drop)),
-                      R"({"additionalProperties":{},"x-webcpp-dropped":["patternProperties"]})");
+                      R"({"additionalProperties":true,"x-webcpp-dropped":["patternProperties"]})");
     }
 }
 
@@ -2151,8 +2151,7 @@ void ignored_keywords_in_every_dialect() {
     }
 }
 
-// The dialects before 2020-12, each read by its own.
-const js::validator_for<js::draft2020_12, js::draft2019_09, js::draft7, js::draft6> every_dialect;
+const js::validator every_dialect;
 
 // `source`, read as `from`, written in `target` without `$schema`; read again there, with the same
 // options, it is the same schema.
@@ -2213,6 +2212,63 @@ void ignored_names_the_target_reads() {
           R"({"dependencies":{},"foo":{"$ref":1}})"}) {
         BOOST_TEST_EQ(emitted_from(d::draft7, inert, d::draft7), inert);
     }
+}
+
+// Draft 4 and OpenAPI 3.0 have no boolean schemas, but a boolean in `additionalProperties`, and
+// draft 4 in `additionalItems`.
+void booleans_of_draft_4() {
+    constexpr std::string_view closed = R"({"properties":{"a":{}},"additionalProperties":false})";
+    constexpr std::string_view open = R"({"additionalProperties":true})";
+    for (const js::dialect target : {d::draft4, d::openapi3_0}) {
+        for (const std::string_view text : {closed, open}) {
+            BOOST_TEST_EQ(emitted_from(target, text, target), text);
+            BOOST_TEST_EQ(
+                emitted_from(target, text, d::draft7),
+                text == closed ? R"({"properties":{"a":{}},"additionalProperties":false})" : text);
+        }
+        BOOST_TEST_EQ(emitted_from(d::draft2020_12, open, target), open);
+        // not a property of the name
+        BOOST_TEST_EQ(text_of(js::emit(*every_dialect.load(boost::json::parse(
+                                           R"({"properties":{"additionalProperties":false}})")),
+                                       target, bare)),
+                      R"({"properties":{"additionalProperties":{"not":{}}}})");
+    }
+    constexpr std::string_view tuple = R"({"items":[{"type":"string"}],"additionalItems":false})";
+    BOOST_TEST_EQ(emitted_from(d::draft4, tuple, d::draft4), tuple);
+    BOOST_TEST_EQ(emitted_from(d::draft7, tuple, d::draft4), tuple);
+    BOOST_TEST_EQ(emitted_from(d::draft4, tuple, d::draft2020_12),
+                  R"({"prefixItems":[{"type":"string"}],"items":false})");
+}
+
+// Draft 4's flags are written with their bound, and one that says nothing is written back where it
+// says nothing again.
+void flags_of_draft_4() {
+    constexpr std::string_view flagged =
+        R"({"maximum":3,"exclusiveMaximum":true,"minimum":1,"exclusiveMinimum":true})";
+    BOOST_TEST_EQ(emitted_from(d::draft4, flagged, d::draft4), flagged);
+    BOOST_TEST_EQ(emitted_from(d::openapi3_0, flagged, d::openapi3_0), flagged);
+    BOOST_TEST_EQ(emitted_from(d::draft4, R"({"exclusiveMaximum":true,"maximum":3})", d::draft4),
+                  R"({"maximum":3,"exclusiveMaximum":true})");
+    BOOST_TEST_EQ(emitted_from(d::draft4, flagged, d::draft7),
+                  R"({"exclusiveMaximum":3,"exclusiveMinimum":1})");
+    for (const std::string_view inert :
+         {R"({"maximum":3,"exclusiveMaximum":false})", R"({"exclusiveMinimum":true})",
+          R"({"maximum":3,"exclusiveMinimum":true})"}) {
+        BOOST_TEST_EQ(emitted_from(d::draft4, inert, d::draft4), inert);
+    }
+    BOOST_TEST_EQ(emitted_from(d::draft4, R"({"maximum":3,"exclusiveMaximum":false})", d::draft7),
+                  R"({"maximum":3})");
+}
+
+// What OpenAPI 3.0 has of its own, read, written and read again; and its nullable type elsewhere.
+void openapi_forms() {
+    constexpr std::string_view own = R"({"type":"string","nullable":true,"example":"a",)"
+                                     R"("xml":{"name":"b"},"x-c":1})";
+    BOOST_TEST_EQ(emitted_from(d::openapi3_0, own, d::openapi3_0), own);
+    BOOST_TEST_EQ(emitted_from(d::openapi3_0, R"({"type":"string","nullable":true})", d::draft7),
+                  R"({"type":["null","string"]})");
+    // `nullable` alone says nothing, and an ignored keyword is not written there.
+    BOOST_TEST_EQ(emitted_from(d::openapi3_0, R"({"nullable":true})", d::openapi3_0), "{}");
 }
 
 // 2020-12 counts what `contains` matches as evaluated and 2019-09 does not, so with an
@@ -2589,6 +2645,9 @@ int main() {
     openapi_names_in_json_schema();
     what_a_reference_hid();
     ignored_names_the_target_reads();
+    booleans_of_draft_4();
+    flags_of_draft_4();
+    openapi_forms();
     contains_that_evaluates();
     anchor_names_of_the_target();
     integer_in_draft_4();

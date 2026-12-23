@@ -139,8 +139,10 @@ void exact_numbers_reach_the_ir() {
 // The checks below cover every reader, the options, the resource keywords, the allocator, the
 // depth and the order of refusals.
 
-static_assert(std::is_same_v<js::validator, js::validator_for<js::draft2020_12>>);
-static_assert(js::validator::dialects.size() == 1 &&
+static_assert(
+    std::is_same_v<js::validator, js::validator_for<js::draft2020_12, js::draft2019_09, js::draft7,
+                                                    js::draft6, js::draft4, js::openapi3_0>>);
+static_assert(js::validator::dialects.size() == 6 &&
               js::validator::dialects[0] == js::dialect::draft2020_12);
 static_assert(std::is_final_v<js::validator>);
 

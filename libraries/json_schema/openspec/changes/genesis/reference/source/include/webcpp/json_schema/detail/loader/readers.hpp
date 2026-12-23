@@ -83,7 +83,17 @@ struct pending {
      never depends on which references a schema holds.
     */
     bool hidden = false;
+
+    /** Whether it may be a boolean though its dialect has no boolean schemas. */
+    bool boolean_too = false;
 };
+
+/** Whether the member `name` of the schema `object` is `true`. */
+inline bool is_true(const boost::json::object& object, std::string_view name) noexcept {
+    const boost::json::value* flag = object.if_contains(name);
+    const bool* on = flag == nullptr ? nullptr : flag->if_bool();
+    return on != nullptr && *on;
+}
 
 /**
  The rule `rule`, of a keyword of the schema `object` whose value is `v`, as one whose kind and
@@ -98,8 +108,15 @@ inline keyword_rule meant_by(keyword_rule rule, const boost::json::object& objec
     } else if (rule.read == reader::additional_items) {
         const boost::json::value* items = object.if_contains("items");
         const bool beside_array = items != nullptr && items->is_array();
-        rule.read = beside_array ? reader::schema : reader::constant;
+        rule.read = beside_array ? reader::schema_or_boolean : reader::constant;
         rule.kind = beside_array ? ir::keyword_kind::items : ir::keyword_kind::ignored;
+    } else if (rule.read == reader::flagged_bound) {
+        const bool maximum = rule.kind == ir::keyword_kind::maximum;
+        rule.read = reader::bound;
+        if (is_true(object, maximum ? "exclusiveMaximum" : "exclusiveMinimum")) {
+            rule.kind =
+                maximum ? ir::keyword_kind::exclusive_maximum : ir::keyword_kind::exclusive_minimum;
+        }
     }
     return rule;
 }
@@ -319,30 +336,37 @@ public:
                                      ir::value_id source) {
         switch (rule.read) {
             case reader::schema:
-                return ir::payload(ir::subschema{.schema = child(p, v, at, source, source)});
+            case reader::schema_or_boolean:
+                return ir::payload(ir::subschema{
+                    .schema =
+                        child(p, v, at, source, source, rule.read == reader::schema_or_boolean),
+                });
             case reader::schema_list:
             case reader::nonempty_schema_list: return read_schema_list(rule, p, v, at, source);
             case reader::schema_map:
             case reader::pattern_map: return read_schema_map(rule, p, v, at, source);
-            case reader::types: return read_types(rule, v, at);
-            case reader::constant: return read_constant(rule, v, at, source);
+            case reader::types:
+            case reader::single_type: return read_types(rule, p, v, at);
+            case reader::constant:
+            case reader::flag: return read_constant(rule, v, at, source);
             case reader::constants: return read_constants(rule, v, at, source);
             case reader::bound:
             case reader::positive_bound: return read_bound(rule, v, at);
-            case reader::count: return read_count(rule, v, at);
+            case reader::count:
+            case reader::literal_count: return read_count(rule, v, at);
             case reader::text:
             case reader::pattern: return read_text(rule, v, at);
             case reader::names: return read_names(rule, v, at);
             case reader::dependent_required: return read_dependent_required(rule, v, at);
             case reader::dependencies:  // two payloads: read_dependencies
             case reader::items_or_prefix_items:
-            case reader::additional_items: break;  // another reader's: meant_by
+            case reader::additional_items:
+            case reader::flagged_bound: break;  // another reader's: meant_by
             case reader::format: return read_format(rule, v, at);
             case reader::contains:
                 return ir::payload(ir::contains_payload{
                     .schema = child(p, v, at, source, source),
-                    .annotates_items =
-                        resources[current_].entry->dialect->rules.contains_annotates_items,
+                    .annotates_items = rules().contains_annotates_items,
                 });
             case reader::ref:
             case reader::dynamic_ref:
@@ -420,6 +444,11 @@ private:
         return rebind<T>(allocator);
     }
 
+    /** What the dialect of the current resource says that its table does not. */
+    [[nodiscard]] const dialect_rules& rules() const noexcept {
+        return resources[current_].entry->dialect->rules;
+    }
+
     /** The refusal of `rule`'s value: invalid_keyword_value, at its pointer, naming it. */
     diagnostic invalid(const keyword_rule& rule, ir::pointer_id at) {
         return refusal(errc::invalid_keyword_value, at, rule.name);
@@ -448,7 +477,7 @@ private:
      value a reference reached first keeps its node.
     */
     ir::node_id child(const pending& p, const boost::json::value& v, ir::pointer_id at,
-                      ir::value_id view, ir::value_id parent_view) {
+                      ir::value_id view, ir::value_id parent_view, bool boolean_too = false) {
         pending next{
             .value = &v,
             .resource = p.resource,
@@ -457,6 +486,7 @@ private:
             .view = view,
             .parent_view = parent_view,
             .hidden = p.hidden,
+            .boolean_too = boolean_too,
         };
         if (p.hidden) {
             const auto known = node_of(v);
@@ -565,9 +595,13 @@ private:
         return std::nullopt;
     }
 
-    /** `type`: a type name, or a non-empty array of distinct ones; integer by value. */
-    [[nodiscard]] result<ir::payload> read_types(const keyword_rule& rule,
+    /**
+     `type`: a type name, or a non-empty array of distinct ones; in OpenAPI 3.0 one name, not
+     null's, which `"nullable": true` beside it in the schema of `p` adds.
+    */
+    [[nodiscard]] result<ir::payload> read_types(const keyword_rule& rule, const pending& p,
                                                  const boost::json::value& v, ir::pointer_id at) {
+        const bool single = rule.read == reader::single_type;
         ir::type_set set{};
         const auto add = [&](const boost::json::value& name) {
             const auto* text = name.if_string();
@@ -578,20 +612,27 @@ private:
             set.bits = static_cast<std::uint8_t>(set.bits | *bit);
             return true;
         };
-        if (const auto* array = v.if_array()) {
-            if (array->empty() || !std::ranges::all_of(*array, add)) {
-                return invalid(rule, at);
-            }
-        } else if (!add(v)) {
+        const auto* array = single ? nullptr : v.if_array();
+        const bool read =
+            array == nullptr ? add(v) : !array->empty() && std::ranges::all_of(*array, add);
+        if (!read || (single && set.contains(ir::type_set::null))) {
             return invalid(rule, at);
         }
-        return ir::payload(ir::types{.set = set, .integer_by_value = true});
+        if (single && is_true(p.value->get_object(), "nullable")) {
+            set.bits = static_cast<std::uint8_t>(set.bits | ir::type_set::null);
+        }
+        return ir::payload(ir::types{
+            .set = set,
+            .integer_by_value = rules().integer_by_value || !set.contains(ir::type_set::integer),
+        });
     }
 
-    /** `const`, any value, and `uniqueItems`, a boolean: a view of it. */
+    /** `const`, any value, and `uniqueItems` and the flags, a boolean: a view of it. */
     result<ir::payload> read_constant(const keyword_rule& rule, const boost::json::value& v,
                                       ir::pointer_id at, ir::value_id source) {
-        if (rule.kind == ir::keyword_kind::unique_items && !v.is_bool()) {
+        const bool boolean =
+            rule.kind == ir::keyword_kind::unique_items || rule.read == reader::flag;
+        if (boolean && !v.is_bool()) {
             return invalid(rule, at);
         }
         return ir::payload(ir::constant{.value = source});
@@ -747,7 +788,7 @@ private:
 
     /**
      `maxLength` and the other counts: a non-negative integer, written with a fraction of zero
-     too (`2.0`).
+     too (`2.0`), but in draft 4 and OpenAPI 3.0, whose meta-schema is written in draft 4.
 
      Tip: an integer past `std::uint64_t` is held as its largest value, which no size reaches, so
      that every count the meta-schema accepts loads, and means what it says.
@@ -764,7 +805,7 @@ private:
             return ir::payload(ir::count{.value = *u});
         }
         const auto* d = v.if_double();
-        if (d == nullptr) {
+        if (d == nullptr || (rule.read == reader::literal_count && !is_integer_value(v, false))) {
             return invalid(rule, at);
         }
         const auto exact = exact_number(rule, *d, at);
@@ -828,7 +869,8 @@ private:
     }
 
     /**
-     An array of distinct strings into `strings_`, in source order.
+     An array of distinct strings, not empty in draft 4 and OpenAPI 3.0, into `strings_`, in
+     source order.
 
      Tip: equal texts are one string of the document, so distinct ids are distinct texts, and a
      sort of the ids finds two equal ones in `O(n log n)`.
@@ -836,7 +878,7 @@ private:
     result<void> read_distinct_strings(const keyword_rule& rule, const boost::json::value& v,
                                        ir::pointer_id at) {
         const auto* array = v.if_array();
-        if (array == nullptr) {
+        if (array == nullptr || (array->empty() && !rules().empty_name_lists)) {
             return invalid(rule, at);
         }
         strings_.clear();
@@ -927,7 +969,8 @@ private:
     /**
      An annotation, of the shape its meta-schema gives: a string for `$comment`, `title` and
      `description`, a boolean for `deprecated`, `readOnly` and `writeOnly`, an array for
-     `examples`, any value for `default`; a view of it.
+     `examples`, an object for `discriminator`, `xml` and `externalDocs`, any value for `default`
+     and `example`; a view of it.
     */
     result<ir::payload> read_annotation(const keyword_rule& rule, const boost::json::value& v,
                                         ir::pointer_id at, ir::value_id source) {
@@ -941,6 +984,9 @@ private:
             case k::read_only:
             case k::write_only: shaped = v.is_bool(); break;
             case k::examples: shaped = v.is_array(); break;
+            case k::discriminator:
+            case k::xml:
+            case k::external_docs: shaped = v.is_object(); break;
             default: break;
         }
         if (!shaped) {

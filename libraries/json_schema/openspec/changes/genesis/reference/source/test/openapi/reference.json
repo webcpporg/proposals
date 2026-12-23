@@ -1,0 +1,22 @@
+[
+    {
+        "description": "a reference hides what is beside it",
+        "schema": {
+            "type": "object",
+            "properties": {"child": {"$ref": "#", "maxProperties": 0, "x-note": 1}},
+            "additionalProperties": false
+        },
+        "tests": [
+            {"description": "a child with a child", "data": {"child": {"child": {}}}, "valid": true},
+            {"description": "a child with another name", "data": {"child": {"a": 1}}, "valid": false}
+        ]
+    },
+    {
+        "description": "a Reference Object at the root",
+        "schema": {"$ref": "#/x-schemas/a", "x-schemas": {"a": {"type": "string"}}},
+        "tests": [
+            {"description": "a string", "data": "a", "valid": true},
+            {"description": "a number", "data": 1, "valid": false}
+        ]
+    }
+]

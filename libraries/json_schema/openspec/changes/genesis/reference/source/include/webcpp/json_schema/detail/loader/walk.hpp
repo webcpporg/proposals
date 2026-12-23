@@ -652,7 +652,8 @@ private:
             }
             build_.enter(p.resource);
         }
-        if (const bool* b = p.value->if_bool()) {
+        const bool* b = p.value->if_bool();
+        if (b != nullptr && (p.boolean_too || rules_of(p.resource).boolean_schemas)) {
             build_.doc.define(p.node, *b ? ir::node_kind::always_valid : ir::node_kind::never_valid,
                               {});
             return {};
@@ -707,9 +708,12 @@ private:
 
     /**
      Whether `name` is a resource keyword of a dialect of `rules`, read before the table and never
-     an IR keyword.
+     an IR keyword. OpenAPI 3.0, without an id, has none: `$schema` is unknown there.
     */
     static bool is_resource_keyword(std::string_view name, const dialect_rules& rules) noexcept {
+        if (rules.id.empty()) {
+            return false;
+        }
         return name == "$schema" || name == rules.id || (rules.has_anchor && name == "$anchor") ||
                (rules.has_dynamic_anchor && name == "$dynamicAnchor") ||
                (rules.has_recursive_anchor && name == "$recursiveAnchor") ||
@@ -724,6 +728,9 @@ private:
     */
     result<void> read_resource_keywords(const pending& p, const boost::json::object& object) {
         const dialect_rules& rules = rules_of(p.resource);
+        if (rules.id.empty()) {
+            return {};
+        }
         if (const auto* schema = object.if_contains("$schema");
             schema != nullptr && !schema->is_string()) {
             return build_.refusal_at_member(errc::invalid_keyword_value, p.pointer, "$schema",

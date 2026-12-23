@@ -5,7 +5,7 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 // What the loader tests of the older dialects share: how a schema is loaded and asked, and the
-// cases of what drafts 6 and 7 read alike.
+// cases of what drafts 4, 6 and 7 read alike, written with `$id` and asked of draft 4 with `id`.
 
 #ifndef WEBCPP_TEST_JSON_SCHEMA_LOADER_DRAFTS_HPP
 #define WEBCPP_TEST_JSON_SCHEMA_LOADER_DRAFTS_HPP
@@ -27,12 +27,22 @@ namespace webcpp::test {
 namespace js = webcpp::json_schema;
 namespace ir = js::ir;
 
-inline const js::validator_for<js::draft2020_12, js::draft2019_09, js::draft7, js::draft6> drafts;
+inline const js::validator drafts;
+
+// `text` as the dialect `d` spells it: draft 4's `$id` is `id`.
+inline std::string spelled(js::dialect d, std::string_view text) {
+    std::string said(text);
+    for (std::size_t at = said.find("$id"); d == js::dialect::draft4 && at != std::string::npos;
+         at = said.find("$id")) {
+        said.erase(at, 1);
+    }
+    return said;
+}
 
 inline js::result<ir::document> load_as(js::dialect d, std::string_view text,
                                         js::compile_options options = {}) {
     options.default_dialect = d;
-    return drafts.load(boost::json::parse(text), options);
+    return drafts.load(boost::json::parse(spelled(d, text)), options);
 }
 
 // The document of a schema that loads.
@@ -152,7 +162,7 @@ inline void plain_name_ids_are_anchors(js::dialect d) {
     BOOST_TEST(root.anchors().size() == 1U && root.anchors()[0].target == root.root());
 
     BOOST_TEST_EQ(refused(d, R"({"definitions": {"a": {"$id": "#x"}, "b": {"$id": "#x"}}})"),
-                  refusal(js::errc::duplicate_anchor, "/definitions/b/$id", "#x"));
+                  spelled(d, refusal(js::errc::duplicate_anchor, "/definitions/b/$id", "#x")));
 }
 
 // A fragment that is no plain name names nothing: generators write a schema's own pointer there.
@@ -169,9 +179,9 @@ inline void other_fragments_name_nothing(js::dialect d) {
     BOOST_TEST_EQ(empty.string(empty.resources()[0].uri), "http://o/a");
 
     BOOST_TEST_EQ(refused(d, R"({"$id": 1})"),
-                  refusal(js::errc::invalid_keyword_value, "/$id", "$id"));
+                  spelled(d, refusal(js::errc::invalid_keyword_value, "/$id", "$id")));
     BOOST_TEST_EQ(refused(d, R"({"items": {"$id": "http://o/a b"}})"),
-                  refusal(js::errc::invalid_uri, "/items/$id", "http://o/a b"));
+                  spelled(d, refusal(js::errc::invalid_uri, "/items/$id", "http://o/a b")));
 }
 
 // `definitions` and `dependencies` are the draft's own, whatever the options say of older names.
@@ -245,13 +255,18 @@ inline void schema_uri_spellings(js::dialect d, std::string_view uri, std::strin
     BOOST_TEST_EQ(refused.error().what, wrong);
 }
 
-// Every case drafts 6 and 7 share.
-inline void drafts_6_and_7(js::dialect d) {
+// Every case drafts 4, 6 and 7 share.
+inline void drafts_4_to_7(js::dialect d) {
     ref_hides_its_siblings(d);
     plain_name_ids_are_anchors(d);
     other_fragments_name_nothing(d);
     definitions_and_dependencies(d);
     later_keywords_are_inert(d);
+}
+
+// Every case drafts 6 and 7 share.
+inline void drafts_6_and_7(js::dialect d) {
+    drafts_4_to_7(d);
     items_forms(d);
     fields(d);
 }

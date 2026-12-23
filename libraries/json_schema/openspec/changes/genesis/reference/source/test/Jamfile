@@ -173,6 +173,8 @@ webcpp.run loader_draft2020_12 : loader_draft2020_12_test.cpp ;
 webcpp.run loader_draft2019_09 : loader_draft2019_09_test.cpp ;
 webcpp.run loader_draft7 : loader_draft7_test.cpp ;
 webcpp.run loader_draft6 : loader_draft6_test.cpp ;
+webcpp.run loader_draft4 : loader_draft4_test.cpp ;
+webcpp.run loader_openapi3_0 : loader_openapi3_0_test.cpp ;
 webcpp.run compile_errors : compile_errors_test.cpp ;
 webcpp.run references : references_test.cpp ;
 webcpp.run dynamic : dynamic_test.cpp ;
@@ -226,6 +228,27 @@ rule suite-runner ( name : source : dialect )
 suite-runner draft2020-12 : suite/suite_draft2020_12.cpp : draft2020-12 ;
 suite-runner draft2020-12-round-trip : suite/suite_draft2020_12_round_trip.cpp
   : draft2020-12-round-trip ;
+suite-runner draft2019-09 : suite/suite_draft2019_09.cpp : draft2019-09 ;
+suite-runner draft7 : suite/suite_draft7.cpp : draft7 ;
+suite-runner draft6 : suite/suite_draft6.cpp : draft6 ;
+suite-runner draft4 : suite/suite_draft4.cpp : draft4 ;
+
+# OpenAPI 3.0 has no suite of its own: draft 4's cases that are Schema Objects,
+# and the cases under openapi/, a directory a WASI program reaches as well.
+path-constant OPENAPI : openapi ;
+.openapi = [ regex.replace $(OPENAPI) "\\\\" "/" ] ;
+webcpp.run suite-openapi3-0 : suite/suite_openapi3_0.cpp
+  : <library>/webcpp/third_party//json-schema-test-suite
+    <define>"\"WEBCPP_TEST_JSON_SCHEMA_KNOWN=\\\"$(.known)/openapi3-0.json\\\"\""
+    <define>"\"WEBCPP_TEST_JSON_SCHEMA_OPENAPI=\\\"$(.openapi)\\\"\""
+    [ webcpp.data $(KNOWN) $(OPENAPI) ]
+    <dependency>known_failures/openapi3-0.json
+    <dependency>openapi/discriminator.json
+    <dependency>openapi/example.json
+    <dependency>openapi/nullable.json
+    <dependency>openapi/reference.json
+    <dependency>openapi/refused.json ;
+
 webcpp.run suite_runner : suite/runner_test.cpp ;
 
 # What json_schema allocates outside the given allocators, over the suite's
@@ -266,7 +289,8 @@ webcpp.generated meta_schemas : ../meta_schemas/generate.py :
     $(.meta-schemas)/draft_04_schema.hpp
     $(.meta-schemas)/draft_06_schema.hpp
     $(.meta-schemas)/draft_07_schema.hpp
-    $(.meta-schemas)/index.hpp ;
+    $(.meta-schemas)/index.hpp
+    $(.meta-schemas)/openapi3_0_schema.hpp ;
 webcpp.headers-alone json_schema : ../include : json_schema/detail/meta_schemas/*.hpp ;
 webcpp.run meta_schemas : meta_schemas_test.cpp ;
 

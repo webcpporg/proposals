@@ -266,10 +266,12 @@ private:
         ir::node_id node{};
     };
 
-    // The edge a subschema is written for: whether it is an entry of `$defs`, and its name.
+    // The edge a subschema is written for: whether it is an entry of `$defs`, and its name, and
+    // whether a boolean may stand there though the target has no boolean schemas.
     struct arrival {
         bool in_defs = false;
         ir::string_id member{};
+        bool boolean_too = false;
     };
 
     void index_anchors() {
@@ -315,9 +317,9 @@ private:
         return canonical.empty() ? doc_.string(kw.name) : canonical;
     }
 
-    // `true` or `false`, or the schemas that say the same in a dialect without them.
-    [[nodiscard]] boost::json::value boolean_value(bool valid) const {
-        if (forms_.boolean_schemas()) {
+    // `true` or `false`, or the schemas that say the same where the target has no boolean.
+    [[nodiscard]] boost::json::value boolean_value(bool valid, bool boolean_too = false) const {
+        if (boolean_too || forms_.boolean_schemas()) {
             boost::json::value literal(valid, storage_);
             return literal;
         }
@@ -367,7 +369,8 @@ private:
             return reference_value(target);
         }
         if (bare_boolean(target)) {
-            return boolean_value(doc_.at(target).kind == ir::node_kind::always_valid);
+            return boolean_value(doc_.at(target).kind == ir::node_kind::always_valid,
+                                 edge.boolean_too);
         }
         unsigned char& placed = placed_[static_cast<std::size_t>(target)];
         if (placed != 0) {
@@ -650,7 +653,7 @@ private:
 
     void add_single(std::string_view key, ir::node_id target) {
         bool task = false;
-        boost::json::value v = child_value(target, {}, task);
+        boost::json::value v = child_value(target, {.boolean_too = forms_.boolean_in(key)}, task);
         obj_.emplace(key, std::move(v));
         if (task) {
             children_.push_back(child_of(key, target));
@@ -983,7 +986,21 @@ private:
         }
         const auto* members = value.if_object();
         return !forms_.reserves(name) || (name == "additionalItems" && !beside_prefix_items_) ||
-               (name == "dependencies" && members != nullptr && members->empty());
+               (name == "dependencies" && members != nullptr && members->empty()) ||
+               is_inert_flag(name, value);
+    }
+
+    // Whether the member `name` is a flag of draft 4 that says nothing: `false`, or `true` without
+    // the bound it is about. One that says something is written with its bound.
+    [[nodiscard]] bool is_inert_flag(std::string_view name, const boost::json::value& value) const {
+        using k = ir::keyword_kind;
+        const bool maximum = name == "exclusiveMaximum";
+        if (forms_.numeric_exclusive() || !(maximum || name == "exclusiveMinimum") ||
+            !value.is_bool() ||
+            doc_.find(node_, maximum ? k::exclusive_maximum : k::exclusive_minimum) != nullptr) {
+            return false;
+        }
+        return !value.get_bool() || doc_.find(node_, maximum ? k::maximum : k::minimum) == nullptr;
     }
 
     [[nodiscard]] result<void> write_payload(const ir::keyword& kw, const ir::constant& c) {

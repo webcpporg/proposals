@@ -9,7 +9,6 @@
 #include <boost/core/lightweight_test.hpp>
 #include <boost/json/parse.hpp>
 
-#include <span>
 #include <string>
 #include <string_view>
 
@@ -241,6 +240,22 @@ void chains() {
 
 }  // namespace
 
+// A keyword OpenAPI 3.0 does not list: its meta-schema refuses it first, the load without it.
+void openapi_refusals_in_both_orders() {
+    const js::validator all;
+    const boost::json::value schema = boost::json::parse(R"({"const": 1})");
+    for (const bool checked : {true, false}) {
+        const auto compiled = all.compile(
+            schema, {.default_dialect = js::dialect::openapi3_0, .validate_schema = checked});
+        if (!BOOST_TEST(compiled.has_error())) {
+            continue;
+        }
+        BOOST_TEST(compiled.error().code ==
+                   (checked ? js::errc::meta_schema_violation : js::errc::unknown_keyword));
+        BOOST_TEST_EQ(std::string_view(compiled.error().where), "/const");
+    }
+}
+
 int main() {
     load_errors();
     compile_errors();
@@ -248,5 +263,6 @@ int main() {
     cycles();
     chains();
     the_meta_check_comes_first();
+    openapi_refusals_in_both_orders();
     return boost::report_errors();
 }

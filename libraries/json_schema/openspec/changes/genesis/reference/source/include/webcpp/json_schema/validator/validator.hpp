@@ -16,8 +16,10 @@
 
 #include <webcpp/json_schema/detail/dialects/draft2019_09.hpp>
 #include <webcpp/json_schema/detail/dialects/draft2020_12.hpp>
+#include <webcpp/json_schema/detail/dialects/draft4.hpp>
 #include <webcpp/json_schema/detail/dialects/draft6.hpp>
 #include <webcpp/json_schema/detail/dialects/draft7.hpp>
+#include <webcpp/json_schema/detail/dialects/openapi3_0.hpp>
 #include <webcpp/json_schema/detail/json/exact_handler.hpp>
 #include <webcpp/json_schema/detail/loader/dialects.hpp>
 #include <webcpp/json_schema/detail/loader/meta_check.hpp>
@@ -155,7 +157,7 @@ public:
      @param allocator The allocator of the compiled schema, and of the compile's scratch.
      @return The schema, or the diagnostic of the first fault: @ref errc::meta_schema_violation for
      a document its meta-schema refuses, `where` the first error's place in it and `what` the
-     meta-schema's keyword, or the load's, then the compiler's:
+     meta-schema's keyword, empty for a `false` there, or the load's, then the compiler's:
      @ref errc::reference_cycle, for references that lead back to themselves on the same part of the
      instance, `where` the first one's location and `what` all of theirs;
      @ref errc::schema_too_deep, for more than `max_schema_depth` schemas applied to one value one
@@ -278,12 +280,7 @@ private:
                                                     const compile_options& options,
                                                     allocator_type allocator, bool checked) {
         const std::array<detail::dialect_keywords, sizeof...(Dialects)> tables{
-            detail::dialect_keywords{
-                .id = Dialects::id,
-                .rules = detail::dialect_machinery<Dialects>::rules,
-                .keywords = detail::dialect_machinery<Dialects>::keywords(),
-                .vocabularies = detail::dialect_machinery<Dialects>::vocabularies(),
-            }...,
+            detail::tables_of<Dialects>()...,
         };
         detail::dialect_finder<Traits> finder(tables, options, allocator);
         if (!checked) {
@@ -311,11 +308,12 @@ template <class... Dialects>
 using validator_for = basic_validator<default_traits, Dialects...>;
 
 /**
- The validator of draft 2020-12, with the default traits.
+ The validator of every dialect, with the default traits: a schema without a `$schema` is read as
+ draft 2020-12, unless the options name another dialect.
 
  @see "Loading a schema", in the guide.
 */
-using validator = validator_for<draft2020_12>;
+using validator = validator_for<draft2020_12, draft2019_09, draft7, draft6, draft4, openapi3_0>;
 
 }  // namespace webcpp::json_schema
 

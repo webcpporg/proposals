@@ -26,6 +26,8 @@
 #include <boost/json.hpp>
 
 #include <algorithm>
+#include <array>
+#include <cstddef>
 #include <filesystem>
 #include <fstream>
 #include <initializer_list>
@@ -75,6 +77,8 @@ struct run_options {
      must be equivalent, and the tests run against the one compiled again.
     */
     std::optional<js::dialect> round_trip{};
+    /** The dialect of a schema without a `$schema`, or the validator's own default. */
+    std::optional<js::dialect> default_dialect{};
 };
 
 inline std::string read_file(const std::filesystem::path& path) {
@@ -113,6 +117,11 @@ inline bool uses_format_assertion(std::string_view file) {
     return file.starts_with("optional/format/") || file == "optional/format-assertion.json";
 }
 
+/** Draft 7 alone lets `contentEncoding` and `contentMediaType` assert. */
+inline bool uses_content_assertion(std::string_view dialect, std::string_view file) {
+    return dialect == "draft7" && file == "optional/content.json";
+}
+
 inline bool is_refusal(const js::diagnostic& error, js::errc code, std::string_view where,
                        std::string_view what) {
     return error.code == code && std::string_view(error.where) == where &&
@@ -128,18 +137,23 @@ inline bool is_vocabulary_test(std::string_view test) {
 /** A reason permits recording only the refusal that the deferred feature accounts for. */
 inline std::string_view recordable_reason(std::string_view dialect, const test_id& id,
                                           const js::diagnostic& error, std::string_view kind) {
-    if (dialect != "draft2020-12") {
-        return {};
-    }
     // A vocabulary a custom meta-schema switched off: its keywords were loaded as annotations,
     // and written under their names in a schema of the standard dialect they would assert.
-    if (id.file == "vocabulary.json" &&
+    if (dialect == "draft2020-12" && id.file == "vocabulary.json" &&
         id.case_description ==
             "schema that uses custom metaschema with with no validation vocabulary" &&
         is_vocabulary_test(id.test_description) && kind == "emit_refusal" &&
         is_refusal(error, js::errc::unrepresentable, "/properties/numberProperty", "minimum")) {
         return "permanent until the IR names a resource's meta-schema: the emitted $schema "
                "cannot switch the vocabulary off again";
+    }
+    // A 2019-09 document of the registry, in which `prefixItems` is an unknown keyword.
+    if (dialect == "draft2020-12" && id.file == "optional/cross-draft.json" &&
+        id.case_description == "refs to historic drafts are processed as historic drafts" &&
+        id.test_description == "first item not a string is valid" && kind == "emit_refusal" &&
+        is_refusal(error, js::errc::unrepresentable, "/$defs/__resource0", "prefixItems")) {
+        return "permanent while the emitter writes one dialect: 2020-12 would read the prefixItems "
+               "that the document's own, 2019-09, leaves unknown";
     }
     if (kind != "compile_refusal") {
         return {};
@@ -148,13 +162,9 @@ inline std::string_view recordable_reason(std::string_view dialect, const test_i
         is_refusal(error, js::errc::invalid_keyword_value, "options", "format_assertion")) {
         return "E5: formats";
     }
-    if (id.file == "optional/cross-draft.json" &&
-        id.case_description == "refs to historic drafts are processed as historic drafts" &&
-        id.test_description == "first item not a string is valid" &&
-        is_refusal(error, js::errc::unknown_dialect,
-                   "http://localhost:1234/draft2019-09/ignore-prefixItems.json#/$schema",
-                   "https://json-schema.org/draft/2019-09/schema")) {
-        return "E5: other dialects";
+    if (uses_content_assertion(dialect, id.file) &&
+        is_refusal(error, js::errc::invalid_keyword_value, "options", "content_assertion")) {
+        return "E5: content";
     }
     // The bound needs 17 digits; decimal64_t refuses it instead of rounding.
     if (id.file == "optional/bignum.json" && id.case_description == "minimum integer comparison" &&
@@ -425,7 +435,9 @@ void run_case(const Validator& validator, const run_options& options,
               const typename compiled_of<Validator>::value_type* output_schema, ledger& l) {
     typename Validator::compile_options compile;
     compile.registry = &registry;
+    compile.default_dialect = options.default_dialect;
     compile.format_assertion = uses_format_assertion(file);
+    compile.content_assertion = uses_content_assertion(options.dialect, file);
     const auto schema = validator.compile(c.at("schema"), compile);
     round_trip_of<Validator> again;
     if (options.round_trip && schema) {
@@ -492,6 +504,23 @@ inline int report(const ledger& l, const run_options& options) {
     return l.unexpected == 0 && stale == 0 ? 0 : 1;
 }
 
+/** Reads the list of `options` into `l`, but in record mode, which writes it; false if it cannot.
+ */
+inline bool read_list(const run_options& options, ledger& l) {
+    if (options.record) {
+        return true;
+    }
+    boost::system::error_code parse_error;
+    const auto list = boost::json::parse(read_file(options.known_failures), parse_error);
+    auto known = !parse_error && list.is_array() ? read_known(list.as_array()) : std::nullopt;
+    if (!known) {
+        std::cerr << "invalid known-failure list: " << options.known_failures << '\n';
+        return false;
+    }
+    l.known = std::move(*known);
+    return true;
+}
+
 /**
  Runs every test of the dialect. In a normal run the listed refusals must match exactly.
  In record mode the runner writes the list only if every refusal matches an explicit rule.
@@ -499,15 +528,8 @@ inline int report(const ledger& l, const run_options& options) {
 template <class Validator>
 int run(const Validator& validator, const run_options& options) {
     ledger l;
-    if (!options.record) {
-        boost::system::error_code parse_error;
-        const auto list = boost::json::parse(read_file(options.known_failures), parse_error);
-        auto known = !parse_error && list.is_array() ? read_known(list.as_array()) : std::nullopt;
-        if (!known) {
-            std::cerr << "invalid known-failure list: " << options.known_failures << '\n';
-            return 1;
-        }
-        l.known = std::move(*known);
+    if (!read_list(options, l)) {
+        return 1;
     }
     registry_of<Validator> registry;
     if (!add_remotes(registry, options.root)) {
@@ -527,6 +549,151 @@ int run(const Validator& validator, const run_options& options) {
                   [&](const std::string& file, const boost::json::object& c) {
                       run_case(validator, options, registry, file, c, checked, l);
                   });
+    return report(l, options);
+}
+
+/**
+ Whether the member `key` of a draft 4 schema, whose value is `value`, is the Schema Object's and
+ means the same there.
+
+ Tip: a reference to another document is left out, since the suite's remotes are draft 4's own and
+ hold `definitions`.
+*/
+inline bool schema_object_member(std::string_view key, const boost::json::value& value) {
+    static constexpr auto names = std::to_array<std::string_view>({
+        "title",         "multipleOf",
+        "maximum",       "exclusiveMaximum",
+        "minimum",       "exclusiveMinimum",
+        "maxLength",     "minLength",
+        "pattern",       "maxItems",
+        "minItems",      "uniqueItems",
+        "maxProperties", "minProperties",
+        "required",      "enum",
+        "allOf",         "oneOf",
+        "anyOf",         "not",
+        "properties",    "additionalProperties",
+        "description",   "format",
+        "default",
+    });
+    if (key == "type") {
+        return value.is_string() && value.get_string() != "null";
+    }
+    if (key == "items") {
+        return value.is_object();
+    }
+    if (key == "$ref") {
+        return value.is_string() && value.get_string().starts_with('#');
+    }
+    return std::ranges::find(names, key) != names.end();
+}
+
+/** Adds to `work` the schemas the member `key` of a schema holds in `value`. */
+inline void add_subschemas(std::string_view key, const boost::json::value& value,
+                           std::vector<const boost::json::value*>& work) {
+    if (key == "properties") {
+        for (const auto& member : value.as_object()) {
+            work.push_back(&member.value());
+        }
+    } else if (key == "allOf" || key == "anyOf" || key == "oneOf") {
+        for (const auto& schema : value.as_array()) {
+            work.push_back(&schema);
+        }
+    } else if (key == "items" || key == "not" ||
+               (key == "additionalProperties" && value.is_object())) {
+        work.push_back(&value);
+    }
+}
+
+/** Whether a draft 4 schema is a Schema Object of OpenAPI 3.0 too, meaning the same. */
+inline bool schema_object_only(const boost::json::value& schema) {
+    std::vector<const boost::json::value*> work{&schema};
+    while (!work.empty()) {
+        const auto* object = work.back()->if_object();
+        work.pop_back();
+        if (object == nullptr) {
+            return false;
+        }
+        for (const auto& member : *object) {
+            if (!schema_object_member(member.key(), member.value())) {
+                return false;
+            }
+            add_subschemas(member.key(), member.value(), work);
+        }
+    }
+    return true;
+}
+
+/**
+ Runs a case whose schema its meta-schema refuses: its `refused` is where, and any other outcome is
+ a failure no list may hold.
+*/
+template <class Validator>
+void run_refusal(const Validator& validator, const run_options& options, const std::string& file,
+                 const boost::json::object& c, ledger& l) {
+    typename Validator::compile_options compile;
+    compile.default_dialect = js::dialect::openapi3_0;
+    const auto schema = validator.compile(c.at("schema"), compile);
+    const test_id id{
+        .file = file,
+        .case_description = boost::json::value_to<std::string>(c.at("description")),
+        .test_description = "refused",
+    };
+    std::string why;
+    if (schema) {
+        why = "compiled";
+    } else if (schema.error().code != js::errc::meta_schema_violation ||
+               std::string_view(schema.error().where) != c.at("refused").as_string()) {
+        why = "refused at " + std::string(schema.error().where) + ": " +
+              schema.error().code.message();
+    }
+    l.seen[id] = why.empty();
+    if (why.empty()) {
+        ++l.passed;
+    } else {
+        note_unexpected(l, options, id, why);
+    }
+}
+
+/**
+ Runs OpenAPI 3.0, which has no suite: the required cases of draft 4 whose schemas are Schema
+ Objects, then every case of the files of the directory `cases`, in the suite's form but for one
+ with a `refused`, which @ref run_refusal reads.
+*/
+template <class Validator>
+int run_openapi(const Validator& validator, const run_options& options, std::string_view cases) {
+    ledger l;
+    if (!read_list(options, l)) {
+        return 1;
+    }
+    registry_of<Validator> registry;
+    for_each_case(options.root, "draft4",
+                  [&](const std::string& file, const boost::json::object& c) {
+                      if (!file.starts_with("optional/") && schema_object_only(c.at("schema"))) {
+                          run_case(validator, options, registry, "draft4/" + file, c, nullptr, l);
+                      }
+                  });
+    const std::size_t borrowed = l.seen.size();
+    std::vector<std::filesystem::path> files;
+    for (const auto& entry : std::filesystem::directory_iterator(cases)) {
+        files.push_back(entry.path());
+    }
+    std::ranges::sort(files);
+    for (const auto& path : files) {
+        const std::string file = "openapi/" + path.filename().generic_string();
+        const boost::json::value all = boost::json::parse(read_file(path));
+        for (const auto& each : all.as_array()) {
+            const boost::json::object& c = each.as_object();
+            if (c.contains("refused")) {
+                run_refusal(validator, options, file, c, l);
+            } else {
+                run_case(validator, options, registry, file, c, nullptr, l);
+            }
+        }
+    }
+    if (borrowed == 0 || l.seen.size() == borrowed) {
+        std::cerr << "no case of draft 4, or none of " << cases << '\n';
+        return 1;
+    }
     return report(l, options);
 }
 

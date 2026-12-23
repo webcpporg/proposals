@@ -169,6 +169,14 @@ public:
     /** Whether the dialect has `true` and `false` as schemas. */
     [[nodiscard]] constexpr bool boolean_schemas() const noexcept { return !draft4_forms(); }
 
+    /**
+     Whether the keyword `name`, which holds one schema, may hold a boolean: any where booleans are
+     schemas, and these two in draft 4 and OpenAPI 3.0.
+    */
+    [[nodiscard]] constexpr bool boolean_in(std::string_view name) const noexcept {
+        return boolean_schemas() || name == "additionalProperties" || name == "additionalItems";
+    }
+
     /** Whether `exclusiveMaximum` and `exclusiveMinimum` are numbers, not draft 4's flags. */
     [[nodiscard]] constexpr bool numeric_exclusive() const noexcept { return !draft4_forms(); }
 

@@ -49,5 +49,7 @@ of `include/webcpp/json_schema/detail/meta_schemas/`. They are the JSON Schema
 Specification Authors', under the BSD 3-Clause License, whose notice is in
 [LICENSE-JSON-SCHEMA.txt](LICENSE-JSON-SCHEMA.txt). It asks that a program
 distributed as a binary that holds that text reproduce the notice in its
-documentation or the materials that come with it. That adds no licence to
-json_schema's own code.
+documentation or the materials that come with it. `meta_schemas/openapi3_0/`,
+the schema of OpenAPI 3.0, and its header are the OpenAPI Initiative's, under
+the Apache License, Version 2.0, in [LICENSE-OPENAPI.txt](LICENSE-OPENAPI.txt),
+which goes with every copy. Neither adds a licence to json_schema's own code.

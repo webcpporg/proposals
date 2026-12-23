@@ -100,6 +100,10 @@ struct dialect_machinery;
 template <class D>
 inline constexpr bool has_machinery = false;
 
+/** Draft 4 is loaded. */
+template <>
+inline constexpr bool has_machinery<draft4> = true;
+
 /** Draft 6 is loaded. */
 template <>
 inline constexpr bool has_machinery<draft6> = true;
@@ -115,6 +119,10 @@ inline constexpr bool has_machinery<draft2019_09> = true;
 /** Draft 2020-12 is loaded. */
 template <>
 inline constexpr bool has_machinery<draft2020_12> = true;
+
+/** OpenAPI 3.0's Schema Object is loaded. */
+template <>
+inline constexpr bool has_machinery<openapi3_0> = true;
 
 }  // namespace detail
 
@@ -179,6 +187,20 @@ constexpr std::optional<dialect> dialect_of_uri(std::string_view uri) noexcept {
     }
     return std::nullopt;
 }
+
+namespace detail {
+
+/**
+ The URI of the meta-schema that checks a schema of the dialect `d`: the one its `$schema` names,
+ but for OpenAPI 3.0, whose Schema Object is a definition of the schema of a whole document.
+*/
+constexpr std::string_view meta_schema_of(dialect d) noexcept {
+    return d == dialect::openapi3_0
+               ? "https://spec.openapis.org/oas/3.0/schema/2021-09-28#/definitions/Schema"
+               : uri_of(d);
+}
+
+}  // namespace detail
 
 }  // namespace webcpp::json_schema
 

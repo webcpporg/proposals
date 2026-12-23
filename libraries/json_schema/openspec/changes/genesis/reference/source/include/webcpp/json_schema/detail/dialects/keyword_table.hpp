@@ -79,6 +79,16 @@ enum class reader : std::uint8_t {
     additional_items,
     /** A string, the URI of a `$recursiveRef`. */
     recursive_ref,
+    /** One subschema, or a boolean, where the dialect has no other boolean schema. */
+    schema_or_boolean,
+    /** One type name, none of null, which `"nullable": true` beside it adds. */
+    single_type,
+    /** A number, exclusive with `true` in the keyword's flag, `exclusiveMaximum` or its pair. */
+    flagged_bound,
+    /** A boolean that the keyword it is about reads: a view of it. */
+    flag,
+    /** A non-negative integer written as one: `2.0` is none. */
+    literal_count,
 };
 
 /** One row of a dialect's keyword table. */
@@ -133,6 +143,15 @@ struct dialect_rules {
 
     /** Whether the items `contains` matches are evaluated ones, for `unevaluatedItems`. */
     bool contains_annotates_items = false;
+
+    /** Whether `true` and `false` are schemas: from draft 6. */
+    bool boolean_schemas = false;
+
+    /** Whether `integer` is a number without a fraction, `1.0` too, not one written as one. */
+    bool integer_by_value = false;
+
+    /** Whether a list of names, as `required`, may be empty: from draft 6. */
+    bool empty_name_lists = false;
 };
 
 /** A vocabulary of a dialect, as a meta-schema's `$vocabulary` names it. */

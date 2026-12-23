@@ -26,16 +26,17 @@ A compile does more: before it reads the schema, it validates it against its
 dialect's meta-schema, and does the same for each document the schema reaches
 through the registry or the resolver. A schema the meta-schema refuses is
 `errc::meta_schema_violation`, `where` the first error's place in the schema
-and `what` the keyword of the meta-schema that refused it. Both the verdict
-and its diagnostic use the exact numbers preserved by `js::parse`, in the
-schema being checked and in the meta-schema's operands. If an assertion
+and `what` the keyword of the meta-schema that refused it, empty when what
+refused it is a `false` there, as for a name the dialect does not have. Both
+the verdict and its diagnostic use the exact numbers preserved by `js::parse`,
+in the schema being checked and in the meta-schema's operands. If an assertion
 needs a number the selected type cannot represent, compilation returns
 `errc::invalid_number` at the number's source. The meta-schema is compiled
-once for each compile, which is most of the time a small schema
-takes; a `registry` in the options keeps the official one, so a program that
-compiles many schemas gives them all one, from one thread at a time.
-`validate_schema` turns the check off: the shape of each keyword's value is
-still checked, as a load alone checks it.
+once for each compile, which is most of the time a small schema takes; a
+`registry` in the options keeps the official one, so a program that compiles
+many schemas gives them all one, from one thread at a time. `validate_schema`
+turns the check off: the shape of each keyword's value is still checked, as a
+load alone checks it.
 
 `compile_or_throw`, in a build with exceptions, compiles and raises the
 diagnostic as a `boost::system::system_error`.
@@ -88,12 +89,13 @@ keywords, so `dependencies` checks nothing, and an `$id` or an anchor inside
 [#json_schema-dialects]
 === Dialects
 
-A dialect is a tag type, `js::draft2020_12`, `js::draft2019_09`, `js::draft7`
-or `js::draft6`, and a validator is the set of dialects it reads:
-`js::validator_for<js::draft2020_12, js::draft7>`. `js::validator` reads
-2020-12 alone. A schema's `$schema` chooses its dialect among them; one the
-set does not hold is `errc::unknown_dialect`. Without `$schema`, the options'
-`default_dialect` applies, else the first dialect of the set.
+A dialect is a tag type: `js::draft2020_12`, `js::draft2019_09`,
+`js::draft7`, `js::draft6`, `js::draft4` and `js::openapi3_0`. A validator is
+the set of dialects it reads, `js::validator_for<js::draft2020_12, js::draft7>`,
+and `js::validator` reads all six, 2020-12 first. A schema's `$schema` chooses
+its dialect among them; one the set does not hold is `errc::unknown_dialect`.
+Without `$schema`, the options' `default_dialect` applies, else the first
+dialect of the set. No `$schema` names OpenAPI 3.0, so it is one of those two.
 
 Every dialect becomes the same IR, so that what follows a load never asks
 which one a schema was written in:
@@ -112,18 +114,44 @@ which one a schema was written in:
 | `$recursiveRef` and `$recursiveAnchor`, in 2019-09
 | a dynamic reference, and a dynamic anchor without a name
 
-| `definitions` and `dependencies`, in drafts 6 and 7
+| `definitions` and `dependencies`, up to draft 7
 | `$defs`, and `dependentRequired` with `dependentSchemas`
 
-| a keyword beside a `$ref`, in drafts 6 and 7
+| a keyword beside a `$ref`, up to draft 7 and in OpenAPI 3.0
 | nothing, `$id` and `definitions` too, though a pointer may still lead there
 
-| `"$id": "#name"`, in drafts 6 and 7
+| `"$id": "#name"`, up to draft 7, where draft 4 writes `id`
 | an `$anchor`; a fragment that is no plain name names nothing
 
+| `"maximum": 3, "exclusiveMaximum": true`, in draft 4 and OpenAPI 3.0
+| `"exclusiveMaximum": 3`, and the minimum likewise; a flag that is `false`, or
+  without its bound, says nothing
+
+| `"nullable": true` beside a `type`, in OpenAPI 3.0
+| `null` added to the `type`; without a `type` it says nothing
+
 | a keyword the dialect does not have
-| an annotation in 2019-09, and nothing in drafts 6 and 7
+| an annotation in 2019-09, nothing up to draft 7, and
+  `errc::unknown_keyword` in OpenAPI 3.0, but for an annotation whose name
+  begins `x-`
 |===
+
+What a dialect does not have, its schemas do not either:
+
+* `true` and `false` are no schemas in draft 4 and OpenAPI 3.0, but as the
+  value of `additionalProperties` and draft 4's `additionalItems`:
+  `errc::not_a_schema`.
+* `integer` in draft 4 is a number written as one, so `1.0` is none; every
+  other dialect takes it for one. An integer past 64 bits reaches
+  json_schema as a `double`, so a `double` past them is taken for one too,
+  even written `1e60`.
+* Both refuse an empty `required`, and a count written `2.0`.
+
+OpenAPI 3.0 here is its Schema Object, with the Reference Object that may
+stand for one. A whole OpenAPI document holds schemas and is none: it is
+refused as one, and so is a reference into it, such as
+`#/components/schemas/Pet`. A schema is given with what it refers to inside
+it, under a name that begins `x-`.
 
 A `$schema` may also name a custom meta-schema, by the URI the `registry`
 holds it under or the `resolver` answers; one that nothing knows is

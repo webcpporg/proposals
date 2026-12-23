@@ -37,6 +37,9 @@ struct dialect_machinery<draft7> {
         .underscore_begins_anchor = true,
         .colon_in_anchor = true,
         .ref_hides_siblings = true,
+        .boolean_schemas = true,
+        .integer_by_value = true,
+        .empty_name_lists = true,
     };
 
     /**

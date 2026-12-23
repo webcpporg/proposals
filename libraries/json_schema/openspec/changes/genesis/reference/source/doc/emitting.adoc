@@ -153,8 +153,9 @@ unrepresentable: refused, or dropped, as the options say.
 | as is
 | as is
 | as is
-| `{}` and `{"not": {}}`
-| likewise
+| `{}` and `{"not": {}}`, and as is in `additionalProperties` and
+  `additionalItems`
+| likewise, and as is in `additionalProperties`
 
 | `contains`, `propertyNames`
 | as is

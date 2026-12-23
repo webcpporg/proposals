@@ -31,4 +31,7 @@ meta-schemas it bundles, as text in its headers, are the JSON Schema
 Specification Authors', under the BSD 3-Clause License, whose notice is the
 repository's `LICENSE-JSON-SCHEMA.txt`. That licence asks that a program
 distributed as a binary that holds the text reproduce the notice in its
-documentation or the materials that come with it.
+documentation or the materials that come with it. The schema of OpenAPI 3.0,
+bundled the same way, is the OpenAPI Initiative's, under the Apache License,
+Version 2.0, whose text is the repository's `LICENSE-OPENAPI.txt` and goes
+with every copy.

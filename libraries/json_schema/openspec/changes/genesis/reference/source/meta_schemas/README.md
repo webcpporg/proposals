@@ -1,7 +1,7 @@
 # The bundled meta-schemas
 
 The official meta-schemas of JSON Schema, byte for byte as json-schema.org served them on
-2026-12-16. `generate.py` writes them into the headers of
+2026-12-16, and the schema of OpenAPI 3.0, as spec.openapis.org did on 2026-12-22. `generate.py` writes them into the headers of
 `include/webcpp/json_schema/detail/meta_schemas/`, and refuses a file whose bytes, or whose own
 identifier, are not the ones below.
 
@@ -26,17 +26,22 @@ identifier, are not the ones below.
 | `draft2020-12/meta/unevaluated.json` | <https://json-schema.org/draft/2020-12/meta/unevaluated> | `fc99f32188da41689a9382af174dd42e8b255e4374965c157b8286556b4ab2bc` |
 | `draft2020-12/meta/validation.json` | <https://json-schema.org/draft/2020-12/meta/validation> | `e921c5b79264d3689af01c1af1ffdf692e09f1c45df90a0f08eb7288c9acdeab` |
 | `draft2020-12/schema.json` | <https://json-schema.org/draft/2020-12/schema> | `41da76f5afb7ce062d248f762463a92f7ca47e4e0f905b224ba6afeef91ded0f` |
+| `openapi3_0/schema.json` | <https://spec.openapis.org/oas/3.0/schema/2021-09-28> | `7a0db7311a69d8b7f2505f59c5d4cbb58539a0961df0c05724a07538014822cf` |
 
-On that day each file was also identical to the one of the branch of its version (`2020-12`,
+On its day each file of JSON Schema was also identical to the one of the branch of its version (`2020-12`,
 `2019-09`, `draft-07`, `draft-06`, `draft-04`) in
 <https://github.com/json-schema-org/json-schema-spec>.
 
 ## Licence
 
-The files are not webcpp's. They are the JSON Schema Specification Authors', who license them
-under the BSD 3-Clause License or the Academic Free License 3.0; webcpp takes them under the BSD
-3-Clause License. [LICENSE-JSON-SCHEMA.txt](../LICENSE-JSON-SCHEMA.txt) is their repository's
+The files are not webcpp's. JSON Schema's are the JSON Schema Specification Authors', who license
+them under the BSD 3-Clause License or the Academic Free License 3.0; webcpp takes them under the
+BSD 3-Clause License. [LICENSE-JSON-SCHEMA.txt](../LICENSE-JSON-SCHEMA.txt) is their repository's
 `LICENSE`, unchanged.
+
+`openapi3_0/schema.json` is the OpenAPI Initiative's, under the Apache License, Version 2.0.
+[LICENSE-OPENAPI.txt](../LICENSE-OPENAPI.txt) is the `LICENSE` of
+<https://github.com/OAI/OpenAPI-Specification>, unchanged; that repository has no `NOTICE` file.
 
 ## Changing them
 

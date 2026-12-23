@@ -24,8 +24,10 @@ b2 toolset=clang-wasip2 testing.launcher=wasmtime libs/json_schema/test
 
 Its evidence is the official JSON-Schema-Test-Suite, the superproject's
 submodule `third_party/libs/JSON-Schema-Test-Suite`, pinned at a commit. The
-runner of each dialect, `suite-draft2020-12`, runs every test through
-`compile`, `is_valid` and `validate`. The verdict and output runners share
+runner of each dialect, `suite-draft2020-12` to `suite-draft4`, runs every
+test through `compile`, `is_valid` and `validate`. OpenAPI 3.0 has no suite:
+`suite-openapi3-0` runs the cases of draft 4 whose schemas are Schema Objects,
+and cases of its own. The verdict and output runners share
 `test/known_failures/<dialect>.json`. Each entry gives the reason and the
 expected diagnostic. A different failure, an unlisted failure, a listed
 test that passes or a missing listed test fails the run. The output runner

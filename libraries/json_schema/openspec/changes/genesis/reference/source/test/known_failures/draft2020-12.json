@@ -12,18 +12,6 @@
         }
     },
     {
-        "file": "optional/cross-draft.json",
-        "case": "refs to historic drafts are processed as historic drafts",
-        "test": "first item not a string is valid",
-        "reason": "E5: other dialects",
-        "failure": {
-            "kind": "compile_refusal",
-            "code": 4,
-            "where": "http://localhost:1234/draft2019-09/ignore-prefixItems.json#/$schema",
-            "what": "https://json-schema.org/draft/2019-09/schema"
-        }
-    },
-    {
         "file": "optional/format-assertion.json",
         "case": "schema that uses custom metaschema with format-assertion: false",
         "test": "format-assertion: false: valid string",

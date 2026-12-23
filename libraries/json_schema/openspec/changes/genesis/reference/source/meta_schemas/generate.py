@@ -49,8 +49,7 @@ NOTICE = '''\
 
 META_SCHEMA = '''\
 {notice}
-// The text this header holds is the JSON Schema Specification Authors', under the BSD 3-Clause
-// License (LICENSE-JSON-SCHEMA.txt).
+// {origin}
 
 /**
  The meta-schema `{uri}`, byte for byte.
@@ -75,6 +74,16 @@ inline constexpr std::string_view {name} =
 
 #endif  // {guard}
 '''
+
+# Whose text a file is: that of the first part of its path, or the authors' of JSON Schema.
+ORIGINS = {
+    'openapi3_0': '''\
+The text this header holds is the OpenAPI Initiative's, under the Apache License,
+// Version 2.0 (LICENSE-OPENAPI.txt).''',
+}
+JSON_SCHEMA = '''\
+The text this header holds is the JSON Schema Specification Authors', under the BSD 3-Clause
+// License (LICENSE-JSON-SCHEMA.txt).'''
 
 INDEX = '''\
 {notice}
@@ -198,7 +207,8 @@ def meta_schema_header(file: str, uri: str, data: bytes) -> str:
         fail(f'{file}: a raw string literal cannot hold it')
     name = name_of(file)
     return META_SCHEMA.format(
-        notice=NOTICE, uri=uri, file=file, guard=guard_of(name), name=name,
+        notice=NOTICE, origin=ORIGINS.get(file.split('/')[0], JSON_SCHEMA), uri=uri, file=file,
+        guard=guard_of(name), name=name,
         literals='\n'.join(f'    R"json({chunk})json"' for chunk in chunks_of(data)))
 
 

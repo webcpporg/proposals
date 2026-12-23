@@ -10,14 +10,17 @@
 // this one's.
 
 #include <webcpp/json_schema/detail/meta_schemas/index.hpp>
+#include <webcpp/json_schema/dialects/dialect.hpp>
 #include <webcpp/json_schema/json/parse.hpp>
 
 #include <boost/core/lightweight_test.hpp>
 #include <boost/json/object.hpp>
 #include <boost/json/string.hpp>
 #include <boost/json/value.hpp>
+#include <boost/system/error_code.hpp>
 
 #include <array>
+#include <cstddef>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -48,6 +51,7 @@ constexpr auto expected = std::to_array<std::string_view>({
     "https://json-schema.org/draft/2020-12/meta/meta-data",
     "https://json-schema.org/draft/2020-12/meta/unevaluated",
     "https://json-schema.org/draft/2020-12/meta/validation",
+    "https://spec.openapis.org/oas/3.0/schema/2021-09-28",
 });
 
 std::string_view without_fragment(std::string_view uri) {
@@ -105,9 +109,31 @@ void each_is_the_document_of_its_uri() {
             continue;
         }
         const std::string_view id =
-            string_at(*schema, m.uri.find("draft-04") != std::string_view::npos ? "id" : "$id");
+            string_at(*schema, schema->contains("$id") ? "$id" : "id");  // draft 4's
         BOOST_TEST_EQ(without_fragment(id), m.uri);
         BOOST_TEST(js::detail::find_meta_schema(string_at(*schema, "$schema")) != nullptr);
+    }
+}
+
+// Each dialect's meta-schema is a bundled document or a definition of one: OpenAPI 3.0's Schema
+// Object is one of the schema of a whole OpenAPI document.
+void each_dialect_has_a_meta_schema() {
+    for (const js::dialect d :
+         {js::dialect::draft4, js::dialect::draft6, js::dialect::draft7, js::dialect::draft2019_09,
+          js::dialect::draft2020_12, js::dialect::openapi3_0}) {
+        const std::string_view uri = js::detail::meta_schema_of(d);
+        const js::detail::meta_schema* const found =
+            js::detail::find_meta_schema(without_fragment(uri));
+        if (!BOOST_TEST(found != nullptr)) {
+            continue;
+        }
+        const js::parsed_json document = document_of(*found);
+        const std::size_t hash = uri.find('#');
+        const std::string_view pointer = hash == std::string_view::npos ? "" : uri.substr(hash + 1);
+        boost::system::error_code ec;
+        const json::value* const at = document.value.find_pointer(pointer, ec);
+        BOOST_TEST(at != nullptr && at->is_object());
+        BOOST_TEST_EQ(pointer.empty(), d != js::dialect::openapi3_0);
     }
 }
 
@@ -145,6 +171,7 @@ int main() {
     every_uri_is_found();
     others_are_not_found();
     each_is_the_document_of_its_uri();
+    each_dialect_has_a_meta_schema();
     each_vocabulary_is_bundled();
     return boost::report_errors();
 }

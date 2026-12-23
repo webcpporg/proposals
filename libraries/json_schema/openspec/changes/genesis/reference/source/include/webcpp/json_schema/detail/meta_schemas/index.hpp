@@ -33,6 +33,7 @@
 #include <webcpp/json_schema/detail/meta_schemas/draft_04_schema.hpp>
 #include <webcpp/json_schema/detail/meta_schemas/draft_06_schema.hpp>
 #include <webcpp/json_schema/detail/meta_schemas/draft_07_schema.hpp>
+#include <webcpp/json_schema/detail/meta_schemas/openapi3_0_schema.hpp>
 
 #include <array>
 #include <span>
@@ -126,6 +127,10 @@ inline constexpr auto all_meta_schemas = std::to_array<meta_schema>({
     {
         .uri = "https://json-schema.org/draft/2020-12/schema",
         .text = meta_schemas::draft2020_12_schema,
+    },
+    {
+        .uri = "https://spec.openapis.org/oas/3.0/schema/2021-09-28",
+        .text = meta_schemas::openapi3_0_schema,
     },
 });
 

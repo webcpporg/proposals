@@ -17,7 +17,7 @@
 namespace js = webcpp::json_schema;
 
 int main(int argc, char** argv) {
-    const js::validator_for<js::draft2020_12> validator;
+    const js::validator validator;
     const std::span<char*> arguments(argv, static_cast<std::size_t>(argc));
     return webcpp::test::suite::run(
         validator,
