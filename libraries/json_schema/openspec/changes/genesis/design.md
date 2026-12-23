@@ -307,8 +307,9 @@ invalid instance pass where a failure helps: `not`, `oneOf`, `if`, `maxContains`
 
 `format` is an annotation in drafts 4 to 2020-12 by default (and an assertion in v1); an option
 `format_assertion` forces assertion in any dialect, with the format set passed in the options;
-the `format-assertion` vocabulary asserts in its resources. The suite runs both ways: required
-tests with the default, `optional/format/` with assertion on.
+2020-12's `format-assertion` vocabulary, and 2019-09's `format` one listed `true`, assert in
+their resources. The suite runs both ways: required tests with the default, `optional/format/`
+with assertion on.
 
 ### D11. Architecture: one pipeline, one traits type
 
@@ -447,9 +448,14 @@ webcpp::lexical (`is_date_time`, `is_email`, `is_hostname`, `is_idn_hostname`, `
 `string_view` in, `bool` out). json_schema's format set is local and extensible
 (`compile_options::formats`, a span of `format_entry`); `default_formats()` names lexical's
 functions, calling the allocating ones through their resource overload (amendment A2,
-`format_entry::check_in`). An unknown format is an annotation. Content (`contentEncoding`,
-`contentMediaType`, `contentSchema`) annotates from 2019-09 on; `content_assertion` decodes
-`base64`, parses `application/json` and applies `contentSchema`.
+`format_entry::check_in`). An unknown format is an annotation; PD20 has the rest of the
+rules. Content (`contentEncoding`, `contentMediaType`, `contentSchema`) annotates from
+2019-09 on; `content_assertion` decodes `base64`, parses `application/json` and applies
+`contentSchema`.
+
+- **Cost:** a program that uses the default set carries lexical's and idna's code, about
+  350 KB natively and 490 KB on wasm32-wasip2, optimized. One whose every load and compile
+  names another set leaves it out.
 
 ### D19. The emitter
 
@@ -536,6 +542,17 @@ with a slice of the suite passing on every target.
   Schema Object there (owner, 2026-12-23). Only the schemas that references reach are read and
   checked, not the document around them. The document is one resource, whose root node has no
   keyword and which no reference may name, so the IR's contract did not change.
+- **PD20:** how a `format` asserts (E5.5, 2026-12-23; not yet judged by the owner).
+  - A `format` that asserts and passes also annotates, as 2019-09 (validation, 7.2.1) and
+    2020-12 (7.2.2) ask; one that fails does not.
+  - 2019-09's `format` vocabulary listed `true` asserts, as its section 7.2.2 asks.
+  - `format_assertion` does not reach the check of a schema by its meta-schema.
+  - The first entry of a name in a set is the one used, so a program puts its own first.
+  - `check_in` may throw what its resource throws, so it is not `noexcept`.
+  - `default_formats()` is not a constant expression, as `function_ref` has no `constexpr`
+    constructor in Boost 1.92; options that name another set still are.
+  - `load` ignores `format_assertion` and `formats`, which a compile alone reads.
+  - The emitter refuses a `format` that a vocabulary makes assert, or drops it on request.
 
 ## Risks / Trade-offs
 
@@ -565,7 +582,9 @@ with a slice of the suite passing on every target.
   licence; owner decision below.
 - [Exactness inside constants] -> bounded by the `boost::json::value`'s precision; a user needing
   more parses with `js::parse` and a larger `Number` (covers bounds, not constants).
-- [IDN formats tied to a Unicode version] -> a residue becomes known failures in E5.
+- [IDN formats tied to a Unicode version] -> no residue: every format case of the pinned
+  suite passes (E5.5). A later suite or Unicode version may bring one, which becomes known
+  failures.
 - [v1 may change before publication] -> nothing ships for it until then.
 - [Boost.JSON's recursive destruction and parser depth] -> the hostile test and the page say how
   to build and free a deep instance (a monotonic resource; `parse_options::max_depth`).
@@ -589,5 +608,8 @@ Rollback: the change is a proposal; withdrawing it archives
 
 - The owner's go to revive the library, and where its canonical local repository lives now.
 - Amendment A1 (numbers, the exact decimal of the shortest text), which E1.2 implements; and A2
-  (`format_entry::check_in`), which E5.5 needs.
+  (`format_entry::check_in`), which E5.5 implements.
+- PD20, and whether a schema under 2020-12's `format-assertion` vocabulary is to be refused for
+  a format the set does not hold: that dialect asks for a failure (validation, 7.2.3), and
+  this specification annotates, which the owner kept for now on 2026-12-23.
 - jsonschema-benchmark's missing licence, the benchmark's pins (its commit, Blaze, ajv).

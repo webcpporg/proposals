@@ -12699,6 +12699,27 @@ $G commit -m "json_schema: OpenAPI 3.0's Schema Object whole, loaded, validated 
 
 ### Task E5.5: Formats through `webcpp::lexical`
 
+> **Done 2026-12-23.** It differs from the text below, and PD20 has the rules it settled:
+>
+> - `check_in` is not `noexcept`: `is_iri(s, resource)` throws what the resource throws, and a
+>   bounded resource would have ended the program. `is_regex` needs no memory, so only `iri` and
+>   `iri-reference` set it;
+> - `default_formats()` holds a function's `static const` array, not a `constexpr` one: Boost
+>   1.92's `function_ref` has no `constexpr` constructor;
+> - a `format` that asserts and passes annotates too, with a flag on `annotate`, so that the
+>   verbose output still has one unit for it;
+> - 2019-09's `format` vocabulary listed `true` asserts, through `vocabulary_rule::required_bits`
+>   in the dialects' tables;
+> - a load no longer refuses `format_assertion` and `formats`, and the check of a schema by a
+>   custom meta-schema leaves the first out;
+> - the emitter refuses a `format` that a vocabulary makes assert. The 2020-12 round trip has
+>   four tests of `format-assertion.json` listed for it, in `permanent_reasons()`;
+> - Step 3 left no `E5: formats` reason and no residue of the Unicode version;
+> - `build.jam` had webcpp::lexical already, for the regular expressions;
+> - the page's section, `doc/formats.adoc`, is written here, without its example;
+> - `format_throw_test` covers a resource that throws, and the fuzz target compiles with
+>   `format_assertion`.
+
 Runs alongside E5.1 to E5.4 and E5.6 to E5.8 (slug `formats`). Needs the
 formats track's published result (its F8): check first with
 `git -C ~/dev/webcpp ls-tree "$SUPERPROJECT_BASE" libs/lexical libs/idna`
@@ -15512,7 +15533,8 @@ After E5.18.
 
 **Files:**
 - Create:
-  - `doc/dialects.adoc`, `doc/formats.adoc`, `doc/vocabularies.adoc`;
+  - `doc/dialects.adoc`, `doc/vocabularies.adoc` (`doc/formats.adoc` is there since E5.5,
+    and gains content and its example);
   - `example/json_schema_dialects.cpp`, `example/json_schema_formats.cpp`,
     `example/json_schema_vocabulary.cpp`, each with its `.expected`.
 - Modify:
@@ -15956,6 +15978,12 @@ the owner on 2026-12-23: `#/components/schemas/Pet` names the Schema Object
 there. Only the schemas that references reach are read and checked, so a
 fault elsewhere in the document refuses nothing. A document of OpenAPI 3.1,
 whose schemas are not 3.0's, is refused as before.
+
+**PD20. How a `format` asserts (E5.5),** settled while writing it and not yet judged by
+the owner. `design.md` lists the rules. The one place where the code follows the
+specification of this change and not the dialect's: under 2020-12's `format-assertion`
+vocabulary a format the set does not hold annotates, where that dialect asks for a failure. The
+owner kept that for now on 2026-12-23.
 
 ## What the owner must decide
 

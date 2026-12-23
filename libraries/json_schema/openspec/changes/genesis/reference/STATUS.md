@@ -55,6 +55,7 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E5.2 | done: drafts 7 and 6, whose rules a test asks at run time; mutation-checked |
 | E5.3 | done: draft 4, the same |
 | E5.4 | done: a reference into a whole OpenAPI 3.0 document, loaded, checked and emitted under its names; the page's OpenAPI 3.0 half and two examples; mutation-checked (the plan's note says where the code differs) |
+| E5.5 | done: the 19 formats through webcpp::lexical, as annotations or assertions; every format case of the suite passes in the six dialects; the page "Formats"; mutation-checked (the plan's note says where the code differs) |
 | E5.7 | done: libFuzzer over the loader and the validation in six dialects, and the replay of its finds on every target; 36 million inputs found nothing (the plan's note says where the code differs) |
 | E5.8 | done: the harness, its transcript on every target, and the run against Bowtie, pinned at 2026.11.4 by the owner on 2026-12-23, which passes (the plan's note says where the code differs) |
 | E5.15 | done: the benchmark's two programs, not measured (the plan's note says where the code differs) |
@@ -422,7 +423,10 @@ schemas applied to one value, which a failing `validate` pays the square of. Sti
 
 - The owner's go to revive json_schema, and where its canonical repository lives for good (it is
   a local directory beside the superproject's checkout, easy to move).
-- Amendment A1 (numbers; E1.2 implements it) and A2 (`format_entry::check_in`, E5.5).
+- Amendment A1 (numbers; E1.2 implements it) and A2 (`format_entry::check_in`; E5.5 implements
+  it).
+- PD20, how a `format` asserts; and unknown formats under 2020-12's `format-assertion`, which
+  annotate for now (owner, 2026-12-23).
 - The plan's "What the owner must decide": jsonschema-benchmark's missing licence (the
   meta-schemas' is decided, BSD-3-Clause with `LICENSE-JSON-SCHEMA.txt`, 2026-12-16, and the
   OpenAPI schema's, Apache-2.0 with `LICENSE-OPENAPI.txt`, 2026-12-22); the benchmark's pins (its

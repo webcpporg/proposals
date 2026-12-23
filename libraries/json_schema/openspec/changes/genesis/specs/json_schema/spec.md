@@ -265,7 +265,7 @@ A resource's dialect SHALL be its `$schema`, else the enclosing resource's, else
 - **THEN** the compiled schema stays valid after the temporary is destroyed
 
 ### Requirement: Compile options
-`basic_compile_options` SHALL hold, with designated initializers: `registry` (null), `resolver` (none), `base_uri` (empty, meaning `urn:webcpp:root`), `default_dialect` (none), `format_assertion` (false), `formats`, `content_assertion` (false), `regex_step_budget` (0), `regex_limits` (65,536 bytes, nesting 32), `accept_dangerous_regex` (none), `unknown` (`dialect_default`), `compatibility_keywords` (true), `validate_schema` (true), `vocabularies` (empty), `max_schema_depth` (measured default) and `max_schema_analysis_steps` (1,048,576).
+`basic_compile_options` SHALL hold, with designated initializers: `registry` (null), `resolver` (none), `base_uri` (empty, meaning `urn:webcpp:root`), `default_dialect` (none), `format_assertion` (false), `formats` (`default_formats()`), `content_assertion` (false), `regex_step_budget` (0), `regex_limits` (65,536 bytes, nesting 32), `accept_dangerous_regex` (none), `unknown` (`dialect_default`), `compatibility_keywords` (true), `validate_schema` (true), `vocabularies` (empty), `max_schema_depth` (measured default) and `max_schema_analysis_steps` (1,048,576).
 
 #### Scenario: Default options
 - **WHEN** a schema is compiled with `compile_options()`
@@ -556,7 +556,7 @@ Both the verdict and the diagnostic runs SHALL use the exact numbers preserved b
 ### Requirement: Vocabularies of a meta-schema
 A `$schema` that names no official dialect SHALL name a custom meta-schema, looked up in the registry, among the bundled ones and through the resolver; one that none has, or an official URI in another spelling, MUST be `errc::unknown_dialect`. Its dialect is the one its own `$schema` names, through any number of custom ones up to `max_schema_depth`, past which it is `errc::schema_too_deep`; meta-schemas that name each other are `errc::unknown_dialect`.
 
-`$vocabulary` SHALL be read only from a meta-schema (2019-09, 2020-12). A required vocabulary the validator does not know, official or user, MUST be `errc::unknown_vocabulary` naming its URI; an optional unknown one is ignored; a known vocabulary listed is read whether it is required or not; a known vocabulary left out turns its keywords `unknown` in every resource using that meta-schema, but for the core one, which is always read; `format-assertion` turns format assertion on. A meta-schema without `$vocabulary` has every vocabulary of its dialect. The vocabularies of a meta-schema another one refers to through `$ref` MUST NOT be added to its own. A fault in a custom meta-schema MUST be reported with `where` starting with its URI and a `#`.
+`$vocabulary` SHALL be read only from a meta-schema (2019-09, 2020-12). A required vocabulary the validator does not know, official or user, MUST be `errc::unknown_vocabulary` naming its URI; an optional unknown one is ignored; a known vocabulary listed is read whether it is required or not; a known vocabulary left out turns its keywords `unknown` in every resource using that meta-schema, but for the core one, which is always read; 2020-12's `format-assertion`, listed with either value, and 2019-09's `format`, listed `true`, turn format assertion on. A meta-schema without `$vocabulary` has every vocabulary of its dialect. The vocabularies of a meta-schema another one refers to through `$ref` MUST NOT be added to its own. A fault in a custom meta-schema MUST be reported with `where` starting with its URI and a `#`.
 
 #### Scenario: A required unknown vocabulary
 - **WHEN** a schema's custom meta-schema requires `https://example.com/vocab/x` and no such vocabulary is registered
@@ -565,6 +565,10 @@ A `$schema` that names no official dialect SHALL name a custom meta-schema, look
 #### Scenario: A vocabulary left out
 - **WHEN** a schema's custom meta-schema lists the core and applicator vocabularies alone, and `{"minimum": 10}` written for it validates `1`
 - **THEN** the instance is valid, and `minimum` is an unknown keyword of the IR
+
+#### Scenario: 2019-09's format vocabulary
+- **WHEN** a custom meta-schema of 2019-09 lists its `format` vocabulary `true`, and `{"format": "date"}` written for it validates `"2026-13-01"`
+- **THEN** the instance is invalid with an error of kind `format`, and valid when the vocabulary is listed `false`
 
 #### Scenario: Meta-schemas that name each other
 - **WHEN** `urn:one` has the `$schema` `urn:two`, which has the `$schema` `urn:one`, and a schema names `urn:one`
@@ -742,7 +746,7 @@ Each keyword that applies to one instance type SHALL open with `type_guard <type
 - **THEN** the root block holds one `loop_properties` naming one name and an additional block
 
 ### Requirement: Opcode values are fixed
-`detail::opcode` SHALL number instructions from 0 (`ret` 0, `type_guard` 1, `fail` 2, `assert_type` 3 to `assert_dependent_required` 17, `all_of` 18 to `if_then_else` 22, `loop_properties` 23 to `loop_contains` 27), each later instruction (`jump` 28, `dynamic_jump` 29, `annotate` 32, `loop_unevaluated_properties` 34, `loop_unevaluated_items` 35, `assert_format`, `assert_content`, `call_user`, `assert_enum_hash`) MUST take a new value.
+`detail::opcode` SHALL number instructions from 0 (`ret` 0, `type_guard` 1, `fail` 2, `assert_type` 3 to `assert_dependent_required` 17, `all_of` 18 to `if_then_else` 22, `loop_properties` 23 to `loop_contains` 27), each later instruction (`jump` 28, `dynamic_jump` 29, `annotate` 32, `loop_unevaluated_properties` 34, `loop_unevaluated_items` 35, `assert_format` 36, `assert_content`, `call_user`, `assert_enum_hash`) MUST take a new value.
 
 #### Scenario: opcode_name
 - **WHEN** `opcode_name(opcode::not_)` is called
@@ -881,18 +885,32 @@ An instance `int64_t` or `uint64_t` SHALL be compared exactly. An instance doubl
 - **THEN** the instance is valid
 
 ### Requirement: The format set
-`compile_options::formats` SHALL be a local, extensible span of `format_entry` (a name and a `noexcept` check over `std::string_view`, plus an optional `check_in` taking the validation's resource); `default_formats()` MUST name webcpp::lexical's `is_*` functions for every format of every dialect, `regex` through `<webcpp/lexical/regex.hpp>`. Its functions must outlive the schemas compiled with them.
+`compile_options::formats` SHALL be a local, extensible span of `format_entry` (a name and a `noexcept` check over `std::string_view`, plus an optional `check_in` taking the validation's resource, called in place of `check` and free to throw what that resource throws); `default_formats()` MUST name webcpp::lexical's `is_*` functions for the 19 formats that drafts 4 to 2020-12 define, the same in every dialect, `regex` through `<webcpp/lexical/regex.hpp>`. The first entry of a name SHALL be the one used. The entries must outlive the compile, and their functions the schemas compiled with them.
 
 #### Scenario: A user format
 - **WHEN** a set holding `{"name": "even", ...}` is passed with `format_assertion`, and `{"format": "even"}` validates `"3"`
 - **THEN** the instance is invalid with an error of kind `format`
 
+#### Scenario: A long IRI
+- **WHEN** `{"format": "iri"}` asserts on an IRI that is longer than 1,024 bytes once mapped to a URI, with an allocator given to the validation
+- **THEN** the mapping's memory comes from that allocator, and none from the default resource
+
 ### Requirement: Format as annotation or assertion
-A `format` SHALL assert when `format_payload::assertion` is set (the `format-assertion` vocabulary) or `format_assertion` is on, checking strings only and failing with kind `format`; otherwise it MUST annotate its name. An unknown format name is an annotation in both modes.
+A `format` SHALL assert when `format_payload::assertion` is set (by a meta-schema's vocabularies) or `format_assertion` is on, checking strings only and failing with kind `format`. It MUST annotate its name unless it failed, whether it asserts or not. A name the set does not hold is an annotation in both modes, under the `format-assertion` vocabulary too.
+
+`format_assertion` is about the instances of the schema: the check of a schema by its meta-schema, a custom one included, MUST NOT assert a format because of it.
 
 #### Scenario: An invalid date by default and on request
 - **WHEN** `{"format": "date"}` validates `"2026-13-01"` with default options, then with `format_assertion`
 - **THEN** it is valid the first time and invalid the second
+
+#### Scenario: A format that passes
+- **WHEN** `{"format": "date"}` validates `"2026-12-23"` with `format_assertion` and `collect::errors_and_annotations`
+- **THEN** it is valid, and `annotations()` holds one annotation with keyword `format` and value `"date"`
+
+#### Scenario: A format no set holds
+- **WHEN** `{"format": "no-such-format"}` validates `"x"` with `format_assertion`
+- **THEN** it is valid and annotated
 
 ### Requirement: Content keywords
 `contentEncoding`, `contentMediaType` and `contentSchema` SHALL annotate from 2019-09 on (and draft 7's pair). With `content_assertion`, `base64` MUST be decoded, `application/json` parsed with Boost.JSON into the validation's allocator, and `contentSchema` applied to the decoded value; a failure is kind `content`.
@@ -967,6 +985,8 @@ What a target cannot express SHALL be `errc::unrepresentable` naming the node by
 OpenAPI 3.0 SHALL emit built-in keywords only when its Schema Object or Reference Object has a form for them. Raw unknown and user keywords MUST be specification extensions named with `x-`. Keywords recorded as ignored are omitted when emitting to OpenAPI 3.0.
 
 An unknown keyword MUST NOT be written under a name the target reads as its own keyword by default, `definitions` and `dependencies` in 2019-09 and 2020-12 included. An `ignored` keyword SHALL be written only into its own dialect, and only where that ignores it again: MUST NOT be written beside a `$ref` that goes into an `allOf`, nor in place of the definitions the output holds.
+
+A `format` that a vocabulary makes assert has no form in any dialect, since no official meta-schema asserts formats: written as an ordinary one, its reader would accept what the schema refuses.
 
 A `contains` whose dialect and target differ on whether its matches are evaluated items has no form when the output holds an `unevaluatedItems`, nor does an anchor whose name the target does not allow. In 2019-09, neither a `$recursiveAnchor` nor a `$recursiveRef` that looks its target up has a form where the resource's root is not a resource's root in the output.
 
