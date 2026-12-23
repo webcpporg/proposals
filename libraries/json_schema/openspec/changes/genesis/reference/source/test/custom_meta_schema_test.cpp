@@ -250,6 +250,54 @@ void format_vocabularies() {
     BOOST_TEST(!std::get<js::ir::format_payload>(k.data).assertion);
 }
 
+// The vocabulary makes `format` assert, whatever the options say and whatever its value; a name the
+// set does not hold still annotates.
+void the_format_assertion_vocabulary() {
+    js::registry registry;
+    for (const std::string_view value : {"true", "false"}) {
+        const std::string uri = "urn:asserts-" + std::string(value);
+        const std::string vocabulary =
+            R"({"https://json-schema.org/draft/2020-12/vocab/format-assertion": )" +
+            std::string(value) + "}";
+        BOOST_TEST(registry.add(uri, *js::parse(meta(uri, vocabulary))).has_value());
+        const js::compile_options options{.registry = &registry};
+        const std::string schema = R"({"$schema": ")" + uri + R"(", "format": )";
+        BOOST_TEST(!accepts(schema + R"("date"})", "\"2026-13-01\"", options));
+        BOOST_TEST(accepts(schema + R"("date"})", "\"2026-12-23\"", options));
+        BOOST_TEST(accepts(schema + R"("no such format"})", "\"x\"", options));
+    }
+}
+
+// `format_assertion` is about the instances of the schema, not about what checks the schema.
+void the_check_does_not_assert_formats() {
+    js::registry registry;
+    const auto checks = js::parse(R"({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {"title": {"format": "date"}}
+    })");
+    BOOST_TEST(registry.add("urn:titles", *checks).has_value());
+    const js::compile_options options{.registry = &registry, .format_assertion = true};
+    BOOST_TEST_EQ(answer(R"({"$schema": "urn:titles", "title": "x"})", options), "ok");
+    BOOST_TEST(
+        !accepts(R"({"$schema": "urn:titles", "title": "x", "format": "date"})", "\"x\"", options));
+    // Its own vocabulary may ask for it.
+    const std::string strict = meta("urn:strict", R"({
+        "https://json-schema.org/draft/2020-12/vocab/applicator": true,
+        "https://json-schema.org/draft/2020-12/vocab/format-assertion": true
+    })");
+    const std::string_view titles = R"({
+        "$schema": "urn:strict",
+        "properties": {"title": {"format": "date"}}
+    })";
+    BOOST_TEST(registry.add("urn:strict", *js::parse(strict)).has_value());
+    BOOST_TEST(registry.add("urn:strict-titles", *js::parse(titles)).has_value());
+    const js::compile_options plain{.registry = &registry};
+    BOOST_TEST_EQ(answer(R"({"$schema": "urn:strict-titles", "title": "x"})", plain),
+                  "violation /title format");
+    BOOST_TEST_EQ(answer(R"({"$schema": "urn:strict-titles", "title": "2026-12-23"})", plain),
+                  "ok");
+}
+
 // A custom meta-schema checks its schemas, through its own `$dynamicAnchor` at every level.
 void the_check_is_the_custom_one() {
     js::registry registry;
@@ -443,6 +491,8 @@ int main() {
     vocabularies_switch_keywords();
     required_and_optional_vocabularies();
     format_vocabularies();
+    the_format_assertion_vocabulary();
+    the_check_does_not_assert_formats();
     the_check_is_the_custom_one();
     a_meta_schema_at_fault();
     chains_of_meta_schemas();

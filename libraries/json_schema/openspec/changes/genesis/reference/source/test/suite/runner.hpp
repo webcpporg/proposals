@@ -155,12 +155,14 @@ inline std::string_view recordable_reason(std::string_view dialect, const test_i
         return "permanent while the emitter writes one dialect: 2020-12 would read the prefixItems "
                "that the document's own, 2019-09, leaves unknown";
     }
+    // The one vocabulary that makes `format` assert, which no official meta-schema has.
+    if (dialect == "draft2020-12" && id.file == "optional/format-assertion.json" &&
+        kind == "emit_refusal" && is_refusal(error, js::errc::unrepresentable, "", "format")) {
+        return "permanent until the IR names a resource's meta-schema: the emitted $schema "
+               "cannot make format assert again";
+    }
     if (kind != "compile_refusal") {
         return {};
-    }
-    if (uses_format_assertion(id.file) &&
-        is_refusal(error, js::errc::invalid_keyword_value, "options", "format_assertion")) {
-        return "E5: formats";
     }
     if (uses_content_assertion(dialect, id.file) &&
         is_refusal(error, js::errc::invalid_keyword_value, "options", "content_assertion")) {

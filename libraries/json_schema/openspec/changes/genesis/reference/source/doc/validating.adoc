@@ -69,7 +69,7 @@ set to `collect::errors_and_annotations`, the outcome holds them, in
 | the keyword's own
 
 | `format`
-| the format's name, on a value of any type
+| the format's name, on a value of any type, also when it asserts and holds
 
 | `contentEncoding`, `contentMediaType`, and `contentSchema` beside
 `contentMediaType`

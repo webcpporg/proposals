@@ -288,10 +288,11 @@ private:
      OpenAPI 3.0, a reference to one of its definitions.
 
      Tip: OpenAPI 3.0's is written in draft 4, which the validator's set may not have, so it is
-     read with a set of its own.
+     read with a set of its own. None of them asserts a format, and naming no format set keeps the
+     default one's code out of a program whose own options never name it.
     */
     [[nodiscard]] result<compiled_handle<Traits>> compile_own(dialect d, allocator_type allocator) {
-        const basic_compile_options<Traits> options;
+        const basic_compile_options<Traits> options{.formats = {}};
         const std::string_view uri = meta_schema_of(d);
         if (d != dialect::openapi3_0) {
             const auto parsed = parse<Traits>(find_meta_schema(uri)->text, allocator);
@@ -311,8 +312,10 @@ private:
     result<compiled_handle<Traits>> compile_custom(std::string_view uri) {
         basic_compile_options<Traits> options = options_;
         options.base_uri = uri;
-        // What the caller asks of unknown keywords is about the schema, not about what checks it.
+        // What the caller asks of unknown keywords and of formats is about the schema, not about
+        // what checks it, whose own vocabularies say whether its formats assert.
         options.unknown = unknown_keywords::dialect_default;
+        options.format_assertion = false;
         const basic_parsed_json<Traits>& meta = dialects_.document(uri);
         auto compiled =
             compile_value(meta.value, &meta.exact_numbers, dialects_, options, allocator_);

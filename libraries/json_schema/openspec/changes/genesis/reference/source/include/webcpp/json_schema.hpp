@@ -25,6 +25,7 @@
 
 #include <webcpp/json_schema/emitter/emit.hpp>
 
+#include <webcpp/json_schema/formats/default_formats.hpp>
 #include <webcpp/json_schema/formats/format_set.hpp>
 
 #include <webcpp/json_schema/ir/document.hpp>

@@ -122,8 +122,9 @@ enum class opcode : std::uint8_t {
     dynamic_jump = 29,
     /**
      A keyword's annotation, when the node holds: `a` the value, or with `flags` bit 1 a string that
-     is the value; `flags` bit 0, whether only a string is annotated. Those of a node are the last
-     instructions of its block before `ret`, after everything that can fail.
+     is the value; `flags` bit 0, whether only a string is annotated, and bit 2, whether it is an
+     asserting `format`, `b` its check, which does not annotate a string it refuses. Those of a node
+     are the last instructions of its block before `ret`, after everything that can fail.
 
      @note The applicators whose annotation is computed have none: their own instructions annotate.
     */
@@ -137,6 +138,8 @@ enum class opcode : std::uint8_t {
     loop_unevaluated_properties = 34,
     /** `unevaluatedItems`: as @ref loop_unevaluated_properties, over the items. */
     loop_unevaluated_items = 35,
+    /** `format`, when it asserts: `a` the check, in the plan's `formats`. */
+    assert_format = 36,
 };
 
 /**
@@ -181,6 +184,7 @@ constexpr std::string_view opcode_name(opcode op) noexcept {
         case opcode::annotate: return "annotate";
         case opcode::loop_unevaluated_properties: return "loop_unevaluated_properties";
         case opcode::loop_unevaluated_items: return "loop_unevaluated_items";
+        case opcode::assert_format: return "assert_format";
     }
     return "unknown";
 }

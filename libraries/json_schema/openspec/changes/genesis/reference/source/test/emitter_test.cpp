@@ -2303,6 +2303,33 @@ ir::document ignoring(js::dialect source) {
     return doc;
 }
 
+// A `format` its vocabulary makes assert: no official meta-schema has one assert, so the schema
+// written would accept what this one refuses.
+void a_format_that_asserts() {
+    const js::emit_options drop{
+        .on_unrepresentable = js::unrepresentable::drop,
+        .write_schema_keyword = false,
+    };
+    const auto of = [](bool assertion) {
+        ir::document doc;
+        const ir::resource_id resource = root_resource(doc);
+        const ir::node_id root = doc.reserve(resource, ir::empty_pointer);
+        const std::array keywords{
+            make(doc, k::format, "format",
+                 ir::format_payload{.name = doc.intern("date"), .assertion = assertion}),
+        };
+        doc.define(root, ir::node_kind::object, keywords);
+        doc.set_root(root);
+        return doc;
+    };
+    for (const js::dialect target : js::validator::dialects) {
+        BOOST_TEST_EQ(text_of(js::emit(of(false), target, bare)), R"({"format":"date"})");
+        BOOST_TEST_EQ(text_of(js::emit(of(true), target, bare)), "!");
+        BOOST_TEST_EQ(text_of(js::emit(of(true), target, drop)),
+                      R"({"x-webcpp-dropped":["format"]})");
+    }
+}
+
 // A keyword that was only an annotation in the schema's own vocabularies, because a custom
 // meta-schema switched its vocabulary off, is not written under a name the target reads as its
 // own: the schema would then mean something else.
@@ -2426,7 +2453,7 @@ void what_a_reference_hid() {
 // An ignored keyword is not written again under a name the target reads by default, but where it
 // means nothing.
 void ignored_names_the_target_reads() {
-    constexpr js::compile_options ignoring{
+    const js::compile_options ignoring{
         .unknown = js::unknown_keywords::ignore,
         .compatibility_keywords = false,
     };
@@ -2877,6 +2904,7 @@ int main() {
     a_whole_document_in_json_schema();
     ignored_keywords_in_every_dialect();
     unknown_keywords_the_target_reads();
+    a_format_that_asserts();
     openapi_names_in_json_schema();
     what_a_reference_hid();
     ignored_names_the_target_reads();

@@ -1111,7 +1111,11 @@ private:
         return {};
     }
 
+    // A format that its vocabulary makes assert would only annotate under an official meta-schema.
     [[nodiscard]] result<void> write_payload(const ir::keyword& kw, const ir::format_payload& f) {
+        if (f.assertion) {
+            return refuse(source_name(kw));
+        }
         obj_.emplace(name_of(kw), boost::json::string(doc_.string(f.name), storage_));
         return {};
     }

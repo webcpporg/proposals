@@ -58,6 +58,8 @@ compile honours:
 * `regex_step_budget`, `regex_limits` and `accept_dangerous_regex`, which
   bound and judge every pattern (<<json_schema-regex>>);
 * `validate_schema`, whether a schema is checked against its meta-schema;
+* `format_assertion` and `formats`, whether `format` asserts and by which
+  checks (<<json_schema-formats>>);
 * `unknown`, what a keyword nothing knows becomes: what its dialect has it be
   (`dialect_default`), an annotation (`annotate`), nothing (`ignore`), or
   `errc::unknown_keyword` (`reject`, but for a name that starts with `x-`);
@@ -66,7 +68,7 @@ compile honours:
 
 An option a compile cannot honour yet is refused rather than ignored, as
 `errc::invalid_keyword_value` with `where` set to `options`:
-`format_assertion`, `formats`, `content_assertion` and `vocabularies`.
+`content_assertion` and `vocabularies`.
 
 [#json_schema-compatibility]
 === Keywords of older drafts
@@ -200,8 +202,9 @@ finds it, `where` starting with its URI. A schema embedded in another, with
 an `$id` and a `$schema` of its own, is read as its `$schema` says but
 checked with the document around it, against that one's meta-schema.
 
-The `format-assertion` vocabulary marks each `format` of the schema as one
-that asserts; no format has a check yet, so that all of them annotate.
+The `format-assertion` vocabulary of 2020-12, whatever its value, and the
+`format` one of 2019-09 when its value is `true`, make each `format` of the
+schema assert (<<json_schema-formats>>).
 
 [#json_schema-ir]
 === The IR

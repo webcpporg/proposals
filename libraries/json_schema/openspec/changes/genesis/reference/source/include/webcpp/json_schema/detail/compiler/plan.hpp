@@ -14,6 +14,7 @@
 #include <webcpp/json_schema/config.hpp>
 
 #include <webcpp/json_schema/detail/compiler/opcode.hpp>
+#include <webcpp/json_schema/formats/format_set.hpp>
 #include <webcpp/json_schema/ir/ids.hpp>
 #include <webcpp/json_schema/regex/regex_policy.hpp>
 #include <webcpp/json_schema/traits.hpp>
@@ -105,6 +106,15 @@ struct keyword_location {
     ir::node_id node{};
 };
 
+/** The check of an asserting `format`: its entry's of the format set, without its name. */
+struct format_check {
+    /** Whether a string is of the format. */
+    decltype(format_entry::check) check;
+
+    /** When set, called in place of `check`, with the validation's resource. */
+    decltype(format_entry::check_in) check_in{};
+};
+
 /**
  A pattern that compiled although it is dangerous, for a reason the compile options accepted:
  `explain` lists it with its reasons.
@@ -126,9 +136,9 @@ struct accepted_regex {
 /**
  A compiled plan: the instructions, grouped in blocks, and the tables they name.
 
- It holds indices only, never an address, so it can be copied, or moved to another allocator,
- whole. Every table allocates through the traits' allocator: `std::pmr::vector` with the default
- traits.
+ It holds indices only, and of the user's the formats' functions, which outlive it, so it can be
+ copied, or moved to another allocator, whole. Every table allocates through the traits' allocator:
+ `std::pmr::vector` with the default traits.
 
  @tparam Traits The traits of the document it was compiled from.
 */
@@ -165,6 +175,9 @@ struct plan {
 
     /** The patterns, one per distinct text. */
     table<regex_type> regexes;
+
+    /** The checks of the formats that assert, one per `format` keyword compiled to one. */
+    table<format_check> formats;
 
     /** The patterns that compiled though dangerous, their reasons accepted; in compile order. */
     table<accepted_regex> accepted_regexes;

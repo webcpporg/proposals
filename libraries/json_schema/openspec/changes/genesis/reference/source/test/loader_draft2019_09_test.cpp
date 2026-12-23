@@ -143,6 +143,29 @@ void vocabularies() {
     BOOST_TEST(!later.has_value() && later.error().code == js::errc::unknown_vocabulary);
 }
 
+// The value of 2019-09's `format` vocabulary says whether `format` asserts (validation, section
+// 7.2.2), as no other vocabulary's does; the official meta-schema's is `false`.
+void the_format_vocabulary() {
+    js::registry registry;
+    for (const std::string_view value : {"true", "false"}) {
+        const std::string uri = "urn:format-" + std::string(value);
+        const std::string meta = R"({"$schema": "https://json-schema.org/draft/2019-09/schema",
+            "$vocabulary": {"https://json-schema.org/draft/2019-09/vocab/format": )";
+        BOOST_TEST(
+            registry.add(uri, boost::json::parse(meta + std::string(value) + "}}")).has_value());
+        const auto s = test::drafts.compile(
+            boost::json::parse(R"({"$schema": ")" + uri + R"(", "format": "date"})"),
+            {.registry = &registry});
+        test::require(BOOST_TEST(s.has_value()));
+        BOOST_TEST(s->is_valid(boost::json::value("2026-12-23")));
+        BOOST_TEST_EQ(s->is_valid(boost::json::value("2026-13-01")), value == "false");
+    }
+    const auto official = test::drafts.compile(boost::json::parse(
+        R"({"$schema": "https://json-schema.org/draft/2019-09/schema", "format": "date"})"));
+    test::require(BOOST_TEST(official.has_value()));
+    BOOST_TEST(official->is_valid(boost::json::value("2026-13-01")));
+}
+
 }  // namespace
 
 int main() {
@@ -156,5 +179,6 @@ int main() {
     anchor_names();
     older_names();
     vocabularies();
+    the_format_vocabulary();
     return boost::report_errors();
 }

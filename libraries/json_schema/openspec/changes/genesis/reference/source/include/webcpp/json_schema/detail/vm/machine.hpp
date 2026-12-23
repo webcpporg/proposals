@@ -470,7 +470,9 @@ private:
                               sink_.wants_keyword_results();
                               sink_.pass(keyword_location_, absolute_location_, instance_location_);
                           }) {
-                pass_at(top, in.location);
+                if (in.op != opcode::assert_format || !annotates(top)) {
+                    pass_at(top, in.location);  // else its annotation says that it holds
+                }
             }
             return next::advance;
         }
@@ -523,6 +525,9 @@ private:
                 return count_fails(in, n, error_kind::max_length, error_kind::min_length);
             }
             case opcode::assert_pattern: return pattern_fails(in, v);
+            case opcode::assert_format:
+                return is_of_format(in.a, v.get_string()) ? std::nullopt
+                                                          : std::optional(error_kind::format);
             case opcode::assert_item_count:
                 return count_fails(in, v.get_array().size(), error_kind::max_items,
                                    error_kind::min_items);
@@ -675,6 +680,12 @@ private:
             case match_result::limit: return error_kind::pattern_limit;
         }
         return error_kind::pattern;
+    }
+
+    /** Whether `s` passes the plan's format check `index`, in the validation's resource. */
+    bool is_of_format(std::uint32_t index, std::string_view s) {
+        const format_check& f = plan_.formats[index];
+        return f.check_in ? (*f.check_in)(s, *resource_) : f.check(s);
     }
 
     /** The first two equal items, by JSON equality, or nothing. */
@@ -1661,6 +1672,11 @@ private:
         }
         if ((in.flags & flag_bit) != 0 && !frames_[top].instance->is_string()) {
             return next::advance;
+        }
+        if ((in.flags & third_flag_bit) != 0 && !frames_[top].valid &&
+            frames_[top].instance->is_string() &&
+            !is_of_format(in.b, frames_[top].instance->get_string())) {
+            return next::advance;  // the format that failed: only a report of everything is here
         }
         const ir::keyword& k = *keyword_of(in.location);
         if ((in.flags & second_flag_bit) != 0) {

@@ -21,6 +21,7 @@
 #include <webcpp/json_schema/detail/regex/both.hpp>
 #include <webcpp/json_schema/detail/regex/judge.hpp>
 #include <webcpp/json_schema/errors.hpp>
+#include <webcpp/json_schema/formats/format_set.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
 #include <webcpp/json_schema/ir/ids.hpp>
 #include <webcpp/json_schema/ir/keyword.hpp>
@@ -111,7 +112,8 @@ public:
 
      @param document The document, checked; it must outlive the lowering.
      @param allocator The allocator of the plan and of the scratch tables.
-     @param options The options: the patterns' step budget, limits and accepted dangers.
+     @param options The options: the patterns' step budget, limits and accepted dangers, and
+     whether formats assert, by which checks; the set must outlive the lowering.
     */
     lowering(const document_type& document, allocator_type allocator,
              const basic_compile_options<Traits>& options)
@@ -120,6 +122,8 @@ public:
           regex_step_budget_(options.regex_step_budget),
           regex_limits_(options.regex_limits),
           accepted_dangers_(options.accept_dangerous_regex),
+          format_assertion_(options.format_assertion),
+          formats_(options.formats),
           plan_{
               .code = table<instruction>(rebind<instruction>(allocator)),
               .blocks = table<block>(rebind<block>(allocator)),
@@ -127,6 +131,7 @@ public:
               .operands = table<std::uint32_t>(rebind<std::uint32_t>(allocator)),
               .dynamic_targets = table<dynamic_target>(rebind<dynamic_target>(allocator)),
               .regexes = table<regex_type>(rebind<regex_type>(allocator)),
+              .formats = table<format_check>(rebind<format_check>(allocator)),
               .accepted_regexes = table<accepted_regex>(rebind<accepted_regex>(allocator)),
               .clamped_nesting =
                   options.regex_limits.max_nesting > json_schema::regex_limits::nesting_ceiling
@@ -184,6 +189,7 @@ public:
         const ir::node_id node = plan_.blocks[index].node;
         const std::uint32_t first = next_index(plan_.code, 0);
         lowered_groups_ = {};
+        lowered_format_.reset();
         scope_ = scopes_.of(node);
         if (document_.at(node).kind == ir::node_kind::never_valid) {
             emit({.op = opcode::fail});
@@ -378,6 +384,7 @@ private:
             case kind::min_properties: lower_count(node, k); return {};
             case kind::unique_items: lower_unique(node, k); return {};
             case kind::pattern: return lower_pattern(node, k);
+            case kind::format: lower_format(node, k); return {};
             case kind::required:
             case kind::dependent_required: lower_required(node, k); return {};
             case kind::all_of:
@@ -427,10 +434,13 @@ private:
             case kind::unknown:
                 emit_annotation(node, k, 0, std::get<ir::constant>(k.data).value);
                 return;
-            case kind::format:
-                emit_annotation(node, k, second_flag_bit,
-                                std::get<ir::format_payload>(k.data).name);
+            case kind::format: {
+                const std::uint8_t asserts = lowered_format_ ? third_flag_bit : std::uint8_t{0};
+                emit_annotation(node, k, second_flag_bit | asserts,
+                                std::get<ir::format_payload>(k.data).name,
+                                lowered_format_.value_or(0));
                 return;
+            }
             case kind::content_encoding:
             case kind::content_media_type:
                 emit_annotation(node, k, flag_bit | second_flag_bit,
@@ -483,13 +493,15 @@ private:
         return (scope_ & scope) != 0 ? flag_bit : std::uint8_t{0};
     }
 
-    /** Emits the `annotate` of `k` with `flags`, its value the id `value`. */
+    /** Emits the `annotate` of `k` with `flags`, its value the id `value`, its check `check`. */
     template <class Id>
-    void emit_annotation(ir::node_id node, const ir::keyword& k, std::uint8_t flags, Id value) {
+    void emit_annotation(ir::node_id node, const ir::keyword& k, std::uint8_t flags, Id value,
+                         std::uint32_t check = 0) {
         emit({
             .op = opcode::annotate,
             .flags = flags,
             .a = static_cast<std::uint32_t>(value),
+            .b = check,
             .location = locate(node, k),
         });
     }
@@ -588,6 +600,27 @@ private:
         emit_guarded(ir::type_set::string,
                      {.op = opcode::assert_pattern, .a = *regex, .location = locate(node, k)});
         return {};
+    }
+
+    /**
+     `format`, when the options or its vocabulary make it assert: the check the set has under its
+     name, guarded by `string`; else nothing, a name the set does not hold too.
+    */
+    void lower_format(ir::node_id node, const ir::keyword& k) {
+        const auto& format = std::get<ir::format_payload>(k.data);
+        if (!format.assertion && !format_assertion_) {
+            return;
+        }
+        const auto entry =
+            std::ranges::find(formats_, document_.string(format.name), &format_entry::name);
+        if (entry == formats_.end()) {
+            return;
+        }
+        const std::uint32_t check = next_index(plan_.formats, 1);
+        plan_.formats.push_back({.check = entry->check, .check_in = entry->check_in});
+        lowered_format_ = check;
+        emit_guarded(ir::type_set::string,
+                     {.op = opcode::assert_format, .a = check, .location = locate(node, k)});
     }
 
     /** `required`, the names in the operands, and `dependentRequired`, the IR's range. */
@@ -1149,12 +1182,16 @@ private:
     json_schema::regex_limits regex_limits_;
     /** The reasons a dangerous pattern may have and still compile. */
     regex_danger accepted_dangers_;
+    bool format_assertion_;
+    format_set formats_;
     plan_type plan_;
     /** Each node's block, or @ref no_block before it is reached: by node id. */
     table<std::uint32_t> block_of_node_;
     /** How many blocks are lowered: the walk's queue is the blocks after them. */
     std::uint32_t lowered_ = 0;
     groups lowered_groups_{};
+    /** The check of the current node's `format`, when it asserts. */
+    std::optional<std::uint32_t> lowered_format_{};
     /** Each pattern's regex, by its interned text, so a text is compiled once. */
     boost::container::map<ir::string_id, std::uint32_t, std::less<>,
                           rebind<std::pair<const ir::string_id, std::uint32_t>>>

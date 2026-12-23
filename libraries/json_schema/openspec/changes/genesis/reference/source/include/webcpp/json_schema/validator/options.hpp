@@ -15,6 +15,7 @@
 #include <webcpp/json_schema/config.hpp>
 
 #include <webcpp/json_schema/dialects/dialect.hpp>
+#include <webcpp/json_schema/formats/default_formats.hpp>
 #include <webcpp/json_schema/formats/format_set.hpp>
 #include <webcpp/json_schema/output/error.hpp>
 #include <webcpp/json_schema/output/message_hook.hpp>
@@ -130,13 +131,21 @@ struct basic_compile_options {
     std::optional<dialect> default_dialect{};
 
     /**
-     Whether `format` asserts in every dialect and resource, not only where the `format-assertion`
-     vocabulary makes it.
+     Whether `format` asserts in every dialect and resource, not only where a vocabulary makes it:
+     2020-12's `format-assertion`, or 2019-09's `format` listed as `true`.
+
+     It annotates too either way. It is about the instances of the schema: a meta-schema that checks
+     the schema does not assert formats for it.
     */
     bool format_assertion = false;
 
-    /** The formats `format` checks when it asserts, by name. */
-    format_set formats = {};
+    /**
+     The formats `format` checks when it asserts, by name; an empty set checks none.
+
+     @note Options that keep the default set are no constant expression, since Boost's
+     `function_ref` is made at run time: a `constexpr` object names a set, as `.formats = {}`.
+    */
+    format_set formats = default_formats();
 
     /**
      Whether `contentEncoding`, `contentMediaType` and `contentSchema` assert: `base64` is decoded,

@@ -101,7 +101,7 @@ void the_defaults_are_the_specifications() {
     BOOST_TEST(!compile.resolver);
     BOOST_TEST(compile.base_uri.empty());
     BOOST_TEST(!compile.format_assertion);
-    BOOST_TEST(compile.formats.empty());
+    BOOST_TEST_EQ(compile.formats.size(), js::default_formats().size());
     BOOST_TEST_EQ(compile.regex_step_budget, 0U);
     BOOST_TEST(compile.unknown == js::unknown_keywords::dialect_default);
     BOOST_TEST(compile.compatibility_keywords);
@@ -250,6 +250,9 @@ void the_resolver_builds_in_the_storage_given() {
     }
     BOOST_TEST(!(*options.resolver)("https://example.com/unknown.json", storage));
 }
+
+// Options that name their set may be constants.
+static_assert(js::compile_options{.formats = {}, .max_schema_depth = 3}.max_schema_depth == 3);
 
 // A format set is the user's array; each check is noexcept.
 void a_format_set_is_the_users_array() {

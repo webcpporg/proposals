@@ -20,19 +20,19 @@ namespace {
 
 void exact_refusals() {
     const suite::test_id id{
-        .file = "optional/format/example.json",
+        .file = "optional/content.json",
         .case_description = "case",
         .test_description = "test",
     };
     const suite::run_options normal{
         .root = {},
-        .dialect = "draft2020-12",
+        .dialect = "draft7",
         .known_failures = {},
     };
     auto record = normal;
     record.record = true;
-    const auto refused =
-        js::detail::make_diagnostic(js::errc::invalid_keyword_value, "options", "format_assertion");
+    const auto refused = js::detail::make_diagnostic(js::errc::invalid_keyword_value, "options",
+                                                     "content_assertion");
 
     suite::ledger recorded;
     suite::note_refusal(recorded, record, id, refused);
@@ -49,10 +49,10 @@ void exact_refusals() {
     BOOST_TEST_EQ(run.unexpected, 0);
 
     for (const auto& changed : {
-             js::detail::make_diagnostic(js::errc::unknown_keyword, "options", "format_assertion"),
-             js::detail::make_diagnostic(js::errc::invalid_keyword_value, "/format",
-                                         "format_assertion"),
-             js::detail::make_diagnostic(js::errc::invalid_keyword_value, "options", "format"),
+             js::detail::make_diagnostic(js::errc::unknown_keyword, "options", "content_assertion"),
+             js::detail::make_diagnostic(js::errc::invalid_keyword_value, "/content",
+                                         "content_assertion"),
+             js::detail::make_diagnostic(js::errc::invalid_keyword_value, "options", "content"),
          }) {
         suite::ledger changed_run{.known = *expected, .seen = {}, .recorded = {}};
         suite::note_refusal(changed_run, normal, id, changed);
@@ -152,11 +152,9 @@ void reasons_of_each_dialect() {
     for (const std::string_view dialect :
          {"draft2020-12", "draft2019-09", "draft7", "draft6", "draft4"}) {
         BOOST_TEST_EQ(
-            reason(dialect, "optional/format/uri.json", "c", "t", option("format_assertion")),
-            "E5: formats");
+            reason(dialect, "optional/format/uri.json", "c", "t", option("format_assertion")), "");
         BOOST_TEST(reason(dialect, "optional/bignum.json", integers, negative, bound)
                        .starts_with("permanent: decimal64_t"));
-        BOOST_TEST_EQ(reason(dialect, "format.json", "c", "t", option("format_assertion")), "");
         BOOST_TEST_EQ(reason(dialect, "type.json", "c", "t", bound), "");
         const bool content = dialect == "draft7";
         BOOST_TEST_EQ(
@@ -185,6 +183,26 @@ void a_document_of_another_dialect() {
     BOOST_TEST_EQ(reason("draft2020-12", where, "items", "emit_refusal"), "");
     BOOST_TEST_EQ(reason("draft2020-12", "", "prefixItems", "emit_refusal"), "");
     BOOST_TEST_EQ(reason("draft7", where, "prefixItems", "emit_refusal"), "");
+}
+
+// The one schema of the 2020-12 suite whose vocabulary makes `format` assert.
+void a_vocabulary_that_asserts() {
+    const suite::test_id id{
+        .file = "optional/format-assertion.json",
+        .case_description = "schema that uses custom metaschema with format-assertion: true",
+        .test_description = "format-assertion: true: valid string",
+    };
+    const auto reason = [&id](std::string_view dialect, std::string_view where,
+                              std::string_view what, std::string_view kind) {
+        return suite::recordable_reason(
+            dialect, id, js::detail::make_diagnostic(js::errc::unrepresentable, where, what), kind);
+    };
+    BOOST_TEST(reason("draft2020-12", "", "format", "emit_refusal")
+                   .starts_with("permanent until the IR names a resource's meta-schema"));
+    BOOST_TEST_EQ(reason("draft2020-12", "", "format", "compile_refusal"), "");
+    BOOST_TEST_EQ(reason("draft2020-12", "/a", "format", "emit_refusal"), "");
+    BOOST_TEST_EQ(reason("draft2020-12", "", "type", "emit_refusal"), "");
+    BOOST_TEST_EQ(reason("draft2019-09", "", "format", "emit_refusal"), "");
 }
 
 // The draft 4 cases that mean the same in OpenAPI 3.0: the Schema Object's keywords, wherever a
@@ -455,6 +473,7 @@ int main() {
     compiled_failures();
     reasons_of_each_dialect();
     a_document_of_another_dialect();
+    a_vocabulary_that_asserts();
     draft_4_cases_of_openapi();
     openapi_refusals();
     malformed_reports_fail_even_under_a_permissive_schema();

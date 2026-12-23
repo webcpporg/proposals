@@ -261,6 +261,10 @@ A few rules sit behind the table:
   read there.
 * A number is written only when its text reads back as the same number; one
   that no double holds is unrepresentable, and json_schema never rounds it.
+* A `format` that a vocabulary makes assert (<<json_schema-formats>>) has no
+  form in any target: under the dialect's own meta-schema, which is what
+  `$schema` names, it would only annotate. One that asserts because of
+  `format_assertion` is written, and asserts again under the same option.
 
 === OpenAPI 3.0
 

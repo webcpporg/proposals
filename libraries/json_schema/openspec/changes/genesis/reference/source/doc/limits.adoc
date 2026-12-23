@@ -53,7 +53,9 @@ equality check allocates through the validation allocator. The buffers hold
 scope, 16 evaluated marks, eight machine words of evaluated sets and 32
 pending JSON value pairs in an equality check. The `propertyNames` arena
 has 256 bytes including storage overhead. The documented allocation
-exceptions for pattern searches and user callbacks still apply.
+exceptions for pattern searches and user callbacks still apply. A format's
+check allocates only for an `iri` or an `iri-reference` that is not ASCII and
+is longer than 1,024 bytes as a URI, through the validation allocator.
 
 A chain of in-place applicators can fill the frame stack on a single
 instance value. Wide arrays and objects can fill the evaluated-set storage

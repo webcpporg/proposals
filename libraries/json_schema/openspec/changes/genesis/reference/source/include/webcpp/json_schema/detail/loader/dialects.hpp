@@ -312,7 +312,8 @@ private:
 
      Tip: core is always read, since 2020-12 core 8.1.2 leaves a list without it undefined, and
      without `$ref` and `$id` nothing would mean what it says. The value `false` of a vocabulary
-     speaks to who does not know it: a known one is read all the same.
+     speaks to who does not know it: a known one is read all the same, and only 2019-09's `format`
+     reads more when it is `true` (validation, section 7.2.2).
     */
     result<void> read_vocabularies(entry& of, const dialect_keywords& d) const {
         resource_dialect& read = of.second.read;
@@ -348,6 +349,9 @@ private:
             const auto found = std::ranges::find(known, uri, &vocabulary_rule::uri);
             if (found != known.end()) {
                 bits = static_cast<std::uint16_t>(bits | found->bits);
+                if (member.value().get_bool()) {
+                    bits = static_cast<std::uint16_t>(bits | found->required_bits);
+                }
             } else if (member.value().get_bool()) {
                 return refusal_at(of, errc::unknown_vocabulary, "$vocabulary", uri, uri);
             }

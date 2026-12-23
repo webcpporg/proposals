@@ -161,6 +161,9 @@ struct vocabulary_rule {
 
     /** What it reads, an OR of `ir::vocabulary_bit` values. */
     std::uint16_t bits = 0;
+
+    /** What it reads too when its value is `true`: 2019-09's `format` then asserts. */
+    std::uint16_t required_bits = 0;
 };
 
 /**

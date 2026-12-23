@@ -26,7 +26,7 @@ const js::validator_for<js::draft2020_12> validator;
 
 std::string first_message(std::string_view schema, const boost::json::value& instance,
                           const js::validate_options& options = js::validate_options()) {
-    const auto s = validator.compile(boost::json::parse(schema));
+    const auto s = validator.compile(boost::json::parse(schema), {.format_assertion = true});
     const auto outcome = s->validate(instance, options);
     return std::string(outcome->message(outcome->errors()[0]));
 }
@@ -160,6 +160,11 @@ void a_golden_per_kind_first() {
             .instance = "\"A long sentence of words that ends badly!\"",
             .message = "The pattern \"^(\\\\w+\\\\s?)*$\" is too costly to match against \"A long "
                        "sentence of words that ends badly!\".",
+        },
+        {
+            .schema = R"({"format": "email"})",
+            .instance = "\"nope\"",
+            .message = R"(Expected a string of format "email" but found "nope".)",
         },
         {
             .schema = R"({"minItems": 2})",

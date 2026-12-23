@@ -80,7 +80,7 @@ public:
      runs on an explicit stack, so no nesting of the schema or of the instance reaches the C++
      stack. It allocates nothing
      for an instance nesting at most 32 levels, whose names are shorter than about 240 bytes, but
-     what a pattern's search asks, and past that through `allocator`.
+     what a pattern's search or a format's check asks, and past that through `allocator`.
 
      It fails closed: when it reaches a limit, a value nested deeper than `options.max_depth` or the
      step budget of a pattern's search, the instance is invalid, wherever in the schema that is,

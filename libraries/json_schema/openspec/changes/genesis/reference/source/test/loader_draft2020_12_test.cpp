@@ -507,24 +507,13 @@ void malformed_ids_are_invalid_uris() {
     }
 }
 
-// Options, and the name of the one a load refuses among them.
-struct option_case {
-    js::compile_options options;
-    std::string_view name;
-};
-
-// Options a load cannot honour are refused by name; those it honours are not.
+// An option a load cannot honour yet is refused by name; those it honours, and those that are the
+// compiler's alone, are not.
 void options() {
     const auto always = [](std::string_view) noexcept { return true; };
     const std::array<js::format_entry, 1> formats{js::format_entry{.name = "x", .check = always}};
-    const std::array<option_case, 3> unread{
-        option_case{.options = {.format_assertion = true}, .name = "format_assertion"},
-        option_case{.options = {.formats = formats}, .name = "formats"},
-        option_case{.options = {.content_assertion = true}, .name = "content_assertion"},
-    };
-    for (const option_case& c : unread) {
-        refused("{}", js::errc::invalid_keyword_value, "options", c.name, c.options);
-    }
+    refused("{}", js::errc::invalid_keyword_value, "options", "content_assertion",
+            {.content_assertion = true});
     refused("{}", js::errc::unknown_dialect, "options", "openapi3_0",
             {.default_dialect = js::dialect::openapi3_0});
     // a default dialect outside the set is refused whatever $schema says
@@ -533,6 +522,8 @@ void options() {
             {.default_dialect = js::dialect::draft2019_09});
     for (const js::compile_options& honoured : {
              js::compile_options{.default_dialect = js::dialect::draft2020_12},
+             js::compile_options{.format_assertion = true},
+             js::compile_options{.formats = formats},
              js::compile_options{.regex_step_budget = 10},
              js::compile_options{.unknown = js::unknown_keywords::annotate},
              js::compile_options{.unknown = js::unknown_keywords::ignore},

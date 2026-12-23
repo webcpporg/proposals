@@ -246,6 +246,7 @@ private:
             case opcode::assert_item_count:
             case opcode::assert_property_count:
             case opcode::assert_pattern:
+            case opcode::assert_format:
             case opcode::assert_required:
             case opcode::assert_dependent_required: write_size_words(in); return;
             case opcode::all_of:
@@ -303,8 +304,9 @@ private:
     }
 
     /**
-     The words of a size's limit (`max <n>` or `min <n>`), a pattern (as a JSON string), `required`
-     (the names as JSON strings joined by `,`) and `dependentRequired` (the count).
+     The words of a size's limit (`max <n>` or `min <n>`), a pattern or a format (as a JSON
+     string), `required` (the names as JSON strings joined by `,`) and `dependentRequired` (the
+     count).
     */
     void write_size_words(const instruction& in) {
         switch (in.op) {
@@ -312,6 +314,12 @@ private:
                 out_.push_back(' ');
                 append_json_string(document_.string(
                     std::get<ir::text>(keyword_at(plan_.locations[in.location]).data).value));
+                return;
+            case opcode::assert_format:
+                out_.push_back(' ');
+                append_json_string(document_.string(
+                    std::get<ir::format_payload>(keyword_at(plan_.locations[in.location]).data)
+                        .name));
                 return;
             case opcode::assert_required: {
                 char separator = ' ';

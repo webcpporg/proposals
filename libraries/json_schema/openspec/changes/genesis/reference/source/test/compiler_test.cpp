@@ -19,9 +19,9 @@ namespace {
 
 const js::validator_for<js::draft2020_12> validator;
 
-std::string plan(std::string_view schema) {
+std::string plan(std::string_view schema, const js::compile_options& options = {}) {
     const auto document = validator.load(boost::json::parse(schema));
-    const auto compiled = js::detail::compile_plan(*document, {});
+    const auto compiled = js::detail::compile_plan(*document, {}, options);
     if (!compiled) {
         return std::string(compiled.error().code.message()) + " " +
                std::string(compiled.error().where);
@@ -359,6 +359,24 @@ void annotations_end_the_block() {
                   "  2 ret\n");
 }
 
+// An asserting format is checked where it stands, and annotates at the end unless it failed.
+void a_format_asserts_and_annotates() {
+    const js::compile_options asserts{.format_assertion = true};
+    BOOST_TEST_EQ(plan(R"({"format": "email", "type": "string"})", asserts),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard string 1 ; urn:webcpp:root#/format\n"
+                  "  1 assert_format \"email\" ; urn:webcpp:root#/format\n"
+                  "  2 assert_type string ; urn:webcpp:root#/type\n"
+                  "  3 annotate \"email\" ; urn:webcpp:root#/format\n"
+                  "  4 ret\n");
+    const std::string_view annotated =
+        "block 0 urn:webcpp:root#\n"
+        "  0 annotate \"none\" ; urn:webcpp:root#/format\n"
+        "  1 ret\n";
+    BOOST_TEST_EQ(plan(R"({"format": "none"})", asserts), annotated);
+    BOOST_TEST_EQ(plan(R"({"format": "none"})"), annotated);
+}
+
 void contains_carries_its_bounds() {
     BOOST_TEST_EQ(plan(R"({"contains": {"type": "null"}})"),
                   "block 0 urn:webcpp:root#\n"
@@ -565,6 +583,7 @@ int main() {
     property_names_and_dependent_schemas_loop_over_objects();
     prefix_items_and_items_are_one_loop();
     annotations_end_the_block();
+    a_format_asserts_and_annotates();
     contains_carries_its_bounds();
     the_table_joins_types_and_names();
     if_then_without_else();

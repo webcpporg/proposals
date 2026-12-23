@@ -54,8 +54,8 @@ void load_errors() {
             "#meta");
     refused(R"({"items": {"$id": "urn:webcpp:root"}})", js::errc::duplicate_resource, "/items/$id",
             "urn:webcpp:root");
-    refused("{}", js::errc::invalid_keyword_value, "options", "format_assertion",
-            {.format_assertion = true});
+    refused("{}", js::errc::invalid_keyword_value, "options", "content_assertion",
+            {.content_assertion = true});
 }
 
 // A compile: the regex refusal is the compiler's, since `format: regex` only annotates; an IR

@@ -98,9 +98,9 @@ public:
      options' registry, the bundled meta-schemas or through the options' resolver, is in the
      document, whole.
 
-     Options a load cannot honour yet are refused rather than ignored: `format_assertion`,
-     `formats`, `content_assertion` and `vocabularies`. `validate_schema` is a compile's, which a
-     load never runs.
+     Options a load cannot honour yet are refused rather than ignored: `content_assertion` and
+     `vocabularies`. `validate_schema` is a compile's, which a load never runs, and
+     `format_assertion` and `formats` are the compiler's: a load reads neither.
 
      @param schema The schema.
      @param options The options.
@@ -210,8 +210,8 @@ public:
 
      @param document The document.
      @param options The options; the compiler reads `max_schema_depth`,
-     `max_schema_analysis_steps`, `regex_step_budget`, `regex_limits` and
-     `accept_dangerous_regex`.
+     `max_schema_analysis_steps`, `format_assertion`, `formats`, `regex_step_budget`,
+     `regex_limits` and `accept_dangerous_regex`.
      @param allocator The allocator of the compiled schema, and of the compile's scratch.
      @return The schema; @ref errc::invalid_ir for a document `check` refuses; or the first
      pattern refused, as the other overloads'.

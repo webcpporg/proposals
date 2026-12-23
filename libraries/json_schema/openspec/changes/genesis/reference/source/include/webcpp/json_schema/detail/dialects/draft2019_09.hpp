@@ -126,7 +126,7 @@ struct dialect_machinery<draft2019_09> {
             vocabulary_rule{.uri = "https://json-schema.org/draft/2019-09/vocab/applicator", .bits = v::applicator},
             vocabulary_rule{.uri = "https://json-schema.org/draft/2019-09/vocab/validation", .bits = v::validation},
             vocabulary_rule{.uri = "https://json-schema.org/draft/2019-09/vocab/meta-data", .bits = v::meta_data},
-            vocabulary_rule{.uri = "https://json-schema.org/draft/2019-09/vocab/format", .bits = v::format_annotation},
+            vocabulary_rule{.uri = "https://json-schema.org/draft/2019-09/vocab/format", .bits = v::format_annotation, .required_bits = v::format_assertion},
             vocabulary_rule{.uri = "https://json-schema.org/draft/2019-09/vocab/content", .bits = v::content},
         };
         // clang-format on

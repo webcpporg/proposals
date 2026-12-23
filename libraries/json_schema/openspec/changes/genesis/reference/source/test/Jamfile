@@ -163,9 +163,13 @@ webcpp.run emitter : emitter_test.cpp : $(.deep) ;
 
 webcpp.headers-alone json_schema : ../include : json_schema/output/message_hook.hpp ;
 webcpp.headers-alone json_schema : ../include
-  : json_schema/validator/options.hpp json_schema/registry/*.hpp json_schema/formats/format_set.hpp
+  : json_schema/validator/options.hpp json_schema/registry/*.hpp json_schema/formats/*.hpp
     json_schema/vocabulary/*.hpp ;
 webcpp.run options : options_test.cpp ;
+webcpp.run format : format_test.cpp ;
+# A resource exhausted by a long IRI throws, which a build without exceptions
+# has no way to see.
+webcpp.run format_throw : format_throw_test.cpp : <exception-handling>on ;
 
 webcpp.headers-alone json_schema : ../include : json_schema/validator/validator.hpp ;
 webcpp.headers-alone json_schema : ../include : json_schema/detail/dialects/*.hpp json_schema/detail/loader/*.hpp ;
