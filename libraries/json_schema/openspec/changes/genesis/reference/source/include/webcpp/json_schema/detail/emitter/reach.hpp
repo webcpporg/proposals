@@ -354,6 +354,16 @@ public:
         return uri == default_base_uri ? std::string_view() : uri;
     }
 
+    /** Whether a node of the output has `unevaluatedItems`, which tells what `contains` evaluates.
+     */
+    [[nodiscard]] bool tells_evaluated_items() const noexcept { return tells_evaluated_items_; }
+
+    /** Whether the output writes definitions in `n`: its own, extracted nodes or resources. */
+    [[nodiscard]] bool has_definitions(ir::node_id n) const noexcept {
+        return doc_.find(n, ir::keyword_kind::defs) != nullptr ||
+               of(n).first_definition != ir::no_node || (n == root_ && !embedded_.empty());
+    }
+
     /** The roots of the resources the output embeds, in their order of first reach. */
     [[nodiscard]] std::span<const ir::node_id> embedded() const noexcept { return embedded_; }
 
@@ -512,11 +522,6 @@ private:
         work_.push_back(n);
     }
 
-    [[nodiscard]] bool has_definitions(ir::node_id n) const noexcept {
-        return doc_.find(n, ir::keyword_kind::defs) != nullptr ||
-               of(n).first_definition != ir::no_node || (n == root_ && !embedded_.empty());
-    }
-
     // OpenAPI wraps whenever siblings would be emitted, so annotations and drop reports
     // belong to a Schema Object themselves. Drafts 4 to 7 wrap for what asserts, and for the ids
     // a `$ref` would hide: the node's own, its anchor's, and those inside its definitions.
@@ -561,6 +566,8 @@ private:
             const ir::node_id n = work_.back();
             work_.pop_back();
             order_.push_back(n);
+            tells_evaluated_items_ = tells_evaluated_items_ ||
+                                     doc_.find(n, ir::keyword_kind::unevaluated_items) != nullptr;
             fresh_.clear();
             for_each_edge(doc_, n, [this, n](const edge& e) { follow(n, e); });
             work_.insert(work_.end(), fresh_.rbegin(), fresh_.rend());
@@ -784,6 +791,7 @@ private:
     ir::resource_id root_resource_;
     // Whether a node of another resource refers to one of the output's.
     bool referred_back_ = false;
+    bool tells_evaluated_items_ = false;
     std::pmr::memory_resource* scratch_;
     std::pmr::vector<node_plan> nodes_;
     std::pmr::vector<ir::node_id> order_;

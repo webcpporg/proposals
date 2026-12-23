@@ -14,7 +14,10 @@
 
 #include <webcpp/json_schema/config.hpp>
 
+#include <webcpp/json_schema/detail/dialects/draft2019_09.hpp>
 #include <webcpp/json_schema/detail/dialects/draft2020_12.hpp>
+#include <webcpp/json_schema/detail/dialects/draft6.hpp>
+#include <webcpp/json_schema/detail/dialects/draft7.hpp>
 #include <webcpp/json_schema/detail/json/exact_handler.hpp>
 #include <webcpp/json_schema/detail/loader/dialects.hpp>
 #include <webcpp/json_schema/detail/loader/meta_check.hpp>
@@ -277,6 +280,7 @@ private:
         const std::array<detail::dialect_keywords, sizeof...(Dialects)> tables{
             detail::dialect_keywords{
                 .id = Dialects::id,
+                .rules = detail::dialect_machinery<Dialects>::rules,
                 .keywords = detail::dialect_machinery<Dialects>::keywords(),
                 .vocabularies = detail::dialect_machinery<Dialects>::vocabularies(),
             }...,
@@ -307,8 +311,7 @@ template <class... Dialects>
 using validator_for = basic_validator<default_traits, Dialects...>;
 
 /**
- The validator of every dialect whose keywords json_schema loads, with the default traits: draft
- 2020-12.
+ The validator of draft 2020-12, with the default traits.
 
  @see "Loading a schema", in the guide.
 */

@@ -582,6 +582,9 @@ private:
 
     // A plain anchor: `$anchor`, or in the drafts before 2019-09 a fragment as the node's id.
     [[nodiscard]] result<void> write_plain_anchor(std::string_view name) {
+        if (!forms_.names_anchor(name)) {
+            return refuse("$anchor");
+        }
         if (forms_.has_anchor()) {
             obj_.emplace("$anchor", boost::json::string(name, storage_));
             return {};
@@ -631,7 +634,12 @@ private:
         return {};
     }
 
+    // Whether the items `contains` matches are evaluated is the dialect's to say, 2020-12's alone.
     [[nodiscard]] result<void> write_payload(const ir::keyword& kw, const ir::contains_payload& c) {
+        if (plan_.tells_evaluated_items() && forms_.supports(ir::keyword_kind::unevaluated_items) &&
+            c.annotates_items != forms_.is_2020()) {
+            return refuse(source_name(kw));
+        }
         add_single(name_of(kw), c.schema);
         return {};
     }
@@ -945,9 +953,7 @@ private:
     [[nodiscard]] result<void> write_unrecognized(const ir::keyword& kw, const ir::constant& c) {
         const std::string_view name = doc_.string(kw.name);
         if (kw.kind == ir::keyword_kind::ignored) {
-            const ir::resource& res =
-                doc_.resources()[static_cast<std::size_t>(doc_.at(node_).resource)];
-            if (forms_.components() || res.source_dialect != forms_.target()) {
+            if (!stays_ignored(name, doc_.value(c.value))) {
                 return {};
             }
         } else if (!forms_.allows_raw(name) || forms_.reserves(name)) {
@@ -955,6 +961,25 @@ private:
         }
         write_raw_value(name, doc_.value(c.value));
         return {};
+    }
+
+    // Whether the target reads the member `name` of the node, whose value is `value`, and which the
+    // dialect it was written in did not, as nothing again: beside a `$ref` that hides it, or as a
+    // name that means nothing, or nothing there. The definitions the output writes take their name.
+    [[nodiscard]] bool stays_ignored(std::string_view name, const boost::json::value& value) const {
+        const ir::resource& res =
+            doc_.resources()[static_cast<std::size_t>(doc_.at(node_).resource)];
+        if (forms_.components() || res.source_dialect != forms_.target()) {
+            return false;
+        }
+        const node_plan& plan = plan_.of(node_);
+        if (forms_.ref_hides_siblings() && !plan.wraps_ref &&
+            doc_.find(node_, ir::keyword_kind::ref) != nullptr) {
+            return name != forms_.defs_name() || !plan_.has_definitions(node_);
+        }
+        const auto* members = value.if_object();
+        return !forms_.reserves(name) || (name == "additionalItems" && !beside_prefix_items_) ||
+               (name == "dependencies" && members != nullptr && members->empty());
     }
 
     [[nodiscard]] result<void> write_payload(const ir::keyword& kw, const ir::constant& c) {

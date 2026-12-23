@@ -11,7 +11,8 @@
 #include <webcpp/json_schema/dialects/dialect.hpp>
 
 static_assert(webcpp::json_schema::dialect_policy<webcpp::json_schema::draft2020_12>);
-static_assert(!webcpp::json_schema::dialect_policy<webcpp::json_schema::draft7>);
+static_assert(webcpp::json_schema::dialect_policy<webcpp::json_schema::draft7>);
+static_assert(!webcpp::json_schema::dialect_policy<webcpp::json_schema::draft4>);
 
 // Included after the question on purpose: the answer above must not change below.
 #include <webcpp/json_schema/validator/validator.hpp>  // NOLINT(llvm-include-order)

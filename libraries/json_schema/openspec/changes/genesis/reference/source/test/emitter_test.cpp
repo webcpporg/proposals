@@ -2151,6 +2151,100 @@ void ignored_keywords_in_every_dialect() {
     }
 }
 
+// The dialects before 2020-12, each read by its own.
+const js::validator_for<js::draft2020_12, js::draft2019_09, js::draft7, js::draft6> every_dialect;
+
+// `source`, read as `from`, written in `target` without `$schema`; read again there, with the same
+// options, it is the same schema.
+std::string emitted_from(js::dialect from, std::string_view source, js::dialect target,
+                         js::compile_options options = {}) {
+    options.default_dialect = from;
+    const auto document = every_dialect.load(boost::json::parse(source), options);
+    if (!BOOST_TEST(document.has_value())) {
+        return "load failed";
+    }
+    const auto out = js::emit(*document, target, bare);
+    if (out) {
+        options.default_dialect = target;
+        const auto reloaded = every_dialect.load(out->schema, options);
+        if (BOOST_TEST(reloaded.has_value())) {
+            const bool same =
+                ir::equivalent(*document, document->root(), *reloaded, reloaded->root());
+            if (!BOOST_TEST(same)) {
+                BOOST_LIGHTWEIGHT_TEST_OSTREAM << source << " became " << text_of(out) << '\n';
+            }
+        }
+    }
+    return text_of(out);
+}
+
+// What draft 7 does not read beside a `$ref` is written there again, but where the output needs its
+// place, or wraps the reference, which would wake it.
+void what_a_reference_hid() {
+    constexpr std::string_view root =
+        R"({"$ref":"#/definitions/a","minimum":5,"definitions":{"a":{"type":"string"},"b":1}})";
+    for (const js::dialect old : {d::draft7, d::draft6}) {
+        BOOST_TEST_EQ(emitted_from(old, root, old),
+                      R"({"$ref":"#/definitions/__schema0","minimum":5,)"
+                      R"("definitions":{"__schema0":{"type":"string"}}})");
+        BOOST_TEST_EQ(emitted_from(old, root, old, {.base_uri = "http://x/root"}),
+                      R"({"$id":"http://x/root","allOf":[{"$ref":"#/definitions/__schema0"}],)"
+                      R"("definitions":{"__schema0":{"type":"string"}}})");
+        BOOST_TEST_EQ(emitted_from(old, root, d::draft2020_12),
+                      R"({"$ref":"#/$defs/__schema0","$defs":{"__schema0":{"type":"string"}}})");
+        constexpr std::string_view inside =
+            R"({"items":{"$ref":"#","$id":"http://y/","definitions":{"b":1},"minimum":"x"}})";
+        BOOST_TEST_EQ(emitted_from(old, inside, old), inside);
+    }
+}
+
+// An ignored keyword is not written again under a name the target reads by default, but where it
+// means nothing.
+void ignored_names_the_target_reads() {
+    constexpr js::compile_options ignoring{
+        .unknown = js::unknown_keywords::ignore,
+        .compatibility_keywords = false,
+    };
+    BOOST_TEST_EQ(emitted_from(d::draft2020_12, R"({"definitions":5,"foo":1,"dependencies":{}})",
+                               d::draft2020_12, ignoring),
+                  R"({"foo":1,"dependencies":{}})");
+    for (const std::string_view inert :
+         {R"({"additionalItems":false})", R"({"items":{},"additionalItems":{"minimum":1}})",
+          R"({"dependencies":{},"foo":{"$ref":1}})"}) {
+        BOOST_TEST_EQ(emitted_from(d::draft7, inert, d::draft7), inert);
+    }
+}
+
+// 2020-12 counts what `contains` matches as evaluated and 2019-09 does not, so with an
+// `unevaluatedItems` to tell, neither says the other's.
+void contains_that_evaluates() {
+    constexpr std::string_view told = R"({"contains":{"type":"string"},"unevaluatedItems":false})";
+    constexpr std::string_view alone = R"({"contains":{"type":"string"}})";
+    BOOST_TEST_EQ(emitted_from(d::draft2020_12, told, d::draft2020_12), told);
+    BOOST_TEST_EQ(emitted_from(d::draft2019_09, told, d::draft2019_09), told);
+    BOOST_TEST_EQ(emitted_from(d::draft2020_12, told, d::draft2019_09), "!");
+    BOOST_TEST_EQ(emitted_from(d::draft2019_09, told, d::draft2020_12), "!");
+    for (const js::dialect target : {d::draft2020_12, d::draft2019_09, d::draft7}) {
+        for (const js::dialect from : {d::draft2020_12, d::draft2019_09, d::draft7}) {
+            const auto document =
+                every_dialect.load(boost::json::parse(alone), {.default_dialect = from});
+            BOOST_TEST_EQ(text_of(js::emit(*document, target, bare)), alone);
+        }
+    }
+}
+
+// 2020-12 has no `:` in an anchor's name, and 2019-09 no `_` before the rest.
+void anchor_names_of_the_target() {
+    constexpr std::string_view colon = R"({"$anchor":"a:b"})";
+    constexpr std::string_view underscore = R"({"$anchor":"_a"})";
+    BOOST_TEST_EQ(emitted_from(d::draft2019_09, colon, d::draft2019_09), colon);
+    BOOST_TEST_EQ(emitted_from(d::draft2019_09, colon, d::draft7), R"({"$id":"#a:b"})");
+    BOOST_TEST_EQ(emitted_from(d::draft2019_09, colon, d::draft2020_12), "!");
+    BOOST_TEST_EQ(emitted_from(d::draft2020_12, underscore, d::draft2020_12), underscore);
+    BOOST_TEST_EQ(emitted_from(d::draft2020_12, underscore, d::draft7), R"({"$id":"#_a"})");
+    BOOST_TEST_EQ(emitted_from(d::draft2020_12, underscore, d::draft2019_09), "!");
+}
+
 // Draft 4's `integer` is its own, written only there; the others' is a number with no fraction.
 void integer_in_draft_4() {
     const ir::payload old_integer =
@@ -2465,6 +2559,10 @@ int main() {
     ignored_keywords_in_every_dialect();
     unknown_keywords_the_target_reads();
     openapi_names_in_json_schema();
+    what_a_reference_hid();
+    ignored_names_the_target_reads();
+    contains_that_evaluates();
+    anchor_names_of_the_target();
     integer_in_draft_4();
     recursive_forms_of_2019();
     deep_schemas_never_reach_the_stack();

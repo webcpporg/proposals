@@ -85,6 +85,25 @@ struct pending {
     bool hidden = false;
 };
 
+/**
+ The rule `rule`, of a keyword of the schema `object` whose value is `v`, as one whose kind and
+ reader are those the value loads with: a keyword that means one thing or another by its value, or
+ by a keyword beside it, is the row of the one it means.
+*/
+inline keyword_rule meant_by(keyword_rule rule, const boost::json::object& object,
+                             const boost::json::value& v) {
+    if (rule.read == reader::items_or_prefix_items) {
+        rule.read = v.is_array() ? reader::nonempty_schema_list : reader::schema;
+        rule.kind = v.is_array() ? ir::keyword_kind::prefix_items : ir::keyword_kind::items;
+    } else if (rule.read == reader::additional_items) {
+        const boost::json::value* items = object.if_contains("items");
+        const bool beside_array = items != nullptr && items->is_array();
+        rule.read = beside_array ? reader::schema : reader::constant;
+        rule.kind = beside_array ? ir::keyword_kind::items : ir::keyword_kind::ignored;
+    }
+    return rule;
+}
+
 /** What `dependencies` holds: the payloads of the two keywords its members are entries of. */
 struct split_dependencies {
     /** Its arrays, when it has any that is read. */
@@ -107,8 +126,9 @@ struct split_dependencies {
  pointer is spelled only where a refusal reports it: in the root's resource as it is, in another
  one after the resource's URI and a `#`.
 
- A subschema with an `$id` roots a resource of its own: its node's pointer is empty, and those
- below it start there. The builder reserves the resource with the node; the walk opens it.
+ A subschema with an id, as the dialect around it reads one, roots a resource of its own: its
+ node's pointer is empty, and those below it start there. The builder reserves the resource with the
+ node; the walk opens it.
 
  Tip: every scratch table lives in the document's allocator, and is cleared, not freed, between
  two keywords, so it grows to what the largest keyword needs and is allocated no more after.
@@ -314,15 +334,19 @@ public:
             case reader::pattern: return read_text(rule, v, at);
             case reader::names: return read_names(rule, v, at);
             case reader::dependent_required: return read_dependent_required(rule, v, at);
-            case reader::dependencies: break;  // two payloads: read_dependencies
+            case reader::dependencies:  // two payloads: read_dependencies
+            case reader::items_or_prefix_items:
+            case reader::additional_items: break;  // another reader's: meant_by
             case reader::format: return read_format(rule, v, at);
             case reader::contains:
                 return ir::payload(ir::contains_payload{
                     .schema = child(p, v, at, source, source),
-                    .annotates_items = true,
+                    .annotates_items =
+                        resources[current_].entry->dialect->rules.contains_annotates_items,
                 });
             case reader::ref:
-            case reader::dynamic_ref: return read_reference(rule, v, at);
+            case reader::dynamic_ref:
+            case reader::recursive_ref: return read_reference(rule, v, at);
             case reader::annotation: return read_annotation(rule, v, at, source);
         }
         return invalid(rule, at);
@@ -419,9 +443,9 @@ private:
      Reserves the node of the subschema `v` at `at`, inside the node of `p`, and queues it with its
      view, when it is known, else the view one step above it.
 
-     One with an `$id` roots a resource, which is reserved too, its view made here, since the
-     node's pointer, now empty, no longer says the last step to it. Below a hidden node no `$id`
-     does, and a value a reference reached first keeps its node.
+     One with an id roots a resource, which is reserved too, its view made here, since the node's
+     pointer, now empty, no longer says the last step to it. Below a hidden node no id does, and a
+     value a reference reached first keeps its node.
     */
     ir::node_id child(const pending& p, const boost::json::value& v, ir::pointer_id at,
                       ir::value_id view, ir::value_id parent_view) {
@@ -439,7 +463,8 @@ private:
             return known ? *known : queue(next);
         }
         const auto* object = v.if_object();
-        if (object == nullptr || !object->contains("$id")) {
+        if (object == nullptr ||
+            !opens_resource(*object, resources[p.resource].entry->dialect->rules)) {
             return queue(next);
         }
         if (next.view == ir::no_value) {
@@ -874,8 +899,8 @@ private:
     }
 
     /**
-     `$ref` and `$dynamicRef`, an RFC 3986 URI-reference, whose target the walk sets once every
-     resource is known.
+     `$ref`, `$dynamicRef` and `$recursiveRef`, an RFC 3986 URI-reference, whose target the walk
+     sets once every resource is known.
     */
     [[nodiscard]] result<ir::payload> read_reference(const keyword_rule& rule,
                                                      const boost::json::value& v,
@@ -887,11 +912,13 @@ private:
         if (!is_uri_reference(*uri)) {
             return refusal(errc::invalid_uri, at, *uri);
         }
-        if (rule.read == reader::dynamic_ref) {
+        if (rule.read != reader::ref) {
             return ir::payload(ir::dynamic_reference{
                 .initial_target = ir::no_node,
                 .uri = doc.intern(*uri),
                 .anchor = doc.intern(""),
+                .form = rule.read == reader::recursive_ref ? ir::dynamic_form::recursive
+                                                           : ir::dynamic_form::dynamic,
             });
         }
         return ir::payload(ir::reference{.target = ir::no_node, .uri = doc.intern(*uri)});

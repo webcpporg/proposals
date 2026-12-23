@@ -21,6 +21,8 @@
 #include <webcpp/json_schema/ir/node.hpp>
 
 #include <boost/container/map.hpp>
+#include <boost/json/object.hpp>
+#include <boost/json/value.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -38,6 +40,9 @@ namespace webcpp::json_schema::detail {
 struct dialect_keywords {
     /** The dialect. */
     dialect id = dialect::draft2020_12;
+
+    /** What its keywords do not say. */
+    dialect_rules rules{};
 
     /** Its keyword table. */
     std::span<const keyword_rule> keywords{};
@@ -57,6 +62,29 @@ struct resource_dialect {
     /** The URI of its custom meta-schema, normalized; empty for the dialect's own. */
     std::string_view custom{};
 };
+
+/**
+ The value of the id keyword of the schema `object`, or nullptr when it has none in a dialect of
+ `rules`, or has one that its `$ref` hides.
+*/
+inline const boost::json::value* id_of(const boost::json::object& object,
+                                       const dialect_rules& rules) {
+    const boost::json::value* id = object.if_contains(rules.id);
+    return id == nullptr || (rules.ref_hides_siblings && object.contains("$ref")) ? nullptr : id;
+}
+
+/**
+ Whether the subschema `object`, inside a resource of `rules`, roots a resource of its own: it has
+ an id, one that is not a fragment alone where that only names the subschema.
+*/
+inline bool opens_resource(const boost::json::object& object, const dialect_rules& rules) {
+    const boost::json::value* id = id_of(object, rules);
+    if (id == nullptr || !rules.fragment_id_is_anchor) {
+        return id != nullptr;
+    }
+    const auto* text = id->if_string();
+    return text == nullptr || !text->starts_with('#');
+}
 
 /** The two forms of a resource's URI used while loading it. */
 struct resource_uris {
@@ -96,6 +124,9 @@ struct loading_resource {
 
     /** The node of `exact` its root's pointer names. */
     std::size_t exact_root = exact_table<Traits>::root;
+
+    /** Whether its root has `"$recursiveAnchor": true`. */
+    bool recursive_anchor = false;
 };
 
 /**
@@ -161,7 +192,7 @@ public:
                 .root = r.root,
                 .parent = r.parent,
                 .vocabularies = r.entry->vocabularies,
-                .recursive_anchor = false,
+                .recursive_anchor = r.recursive_anchor,
             });
         }
     }

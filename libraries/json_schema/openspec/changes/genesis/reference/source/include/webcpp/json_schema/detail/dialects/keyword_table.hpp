@@ -6,7 +6,7 @@
 
 /**
  The rows of a dialect's keyword table: each keyword's name, the kind it loads as, how its value is
- read, and the vocabulary it belongs to.
+ read, and the vocabulary it belongs to; and the rules of a dialect that no row can say.
 */
 #ifndef WEBCPP_JSON_SCHEMA_DETAIL_DIALECTS_KEYWORD_TABLE_HPP
 #define WEBCPP_JSON_SCHEMA_DETAIL_DIALECTS_KEYWORD_TABLE_HPP
@@ -73,6 +73,12 @@ enum class reader : std::uint8_t {
      value a subschema, an entry of `dependentSchemas`.
     */
     dependencies,
+    /** `items` before 2020-12: an array of subschemas is `prefix_items`, any other value one. */
+    items_or_prefix_items,
+    /** One subschema, `items`, beside an array `items`; else nothing reads it. */
+    additional_items,
+    /** A string, the URI of a `$recursiveRef`. */
+    recursive_ref,
 };
 
 /** One row of a dialect's keyword table. */
@@ -91,6 +97,42 @@ struct keyword_rule {
 
     /** Whether it is an older draft's, read only with `compile_options::compatibility_keywords`. */
     bool compatibility = false;
+};
+
+/**
+ What a dialect reads that its keyword table does not say: how a schema names itself, and the
+ readings that differ from a dialect to another.
+*/
+struct dialect_rules {
+    /** The keyword that gives a schema its URI: `$id`. */
+    std::string_view id{};
+
+    /** Whether the fragment of that URI, a plain name, is an anchor: up to draft 7. */
+    bool fragment_id_is_anchor = false;
+
+    /** Whether it has `$anchor`. */
+    bool has_anchor = false;
+
+    /** Whether it has `$dynamicAnchor`. */
+    bool has_dynamic_anchor = false;
+
+    /** Whether it has `$recursiveAnchor`. */
+    bool has_recursive_anchor = false;
+
+    /** Whether it has `$vocabulary`. */
+    bool has_vocabulary = false;
+
+    /** Whether an anchor's name may begin with `_`. */
+    bool underscore_begins_anchor = false;
+
+    /** Whether an anchor's name may have a `:`. */
+    bool colon_in_anchor = false;
+
+    /** Whether a `$ref` hides every keyword beside it, the id too: up to draft 7. */
+    bool ref_hides_siblings = false;
+
+    /** Whether the items `contains` matches are evaluated ones, for `unevaluatedItems`. */
+    bool contains_annotates_items = false;
 };
 
 /** A vocabulary of a dialect, as a meta-schema's `$vocabulary` names it. */

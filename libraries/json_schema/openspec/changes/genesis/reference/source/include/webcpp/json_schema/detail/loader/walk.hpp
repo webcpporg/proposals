@@ -110,7 +110,12 @@ constexpr std::optional<ir::keyword_kind> kind_of_unknown(unknown_keywords optio
     return ir::keyword_kind::unknown;
 }
 
-/** Whether `name` is an anchor's name in 2020-12: `^[A-Za-z_][-A-Za-z0-9._]*$`. */
+/**
+ Whether `name` is an anchor's name in some dialect: `^[A-Za-z_][-A-Za-z0-9._:]*$`.
+
+ Tip: a reference may name an anchor of a resource of another dialect, so what its fragment names
+ is asked with this, and only the anchor itself is held to its own dialect.
+*/
 constexpr bool is_anchor_name(std::string_view name) noexcept {
     const auto letter = [](char c) {
         return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || c == '_';
@@ -119,8 +124,17 @@ constexpr bool is_anchor_name(std::string_view name) noexcept {
         return false;
     }
     return std::all_of(name.begin() + 1, name.end(), [&](char c) {
-        return letter(c) || (c >= '0' && c <= '9') || c == '-' || c == '.';
+        return letter(c) || (c >= '0' && c <= '9') || c == '-' || c == '.' || c == ':';
     });
+}
+
+/**
+ Whether `name` is an anchor's name in a dialect of `rules`: 2020-12 has no `:` in one, and
+ 2019-09 no `_` before the rest.
+*/
+constexpr bool is_anchor_name(std::string_view name, const dialect_rules& rules) noexcept {
+    return is_anchor_name(name) && (rules.underscore_begins_anchor || name.front() != '_') &&
+           (rules.colon_in_anchor || name.find(':') == std::string_view::npos);
 }
 
 /**
@@ -144,7 +158,7 @@ using document_check = boost::compat::function_ref<result<void>(
 
  References are resolved once the walk is done, in the order they were read, since any of them may
  name a resource or an anchor read after it. A node is defined once, with its keywords, so a node
- that holds a `$ref` or a `$dynamicRef` waits, its keywords held back, until every target is known.
+ that holds a reference waits, its keywords held back, until every target is known.
  A document or a hidden value a reference reaches is walked at once, and may add references, which
  wait their turn.
 
@@ -324,43 +338,55 @@ private:
                    : fault;
     }
 
-    /** An `$id` as written, and its URI: as written, less an empty fragment. */
+    /** An id as written, the URI it gives and the name its fragment gives. */
     struct id_text {
         /** As written. */
         std::string_view written{};
 
-        /** The URI it names, without its empty fragment. */
+        /** The URI, without a fragment. */
         std::string_view uri{};
+
+        /** The plain name in the fragment, or `""`. */
+        std::string_view anchor{};
     };
 
-    /**
-     The `$id` of the schema `object` at `where` of the current resource, read.
+    /** The rules of the dialect the open resource `id` is read by. */
+    [[nodiscard]] const dialect_rules& rules_of(ir::resource_id id) const noexcept {
+        return build_.resources[id].entry->dialect->rules;
+    }
 
-     @return Nothing when it has none, else the `$id`; or the refusal of a value that is not a
-     string or not UTF-8, or of one that is not an RFC 3986 URI-reference or whose fragment is not
-     empty (`errc::invalid_uri`).
+    /**
+     The id of the schema `object` at `where` of the current resource, read by `rules`.
+
+     Tip: where a fragment may be a name, one that is not names nothing, and is no fault: schemas
+     are generated with their own pointers as ids.
+
+     @return Nothing when it has none, else the id; or the refusal of a value that is not a string
+     or not UTF-8, or of one that is not an RFC 3986 URI-reference or whose fragment is not empty
+     where no fragment is a name (`errc::invalid_uri`).
     */
     result<std::optional<id_text>> read_id(const boost::json::object& object,
-                                           ir::pointer_id where) {
-        const boost::json::value* id = object.if_contains("$id");
+                                           const dialect_rules& rules, ir::pointer_id where) {
+        const boost::json::value* id = id_of(object, rules);
         if (id == nullptr) {
             return std::optional<id_text>{};
         }
         const auto* text = id->if_string();
         if (text == nullptr || !is_valid_utf8(*text)) {
-            return build_.refusal_at_member(errc::invalid_keyword_value, where, "$id", "$id");
+            return build_.refusal_at_member(errc::invalid_keyword_value, where, rules.id, rules.id);
         }
-        std::string_view uri = *text;
-        if (!is_uri_reference(uri)) {
-            return build_.refusal_at_member(errc::invalid_uri, where, "$id", *text);
+        const std::string_view written = *text;
+        const std::size_t hash = written.find('#');
+        const std::string_view fragment =
+            hash == std::string_view::npos ? std::string_view() : written.substr(hash + 1);
+        if (!is_uri_reference(written) || (!rules.fragment_id_is_anchor && !fragment.empty())) {
+            return build_.refusal_at_member(errc::invalid_uri, where, rules.id, written);
         }
-        if (const std::size_t hash = uri.find('#'); hash != std::string_view::npos) {
-            if (hash + 1 != uri.size()) {
-                return build_.refusal_at_member(errc::invalid_uri, where, "$id", *text);
-            }
-            uri.remove_suffix(1);
-        }
-        return std::optional<id_text>(id_text{.written = *text, .uri = uri});
+        return std::optional<id_text>(id_text{
+            .written = written,
+            .uri = rfc3986::before(written, hash),
+            .anchor = is_anchor_name(fragment, rules) ? fragment : std::string_view(),
+        });
     }
 
     /**
@@ -417,11 +443,14 @@ private:
     }
 
     /**
-     Opens the resource `id`, whose root is `object`: its dialect, and its URI, its `$id` resolved
-     against the inherited base, or that base when there is no `$id`. The current resource is the
-     one its `place` is in.
+     Opens the resource `id`, whose root is `object`: its dialect, and its URI, its id resolved
+     against the inherited base, or that base when there is no id. The current resource is the one
+     its `place` is in.
 
-     @return Nothing, or the refusal of its `$schema` or its `$id`, at its place:
+     Tip: the id of a document's root is the one its own dialect reads, and an embedded resource's
+     the one the dialect around it read, which made it a resource.
+
+     @return Nothing, or the refusal of its `$schema` or its id, at its place:
      @ref errc::duplicate_resource when another resource has its URI.
     */
     result<void> open_resource(ir::resource_id id, const boost::json::object* object,
@@ -431,8 +460,10 @@ private:
         if (!entry) {
             return entry.error();
         }
+        const bool embedded = build_.resources[id].parent != id;
+        const dialect_rules& rules = (embedded ? inherited : *entry)->dialect->rules;
         if (object != nullptr) {
-            const auto written = read_id(*object, where);
+            const auto written = read_id(*object, rules, where);
             if (!written) {
                 return written.error();
             }
@@ -440,7 +471,7 @@ private:
                 if (!(*written)->uri.empty()) {
                     if (!Traits::url_policy::resolve(build_.doc.string(uris.base), (*written)->uri,
                                                      resolved())) {
-                        return build_.refusal_at_member(errc::invalid_uri, where, "$id",
+                        return build_.refusal_at_member(errc::invalid_uri, where, rules.id,
                                                         (*written)->written);
                     }
                     uris.canonical = build_.doc.intern(resolved());
@@ -449,7 +480,7 @@ private:
             }
         }
         if (!build_.resources.name(uris.canonical, id)) {
-            return build_.refusal_at_member(errc::duplicate_resource, where, "$id",
+            return build_.refusal_at_member(errc::duplicate_resource, where, rules.id,
                                             build_.doc.string(uris.canonical));
         }
         auto& resource = build_.resources[id];
@@ -491,7 +522,8 @@ private:
 
      A `$dynamicRef` is bookended, a lookup in the dynamic scope, when its fragment is the name of
      a dynamic anchor of the very node it resolves to: a pointer to that node makes it a plain one
-     (2020-12 core 8.2.3.2).
+     (2020-12 core 8.2.3.2). A `$recursiveRef` is when that node roots a resource with
+     `"$recursiveAnchor": true` (2019-09 core 8.2.4.2.2).
     */
     void set_target(ir::payload& reference, ir::node_id target) {
         if (auto* plain = std::get_if<ir::reference>(&reference)) {
@@ -500,6 +532,12 @@ private:
         }
         auto& dynamic = std::get<ir::dynamic_reference>(reference);
         dynamic.initial_target = target;
+        if (dynamic.form == ir::dynamic_form::recursive) {
+            const loading_resource<Traits>& resource =
+                build_.resources[build_.doc.at(target).resource];
+            dynamic.bookended = resource.recursive_anchor && resource.root == target;
+            return;
+        }
         if (!is_anchor_name(fragment_)) {
             return;
         }
@@ -623,8 +661,12 @@ private:
         if (object == nullptr) {
             return build_.refusal(errc::not_a_schema, p.pointer, "");
         }
-        if (auto r = read_resource_keywords(p, *object); !r) {
-            return r;
+        // Up to draft 7 a `$ref` is read alone, and what is beside it, the ids too, says nothing.
+        const bool alone = rules_of(p.resource).ref_hides_siblings && object->contains("$ref");
+        if (!alone) {
+            if (auto r = read_resource_keywords(p, *object); !r) {
+                return r;
+            }
         }
         const std::size_t queued = build_.work.size();
         // An empty object has no keyword whose source needs its view.
@@ -632,7 +674,10 @@ private:
         keywords_.clear();
         const std::size_t first_reference = references_.size();
         for (const auto& member : *object) {
-            if (auto r = read_member(p, view, member.key(), member.value()); !r) {
+            const bool hidden = alone && member.key() != "$ref";
+            if (auto r = hidden ? hide_member(p, view, member.key())
+                                : read_member(p, view, member.key(), member.value());
+                !r) {
                 return r;
             }
         }
@@ -660,24 +705,33 @@ private:
         }
     }
 
-    /** Whether `name` is a resource keyword, read before the table and never an IR keyword. */
-    static bool is_resource_keyword(std::string_view name) noexcept {
-        return name == "$schema" || name == "$id" || name == "$anchor" ||
-               name == "$dynamicAnchor" || name == "$vocabulary";
+    /**
+     Whether `name` is a resource keyword of a dialect of `rules`, read before the table and never
+     an IR keyword.
+    */
+    static bool is_resource_keyword(std::string_view name, const dialect_rules& rules) noexcept {
+        return name == "$schema" || name == rules.id || (rules.has_anchor && name == "$anchor") ||
+               (rules.has_dynamic_anchor && name == "$dynamicAnchor") ||
+               (rules.has_recursive_anchor && name == "$recursiveAnchor") ||
+               (rules.has_vocabulary && name == "$vocabulary");
     }
 
     /**
      Reads the resource keywords of the node of `p`: `$schema` and `$vocabulary` for their shape,
-     and `$anchor` and `$dynamicAnchor`, which name it. `$id` was read when its resource opened;
-     a hidden node's, which opens none, is read here for its shape, and its anchors name nothing.
+     and those that name it, the fragment of its id, `$anchor`, `$dynamicAnchor` and
+     `$recursiveAnchor`. The id's URI was read when its resource opened; a hidden node's, which
+     opens none, is read here for its shape, and its anchors name nothing.
     */
     result<void> read_resource_keywords(const pending& p, const boost::json::object& object) {
+        const dialect_rules& rules = rules_of(p.resource);
         if (const auto* schema = object.if_contains("$schema");
             schema != nullptr && !schema->is_string()) {
             return build_.refusal_at_member(errc::invalid_keyword_value, p.pointer, "$schema",
                                             "$schema");
         }
-        if (const auto* vocabulary = object.if_contains("$vocabulary"); vocabulary != nullptr) {
+        if (const auto* vocabulary =
+                rules.has_vocabulary ? object.if_contains("$vocabulary") : nullptr;
+            vocabulary != nullptr) {
             const auto* members = vocabulary->if_object();
             if (members == nullptr || !std::ranges::all_of(*members, [](const auto& member) {
                     return member.value().is_bool();
@@ -686,49 +740,90 @@ private:
                                                 "$vocabulary", "$vocabulary");
             }
         }
-        if (p.hidden) {
-            if (const auto id = read_id(object, p.pointer); !id) {
-                return id.error();
-            }
+        const auto id = read_id(object, rules, p.pointer);
+        if (!id) {
+            return id.error();
         }
-        if (const auto* name = object.if_contains("$anchor")) {
-            if (auto r = add_anchor(p, "$anchor", *name, false); !r) {
+        if (*id && !(*id)->anchor.empty()) {
+            if (auto r = add_anchor(p, rules.id, (*id)->anchor, false, (*id)->written); !r) {
                 return r;
             }
         }
-        if (const auto* name = object.if_contains("$dynamicAnchor")) {
-            if (auto r = add_anchor(p, "$dynamicAnchor", *name, true); !r) {
+        if (const auto* name = rules.has_anchor ? object.if_contains("$anchor") : nullptr) {
+            if (auto r = read_anchor(p, "$anchor", *name, rules); !r) {
                 return r;
             }
-            return add_anchor(p, "$dynamicAnchor", *name, false);
         }
-        return {};
+        if (const auto* name =
+                rules.has_dynamic_anchor ? object.if_contains("$dynamicAnchor") : nullptr) {
+            if (auto r = read_anchor(p, "$dynamicAnchor", *name, rules); !r) {
+                return r;
+            }
+        }
+        const auto* recursive =
+            rules.has_recursive_anchor ? object.if_contains("$recursiveAnchor") : nullptr;
+        return recursive == nullptr ? result<void>() : read_recursive_anchor(p, *recursive);
     }
 
     /**
-     Records an anchor of the node of `p`, named by the value of its keyword `keyword`.
+     Reads the anchor of the node of `p` that its keyword `keyword`, `$anchor` or `$dynamicAnchor`,
+     names by `value`; the second is also a plain one.
 
-     @return Nothing, or the refusal of a name that is no anchor's, or that another node of the
-     resource already has (`errc::duplicate_anchor`).
+     @return Nothing, or the refusal of a name that is no anchor's in a dialect of `rules`, or of
+     @ref add_anchor.
     */
-    result<void> add_anchor(const pending& p, std::string_view keyword,
-                            const boost::json::value& value, bool dynamic) {
+    result<void> read_anchor(const pending& p, std::string_view keyword,
+                             const boost::json::value& value, const dialect_rules& rules) {
         const auto* text = value.if_string();
-        if (text == nullptr || !is_anchor_name(*text)) {
+        if (text == nullptr || !is_anchor_name(*text, rules)) {
             return build_.refusal_at_member(errc::invalid_keyword_value, p.pointer, keyword,
                                             keyword);
         }
+        if (keyword == "$dynamicAnchor") {
+            if (auto r = add_anchor(p, keyword, *text, true, *text); !r) {
+                return r;
+            }
+        }
+        return add_anchor(p, keyword, *text, false, *text);
+    }
+
+    /**
+     Reads the `$recursiveAnchor` `value` of the node of `p`: `true` at the root of a resource is a
+     dynamic anchor without a name, and anywhere else says nothing.
+    */
+    result<void> read_recursive_anchor(const pending& p, const boost::json::value& value) {
+        const bool* recursive = value.if_bool();
+        if (recursive == nullptr) {
+            return build_.refusal_at_member(errc::invalid_keyword_value, p.pointer,
+                                            "$recursiveAnchor", "$recursiveAnchor");
+        }
+        loading_resource<Traits>& resource = build_.resources[p.resource];
+        if (!*recursive || resource.root != p.node) {
+            return {};
+        }
+        resource.recursive_anchor = true;
+        return add_anchor(p, "$recursiveAnchor", "", true, "");
+    }
+
+    /**
+     Records the anchor `text` of the node of `p`, which its keyword `keyword` names by `written`.
+
+     @return Nothing, or the refusal of a name that another node of the resource already has
+     (`errc::duplicate_anchor`).
+    */
+    result<void> add_anchor(const pending& p, std::string_view keyword, std::string_view text,
+                            bool dynamic, std::string_view written) {
         if (p.hidden) {
             return {};
         }
-        const ir::string_id name = build_.doc.intern(*text);
+        const ir::string_id name = build_.doc.intern(text);
         const auto [at, added] =
             anchors_.try_emplace(anchor_key{p.resource, name, dynamic}, p.node);
         if (!added) {
             if (at->second == p.node) {
                 return {};
             }
-            return build_.refusal_at_member(errc::duplicate_anchor, p.pointer, keyword, *text);
+            return build_.refusal_at_member(errc::duplicate_anchor, p.pointer, keyword, written);
         }
         build_.doc.add_anchor({
             .resource = p.resource,
@@ -760,40 +855,67 @@ private:
     */
     result<void> read_member(const pending& p, ir::value_id view, std::string_view name,
                              const boost::json::value& v) {
-        if (is_resource_keyword(name)) {
+        if (is_resource_keyword(name, rules_of(p.resource))) {
             return {};
         }
-        if (!is_valid_utf8(name)) {
-            return build_.refusal(errc::invalid_keyword_value, p.pointer, "a name not UTF-8");
+        const auto name_id = intern_name(p, name);
+        if (!name_id) {
+            return name_id.error();
         }
-        const ir::string_id name_id = build_.doc.intern(name);
-        const ir::value_id source = build_.view_of_member(view, name_id);
-        const keyword_rule* rule = rule_of(p.resource, name);
-        if (rule == nullptr) {
-            return read_unknown(p, name_id, source);
+        const ir::value_id source = build_.view_of_member(view, *name_id);
+        const keyword_rule* found = rule_of(p.resource, name);
+        if (found == nullptr) {
+            return read_unknown(p, *name_id, source);
         }
-        const ir::pointer_id at = build_.member_pointer(p.pointer, name_id);
-        if (rule->read == reader::dependencies) {
-            return read_dependencies(*rule, p, v, at, name_id, source);
+        const keyword_rule rule = meant_by(*found, p.value->get_object(), v);
+        const ir::pointer_id at = build_.member_pointer(p.pointer, *name_id);
+        if (rule.read == reader::dependencies) {
+            return read_dependencies(rule, p, v, at, *name_id, source);
         }
-        if (auto r = refuse_both(*rule, p, at, "$defs"); !r) {
+        if (auto r = refuse_both(rule, p, at, "$defs"); !r) {
             return r;
         }
-        auto data = build_.read_payload(*rule, p, v, at, source);
+        auto data = build_.read_payload(rule, p, v, at, source);
         if (!data) {
             return data.error();
         }
-        if (rule->read == reader::ref || rule->read == reader::dynamic_ref) {
+        const auto* plain = std::get_if<ir::reference>(&*data);
+        const auto* dynamic = std::get_if<ir::dynamic_reference>(&*data);
+        if (plain != nullptr || dynamic != nullptr) {
             references_.push_back({
                 .resource = p.resource,
                 .where = at,
-                .uri = rule->read == reader::ref ? std::get<ir::reference>(*data).uri
-                                                 : std::get<ir::dynamic_reference>(*data).uri,
+                .uri = plain != nullptr ? plain->uri : dynamic->uri,
                 .keyword = keywords_.size(),
             });
         }
-        add_keyword(rule->kind, name_id, source, *data);
+        add_keyword(rule.kind, *name_id, source, *data);
         return {};
+    }
+
+    /**
+     Keeps the member `name` of the node of `p`, whose value `view` views and whose `$ref` hides
+     it, as a keyword nothing reads. `$schema` is none: it said the dialect that hides the others.
+    */
+    result<void> hide_member(const pending& p, ir::value_id view, std::string_view name) {
+        if (name == "$schema") {
+            return {};
+        }
+        const auto name_id = intern_name(p, name);
+        if (!name_id) {
+            return name_id.error();
+        }
+        const ir::value_id source = build_.view_of_member(view, *name_id);
+        add_keyword(ir::keyword_kind::ignored, *name_id, source, ir::constant{.value = source});
+        return {};
+    }
+
+    /** The name of a member of the node of `p`, or the refusal of one that is not UTF-8. */
+    result<ir::string_id> intern_name(const pending& p, std::string_view name) {
+        if (!is_valid_utf8(name)) {
+            return build_.refusal(errc::invalid_keyword_value, p.pointer, "a name not UTF-8");
+        }
+        return build_.doc.intern(name);
     }
 
     /**

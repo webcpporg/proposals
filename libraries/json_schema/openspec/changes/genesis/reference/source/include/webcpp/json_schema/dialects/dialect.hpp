@@ -100,6 +100,18 @@ struct dialect_machinery;
 template <class D>
 inline constexpr bool has_machinery = false;
 
+/** Draft 6 is loaded. */
+template <>
+inline constexpr bool has_machinery<draft6> = true;
+
+/** Draft 7 is loaded. */
+template <>
+inline constexpr bool has_machinery<draft7> = true;
+
+/** Draft 2019-09 is loaded. */
+template <>
+inline constexpr bool has_machinery<draft2019_09> = true;
+
 /** Draft 2020-12 is loaded. */
 template <>
 inline constexpr bool has_machinery<draft2020_12> = true;

@@ -9,7 +9,9 @@
 
 A load resolves every `$ref` and `$dynamicRef`, so a compiled schema looks up
 no URI. Each `$id` opens a resource, whose URI is the `$id` resolved against
-the one around it; the root's base is `base_uri`, else `urn:webcpp:root`. A
+the one around it; the root's base is `base_uri`, else `urn:webcpp:root`.
+Whether an embedded schema's `$id` is one is for the dialect around it to say:
+drafts 6 and 7 read none beside a `$ref`. A
 reference's URI, without its fragment, is looked up in this order:
 
 . among the resources the load has read;
@@ -55,7 +57,8 @@ in the dialect its `$schema` names, else in the one of the schema that refers
 to it.
 
 The fragment then names the resource's root, when it is empty; a place in it,
-when it is a JSON Pointer; or an `$anchor` or a `$dynamicAnchor` of it. A
+when it is a JSON Pointer; or an `$anchor` or a `$dynamicAnchor` of it, or in
+drafts 6 and 7 the fragment of an `$id`. A
 pointer may lead into an unknown keyword: the schema there is read in the
 resource around it, its own `$id` and anchors naming nothing.
 

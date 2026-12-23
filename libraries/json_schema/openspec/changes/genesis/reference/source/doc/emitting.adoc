@@ -239,7 +239,14 @@ A few rules sit behind the table:
   in Drafts 6 and 7.
 * A keyword that a dialect ignored in a schema it read, such as one beside a
   `$ref` in draft 7, is written back only when the target is that JSON Schema
-  dialect. OpenAPI 3.0 omits ignored keywords.
+  dialect and ignores it again: not beside a reference written in an `allOf`,
+  and not in place of definitions the output needs. OpenAPI 3.0 omits ignored
+  keywords.
+* What `contains` matches is an evaluated item in 2020-12 and not in 2019-09.
+  Beside an `unevaluatedItems` anywhere in the output, which tells the two
+  apart, the `contains` of one has no form in the other.
+* An anchor has no form in a dialect whose names do not allow its own: 2020-12
+  has no `:` in one, and 2019-09 no `_` at the start.
 * OpenAPI 3.0 writes a single type as a string and supplies `items: {}` for
   a declared array without an item constraint, including an array branch
   generated within `anyOf`. A node's own representable `items` keeps its place.

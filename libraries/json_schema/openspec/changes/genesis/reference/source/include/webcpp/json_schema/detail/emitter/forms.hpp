@@ -191,6 +191,12 @@ public:
     /** Whether a plain anchor is a `$anchor`, and not a fragment `$id`. */
     [[nodiscard]] constexpr bool has_anchor() const noexcept { return is_2019() || is_2020(); }
 
+    /** Whether a plain anchor of the dialect may have the name, itself one of some dialect's. */
+    [[nodiscard]] constexpr bool names_anchor(std::string_view name) const noexcept {
+        return is_2020() ? name.find(':') == std::string_view::npos
+                         : !is_2019() || !name.starts_with('_');
+    }
+
     /** The keyword that holds the definitions, where the dialect has one. */
     [[nodiscard]] constexpr std::string_view defs_name() const noexcept {
         return old_draft() ? "definitions" : "$defs";

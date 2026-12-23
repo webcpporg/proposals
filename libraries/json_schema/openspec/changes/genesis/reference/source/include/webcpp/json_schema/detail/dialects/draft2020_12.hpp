@@ -30,6 +30,16 @@ namespace webcpp::json_schema::detail {
 */
 template <>
 struct dialect_machinery<draft2020_12> {
+    /** What its keywords do not say. */
+    static constexpr dialect_rules rules{
+        .id = "$id",
+        .has_anchor = true,
+        .has_dynamic_anchor = true,
+        .has_vocabulary = true,
+        .underscore_begins_anchor = true,
+        .contains_annotates_items = true,
+    };
+
     /**
      The keywords of 2020-12's vocabularies, in the order of its specification, then those of
      older drafts its meta-schema still lists.

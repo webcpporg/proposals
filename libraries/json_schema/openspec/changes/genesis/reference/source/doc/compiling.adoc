@@ -57,11 +57,11 @@ compile honours:
 * `regex_step_budget`, `regex_limits` and `accept_dangerous_regex`, which
   bound and judge every pattern (<<json_schema-regex>>);
 * `validate_schema`, whether a schema is checked against its meta-schema;
-* `unknown`, what a keyword nothing knows becomes: an annotation, as 2020-12
-  has it (`dialect_default`, `annotate`), nothing (`ignore`), or
+* `unknown`, what a keyword nothing knows becomes: what its dialect has it be
+  (`dialect_default`), an annotation (`annotate`), nothing (`ignore`), or
   `errc::unknown_keyword` (`reject`, but for a name that starts with `x-`);
-* `compatibility_keywords`, whether the two keywords 2020-12 renamed are read
-  under their old names too (<<json_schema-compatibility>>).
+* `compatibility_keywords`, whether 2019-09 and 2020-12 also read the two
+  keywords they renamed under their old names (<<json_schema-compatibility>>).
 
 An option a compile cannot honour yet is refused rather than ignored, as
 `errc::invalid_keyword_value` with `where` set to `options`:
@@ -70,9 +70,10 @@ An option a compile cannot honour yet is refused rather than ignored, as
 [#json_schema-compatibility]
 === Keywords of older drafts
 
-2020-12 writes `$defs` for draft 7's `definitions`, and `dependentRequired`
-and `dependentSchemas` for its `dependencies`. Many schemas still have the old
-names, and the meta-schema of 2020-12 still lists them, so they are read:
+2019-09 and 2020-12 write `$defs` for draft 7's `definitions`, and
+`dependentRequired` and `dependentSchemas` for its `dependencies`. Many
+schemas still have the old names, and the meta-schemas of both still list
+them, so they are read:
 `definitions` as `$defs` is, and each member of `dependencies` as an entry of
 `dependentRequired` when it is an array and of `dependentSchemas` when it is a
 schema. Errors name the keyword as the schema has it.
@@ -87,11 +88,42 @@ keywords, so `dependencies` checks nothing, and an `$id` or an anchor inside
 [#json_schema-dialects]
 === Dialects
 
-A dialect is a tag type, `js::draft2020_12`, and a validator is the set of
-dialects it reads: `js::validator_for<js::draft2020_12>`, which
-`js::validator` names. A schema's `$schema` chooses its dialect among them;
-one the set does not hold is `errc::unknown_dialect`. Without `$schema`, the
-options' `default_dialect` applies, else the first dialect of the set.
+A dialect is a tag type, `js::draft2020_12`, `js::draft2019_09`, `js::draft7`
+or `js::draft6`, and a validator is the set of dialects it reads:
+`js::validator_for<js::draft2020_12, js::draft7>`. `js::validator` reads
+2020-12 alone. A schema's `$schema` chooses its dialect among them; one the
+set does not hold is `errc::unknown_dialect`. Without `$schema`, the options'
+`default_dialect` applies, else the first dialect of the set.
+
+Every dialect becomes the same IR, so that what follows a load never asks
+which one a schema was written in:
+
+[cols="2,3"]
+|===
+| Before 2020-12 | Is read as
+
+| `items` with an array, and `additionalItems` beside it
+| 2020-12's `prefixItems` and `items`; an `additionalItems` beside no array
+  says nothing
+
+| `contains`
+| 2020-12's, but the items it matches stay unevaluated for `unevaluatedItems`
+
+| `$recursiveRef` and `$recursiveAnchor`, in 2019-09
+| a dynamic reference, and a dynamic anchor without a name
+
+| `definitions` and `dependencies`, in drafts 6 and 7
+| `$defs`, and `dependentRequired` with `dependentSchemas`
+
+| a keyword beside a `$ref`, in drafts 6 and 7
+| nothing, `$id` and `definitions` too, though a pointer may still lead there
+
+| `"$id": "#name"`, in drafts 6 and 7
+| an `$anchor`; a fragment that is no plain name names nothing
+
+| a keyword the dialect does not have
+| an annotation in 2019-09, and nothing in drafts 6 and 7
+|===
 
 A `$schema` may also name a custom meta-schema, by the URI the `registry`
 holds it under or the `resolver` answers; one that nothing knows is
