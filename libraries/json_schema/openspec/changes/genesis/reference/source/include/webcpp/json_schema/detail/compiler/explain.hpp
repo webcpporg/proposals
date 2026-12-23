@@ -61,12 +61,14 @@ public:
 
      @param document The document; it must outlive the writer.
      @param compiled The plan; it must outlive the writer.
+     @param which Which of the plan's lists of blocks.
      @param resource The resource of the text and of the scratch.
     */
     explainer(const ir::basic_document<Traits>& document, const plan<Traits>& compiled,
-              std::pmr::memory_resource& resource)
+              plan_list which, std::pmr::memory_resource& resource)
         : document_(document),
           plan_(compiled),
+          blocks_(compiled.list(which)),
           out_(&resource),
           pointer_(&resource),
           location_(&resource) {}
@@ -77,8 +79,8 @@ public:
      @return The text, every block in order.
     */
     std::pmr::string write() {
-        for (std::size_t i = 0; i < plan_.blocks.size(); ++i) {
-            const block& b = plan_.blocks[i];
+        for (std::size_t i = 0; i < blocks_.size(); ++i) {
+            const block& b = blocks_[i];
             pointer_.clear();
             document_.write_pointer(document_.at(b.node).pointer, pointer_);
             out_.append("block ");
@@ -237,6 +239,7 @@ private:
             case opcode::assert_type:
             case opcode::assert_const:
             case opcode::assert_enum:
+            case opcode::assert_enum_hash:
             case opcode::assert_multiple_of:
             case opcode::assert_maximum:
             case opcode::assert_exclusive_maximum:
@@ -309,7 +312,8 @@ private:
                 return;
             case opcode::assert_type: append_types(in.small); return;
             case opcode::assert_const: return;
-            case opcode::assert_enum: append_count(in.b, 0); return;
+            case opcode::assert_enum:
+            case opcode::assert_enum_hash: append_count(in.b, 0); return;
             default: append_operand(document_.number(ir::number_id{in.a})); return;
         }
     }
@@ -444,6 +448,8 @@ private:
 
     const ir::basic_document<Traits>& document_;
     const plan<Traits>& plan_;
+    /** The blocks of the list written. */
+    std::span<const block> blocks_;
     std::pmr::string out_;
     /** The current block's node pointer, spelled once. */
     std::pmr::string pointer_;
@@ -457,14 +463,15 @@ private:
  @tparam Traits The traits of the document and the plan.
  @param document The document the plan was compiled from.
  @param compiled The plan.
+ @param which Which of the plan's lists of blocks.
  @param resource The resource of the text and of its scratch.
  @return The text: a line per block, then a line per instruction.
  @throws std::bad_alloc When the resource throws it; without exceptions, the program ends.
 */
 template <traits Traits>
 std::pmr::string explain(const ir::basic_document<Traits>& document, const plan<Traits>& compiled,
-                         std::pmr::memory_resource& resource) {
-    explainer<Traits> writer(document, compiled, resource);
+                         plan_list which, std::pmr::memory_resource& resource) {
+    explainer<Traits> writer(document, compiled, which, resource);
     return writer.write();
 }
 

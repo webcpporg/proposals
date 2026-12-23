@@ -13,6 +13,7 @@
 
 #include <webcpp/json_schema/config.hpp>
 
+#include <webcpp/json_schema/detail/compiler/enum_table.hpp>
 #include <webcpp/json_schema/detail/compiler/opcode.hpp>
 #include <webcpp/json_schema/detail/compiler/plan.hpp>
 #include <webcpp/json_schema/detail/content/base64.hpp>
@@ -201,6 +202,7 @@ public:
         : schema_(schema),
           document_(schema.document),
           plan_(schema.code),
+          blocks_(schema.code.list(Sink::records ? plan_list::record : plan_list::flag)),
           sink_(sink),
           allocator_(allocator),
           resource_(&resource),
@@ -248,7 +250,7 @@ public:
         while (!frames_.empty()) {
             ++steps_;
             const std::size_t top = frames_.size() - 1;
-            const block& b = plan_.blocks[frames_[top].block];
+            const block& b = blocks_[frames_[top].block];
             if (frames_[top].pc == b.first + b.count) {
                 if (top == 0) {
                     report_limit();
@@ -600,7 +602,10 @@ private:
                            ? std::nullopt
                            : std::optional(error_kind::const_value);
             case opcode::assert_enum:
-                return in_enum(in, v) ? std::nullopt : std::optional(error_kind::enum_value);
+                return in_enum(in.a, in.b, v) ? std::nullopt
+                                              : std::optional(error_kind::enum_value);
+            case opcode::assert_enum_hash:
+                return in_hashed_enum(in, v) ? std::nullopt : std::optional(error_kind::enum_value);
             case opcode::assert_multiple_of:
             case opcode::assert_maximum:
             case opcode::assert_exclusive_maximum:
@@ -703,11 +708,29 @@ private:
                      });
     }
 
-    bool in_enum(const instruction& in, const boost::json::value& v) {
-        return std::ranges::any_of(operands(in.a, in.b), [&](std::uint32_t id) {
+    /** Whether `v` is one of the `count` values whose ids begin at `first` in the operands. */
+    bool in_enum(std::uint32_t first, std::uint32_t count, const boost::json::value& v) {
+        return std::ranges::any_of(operands(first, count), [&](std::uint32_t id) {
             return values_equal(v, document_.value(ir::value_id{id})) ||
                    number_fault_.value != nullptr;
         });
+    }
+
+    /**
+     As @ref in_enum, by the hash of `v`. The hashes are of the numbers the values hold, so where a
+     meta-schema check compares exact ones each value is compared instead.
+    */
+    bool in_hashed_enum(const instruction& in, const boost::json::value& v) {
+        const auto table = std::span<const std::uint32_t>(plan_.operands).subspan(in.a);
+        if (instance_numbers_ != nullptr || schema_.numbers) {
+            return in_enum(table[0], in.b, v);
+        }
+        return in_enum_table(
+            table, v,
+            [&](std::uint32_t id) {
+                return equal(v, document_.value(ir::value_id{id}), *resource_);
+            },
+            *resource_);
     }
 
     /**
@@ -2046,13 +2069,13 @@ private:
         const bool in_name = &instance == &name_ || (!frames_.empty() && frames_.back().in_name);
         frames_.push_back({
             .block = block,
-            .pc = plan_.blocks[block].first,
+            .pc = blocks_[block].first,
             .instance = &instance,
             .depth = depth,
             .instance_path_size = instance_size,
             .evaluation_path_size = evaluation_size,
             .marks = marks_.size(),
-            .scoped = enter_scope(plan_.blocks[block]),
+            .scoped = enter_scope(blocks_[block]),
             .in_name = in_name,
         });
         if constexpr (Sink::records) {
@@ -2109,12 +2132,12 @@ private:
     }
 
     [[nodiscard]] ir::node_id node_of(std::size_t top) const noexcept {
-        return plan_.blocks[frames_[top].block].node;
+        return blocks_[frames_[top].block].node;
     }
 
     /** Where `f` stands, for the sink: the paths, its node's resource and pointer. */
     event_context context_of(const frame& f) {
-        const ir::node_id node = plan_.blocks[f.block].node;
+        const ir::node_id node = blocks_[f.block].node;
         pointer_.clear();
         document_.write_pointer(document_.at(node).pointer, pointer_);
         return {
@@ -2320,6 +2343,8 @@ private:
     const compiled_schema<Traits>& schema_;
     const document_type& document_;
     const plan<Traits>& plan_;
+    /** The plan's blocks as this run runs them. */
+    std::span<const block> blocks_;
     Sink& sink_;
     allocator_type allocator_;
     std::pmr::memory_resource* resource_;

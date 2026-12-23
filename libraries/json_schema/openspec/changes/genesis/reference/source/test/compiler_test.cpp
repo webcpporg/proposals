@@ -22,15 +22,17 @@ namespace {
 
 const js::validator_for<js::draft2020_12> validator;
 
+// The plan as lowered, before any optimization, whose tests are explain_test.cpp.
 std::string plan(std::string_view schema, const js::compile_options& options = {}) {
     const auto document = validator.load(boost::json::parse(schema), options);
-    const auto compiled = js::detail::compile_plan(*document, {}, options);
+    const auto compiled = js::detail::compile_plan(*document, {}, options, false);
     if (!compiled) {
         return std::string(compiled.error().code.message()) + " " +
                std::string(compiled.error().where);
     }
     std::pmr::monotonic_buffer_resource scratch;
-    return std::string(js::detail::explain(*document, *compiled, scratch));
+    return std::string(
+        js::detail::explain(*document, *compiled, js::detail::plan_list::record, scratch));
 }
 
 void assertions_are_guarded_by_type() {

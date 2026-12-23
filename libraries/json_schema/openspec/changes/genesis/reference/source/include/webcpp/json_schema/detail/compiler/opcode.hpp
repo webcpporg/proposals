@@ -154,6 +154,11 @@ enum class opcode : std::uint8_t {
      `a` the block of `contentSchema`, applied to that document, or `no_block`.
     */
     assert_content = 38,
+    /**
+     `enum`, of @ref hashed_enum_size values or more: `a` the index in `operands` of the table of
+     its values (enum_table.hpp), `b` their count.
+    */
+    assert_enum_hash = 39,
 };
 
 /**
@@ -201,6 +206,7 @@ constexpr std::string_view opcode_name(opcode op) noexcept {
         case opcode::assert_format: return "assert_format";
         case opcode::call_user: return "call_user";
         case opcode::assert_content: return "assert_content";
+        case opcode::assert_enum_hash: return "assert_enum_hash";
     }
     return "unknown";
 }

@@ -14,6 +14,8 @@
 
 #include <webcpp/json_schema/config.hpp>
 
+#include <webcpp/json_schema/detail/compiler/explain.hpp>
+#include <webcpp/json_schema/detail/compiler/plan.hpp>
 #include <webcpp/json_schema/detail/memory/resource.hpp>
 #include <webcpp/json_schema/detail/vm/collecting_sink.hpp>
 #include <webcpp/json_schema/detail/vm/flag_sink.hpp>
@@ -29,6 +31,8 @@
 #include <cstdint>
 #include <memory>
 #include <memory_resource>
+#include <string>
+#include <string_view>
 #include <utility>
 
 namespace webcpp::json_schema {
@@ -203,6 +207,31 @@ public:
         }
         state->events.finish();
         return detail::outcome_access::make<Traits>(state);
+    }
+
+    /**
+     The plan @ref is_valid runs, as text, for a reader who asks what a schema compiled to.
+
+     A block is a line `block <n> <resource URI>#<pointer>`, one for each schema applied, in the
+     order a breadth-first walk from the root reaches them; each of its instructions is a line with
+     its index, its name, its operands in words and, after ` ; `, the absolute location of its
+     keyword. After the blocks comes a line for each pattern that compiled though dangerous, its
+     reasons accepted.
+
+     @note The text is for a person: the instructions, and what the compiler makes of a schema,
+     change between versions.
+
+     @param allocator The allocator of the text and of the scratch.
+     @return The text.
+     @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
+     @see "Compiling", in the guide.
+    */
+    [[nodiscard]] basic_string<Traits> explain(allocator_type allocator = {}) const {
+        detail::resource_of<allocator_type> resource(allocator);
+        const std::pmr::string text = detail::explain(compiled_->document, compiled_->code,
+                                                      detail::plan_list::flag, resource.get());
+        using rebound = std::allocator_traits<allocator_type>::template rebind_alloc<char>;
+        return basic_string<Traits>(std::string_view(text), rebound(allocator));
     }
 
     /**

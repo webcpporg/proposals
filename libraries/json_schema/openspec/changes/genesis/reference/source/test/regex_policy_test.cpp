@@ -354,7 +354,8 @@ compiled_with<Policy> compile_with(std::string_view schema,
         return out;
     }
     std::pmr::monotonic_buffer_resource scratch;
-    out.text = std::string(js::detail::explain(*document, *plan, scratch));
+    out.text =
+        std::string(js::detail::explain(*document, *plan, js::detail::plan_list::flag, scratch));
     return out;
 }
 

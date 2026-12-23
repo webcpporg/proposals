@@ -124,6 +124,24 @@ void equality_uses_exact_numbers_in_both_documents() {
                   "violation /c uniqueItems");
 }
 
+// An enum long enough to be hashed, whose values' doubles are all zero.
+void a_hashed_enum_uses_exact_numbers_too() {
+    js::registry registry;
+    const auto meta = js::parse(R"({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+            "b": {"enum": [1e-330, 2e-330, 3e-330, 4e-330, 5e-330, 6e-330, 7e-330, 8e-330, 9e-330]}
+        }
+    })");
+    BOOST_TEST(registry.add("urn:hashed-meta", *meta).has_value());
+    const js::compile_options options{.registry = &registry};
+    BOOST_TEST_EQ(answer(R"({"$schema": "urn:hashed-meta", "b": 70e-331})", options), "ok");
+    BOOST_TEST_EQ(answer(R"({"$schema": "urn:hashed-meta", "b": 10e-330})", options),
+                  "violation /b enum");
+    BOOST_TEST_EQ(answer(R"({"$schema": "urn:hashed-meta", "b": 0})", options),
+                  "violation /b enum");
+}
+
 void a_numeric_assertion_cannot_hide_an_unsupported_number() {
     js::registry registry;
     const auto negated_meta = js::parse(R"({
@@ -486,6 +504,7 @@ void memory() {
 int main() {
     a_custom_meta_schema_checks_exact_numeric_assertions();
     equality_uses_exact_numbers_in_both_documents();
+    a_hashed_enum_uses_exact_numbers_too();
     a_numeric_assertion_cannot_hide_an_unsupported_number();
     an_unsupported_operand_names_its_meta_schema_document();
     vocabularies_switch_keywords();

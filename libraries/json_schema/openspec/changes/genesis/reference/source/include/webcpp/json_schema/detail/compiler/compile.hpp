@@ -16,6 +16,7 @@
 #include <webcpp/json_schema/detail/compiler/cycles.hpp>
 #include <webcpp/json_schema/detail/compiler/evaluated.hpp>
 #include <webcpp/json_schema/detail/compiler/opcode.hpp>
+#include <webcpp/json_schema/detail/compiler/optimize.hpp>
 #include <webcpp/json_schema/detail/compiler/plan.hpp>
 #include <webcpp/json_schema/detail/content/asserted.hpp>
 #include <webcpp/json_schema/detail/json/pointer.hpp>
@@ -133,6 +134,7 @@ public:
           plan_{
               .code = table<instruction>(rebind<instruction>(allocator)),
               .blocks = table<block>(rebind<block>(allocator)),
+              .flag_blocks = table<block>(rebind<block>(allocator)),
               .locations = table<keyword_location>(rebind<keyword_location>(allocator)),
               .operands = table<std::uint32_t>(rebind<std::uint32_t>(allocator)),
               .dynamic_targets = table<dynamic_target>(rebind<dynamic_target>(allocator)),
@@ -1308,6 +1310,7 @@ private:
  @param options The options; the compiler reads `max_schema_depth`, `max_schema_analysis_steps`,
  `format_assertion`, `formats`, `content_assertion`, `regex_step_budget`, `regex_limits`,
  `accept_dangerous_regex` and `vocabularies`.
+ @param optimize Whether to optimize the plan (@ref optimizer); without, its two lists are one.
  @return The plan; @ref errc::reference_cycle, the cycle's keywords in `what`, for a document with
  a reachable cycle of references that consumes no part of the instance, and
  @ref errc::schema_too_deep for a chain of schemas applied to one value of more than
@@ -1325,7 +1328,8 @@ private:
 template <traits Traits>
 result<plan<Traits>> compile_plan(
     const ir::basic_document<Traits>& document, typename Traits::allocator_type allocator,
-    const basic_compile_options<Traits>& options = basic_compile_options<Traits>()) {
+    const basic_compile_options<Traits>& options = basic_compile_options<Traits>(),
+    bool optimize = true) {
     lowering<Traits> lower(document, allocator, options);
     if (const auto r =
             lower.refuse_endless(options.max_schema_depth, options.max_schema_analysis_steps);
@@ -1339,7 +1343,12 @@ result<plan<Traits>> compile_plan(
         }
     }
     lower.finish_dynamic_scope();
-    return lower.release();
+    plan<Traits> compiled = lower.release();
+    compiled.flag_blocks = compiled.blocks;
+    if (optimize) {
+        optimizer<Traits>(document, compiled, allocator).run();
+    }
+    return compiled;
 }
 
 }  // namespace webcpp::json_schema::detail

@@ -23,6 +23,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <vector>
 
 namespace webcpp::json_schema::detail {
@@ -88,6 +89,14 @@ struct block {
 
     /** `flag_bit` when the dynamic scope keeps its node's resource; else 0. */
     std::uint32_t flags = 0;
+};
+
+/** Which of a plan's two lists of blocks. */
+enum class plan_list : std::uint8_t {
+    /** The one `validate` runs: no optimization in it changes anything a run records. */
+    record,
+    /** The one `is_valid` runs, with every optimization. */
+    flag,
 };
 
 /** What a `dynamic_jump` finds in a resource: the block of the dynamic anchor of a name there. */
@@ -174,6 +183,13 @@ struct plan {
     /** The blocks, numbered in the order a breadth-first walk from the root reaches them. */
     table<block> blocks;
 
+    /**
+     The same blocks as `is_valid` runs them, under the same numbers, so that an instruction names a
+     block whichever list it is run from. One that no optimization of `is_valid`'s alone changed has
+     the instructions of its namesake in `blocks`.
+    */
+    table<block> flag_blocks;
+
     /** The keywords' locations, one per keyword compiled. */
     table<keyword_location> locations;
 
@@ -206,6 +222,11 @@ struct plan {
 
     /** The root's block: 0. */
     std::uint32_t root_block = 0;
+
+    /** The blocks of the list `which`. */
+    [[nodiscard]] std::span<const block> list(plan_list which) const noexcept {
+        return which == plan_list::record ? blocks : flag_blocks;
+    }
 };
 
 }  // namespace webcpp::json_schema::detail

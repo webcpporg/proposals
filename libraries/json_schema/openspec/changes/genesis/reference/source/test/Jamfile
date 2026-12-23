@@ -62,6 +62,7 @@ webcpp.headers-alone json_schema : ../include : json_schema/detail/json/*.hpp ;
 # 16 MiB.
 .deep = <toolset>emscripten:<linkflags>-sALLOW_MEMORY_GROWTH ;
 webcpp.run equality : equality_test.cpp : $(.deep) ;
+webcpp.run hash : hash_test.cpp ;
 webcpp.run deep_copy : deep_copy_test.cpp : $(.deep) ;
 webcpp.run pointer : pointer_test.cpp : $(.deep) ;
 webcpp.run utf8 : utf8_test.cpp ;
@@ -205,6 +206,9 @@ webcpp.run dialect_order : dialect_order_test.cpp ;
 
 webcpp.headers-alone json_schema : ../include : json_schema/detail/compiler/*.hpp ;
 webcpp.run compiler : compiler_test.cpp ;
+# The text of the plan validate runs and of the one is_valid runs, and what the
+# optimizations leave as it was.
+webcpp.run explain : explain_test.cpp ;
 # A plan's table past its last index or its vector's max_size() raises
 # std::length_error, which this test catches; built without exceptions, it
 # ends the program.
