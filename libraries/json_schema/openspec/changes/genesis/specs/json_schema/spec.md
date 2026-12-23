@@ -740,7 +740,7 @@ The loader SHALL look a number up in `parse`'s table of exact numbers by its poi
 
 #### Scenario: The plan of a small schema
 - **WHEN** `{"type": "string", "maxLength": 3}` is compiled and explained
-- **THEN** block 0 holds `assert_type string`, `type_guard string 1`, `assert_length max 3` and `ret`, each with its location
+- **THEN** block 0 holds `assert_type_and_guard string 1`, `assert_length max 3` and `ret`, the first two with their locations
 
 ### Requirement: Lowering keywords to instructions
 Each keyword that applies to one instance type SHALL open with `type_guard <type> <n>`, skipping its `n` instructions for another type. `properties`, `patternProperties` and `additionalProperties` MUST lower to one `loop_properties`; `prefixItems` and `items` to one `loop_items`; `if`, `then`, `else` to one `if_then_else`; `contains` with its bounds to one `loop_contains`; a `false` node to `fail`.
@@ -750,7 +750,7 @@ Each keyword that applies to one instance type SHALL open with `type_guard <type
 - **THEN** the root block holds one `loop_properties` naming one name and an additional block
 
 ### Requirement: Opcode values are fixed
-`detail::opcode` SHALL number instructions from 0 (`ret` 0, `type_guard` 1, `fail` 2, `assert_type` 3 to `assert_dependent_required` 17, `all_of` 18 to `if_then_else` 22, `loop_properties` 23 to `loop_contains` 27), each later instruction (`jump` 28, `dynamic_jump` 29, `annotate` 32, `loop_unevaluated_properties` 34, `loop_unevaluated_items` 35, `assert_format` 36, `call_user` 37, `assert_content` 38, `assert_enum_hash` 39) MUST take a new value.
+`detail::opcode` SHALL number instructions from 0 (`ret` 0, `type_guard` 1, `fail` 2, `assert_type` 3 to `assert_dependent_required` 17, `all_of` 18 to `if_then_else` 22, `loop_properties` 23 to `loop_contains` 27), each later instruction (`jump` 28, `dynamic_jump` 29, `annotate` 32, `loop_unevaluated_properties` 34, `loop_unevaluated_items` 35, `assert_format` 36, `call_user` 37, `assert_content` 38, `assert_enum_hash` 39, `assert_type_and_guard` 40) MUST take a new value.
 
 #### Scenario: opcode_name
 - **WHEN** `opcode_name(opcode::not_)` is called
@@ -828,7 +828,9 @@ A validation that reaches a limit, the instance depth or the nesting of a conten
 ### Requirement: Optimizations change no verdict
 In both lists an `enum` of nine values or more SHALL be a hash table consistent with JSON equality: the hash of a number is of the decimal it denotes, that of an object is the same in any order of its members, and a value found by its hash is still compared. Where a meta-schema check compares exact numbers, which the hash does not see, each value MUST be compared instead. The hash of an instance MUST stop once it weighs more than every value of the `enum`, so that a large instance costs no more than comparing it did.
 
-The compiler's other optimizations (fused type checks, `required` fused with `properties`, cheap checks first, folded boolean subschemas, inlined small non-recursive `$ref` targets, a static `unevaluated*` filter) SHALL apply to the flag plan `is_valid` runs; `validate` MUST run a record plan they leave unchanged in what it records. They MAY change which limits `is_valid` reaches, hence whether a valid instance is rejected at one, never accept an invalid one. The suite is the oracle.
+The compiler's other optimizations (fused type checks, `required` fused with `properties`, cheap checks first, folded boolean subschemas, inlined small non-recursive `$ref` targets, a static `unevaluated*` filter) SHALL apply to the flag list alone, and leave the record list, which `validate` runs, as it was lowered. They MAY change which limits `is_valid` reaches, hence whether a valid instance is rejected at one, and which user keywords it asks before its verdict is known; never accept an invalid one. The suite is the oracle.
+
+In the flag list, annotations and what every instance passes SHALL be left out: a `true` in an `allOf`, a `not` of `false`, and an `anyOf` that holds `true` unless an `unevaluated*` reads what its alternatives evaluate. The names of `required` that the node's `properties` lists too SHALL be counted by its loop, except in a node reached through `anyOf`, `oneOf`, `not`, `if` or `contains`, where failing is a way for the instance to be valid and the names are asked for first. The checks of a block SHALL run in the order of what they cost: `type`; `const` and `enum`; the bounds and `multipleOf`; the lengths, the counts, `required` and `dependentRequired`; then the rest, in the order they were lowered.
 
 #### Scenario: The suite before and after
 - **WHEN** `suite-optimized` compiles every dialect's cases with the optimizations and without
@@ -838,12 +840,24 @@ The compiler's other optimizations (fused type checks, `required` fused with `pr
 - **WHEN** `{"enum": [1, 2, 3, 4, 5, 6, 7, 8, 9]}` is compiled
 - **THEN** both lists hold `assert_enum_hash`, `9.0` is valid, and `10` is invalid with one error of kind `enum`
 
+#### Scenario: Boolean subschemas folded
+- **WHEN** `{"allOf": [true, {"minimum": 1}]}` is compiled
+- **THEN** the flag list's root block holds the guard and `assert_minimum` alone, and the record list's holds `all_of`
+
+#### Scenario: Required names in an alternative
+- **WHEN** `{"properties": {"k": true}, "required": ["k"]}` is compiled as a schema, and as the alternative of a `oneOf`
+- **THEN** in the flag list the loop of `properties` counts `k` in the first, and `assert_required` comes before that loop in the second
+
+#### Scenario: A user keyword beside true
+- **WHEN** `{"anyOf": [{"even": true}, true]}`, whose user keyword answers an error for every number, validates `1`
+- **THEN** `validate` fails with that error, and `is_valid` answers `true`
+
 #### Scenario: Two values of one hash
 - **WHEN** an instance whose hash begins as that of a value of the `enum`, and which is not equal to it, is validated
 - **THEN** it is invalid
 
 ### Requirement: explain
-`basic_schema::explain(allocator)` SHALL return the plan `is_valid` runs as text, each block's header from its node's resource URI and pointer, each instruction on one line with its index, opcode name, operands in words and ` ; ` followed by its keyword's absolute location. `assert_const` SHALL print no operand; `assert_enum` and `assert_enum_hash` SHALL print the count. Property names in `assert_required` and `loop_dependent_schemas`, the pattern of `assert_pattern`, and the pattern of each note of a dangerous pattern accepted (`dangerous regex <n> <pattern> ; <reasons>`) MUST be printed as JSON strings, so that each line holds one instruction or note and ` ; ` inside a name or a pattern never reads as the separator.
+`basic_schema::explain(allocator)` SHALL return the plan `is_valid` runs as text, each block's header from its node's resource URI and pointer, each instruction on one line with its index, opcode name, operands in words and ` ; ` followed by its keyword's absolute location. `assert_const` SHALL print no operand; `assert_enum` and `assert_enum_hash` SHALL print the count; `assert_type_and_guard` SHALL print the types, the guard's when a value of them may be of another, and how many instructions it skips; and `loop_properties` SHALL print how many names it requires, when it does. A block that no other names any more SHALL be left out, the others keeping their numbers. Property names in `assert_required` and `loop_dependent_schemas`, the pattern of `assert_pattern`, and the pattern of each note of a dangerous pattern accepted (`dangerous regex <n> <pattern> ; <reasons>`) MUST be printed as JSON strings, so that each line holds one instruction or note and ` ; ` inside a name or a pattern never reads as the separator.
 
 For a fused instruction, `explain` SHALL select the first keyword present in the corresponding row, independent of source member order.
 
@@ -863,7 +877,7 @@ For a fused instruction, `explain` SHALL select the first keyword present in the
 - **THEN** the instruction reads `assert_pattern "a\nb"` followed by ` ; ` and the keyword's location, on one line
 
 #### Scenario: Blocks in breadth-first order
-- **WHEN** a schema with `properties` and `allOf` children is explained
+- **WHEN** a schema with `properties` and an `allOf` of two members is explained
 - **THEN** the root is block 0, then the children in the order the walk reaches them
 
 ### Requirement: Schema numbers are exact
@@ -1141,7 +1155,7 @@ The allocations outside the two allocators SHALL be stated on the page: the user
 `is_valid` SHALL allocate nothing when its work and that of the checks it calls fit in inline storage. Its inline storage SHALL hold 32 active frames including the root, 16 distinct active resources for dynamic scope, 16 evaluated marks, eight machine words of evaluated-set scratch, 32 pending pairs in an equality check and a 256-byte arena for a property name including overhead. The frame count includes applicators that do not descend into the instance. The VM and equality scratch MUST use the validation allocator when an inline buffer fills. The stated exceptions for regex and user callbacks still apply.
 
 #### Scenario: Active frames at the inline boundary
-- **WHEN** `is_valid` checks a scalar through 31 nested `allOf` applicators and a counting resource, then repeats with one more applicator
+- **WHEN** `is_valid` checks a scalar through 31 nested `anyOf` applicators and a counting resource, then repeats with one more applicator
 - **THEN** both runs give the same verdict, the first allocates nothing and the second uses the validation allocator
 
 #### Scenario: Small disjoint contains matches

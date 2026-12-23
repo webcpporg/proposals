@@ -14646,6 +14646,21 @@ $G commit -m "json_schema: a record plan and a flag plan, explain(), and a large
 
 ### Task E5.13: The flag plan's optimizations
 
+> **Done 2026-12-23.** It differs from the text below:
+>
+> - an optimization rewrites a whole block, the last one first, so that what a block takes in is
+>   already as short as it gets: annotations and boolean subschemas out, `required` into the loop,
+>   the order, and the guards last, since the order puts keywords of one type side by side;
+> - `required` stays before the loop in a node reached through `anyOf`, `oneOf`, `not`, `if` or
+>   `contains`. A `oneOf` of four told apart by its required names took 1,503 ns with it in
+>   the loop, which reads the members before it knows that a name is missing, and 503 without;
+> - `required` and `dependentRequired` rank with the lengths and the counts;
+> - an `allOf` of one member takes it in up to 64 instructions, and not one with an
+>   `unevaluated*` or a dynamic scope of its own;
+> - an `unevaluated*` needs no exception: it is the last of its block, and the order is stable;
+> - a user keyword beside a `true` in an `anyOf` is not asked by `is_valid`, whose verdict is
+>   known without it.
+
 After E5.12.
 
 **Files:**
