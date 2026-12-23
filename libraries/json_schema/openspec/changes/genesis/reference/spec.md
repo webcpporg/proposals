@@ -1245,7 +1245,7 @@ OpenAPI 3.0.
 | `exclusiveMaximum: n` | 6, 7, 19, 20 | `exclusive_maximum n` (and the minimum pair likewise) |
 | `dependencies` | 4, 6, 7; 19, 20 with `compatibility_keywords` | each member: an array to a `dependent_required` entry, a schema to a `dependent_schemas` entry, both named `dependencies`; otherwise `unknown` |
 | `dependentRequired`, `dependentSchemas` | 19, 20 | `dependent_required`, `dependent_schemas` |
-| `type` with `integer` | 4 | `integer_by_value = false` (`1.0` is not an integer; an integral double outside both 64-bit ranges is) |
+| `type` with `integer` | 4 | `integer_by_value = false` (`1.0` is not an integer; an integral double at most -2^63 or at least 2^64 is) |
 | `type` | others, and 4 without `integer` | `integer_by_value = true` |
 | `contains` | 6, 7, 19 | `annotates_items = false` |
 | `contains` | 20 | `annotates_items = true` |

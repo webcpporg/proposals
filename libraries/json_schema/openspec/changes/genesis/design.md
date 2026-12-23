@@ -517,8 +517,8 @@ with a slice of the suite passing on every target.
   drafts 4 to 7 so is one beside an id or an anchor, or definitions that hold one (2026-12-22):
   those dialects read none of them there.
 - **PD5:** `error_kind::schema` (41) is reserved; no keyword raises it.
-- **PD7:** draft 4's `integer`: an integral double outside both 64-bit ranges counts as an
-  integer (`1e60`, the one stated deviation).
+- **PD7:** draft 4's `integer`: an integral double at most -2^63 or at least 2^64, what an integer
+  literal past 64 bits is read as, counts as an integer (`1e60`, the one stated deviation).
 - **PD8:** `time` admits leap seconds in `default_formats()`.
 - **PD9:** the Bowtie lane is local until the CI installs Docker and Bowtie.
 - **PD10:** two plans: `validate` runs a record plan, `is_valid` a flag plan with every

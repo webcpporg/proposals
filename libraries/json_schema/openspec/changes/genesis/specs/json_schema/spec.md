@@ -372,6 +372,10 @@ Each `error_kind` SHALL have an English template with named parameters in one ta
 - **WHEN** `{"type": "string"}` validates `1` and `message(e)` is asked
 - **THEN** the text follows the `type` template with `string` and the received type
 
+#### Scenario: A number that draft 4 does not take for an integer
+- **WHEN** draft 4's `{"type": "integer"}` validates `1.0` and `message(e)` is asked
+- **THEN** the text is "Expected integer but found number."
+
 ### Requirement: The message hook
 `validate_options::messages` SHALL accept a `basic_message_hook`, a `function_ref` receiving the `error` and a `basic_string` of the traits' allocator to write into; when given it MUST replace the templates entirely. `output/message_hook.hpp` holds the alias alone.
 
@@ -685,7 +689,7 @@ In drafts 4, 6, 7 and OpenAPI 3.0 a `$ref` SHALL make every sibling keyword `ign
 - **THEN** the instance is valid
 
 ### Requirement: Integers and contains per dialect
-`type` with `integer` SHALL set `integer_by_value` false in draft 4 (`1.0` is not an integer) and true elsewhere; a `type` without `integer` SHALL set it true in every dialect. In draft 4 a `double` without a fraction and outside both 64-bit ranges SHALL be an integer, since Boost.JSON reads an integer literal of that size as a `double`. `contains` SHALL set `annotates_items` true only in 2020-12. `minContains` and `maxContains` MUST load in 2019-09 and 2020-12.
+`type` with `integer` SHALL set `integer_by_value` false in draft 4 (`1.0` is not an integer) and true elsewhere; a `type` without `integer` SHALL set it true in every dialect. In draft 4 a `double` without a fraction SHALL be an integer when it is at most -2^63 or at least 2^64, since Boost.JSON reads an integer literal that no 64 bits hold as such a `double`. `contains` SHALL set `annotates_items` true only in 2020-12. `minContains` and `maxContains` MUST load in 2019-09 and 2020-12.
 
 #### Scenario: 1.0 as an integer
 - **WHEN** `{"type": "integer"}` validates `1.0` in draft 7 and in draft 4

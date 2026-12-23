@@ -11498,7 +11498,10 @@ $G commit -m "json_schema: the keyword tables and resource rules of 2019-09, dra
 >   meta-schema says, and not in OpenAPI's alone. The emitter writes it as a boolean there, where
 >   E4.3 wrote `{}` and `{"not": {}}`;
 > - PD7's `is_integer_value` is done here and not in E5.3: draft 4's `optional/bignum.json` gives a
->   wrong verdict without it, and a wrong verdict cannot be recorded;
+>   wrong verdict without it, and a wrong verdict cannot be recorded. -2^63 itself counts, since
+>   `-9223372036854775809` is read as that double;
+> - a `type` that refuses `1.0` for `integer` calls it a `number` in its message, where
+>   `type_name` would have said "Expected integer but found integer.";
 > - a `type` without `integer` has `integer_by_value = true` in draft 4 as elsewhere, or the same
 >   schema read in two dialects would not be equivalent;
 > - OpenAPI's meta-schema is compiled by a set of its own, draft 4 alone, so that
