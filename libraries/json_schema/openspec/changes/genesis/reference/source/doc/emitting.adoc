@@ -284,7 +284,9 @@ In 2020-12, a `$dynamicRef` with a JSON Pointer is written from the new
 location of its initial target. A named fragment keeps its anchor name;
 across resources it uses the `$id` of the resource that holds the anchor.
 This preserves both plain anchor references and lookups in the dynamic
-scope.
+scope. In 2019-09, a `$recursiveRef` is written as a `$ref` is, and one that
+looks its target up has no form where the root of its resource is not the
+root of one in the output, as in a subschema emitted alone.
 
 Generated definitions keep boolean schemas as `true` or `false` when the
 target supports them. A boolean schema that needs an object for a resource

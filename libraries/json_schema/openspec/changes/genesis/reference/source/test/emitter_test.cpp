@@ -2283,6 +2283,34 @@ void recursive_forms_of_2019() {
     BOOST_TEST_EQ(text_of(js::emit(doc, d::draft7, bare)), "!");
 }
 
+// `$recursiveRef` is written from where its target now is. One that is looked up needs the root of
+// a resource there, which a subschema emitted alone may leave behind.
+void recursive_references() {
+    constexpr std::string_view whole =
+        R"({"$recursiveAnchor":true,"type":"object","additionalProperties":{"$recursiveRef":"#"}})";
+    BOOST_TEST_EQ(emitted_from(d::draft2019_09, whole, d::draft2019_09), whole);
+    for (const js::dialect target : {d::draft2020_12, d::draft7, d::draft4, d::openapi3_0}) {
+        const auto document =
+            every_dialect.load(boost::json::parse(whole), {.default_dialect = d::draft2019_09});
+        BOOST_TEST_EQ(text_of(js::emit(*document, target, bare)), "!");
+    }
+
+    // the subschema `p`, whose reference leads back to the root it is no longer in
+    const auto part = [](std::string_view anchor) {
+        const auto document = every_dialect.load(
+            boost::json::parse(
+                R"({"$recursiveAnchor":)" + std::string(anchor) +
+                R"(,"type":"object","properties":{"p":{"items":{"$recursiveRef":"#"}}}})"),
+            {.default_dialect = d::draft2019_09});
+        webcpp::test::require(BOOST_TEST(document.has_value()));
+        return text_of(js::emit(*document, property_node(*document, "p"), d::draft2019_09, bare));
+    };
+    BOOST_TEST_EQ(part("false"),
+                  R"({"items":{"$recursiveRef":"#/$defs/__schema0"},"$defs":{"__schema0":)"
+                  R"({"type":"object","properties":{"p":{"$ref":"#"}}}}})");
+    BOOST_TEST_EQ(part("true"), "!");
+}
+
 /** `{"not": {"not": ... leaf}}`, `depth` levels, in `storage`. */
 boost::json::value nested(boost::json::monotonic_resource& storage, std::size_t depth,
                           std::string_view leaf) {
@@ -2565,6 +2593,7 @@ int main() {
     anchor_names_of_the_target();
     integer_in_draft_4();
     recursive_forms_of_2019();
+    recursive_references();
     deep_schemas_never_reach_the_stack();
     a_deep_output_dies_in_default_storage();
     a_deep_refusal_dies_without_recursion();

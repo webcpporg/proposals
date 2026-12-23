@@ -176,6 +176,7 @@ webcpp.run loader_draft6 : loader_draft6_test.cpp ;
 webcpp.run compile_errors : compile_errors_test.cpp ;
 webcpp.run references : references_test.cpp ;
 webcpp.run dynamic : dynamic_test.cpp ;
+webcpp.run recursive_ref : recursive_ref_test.cpp ;
 webcpp.run meta_validation : meta_validation_test.cpp ;
 webcpp.run custom_meta_schema : custom_meta_schema_test.cpp ;
 webcpp.run compatibility : compatibility_test.cpp ;

@@ -110,12 +110,14 @@ enum class opcode : std::uint8_t {
      evaluated, in the scope of an `unevaluatedItems`, and so runs on every item.
     */
     loop_contains = 27,
-    /** `$ref`, and a `$dynamicRef` that is one: `a` the target's block, on the same instance. */
+    /** `$ref`, and a `$dynamicRef` or `$recursiveRef` that is one: `a` the target's block, on the
+       same instance. */
     jump = 28,
     /**
-     A `$dynamicRef` that looks its target up: `a` the anchor's name, a string, and `b` the block of
-     where it first resolves, run when no resource of the dynamic scope has a dynamic anchor of that
-     name; else the block of the outermost one's anchor, in the plan's `dynamic_targets`.
+     A `$dynamicRef` or `$recursiveRef` that looks its target up: `a` the anchor's name, a string,
+     `""` for the second, and `b` the block of where it first resolves, run when no resource of the
+     dynamic scope has a dynamic anchor of that name; else the block of the outermost one's anchor,
+     in the plan's `dynamic_targets`.
     */
     dynamic_jump = 29,
     /**

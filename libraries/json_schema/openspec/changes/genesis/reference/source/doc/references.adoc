@@ -7,7 +7,7 @@
 [#json_schema-references]
 == References, anchors, dynamic references
 
-A load resolves every `$ref` and `$dynamicRef`, so a compiled schema looks up
+A load resolves every `$ref`, `$dynamicRef` and `$recursiveRef`, so a compiled schema looks up
 no URI. Each `$id` opens a resource, whose URI is the `$id` resolved against
 the one around it; the root's base is `base_uri`, else `urn:webcpp:root`.
 Whether an embedded schema's `$id` is one is for the dialect around it to say:
@@ -67,6 +67,10 @@ looked up again as the instance is validated: among the resources the
 validation is in, the outermost one with a `$dynamicAnchor` of that name
 gives the target. So a schema can extend a recursive one, as the meta-schemas
 do. Any other `$dynamicRef` is a plain `$ref`.
+
+2019-09 says the same with `"$recursiveRef": "#"`, looked up among the
+resources whose root has `"$recursiveAnchor": true` when its own root is one of
+them.
 
 A schema may refer to itself, as `{"items": {"$ref": "#"}}` does, as long as
 each turn goes into a part of the instance, which ends. A cycle that stays on

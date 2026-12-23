@@ -601,13 +601,17 @@ private:
     }
 
     // A dynamic anchor: `$dynamicAnchor` in 2020-12, 2019-09's `$recursiveAnchor` for the one
-    // with no name, and nothing in a dialect before them.
+    // with no name, which says it only at the root of a resource, and nothing in a dialect before
+    // them.
     [[nodiscard]] result<void> write_dynamic_anchor(std::string_view name) {
         if (forms_.is_2020()) {
             obj_.emplace("$dynamicAnchor", boost::json::string(name, storage_));
             return {};
         }
         if (forms_.is_2019() && name.empty()) {
+            if (!plan_.is_pinned(node_)) {
+                return refuse("$recursiveAnchor");
+            }
             obj_.emplace("$recursiveAnchor", true);
             return {};
         }
@@ -842,7 +846,8 @@ private:
 
     // `$dynamicRef` is written from where its initial target now is: a JSON Pointer as a `$ref`
     // writes one, a name as the same name, which keeps the lookup in the dynamic scope. 2019-09's
-    // `$recursiveRef` is written as it was.
+    // `$recursiveRef` is written as a `$ref`, and is looked up only where that is a resource's
+    // root.
     [[nodiscard]] result<void> write_payload([[maybe_unused]] const ir::keyword& kw,
                                              const ir::dynamic_reference& r) {
         const bool recursive = r.form == ir::dynamic_form::recursive;
@@ -850,9 +855,8 @@ private:
         if (recursive ? !forms_.is_2019() : !forms_.is_2020()) {
             return refuse(name);
         }
-        if (recursive) {
-            obj_.emplace(name, boost::json::string(doc_.string(r.uri), storage_));
-            return {};
+        if (recursive && r.bookended && !plan_.is_pinned(r.initial_target)) {
+            return refuse(name);
         }
         const std::string_view anchor = doc_.string(r.anchor);
         const std::pmr::string uri =

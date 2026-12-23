@@ -387,7 +387,7 @@ private:
             case kind::property_names:
             case kind::dependent_schemas: lower_subschemas(node, k); return {};
             case kind::ref: lower_jump(node, k, std::get<ir::reference>(k.data).target); return {};
-            case kind::dynamic_ref: return lower_dynamic_reference(node, k);
+            case kind::dynamic_ref: lower_dynamic_reference(node, k); return {};
             case kind::if_:
             case kind::then_:
             case kind::else_: lower_conditional(node); return {};
@@ -691,18 +691,16 @@ private:
     }
 
     /**
-     `$dynamicRef`: a lookup when it is bookended, else a jump. `$recursiveRef` is refused: no
-     dialect that writes it is read yet.
+     `$dynamicRef` and `$recursiveRef`: a lookup when it is bookended, else a jump.
+
+     Tip: a `$recursiveAnchor` is a dynamic anchor without a name, which no `$dynamicAnchor` can
+     be, so that both are looked up alike and neither finds the other's.
     */
-    result<void> lower_dynamic_reference(ir::node_id node, const ir::keyword& k) {
+    void lower_dynamic_reference(ir::node_id node, const ir::keyword& k) {
         const auto& r = std::get<ir::dynamic_reference>(k.data);
-        if (r.form != ir::dynamic_form::dynamic) {
-            spell(node, k);
-            return make_diagnostic(errc::invalid_ir, where_, document_.string(k.name));
-        }
         if (!r.bookended) {
             lower_jump(node, k, r.initial_target);
-            return {};
+            return;
         }
         const std::uint32_t at = locate(node, k);
         const std::uint32_t initial = block_of(r.initial_target);
@@ -713,7 +711,6 @@ private:
             .b = initial,
             .location = at,
         });
-        return {};
     }
 
     /** Reserves the block of every dynamic anchor of `name`, the first time one is looked up. */
@@ -1193,8 +1190,7 @@ private:
  a reachable cycle of references that consumes no part of the instance, and
  @ref errc::schema_too_deep for a chain of schemas applied to one value of more than
  `max_schema_depth` steps; @ref errc::schema_analysis_limit for an exhausted recheck;
- @ref errc::invalid_ir for a `$recursiveRef`, which no dialect read yet writes; or the refusal of
- the first pattern, in the walk's order, that is refused:
+ or the refusal of the first pattern, in the walk's order, that is refused:
  @ref errc::invalid_regex, @ref errc::unsupported_regex or @ref errc::dangerous_regex, `where` its
  pointer and `what` the pattern, then why in parentheses but for an invalid one.
  @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.

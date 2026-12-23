@@ -239,50 +239,6 @@ void chains() {
     BOOST_TEST_EQ(where(consumed, 2), "compiled");
 }
 
-// 2019-09's $recursiveRef has a place in the IR, and no dialect that writes it yet.
-void a_recursive_reference_is_refused() {
-    js::ir::document d;
-    const auto root = d.reserve(js::ir::resource_id{0}, js::ir::empty_pointer);
-    (void)d.add_resource({
-        .uri = d.intern("urn:webcpp:root"),
-        .source_dialect = js::dialect::draft2019_09,
-        .root = root,
-        .parent = js::ir::resource_id{0},
-        .vocabularies = 0,
-        .recursive_anchor = false,
-    });
-    const auto item =
-        d.reserve(js::ir::resource_id{0}, d.add_pointer(js::ir::empty_pointer, d.intern("items")));
-    const js::ir::keyword reference{
-        .kind = js::ir::keyword_kind::dynamic_ref,
-        .name = d.intern("$recursiveRef"),
-        .source = js::ir::no_value,
-        .data =
-            js::ir::dynamic_reference{
-                .initial_target = root,
-                .uri = d.intern("#"),
-                .anchor = d.intern(""),
-                .form = js::ir::dynamic_form::recursive,
-                .bookended = false,
-            },
-    };
-    d.define(item, js::ir::node_kind::object, std::span(&reference, 1));
-    const js::ir::keyword items{
-        .kind = js::ir::keyword_kind::items,
-        .name = d.intern("items"),
-        .source = js::ir::no_value,
-        .data = js::ir::subschema{.schema = item},
-    };
-    d.define(root, js::ir::node_kind::object, std::span(&items, 1));
-    d.set_root(root);
-    const auto compiled = validator.compile(d);
-    if (BOOST_TEST(compiled.has_error())) {
-        BOOST_TEST(compiled.error().code == js::errc::invalid_ir);
-        BOOST_TEST_EQ(std::string(compiled.error().where), "/items/$recursiveRef");
-        BOOST_TEST_EQ(std::string(compiled.error().what), "$recursiveRef");
-    }
-}
-
 }  // namespace
 
 int main() {
@@ -292,6 +248,5 @@ int main() {
     cycles();
     chains();
     the_meta_check_comes_first();
-    a_recursive_reference_is_refused();
     return boost::report_errors();
 }
