@@ -39,14 +39,14 @@ namespace webcpp::json_schema {
  Measured (test/measure/schema_depth_probe.cpp): the largest power of two at which loading,
  compiling and validating `[]` against `{"items": ...}` nested that deep, then destroying it all,
  peaks at most 1 MiB of the given allocators' memory on wasip2 at -O0, without the check against
- the meta-schema, which adds its own validation: 1,587,727 bytes in all at 2,048 on wasip2. Nothing
+ the meta-schema, which adds its own validation: 1,593,575 bytes in all at 2,048 on wasip2. Nothing
  recurses, so the bound is memory, never stack:
 
  | Depth | wasip2, wasip3, emscripten (32-bit) | native, macOS (64-bit) |
  | --- | --- | --- |
- | 1,024 | 335,356 bytes | 410,844 bytes |
- | 2,048 | 671,500 bytes | 689,628 bytes |
- | 4,096 | 1,343,772 bytes | 1,378,300 bytes |
+ | 1,024 | 335,900 bytes | 411,396 bytes |
+ | 2,048 | 672,428 bytes | 690,564 bytes |
+ | 4,096 | 1,345,468 bytes | 1,380,004 bytes |
 
  @see "Limits", in the guide.
 */

@@ -219,6 +219,50 @@ another allocator, whole. `document.check()` verifies every invariant the
 compiler relies on, each named `[ir-N]` in the reference; `compile` runs it
 first.
 
+[#json_schema-plan]
+=== The plan
+
+What runs is a plan: a block of instructions for each schema the root reaches.
+It has two lists of blocks. The one `validate` runs follows the schema as it is
+written, since an error names each keyword and the path to it. The one
+`is_valid` runs records nothing, so it holds less, in another order:
+
+* the cheapest checks of a schema come first: `type`, `const` and `enum`, the
+  bounds of a number, the lengths and counts with `required`, and then what
+  applies other schemas, runs a pattern or calls a user keyword;
+* annotations, and what every instance passes, such as `true` in an `allOf` or
+  an `anyOf` with an alternative that is `true`, are not there at all;
+* an `allOf` of one schema, and a `$ref` to a small one, give place to that
+  schema's instructions;
+* the names of `required` that `properties` lists too are counted while the
+  members are read, except in a schema that an instance may fail and still be
+  valid, such as an alternative of `oneOf`, which asks for them first;
+* an `unevaluatedProperties` with one `properties` to look at, and nothing
+  else, becomes the `additionalProperties` beside it, and an
+  `unevaluatedItems` the `items`, so nothing is noted down for them to read.
+
+In both, an `enum` of nine values or more is a hash table, so that its size
+does not matter to an instance.
+
+No verdict depends on it: the tests compile every case of the suites with and
+without. `explain` writes the list of `is_valid` as text, each instruction with
+the location of its keyword:
+
+[source]
+----
+include::{examples}/json_schema_explain.cpp[tag=explain,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_explain.expected[]
+----
+
+Here the first block asks for an object with one of the two names, and the
+last one holds the two instructions of the schema that `$ref` names. The text
+is for a person who asks where the time goes: the instructions, and what a
+schema becomes, change between versions.
+
 [#json_schema-customization]
 === Customization
 

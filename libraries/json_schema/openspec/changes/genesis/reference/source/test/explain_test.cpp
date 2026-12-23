@@ -597,6 +597,255 @@ void the_plan_of_validate_is_as_lowered() {
     agrees(text, R"({"a": "a"})", false);
 }
 
+// ---- references, and what an unevaluated keyword reads
+
+void a_small_target_is_taken_in() {
+    constexpr std::string_view text =
+        R"({"$defs": {"i": {"type": "integer"}}, "properties": {"a": {"$ref": "#/$defs/i"}}})";
+    BOOST_TEST_EQ(plan(text, true),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard object 1 ; urn:webcpp:root#/properties\n"
+                  "  1 loop_properties names 1 patterns 0 additional none"
+                  " ; urn:webcpp:root#/properties\n"
+                  "  2 ret\n"
+                  "block 1 urn:webcpp:root#/properties/a\n"
+                  "  0 assert_type integer ; urn:webcpp:root#/$defs/i/type\n"
+                  "  1 ret\n");
+    agrees(text, R"({"a": 1})", true);
+    agrees(text, R"({"a": "x"})", false);
+    // the plan of validate keeps the jump: a unit, a verdict and an error are the target's own
+    BOOST_TEST(has(plan(text, true, plan_list::record), "jump"));
+    const auto s = validator.compile(boost::json::parse(text));
+    const auto outcome = s->validate(boost::json::parse(R"({"a": "x"})"));
+    BOOST_TEST_EQ(std::string(outcome->errors()[0].keyword_location()), "/properties/a/$ref/type");
+}
+
+// Of at most 8 instructions, whatever its keywords' subschemas hold.
+void a_long_target_is_jumped_to() {
+    constexpr std::string_view eight = R"({
+        "$defs": {"t": {"type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": true,
+                        "items": {"maximum": 1}, "contains": {"maximum": 1}}},
+        "not": {"$ref": "#/$defs/t"}
+    })";
+    constexpr std::string_view nine = R"({
+        "$defs": {"t": {"type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": true,
+                        "items": {"maximum": 1}, "contains": {"maximum": 1}, "enum": [[1], [0]]}},
+        "not": {"$ref": "#/$defs/t"}
+    })";
+    BOOST_TEST(!has(plan(eight, true), "jump"));
+    BOOST_TEST(has(plan(nine, true), "jump"));
+    for (const std::string_view text : {eight, nine}) {
+        agrees(text, "[1]", false);
+        agrees(text, "[2]", true);
+    }
+}
+
+// Each jump gives place once to what its target holds then, so a tree takes itself in.
+void a_target_that_reaches_itself() {
+    constexpr std::string_view text = R"({"type": ["array", "null"], "items": {"$ref": "#"}})";
+    BOOST_TEST(!has(plan(text, true), "jump"));
+    agrees(text, "[[], [null, [[]]]]", true);
+    agrees(text, "[[], [null, [[1]]]]", false);
+}
+
+void a_target_that_reads_or_enters_keeps_its_frame() {
+    constexpr std::string_view reads = R"({
+        "$defs": {"t": {"properties": {"b": true}, "anyOf": [{"properties": {"c": true}}, true],
+                        "unevaluatedProperties": false}},
+        "properties": {"a": true}, "$ref": "#/$defs/t"
+    })";
+    BOOST_TEST(has(plan(reads, true), "jump"));
+    agrees(reads, R"({"b": 1})", true);
+    agrees(reads, R"({"a": 1, "b": 1})", false);
+    constexpr std::string_view enters = R"({
+        "$id": "urn:outer", "$ref": "urn:list",
+        "$defs": {
+            "strings": {"$dynamicAnchor": "item", "type": "string"},
+            "list": {"$id": "urn:list", "items": {"$dynamicRef": "#item"},
+                     "$defs": {"any": {"$dynamicAnchor": "item"}}}
+        }
+    })";
+    BOOST_TEST(has(plan(enters, true), "jump"));
+    agrees(enters, R"(["a"])", true);
+    agrees(enters, "[1]", false);
+}
+
+// What is left of one loop is that loop's own additional or items block.
+void an_unevaluated_keyword_of_one_loop() {
+    constexpr std::string_view members = R"({
+        "allOf": [{"properties": {"a": {"type": "integer"}}, "patternProperties": {"^x": true}}],
+        "unevaluatedProperties": {"type": "string"}
+    })";
+    const std::string p = plan(members, true);
+    BOOST_TEST(has(p, "loop_properties names 1 patterns 1 additional 2"));
+    BOOST_TEST(!has(p, "loop_unevaluated_properties"));
+    BOOST_TEST(!has(p, "marks"));
+    BOOST_TEST(has(plan(members, true, plan_list::record), "marks"));
+    agrees(members, R"({"a": 1, "x1": 2, "b": "c"})", true);
+    agrees(members, R"({"a": "x", "b": "c"})", false);
+    agrees(members, R"({"a": 1, "b": 2})", false);
+    constexpr std::string_view items = R"({
+        "prefixItems": [{"type": "integer"}, true], "unevaluatedItems": {"type": "string"}
+    })";
+    const std::string q = plan(items, true);
+    BOOST_TEST(has(q, "loop_items prefix 2 rest 3"));
+    BOOST_TEST(!has(q, "loop_unevaluated_items"));
+    BOOST_TEST(!has(q, "marks"));
+    agrees(items, R"([1, 2, "a"])", true);
+    agrees(items, R"(["a"])", false);
+    agrees(items, "[1, 2, 3]", false);
+    // what `contains` matches are items, so it evaluates no member
+    constexpr std::string_view matches = R"({
+        "properties": {"a": true}, "contains": {"type": "string"}, "unevaluatedProperties": false
+    })";
+    BOOST_TEST(!has(plan(matches, true), "loop_unevaluated_properties"));
+    agrees(matches, R"({"a": 1})", true);
+    agrees(matches, R"({"b": 1})", false);
+}
+
+// The loop of a node taken in has its table copied, but not a long one: a schema that many nodes
+// take in would have as many copies of it.
+void a_long_table_is_not_copied() {
+    const auto patterns = [](int count) {
+        std::string text = R"({"patternProperties": {)";
+        for (int i = 0; i < count; ++i) {
+            text += (i == 0 ? R"("^)" : R"(, "^)") + std::to_string(100 + i) + R"(": true)";
+        }
+        return text + "}";
+    };
+    const std::string rest = R"("unevaluatedProperties": false})";
+    const std::string few = R"({"allOf": [)" + patterns(31) + "}], " + rest;
+    const std::string many = R"({"allOf": [)" + patterns(32) + "}], " + rest;
+    const std::string own = patterns(32) + ", " + rest;
+    BOOST_TEST(!has(plan(few, true), "loop_unevaluated_properties"));
+    BOOST_TEST(has(plan(many, true), "loop_unevaluated_properties"));
+    BOOST_TEST(!has(plan(own, true), "loop_unevaluated_properties"));
+    for (const std::string_view text :
+         {std::string_view(few), std::string_view(many), std::string_view(own)}) {
+        agrees(text, R"({"100": 1})", true);
+        agrees(text, R"({"a": 1})", false);
+    }
+}
+
+/** `text`, with `count` alternatives that evaluate nothing in place of its `%`. */
+std::string with_alternatives(std::string text, int count) {
+    std::string all = R"({"minimum": 0})";
+    for (int i = 1; i < count; ++i) {
+        all += R"(, {"minimum": )" + std::to_string(i) + "}";
+    }
+    return text.replace(text.find('%'), 1, all);
+}
+
+// Nor are many alternatives of a node taken in, which every node that takes it in would read; those
+// of the node itself are, once.
+void many_shared_alternatives_are_not_searched() {
+    const std::string shared = R"({
+        "$defs": {"t": {"anyOf": [%]}}, "$ref": "#/$defs/t",
+        "properties": {"a": true}, "unevaluatedProperties": false
+    })";
+    const std::string own = R"({
+        "anyOf": [%], "properties": {"a": true}, "unevaluatedProperties": false
+    })";
+    BOOST_TEST(!has(plan(with_alternatives(shared, 64), true), "loop_unevaluated_properties"));
+    BOOST_TEST(has(plan(with_alternatives(shared, 65), true), "loop_unevaluated_properties"));
+    BOOST_TEST(!has(plan(with_alternatives(own, 65), true), "loop_unevaluated_properties"));
+    for (const std::string& text : {with_alternatives(shared, 65), with_alternatives(own, 65)}) {
+        agrees(text, R"({"a": 1})", true);
+        agrees(text, R"({"b": 1})", false);
+    }
+}
+
+// Nor is a long block read for a loop that marks: it is taken to hold one.
+void a_long_block_is_not_searched() {
+    const auto beside = [](int levels) {
+        return R"({"properties": {"a": true}, "anyOf": [)" + chain(levels) +
+               R"(], "unevaluatedProperties": false})";
+    };
+    BOOST_TEST(!has(plan(beside(62), true), "loop_unevaluated_properties"));
+    BOOST_TEST(has(plan(beside(63), true), "loop_unevaluated_properties"));
+    agrees(beside(63), R"({"a": 1})", true);
+    agrees(beside(63), R"({"b": 1})", false);
+}
+
+// After a loop that evaluates every member or item, nothing is left to read.
+void nothing_left_unevaluated() {
+    constexpr std::string_view members = R"({
+        "properties": {"a": true}, "additionalProperties": {"type": "integer"},
+        "anyOf": [{"properties": {"b": true}}], "unevaluatedProperties": false
+    })";
+    BOOST_TEST(!has(plan(members, true), "loop_unevaluated_properties"));
+    agrees(members, R"({"a": "x", "b": 1, "c": 2})", true);
+    agrees(members, R"({"c": "x"})", false);
+    constexpr std::string_view items = R"({
+        "items": {"type": "integer"}, "contains": {"const": 1}, "unevaluatedItems": false
+    })";
+    BOOST_TEST(!has(plan(items, true), "loop_unevaluated_items"));
+    agrees(items, "[1, 2]", true);
+    agrees(items, "[2]", false);
+    agrees(items, R"([1, "a"])", false);
+}
+
+// What another node, another loop or a match may have evaluated is known only as it runs.
+void what_only_a_run_knows_is_marked() {
+    constexpr std::string_view branch = R"({
+        "properties": {"a": true}, "anyOf": [{"properties": {"b": {"type": "integer"}}}, true],
+        "unevaluatedProperties": false
+    })";
+    BOOST_TEST(has(plan(branch, true), "loop_unevaluated_properties"));
+    agrees(branch, R"({"a": 1, "b": 2})", true);
+    agrees(branch, R"({"a": 1, "b": "x"})", false);
+    constexpr std::string_view below = R"({
+        "properties": {"a": true}, "anyOf": [{"oneOf": [{"properties": {"b": true}}, false]}],
+        "unevaluatedProperties": false
+    })";
+    BOOST_TEST(has(plan(below, true), "loop_unevaluated_properties"));
+    agrees(below, R"({"a": 1, "b": 2})", true);
+    agrees(below, R"({"a": 1, "c": 2})", false);
+    constexpr std::string_view two = R"({
+        "allOf": [{"properties": {"a": true}}], "properties": {"b": true},
+        "unevaluatedProperties": false
+    })";
+    BOOST_TEST(has(plan(two, true), "loop_unevaluated_properties"));
+    agrees(two, R"({"a": 1, "b": 2})", true);
+    agrees(two, R"({"a": 1, "c": 2})", false);
+    constexpr std::string_view matches = R"({
+        "prefixItems": [true], "contains": {"type": "string"}, "unevaluatedItems": false
+    })";
+    BOOST_TEST(has(plan(matches, true), "loop_unevaluated_items"));
+    agrees(matches, R"([1, "a"])", true);
+    agrees(matches, R"([1, "a", 2])", false);
+}
+
+// Read from a node around it, a loop with the unevaluated keyword folded in evaluates it all.
+void what_is_read_from_around_is_still_marked() {
+    constexpr std::string_view members = R"({
+        "anyOf": [{"properties": {"a": true}, "unevaluatedProperties": {"type": "integer"}}],
+        "unevaluatedProperties": false
+    })";
+    BOOST_TEST(has(plan(members, true), "loop_properties names 1 patterns 0 additional 4 marks"));
+    agrees(members, R"({"a": "x", "b": 1})", true);
+    agrees(members, R"({"a": "x", "b": "y"})", false);
+    constexpr std::string_view items = R"({
+        "anyOf": [{"prefixItems": [true], "unevaluatedItems": {"type": "integer"}}],
+        "unevaluatedItems": false
+    })";
+    BOOST_TEST(has(plan(items, true), "loop_items prefix 1 rest 4 marks"));
+    agrees(items, R"(["x", 1])", true);
+    agrees(items, R"(["x", "y"])", false);
+}
+
+// A failed member of an allOf evaluates nothing, and validate says so of its names.
+void what_a_failed_member_leaves_is_reported() {
+    constexpr std::string_view text = R"({
+        "allOf": [{"properties": {"a": {"type": "string"}}}], "unevaluatedProperties": false
+    })";
+    agrees(text, R"({"a": 1})", false);
+    const js::schema s = compiled(text, true);
+    const auto outcome = s.validate(boost::json::parse(R"({"a": 1})"));
+    BOOST_TEST(outcome->errors()[outcome->errors().size() - 1].kind() ==
+               js::error_kind::unevaluated_properties);
+}
+
 }  // namespace
 
 int main() {
@@ -629,5 +878,17 @@ int main() {
     the_required_names_of_each_object();
     what_nothing_reaches_is_not_written();
     the_plan_of_validate_is_as_lowered();
+    a_small_target_is_taken_in();
+    a_long_target_is_jumped_to();
+    a_target_that_reaches_itself();
+    a_target_that_reads_or_enters_keeps_its_frame();
+    an_unevaluated_keyword_of_one_loop();
+    a_long_table_is_not_copied();
+    many_shared_alternatives_are_not_searched();
+    a_long_block_is_not_searched();
+    nothing_left_unevaluated();
+    what_only_a_run_knows_is_marked();
+    what_is_read_from_around_is_still_marked();
+    what_a_failed_member_leaves_is_reported();
     return boost::report_errors();
 }

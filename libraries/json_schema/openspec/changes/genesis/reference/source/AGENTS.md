@@ -67,6 +67,11 @@ change is checked against.
   `meta/include-boundaries.json` keeps every other header from them, and the
   lint enforces it. Boost.Locale, Boost.URL and the formats are kept behind
   their own headers the same way.
+- **Two plans.** `validate` runs a plan's list `blocks`, `is_valid` its list
+  `flag_blocks`, which alone `detail/compiler/optimize.hpp` rewrites. A
+  rewriting that changes what a run records has no place in the first, and one
+  that changes a verdict has none in either: `suite-optimized` compares them
+  over the suites, and `explain_test.cpp` pins what each rewriting makes.
 - **Two allocators.** The schema's allocator holds everything a compiled
   schema owns; the validation's holds everything a validation makes. Nothing
   allocates outside them, a policy included: it allocates only through the

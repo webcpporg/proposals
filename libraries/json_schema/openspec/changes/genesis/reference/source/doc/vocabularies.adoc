@@ -79,7 +79,8 @@ keyword's, `where` its place in the schema and `what` its name; and `is_valid`
 answers `false`. It does so wherever in the schema the keyword is, also under
 `not` or in one alternative of several. `is_valid` stops as soon as it knows
 the verdict, so it may accept an instance before it reaches a keyword that
-`validate` finds in error.
+`validate` finds in error, and never reaches the alternatives of an `anyOf`
+that holds `true`.
 
 In a custom meta-schema a user keyword checks the schemas that use it, and its
 own error refuses the schema that is being checked.

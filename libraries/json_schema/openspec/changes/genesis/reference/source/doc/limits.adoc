@@ -30,8 +30,8 @@ natively
 | `default_max_schema_depth`, the deepest schema a compile reads
 | 2,048
 | the largest power of two whose load, compile and validation peak at most 1
-MiB on wasip2, without the check against the meta-schema: 671,500 bytes at
-2,048, 1,343,772 at 4,096; with it, 1,587,727 at 2,048
+MiB on wasip2, without the check against the meta-schema: 672,428 bytes at
+2,048, 1,345,468 at 4,096; with it, 1,593,575 at 2,048
 
 | `default_max_depth`, the deepest instance a validation descends into
 | 512

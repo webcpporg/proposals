@@ -12,7 +12,8 @@ disagree, but where a user keyword answers an error of its own
 (<<json_schema-vocabularies>>):
 
 * `is_valid(instance)` answers the verdict and records nothing: a node stops
-  at its first failing keyword, `allOf` at its first failing subschema,
+  at its first failing keyword, the cheapest first (<<json_schema-plan>>),
+  `allOf` at its first failing subschema,
   `anyOf` at its first passing one, unless an `unevaluated*` reads what its
   alternatives evaluate, and `oneOf` at its second;
 * `validate(instance)` evaluates every branch in full and answers an

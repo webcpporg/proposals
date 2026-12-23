@@ -45,9 +45,11 @@ in a whole document, as a program places them. Its list,
 `test/known_failures/<dialect>-round-trip.json`, also holds the schemas that
 the emitter refuses. `suite-cross-dialect` emits the schemas of each dialect's
 required tests into every other dialect: a verdict that changes fails the run,
-and a schema that the target has no form for is counted. The suite's annotation
-tests run in the five dialects that they name, and its output tests in 2019-09
-and 2020-12.
+and a schema that the target has no form for is counted. `suite-optimized`
+compiles every dialect's cases with the plan's optimizations and without
+(<<json_schema-plan>>): each verdict, error and annotation is the same. The
+suite's annotation tests run in the five dialects that they name, and its
+output tests in 2019-09 and 2020-12.
 
 The other tests prove the rest of the page: the numbers against an exact
 oracle, the regex backend against V8 (<<json_schema-regex>>), what each call

@@ -1,0 +1,12 @@
+block 0 https://example.com/order#
+  0 assert_type_and_guard object 1 ; https://example.com/order#/type
+  1 loop_properties names 2 patterns 0 additional none required 1 ; https://example.com/order#/properties
+  2 ret
+block 1 https://example.com/order#/properties/id
+  0 assert_type_and_guard string 1 ; https://example.com/order#/properties/id/type
+  1 assert_length min 1 ; https://example.com/order#/properties/id/minLength
+  2 ret
+block 2 https://example.com/order#/properties/count
+  0 assert_type_and_guard integer 1 ; https://example.com/order#/$defs/count/type
+  1 assert_minimum 1 ; https://example.com/order#/$defs/count/minimum
+  2 ret

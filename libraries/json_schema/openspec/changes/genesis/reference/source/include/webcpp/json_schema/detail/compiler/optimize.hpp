@@ -33,6 +33,9 @@ namespace webcpp::json_schema::detail {
 /** The most instructions a block may hold for an `allOf` of it alone to give place to them. */
 inline constexpr std::uint32_t folded_block_size = 64;
 
+/** The most instructions a block may hold for a `$ref` to it to give place to them. */
+inline constexpr std::uint32_t inlined_block_size = 8;
+
 /** The most words of a table that a block reads whole, or copies, of one it took in. */
 inline constexpr std::uint32_t copied_table_size = 64;
 
@@ -46,13 +49,18 @@ inline constexpr std::uint32_t copied_table_size = 64;
 
  1. What only annotates is left out. A member of `allOf` that is `true` is left out, and an `allOf`
     without one, a `not` of `false`, and an `anyOf` that holds `true` and marks nothing. An `allOf`
-    of one member gives place to the member's instructions.
- 2. The names of `required` that the node's `properties` lists too are counted by the property loop,
+    of one member gives place to the member's instructions, and a `$ref` to its target's when they
+    are few; each does once, so a target that reaches itself ends too.
+ 2. An `unevaluated*` is left out after a loop that evaluates every member or item; and one that
+    reads one loop alone is what that loop applies to the members or items it lists none for, as
+    `additionalProperties` and `items` are. Neither leaves a mark to read. Every other reads marks,
+    since only a run knows which branch passed.
+ 3. The names of `required` that the node's `properties` lists too are counted by the property loop,
     but where failing is an instance's way to be valid, as in an alternative of `oneOf`.
- 3. The cheapest checks come first: `type`, the constants, the bounds, the sizes, then the rest, in
+ 4. The cheapest checks come first: `type`, the constants, the bounds, the sizes, then the rest, in
     the order they stand. An `unevaluated*` is the last of its block still, after the loops whose
     marks it reads.
- 4. Keywords of one type side by side have one guard, and that of the type `type` asks for is one
+ 5. Keywords of one type side by side have one guard, and that of the type `type` asks for is one
     check with it.
 
  A rewritten block is new instructions beside the old, and its namesake in the list of `validate`
@@ -168,6 +176,8 @@ private:
     void rewrite(std::uint32_t index) {
         steps_.clear();
         for_each_step(plan_.blocks[index], [&](const step& s) { fold(index, s); });
+        fold_unevaluated(opcode::loop_unevaluated_properties, opcode::loop_properties);
+        fold_unevaluated(opcode::loop_unevaluated_items, opcode::loop_items);
         count_required(index);
         order();
         write();
@@ -247,6 +257,12 @@ private:
                     return;
                 }
                 break;
+            case opcode::jump:
+                if (takes_in(index, s.in.a, inlined_block_size)) {
+                    take_in(s.in.a);
+                    return;
+                }
+                break;
             default: break;
         }
         steps_.push_back(s);
@@ -316,6 +332,137 @@ private:
     */
     static bool copies(const step& s, std::uint64_t words) noexcept {
         return s.own || words <= copied_table_size;
+    }
+
+    // ---- unevaluated*, in the loop it reads
+
+    /**
+     Leaves out the `unevaluated` of the steps when its verdict is known without marks: every member
+     or item was evaluated by a loop of the opcode `loop`, or one such loop is all that it reads.
+    */
+    void fold_unevaluated(opcode unevaluated, opcode loop) {
+        const auto reader =
+            std::ranges::find(steps_, unevaluated, [](const step& s) { return s.in.op; });
+        if (reader == steps_.end()) {
+            return;
+        }
+        step* only = nullptr;
+        std::size_t loops = 0;
+        bool evaluates_all = false;
+        bool others = false;
+        for (step& s : steps_) {
+            if (s.in.op == loop) {
+                only = &s;
+                ++loops;
+                evaluates_all = evaluates_all || rest_of(s.in) != no_block;
+            } else if (s.in.op != unevaluated) {
+                others = others || leaves_marks(s, loop);
+            }
+        }
+        if (!evaluates_all && (loops != 1 || others || !apply_to_rest(*only, reader->in.a))) {
+            return;
+        }
+        if ((reader->in.flags & flag_bit) == 0) {  // no node around it reads them either
+            for (step& s : steps_) {
+                if (s.in.op == loop) {
+                    s.in.flags = static_cast<std::uint8_t>(s.in.flags & ~unsigned{flag_bit});
+                }
+            }
+        }
+        steps_.erase(reader);
+    }
+
+    /** The block a loop applies to what it lists no other for, or @ref no_block. */
+    [[nodiscard]] std::uint32_t rest_of(const instruction& in) const noexcept {
+        return in.op == opcode::loop_properties ? plan_.operands[in.b] : in.b;
+    }
+
+    /** Makes `rest` the block @ref rest_of gives for `loop`, if its table may be copied. */
+    bool apply_to_rest(step& loop, std::uint32_t rest) {
+        if (loop.in.op != opcode::loop_properties) {
+            loop.in.b = rest;
+            return true;
+        }
+        const std::uint64_t words = 2 + (2 * std::uint64_t{plan_.operands[loop.in.b + 1]});
+        if (!copies(loop, words) || !fit(plan_.operands, words)) {
+            return false;
+        }
+        const auto at = static_cast<std::uint32_t>(plan_.operands.size());
+        plan_.operands.push_back(rest);
+        for (std::uint32_t i = 1; i < words; ++i) {
+            const std::uint32_t word = plan_.operands[loop.in.b + i];
+            plan_.operands.push_back(word);
+        }
+        loop.in.b = at;
+        return true;
+    }
+
+    /**
+     Whether `s` may leave marks of what a loop of the opcode `loop` evaluates, on its own or in a
+     block it applies to the same instance.
+
+     Tip: one level down, and a block that applies others in turn, or a long one, is said to, as a
+     dynamic reference is and a long list the block took in: the answer costs little wherever it is
+     asked, and a wrong yes leaves the marks as they were.
+    */
+    [[nodiscard]] bool leaves_marks(const step& s, opcode loop) const {
+        if (!applies_in_place(s.in.op)) {
+            return marks(s.in, loop);
+        }
+        if (s.in.op == opcode::dynamic_jump || !copies(s, listed_by(s.in))) {
+            return true;
+        }
+        bool found = false;
+        for_each_block(
+            s.in,
+            [&](std::uint32_t b) {
+                found = found || (b != no_block && may_mark(plan_.flag_blocks[b], loop));
+            },
+            [](std::uint32_t) { return true; });
+        return found;
+    }
+
+    /** How many blocks an applicator to the same instance names in a list. */
+    static std::uint32_t listed_by(const instruction& in) noexcept {
+        switch (in.op) {
+            case opcode::all_of:
+            case opcode::any_of:
+            case opcode::one_of:
+            case opcode::loop_dependent_schemas: return in.b;
+            default: return 0;
+        }
+    }
+
+    /** Whether a run of `b` may leave such marks, as far as @ref leaves_marks looks. */
+    [[nodiscard]] bool may_mark(const block& b, opcode loop) const {
+        return b.count > folded_block_size ||
+               std::ranges::any_of(code_of(b), [&](const instruction& in) {
+                   return marks(in, loop) || applies_in_place(in.op);
+               });
+    }
+
+    /** Whether `in` marks what it evaluates, as a loop of the opcode `loop` does. */
+    static bool marks(const instruction& in, opcode loop) noexcept {
+        if (in.op == opcode::loop_contains) {
+            return loop == opcode::loop_items && (in.flags & third_flag_bit) != 0;
+        }
+        const opcode reader = loop == opcode::loop_items ? opcode::loop_unevaluated_items
+                                                         : opcode::loop_unevaluated_properties;
+        return (in.op == loop || in.op == reader) && (in.flags & flag_bit) != 0;
+    }
+
+    /** Whether an instruction applies blocks to its own instance, whose marks it leaves. */
+    static bool applies_in_place(opcode op) noexcept {
+        switch (op) {
+            case opcode::all_of:
+            case opcode::any_of:
+            case opcode::one_of:
+            case opcode::if_then_else:
+            case opcode::loop_dependent_schemas:
+            case opcode::jump:
+            case opcode::dynamic_jump: return true;
+            default: return false;
+        }
     }
 
     // ---- required, in the property loop

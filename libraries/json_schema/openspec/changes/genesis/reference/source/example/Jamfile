@@ -19,6 +19,7 @@ webcpp.example json_schema_allocators.cpp ;
 webcpp.example json_schema_output.cpp ;
 webcpp.example json_schema_registry.cpp ;
 webcpp.example json_schema_resolver.cpp ;
+webcpp.example json_schema_explain.cpp ;
 webcpp.example json_schema_annotations.cpp ;
 webcpp.example json_schema_messages.cpp ;
 webcpp.example json_schema_emit.cpp ;
