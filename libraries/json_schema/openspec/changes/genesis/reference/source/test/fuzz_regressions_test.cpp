@@ -11,6 +11,7 @@
 #include "suite/runner.hpp"
 
 #include <boost/core/lightweight_test.hpp>
+#include <boost/json/parse.hpp>
 
 #include <filesystem>
 #include <iostream>
@@ -28,6 +29,10 @@ void the_bodies_reach_the_library() {
     BOOST_TEST(fuzz::load_one(R"(4{"id": "#a", "maximum": 1, "exclusiveMaximum": true})"sv));
     BOOST_TEST(fuzz::load_one(R"(5{"type": "string", "nullable": true})"sv));
     BOOST_TEST(!fuzz::load_one(R"(5{"const": 1})"sv));
+    const webcpp::json_schema::validator validator;
+    BOOST_TEST(fuzz::load_inside_a_document(
+        validator, boost::json::parse(R"({"not": {"$ref": "#/components/schemas/a"}})")));
+    BOOST_TEST(!fuzz::load_inside_a_document(validator, boost::json::parse(R"({"const": 1})")));
     BOOST_TEST(!fuzz::load_one(""sv));
     BOOST_TEST(!fuzz::load_one("0{"sv));
     BOOST_TEST(

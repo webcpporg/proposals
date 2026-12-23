@@ -39,7 +39,9 @@
 #include <charconv>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory_resource>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <string>
@@ -221,8 +223,15 @@ struct node_plan {
     /** Whether a plain anchor names it. */
     bool anchored = false;
 
-    /** Whether it is written once under the definitions, as `__schema<number>`. */
+    /** Whether it is written once under the definitions, as `__schema<number>` or as `component`.
+     */
     bool extracted = false;
+
+    /** Whether an extracted node keeps, among the components, the name it was read under. */
+    bool named = false;
+
+    /** That name, `Pet` for a schema read at `/components/schemas/Pet`. */
+    ir::string_id component{};
 
     /** The node whose `$defs` named it first, or @ref ir::no_node when no `$defs` does. */
     ir::node_id defs_owner = ir::no_node;
@@ -233,7 +242,7 @@ struct node_plan {
     /** Where it is written in place, its index the one it has in the document. */
     step_in home;
 
-    /** The N of `__schema<N>`, for an extracted node. */
+    /** The N of `__schema<N>`, for an extracted node that has no name. */
     std::uint32_t number = no_number;
 
     /** The N of `__resource<N>`, for the root of a resource that is embedded. */
@@ -257,6 +266,8 @@ enum class segment_kind : std::uint8_t {
     generated,
     /** `$defs`, and `__resource<N>`. */
     resource,
+    /** The components, and the name of one. */
+    component,
 };
 
 /** One step of the path to a node in the output. */
@@ -264,10 +275,10 @@ struct segment {
     /** What it is. */
     segment_kind kind = segment_kind::home;
 
-    /** For @ref segment_kind::home, the place. */
+    /** For @ref segment_kind::home, the place; its member alone, for a component's name. */
     step_in place;
 
-    /** For the other kinds, the number. */
+    /** For the generated kinds, the number. */
     std::uint32_t number = 0;
 };
 
@@ -282,6 +293,14 @@ struct segment {
     segment s;
     s.kind = kind;
     s.number = number;
+    return s;
+}
+
+/** The step to the component `name`. */
+[[nodiscard]] constexpr segment component_step(ir::string_id name) noexcept {
+    segment s;
+    s.kind = segment_kind::component;
+    s.place.member = name;
     return s;
 }
 
@@ -320,7 +339,8 @@ public:
           embedded_(&scratch),
           reserved_schemas_(&scratch),
           reserved_resources_(&scratch),
-          renamed_definitions_(&scratch) {
+          renamed_definitions_(&scratch),
+          component_names_(&scratch) {
         nodes_.resize(doc.size());
         walk();
         number();
@@ -340,7 +360,8 @@ public:
 
     /**
      The URI a node declares in the output: that of the resource it is the root of. The output's
-     root declares its resource's too when an embedded resource refers back into it.
+     root declares its resource's too when an embedded resource refers back into it, but for
+     OpenAPI 3.0, whose references name a component and no URI.
 
      @param n The node.
      @return The URI, or `""` for a node that declares none, or whose resource has only the default.
@@ -349,7 +370,9 @@ public:
         const ir::resource_id r = doc_.at(n).resource;
         const ir::resource& res = doc_.resources()[static_cast<std::size_t>(r)];
         const bool declares =
-            r == root_resource_ ? n == root_ && (res.root == n || referred_back_) : res.root == n;
+            r == root_resource_
+                ? n == root_ && (res.root == n || (referred_back_ && !forms_.components()))
+                : res.root == n;
         const std::string_view uri = declares ? doc_.string(res.uri) : std::string_view();
         return uri == default_base_uri ? std::string_view() : uri;
     }
@@ -475,6 +498,19 @@ private:
         std::uint32_t number = no_number;
     };
 
+    // A claim to a component's name: of a definition of the root, which has no node here, or of a
+    // node. The first in the order of the names, then of the ranks, has it.
+    struct component_claim {
+        ir::string_id name{};
+        std::uint32_t rank = 0;
+        ir::node_id node = ir::no_node;
+
+        friend constexpr bool operator<(const component_claim& a,
+                                        const component_claim& b) noexcept {
+            return a.name != b.name ? a.name < b.name : a.rank < b.rank;
+        }
+    };
+
     // OpenAPI 3.0 component keys follow [A-Za-z0-9._-]+.
     [[nodiscard]] static bool component_name_is_valid(std::string_view name) noexcept {
         return !name.empty() && std::ranges::all_of(name, [](char c) {
@@ -500,7 +536,7 @@ private:
             const ir::node_id target = pending_[i];
             if (doc_.at(target).resource != root_resource_) {
                 const ir::node_id entry = resource_root(target);
-                if (!of(entry).visited) {
+                if (!of(entry).visited && !(entry != target && is_no_component(entry))) {
                     embedded_.push_back(entry);
                     start(entry);
                     drain();
@@ -511,6 +547,13 @@ private:
                 drain();
             }
         }
+    }
+
+    // Whether the resource root `entry`, which the reference that led to it does not target, is
+    // left out of the components: that of a whole OpenAPI document says nothing, and no reference
+    // targets it. JSON Schema has it for the `$id` and the definitions it holds.
+    [[nodiscard]] bool is_no_component(ir::node_id entry) const noexcept {
+        return forms_.components() && doc_.keywords(entry).empty();
     }
 
     [[nodiscard]] ir::node_id resource_root(ir::node_id n) const noexcept {
@@ -574,6 +617,24 @@ private:
         }
     }
 
+    // Keeps the name of an entry of the `$defs` of `from` from what is generated or, at the root,
+    // read elsewhere; one that OpenAPI 3.0 cannot use is replaced.
+    void claim_definition_name(ir::node_id from, ir::string_id member) {
+        const std::string_view name = doc_.string(member);
+        reserve_name(name, schema_definition_prefix, reserved_schemas_);
+        if (from != root_) {
+            return;
+        }
+        reserve_name(name, resource_definition_prefix, reserved_resources_);
+        if (!forms_.components()) {
+            return;
+        }
+        component_names_.push_back({.name = member});
+        if (!component_name_is_valid(name)) {
+            renamed_definitions_.push_back({.name = member});
+        }
+    }
+
     void follow(ir::node_id from, const edge& e) {
         if (e.target == ir::no_node || (forms_.components() && !supports(from, e.place.kind))) {
             return;
@@ -599,14 +660,7 @@ private:
         step_in place = e.place;
         place.parent = from;
         if (e.role == edge_role::defs_entry) {
-            const std::string_view name = doc_.string(place.member);
-            reserve_name(name, schema_definition_prefix, reserved_schemas_);
-            if (from == root_) {
-                reserve_name(name, resource_definition_prefix, reserved_resources_);
-                if (forms_.components() && !component_name_is_valid(name)) {
-                    renamed_definitions_.push_back({.name = place.member});
-                }
-            }
+            claim_definition_name(from, place.member);
             if (p.defs_owner == ir::no_node) {
                 p.defs_owner = from;
                 p.defs_name = place.member;
@@ -659,7 +713,61 @@ private:
         return p.ref_target || shared || p.home.parent == ir::no_node;
     }
 
+    // The name a node was read under in a whole OpenAPI document, or nothing: the member of
+    // `/components/schemas` its pointer names, which is a keyword's place in no dialect.
+    [[nodiscard]] std::optional<ir::string_id> name_as_read(ir::node_id n) const {
+        std::array<ir::string_id, 3> names{};
+        ir::pointer_id at = doc_.at(n).pointer;
+        for (ir::string_id& name : std::views::reverse(names)) {
+            if (at == ir::empty_pointer) {
+                return std::nullopt;
+            }
+            const ir::pointer_step& step = doc_.step(at);
+            if (step.element) {
+                return std::nullopt;
+            }
+            name = step.name;
+            at = step.parent;
+        }
+        const bool among_schemas = at == ir::empty_pointer &&
+                                   doc_.string(names[0]) == "components" &&
+                                   doc_.string(names[1]) == "schemas";
+        return among_schemas ? std::optional(names[2]) : std::nullopt;
+    }
+
+    // Among the components, an extracted node keeps the name it was read under, when OpenAPI 3.0
+    // allows it, no definition of the root has it and no node before it does.
+    void name_components() {
+        if (!forms_.components()) {
+            return;
+        }
+        std::uint32_t rank = 0;
+        for (const ir::node_id n : order_) {
+            ++rank;
+            const auto name = name_as_read(n);
+            if (name && is_extracted(n, of(n)) && component_name_is_valid(doc_.string(*name))) {
+                component_names_.push_back({.name = *name, .rank = rank, .node = n});
+            }
+        }
+        std::ranges::sort(component_names_, std::less<>());
+        const component_claim* before = nullptr;
+        for (const component_claim& claim : component_names_) {
+            const bool first = before == nullptr || before->name != claim.name;
+            before = &claim;
+            if (!first || claim.node == ir::no_node) {
+                continue;
+            }
+            node_plan& p = mutable_of(claim.node);
+            p.named = true;
+            p.component = claim.name;
+            const std::string_view name = doc_.string(claim.name);
+            reserve_name(name, schema_definition_prefix, reserved_schemas_);
+            reserve_name(name, resource_definition_prefix, reserved_resources_);
+        }
+    }
+
     void number() {
+        name_components();
         std::ranges::sort(reserved_resources_);
         std::uint32_t next_resource = 0;
         for (const ir::node_id n : embedded_) {
@@ -678,7 +786,9 @@ private:
             if (!p.extracted) {
                 continue;
             }
-            p.number = next_number(reserved_schemas_, next_schema);
+            if (!p.named) {
+                p.number = next_number(reserved_schemas_, next_schema);
+            }
             append_definition(container_of(n), n);
         }
     }
@@ -699,7 +809,8 @@ private:
         for (;;) {
             const node_plan& p = of(at);
             if (p.extracted) {
-                path.push_back(definition_step(segment_kind::generated, p.number));
+                path.push_back(p.named ? component_step(p.component)
+                                       : definition_step(segment_kind::generated, p.number));
                 if (!absolute || forms_.components()) {
                     return;
                 }
@@ -754,6 +865,10 @@ private:
         if (s.kind != segment_kind::home) {
             out += in_components ? "components/schemas" : forms_.defs_name();
             out += '/';
+            if (s.kind == segment_kind::component) {
+                append_token(doc_.string(s.place.member), percent, out);
+                return;
+            }
             append_definition_name(out,
                                    s.kind == segment_kind::generated ? schema_definition_prefix
                                                                      : resource_definition_prefix,
@@ -802,6 +917,7 @@ private:
     std::pmr::vector<std::uint32_t> reserved_schemas_;
     std::pmr::vector<std::uint32_t> reserved_resources_;
     std::pmr::vector<renamed_definition> renamed_definitions_;
+    std::pmr::vector<component_claim> component_names_;
 };
 
 }  // namespace webcpp::json_schema::detail

@@ -214,10 +214,16 @@ public:
     */
     void enter(ir::resource_id id) noexcept { current_ = id; }
 
+    /** Reserves a node for the value `v`, at `pointer` in `resource`. */
+    ir::node_id reserve(const boost::json::value& v, ir::resource_id resource,
+                        ir::pointer_id pointer) {
+        node_values_.push_back(&v);
+        return doc.reserve(resource, pointer);
+    }
+
     /** Reserves the node of `p` and queues `p`, whose `node` it sets. */
     ir::node_id queue(pending p) {
-        p.node = doc.reserve(p.resource, p.pointer);
-        node_values_.push_back(p.value);
+        p.node = reserve(*p.value, p.resource, p.pointer);
         work.push_back(p);
         return p.node;
     }
@@ -277,6 +283,16 @@ public:
     /** The pointer `parent`, then the member `name`. */
     ir::pointer_id member_pointer(ir::pointer_id parent, ir::string_id name) {
         return doc.add_pointer(parent, name);
+    }
+
+    /**
+     The node of the table of exact numbers the pointer `at` of the current resource names, where
+     what lies there starts; one the table lacks when no number does, and the table's root when
+     the resource has no such table.
+    */
+    std::size_t exact_place(ir::pointer_id at) {
+        const loading_resource<Traits>& resource = resources[current_];
+        return has_exact(resource) ? exact_node(resource, at) : exact_table<Traits>::root;
     }
 
     /** The view of the member `name` of the value `base` views. */
@@ -674,15 +690,6 @@ private:
     /** Whether `resource` was parsed from a text with a number its double does not hold. */
     static bool has_exact(const loading_resource<Traits>& resource) noexcept {
         return resource.exact != nullptr && !resource.exact->empty();
-    }
-
-    /**
-     The node of the table of exact numbers the pointer `at` of the current resource names, where
-     a resource inside it starts; the table's root when there is no such number.
-    */
-    std::size_t exact_place(ir::pointer_id at) {
-        const loading_resource<Traits>& resource = resources[current_];
-        return has_exact(resource) ? exact_node(resource, at) : exact_table<Traits>::root;
     }
 
     /**

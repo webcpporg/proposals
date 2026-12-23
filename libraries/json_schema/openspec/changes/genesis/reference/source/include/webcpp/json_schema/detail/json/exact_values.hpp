@@ -71,6 +71,16 @@ public:
     */
     void add(const boost::json::value& root, const exact_table<Traits>& parsed,
              std::string_view uri, std::pmr::memory_resource& scratch) {
+        add_inside(root, root, exact_table<Traits>::root, parsed, uri, scratch);
+    }
+
+    /**
+     Attaches those of the value `inside`, somewhere in `root`, alone: `place` is its node in the
+     parsed table.
+    */
+    void add_inside(const boost::json::value& root, const boost::json::value& inside,
+                    std::size_t place, const exact_table<Traits>& parsed, std::string_view uri,
+                    std::pmr::memory_resource& scratch) {
         struct pending {
             const boost::json::value* value;
             std::size_t parsed_node;
@@ -81,7 +91,7 @@ public:
         }
         std::pmr::vector<pending> work(&scratch);
         std::pmr::string key(&scratch);
-        work.push_back({.value = &root, .parsed_node = exact_table<Traits>::root});
+        work.push_back({.value = &inside, .parsed_node = place});
         while (!work.empty()) {
             const pending current = work.back();
             work.pop_back();

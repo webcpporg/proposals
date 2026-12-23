@@ -738,16 +738,19 @@ private:
         }
         for (ir::node_id n = plan_.of(node_).first_definition; n != ir::no_node;
              n = plan_.of(n).next_definition) {
-            if (auto r = add_definition(defs, key, schema_definition_prefix, plan_.of(n).number, n);
-                !r) {
+            const node_plan& p = plan_.of(n);
+            const std::string_view name = p.named
+                                              ? doc_.string(p.component)
+                                              : definition_name(schema_definition_prefix, p.number);
+            if (auto r = add_definition(defs, key, name, n); !r) {
                 return r;
             }
         }
         if (node_ == plan_.root()) {
             for (const ir::node_id n : plan_.embedded()) {
-                if (auto r = add_definition(defs, key, resource_definition_prefix,
-                                            plan_.of(n).resource_number, n);
-                    !r) {
+                const std::string_view name =
+                    definition_name(resource_definition_prefix, plan_.of(n).resource_number);
+                if (auto r = add_definition(defs, key, name, n); !r) {
                     return r;
                 }
             }
@@ -785,9 +788,7 @@ private:
     }
 
     [[nodiscard]] result<void> add_definition(boost::json::object& defs, std::string_view key,
-                                              std::string_view stem, std::uint32_t number,
-                                              ir::node_id target) {
-        const auto name = definition_name(stem, number);
+                                              std::string_view name, ir::node_id target) {
         if (!defs.emplace(name, boost::json::value(storage_)).second) {
             std::pmr::string where(scratch_);
             plan_.write_pointer(target, true, false, where);

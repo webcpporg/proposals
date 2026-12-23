@@ -287,10 +287,8 @@ private:
             return detail::walker<Traits>(finder, options, allocator).run(schema, exact);
         }
         detail::meta_checker<Traits> checker(finder, options, allocator);
-        const auto check = [&](const boost::json::value& document,
-                               const detail::exact_table<Traits>* numbers,
-                               const detail::resource_dialect& read, std::string_view uri) {
-            return checker.check(document, numbers, read, uri);
+        const auto check = [&](const detail::checked_schema<Traits>& value) {
+            return checker.check(value);
         };
         return detail::walker<Traits>(finder, options, allocator,
                                       detail::document_check<Traits>(check))

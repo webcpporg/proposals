@@ -17,11 +17,20 @@
 
 #include <webcpp/json_schema.hpp>
 
+#include <boost/json/object.hpp>
+#include <boost/json/parse.hpp>
+#include <boost/json/storage_ptr.hpp>
+#include <boost/json/value.hpp>
+#include <boost/system/errc.hpp>
+#include <boost/system/result.hpp>
+
 #include <array>
 #include <cstddef>
 #include <cstdlib>
 #include <iostream>
+#include <memory_resource>
 #include <string_view>
+#include <utility>
 
 namespace webcpp::test::fuzz {
 
@@ -55,8 +64,48 @@ inline js::compile_options options_of(js::dialect dialect, bool validate_schema)
     };
 }
 
-// Loads and compiles a schema. What compiles with its meta-schema's check must load without it, and
-// what loads is a sound document. Returns whether the schema loaded.
+// Loads and compiles `schema` with a loose and a strict pair of options. What compiles with its
+// meta-schema's check must load without it, and what loads is a sound document. Returns whether the
+// schema loaded.
+inline bool load_soundly(const js::validator& validator, const js::compile_options& loose,
+                         const js::compile_options& strict, const auto& schema) {
+    const auto document = validator.load(schema, loose);
+    const auto compiled = validator.compile(schema, strict);
+    promise(document.has_value() || !compiled.has_value(), "a schema that compiles loads");
+    promise(!document.has_value() || document->check().has_value(), "a loaded document is sound");
+    return document.has_value();
+}
+
+// The same of `schema` as the component `a` of a whole OpenAPI document that a resolver answers,
+// where its references resolve.
+inline bool load_inside_a_document(const js::validator& validator,
+                                   const boost::json::value& schema) {
+    auto resolve =
+        [&](std::string_view uri,
+            const boost::json::storage_ptr& storage) -> boost::system::result<boost::json::value> {
+        if (uri != "urn:api") {
+            return make_error_code(boost::system::errc::no_such_file_or_directory);
+        }
+        boost::json::object schemas(storage);
+        schemas.emplace("a",
+                        js::detail::deep_copy(schema, storage, *std::pmr::get_default_resource()));
+        boost::json::object components(storage);
+        components.emplace("schemas", std::move(schemas));
+        boost::json::object document(storage);
+        document.emplace("openapi", "3.0.4");
+        document.emplace("components", std::move(components));
+        return document;
+    };
+    js::compile_options loose = options_of(js::dialect::openapi3_0, false);
+    js::compile_options strict = options_of(js::dialect::openapi3_0, true);
+    loose.resolver = js::resolver_ref(resolve);
+    strict.resolver = js::resolver_ref(resolve);
+    return load_soundly(validator, loose, strict,
+                        boost::json::parse(R"({"$ref": "urn:api#/components/schemas/a"})"));
+}
+
+// Loads and compiles a schema, and an OpenAPI 3.0 one inside a whole document too. Returns whether
+// the schema loaded.
 inline bool load_one(std::string_view input) {
     if (input.empty()) {
         return false;
@@ -67,11 +116,10 @@ inline bool load_one(std::string_view input) {
     }
     const js::dialect dialect = dialect_of(input.front());
     const js::validator validator;
-    const auto document = validator.load(*schema, options_of(dialect, false));
-    const auto compiled = validator.compile(*schema, options_of(dialect, true));
-    promise(document.has_value() || !compiled.has_value(), "a schema that compiles loads");
-    promise(!document.has_value() || document->check().has_value(), "a loaded document is sound");
-    return document.has_value();
+    if (dialect == js::dialect::openapi3_0) {
+        (void)load_inside_a_document(validator, schema->value);
+    }
+    return load_soundly(validator, options_of(dialect, false), options_of(dialect, true), *schema);
 }
 
 // Validates an instance against a schema in every mode, which must agree, and writes the report

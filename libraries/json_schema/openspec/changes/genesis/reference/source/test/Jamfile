@@ -252,6 +252,9 @@ webcpp.run suite-openapi3-0 : suite/suite_openapi3_0.cpp
     <dependency>openapi/reference.json
     <dependency>openapi/refused.json ;
 
+# Its Schema Object through compile and validate, alone and in a whole document.
+webcpp.run openapi : openapi_test.cpp ;
+
 webcpp.run suite_runner : suite/runner_test.cpp ;
 
 # What json_schema allocates outside the given allocators, over the suite's

@@ -54,7 +54,7 @@ include::{examples}/json_schema_resolver.expected[]
 What is found is copied into the compiled schema, so neither the registry nor
 what the resolver built need outlive the compile. A document found so is read
 in the dialect its `$schema` names, else in the one of the schema that refers
-to it.
+to it; a <<json_schema-dialects,whole OpenAPI document>> is OpenAPI 3.0's.
 
 The fragment then names the resource's root, when it is empty; a place in it,
 when it is a JSON Pointer; or an `$anchor` or a `$dynamicAnchor` of it, or in

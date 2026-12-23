@@ -262,6 +262,36 @@ A few rules sit behind the table:
 * A number is written only when its text reads back as the same number; one
   that no double holds is unrepresentable, and json_schema never rounds it.
 
+=== OpenAPI 3.0
+
+[source]
+----
+include::{examples}/json_schema_openapi.cpp[tag=openapi,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_openapi.expected[]
+----
+
+The first line is `schema`, a Schema Object, and the second `components`,
+which the program places under its document's `components/schemas`, where every
+`$ref` of both points.
+
+An OpenAPI 3.0 schema says less than JSON Schema does. These have no form in
+it, and are refused or dropped as `on_unrepresentable` says:
+
+* `if`, `then` and `else`, `contains` and its bounds, `propertyNames`,
+  `patternProperties`, `prefixItems`, `unevaluatedItems` and
+  `unevaluatedProperties`, `dependentRequired` and `dependentSchemas`;
+* a `type` of `null` alone, of several types and `null`, or of several types
+  beside an `anyOf`. One type and `null` is that type with `nullable`, and
+  several alone are an `anyOf`;
+* `$id`, anchors and dynamic references: a component is found by its name
+  alone;
+* `examples`, `$comment`, `contentEncoding`, `contentMediaType` and
+  `contentSchema`, and an unknown keyword whose name does not begin `x-`.
+
 === Sharing, cycles and order
 
 A node that a `$ref` targets, that more than one place reaches, or that a
@@ -279,7 +309,8 @@ it once under the definitions of the resource that holds it. Every `$ref` or
 
 A subschema emitted alone has no `$id`, unless a document it embeds refers
 back into the subschema's resource: the output then declares that resource's
-URI, under which its definitions are found.
+URI, under which its definitions are found. OpenAPI 3.0 needs none, since a
+`$ref` names a component there.
 
 In 2020-12, a `$dynamicRef` with a JSON Pointer is written from the new
 location of its initial target. A named fragment keeps its anchor name;
@@ -304,6 +335,10 @@ name. If a reference needs the selected root, the root body is also written
 as a generated component, and `emitted::schema` is a Reference Object that
 points to it. This gives references to a recursive root a location inside the
 OpenAPI document.
+
+A schema that was read in a whole OpenAPI document, at
+`/components/schemas/Pet`, is written as the component `Pet`. When a definition
+of the root or an earlier component has that name, it gets a generated one.
 
 The keys of an object come in one order: `$schema`, `$id` and the anchors,
 the keywords in the order the document holds them, then the definitions. The

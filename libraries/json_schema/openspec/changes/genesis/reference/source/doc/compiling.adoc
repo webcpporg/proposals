@@ -148,10 +148,35 @@ What a dialect does not have, its schemas do not either:
 * Both refuse an empty `required`, and a count written `2.0`.
 
 OpenAPI 3.0 here is its Schema Object, with the Reference Object that may
-stand for one. A whole OpenAPI document holds schemas and is none: it is
-refused as one, and so is a reference into it, such as
-`#/components/schemas/Pet`. A schema is given with what it refers to inside
-it, under a name that begins `x-`.
+stand for one. A whole OpenAPI document holds schemas and is none, but a
+schema may refer into one that the `registry` holds or the `resolver` answers:
+
+[source]
+----
+include::{examples}/json_schema_openapi_document.cpp[tag=document,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_openapi_document.expected[]
+----
+
+Such a document is one whose `openapi` begins `3.0.`:
+
+* a JSON Pointer into it names the Schema Object or the Reference Object
+  there, under `components/schemas` or anywhere else. It is read as OpenAPI
+  3.0, whatever the dialect of the schema that refers to it, and what it
+  refers to is looked up in the whole document;
+* a schema is checked when the first reference reaches it, and a fault is
+  reported at its place, such as
+  `https://example.com/api.json#/components/schemas/Pet/maxLength`. Nothing
+  else in the document is read, so a fault elsewhere refuses nothing;
+* a reference to the document itself is `errc::not_a_schema`, and a
+  validator without OpenAPI 3.0 gives `errc::unknown_dialect`.
+
+An OpenAPI 3.0 schema that refers into a document of OpenAPI 3.1 is refused.
+There a schema is a 2020-12 one, so a 2020-12 schema may refer into the
+document, whose `components` is to it an unknown keyword.
 
 A `$schema` may also name a custom meta-schema, by the URI the `registry`
 holds it under or the `resolver` answers; one that nothing knows is

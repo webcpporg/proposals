@@ -137,14 +137,35 @@ constexpr bool is_anchor_name(std::string_view name, const dialect_rules& rules)
            (rules.colon_in_anchor || name.find(':') == std::string_view::npos);
 }
 
-/**
- Checks a document before it is walked: its value, its exact numbers or null, how it is read, and
- the URI it was retrieved by, empty for the schema loaded. What it refuses, the load refuses.
-*/
+/** What is checked before it is walked: a document, or a schema of a whole OpenAPI document. */
 template <class Traits>
-using document_check = boost::compat::function_ref<result<void>(
-    const boost::json::value& document, const exact_table<Traits>* exact,
-    const resource_dialect& read, std::string_view uri)>;
+struct checked_schema {
+    /** Its value. */
+    const boost::json::value* value = nullptr;
+
+    /** The document it is in, or itself. */
+    const boost::json::value* document = nullptr;
+
+    /** The exact numbers of the document's text, or null. */
+    const exact_table<Traits>* exact = nullptr;
+
+    /** The node of `exact` the value has, or one it lacks. */
+    std::size_t exact_place = exact_table<Traits>::root;
+
+    /** How it is read, one of the finder's. */
+    const resource_dialect* read = nullptr;
+
+    /** The URI the document was retrieved by, or empty for the schema loaded. */
+    std::string_view uri{};
+
+    /** The value's JSON Pointer in the document, empty for the document itself. */
+    std::string_view pointer{};
+};
+
+/** Checks a schema before it is walked. What it refuses, the load refuses. */
+template <class Traits>
+using document_check =
+    boost::compat::function_ref<result<void>(const checked_schema<Traits>& schema)>;
 
 /**
  The loader: a schema walked into a document of the IR, iteratively.
@@ -161,6 +182,9 @@ using document_check = boost::compat::function_ref<result<void>(
  that holds a reference waits, its keywords held back, until every target is known.
  A document or a hidden value a reference reaches is walked at once, and may add references, which
  wait their turn.
+
+ A whole OpenAPI 3.0 document holds schemas and is none. Its resource has a root node that says
+ nothing, and each schema a reference reaches in it is a hidden value, checked then, once.
 
  Tip: a walker reads one schema; it is made, run once and dropped.
 
@@ -389,6 +413,70 @@ private:
         });
     }
 
+    /** Reserves the resource of the document `fetched`, whose URIs are `retrieval`. */
+    ir::resource_id reserve_document(const fetched_document<Traits>& fetched,
+                                     const resource_uris& retrieval) {
+        if (operands_ != nullptr && fetched.exact != nullptr && !fetched.exact->empty()) {
+            resource_of<allocator_type> scratch(build_.get_allocator());
+            operands_->add(build_.doc.value(fetched.value), *fetched.exact,
+                           build_.doc.string(retrieval.canonical), scratch.get());
+        }
+        return build_.resources.reserve({
+            .uris = retrieval,
+            .parent = build_.resources.next(),
+            .view = fetched.value,
+            .exact = fetched.exact,
+        });
+    }
+
+    /**
+     Opens the resource of the whole OpenAPI document `fetched`, found by `uri`, whose `openapi` is
+     `version`. Nothing in it is read until a reference reaches it.
+
+     @return Its resource, or the refusal of a validator whose set lacks OpenAPI 3.0
+     (`errc::unknown_dialect`).
+    */
+    result<ir::resource_id> open_whole_document(const fetched_document<Traits>& fetched,
+                                                ir::string_id uri, std::string_view version) {
+        const ir::resource_id id = reserve_document(fetched, {.canonical = uri, .base = uri});
+        loading_resource<Traits>& resource = build_.resources[id];
+        resource.entry = dialects_.official(dialect::openapi3_0);
+        if (resource.entry == nullptr) {
+            build_.enter(id);
+            return build_.refusal_at_member(errc::unknown_dialect, ir::empty_pointer, "openapi",
+                                            version);
+        }
+        resource.whole_document = true;
+        resource.root = build_.reserve(build_.doc.value(fetched.value), id, ir::empty_pointer);
+        build_.doc.define(resource.root, ir::node_kind::object, {});
+        (void)build_.resources.name(uri, id);  // no resource was found by it
+        return id;
+    }
+
+    /**
+     Checks the schema of the node `reached`, which a reference just reached in a whole OpenAPI
+     document, when there is a check.
+    */
+    result<void> check_reached(ir::node_id reached) {
+        if (!check_) {
+            return {};
+        }
+        const ir::node& node = build_.doc.at(reached);
+        const loading_resource<Traits>& resource = build_.resources[node.resource];
+        basic_string<Traits> pointer = build_.empty_string();
+        build_.doc.write_pointer(node.pointer, pointer);
+        build_.enter(node.resource);
+        return (*check_)({
+            .value = &build_.value_of(reached),
+            .document = &build_.doc.value(resource.view),
+            .exact = resource.exact,
+            .exact_place = build_.exact_place(node.pointer),
+            .read = resource.entry,
+            .uri = build_.doc.string(resource.uris.canonical),
+            .pointer = pointer,
+        });
+    }
+
     /**
      Reserves the root of the document `fetched`, opens its resource and queues it.
 
@@ -401,17 +489,7 @@ private:
                                           resource_uris retrieval,
                                           const resource_dialect* inherited) {
         const boost::json::value& root = build_.doc.value(fetched.value);
-        if (operands_ != nullptr && fetched.exact != nullptr && !fetched.exact->empty()) {
-            resource_of<allocator_type> scratch(build_.get_allocator());
-            operands_->add(root, *fetched.exact, build_.doc.string(retrieval.canonical),
-                           scratch.get());
-        }
-        const ir::resource_id id = build_.resources.reserve({
-            .uris = retrieval,
-            .parent = build_.resources.next(),
-            .view = fetched.value,
-            .exact = fetched.exact,
-        });
+        const ir::resource_id id = reserve_document(fetched, retrieval);
         build_.resources[id].root = build_.queue({
             .value = &root,
             .resource = id,
@@ -427,7 +505,14 @@ private:
             const std::string_view uri = id == ir::resource_id{0}
                                              ? std::string_view()
                                              : build_.doc.string(retrieval.canonical);
-            if (const auto r = (*check)(root, fetched.exact, **entry, uri); !r) {
+            if (const auto r = (*check)({
+                    .value = &root,
+                    .document = &root,
+                    .exact = fetched.exact,
+                    .read = *entry,
+                    .uri = uri,
+                });
+                !r) {
                 return r.error();
             }
         }
@@ -551,8 +636,9 @@ private:
 
      @return The node; or the refusal of a URI too long for the URL policy
      (@ref errc::invalid_uri), of one no document answers, of a fragment that is not a JSON Pointer
-     or points at nothing (@ref errc::invalid_json_pointer), or of a name no anchor has
-     (@ref errc::unresolvable_reference).
+     or points at nothing (@ref errc::invalid_json_pointer), of a name no anchor has
+     (@ref errc::unresolvable_reference), or of a whole OpenAPI document (@ref errc::not_a_schema)
+     or of what the check refuses in one.
     */
     result<ir::node_id> target_of(const open_reference& ref) {
         build_.enter(ref.resource);
@@ -589,6 +675,9 @@ private:
         if (!fetched) {
             return fetched.error();
         }
+        if (const auto version = openapi3_0_version(build_.doc.value(fetched->value))) {
+            return open_whole_document(*fetched, name, *version);
+        }
         auto opened = open_document(*fetched, {.canonical = name, .base = name},
                                     build_.resources[ref.resource].entry);
         if (!opened) {
@@ -613,12 +702,22 @@ private:
     result<ir::node_id> node_named(const open_reference& ref, ir::resource_id resource,
                                    std::string_view written) {
         const std::string_view fragment = fragment_;
+        const bool whole_document = build_.resources[resource].whole_document;
         if (fragment.empty()) {
+            if (whole_document) {
+                return build_.refusal(errc::not_a_schema, ref.where, written);
+            }
             return build_.resources[resource].root;
         }
         if (fragment.starts_with('/')) {
             if (is_valid_utf8(fragment) && is_valid_pointer(fragment)) {
+                const std::size_t known = build_.doc.size();
                 if (const auto node = node_at_pointer(build_, resource, fragment)) {
+                    if (whole_document && build_.doc.size() != known) {
+                        if (const auto r = check_reached(*node); !r) {
+                            return r.error();
+                        }
+                    }
                     return *node;
                 }
             }

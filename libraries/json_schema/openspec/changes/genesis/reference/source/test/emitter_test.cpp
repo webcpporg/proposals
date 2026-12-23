@@ -28,6 +28,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <memory_resource>
 #include <optional>
 #include <span>
@@ -45,6 +46,7 @@ using k = ir::keyword_kind;
 namespace {
 
 const js::validator_for<js::draft2020_12> validator;
+const js::validator every_dialect;
 
 // The options of a golden: no `$schema`, so that the text is the schema's alone.
 const js::emit_options bare{.write_schema_keyword = false};
@@ -2043,9 +2045,9 @@ void openapi_recursive_root() {
     if (!BOOST_TEST(registry.add("urn:api", api).has_value())) {
         return;
     }
-    // The fixture uses the subset whose verdicts agree with the 2020-12 validator.
-    const auto reloaded = compile_for_verdicts(
-        boost::json::parse(R"({"$ref":"urn:api#/components/schemas/Entry"})"), &registry);
+    const auto reloaded =
+        every_dialect.compile(boost::json::parse(R"({"$ref":"urn:api#/components/schemas/Entry"})"),
+                              {.registry = &registry, .default_dialect = js::dialect::openapi3_0});
     if (BOOST_TEST(reloaded.has_value())) {
         check_round_trip_verdict(
             *original, *reloaded,
@@ -2071,6 +2073,221 @@ void openapi_recursive_subschema() {
         BOOST_TEST_EQ(
             boost::json::serialize(out->components),
             R"({"__schema0":{"type":"array","items":{"$ref":"#/components/schemas/__schema0"}}})");
+    }
+}
+
+// A registry with a whole OpenAPI 3.0 document of the `schemas` under each of `uris`.
+js::registry with_whole_documents(std::string_view schemas,
+                                  std::initializer_list<std::string_view> uris = {"urn:api"}) {
+    js::registry registry;
+    const std::string document = R"({"openapi":"3.0.3","info":{"title":"T","version":"1"},)"
+                                 R"("paths":{},"components":{"schemas":)" +
+                                 std::string(schemas) + "}}";
+    for (const std::string_view uri : uris) {
+        BOOST_TEST(registry.add(uri, boost::json::parse(document)).has_value());
+    }
+    return registry;
+}
+
+js::result<ir::document> load_beside(js::registry& registry, std::string_view schema,
+                                     js::dialect dialect = js::dialect::openapi3_0) {
+    return every_dialect.load(boost::json::parse(schema),
+                              {.registry = &registry, .default_dialect = dialect});
+}
+
+// The schema, then its components, of `schema` written in OpenAPI 3.0.
+std::string components_text(js::registry& registry, std::string_view schema,
+                            js::dialect dialect = js::dialect::openapi3_0) {
+    const auto document = load_beside(registry, schema, dialect);
+    if (!BOOST_TEST(document.has_value())) {
+        return "load failed";
+    }
+    const auto out = js::emit(*document, d::openapi3_0, bare);
+    return out ? text_of(out) + ' ' + boost::json::serialize(out->components) : text_of(out);
+}
+
+// A schema of a whole document is a component of the output, under the name it had there; the
+// document itself, which is no schema, is none.
+void components_of_a_whole_document() {
+    js::registry registry = with_whole_documents(
+        R"({"Pet":{"type":"object","properties":{"tag":{"$ref":"#/components/schemas/Tag"},)"
+        R"("name":{"type":"string","nullable":true},"next":{"$ref":"#/components/schemas/Pet"}}},)"
+        R"("Tag":{"type":"string"},"Other":{"type":"integer"}})");
+    constexpr std::string_view source =
+        R"({"type":"object","properties":{"a":{"$ref":"urn:api#/components/schemas/Pet"},)"
+        R"("b":{"$ref":"urn:api#/components/schemas/Pet"}}})";
+    const auto document = load_beside(registry, source);
+    if (!BOOST_TEST(document.has_value())) {
+        return;
+    }
+    const auto out = js::emit(*document, d::openapi3_0, bare);
+    if (!BOOST_TEST(out.has_value())) {
+        return;
+    }
+    BOOST_TEST_EQ(boost::json::serialize(out->schema),
+                  R"({"type":"object","properties":{"a":{"$ref":"#/components/schemas/Pet"},)"
+                  R"("b":{"$ref":"#/components/schemas/Pet"}}})");
+    BOOST_TEST_EQ(
+        boost::json::serialize(out->components),
+        R"({"Pet":{"type":"object","properties":{"tag":{"$ref":"#/components/schemas/Tag"},)"
+        R"("name":{"type":"string","nullable":true},"next":{"$ref":"#/components/schemas/Pet"}}},)"
+        R"("Tag":{"type":"string"}})");
+
+    // `Pet` alone, which refers to itself, is its own component.
+    const ir::keyword* properties = document->find(document->root(), k::properties);
+    const ir::node_id a =
+        document->entries(std::get<ir::named_subschemas>(properties->data).entries)[0].schema;
+    const ir::node_id pet = std::get<ir::reference>(document->find(a, k::ref)->data).target;
+    const auto alone = js::emit(*document, pet, d::openapi3_0, bare);
+    if (BOOST_TEST(alone.has_value())) {
+        BOOST_TEST_EQ(text_of(alone), R"({"$ref":"#/components/schemas/Pet"})");
+        BOOST_TEST(alone->components == out->components);
+    }
+
+    // Placed in a whole document again, they are read as the same schema, and written the same.
+    boost::json::object schemas = out->components;
+    schemas.emplace("Entry", out->schema);
+    js::registry placed = with_whole_documents(boost::json::serialize(schemas));
+    const auto again = load_beside(placed, R"({"$ref":"urn:api#/components/schemas/Entry"})");
+    if (!BOOST_TEST(again.has_value())) {
+        return;
+    }
+    const auto* entry = std::get_if<ir::reference>(&again->find(again->root(), k::ref)->data);
+    BOOST_TEST(ir::equivalent(*document, document->root(), *again, entry->target));
+    const auto rewritten = js::emit(*again, entry->target, d::openapi3_0, bare);
+    if (BOOST_TEST(rewritten.has_value())) {
+        BOOST_TEST(rewritten->schema == out->schema);
+        BOOST_TEST(rewritten->components == out->components);
+    }
+}
+
+// A name is kept when OpenAPI 3.0 allows it and nothing before it has it; a generated one skips
+// those kept.
+void names_of_a_whole_document() {
+    js::registry two = with_whole_documents(
+        R"({"Pet":{"type":"string"},"a b":{"type":"integer"},"Cat":{"properties":)"
+        R"({"in":{"type":"boolean"}}},"__schema0":{"type":"number"},"__resource0":{}})",
+        {"urn:one", "urn:two"});
+    BOOST_TEST(two.add("urn:plain", boost::json::parse(R"({"type":"array","items":{}})")));
+    BOOST_TEST_EQ(components_text(two, R"({"properties":{)"
+                                       R"("a":{"$ref":"urn:one#/components/schemas/Pet"},)"
+                                       R"("b":{"$ref":"urn:two#/components/schemas/Pet"},)"
+                                       R"("c":{"$ref":"urn:one#/components/schemas/a%20b"},)"
+                                       R"("d":{"$ref":"urn:two#/components/schemas/__schema0"},)"
+                                       R"("e":{"$ref":"urn:one#/components/schemas/__resource0"},)"
+                                       R"("f":{"$ref":"urn:plain"}}})"),
+                  R"({"properties":{"a":{"$ref":"#/components/schemas/Pet"},)"
+                  R"("b":{"$ref":"#/components/schemas/__schema1"},)"
+                  R"("c":{"$ref":"#/components/schemas/__schema2"},)"
+                  R"("d":{"$ref":"#/components/schemas/__schema0"},)"
+                  R"("e":{"$ref":"#/components/schemas/__resource0"},)"
+                  R"("f":{"$ref":"#/components/schemas/__resource1"}}} )"
+                  R"({"Pet":{"type":"string"},"__schema1":{"type":"string"},)"
+                  R"("__schema2":{"type":"integer"},"__schema0":{"type":"number"},)"
+                  R"("__resource0":{},"__resource1":{"type":"array","items":{}}})");
+    // a schema inside a component has no name of its own there
+    BOOST_TEST_EQ(
+        components_text(two, R"({"$ref":"urn:one#/components/schemas/Cat/properties/in"})"),
+        R"({"$ref":"#/components/schemas/__schema0"} {"__schema0":{"type":"boolean"}})");
+    // the root's definitions come first
+    BOOST_TEST_EQ(components_text(two,
+                                  R"({"$defs":{"Pet":{"type":"null"},"x":{"type":"object"}},)"
+                                  R"("$ref":"urn:one#/components/schemas/Pet"})",
+                                  js::dialect::draft2020_12),
+                  "!");
+    BOOST_TEST_EQ(components_text(two,
+                                  R"({"$defs":{"Pet":{"type":"object"}},)"
+                                  R"("$ref":"urn:one#/components/schemas/Pet"})",
+                                  js::dialect::draft2020_12),
+                  R"({"$ref":"#/components/schemas/__schema0"} )"
+                  R"({"Pet":{"type":"object"},"__schema0":{"type":"string"}})");
+}
+
+// Only a member of `/components/schemas` has a name there: one of the same three steps elsewhere
+// has none, and a document that is an empty schema is a component when a reference names it.
+void schemas_outside_the_components() {
+    js::registry registry;
+    BOOST_TEST(registry
+                   .add("urn:api", boost::json::parse(R"({"openapi":"3.0.3",)"
+                                                      R"("components":{"x-more":{"Pet":{}}},)"
+                                                      R"("x-lib":{"schemas":{"Pet":{}},)"
+                                                      R"("components":{"schemas":{"Pet":{}}}}})"))
+                   .has_value());
+    BOOST_TEST(registry.add("urn:empty", boost::json::parse("{}")).has_value());
+    for (const std::string_view uri : {
+             "urn:api#/components/x-more/Pet",
+             "urn:api#/x-lib/schemas/Pet",
+             "urn:api#/x-lib/components/schemas/Pet",
+         }) {
+        BOOST_TEST_EQ(components_text(registry, R"({"$ref":")" + std::string(uri) + R"("})"),
+                      R"({"$ref":"#/components/schemas/__schema0"} {"__schema0":{}})");
+    }
+    BOOST_TEST_EQ(components_text(registry, R"({"$ref":"urn:empty"})"),
+                  R"({"$ref":"#/components/schemas/__resource0"} {"__resource0":{}})");
+}
+
+// A schema another file refers back to is emitted alone: OpenAPI 3.0 names its component, and needs
+// no URI for it, which JSON Schema does.
+void a_component_another_file_refers_to() {
+    js::registry registry;
+    BOOST_TEST(registry
+                   .add("http://o/api.json",
+                        boost::json::parse(R"({"openapi":"3.0.3","components":{"schemas":{)"
+                                           R"("Pet":{"properties":{"owner":)"
+                                           R"({"$ref":"owner.json"}}}}}})"))
+                   .has_value());
+    BOOST_TEST(registry
+                   .add("http://o/owner.json",
+                        boost::json::parse(R"({"properties":{"pet":)"
+                                           R"({"$ref":"api.json#/components/schemas/Pet"}}})"))
+                   .has_value());
+    const auto document =
+        load_beside(registry, R"({"$ref":"http://o/api.json#/components/schemas/Pet"})");
+    if (!BOOST_TEST(document.has_value())) {
+        return;
+    }
+    const auto* pet = std::get_if<ir::reference>(&document->find(document->root(), k::ref)->data);
+    const auto out = js::emit(*document, pet->target, d::openapi3_0, bare);
+    BOOST_TEST_EQ(text_of(out), R"({"$ref":"#/components/schemas/Pet"})");
+    if (out) {
+        BOOST_TEST_EQ(
+            boost::json::serialize(out->components),
+            R"({"Pet":{"properties":{"owner":{"$ref":"#/components/schemas/__resource0"}}},)"
+            R"("__resource0":{"properties":{"pet":{"$ref":"#/components/schemas/Pet"}}}})");
+    }
+    const auto alone = js::emit(*document, pet->target, d::draft2020_12);
+    if (BOOST_TEST(alone.has_value())) {
+        BOOST_TEST_EQ(alone->schema.at("$id").as_string(), "http://o/api.json");
+        const auto again = every_dialect.load(alone->schema);
+        BOOST_TEST(again.has_value() &&
+                   ir::equivalent(*document, pet->target, *again, again->root()));
+    }
+}
+
+// JSON Schema has the document as a resource whose definitions are the schemas, in every dialect.
+void a_whole_document_in_json_schema() {
+    js::registry registry = with_whole_documents(
+        R"({"a":{"type":"object","properties":{"b":{"$ref":"#/components/schemas/b"}}},)"
+        R"("b":{"type":"string","nullable":true}})");
+    const auto document =
+        load_beside(registry, R"({"not":{"$ref":"urn:api#/components/schemas/a"}})");
+    if (!BOOST_TEST(document.has_value())) {
+        return;
+    }
+    BOOST_TEST_EQ(
+        text_of(js::emit(*document, d::draft2020_12, bare)),
+        R"({"not":{"$ref":"urn:api#/$defs/__schema0"},"$defs":{"__resource0":{"$id":"urn:api",)"
+        R"("$defs":{"__schema0":{"type":"object","properties":{"b":{"$ref":"#/$defs/__schema1"}}},)"
+        R"("__schema1":{"type":["null","string"]}}}}})");
+    for (const js::dialect target :
+         {d::draft2020_12, d::draft2019_09, d::draft7, d::draft6, d::draft4}) {
+        const auto out = js::emit(*document, target);
+        if (!BOOST_TEST(out.has_value())) {
+            continue;
+        }
+        const auto again = every_dialect.load(out->schema);
+        BOOST_TEST(again.has_value() &&
+                   ir::equivalent(*document, document->root(), *again, again->root()));
     }
 }
 
@@ -2161,8 +2378,6 @@ void ignored_keywords_in_every_dialect() {
         }
     }
 }
-
-const js::validator every_dialect;
 
 // `source`, read as `from`, written in `target` without `$schema`; read again there, with the same
 // options, it is the same schema.
@@ -2655,6 +2870,11 @@ int main() {
     openapi_reference_siblings();
     openapi_recursive_root();
     openapi_recursive_subschema();
+    components_of_a_whole_document();
+    names_of_a_whole_document();
+    schemas_outside_the_components();
+    a_component_another_file_refers_to();
+    a_whole_document_in_json_schema();
     ignored_keywords_in_every_dialect();
     unknown_keywords_the_target_reads();
     openapi_names_in_json_schema();

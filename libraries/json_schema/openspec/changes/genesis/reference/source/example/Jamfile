@@ -22,6 +22,8 @@ webcpp.example json_schema_resolver.cpp ;
 webcpp.example json_schema_annotations.cpp ;
 webcpp.example json_schema_messages.cpp ;
 webcpp.example json_schema_emit.cpp ;
+webcpp.example json_schema_openapi.cpp ;
+webcpp.example json_schema_openapi_document.cpp ;
 
 # Bowtie's harness (../bowtie/README.md), a program over standard input and
 # output: its transcript, .input, is answered as .expected says.

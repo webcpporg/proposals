@@ -47,7 +47,7 @@ namespace webcpp::json_schema {
 enum class errc : int {
     /**
      A value where a schema must be is neither an object nor a boolean, or is a boolean in draft 4
-     or OpenAPI 3.0.
+     or OpenAPI 3.0; or a reference names a whole OpenAPI document, which holds schemas and is none.
     */
     not_a_schema = 1,
 

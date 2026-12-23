@@ -114,7 +114,7 @@ public:
           compiled_(rebind<compiled_entry>(allocator)) {}
 
     /**
-     Checks `document`, read as `read` says, against its meta-schema.
+     Checks `schema` against the meta-schema of the dialect it is read by.
 
      A Reference Object of OpenAPI 3.0 is not checked: its meta-schema is not the Schema Object's,
      and asks what the load does, that its `$ref` be a string.
@@ -122,25 +122,22 @@ public:
      The check uses the parsed numbers where the double differs. When a numeric assertion needs
      a number the traits cannot represent, it returns @ref errc::invalid_number at its source.
 
-     @param document The document.
-     @param exact The exact numbers of its text, or null.
-     @param read How it is read, one of the finder's.
-     @param uri The URI it was retrieved by, or empty for the schema being compiled.
+     @param schema The document, or the schema inside one.
      @return Nothing when it is valid; else @ref errc::meta_schema_violation, `where` the first
-     error's instance location, after `uri` and a `#` when there is one, and `what` its keyword;
-     @ref errc::schema_too_deep in its place when `document` nests deeper than any schema a load
-     with these options reads; or the refusal of the meta-schema itself, which of a bundled one only
-     the traits' regex backend can give.
+     error's place in the document, after its URI and a `#` when there is one, and `what` its
+     keyword;
+     @ref errc::schema_too_deep in its place when it nests deeper than any schema a load with these
+     options reads; or the refusal of the meta-schema itself, which of a bundled one only the
+     traits' regex backend can give.
     */
-    result<void> check(const boost::json::value& document, const exact_table<Traits>* exact,
-                       const resource_dialect& read, std::string_view uri) {
-        const auto* object = document.if_object();
-        if (read.dialect->id == dialect::openapi3_0 && object != nullptr &&
+    result<void> check(const checked_schema<Traits>& schema) {
+        const auto* object = schema.value->if_object();
+        if (schema.read->dialect->id == dialect::openapi3_0 && object != nullptr &&
             object->contains("$ref")) {
             return {};
         }
-        const auto meta = meta_schema(read);
-        return meta ? judge(**meta, document, exact, uri) : result<void>(meta.error());
+        const auto meta = meta_schema(*schema.read);
+        return meta ? judge(**meta, schema) : result<void>(meta.error());
     }
 
 private:
@@ -148,35 +145,37 @@ private:
     using rebind = std::allocator_traits<allocator_type>::template rebind_alloc<T>;
 
     /**
-     Checks `document` against `meta`, as @ref check says.
+     Checks `schema` against `meta`, as @ref check says.
 
      Tip: each machine is in a function of its own, so that one is on the stack at a time, and none
      while the meta-schema is compiled. One is 8 KiB, and a target may have 64 KiB of stack.
     */
-    result<void> judge(const compiled_schema<Traits>& meta, const boost::json::value& document,
-                       const exact_table<Traits>* exact, std::string_view uri) {
+    result<void> judge(const compiled_schema<Traits>& meta, const checked_schema<Traits>& schema) {
         resource_of<allocator_type> resource(allocator_);
+        const boost::json::value& value = *schema.value;
         exact_values<Traits> values(allocator_);
-        if (exact != nullptr) {
-            values.add(document, *exact, uri, resource.get());
+        if (schema.exact != nullptr) {
+            values.add_inside(*schema.document, value, schema.exact_place, *schema.exact,
+                              schema.uri, resource.get());
         }
         const auto* numbers = values.empty() ? nullptr : &values;
         bool limited = false;
         number_fault unsupported;
-        if (is_valid(meta, document, resource.get(), numbers, limited, unsupported)) {
+        if (is_valid(meta, value, resource.get(), numbers, limited, unsupported)) {
             return {};
         }
         first_error_sink sink(resource.get());
         if (unsupported.value == nullptr) {
-            unsupported = find_first(meta, document, limited, sink, resource.get(), numbers);
+            unsupported = find_first(meta, value, limited, sink, resource.get(), numbers);
         }
         if (unsupported.value != nullptr) {
             return exact_values<Traits>::refusal(*unsupported.source, *unsupported.value,
                                                  unsupported.keyword, resource.get());
         }
-        auto where = basic_string<Traits>(sink.instance_location(), rebind<char>(allocator_));
-        if (!uri.empty()) {
-            make_absolute(where, uri);
+        auto where = basic_string<Traits>(schema.pointer, rebind<char>(allocator_));
+        where.append(sink.instance_location());
+        if (!schema.uri.empty()) {
+            make_absolute(where, schema.uri);
         }
         if (sink.kind() == error_kind::depth_limit) {
             return make_diagnostic(errc::schema_too_deep, where, "");

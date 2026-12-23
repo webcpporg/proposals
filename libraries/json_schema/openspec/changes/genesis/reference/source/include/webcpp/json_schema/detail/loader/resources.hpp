@@ -99,6 +99,20 @@ inline bool opens_resource(const boost::json::object& object, const dialect_rule
     return text == nullptr || !text->starts_with('#');
 }
 
+/**
+ The version of the whole OpenAPI 3.0 document that `document` is: its `openapi`, a string that
+ begins `3.0.`; or nothing when it is none.
+*/
+inline std::optional<std::string_view> openapi3_0_version(const boost::json::value& document) {
+    const auto* object = document.if_object();
+    const auto* version = object == nullptr ? nullptr : object->if_contains("openapi");
+    const auto* text = version == nullptr ? nullptr : version->if_string();
+    if (text == nullptr || !text->starts_with("3.0.")) {
+        return std::nullopt;
+    }
+    return std::string_view(*text);
+}
+
 /** The two forms of a resource's URI used while loading it. */
 struct resource_uris {
     /** The normalized URI used for names and locations. */
@@ -140,6 +154,12 @@ struct loading_resource {
 
     /** Whether its root has `"$recursiveAnchor": true`. */
     bool recursive_anchor = false;
+
+    /**
+     Whether it is a whole OpenAPI document, which holds schemas and is none: its root node says
+     nothing, and no reference may name it.
+    */
+    bool whole_document = false;
 };
 
 /**
