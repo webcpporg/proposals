@@ -73,7 +73,7 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [x] 5.1 2019-09 whole: `$recursiveRef` at run time (plan: Task E5.1)
 - [x] 5.2 Drafts 7 and 6 whole (plan: Task E5.2)
 - [x] 5.3 Draft 4 whole (plan: Task E5.3)
-- [ ] 5.4 OpenAPI 3.0 whole, and its page (plan: Task E5.4)
+- [x] 5.4 OpenAPI 3.0 whole, and its page (plan: Task E5.4)
 - [ ] 5.5 Formats through `webcpp::lexical`, `default_formats()` and `format_entry::check_in` (plan: Task E5.5)
 - [ ] 5.6 User vocabularies (plan: Task E5.6)
 - [x] 5.7 The fuzz lane (plan: Task E5.7)

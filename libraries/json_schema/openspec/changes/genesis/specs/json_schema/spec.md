@@ -702,7 +702,7 @@ In drafts 4, 6, 7 and OpenAPI 3.0 a `$ref` SHALL make every sibling keyword `ign
 ### Requirement: OpenAPI 3.0's Schema Object
 In OpenAPI 3.0, `nullable: true` beside `type` SHALL add `null` to the type set and keep the keyword as `ignored`; `nullable` without `type` is `ignored`; `discriminator`, `example`, `xml` and `externalDocs` MUST load as annotations. OpenAPI 3.0 is chosen only by `default_dialect` or by standing first in the list. It has no resources and no anchors: `$schema`, `id` and `$id` inside a schema are unknown names.
 
-A document of the registry or the resolver whose root has an `openapi` member that begins `3.0.` is a whole OpenAPI document. A JSON Pointer into one, as `#/components/schemas/Pet`, SHALL name the Schema Object there, read and checked as an OpenAPI 3.0 schema, whose own references resolve in the whole document. The rest of the document MUST be neither read nor checked. The document itself is no schema, so a reference to its root MUST be refused.
+A document of the registry or the resolver whose root has an `openapi` member that begins `3.0.` is a whole OpenAPI document. A JSON Pointer into one, as `#/components/schemas/Pet`, SHALL name the Schema Object there, read and checked as an OpenAPI 3.0 schema whatever the dialect of the schema that refers to it, whose own references resolve in the whole document. It SHALL be checked once, when the first reference reaches it, and a fault MUST name its place in the document. The rest of the document MUST be neither read nor checked. The document itself is no schema, so a reference to its root MUST be `errc::not_a_schema`, and a validator whose set lacks OpenAPI 3.0 MUST answer `errc::unknown_dialect`.
 
 #### Scenario: A nullable string
 - **WHEN** an OpenAPI 3.0 schema `{"type": "string", "nullable": true}` validates `null`
@@ -714,7 +714,11 @@ A document of the registry or the resolver whose root has an `openapi` member th
 
 #### Scenario: A reference to a whole document's root
 - **WHEN** an OpenAPI 3.0 schema refers to `urn:api` and the registry holds a whole document there
-- **THEN** the compile fails, naming `urn:api`
+- **THEN** the compile fails with `not_a_schema`, naming `urn:api`
+
+#### Scenario: A fault in a whole document
+- **WHEN** `a` of the whole document `urn:api` has a `maxLength` of `-1`
+- **THEN** a schema that reaches `a` fails at `urn:api#/components/schemas/a/maxLength`, and one that reaches only other schemas compiles
 
 ### Requirement: Exact numbers inside nested resources
 The loader SHALL look a number up in `parse`'s table of exact numbers by its pointer from the document's root, and refusals MUST name that pointer, while a node's `pointer` is from its resource's root; the walk carries both when a nested resource starts its own chain.
@@ -1001,9 +1005,13 @@ New drop names SHALL follow any existing array of strings at the node. When a ne
 - **THEN** error mode refuses the unsupported forms, and drop mode reports and omits both keywords because the additional property constraint would apply to more names on its own
 
 ### Requirement: Shared nodes, cycles and order in emitted schemas
-A node reached more than once, or by a cycle, SHALL be written once under the target's definitions (its `defs` name, else `__schema<N>` in order of first reach) and referenced by `$ref`. Keys MUST follow the IR's order with `$schema`, `$id`, `$anchor`, `$dynamicAnchor` first, identical byte for byte for the same IR; the emitter is iterative. When the emitted root is not the root of its resource and an embedded resource refers back into that resource, the output SHALL declare the resource's URI.
+A node reached more than once, or by a cycle, SHALL be written once under the target's definitions (its `defs` name, else `__schema<N>` in order of first reach) and referenced by `$ref`. Keys MUST follow the IR's order with `$schema`, `$id`, `$anchor`, `$dynamicAnchor` first, identical byte for byte for the same IR; the emitter is iterative. When the emitted root is not the root of its resource and an embedded resource refers back into that resource, the output SHALL declare the resource's URI, but in OpenAPI 3.0, whose references name a component.
 
-For OpenAPI 3.0, references SHALL use paths in `#/components/schemas/`. A node that needs to be referenced MUST have a component location, including the node selected as the emitted root. Component names preserve legal definition names and use distinct generated names for definitions whose names OpenAPI 3.0 cannot use.
+For OpenAPI 3.0, references SHALL use paths in `#/components/schemas/`. A node that needs to be referenced MUST have a component location, including the node selected as the emitted root. Component names preserve legal definition names and use distinct generated names for definitions whose names OpenAPI 3.0 cannot use. A component read at `/components/schemas/<name>` of its document SHALL keep that name when it is legal and neither a definition of the root nor an earlier component has it. A whole OpenAPI document that a schema was read in MUST NOT be a component itself.
+
+#### Scenario: Components of a whole OpenAPI document
+- **WHEN** a schema that refers to `urn:api#/components/schemas/Pet`, in a whole document, is emitted to OpenAPI 3.0
+- **THEN** `emitted::components` holds `Pet` and what it refers to under their names, and they read again as an equivalent IR
 
 #### Scenario: A reference to the emitted OpenAPI 3.0 root
 - **WHEN** a retained schema refers to the node selected as the emitted root

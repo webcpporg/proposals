@@ -534,7 +534,8 @@ with a slice of the suite passing on every target.
 - **PD17:** the URL policy links `/webcpp//boost_url`.
 - **PD19:** a reference into a whole OpenAPI 3.0 document, `#/components/schemas/Pet`, names the
   Schema Object there (owner, 2026-12-23). Only the schemas that references reach are read and
-  checked, not the document around them. E5.4 does it; until then `source/` refuses the document.
+  checked, not the document around them. The document is one resource, whose root node has no
+  keyword and which no reference may name, so the IR's contract did not change.
 
 ## Risks / Trade-offs
 

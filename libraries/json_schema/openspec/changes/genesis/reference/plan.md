@@ -12548,6 +12548,27 @@ $G commit -m "json_schema: draft 4 whole, integers by their representation, prov
 
 ### Task E5.4: OpenAPI 3.0 whole, and its page
 
+> **Done 2026-12-23,** Step 0 first. It differs from the text below:
+>
+> - a whole document is a resource whose root node has no keyword, since the IR asks a root of every
+>   resource; no reference may name it (`errc::not_a_schema`), and OpenAPI 3.0's components leave it
+>   out;
+> - its schemas are OpenAPI 3.0's whatever the dialect of the schema that refers to them, so a
+>   validator without it answers `errc::unknown_dialect`. `emitter_test` read one as 2020-12 until
+>   then, and now reads it as what it is;
+> - a schema keeps its name among the components from any document it was read in at
+>   `/components/schemas/<name>`: no dialect has a keyword there;
+> - PD19's OpenAPI 3.1 is refused to an OpenAPI 3.0 schema alone. To a 2020-12 one its document is
+>   a schema with unknown keywords, which it may refer into, as before;
+> - a schema emitted alone, to which another file of the same description refers back, was refused
+>   for its `$id`; OpenAPI 3.0 names the component and needs no URI;
+> - Step 1's test gives a verdict or "refused", not `false` for both, and asks for the place of an
+>   error in a whole document. It passed at once, as E5.0b's loading left no verdict wrong;
+> - Step 2 had nothing to record: `openapi3-0.json` is empty;
+> - a second example, `json_schema_openapi_document`, shows the reference into a whole document, on
+>   the page's part on dialects;
+> - the fuzz target loads each OpenAPI 3.0 input as a component of a whole document too.
+
 Runs alongside E5.1 to E5.3 and E5.5 to E5.8 (slug `openapi`). Written for
 decision 1's (a), as E5.0b is; under (b) nothing here changes.
 

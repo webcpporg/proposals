@@ -54,10 +54,11 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E5.1 | done: `$recursiveRef` at run time and in the emitter (the plan's note says where the code differs) |
 | E5.2 | done: drafts 7 and 6, whose rules a test asks at run time; mutation-checked |
 | E5.3 | done: draft 4, the same |
+| E5.4 | done: a reference into a whole OpenAPI 3.0 document, loaded, checked and emitted under its names; the page's OpenAPI 3.0 half and two examples; mutation-checked (the plan's note says where the code differs) |
 | E5.7 | done: libFuzzer over the loader and the validation in six dialects, and the replay of its finds on every target; 36 million inputs found nothing (the plan's note says where the code differs) |
 | E5.8 | done: the harness, its transcript on every target, and the run against Bowtie, pinned at 2026.11.4 by the owner on 2026-12-23, which passes (the plan's note says where the code differs) |
 | E5.15 | done: the benchmark's two programs, not measured (the plan's note says where the code differs) |
-| E5, P | the rest not started; E5.4 also makes a reference into a whole OpenAPI document work (owner, 2026-12-23) |
+| E5, P | the rest not started |
 
 ## What was measured
 
