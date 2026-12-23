@@ -260,6 +260,15 @@ webcpp.run allocation : allocation_test.cpp
   : <library>/webcpp/third_party//json-schema-test-suite ;
 webcpp.run hostile : hostile_test.cpp : $(.deep) ;
 
+# The inputs that the own lane fuzz (fuzz/Jamfile) once failed on, replayed on
+# every lane. A WASI program reaches the directory through webcpp.data.
+path-constant REGRESSIONS : fuzz/regressions ;
+.regressions = [ regex.replace $(REGRESSIONS) "\\\\" "/" ] ;
+.regression = [ glob fuzz/regressions/* ] ;
+webcpp.run fuzz_regressions : fuzz_regressions_test.cpp
+  : <define>"\"WEBCPP_TEST_JSON_SCHEMA_REGRESSIONS=\\\"$(.regressions)\\\"\""
+    [ webcpp.data $(REGRESSIONS) ] <dependency>$(.regression) ;
+
 # The official suite's annotations, and what it leaves out.
 webcpp.run annotations : annotations_test.cpp
   : <library>/webcpp/third_party//json-schema-test-suite ;
