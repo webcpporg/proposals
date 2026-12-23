@@ -10890,11 +10890,9 @@ the same value: `assert_format = 36` (E5.5), `call_user = 37` (E5.6),
 `assert_type_and_guard = 40` (E5.13). Each task appends its own line to
 `opcode.hpp`; a rebase conflict there keeps both lines, in value order.
 
-**Reasons in E5.** E5.0b appends a rule to `reason_for`: a failure in a
-runner of another dialect than 2020-12, with no other reason, is
-`E5: <dialect>` (`E5: draft2019-09`, `E5: draft7`, `E5: draft6`,
-`E5: draft4`, `E5: openapi3-0`). Each dialect's task leaves no entry of its
-own reason, and E5.18 removes the rule and every `E5:` reason with it.
+**Reasons in E5.** A dialect is no reason: a failure of its own semantics
+cannot be recorded, so each dialect's list holds only refusals that another
+task's reason explains (E5.0b's note). E5.18 removes every `E5:` reason.
 
 ### Task E5.0a: The machinery of 2019-09, draft 7 and draft 6
 
@@ -11488,6 +11486,36 @@ $G commit -m "json_schema: the keyword tables and resource rules of 2019-09, dra
 ```
 
 ### Task E5.0b: Draft 4, OpenAPI 3.0, the six-dialect `validator`, and every runner
+
+> **Done 2026-12-22**, after E5.1. The owner chose decision 1's (a): the OpenAPI schema is
+> committed with `LICENSE-OPENAPI.txt`; its repository has no NOTICE file. `source/` supersedes the
+> code below, which it differs from in these points:
+> - the readers are `flagged_bound`, `flag`, `single_type`, `schema_or_boolean` and
+>   `literal_count`, in `keyword_table.hpp`; a `required` that is empty is refused by the rule
+>   `empty_name_lists`, since the names are read as 2020-12's are. `literal_count` refuses `2.0`,
+>   which is no `integer` in draft 4, the dialect both meta-schemas are written in;
+> - a boolean is a schema in draft 4's `additionalProperties` and `additionalItems` too, as its
+>   meta-schema says, and not in OpenAPI's alone. The emitter writes it as a boolean there, where
+>   E4.3 wrote `{}` and `{"not": {}}`;
+> - PD7's `is_integer_value` is done here and not in E5.3: draft 4's `optional/bignum.json` gives a
+>   wrong verdict without it, and a wrong verdict cannot be recorded;
+> - a `type` without `integer` has `integer_by_value = true` in draft 4 as elsewhere, or the same
+>   schema read in two dialects would not be equivalent;
+> - OpenAPI's meta-schema is compiled by a set of its own, draft 4 alone, so that
+>   `validator_for<openapi3_0>` has it. The definition allows no `$ref`, so a root Reference Object
+>   is not checked: the load reads it;
+> - `$schema` is an unknown name inside an OpenAPI schema, as the Schema Object has none;
+> - `reason_for` has no rule by dialect. A dialect is no reason: every entry of the five lists is a
+>   refusal, given by its code, place and detail (`formats` and `content` until E5.5 and E5.9, and
+>   the permanent decimal64 one). Draft 7's `optional/content.json` runs with `content_assertion`,
+>   and 2020-12's round trip has a rule for the 2019-09 document it cannot write;
+> - `run_openapi` leaves out draft 4's cases that refer to another document, which is draft 4's;
+>   a `refused` case gives the `where` its violation must have; and `test/openapi/reference.json`
+>   is a fifth file;
+> - counted natively, passed and known: 2019-09 1418 and 875, draft 7 1036 and 804, draft 6 946 and
+>   410, draft 4 717 and 292, OpenAPI 3.0 423 and 0; none unexpected, none stale;
+> - for E5.4: a document of the registry is read as a schema, so a reference into a whole OpenAPI
+>   document (`#/components/schemas/Pet`) is refused. `loader_openapi3_0_test` pins it.
 
 After E5.0a, alone. Waits for the owner's decision 1, which covers the
 OpenAPI 3.0 schema (Apache-2.0).
@@ -12128,8 +12156,8 @@ lint_clean
 
   Expected:
   - the four tests `**passed**`;
-  - each list's reasons among `E5: formats`, `E5: other dialects`,
-    `E5: content` and its own `E5: <dialect>`;
+  - each list's reasons among `E5: formats`, `E5: other dialects` and
+    `E5: content`;
   - `lanes: green`, every runner `0 unexpected, 0 stale`;
   - `lint: clean`.
 - [ ] **Step 5: Commit.**
@@ -12163,7 +12191,7 @@ $G commit -m "json_schema: draft 4 and OpenAPI 3.0 loaded, every dialect in vali
 >   `#` it copied then named another schema. `$recursiveRef` is now written from where its target
 >   is, and refused, as its `$recursiveAnchor` is, where the resource's root is not a resource's
 >   root in the output;
-> - 2019-09's suite and its list come with its runner, in E5.0b.
+> - 2019-09's suite and its list came with its runner, in E5.0b: no verdict of it is wrong.
 
 Runs alongside E5.2 to E5.8 (slug `draft2019-09`).
 
@@ -12413,6 +12441,10 @@ $G commit -m "json_schema: drafts 7 and 6 whole, each proven by its suite" -- $F
 ```
 
 ### Task E5.3: Draft 4 whole
+
+> **Partly done in E5.0b (2026-12-22):** `is_integer_value`'s `false` branch, with its cases in
+> `numbers_test`, and draft 4's suite, where no verdict is wrong. What is left here is
+> `test/draft4_semantics_test.cpp`.
 
 Runs alongside E5.1, E5.2 and E5.4 to E5.8 (slug `draft4`).
 

@@ -526,7 +526,8 @@ with a slice of the suite passing on every target.
 - **PD11:** the benchmark chart is an inline SVG in `doc/benchmark.adoc`.
 - **PD12:** `output/message_hook.hpp` holds the hook's alias alone, to freeze it.
 - **PD13:** `collect` lives in `output/error.hpp`.
-- **PD14:** `validator` is `validator_for<draft2020_12>` until every dialect has its machinery.
+- **PD14:** `validator` was `validator_for<draft2020_12>` until every dialect had its machinery; it
+  holds the six since 2026-12-22.
 - **PD15:** references are defined after resolution, so the frozen document is never mutated.
 - **PD16:** with `validate_schema`, the meta-schema check runs before the walk; `load()` never
   checks.
@@ -555,7 +556,9 @@ with a slice of the suite passing on every target.
   are committed under the BSD 3-Clause License with its notice, `LICENSE-JSON-SCHEMA.txt` (owner,
   2026-12-16), an exception to the rule that a library of webcpp's own has no
   `LICENSE-<ORIGIN>.txt`; the page says that a binary holding the text owes the notice. The
-  OpenAPI 3.0 schema is Apache-2.0 and jsonschema-benchmark has no licence; owner decisions below.
+  OpenAPI 3.0 schema is committed the same way under Apache-2.0, with `LICENSE-OPENAPI.txt`
+  (owner, 2026-12-22); its repository has no NOTICE file to carry. jsonschema-benchmark has no
+  licence; owner decision below.
 - [Exactness inside constants] -> bounded by the `boost::json::value`'s precision; a user needing
   more parses with `js::parse` and a larger `Number` (covers bounds, not constants).
 - [IDN formats tied to a Unicode version] -> a residue becomes known failures in E5.
@@ -583,7 +586,7 @@ Rollback: the change is a proposal; withdrawing it archives
 - The owner's go to revive the library, and where its canonical local repository lives now.
 - Amendment A1 (numbers, the exact decimal of the shortest text), which E1.2 implements; and A2
   (`format_entry::check_in`), which E5.5 needs.
-- The licence of the OpenAPI schema inside a BSL-1.0 repository (recommended: commit it with
-  `LICENSE-OPENAPI.txt`, as the meta-schemas are with theirs).
+- How an OpenAPI 3.0 program refers into its whole document. A document in the registry is read
+  as a schema, so `#/components/schemas/Pet` in one is refused (E5.4 is where it would change).
 - jsonschema-benchmark's missing licence, the benchmark's pins (its commit, Blaze, ajv) and
   Bowtie's pin.

@@ -1221,7 +1221,7 @@ OpenAPI 3.0.
 | Source | Dialects | IR |
 | --- | --- | --- |
 | boolean schema | 6, 7, 19, 20 | node `always_valid` / `never_valid` |
-| boolean schema | 4, OA | `errc::not_a_schema` |
+| boolean schema | 4, OA | `errc::not_a_schema`, but in `additionalProperties` and 4's `additionalItems`: the node, as in 6 |
 | `id` (4), `$id` (6 on) without fragment | 4, 6, 7, 19, 20 | a new resource, URI resolved against the enclosing base |
 | `"$id": "#name"`, `"id": "#name"` | 4, 6, 7 | a plain anchor |
 | `$id` with an empty fragment | 19, 20 | accepted, fragment dropped; a non-empty fragment is `errc::invalid_uri` |
@@ -1245,8 +1245,8 @@ OpenAPI 3.0.
 | `exclusiveMaximum: n` | 6, 7, 19, 20 | `exclusive_maximum n` (and the minimum pair likewise) |
 | `dependencies` | 4, 6, 7; 19, 20 with `compatibility_keywords` | each member: an array to a `dependent_required` entry, a schema to a `dependent_schemas` entry, both named `dependencies`; otherwise `unknown` |
 | `dependentRequired`, `dependentSchemas` | 19, 20 | `dependent_required`, `dependent_schemas` |
-| `type` with `integer` | 4 | `integer_by_value = false` (`1.0` is not an integer) |
-| `type` | others | `integer_by_value = true` |
+| `type` with `integer` | 4 | `integer_by_value = false` (`1.0` is not an integer; an integral double outside both 64-bit ranges is) |
+| `type` | others, and 4 without `integer` | `integer_by_value = true` |
 | `contains` | 6, 7, 19 | `annotates_items = false` |
 | `contains` | 20 | `annotates_items = true` |
 | `minContains`, `maxContains` | 19, 20 | `min_contains`, `max_contains` |

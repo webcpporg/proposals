@@ -50,7 +50,8 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E4.3 | done: every dialect's forms in the emitter, OpenAPI 3.0's components, both unrepresentable modes; mutation-checked (the plan's note says where the code differs) |
 | E4.4 | done: every 2020-12 suite schema round-trips through the emitter (1,454 tests, three listed emission refusals), the page "The emitter" and its example; E4 complete (the plan's note says where the code differs) |
 | E5.0a | done: 2019-09, draft 7 and draft 6 load, each by its own table and rules (the plan's note says where the code differs) |
-| E5.1 | done but for its suite, whose runner E5.0b makes: `$recursiveRef` at run time and in the emitter |
+| E5.0b | done: draft 4 and OpenAPI 3.0 load, `validator` holds the six dialects, each has its runner, and no verdict is wrong in any (the plan's note says where the code differs) |
+| E5.1 | done: `$recursiveRef` at run time and in the emitter (the plan's note says where the code differs) |
 | E5, P | the rest not started |
 
 ## What was measured
@@ -416,8 +417,8 @@ schemas applied to one value, which a failing `validate` pays the square of. Sti
 - The owner's go to revive json_schema, and where its canonical repository lives for good (it is
   a local directory beside the superproject's checkout, easy to move).
 - Amendment A1 (numbers; E1.2 implements it) and A2 (`format_entry::check_in`, E5.5).
-- The plan's "What the owner must decide": the licence of the OpenAPI schema
-  (recommended: commit it with `LICENSE-OPENAPI.txt`; the meta-schemas' is decided, BSD-3-Clause
-  with `LICENSE-JSON-SCHEMA.txt`, 2026-12-16); jsonschema-benchmark's missing licence; the benchmark's pins (its
+- The plan's "What the owner must decide": jsonschema-benchmark's missing licence (the
+  meta-schemas' is decided, BSD-3-Clause with `LICENSE-JSON-SCHEMA.txt`, 2026-12-16, and the
+  OpenAPI schema's, Apache-2.0 with `LICENSE-OPENAPI.txt`, 2026-12-22); the benchmark's pins (its
   commit, Blaze, ajv); Bowtie's pin and its lane.
 - PD1's split of the messages between E1 and E3 (reported as open in the plan).

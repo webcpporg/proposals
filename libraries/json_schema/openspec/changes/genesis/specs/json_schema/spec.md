@@ -500,7 +500,7 @@ The recheck SHALL bound discovery with `max_schema_analysis_steps`, counting att
 - **THEN** the compile fails with `schema_too_deep`, and with `max_schema_depth` 2049 it succeeds
 
 ### Requirement: Bundled meta-schemas
-The official meta-schemas of 2020-12 and its vocabularies, 2019-09 and its vocabularies, drafts 7, 6 and 4, and OpenAPI 3.0's Schema Object SHALL be text in generated headers under `detail/meta_schemas/`, written by `meta_schemas/generate.py` from fetched files whose URL, date and SHA-256 its README records, and found by their URI, with or without an empty fragment. A check MUST fail the build when a header differs, or when a fetched file is not the one the README records; the repository SHALL hold the notice of the files' licence, `LICENSE-JSON-SCHEMA.txt`; they are parsed only when referenced and never validated against themselves.
+The official meta-schemas of 2020-12 and its vocabularies, 2019-09 and its vocabularies, drafts 7, 6 and 4, and OpenAPI 3.0's Schema Object SHALL be text in generated headers under `detail/meta_schemas/`, written by `meta_schemas/generate.py` from fetched files whose URL, date and SHA-256 its README records, and found by their URI, with or without an empty fragment. A check MUST fail the build when a header differs, or when a fetched file is not the one the README records; the repository SHALL hold the licences of the files, `LICENSE-JSON-SCHEMA.txt` for JSON Schema's and `LICENSE-OPENAPI.txt` (Apache-2.0) for OpenAPI 3.0's, each header naming its own; they are parsed only when referenced and never validated against themselves.
 
 #### Scenario: A header edited by hand
 - **WHEN** a generated meta-schema header is edited without the generator
@@ -515,13 +515,19 @@ The official meta-schemas of 2020-12 and its vocabularies, 2019-09 and its vocab
 - **THEN** the answer is the text of draft 7's meta-schema, as json-schema.org serves it
 
 ### Requirement: Meta-schema validation at compile
-With `validate_schema` (the default), `compile` SHALL validate the schema, and each document it reaches through the registry or the resolver, against its root's meta-schema, the bundled one of its dialect or the custom one its `$schema` names, before walking it. A violation MUST be `errc::meta_schema_violation` with `where` the first error's instance location in the schema, after the document's URI and a `#` when it is not the schema's own, and `what` its keyword. A bundled meta-schema SHALL be compiled once for a compile, or once for a registry, with the default options whatever the compile's are. A custom one SHALL be compiled once for each compile, with that compile's options but `unknown`, which is about the schema and not about what checks it. No registry keeps a compiled custom meta-schema. No meta-schema is checked against its own, so that one compile runs inside another and never more, and a bundled document is never checked. The check MUST descend as deep as a schema within `max_schema_depth` may, a deeper one being `errc::schema_too_deep`. `load`, and `compile` of an IR document, never check. With it off, the loader refuses shapes the meta-schema would refuse with `errc::invalid_keyword_value`.
+With `validate_schema` (the default), `compile` SHALL validate the schema, and each document it reaches through the registry or the resolver, against its root's meta-schema, the bundled one of its dialect or the custom one its `$schema` names, before walking it. A violation MUST be `errc::meta_schema_violation` with `where` the first error's instance location in the schema, after the document's URI and a `#` when it is not the schema's own, and `what` its keyword, empty when a `false` of the meta-schema refused it. A bundled meta-schema SHALL be compiled once for a compile, or once for a registry, with the default options whatever the compile's are. A custom one SHALL be compiled once for each compile, with that compile's options but `unknown`, which is about the schema and not about what checks it. No registry keeps a compiled custom meta-schema. No meta-schema is checked against its own, so that one compile runs inside another and never more, and a bundled document is never checked. The check MUST descend as deep as a schema within `max_schema_depth` may, a deeper one being `errc::schema_too_deep`. `load`, and `compile` of an IR document, never check. With it off, the loader refuses shapes the meta-schema would refuse with `errc::invalid_keyword_value`; in draft 4 and OpenAPI 3.0 these include a count written with a fraction (`2.0`) and an empty `required`.
+
+An OpenAPI 3.0 schema SHALL be checked against the Schema Object's definition in the bundled schema of OpenAPI 3.0, `#/definitions/Schema`, which needs no other dialect in the validator's set though it is written in draft 4. A root that is a Reference Object SHALL be left to the load, since that definition allows no `$ref`.
 
 Both the verdict and the diagnostic runs SHALL use the exact numbers preserved by `parse` for numeric bounds, `multipleOf`, integer-by-value checks, and equality. Equality SHALL use exact numbers in both documents, including those inside values compared by `const`, `enum`, and `uniqueItems`. When an assertion needs a number the selected traits cannot represent, the check MUST end with `errc::invalid_number` independently of the verdict of its surrounding applicators. The diagnostic SHALL give the number's pointer in `where`, prefixed by its source URI and a `#` when available, and the assertion's keyword in `what`.
 
 #### Scenario: A negative maxLength
 - **WHEN** `{"maxLength": -1}` is compiled with the default options
 - **THEN** the compile fails with `meta_schema_violation`, `where` `/maxLength`
+
+#### Scenario: A name OpenAPI 3.0 does not have
+- **WHEN** `{"const": 1}` is compiled with `default_dialect` `openapi3_0`
+- **THEN** the error is `meta_schema_violation` with `where` `/const` and an empty `what`
 
 #### Scenario: A document of the registry
 - **WHEN** a schema refers to `http://a/bad`, which the registry holds as `{"items": {"minItems": -1}}`
@@ -634,11 +640,15 @@ For a dynamic reference it SHALL compare the form, anchor name, bookended flag a
 - **THEN** the load fails with `schema_too_deep`, without a stack overflow
 
 ### Requirement: Boolean schemas
-A boolean schema SHALL be an `always_valid` or `never_valid` node in drafts 6, 7, 2019-09 and 2020-12, and MUST be `errc::not_a_schema` in draft 4 and OpenAPI 3.0, as is a value that is neither object nor boolean where a schema must be.
+A boolean schema SHALL be an `always_valid` or `never_valid` node in drafts 6, 7, 2019-09 and 2020-12, and MUST be `errc::not_a_schema` in draft 4 and OpenAPI 3.0, as is a value that is neither object nor boolean where a schema must be. The value of `additionalProperties` in those two, and of `additionalItems` in draft 4, SHALL be a boolean or a schema, as their meta-schemas say, the boolean being such a node.
 
 #### Scenario: false in draft 4
 - **WHEN** a draft 4 schema holds `{"not": false}`
 - **THEN** the load fails with `not_a_schema`
+
+#### Scenario: additionalProperties false in draft 4
+- **WHEN** draft 4's `{"properties": {"a": {}}, "additionalProperties": false}` validates `{"b": 1}`
+- **THEN** the instance is invalid
 
 ### Requirement: Normalizing items
 In drafts 4, 6, 7 and 2019-09, an array `items` SHALL load as `prefix_items` named `items`, a schema `items` as `items`, and `additionalItems` beside an array `items` as `items` named `additionalItems`; `additionalItems` beside a schema `items`, or alone, MUST load as `ignored`. An empty array is `errc::invalid_keyword_value`, as each of their meta-schemas has it. In 2020-12, `prefixItems` and `items` load as themselves.
@@ -675,18 +685,26 @@ In drafts 4, 6, 7 and OpenAPI 3.0 a `$ref` SHALL make every sibling keyword `ign
 - **THEN** the instance is valid
 
 ### Requirement: Integers and contains per dialect
-`type` with `integer` SHALL set `integer_by_value` false in draft 4 (`1.0` is not an integer) and true elsewhere. `contains` SHALL set `annotates_items` true only in 2020-12. `minContains` and `maxContains` MUST load in 2019-09 and 2020-12.
+`type` with `integer` SHALL set `integer_by_value` false in draft 4 (`1.0` is not an integer) and true elsewhere; a `type` without `integer` SHALL set it true in every dialect. In draft 4 a `double` without a fraction and outside both 64-bit ranges SHALL be an integer, since Boost.JSON reads an integer literal of that size as a `double`. `contains` SHALL set `annotates_items` true only in 2020-12. `minContains` and `maxContains` MUST load in 2019-09 and 2020-12.
 
 #### Scenario: 1.0 as an integer
 - **WHEN** `{"type": "integer"}` validates `1.0` in draft 7 and in draft 4
 - **THEN** it is valid in draft 7 and invalid in draft 4
 
+#### Scenario: An integer past 64 bits in draft 4
+- **WHEN** draft 4's `{"type": "integer"}` validates `12345678910111213141516171819202122232425262728293031`
+- **THEN** the instance is valid
+
 ### Requirement: OpenAPI 3.0's Schema Object
-In OpenAPI 3.0, `nullable: true` beside `type` SHALL add `null` to the type set and keep the keyword as `ignored`; `nullable` without `type` is `ignored`; `discriminator`, `example`, `xml` and `externalDocs` MUST load as annotations. OpenAPI 3.0 is chosen only by `default_dialect` or by standing first in the list.
+In OpenAPI 3.0, `nullable: true` beside `type` SHALL add `null` to the type set and keep the keyword as `ignored`; `nullable` without `type` is `ignored`; `discriminator`, `example`, `xml` and `externalDocs` MUST load as annotations. OpenAPI 3.0 is chosen only by `default_dialect` or by standing first in the list. It has no resources and no anchors: `$schema`, `id` and `$id` inside a schema are unknown names. A whole OpenAPI document is no schema: one that a reference leads into SHALL be refused as a schema is, by its first name that is no keyword.
 
 #### Scenario: A nullable string
 - **WHEN** an OpenAPI 3.0 schema `{"type": "string", "nullable": true}` validates `null`
 - **THEN** the instance is valid
+
+#### Scenario: A reference into a whole document
+- **WHEN** an OpenAPI 3.0 schema refers to `urn:api#/components/schemas/a` and the registry holds the whole document as `urn:api`
+- **THEN** the compile fails with `meta_schema_violation` at `urn:api#/openapi`
 
 ### Requirement: Exact numbers inside nested resources
 The loader SHALL look a number up in `parse`'s table of exact numbers by its pointer from the document's root, and refusals MUST name that pointer, while a node's `pointer` is from its resource's root; the walk carries both when a nested resource starts its own chain.
@@ -884,7 +902,7 @@ A user keyword's `check` error SHALL refuse the load naming the keyword. Its `va
 - **THEN** the load fails with `vocabulary_conflict`
 
 ### Requirement: The emitter writes each dialect's forms
-`js::emit(document, [root,] dialect, options)` SHALL write the target's forms: `$defs` or `definitions` (OpenAPI 3.0: `emitted::components`), `prefixItems` or array `items` with `additionalItems`, numeric or draft 4's boolean `exclusiveMaximum`, `$dynamicRef` or `$recursiveRef`, split dependents or `dependencies`, `const` or a one-value `enum`, boolean nodes or `{}`/`{"not": {}}`, `nullable` for OpenAPI 3.0.
+`js::emit(document, [root,] dialect, options)` SHALL write the target's forms: `$defs` or `definitions` (OpenAPI 3.0: `emitted::components`), `prefixItems` or array `items` with `additionalItems`, numeric or draft 4's boolean `exclusiveMaximum`, `$dynamicRef` or `$recursiveRef`, split dependents or `dependencies`, `const` or a one-value `enum`, boolean nodes or `{}`/`{"not": {}}`, `nullable` for OpenAPI 3.0. In draft 4 and OpenAPI 3.0 a boolean node SHALL be written as a boolean where the dialect reads one, in `additionalProperties` and draft 4's `additionalItems`.
 
 #### Scenario: A boolean definition with a resource identifier
 - **WHEN** a registered resource whose schema is `false` is emitted in a dialect with boolean schemas
@@ -1047,14 +1065,14 @@ Every test and example SHALL declare native, wasip2, wasip3 and Emscripten, unle
 - **THEN** the suite runners read the suite and pass with their known-failure lists
 
 ### Requirement: Suite runners
-One runner per dialect (`suite-draft2020-12`, `suite-draft2019-09`, `suite-draft7`, `suite-draft6`, `suite-draft4`, `suite-openapi3-0`) SHALL walk the pinned suite's required tests, optional groups and `optional/format/`, register the remotes, compile each case with its dialect as default and run `is_valid` and `validate`; `optional/format/` and `format-assertion.json` MUST run with `format_assertion` on. A case that fails to load fails its tests, printing the diagnostic.
+One runner per dialect (`suite-draft2020-12`, `suite-draft2019-09`, `suite-draft7`, `suite-draft6`, `suite-draft4`, `suite-openapi3-0`) SHALL walk the pinned suite's required tests, optional groups and `optional/format/`, register the remotes, compile each case with its dialect as default and run `is_valid` and `validate`; `optional/format/` and `format-assertion.json` MUST run with `format_assertion` on, and draft 7's `optional/content.json` with `content_assertion`. A case that fails to load fails its tests, printing the diagnostic.
 
 #### Scenario: OpenAPI 3.0's runner
 - **WHEN** `suite-openapi3-0` runs
-- **THEN** it runs the draft 4 cases using only Schema Object keywords with `default_dialect = openapi3_0`, and the cases of `test/openapi/`
+- **THEN** it runs the draft 4 cases using only Schema Object keywords, and no reference to another document, with `default_dialect = openapi3_0`, and the cases of `test/openapi/`, where a `refused` case gives the exact `where` of the violation its compile reports
 
 ### Requirement: Known failures never lie
-The verdict and output runners for a dialect SHALL share `test/known_failures/<dialect>.json`. Its entries SHALL identify the `file`, `case` and `test`, give the `reason`, and specify the expected `failure`. A compile refusal matches only when its error code, location and detail match. The runner MUST fail on unlisted, changed, duplicate or stale failures. It SHALL record the list from a native run and MUST record a failure only when it matches an explicit rule for that reason.
+The verdict and output runners for a dialect SHALL share `test/known_failures/<dialect>.json`. Its entries SHALL identify the `file`, `case` and `test`, give the `reason`, and specify the expected `failure`. A compile refusal matches only when its error code, location and detail match. The runner MUST fail on unlisted, changed, duplicate or stale failures. It SHALL record the list from a native run and MUST record a failure only when it matches an explicit rule for that reason. A wrong verdict has no rule in any dialect.
 
 The output runner SHALL check all reports for every compiled case, including when the verdict differs from the suite's expectation. Disagreement among validation modes or a failure to produce or validate a report MUST fail the runner and MUST NOT be recordable.
 
