@@ -175,6 +175,9 @@ webcpp.run loader_draft7 : loader_draft7_test.cpp ;
 webcpp.run loader_draft6 : loader_draft6_test.cpp ;
 webcpp.run loader_draft4 : loader_draft4_test.cpp ;
 webcpp.run loader_openapi3_0 : loader_openapi3_0_test.cpp ;
+# What the older drafts mean at run time where 2020-12 means something else.
+webcpp.run draft7_semantics : draft7_semantics_test.cpp ;
+webcpp.run draft4_semantics : draft4_semantics_test.cpp ;
 webcpp.run compile_errors : compile_errors_test.cpp ;
 webcpp.run references : references_test.cpp ;
 webcpp.run dynamic : dynamic_test.cpp ;
