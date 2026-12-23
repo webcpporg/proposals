@@ -52,9 +52,11 @@ void recursion() {
 
 // Without a `true` at the root of the resource, the reference is a plain one.
 void recursion_without_an_anchor() {
-    for (const char* text : {R"({"items": {"$recursiveRef": "#"}})",
-                             R"({"$recursiveAnchor": false, "items": {"$recursiveRef": "#"}})",
-                             R"({"items": {"$recursiveRef": "#", "$recursiveAnchor": true}})"}) {
+    for (const char* text : {
+             R"({"items": {"$recursiveRef": "#"}})",
+             R"({"$recursiveAnchor": false, "items": {"$recursiveRef": "#"}})",
+             R"({"items": {"$recursiveRef": "#", "$recursiveAnchor": true}})",
+         }) {
         const auto d = test::loaded(draft2019, text);
         BOOST_TEST(!d.resources()[0].recursive_anchor);
         BOOST_TEST(d.anchors().empty());

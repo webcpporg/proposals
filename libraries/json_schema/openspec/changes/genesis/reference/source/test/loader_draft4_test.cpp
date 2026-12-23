@@ -60,8 +60,10 @@ void two_keywords_take_booleans() {
 // A bound with `"exclusiveMaximum": true` beside it is exclusive, in either order; the flag is
 // inert.
 void bounds_with_a_flag() {
-    for (const std::string_view text : {R"({"maximum": 3, "exclusiveMaximum": true})",
-                                        R"({"exclusiveMaximum": true, "maximum": 3})"}) {
+    for (const std::string_view text : {
+             R"({"maximum": 3, "exclusiveMaximum": true})",
+             R"({"exclusiveMaximum": true, "maximum": 3})",
+         }) {
         const auto d = test::loaded(draft4, text);
         BOOST_TEST_EQ(test::name_of(d, k::exclusive_maximum), "maximum");
         BOOST_TEST_EQ(test::name_of(d, k::maximum), "none");

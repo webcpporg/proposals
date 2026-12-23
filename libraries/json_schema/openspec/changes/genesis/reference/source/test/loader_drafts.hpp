@@ -200,12 +200,21 @@ inline void definitions_and_dependencies(js::dialect d) {
 // The keywords of later drafts are inert, those that name a resource or a schema too.
 inline void later_keywords_are_inert(js::dialect d) {
     using k = ir::keyword_kind;
-    for (const char* member :
-         {R"("$anchor": "a")", R"("$dynamicAnchor": "a")", R"("$recursiveAnchor": true)",
-          R"("$vocabulary": 1)", R"("$dynamicRef": "#a")", R"("$recursiveRef": "#")",
-          R"("prefixItems": [true])", R"("minContains": 0)", R"("dependentRequired": {})",
-          R"("unevaluatedItems": false)", R"("contentSchema": {})", R"("deprecated": true)",
-          R"("foo": 1)"}) {
+    for (const char* member : {
+             R"("$anchor": "a")",
+             R"("$dynamicAnchor": "a")",
+             R"("$recursiveAnchor": true)",
+             R"("$vocabulary": 1)",
+             R"("$dynamicRef": "#a")",
+             R"("$recursiveRef": "#")",
+             R"("prefixItems": [true])",
+             R"("minContains": 0)",
+             R"("dependentRequired": {})",
+             R"("unevaluatedItems": false)",
+             R"("contentSchema": {})",
+             R"("deprecated": true)",
+             R"("foo": 1)",
+         }) {
         const auto document = loaded(d, "{" + std::string(member) + "}");
         BOOST_TEST_EQ(count(document, k::ignored), 1U);
         BOOST_TEST_EQ(document.keywords(document.root()).size(), 1U);

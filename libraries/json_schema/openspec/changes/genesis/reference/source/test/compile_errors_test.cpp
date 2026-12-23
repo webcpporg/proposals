@@ -238,8 +238,6 @@ void chains() {
     BOOST_TEST_EQ(where(consumed, 2), "compiled");
 }
 
-}  // namespace
-
 // A keyword OpenAPI 3.0 does not list: its meta-schema refuses it first, the load without it.
 void openapi_refusals_in_both_orders() {
     const js::validator all;
@@ -255,6 +253,8 @@ void openapi_refusals_in_both_orders() {
         BOOST_TEST_EQ(std::string_view(compiled.error().where), "/const");
     }
 }
+
+}  // namespace
 
 int main() {
     load_errors();

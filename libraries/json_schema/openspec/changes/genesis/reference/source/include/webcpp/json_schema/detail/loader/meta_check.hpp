@@ -303,9 +303,9 @@ private:
         const std::array<dialect_keywords, 1> draft4_alone{tables_of<draft4>()};
         dialect_finder<Traits> dialects(draft4_alone, options, allocator);
         value_arena<allocator_type> arena(allocator);
-        boost::json::object reference(arena.storage());
-        reference.emplace("$ref", uri);
-        return compile_value(std::move(reference), nullptr, dialects, options, allocator);
+        boost::json::value reference(boost::json::object_kind, arena.storage());
+        reference.get_object().emplace("$ref", uri);
+        return compile_value(reference, nullptr, dialects, options, allocator);
     }
 
     /** Compiles the custom meta-schema `uri`; what it is refused for is spelled from its URI. */

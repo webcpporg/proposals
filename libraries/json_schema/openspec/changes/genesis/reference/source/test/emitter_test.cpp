@@ -1636,25 +1636,36 @@ void what_a_reference_would_hide() {
 
     constexpr auto cells = std::to_array<cell>({
         // the id of an embedded resource, and a pointer inside it
-        {.source = R"({"$id":"http://x/root","$defs":{"b":{"$id":"http://y/b","$ref":"#/$defs/c",)"
-                   R"("$defs":{"c":{"type":"string"}}}},"properties":{"p":{"$ref":"http://y/b"}}})",
-         .expected = R"({"$id":"http://x/root","definitions":{"b":{"$id":"http://y/b",)"
-                     R"("allOf":[{"$ref":"#/definitions/c"}],)"
-                     R"("definitions":{"c":{"type":"string"}}}},)"
-                     R"("properties":{"p":{"$ref":"http://y/b"}}})"},
+        {
+            .source =
+                R"({"$id":"http://x/root","$defs":{"b":{"$id":"http://y/b","$ref":"#/$defs/c",)"
+                R"("$defs":{"c":{"type":"string"}}}},"properties":{"p":{"$ref":"http://y/b"}}})",
+            .expected = R"({"$id":"http://x/root","definitions":{"b":{"$id":"http://y/b",)"
+                        R"("allOf":[{"$ref":"#/definitions/c"}],)"
+                        R"("definitions":{"c":{"type":"string"}}}},)"
+                        R"("properties":{"p":{"$ref":"http://y/b"}}})",
+        },
         // an anchor
-        {.source = R"({"$defs":{"b":{"$anchor":"foo","$ref":"#/$defs/c"},"c":{"type":"string"}},)"
-                   R"("properties":{"p":{"$ref":"#foo"}}})",
-         .expected = R"({"definitions":{"b":{"$id":"#foo","allOf":[{"$ref":"#/definitions/c"}]},)"
-                     R"("c":{"type":"string"}},"properties":{"p":{"$ref":"#/definitions/b"}}})"},
+        {
+            .source =
+                R"({"$defs":{"b":{"$anchor":"foo","$ref":"#/$defs/c"},"c":{"type":"string"}},)"
+                R"("properties":{"p":{"$ref":"#foo"}}})",
+            .expected =
+                R"({"definitions":{"b":{"$id":"#foo","allOf":[{"$ref":"#/definitions/c"}]},)"
+                R"("c":{"type":"string"}},"properties":{"p":{"$ref":"#/definitions/b"}}})",
+        },
         // a resource inside the root's definitions
-        {.source = R"({"$ref":"http://y/b","$defs":{"b":{"$id":"http://y/b","type":"string"}}})",
-         .expected = R"({"allOf":[{"$ref":"http://y/b"}],)"
-                     R"("definitions":{"b":{"$id":"http://y/b","type":"string"}}})"},
+        {
+            .source = R"({"$ref":"http://y/b","$defs":{"b":{"$id":"http://y/b","type":"string"}}})",
+            .expected = R"({"allOf":[{"$ref":"http://y/b"}],)"
+                        R"("definitions":{"b":{"$id":"http://y/b","type":"string"}}})",
+        },
         // annotations, and definitions that declare nothing, stay beside the reference
-        {.source = R"({"$ref":"#/$defs/a","title":"T","$defs":{"a":{"type":"string"}}})",
-         .expected = R"({"$ref":"#/definitions/a","title":"T",)"
-                     R"("definitions":{"a":{"type":"string"}}})"},
+        {
+            .source = R"({"$ref":"#/$defs/a","title":"T","$defs":{"a":{"type":"string"}}})",
+            .expected = R"({"$ref":"#/definitions/a","title":"T",)"
+                        R"("definitions":{"a":{"type":"string"}}})",
+        },
     });
     for (const cell& c : cells) {
         const auto document = validator.load(boost::json::parse(c.source));
@@ -2207,9 +2218,11 @@ void ignored_names_the_target_reads() {
     BOOST_TEST_EQ(emitted_from(d::draft2020_12, R"({"definitions":5,"foo":1,"dependencies":{}})",
                                d::draft2020_12, ignoring),
                   R"({"foo":1,"dependencies":{}})");
-    for (const std::string_view inert :
-         {R"({"additionalItems":false})", R"({"items":{},"additionalItems":{"minimum":1}})",
-          R"({"dependencies":{},"foo":{"$ref":1}})"}) {
+    for (const std::string_view inert : {
+             R"({"additionalItems":false})",
+             R"({"items":{},"additionalItems":{"minimum":1}})",
+             R"({"dependencies":{},"foo":{"$ref":1}})",
+         }) {
         BOOST_TEST_EQ(emitted_from(d::draft7, inert, d::draft7), inert);
     }
 }
@@ -2251,9 +2264,11 @@ void flags_of_draft_4() {
                   R"({"maximum":3,"exclusiveMaximum":true})");
     BOOST_TEST_EQ(emitted_from(d::draft4, flagged, d::draft7),
                   R"({"exclusiveMaximum":3,"exclusiveMinimum":1})");
-    for (const std::string_view inert :
-         {R"({"maximum":3,"exclusiveMaximum":false})", R"({"exclusiveMinimum":true})",
-          R"({"maximum":3,"exclusiveMinimum":true})"}) {
+    for (const std::string_view inert : {
+             R"({"maximum":3,"exclusiveMaximum":false})",
+             R"({"exclusiveMinimum":true})",
+             R"({"maximum":3,"exclusiveMinimum":true})",
+         }) {
         BOOST_TEST_EQ(emitted_from(d::draft4, inert, d::draft4), inert);
     }
     BOOST_TEST_EQ(emitted_from(d::draft4, R"({"maximum":3,"exclusiveMaximum":false})", d::draft7),

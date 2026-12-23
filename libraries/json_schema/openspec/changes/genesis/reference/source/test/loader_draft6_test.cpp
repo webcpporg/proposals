@@ -23,8 +23,16 @@ using k = js::ir::keyword_kind;
 constexpr js::dialect draft6 = js::dialect::draft6;
 
 void what_draft6_lacks() {
-    for (const char* keyword : {"if", "then", "else", "$comment", "contentEncoding",
-                                "contentMediaType", "readOnly", "writeOnly"}) {
+    for (const char* keyword : {
+             "if",
+             "then",
+             "else",
+             "$comment",
+             "contentEncoding",
+             "contentMediaType",
+             "readOnly",
+             "writeOnly",
+         }) {
         const auto d = test::loaded(draft6, std::string(R"({")") + keyword + R"(": "x"})");
         BOOST_TEST_EQ(test::name_of(d, k::ignored), keyword);
     }

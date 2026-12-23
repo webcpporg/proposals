@@ -72,8 +72,16 @@ void annotations_and_extensions() {
     const auto d = test::loaded(openapi, R"({"discriminator": {"propertyName": "k"}, "example": 1,
         "xml": {"name": "a"}, "externalDocs": {"url": "https://example.com"}, "x-mine": [1],
         "deprecated": true, "readOnly": true, "writeOnly": false})");
-    for (const k kind : {k::discriminator, k::example, k::xml, k::external_docs, k::unknown,
-                         k::deprecated, k::read_only, k::write_only}) {
+    for (const k kind : {
+             k::discriminator,
+             k::example,
+             k::xml,
+             k::external_docs,
+             k::unknown,
+             k::deprecated,
+             k::read_only,
+             k::write_only,
+         }) {
         BOOST_TEST_EQ(test::count(d, kind), 1U);
     }
     BOOST_TEST_EQ(test::name_of(d, k::unknown), "x-mine");
@@ -86,8 +94,20 @@ void annotations_and_extensions() {
 // The Schema Object lists its keywords, and a name that is not one is refused, wherever it is and
 // whatever JSON Schema makes of it, unless the options say otherwise.
 void other_names_are_refused() {
-    for (const char* name : {"const", "patternProperties", "$defs", "definitions", "if", "$id",
-                             "id", "$anchor", "examples", "$comment", "additionalItems", "foo"}) {
+    for (const char* name : {
+             "const",
+             "patternProperties",
+             "$defs",
+             "definitions",
+             "if",
+             "$id",
+             "id",
+             "$anchor",
+             "examples",
+             "$comment",
+             "additionalItems",
+             "foo",
+         }) {
         const std::string text = R"({")" + std::string(name) + R"(": {}})";
         BOOST_TEST_EQ(test::refused(openapi, text), unknown("/" + std::string(name), name));
         BOOST_TEST_EQ(test::refused(openapi, R"({"not": )" + text + "}"),

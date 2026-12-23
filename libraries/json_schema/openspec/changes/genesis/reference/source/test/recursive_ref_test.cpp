@@ -94,8 +94,10 @@ void where_an_error_is() {
 
 // One that stays on one value never ends, and is refused as a `$ref` is.
 void a_cycle_on_one_value() {
-    for (const char* text : {R"({"$recursiveRef": "#"})",
-                             R"({"$recursiveAnchor": true, "allOf": [{"$recursiveRef": "#"}]})"}) {
+    for (const char* text : {
+             R"({"$recursiveRef": "#"})",
+             R"({"$recursiveAnchor": true, "allOf": [{"$recursiveRef": "#"}]})",
+         }) {
         const auto schema = validator.compile(boost::json::parse(text));
         BOOST_TEST(!schema.has_value() && schema.error().code == js::errc::reference_cycle);
     }

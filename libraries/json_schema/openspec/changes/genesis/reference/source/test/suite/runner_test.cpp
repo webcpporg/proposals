@@ -193,17 +193,24 @@ void draft_4_cases_of_openapi() {
     const auto only = [](std::string_view schema) {
         return suite::schema_object_only(boost::json::parse(schema));
     };
-    for (const std::string_view kept :
-         {"{}", R"({"properties":{"definitions":{"type":"string"}},"additionalProperties":false})",
-          R"({"allOf":[{"$ref":"#"}],"items":{"not":{"enum":[{"id":1}]}}})",
-          R"({"maximum":3,"exclusiveMaximum":true,"default":{"$schema":1}})"}) {
+    for (const std::string_view kept : {
+             "{}",
+             R"({"properties":{"definitions":{"type":"string"}},"additionalProperties":false})",
+             R"({"allOf":[{"$ref":"#"}],"items":{"not":{"enum":[{"id":1}]}}})",
+             R"({"maximum":3,"exclusiveMaximum":true,"default":{"$schema":1}})",
+         }) {
         BOOST_TEST(only(kept));
     }
-    for (const std::string_view left :
-         {R"({"definitions":{}})", R"({"properties":{"a":{"patternProperties":{}}}})",
-          R"({"items":[{}]})", R"({"type":["string","null"]})", R"({"not":{"type":"null"}})",
-          R"({"anyOf":[{"id":"a"}]})", R"({"additionalProperties":{"dependencies":{}}})",
-          R"({"$ref":"http://localhost:1234/draft4/integer.json"})"}) {
+    for (const std::string_view left : {
+             R"({"definitions":{}})",
+             R"({"properties":{"a":{"patternProperties":{}}}})",
+             R"({"items":[{}]})",
+             R"({"type":["string","null"]})",
+             R"({"not":{"type":"null"}})",
+             R"({"anyOf":[{"id":"a"}]})",
+             R"({"additionalProperties":{"dependencies":{}}})",
+             R"({"$ref":"http://localhost:1234/draft4/integer.json"})",
+         }) {
         BOOST_TEST(!only(left));
     }
 }
