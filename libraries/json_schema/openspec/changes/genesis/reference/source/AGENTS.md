@@ -94,6 +94,12 @@ change is checked against.
   does.
 - **Targets.** Every test declares native, wasip2, wasip3 and emscripten,
   unless its Jamfile says why not.
+- **A crash the fuzzer finds.** The log of the lane `fuzz` prints the input in
+  base64. Decode it into a file of `test/fuzz/regressions/`, named for what
+  was wrong, see `fuzz_regressions` fail with it, then correct the library.
+  The corpus is made from the suite at each run and never committed.
+- **Bowtie's version.** `bowtie/README.md` alone pins it. The target
+  `libs/json_schema/bowtie//bowtie` is no lane, since the CI has no Bowtie.
 - **The benchmark's machine.** The benchmark is run on demand on the owner's
   machine, never in CI, whose machines are not stable enough to time. The
   owner commits its results; the page's table and chart are generated from

@@ -43,6 +43,20 @@ schemas that the emitter refuses.
 
 The other tests prove the rest of the page: the numbers against an exact
 oracle, the regex backend against V8 (<<json_schema-regex>>), what each call
-allocates, hostile input, and one compiled schema shared by threads, run
-under ThreadSanitizer and AddressSanitizer in lanes of their own. The matrix
-of every lane is at https://webcpporg.github.io/report/.
+allocates, hostile input, and one compiled schema shared by threads. The
+threads' tests also run under ThreadSanitizer, and the regex backends' under
+AddressSanitizer too, in lanes of their own.
+
+The lane `fuzz` gives the loader, and a schema with an instance, to libFuzzer
+on Linux, under AddressSanitizer and UndefinedBehaviorSanitizer, starting from
+the suite's cases. Beside no crash, it asks that a schema that compiles also
+loads, and that `is_valid` and every mode of `validate` agree. An input that
+ever failed is kept, and the test `fuzz_regressions` gives it to the library
+again on every target.
+
+`bowtie/` holds json_schema's harness for https://bowtie.report[Bowtie], which
+compares the JSON Schema implementations of many languages. Its transcript is
+an example, checked on every target; `b2 libs/json_schema/bowtie//bowtie` runs
+Bowtie itself against the harness's container.
+
+The matrix of every lane is at https://webcpporg.github.io/report/.

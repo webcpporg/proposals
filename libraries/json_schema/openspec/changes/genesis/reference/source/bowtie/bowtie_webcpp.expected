@@ -1,0 +1,12 @@
+{"version":1,"implementation":{"name":"webcpp-json-schema","language":"c++","homepage":"https://webcpporg.github.io/webcpp/libs/json_schema/","issues":"https://github.com/webcpporg/json_schema/issues","source":"https://github.com/webcpporg/json_schema","dialects":["https://json-schema.org/draft/2020-12/schema","https://json-schema.org/draft/2019-09/schema","http://json-schema.org/draft-07/schema#","http://json-schema.org/draft-06/schema#","http://json-schema.org/draft-04/schema#"]}}
+{"ok":true}
+{"seq":1,"results":[{"valid":false},{"valid":true}]}
+{"seq":"2f","results":[{"valid":false},{"valid":true}]}
+{"seq":3,"errored":true,"context":{"message":"no resource for the reference: http://example.com/int, at /$ref"}}
+{"seq":4,"errored":true,"context":{"message":"the URI is not a URI reference: int, at int"}}
+{"seq":5,"results":[{"valid":true,"annotations":[{"keyword":"default","instanceLocation":"/x y","absoluteKeywordLocation":"http://example.com/a#/properties/x%20y/default","annotation":1},{"keyword":"properties","instanceLocation":"","absoluteKeywordLocation":"http://example.com/a#/properties","annotation":["x y"]},{"keyword":"title","instanceLocation":"","absoluteKeywordLocation":"http://example.com/a#/title","annotation":"t"}]},{"valid":false,"annotations":[]}]}
+{"ok":true}
+{"seq":6,"results":[{"valid":false}]}
+{"ok":true}
+{"seq":7,"results":[{"valid":true}]}
+{"ok":false}
