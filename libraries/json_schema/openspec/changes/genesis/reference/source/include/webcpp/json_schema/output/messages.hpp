@@ -21,6 +21,7 @@
 #include <boost/json/object.hpp>
 #include <boost/json/value.hpp>
 
+#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstddef>
@@ -432,15 +433,29 @@ void append_value(String& out, const boost::json::value& v) {
     out.append(ellipsis);
 }
 
-/** The JSON type name of `v`, as `type` writes it: `integer` for an integral number. */
-inline std::string_view type_name(const boost::json::value& v) noexcept {
+/** Whether `types`, the value of a `type`, holds `integer`. */
+inline bool names_integer(const boost::json::value& types) noexcept {
+    const auto is_integer = [](const boost::json::value& name) {
+        const auto* text = name.if_string();
+        return text != nullptr && *text == "integer";
+    };
+    const auto* many = types.if_array();
+    return many == nullptr ? is_integer(types) : std::ranges::any_of(*many, is_integer);
+}
+
+/**
+ The JSON type name of `v`, which a `type` of the value `types` refused: `integer` for an integral
+ number, but `number` when that was asked for, as `1.0` is no integer in draft 4.
+*/
+inline std::string_view type_name(const boost::json::value& v,
+                                  const boost::json::value& types) noexcept {
     switch (v.kind()) {
         case boost::json::kind::null: return "null";
         case boost::json::kind::bool_: return "boolean";
         case boost::json::kind::object: return "object";
         case boost::json::kind::array: return "array";
         case boost::json::kind::string: return "string";
-        default: return is_integer_value(v, true) ? "integer" : "number";
+        default: return is_integer_value(v, true) && !names_integer(types) ? "integer" : "number";
     }
 }
 
@@ -512,7 +527,7 @@ bool append_parameter(String& out, std::string_view name, const error& e) {
         }
     } else if (name == "received") {
         if (e.kind() == error_kind::type) {
-            out.append(type_name(e.received()));
+            out.append(type_name(e.received(), e.expected()));
         } else {
             append_value(out, e.received());
         }

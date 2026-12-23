@@ -67,6 +67,20 @@ void templates_are_filled() {
                   "Expected unique items but items 0, 2 are equal.");
 }
 
+// `1.0` is an integer but in draft 4, whose message must not find the type it asked for.
+void the_received_type_is_never_the_expected_one() {
+    const js::validator_for<js::draft4> draft4;
+    const auto in_draft4 = [&](std::string_view schema, std::string_view instance) {
+        const auto s = draft4.compile(boost::json::parse(schema));
+        const auto outcome = s->validate(boost::json::parse(instance));
+        return std::string(outcome->message(outcome->errors()[0]));
+    };
+    BOOST_TEST_EQ(in_draft4(R"({"type": "integer"})", "1.0"), "Expected integer but found number.");
+    BOOST_TEST_EQ(in_draft4(R"({"type": ["null", "integer"]})", "1.0"),
+                  "Expected null or integer but found number.");
+    BOOST_TEST_EQ(in_draft4(R"({"type": "string"})", "1"), "Expected string but found integer.");
+}
+
 void a_cut_never_splits_a_code_point() {
     std::string dragons = "\"";
     for (int i = 0; i < 30; ++i) {
@@ -294,6 +308,7 @@ void a_golden_for_the_depth_limit() {
 int main() {
     the_table_is_whole();
     templates_are_filled();
+    the_received_type_is_never_the_expected_one();
     a_cut_never_splits_a_code_point();
     a_hook_replaces_the_templates();
     a_golden_per_kind_first();

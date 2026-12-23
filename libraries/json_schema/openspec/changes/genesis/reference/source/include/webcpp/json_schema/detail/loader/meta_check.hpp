@@ -330,8 +330,7 @@ private:
         return fault;
     }
 
-    /** Compiles `schema`, unchecked, with `options` and the dialects of `dialects`, in
-     * `allocator`. */
+    /** Compiles `schema`, unchecked, in the dialects of `dialects`, with `options`. */
     result<compiled_handle<Traits>> compile_value(const boost::json::value& schema,
                                                   const exact_table<Traits>* exact,
                                                   dialect_finder<Traits>& dialects,

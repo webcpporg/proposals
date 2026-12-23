@@ -13,6 +13,7 @@
 #include "require.hpp"
 
 #include <boost/core/lightweight_test.hpp>
+#include <boost/json/parse.hpp>
 #include <boost/json/value.hpp>
 
 #include <array>
@@ -385,7 +386,9 @@ void integers_by_value() {
     BOOST_TEST(!js::detail::is_integer_value(boost::json::value(1.0), false));
     BOOST_TEST(!js::detail::is_integer_value(boost::json::value(-0.0), false));
     BOOST_TEST(!js::detail::is_integer_value(boost::json::value(9007199254740992.0), false));
-    BOOST_TEST(!js::detail::is_integer_value(boost::json::value(-9223372036854775808.0), false));
+    // -2^63 as a double: the integer one below it rounds there, and it is itself an int64_t.
+    BOOST_TEST(boost::json::parse("-9223372036854775808").is_int64());
+    BOOST_TEST(js::detail::is_integer_value(boost::json::parse("-9223372036854775809"), false));
     BOOST_TEST(js::detail::is_integer_value(boost::json::value(18446744073709551616.0), false));
     BOOST_TEST(js::detail::is_integer_value(boost::json::value(1.2345678910111213e52), false));
     BOOST_TEST(js::detail::is_integer_value(boost::json::value(-1.2345678910111213e52), false));
