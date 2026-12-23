@@ -513,7 +513,9 @@ with a slice of the suite passing on every target.
   2020-12, `ignored` (inert) in drafts 4 to 7, refused in OpenAPI 3.0.
   `reject` leaves an `x-` name as the dialect has it.
 - **PD3:** `ir::equivalent` is modulo the emitter's rewrites.
-- **PD4:** a `$ref` with evaluated siblings is emitted as `allOf` in drafts 4 to 7 and OpenAPI.
+- **PD4:** a `$ref` with evaluated siblings is emitted as `allOf` in drafts 4 to 7 and OpenAPI. In
+  drafts 4 to 7 so is one beside an id or an anchor, or definitions that hold one (2026-12-22):
+  those dialects read none of them there.
 - **PD5:** `error_kind::schema` (41) is reserved; no keyword raises it.
 - **PD7:** draft 4's `integer`: an integral double outside both 64-bit ranges counts as an
   integer (`1e60`, the one stated deviation).

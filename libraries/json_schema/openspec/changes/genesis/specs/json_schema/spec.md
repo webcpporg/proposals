@@ -922,15 +922,25 @@ A user keyword's `check` error SHALL refuse the load naming the keyword. Its `va
 - **THEN** the global count is zero both times and every block is given back
 
 ### Requirement: Unrepresentable features
-What a target cannot express SHALL be `errc::unrepresentable` naming the node by default. Under `unrepresentable::drop` the keyword MUST be left out and its name added to the node's `"x-webcpp-dropped"` array. A `$ref` with evaluated siblings is written in `allOf` in drafts 4 to 7. OpenAPI 3.0 SHALL use that form for any emitted siblings, including annotations and drop reports.
+What a target cannot express SHALL be `errc::unrepresentable` naming the node by default. Under `unrepresentable::drop` the keyword MUST be left out and its name added to the node's `"x-webcpp-dropped"` array. In drafts 4 to 7 a `$ref` SHALL be written in `allOf` when the node also has siblings that assert, an `$id` or an anchor, or definitions that hold one, since those dialects read nothing beside a `$ref`. OpenAPI 3.0 SHALL use that form for any emitted siblings, including annotations and drop reports.
 
 OpenAPI 3.0 SHALL emit built-in keywords only when its Schema Object or Reference Object has a form for them. Raw unknown and user keywords MUST be specification extensions named with `x-`. Keywords recorded as ignored are omitted when emitting to OpenAPI 3.0.
+
+An unknown keyword MUST NOT be written under a name the target reads as its own keyword by default, `definitions` and `dependencies` in 2019-09 and 2020-12 included.
 
 New drop names SHALL follow any existing array of strings at the node. When a new drop report replaces a value of a different shape, it SHALL also list `x-webcpp-dropped` to record that loss. If there are no new drops, the existing value is written as an ordinary annotation.
 
 #### Scenario: unevaluatedProperties to draft 7
 - **WHEN** `{"unevaluatedProperties": false}` is emitted as draft 7 with the default options
 - **THEN** the result is `unrepresentable`, naming the node
+
+#### Scenario: A reference in a node with an identifier emitted to draft 7
+- **WHEN** `{"$id": "http://y/b", "$ref": "#/$defs/c", "$defs": {"c": {}}}` is emitted as draft 7
+- **THEN** the reference is in `allOf`, and `$id` and `definitions` stand beside it
+
+#### Scenario: dependencies read with the compatibility keywords off
+- **WHEN** `{"dependencies": {"a": ["b"]}}` is loaded as 2020-12 with `compatibility_keywords` off and emitted as 2020-12
+- **THEN** the result is `unrepresentable`, since a reload with the default options would evaluate it
 
 #### Scenario: A contains bound emitted to Draft 7
 - **WHEN** `{"contains": {"type": "string"}, "minContains": 2}` is emitted as Draft 7
@@ -945,13 +955,17 @@ New drop names SHALL follow any existing array of strings at the node. When a ne
 - **THEN** error mode refuses the unsupported forms, and drop mode reports and omits both keywords because the additional property constraint would apply to more names on its own
 
 ### Requirement: Shared nodes, cycles and order in emitted schemas
-A node reached more than once, or by a cycle, SHALL be written once under the target's definitions (its `defs` name, else `__schema<N>` in order of first reach) and referenced by `$ref`. Keys MUST follow the IR's order with `$schema`, `$id`, `$anchor`, `$dynamicAnchor` first, identical byte for byte for the same IR; the emitter is iterative.
+A node reached more than once, or by a cycle, SHALL be written once under the target's definitions (its `defs` name, else `__schema<N>` in order of first reach) and referenced by `$ref`. Keys MUST follow the IR's order with `$schema`, `$id`, `$anchor`, `$dynamicAnchor` first, identical byte for byte for the same IR; the emitter is iterative. When the emitted root is not the root of its resource and an embedded resource refers back into that resource, the output SHALL declare the resource's URI.
 
 For OpenAPI 3.0, references SHALL use paths in `#/components/schemas/`. A node that needs to be referenced MUST have a component location, including the node selected as the emitted root. Component names preserve legal definition names and use distinct generated names for definitions whose names OpenAPI 3.0 cannot use.
 
 #### Scenario: A reference to the emitted OpenAPI 3.0 root
 - **WHEN** a retained schema refers to the node selected as the emitted root
 - **THEN** the root body is written once in `emitted::components`, and `emitted::schema` and the reference to the root both point to that component
+
+#### Scenario: A subschema an embedded resource refers back to
+- **WHEN** a subschema is emitted alone, and a resource it embeds refers to another schema of the subschema's resource
+- **THEN** the output declares that resource's URI as its `$id` and reloads without the registry
 
 #### Scenario: Two emits of one IR
 - **WHEN** one document is emitted twice into the same dialect
