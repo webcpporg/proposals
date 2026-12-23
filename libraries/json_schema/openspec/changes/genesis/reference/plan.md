@@ -13349,11 +13349,10 @@ $G commit -m "json_schema: a fuzz lane over the loader and the validator, with r
 
 ### Task E5.8: The Bowtie harness and its lane
 
-> **Built 2026-12-23; it waits for the owner's pin of Bowtie.** Tried with Bowtie 2026.11.4 on
-> Podman: the smoke test works in the five drafts, the suite's 5,580 tests fail only where
-> `test/known_failures/` says, the bignum refusal of each draft, and the 78 annotation cases pass.
-> `bowtie/README.md` still says `Bowtie: unpinned`, so the target refuses to run. It differs from
-> the text below:
+> **Done 2026-12-23,** with Bowtie pinned at 2026.11.4 by the owner (decision 4). On Podman: the
+> smoke test works in the five drafts, the suite's 5,580 tests fail only where
+> `test/known_failures/` says, the bignum refusal of each draft, and the 78 annotation cases
+> pass. It differs from the text below:
 >
 > - The harness is in `bowtie/`, as the specification says, and `example/Jamfile` names it there. It
 >   answers `"output": "annotations"` too, a field that the protocol now has in each `run`.
@@ -13368,8 +13367,7 @@ $G commit -m "json_schema: a fuzz lane over the loader and the validator, with r
 > - It is the explicit target `libs/json_schema/bowtie//bowtie`, not a `webcpp.lane` of
 >   `test/bowtie/`: the CI runs every declared lane, and it has no Bowtie (PD9).
 
-Runs alongside E5.1 to E5.7 (slug `bowtie`). Its lane waits for the owner's
-Bowtie pin (decision 4); the harness and its transcript do not.
+Runs alongside E5.1 to E5.7 (slug `bowtie`).
 
 **Files:**
 - Create:
@@ -15963,8 +15961,8 @@ whose schemas are not 3.0's, is refused as before.
 3. **The benchmark's pins** (AGENTS chapter 6): the benchmark's commit,
    Blaze's commit (AGPL, run in its container, never linked) and ajv's
    version. E5.16 waits.
-4. **Bowtie's pin**, and whether its lane stays local (PD9). E5.8's lane
-   waits; its harness does not.
+4. **Bowtie's pin**, and whether its lane stays local (PD9).
+   - Decided on 2026-12-23: 2026.11.4, on demand and in no lane of the CI.
 5. **Amendment A2** (`format_entry::check_in`), and the reading of
    amendment A1, which the controller may settle as the ruling's intent.
 6. **E5.8b's references and pins.** Added on 2026-12-19 with Hyperjump as

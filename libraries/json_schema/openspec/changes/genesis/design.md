@@ -589,5 +589,4 @@ Rollback: the change is a proposal; withdrawing it archives
 - The owner's go to revive the library, and where its canonical local repository lives now.
 - Amendment A1 (numbers, the exact decimal of the shortest text), which E1.2 implements; and A2
   (`format_entry::check_in`), which E5.5 needs.
-- jsonschema-benchmark's missing licence, the benchmark's pins (its commit, Blaze, ajv) and
-  Bowtie's pin.
+- jsonschema-benchmark's missing licence, the benchmark's pins (its commit, Blaze, ajv).
