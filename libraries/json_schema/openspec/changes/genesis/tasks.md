@@ -81,7 +81,7 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [ ] 5.8b Verdicts compared with Hyperjump and Corvus over generated schemas, the own lane `differential` (plan: Task E5.8b)
 - [x] 5.9 Content (plan: Task E5.9)
 - [x] 5.10 Allocation, over every dialect, formats and patterns, with Boost.Regex's stated exception (plan: Task E5.10)
-- [ ] 5.11 Round trips for every dialect, annotations and output of 2019-09 (plan: Task E5.11)
+- [x] 5.11 Round trips for every dialect, annotations and output of 2019-09 (plan: Task E5.11)
 - [ ] 5.12 Two plans, `explain()`, and `enum` as a hash table (plan: Task E5.12)
 - [ ] 5.13 The flag plan's optimizations (plan: Task E5.13)
 - [ ] 5.14 Inlined references and the static `unevaluated*` filter (plan: Task E5.14)

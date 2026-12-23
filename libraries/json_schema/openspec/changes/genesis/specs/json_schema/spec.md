@@ -628,13 +628,17 @@ At the end of E1 the IR headers (`ir/ids.hpp`, `ir/number.hpp`, `ir/keyword.hpp`
 - **THEN** the merge stops before it fast-forwards
 
 ### Requirement: Structural equivalence of IRs
-`ir::equivalent(a, node, b, node)` SHALL compare two graphs structurally (kinds, payloads, constants by JSON equality, numbers by value, the reached graph including cycles), ignoring names, sources, pointers, resource URIs, `defs` and `ignored` keywords, and treating a lone `ref` (and an `all_of` of one) as transparent.
+`ir::equivalent(a, node, b, node)` SHALL compare two graphs structurally (kinds, payloads, constants by JSON equality, numbers by value, the reached graph including cycles), ignoring names, sources, pointers, resource URIs, `defs` and `ignored` keywords, and treating a lone `ref` (and an `all_of` of one) as transparent. In OpenAPI 3.0, whose arrays must have an `items`, an empty one beside a `type` of `array` SHALL compare as none, since the emitter supplies it.
 
 For a dynamic reference it SHALL compare the form, anchor name, bookended flag and initial target. For a bookended reference it SHALL also compare the target selected by the outermost binding on each path. Every resource entered on the path contributes its dynamic anchors, including resources of transparent nodes. A shadowed initial target is compared structurally.
 
 #### Scenario: Equivalence after a round trip
 - **WHEN** a schema is loaded, emitted in its own dialect and reloaded
 - **THEN** `equivalent` holds between the two roots
+
+#### Scenario: The items of an array in OpenAPI 3.0
+- **WHEN** `{"type": "array"}` and `{"type": "array", "items": {}}` are compared
+- **THEN** they are equivalent as OpenAPI 3.0 schemas, and not as schemas of 2020-12, where `items` annotates
 
 #### Scenario: A scope changes a dynamic reference's target
 - **WHEN** the same bookended reference is reached through two callers and one of their resources changes the outermost binding to a different schema
@@ -1087,11 +1091,15 @@ For OpenAPI 3.0, references SHALL use paths in `#/components/schemas/`. A node t
 - **THEN** the two serialized results are identical
 
 ### Requirement: The round trip
-Every suite schema of every runner SHALL load, emit into its own dialect, reload without the registry it was compiled with to an equivalent IR, and give every test the same verdict, but for the refusals listed as known failures. An entry SHALL be recorded only for the exact kind, code, location and detail of a refusal, in a test, that a reason accounts for. Emitting into each other dialect MUST give the same verdicts where `emit` succeeds; an unrepresentable case is counted and reported, not failed.
+Every suite schema of every runner SHALL load, emit into its own dialect, reload without the registry it was compiled with to an equivalent IR, and give every test the same verdict, but for the refusals listed as known failures. An entry SHALL be recorded only for the exact kind, code, location and detail of a refusal, in a test, that a reason accounts for. What is emitted as OpenAPI 3.0 SHALL be reloaded with its components in a whole document, which the schema's references point into, as a program places them. Emitting every schema of a dialect's required tests into each other dialect MUST give the same verdicts where `emit` succeeds; an unrepresentable case is counted and reported, not failed.
 
-#### Scenario: The 2020-12 suite round trip
-- **WHEN** the round-trip mode of the 2020-12 runner runs
+#### Scenario: A dialect's suite round trip
+- **WHEN** the round-trip runner of a dialect runs
 - **THEN** every case not listed as a known failure reloads equivalent and every verdict is unchanged
+
+#### Scenario: Between two dialects
+- **WHEN** the schemas of draft 7's required tests are emitted into draft 4 and compiled again
+- **THEN** each gives every instance the verdict it gave in draft 7, and those that draft 4 has no form for are counted
 
 #### Scenario: A document lost by the emitter
 - **WHEN** a schema that refers to a registered document is emitted without that document and compiled again by the round trip

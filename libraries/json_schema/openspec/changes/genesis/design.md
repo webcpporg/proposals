@@ -468,8 +468,9 @@ evaluated siblings as `allOf` in drafts 4 to 7 (PD4), and treats what the target
 as `errc::unrepresentable` (default) or drops it into `"x-webcpp-dropped"`. OpenAPI 3.0's
 shared nodes come back in `emitted::components`. The output lives in the storage the options name,
 else in an arena `emitted` owns, so that a deep output, or a refused one, dies without recursion
-(D20). Proven by a round trip of the whole suite:
-load, emit, reload, equivalent IR (`ir::equivalent`) and identical verdicts.
+(D20). Proven by a round trip of every dialect's whole suite:
+load, emit, reload, equivalent IR (`ir::equivalent`) and identical verdicts; and, between the
+dialects, by the verdicts of the required tests, which stay the same.
 
 ### D20. Deep input, allocation and exceptions
 
@@ -518,7 +519,8 @@ with a slice of the suite passing on every target.
 - **PD2:** an unknown keyword's IR kind carries its meaning: `unknown` (annotates) in 2019-09 and
   2020-12, `ignored` (inert) in drafts 4 to 7, refused in OpenAPI 3.0.
   `reject` leaves an `x-` name as the dialect has it.
-- **PD3:** `ir::equivalent` is modulo the emitter's rewrites.
+- **PD3:** `ir::equivalent` is modulo the emitter's rewrites, the empty `items` that it supplies
+  for an array of OpenAPI 3.0 among them (E5.11).
 - **PD4:** a `$ref` with evaluated siblings is emitted as `allOf` in drafts 4 to 7 and OpenAPI. In
   drafts 4 to 7 so is one beside an id or an anchor, or definitions that hold one (2026-12-22):
   those dialects read none of them there.

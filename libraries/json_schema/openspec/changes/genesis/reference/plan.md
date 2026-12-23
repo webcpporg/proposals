@@ -9830,6 +9830,8 @@ defined modulo exactly those rewrites:
    child. It is transparent when it is the node's only comparable keyword.
 4. `ignored` keywords are not compared, and neither are `name`, `source`,
    pointers and resource URIs (spec 5.4).
+5. In OpenAPI 3.0 an empty `items` beside a `type` of `array` is as none, for
+   the emitter supplies it (E5.11).
 
 The dynamic reference comparison preserves the form, anchor name, bookended
 flag and initial target's structure. For bookended references it also compares
@@ -14177,6 +14179,21 @@ $G commit -m "json_schema: no global allocation across every dialect, formats, c
 ```
 
 ### Task E5.11: Round trips for every dialect, annotations and output of 2019-09
+
+> **Done 2026-12-23.** It differs from the text below:
+>
+> - `suite_round_trip.cpp` is compiled for the six dialects, 2020-12 too, whose own program it
+>   replaces;
+> - what is emitted as OpenAPI 3.0 is read again with its components in a whole document (E5.4),
+>   so that only the schema's own references are rewritten;
+> - `ir::equivalent` has a fifth rule, for the empty `items` that the emitter supplies there. It is
+>   all that the round trips found: no verdict changes, in a dialect or between two;
+> - the lists hold the permanent case of `optional/bignum.json` and, in 2019-09, the vocabulary
+>   case that 2020-12 has; OpenAPI 3.0's is empty;
+> - between the dialects the suite's remotes are registered, so that the cases that refer to them
+>   run too, and a pair that emits nothing fails;
+> - the assertions of the annotation suite are counted exactly: 84 in 2020-12, 62 in 2019-09, and
+>   31, 23 and 17 in drafts 7, 6 and 4.
 
 After E5.10.
 
