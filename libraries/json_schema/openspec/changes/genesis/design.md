@@ -532,6 +532,9 @@ with a slice of the suite passing on every target.
 - **PD16:** with `validate_schema`, the meta-schema check runs before the walk; `load()` never
   checks.
 - **PD17:** the URL policy links `/webcpp//boost_url`.
+- **PD19:** a reference into a whole OpenAPI 3.0 document, `#/components/schemas/Pet`, names the
+  Schema Object there (owner, 2026-12-23). Only the schemas that references reach are read and
+  checked, not the document around them. E5.4 does it; until then `source/` refuses the document.
 
 ## Risks / Trade-offs
 
@@ -586,7 +589,5 @@ Rollback: the change is a proposal; withdrawing it archives
 - The owner's go to revive the library, and where its canonical local repository lives now.
 - Amendment A1 (numbers, the exact decimal of the shortest text), which E1.2 implements; and A2
   (`format_entry::check_in`), which E5.5 needs.
-- How an OpenAPI 3.0 program refers into its whole document. A document in the registry is read
-  as a schema, so `#/components/schemas/Pet` in one is refused (E5.4 is where it would change).
 - jsonschema-benchmark's missing licence, the benchmark's pins (its commit, Blaze, ajv) and
   Bowtie's pin.

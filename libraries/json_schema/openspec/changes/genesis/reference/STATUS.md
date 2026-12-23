@@ -52,7 +52,7 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E5.0a | done: 2019-09, draft 7 and draft 6 load, each by its own table and rules (the plan's note says where the code differs) |
 | E5.0b | done: draft 4 and OpenAPI 3.0 load, `validator` holds the six dialects, each has its runner, and no verdict is wrong in any (the plan's note says where the code differs) |
 | E5.1 | done: `$recursiveRef` at run time and in the emitter (the plan's note says where the code differs) |
-| E5, P | the rest not started |
+| E5, P | the rest not started; E5.4 also makes a reference into a whole OpenAPI document work (owner, 2026-12-23) |
 
 ## What was measured
 

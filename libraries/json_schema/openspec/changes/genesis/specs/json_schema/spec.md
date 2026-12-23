@@ -700,15 +700,21 @@ In drafts 4, 6, 7 and OpenAPI 3.0 a `$ref` SHALL make every sibling keyword `ign
 - **THEN** the instance is valid
 
 ### Requirement: OpenAPI 3.0's Schema Object
-In OpenAPI 3.0, `nullable: true` beside `type` SHALL add `null` to the type set and keep the keyword as `ignored`; `nullable` without `type` is `ignored`; `discriminator`, `example`, `xml` and `externalDocs` MUST load as annotations. OpenAPI 3.0 is chosen only by `default_dialect` or by standing first in the list. It has no resources and no anchors: `$schema`, `id` and `$id` inside a schema are unknown names. A whole OpenAPI document is no schema: one that a reference leads into SHALL be refused as a schema is, by its first name that is no keyword.
+In OpenAPI 3.0, `nullable: true` beside `type` SHALL add `null` to the type set and keep the keyword as `ignored`; `nullable` without `type` is `ignored`; `discriminator`, `example`, `xml` and `externalDocs` MUST load as annotations. OpenAPI 3.0 is chosen only by `default_dialect` or by standing first in the list. It has no resources and no anchors: `$schema`, `id` and `$id` inside a schema are unknown names.
+
+A document of the registry or the resolver whose root has an `openapi` member that begins `3.0.` is a whole OpenAPI document. A JSON Pointer into one, as `#/components/schemas/Pet`, SHALL name the Schema Object there, read and checked as an OpenAPI 3.0 schema, whose own references resolve in the whole document. The rest of the document MUST be neither read nor checked. The document itself is no schema, so a reference to its root MUST be refused.
 
 #### Scenario: A nullable string
 - **WHEN** an OpenAPI 3.0 schema `{"type": "string", "nullable": true}` validates `null`
 - **THEN** the instance is valid
 
 #### Scenario: A reference into a whole document
-- **WHEN** an OpenAPI 3.0 schema refers to `urn:api#/components/schemas/a` and the registry holds the whole document as `urn:api`
-- **THEN** the compile fails with `meta_schema_violation` at `urn:api#/openapi`
+- **WHEN** an OpenAPI 3.0 schema refers to `urn:api#/components/schemas/a`, the registry holds the whole document as `urn:api`, and `a` refers to `#/components/schemas/b`
+- **THEN** the schema compiles, and an instance is judged by both
+
+#### Scenario: A reference to a whole document's root
+- **WHEN** an OpenAPI 3.0 schema refers to `urn:api` and the registry holds a whole document there
+- **THEN** the compile fails, naming `urn:api`
 
 ### Requirement: Exact numbers inside nested resources
 The loader SHALL look a number up in `parse`'s table of exact numbers by its pointer from the document's root, and refusals MUST name that pointer, while a node's `pointer` is from its resource's root; the walk carries both when a nested resource starts its own chain.

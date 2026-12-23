@@ -11518,7 +11518,8 @@ $G commit -m "json_schema: the keyword tables and resource rules of 2019-09, dra
 > - counted natively, passed and known: 2019-09 1418 and 875, draft 7 1036 and 804, draft 6 946 and
 >   410, draft 4 717 and 292, OpenAPI 3.0 423 and 0; none unexpected, none stale;
 > - for E5.4: a document of the registry is read as a schema, so a reference into a whole OpenAPI
->   document (`#/components/schemas/Pet`) is refused. `loader_openapi3_0_test` pins it.
+>   document (`#/components/schemas/Pet`) is refused. `loader_openapi3_0_test` pins it until E5.4
+>   supports it (PD19).
 
 After E5.0a, alone. Waits for the owner's decision 1, which covers the
 OpenAPI 3.0 schema (Apache-2.0).
@@ -12539,6 +12540,21 @@ $G commit -m "json_schema: draft 4 whole, integers by their representation, prov
 
 Runs alongside E5.1 to E5.3 and E5.5 to E5.8 (slug `openapi`). Written for
 decision 1's (a), as E5.0b is; under (b) nothing here changes.
+
+> **Added by the owner on 2026-12-23 (PD19): a reference into a whole OpenAPI document works.** Do
+> it first, test first, as Step 0:
+> - a document of the registry or the resolver whose root has an `openapi` that begins `3.0.` is not
+>   walked or checked as a schema. A JSON Pointer into it names a Schema Object, or a Reference
+>   Object, which is checked against the definition and walked as OpenAPI 3.0;
+> - what that schema refers to with `#/components/schemas/b` is found in the same document, and
+>   checked when it is reached, once;
+> - a reference to the document's root is refused, as is a pointer to nothing;
+> - a fault keeps its full place, `urn:api#/components/schemas/a/maxLength`;
+> - `loader_openapi3_0_test`'s `a_whole_document_is_no_schema` pins the refusal of today: it
+>   becomes these cases, with a chain, a cycle, a shared schema and a resolver's document;
+> - the emitter writes such a schema into `emitted::components`, under its name in the document
+>   when that is free, and the round trip holds;
+> - the guide's paragraph on whole documents, in `doc/compiling.adoc`, is rewritten.
 
 **Files:**
 - Create: `test/openapi_test.cpp`,
@@ -15864,6 +15880,12 @@ Corvus, pinned through npm, answer generated schemas, and
 beside the suite and changes no requirement; the conformance chapter
 states it with every recorded difference.
 
+**PD19. A reference into a whole OpenAPI 3.0 document (E5.4),** decided by
+the owner on 2026-12-23: `#/components/schemas/Pet` names the Schema Object
+there. Only the schemas that references reach are read and checked, so a
+fault elsewhere in the document refuses nothing. A document of OpenAPI 3.1,
+whose schemas are not 3.0's, is refused as before.
+
 ## What the owner must decide
 
 1. **Third-party text inside a BSL-1.0 repository.** The bundled
@@ -15878,8 +15900,8 @@ states it with every recorded difference.
      generate the headers into the build directory; then the library is
      not usable from its headers alone without that step.
    - E2.2 and E5.0b are written for (a), with (b) named in each.
-   - Decided for the meta-schemas, 2026-12-16: (a). The OpenAPI schema's
-     licence is still open.
+   - Decided: (a), for the meta-schemas on 2026-12-16 and for the OpenAPI
+     schema on 2026-12-22.
 2. **jsonschema-benchmark has no licence** (no LICENSE at `724607b`).
    - Recommended: clone it at run time into `.local/`, never into the
      repository, publish only our `results.json`, and ask sourcemeta to add
