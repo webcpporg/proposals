@@ -23,7 +23,7 @@ draft says by default.
 
 It needs Docker or Podman, and Bowtie on `PATH` at this version:
 
-Bowtie: unpinned
+Bowtie: 2026.11.4
 
 One way to have it, without installing it for good:
 
