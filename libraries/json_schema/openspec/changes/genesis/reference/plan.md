@@ -13063,6 +13063,23 @@ $G commit -m "json_schema: user vocabularies, checked at load, called by the pla
 
 ### Task E5.7: The fuzz lane
 
+> **Done 2026-12-23,** by codecs' convention for a fuzz lane, so it differs from the text below:
+>
+> - `test/fuzz/fuzz.mjs`, run by `webcpp.drive`, makes the corpus from the suite's cases at each
+>   run, fuzzes each target for 40 seconds with a fixed seed, and prints an artifact in base64. There
+>   is no `seed.hpp`, and nothing of the suite is committed.
+> - The first byte of an input names its dialect, so the six are fuzzed, not 2020-12 alone.
+> - `bodies.hpp` asks more than no crash: a schema that compiles also loads, `is_valid` agrees with
+>   `validate` under each `collect`, and the verbose report writes. `fuzz_regressions` also checks
+>   that the bodies reach a verdict, so that a lane that refuses every input cannot pass unseen.
+> - The threads test of one compiled schema runs in the lane `threads-tsan`, which was there, and so
+>   on macOS too.
+>
+> The lane passed with Clang 18 on Linux arm64, 0.9 million inputs a target, and a campaign of 15
+> minutes with another seed, 36 million inputs, found nothing. For E5.20, in the superproject:
+> `tools/ci/matrix.py`'s `OWN_LANE_PACKAGES` needs `('json_schema', 'fuzz', 'native'):
+> ('llvm-18', 'libclang-rt-18-dev')`, and its comment and `matrix_test.py` the same.
+
 Runs alongside E5.1 to E5.6 and E5.8 (slug `fuzz`).
 
 **Files:**
@@ -13331,6 +13348,25 @@ $G commit -m "json_schema: a fuzz lane over the loader and the validator, with r
   Expected: `lanes: green`, `lint: clean`.
 
 ### Task E5.8: The Bowtie harness and its lane
+
+> **Built 2026-12-23; it waits for the owner's pin of Bowtie.** Tried with Bowtie 2026.11.4 on
+> Podman: the smoke test works in the five drafts, the suite's 5,580 tests fail only where
+> `test/known_failures/` says, the bignum refusal of each draft, and the 78 annotation cases pass.
+> `bowtie/README.md` still says `Bowtie: unpinned`, so the target refuses to run. It differs from
+> the text below:
+>
+> - The harness is in `bowtie/`, as the specification says, and `example/Jamfile` names it there. It
+>   answers `"output": "annotations"` too, a field that the protocol now has in each `run`.
+> - A document of the `registry` that is refused is the case's error, not passed over.
+> - Bowtie's `suite` command no longer reads the layout of the pinned suite, `tests/<draft>/`, so
+>   `bowtie/suite.py` writes the cases for `bowtie run`, each named by its file, and reads the report,
+>   whose cases and results are records apart, joined by `seq`. It replaces `compare.py`, and
+>   `suite_test.py` tests it. Bowtie exits with 0 whatever the answers are, so it alone is the
+>   verdict. The files that need `format` or content to assert are left out: Bowtie passes no option.
+> - The image has Boost.Regex in webcpp's configuration, no SRELL, and GCC 15 of Alpine 3.23, pinned
+>   by digest. The engine is Docker or Podman, as Bowtie chooses.
+> - It is the explicit target `libs/json_schema/bowtie//bowtie`, not a `webcpp.lane` of
+>   `test/bowtie/`: the CI runs every declared lane, and it has no Bowtie (PD9).
 
 Runs alongside E5.1 to E5.7 (slug `bowtie`). Its lane waits for the owner's
 Bowtie pin (decision 4); the harness and its transcript do not.
@@ -14629,6 +14665,12 @@ $G commit -m "json_schema: small references inlined, and unevaluated keywords fi
 ```
 
 ### Task E5.15: The benchmark's programs
+
+> **Done 2026-12-23,** before E5.14, which it does not need. `runner` follows jsonschema-benchmark's
+> contract as its README states it on that day, where the code below does not: `parse` times the
+> parsing of every instance from memory, not of the schema; an instance that is not valid fails the
+> program; and `warm` is one pass after at most 100 passes or 10 seconds of them. Both programs built
+> and ran natively and on wasip2, `micro` on Emscripten too; no number is recorded.
 
 After E5.14. Written for decisions 2 and 3's recommended outcome: the
 community benchmark runs from a pinned commit cloned into `.local/`, never

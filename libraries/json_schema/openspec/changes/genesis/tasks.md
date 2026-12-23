@@ -76,8 +76,9 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [ ] 5.4 OpenAPI 3.0 whole, and its page (plan: Task E5.4)
 - [ ] 5.5 Formats through `webcpp::lexical`, `default_formats()` and `format_entry::check_in` (plan: Task E5.5)
 - [ ] 5.6 User vocabularies (plan: Task E5.6)
-- [ ] 5.7 The fuzz lane (plan: Task E5.7)
-- [ ] 5.8 The Bowtie harness and its lane (plan: Task E5.8)
+- [x] 5.7 The fuzz lane (plan: Task E5.7)
+- [ ] 5.8 The Bowtie harness and its lane (plan: Task E5.8): built and passing with Bowtie 2026.11.4;
+      the owner's pin remains
 - [ ] 5.8b Verdicts compared with Hyperjump and Corvus over generated schemas, the own lane `differential` (plan: Task E5.8b)
 - [ ] 5.9 Content (plan: Task E5.9)
 - [ ] 5.10 Allocation, over every dialect, formats and patterns, with Boost.Regex's stated exception (plan: Task E5.10)
@@ -85,7 +86,7 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [ ] 5.12 Two plans, `explain()`, and `enum` as a hash table (plan: Task E5.12)
 - [ ] 5.13 The flag plan's optimizations (plan: Task E5.13)
 - [ ] 5.14 Inlined references and the static `unevaluated*` filter (plan: Task E5.14)
-- [ ] 5.15 The benchmark's programs (plan: Task E5.15)
+- [x] 5.15 The benchmark's programs (plan: Task E5.15)
 - [ ] 5.16 The benchmark's driver, after the owner's pins (plan: Task E5.16)
 - [ ] 5.17 The benchmark's page, generated (plan: Task E5.17)
 - [ ] 5.18 Conformance: the reasons closed, the counts, the known failures on the page (plan: Task E5.18)

@@ -1120,7 +1120,7 @@ Tests SHALL prove: an instance nested 100,000 levels gives `depth_limit` without
 - **THEN** an ordinary test replays it on native, wasip2, wasip3 and Emscripten
 
 ### Requirement: Bowtie harness
-`bowtie/bowtie_webcpp.cpp` SHALL speak IHOP v1 over standard input and output (`start`, `dialect`, `run` with its `registry`, `stop`) for every dialect of `js::validator`, and be a `webcpp.example` with an `.input` transcript and its `.expected` answers on every lane. A local lane MUST run Bowtie against its container; a pull request to Bowtie needs the owner's go.
+`bowtie/bowtie_webcpp.cpp` SHALL speak IHOP v1 over standard input and output (`start`, `dialect`, `run` with its `registry` and either `output`, `stop`) for every draft of `js::validator`, and be a `webcpp.example` with an `.input` transcript and its `.expected` answers on every lane. An explicit target, no lane of the CI, MUST run Bowtie, at the version `bowtie/README.md` pins, against its container, with the pinned suite's cases, and fail unless the tests that fail are the known failures; a pull request to Bowtie needs the owner's go.
 
 #### Scenario: The transcript
 - **WHEN** the example runs with its `.input`
