@@ -13913,6 +13913,20 @@ $G commit -m "json_schema: verdicts compared with Hyperjump and Corvus over gene
 
 ### Task E5.9: Content
 
+> **Done 2026-12-23.** It differs from the text below, and PD22 has the rules it settled:
+>
+> - `detail/content/asserted.hpp` says which of a node's keywords assert, for the compiler and for
+>   the search of cycles, which follows `contentSchema` as a call that consumes its string;
+>   `detail/content/read_json.hpp` reads the JSON;
+> - the documents live on a list of the machine only without records; with them they are in the
+>   sink's storage, where a name of `propertyNames` that failed is, since the errors point there;
+> - a document inside a name may have names of its own, so the machine puts the outer one back;
+> - text nested too deep for the parser is a `depth_limit`, not of kind `content`;
+> - an encoding alone is checked where it is, without a copy;
+> - the loader no longer refuses `content_assertion`, and no known failure is left in draft 7 but
+>   the permanent one of `optional/bignum.json`;
+> - the page's section, "Content" in `doc/formats.adoc`, is written here, without its example.
+
 After the merges of the parallel group.
 
 **Files:**
@@ -16005,6 +16019,10 @@ owner kept that for now on 2026-12-23.
 **PD21. User vocabularies (E5.6),** settled while writing them and not yet judged by the
 owner. `design.md` lists the rules. Two change what this plan had: the emitter is given the
 vocabularies of the document's load, and the compiler refuses a document without them.
+
+**PD22. Content that asserts (E5.9),** settled while writing it and not yet judged by the owner.
+`design.md` lists the rules. Two change what this plan had: an outcome keeps the documents that a
+`contentSchema` was applied to, and one nested too deep to parse is a limit reached.
 
 ## What the owner must decide
 

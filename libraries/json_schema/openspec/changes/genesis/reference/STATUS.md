@@ -59,6 +59,7 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E5.6 | done: user vocabularies, checked at load, called by the plan, written by the emitter; a function that throws covered; the page "User vocabularies"; mutation-checked (the plan's note says where the code differs) |
 | E5.7 | done: libFuzzer over the loader and the validation in six dialects, and the replay of its finds on every target; 36 million inputs found nothing (the plan's note says where the code differs) |
 | E5.8 | done: the harness, its transcript on every target, and the run against Bowtie, pinned at 2026.11.4 by the owner on 2026-12-23, which passes (the plan's note says where the code differs) |
+| E5.9 | done: content as assertions, base64 decoded, JSON parsed and `contentSchema` applied to it; every case of draft 7's `optional/content.json` passes; the section "Content" of the page "Formats"; mutation-checked (the plan's note says where the code differs) |
 | E5.15 | done: the benchmark's two programs, not measured (the plan's note says where the code differs) |
 | E5, P | the rest not started |
 
@@ -430,6 +431,8 @@ schemas applied to one value, which a failing `validate` pays the square of. Sti
   annotate for now (owner, 2026-12-23).
 - PD21, the rules of user vocabularies: the emitter and the compiler are given those of the
   document's load.
+- PD22, how content asserts: an outcome keeps the documents it read, and JSON nested past 256
+  levels is a limit reached.
 - The plan's "What the owner must decide": jsonschema-benchmark's missing licence (the
   meta-schemas' is decided, BSD-3-Clause with `LICENSE-JSON-SCHEMA.txt`, 2026-12-16, and the
   OpenAPI schema's, Apache-2.0 with `LICENSE-OPENAPI.txt`, 2026-12-22); the benchmark's pins (its

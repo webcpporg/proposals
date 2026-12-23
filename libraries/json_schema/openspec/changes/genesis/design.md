@@ -451,7 +451,7 @@ functions, calling the allocating ones through their resource overload (amendmen
 `format_entry::check_in`). An unknown format is an annotation; PD20 has the rest of the
 rules. Content (`contentEncoding`, `contentMediaType`, `contentSchema`) annotates from
 2019-09 on; `content_assertion` decodes `base64`, parses `application/json` and applies
-`contentSchema`.
+`contentSchema`. PD22 has the rest of the rules.
 
 - **Cost:** a program that uses the default set carries lexical's and idna's code, about
   350 KB natively and 490 KB on wasm32-wasip2, optimized. One whose every load and compile
@@ -570,6 +570,19 @@ with a slice of the suite passing on every target.
   - A vocabulary of the options is known to every `$vocabulary`, and active in one that lists it
     as `false`, as an official one is.
   - User keywords active in a custom meta-schema assert when it checks a schema.
+- **PD22:** content that asserts (E5.9, 2026-12-23; not yet judged by the owner).
+  - The three keywords are one instruction, `assert_content`, whose steps each fail at their own
+    keyword. One that fails, and those after it, do not annotate, as in PD20.
+  - An encoding other than `base64` turns the three off, for nothing here knows what the string
+    holds. The names are compared as they are: `application/json; charset=utf-8` is not read.
+  - A place inside the document is spelled after the string's, `/payload/a`. That pointer finds
+    nothing in the instance, and `received()` has the value.
+  - The outcome keeps every document that a `contentSchema` was applied to, since errors point
+    into it, where the plan had them freed as their frames return; `is_valid` frees them so.
+  - JSON nested past the parser's 256 levels is a limit reached, `depth_limit`, and not a wrong
+    content, so that `not` cannot make it valid. No option raises it.
+  - base64 whose padding leaves bits that are not zero is accepted (RFC 4648, 3.5).
+  - `content_assertion` does not reach the check of a schema by its meta-schema, as PD20's.
 
 ## Risks / Trade-offs
 
@@ -626,7 +639,7 @@ Rollback: the change is a proposal; withdrawing it archives
 - The owner's go to revive the library, and where its canonical local repository lives now.
 - Amendment A1 (numbers, the exact decimal of the shortest text), which E1.2 implements; and A2
   (`format_entry::check_in`), which E5.5 implements.
-- PD21.
+- PD21 and PD22.
 - PD20, and whether a schema under 2020-12's `format-assertion` vocabulary is to be refused for
   a format the set does not hold: that dialect asks for a failure (validation, 7.2.3), and
   this specification annotates, which the owner kept for now on 2026-12-23.
