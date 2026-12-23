@@ -148,9 +148,18 @@ struct basic_compile_options {
     format_set formats = default_formats();
 
     /**
-     Whether `contentEncoding`, `contentMediaType` and `contentSchema` assert: `base64` is decoded,
-     `application/json` parsed, and `contentSchema` applied to the result, a failure of kind
-     `error_kind::content`; else they annotate only.
+     Whether `contentEncoding`, `contentMediaType` and `contentSchema` assert, on strings:
+     `base64` (RFC 4648, section 4) is decoded, `application/json` parsed, and `contentSchema`
+     applied to the document read, a failure of kind `error_kind::content`; else they annotate only.
+
+     They annotate too either way. The two names are compared as they are, `application/json`
+     without parameters. Beside any other encoding none of them asserts, and beside any other media
+     type `contentSchema` does not. JSON nested deeper than 256 levels is not read: a limit, an
+     error of kind `error_kind::depth_limit`, and the instance is invalid. As `format_assertion`,
+     it is about the instances of the schema, not about the schema as a meta-schema's instance.
+
+     @note A document takes several times its text in memory, and those that `validate` applied a
+     `contentSchema` to live as long as its outcome.
     */
     bool content_assertion = false;
 

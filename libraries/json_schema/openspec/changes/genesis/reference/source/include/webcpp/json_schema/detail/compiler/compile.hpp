@@ -17,6 +17,7 @@
 #include <webcpp/json_schema/detail/compiler/evaluated.hpp>
 #include <webcpp/json_schema/detail/compiler/opcode.hpp>
 #include <webcpp/json_schema/detail/compiler/plan.hpp>
+#include <webcpp/json_schema/detail/content/asserted.hpp>
 #include <webcpp/json_schema/detail/json/pointer.hpp>
 #include <webcpp/json_schema/detail/regex/both.hpp>
 #include <webcpp/json_schema/detail/regex/judge.hpp>
@@ -86,11 +87,11 @@ namespace webcpp::json_schema::detail {
  its block table is the walk's queue. Each keyword that applies to one type of instance opens
  with a `type_guard`. The keywords that one instruction serves (`properties`, `patternProperties`
  and `additionalProperties`; `prefixItems` and `items`; `if`, `then` and `else`; `contains`,
- `minContains` and `maxContains`) are lowered together, where the first of them stands, and their
- subschemas reach their blocks in the order the keywords stand. `unevaluatedProperties` and
- `unevaluatedItems` are lowered after every other keyword of their node, since they read what the
- others evaluated; a node in their scope (@ref evaluated_scopes) gets loops that mark what they
- evaluate and an `anyOf` that runs every alternative.
+ `minContains` and `maxContains`; the content keywords) are lowered together, where the first of
+ them stands, and their subschemas reach their blocks in the order the keywords stand.
+ `unevaluatedProperties` and `unevaluatedItems` are lowered after every other keyword of their
+ node, since they read what the others evaluated; a node in their scope (@ref evaluated_scopes)
+ gets loops that mark what they evaluate and an `anyOf` that runs every alternative.
 
  Every table, and every scratch one, is allocated through the traits' allocator; a pattern is
  compiled once for each distinct text, looked up by an ordered map, never a hash.
@@ -115,8 +116,8 @@ public:
      @param document The document, checked; it must outlive the lowering.
      @param allocator The allocator of the plan and of the scratch tables.
      @param options The options: the patterns' step budget, limits and accepted dangers, whether
-     formats assert, by which checks, and the user vocabularies; the set and the vocabularies must
-     outlive the lowering.
+     formats assert, by which checks, whether content does, and the user vocabularies; the set and
+     the vocabularies must outlive the lowering.
     */
     lowering(const document_type& document, allocator_type allocator,
              const basic_compile_options<Traits>& options)
@@ -127,6 +128,7 @@ public:
           accepted_dangers_(options.accept_dangerous_regex),
           format_assertion_(options.format_assertion),
           formats_(options.formats),
+          content_assertion_(options.content_assertion),
           vocabularies_(options.vocabularies),
           plan_{
               .code = table<instruction>(rebind<instruction>(allocator)),
@@ -197,6 +199,7 @@ public:
         const std::uint32_t first = next_index(plan_.code, 0);
         lowered_groups_ = {};
         lowered_format_.reset();
+        lowered_content_ = {};
         scope_ = scopes_.of(node);
         if (document_.at(node).kind == ir::node_kind::never_valid) {
             emit({.op = opcode::fail});
@@ -228,7 +231,8 @@ public:
      scope analysis exhausts `steps`, @ref errc::schema_analysis_limit.
     */
     result<void> refuse_endless(std::size_t longest, std::size_t steps) {
-        const auto fault = cycle_search<Traits>(document_, longest, allocator_).find(steps);
+        const auto fault =
+            cycle_search<Traits>(document_, longest, content_assertion_, allocator_).find(steps);
         if (!fault) {
             return {};
         }
@@ -307,6 +311,8 @@ private:
         bool conditional = false;
         /** `loop_contains`. */
         bool contains = false;
+        /** `assert_content`. */
+        bool content = false;
     };
 
     /** A dynamic anchor: what a jump to it finds, its block reserved with its name's, and its node.
@@ -416,6 +422,9 @@ private:
             case kind::contains:
             case kind::min_contains:
             case kind::max_contains: lower_contains(node); return {};
+            case kind::content_encoding:
+            case kind::content_media_type:
+            case kind::content_schema: lower_content(node); return {};
             default: return {};
         }
     }
@@ -452,14 +461,21 @@ private:
                 return;
             }
             case kind::content_encoding:
+                emit_annotation(
+                    node, k, flag_bit | second_flag_bit, std::get<ir::text>(k.data).value,
+                    lowered_content_.encoding == nullptr ? content_holds : content_decodes);
+                return;
             case kind::content_media_type:
-                emit_annotation(node, k, flag_bit | second_flag_bit,
-                                std::get<ir::text>(k.data).value);
+                emit_annotation(
+                    node, k, flag_bit | second_flag_bit, std::get<ir::text>(k.data).value,
+                    lowered_content_.media_type == nullptr ? content_holds : content_parses);
                 return;
             case kind::content_schema:
                 if (k.source != ir::no_value &&
                     document_.find(node, kind::content_media_type) != nullptr) {
-                    emit_annotation(node, k, flag_bit, k.source);
+                    emit_annotation(
+                        node, k, flag_bit, k.source,
+                        lowered_content_.schema == nullptr ? content_holds : content_conforms);
                 }
                 return;
             default: return;
@@ -503,7 +519,10 @@ private:
         return (scope_ & scope) != 0 ? flag_bit : std::uint8_t{0};
     }
 
-    /** Emits the `annotate` of `k` with `flags`, its value the id `value`, its check `check`. */
+    /**
+     Emits the `annotate` of `k` with `flags`, its value the id `value`, `check` what it asserted: a
+     format's check, or a @ref content_step.
+    */
     template <class Id>
     void emit_annotation(ir::node_id node, const ir::keyword& k, std::uint8_t flags, Id value,
                          std::uint32_t check = 0) {
@@ -631,6 +650,33 @@ private:
         lowered_format_ = check;
         emit_guarded(ir::type_set::string,
                      {.op = opcode::assert_format, .a = check, .location = locate(node, k)});
+    }
+
+    /**
+     The content keywords, when the options make them assert: one `assert_content`, guarded by
+     `string`, located at the first of its steps, where the first of them stands; nothing for a
+     content that nothing here reads.
+    */
+    void lower_content(ir::node_id node) {
+        if (!content_assertion_ || std::exchange(lowered_groups_.content, true)) {
+            return;
+        }
+        const asserted_content c = content_of(document_, node);
+        const ir::keyword* const first = c.encoding != nullptr ? c.encoding : c.media_type;
+        if (first == nullptr) {
+            return;
+        }
+        lowered_content_ = c;
+        const std::uint32_t at = locate(node, *first);
+        const std::uint8_t base64 = c.encoding != nullptr ? flag_bit : std::uint8_t{0};
+        const std::uint8_t json = c.media_type != nullptr ? second_flag_bit : std::uint8_t{0};
+        emit_guarded(ir::type_set::string,
+                     {
+                         .op = opcode::assert_content,
+                         .flags = static_cast<std::uint8_t>(base64 | json),
+                         .a = c.schema != nullptr ? block_of(child_of(*c.schema)) : no_block,
+                         .location = at,
+                     });
     }
 
     /**
@@ -1218,6 +1264,7 @@ private:
     regex_danger accepted_dangers_;
     bool format_assertion_;
     format_set formats_;
+    bool content_assertion_;
     std::span<const basic_vocabulary<Traits>> vocabularies_;
     plan_type plan_;
     /** Each node's block, or @ref no_block before it is reached: by node id. */
@@ -1227,6 +1274,8 @@ private:
     groups lowered_groups_{};
     /** The check of the current node's `format`, when it asserts. */
     std::optional<std::uint32_t> lowered_format_{};
+    /** The current node's content keywords that assert. */
+    asserted_content lowered_content_{};
     /** Each pattern's regex, by its interned text, so a text is compiled once. */
     boost::container::map<ir::string_id, std::uint32_t, std::less<>,
                           rebind<std::pair<const ir::string_id, std::uint32_t>>>
@@ -1257,8 +1306,8 @@ private:
  @param document The document, which @ref ir::basic_document::check accepts.
  @param allocator The allocator of the plan, its compiled patterns and the scratch.
  @param options The options; the compiler reads `max_schema_depth`, `max_schema_analysis_steps`,
- `format_assertion`, `formats`, `regex_step_budget`, `regex_limits`, `accept_dangerous_regex` and
- `vocabularies`.
+ `format_assertion`, `formats`, `content_assertion`, `regex_step_budget`, `regex_limits`,
+ `accept_dangerous_regex` and `vocabularies`.
  @return The plan; @ref errc::reference_cycle, the cycle's keywords in `what`, for a document with
  a reachable cycle of references that consumes no part of the instance, and
  @ref errc::schema_too_deep for a chain of schemas applied to one value of more than

@@ -11,6 +11,7 @@
 #include <webcpp/json_schema/config.hpp>
 
 #include <webcpp/json_schema/detail/compiler/plan.hpp>
+#include <webcpp/json_schema/detail/content/asserted.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
 #include <webcpp/json_schema/ir/ids.hpp>
 #include <webcpp/json_schema/ir/keyword.hpp>
@@ -101,6 +102,14 @@ std::optional<schema_call> schema_call_of(const ir::basic_document<Traits>& docu
                 };
             }
             break;
+        case kind::content_schema:  // on the document in a string, which is shorter than its text
+            if (item == 0 && content_of(document, node).schema != nullptr) {
+                return schema_call{
+                    .target = std::get<ir::subschema>(k.data).schema,
+                    .descends = true,
+                };
+            }
+            break;
         case kind::ref:
             if (item == 0) {
                 return schema_call{.target = std::get<ir::reference>(k.data).target};
@@ -139,11 +148,15 @@ public:
         keyword_location via{};
     };
 
-    /** An empty graph with a budget for its discovery, using the schema's allocator. */
-    scoped_calls(const ir::basic_document<Traits>& document, std::size_t steps,
+    /**
+     An empty graph with a budget for its discovery, using the schema's allocator; `content` is
+     whether `contentSchema` is applied, for else nothing calls it.
+    */
+    scoped_calls(const ir::basic_document<Traits>& document, std::size_t steps, bool content,
                  Traits::allocator_type allocator)
         : document_(document),
           remaining_(steps),
+          content_(content),
           anchors_(rebind<ir::anchor>(allocator)),
           scopes_(std::less<>(), rebind<std::pair<const bindings, std::size_t>>(allocator)),
           entries_(std::less<>(), rebind<std::pair<const scope_entry, scope>>(allocator)),
@@ -300,6 +313,9 @@ private:
                 return false;
             }
             const ir::keyword& k = keywords[j];
+            if (k.kind == ir::keyword_kind::content_schema && !content_) {
+                continue;
+            }
             for (std::size_t child = 0;
                  const auto call = schema_call_of(document_, from.node, k, child); ++child) {
                 const auto to =
@@ -329,6 +345,8 @@ private:
     const ir::basic_document<Traits>& document_;
     /** The budget left for discovering states and their calls. */
     std::size_t remaining_;
+    /** Whether `contentSchema` is applied. */
+    bool content_;
     /** Dynamic anchors sorted by resource and then name. */
     table<ir::anchor> anchors_;
     /** Unique maps of name to outermost binding, each with a numeric identity. */

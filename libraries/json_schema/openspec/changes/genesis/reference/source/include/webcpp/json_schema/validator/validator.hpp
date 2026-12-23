@@ -102,9 +102,8 @@ public:
      takes the value; the document names it by its place there, so what compiles or emits the
      document is given the same vocabularies.
 
-     An option a load cannot honour yet is refused rather than ignored: `content_assertion`.
-     `validate_schema` is a compile's, which a load never runs, and `format_assertion` and
-     `formats` are the compiler's: a load reads neither.
+     `validate_schema` is a compile's, which a load never runs, and `format_assertion`, `formats`
+     and `content_assertion` are the compiler's: a load reads none of them.
 
      @param schema The schema.
      @param options The options.
@@ -217,9 +216,9 @@ public:
 
      @param document The document.
      @param options The options; the compiler reads `max_schema_depth`,
-     `max_schema_analysis_steps`, `format_assertion`, `formats`, `regex_step_budget`,
-     `regex_limits`, `accept_dangerous_regex` and `vocabularies`, those the document was loaded
-     with.
+     `max_schema_analysis_steps`, `format_assertion`, `formats`, `content_assertion`,
+     `regex_step_budget`, `regex_limits`, `accept_dangerous_regex` and `vocabularies`, those the
+     document was loaded with.
      @param allocator The allocator of the compiled schema, and of the compile's scratch.
      @return The schema; @ref errc::invalid_ir for a document `check` refuses, or one that has a
      user keyword without a value; @ref errc::unknown_vocabulary for a user keyword the options'

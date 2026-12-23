@@ -55,7 +55,9 @@ pending JSON value pairs in an equality check. The `propertyNames` arena
 has 256 bytes including storage overhead. The documented allocation
 exceptions for pattern searches and user callbacks still apply. A format's
 check allocates only for an `iri` or an `iri-reference` that is not ASCII and
-is longer than 1,024 bytes as a URI, through the validation allocator.
+is longer than 1,024 bytes as a URI, through the validation allocator. A
+content that asserts allocates there what it parses, and nothing when it only
+decodes.
 
 A chain of in-place applicators can fill the frame stack on a single
 instance value. Wide arrays and objects can fill the evaluated-set storage
@@ -141,7 +143,9 @@ the rest.
 
 Two limits do not move with those options. `js::parse` reads at most
 `max_parse_depth` levels, so a `max_depth` above it serves only instances
-built in code or read by another parser. And a search may reach Boost.Regex's
+built in code or read by another parser; and so does a content that asserts
+(<<json_schema-content>>), where a document nested deeper is a `depth_limit`
+at `contentMediaType`. And a search may reach Boost.Regex's
 own block cap before its step budget, also a `pattern_limit`: a higher budget
 does not help there, only another pattern or a program built with a larger
 `BOOST_REGEX_MAX_BLOCKS` (<<json_schema-regex>>).

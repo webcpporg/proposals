@@ -81,3 +81,46 @@ throws, and the validation then throws it.
 The default set is code a program carries only when it uses it: about 350 KB
 natively and 490 KB on wasm32-wasip2, optimized. One whose every load and
 compile names its set, or none with `.formats = {}`, leaves it out.
+
+[#json_schema-content]
+== Content
+
+A string may hold a document of its own. `contentEncoding` names how its
+bytes are written, `contentMediaType` what they are, and `contentSchema`, from
+2019-09 on, describes the document. By default the three are annotations, as
+the drafts have them: a validation does not look inside the string.
+
+With `compile_options::content_assertion` they assert, on strings only, one
+after the other:
+
+. `contentEncoding: "base64"` decodes the string: RFC 4648, section 4, with
+its padding, and no space or line break in it;
+. `contentMediaType: "application/json"` parses what was decoded, or the
+string itself without a `contentEncoding`;
+. `contentSchema` is applied to the document parsed, and only beside such a
+`contentMediaType`.
+
+The first step that fails is an error of kind `error_kind::content` at its own
+keyword, and the next ones are not taken. The errors of the subschemas of
+`contentSchema` come before its own, each at a place inside the document: its
+`instance_location()` goes on from the string's, so that `/payload/a` is the
+member `a` of the document in the string `/payload`. That pointer finds
+nothing in the instance; `received()` has the value, for as long as the
+outcome lives.
+
+Both names are compared as they are, without folding their case and without a
+media type's parameters. Beside any other encoding none of the three asserts,
+since json_schema does not know what the string holds; beside any other media
+type the encoding alone does. What does not assert annotates, and so does what
+asserts and passes.
+
+As `format_assertion`, the option is about the instances of a schema: the
+meta-schema that checks the schema itself never reads content because of it.
+
+A document is one level below its string, which `max_depth` counts, and it is
+read as `js::parse` reads, at most `max_parse_depth` levels deep: past them it
+is a limit reached (<<json_schema-limit-reached>>), not a wrong content. It
+lives in the validation's allocator: `is_valid` frees each document once its
+schema was applied, and an outcome keeps those that a `contentSchema` was
+applied to, since its errors point into them. A document takes several times
+its text in memory, so bound the size of the strings that others send.

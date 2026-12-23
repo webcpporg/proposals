@@ -57,17 +57,14 @@
 namespace webcpp::json_schema::detail {
 
 /**
- The name of the first option a load cannot honour, or nothing: one that asks for content, which
- nothing reads yet, or more user vocabularies than the IR can name.
+ The name of the first option a load cannot honour, or nothing: more user vocabularies than the IR
+ can name.
 
- Tip: `validate_schema` is a compile's, and `format_assertion`, `formats` and `regex_step_budget`
- the compiler's.
+ Tip: `validate_schema` is a compile's, and `format_assertion`, `formats`, `content_assertion` and
+ `regex_step_budget` the compiler's.
 */
 template <class Traits>
 std::optional<std::string_view> unread_option(const basic_compile_options<Traits>& o) noexcept {
-    if (o.content_assertion) {
-        return "content_assertion";
-    }
     if (!user_keywords<Traits>::can_name(o.vocabularies)) {
         return "vocabularies";
     }

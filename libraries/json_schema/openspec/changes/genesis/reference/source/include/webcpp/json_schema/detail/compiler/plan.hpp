@@ -42,6 +42,18 @@ inline constexpr std::uint8_t second_flag_bit = 2;
 /** The third bit of an instruction's `flags`, for an opcode that documents three. */
 inline constexpr std::uint8_t third_flag_bit = 4;
 
+/** What `assert_content` checks, in the order it does: a step that fails leaves the next undone. */
+enum content_step : std::uint8_t {
+    /** None: the content holds. */
+    content_holds = 0,
+    /** `contentEncoding`: the string is base64. */
+    content_decodes = 1,
+    /** `contentMediaType`: what it holds is JSON. */
+    content_parses = 2,
+    /** `contentSchema`: that document is valid. */
+    content_conforms = 3,
+};
+
 /** One instruction: its opcode, its operands as @ref opcode says, and its keyword's location. */
 struct instruction {
     /** What it does. */

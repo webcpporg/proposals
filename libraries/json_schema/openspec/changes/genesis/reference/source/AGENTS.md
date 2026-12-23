@@ -127,9 +127,7 @@ location and detail. Disagreement between validation modes and bad output
 always fail, including in `--record` mode.
 
 The current rules cover, in every dialect, the permanent decimal64_t precision
-refusal; the refusal of `content_assertion` in draft 7's
-`optional/content.json`; and, in the 2020-12 round trip, what the emitter
-cannot say of a vocabulary switched off, of one that makes `format` assert,
-and of a 2019-09 document. A wrong verdict has no rule: a dialect
-is no reason. Changes to those rules accompany the work that changes the
-supported behavior.
+refusal; and, in the 2020-12 round trip, what the emitter cannot say of a
+vocabulary switched off, of one that makes `format` assert, and of a 2019-09
+document. A wrong verdict has no rule: a dialect is no reason. Changes to
+those rules accompany the work that changes the supported behavior.

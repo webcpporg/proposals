@@ -327,10 +327,11 @@ private:
     result<compiled_handle<Traits>> compile_custom(std::string_view uri) {
         basic_compile_options<Traits> options = options_;
         options.base_uri = uri;
-        // What the caller asks of unknown keywords and of formats is about the schema, not about
-        // what checks it, whose own vocabularies say whether its formats assert.
+        // What the caller asks of unknown keywords, of formats and of content is about the schema,
+        // not about what checks it, whose own vocabularies say whether its formats assert.
         options.unknown = unknown_keywords::dialect_default;
         options.format_assertion = false;
+        options.content_assertion = false;
         const basic_parsed_json<Traits>& meta = dialects_.document(uri);
         auto compiled =
             compile_value(meta.value, &meta.exact_numbers, dialects_, options, allocator_);

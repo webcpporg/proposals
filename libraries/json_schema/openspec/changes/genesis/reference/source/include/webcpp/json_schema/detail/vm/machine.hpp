@@ -15,6 +15,8 @@
 
 #include <webcpp/json_schema/detail/compiler/opcode.hpp>
 #include <webcpp/json_schema/detail/compiler/plan.hpp>
+#include <webcpp/json_schema/detail/content/base64.hpp>
+#include <webcpp/json_schema/detail/content/read_json.hpp>
 #include <webcpp/json_schema/detail/json/equal.hpp>
 #include <webcpp/json_schema/detail/json/exact_values.hpp>
 #include <webcpp/json_schema/detail/json/json_resource.hpp>
@@ -32,12 +34,14 @@
 #include <webcpp/json_schema/ir/ids.hpp>
 #include <webcpp/json_schema/ir/keyword.hpp>
 #include <webcpp/json_schema/ir/node.hpp>
+#include <webcpp/json_schema/json/parse.hpp>
 #include <webcpp/json_schema/output/error.hpp>
 #include <webcpp/json_schema/regex/regex_policy.hpp>
 #include <webcpp/json_schema/traits.hpp>
 
 #include <boost/assert.hpp>
 #include <boost/json/array.hpp>
+#include <boost/json/error.hpp>
 #include <boost/json/object.hpp>
 #include <boost/json/storage_ptr.hpp>
 #include <boost/json/string.hpp>
@@ -49,6 +53,7 @@
 #include <compare>
 #include <cstddef>
 #include <cstdint>
+#include <forward_list>
 #include <limits>
 #include <memory_resource>
 #include <new>
@@ -114,8 +119,9 @@ struct machine_options {
     const alternative_bits* replayed = nullptr;
 
     /**
-     With a recording sink, a storage that frees nothing and outlives what the sink records: the
-     copy of a name `propertyNames` failed on lives in it, since a name is no value of the instance.
+     With a recording sink, a storage that frees nothing and outlives what the sink records: what an
+     error may point into that is no value of the instance lives in it, the copy of a name
+     `propertyNames` failed on and each document a `contentSchema` was applied to.
     */
     boost::json::storage_ptr names{};
 
@@ -153,12 +159,15 @@ struct number_fault {
  that records, it evaluates every branch and records each failed keyword's error after its
  subschemas'. It annotates after everything that can fail in a block, each loop the values it
  computed as it ends, and nothing where the sink has a `wants_annotations` that says it would keep
- none, nor on a name `propertyNames` reads, which is no value of the instance.
+ none, nor on a name `propertyNames` reads, which is no value of the instance, nor inside one.
 
  In the scope of an `unevaluated*` (evaluated.hpp), a loop marks the members or items it evaluated,
  on a stack of marks that a frame ending invalid, a frame that descended into the instance, and
  `not` take back to where they began: so `unevaluatedProperties` and `unevaluatedItems` read the
  marks their own block left on their instance. A plan without them marks nothing.
+
+ A `contentSchema` that asserts runs on the document read from its string, one level below it: with
+ records the document lives where the records do, and without them only until its frame ends.
 
  A run that reaches a limit, the depth of the instance or the steps of a pattern's search, cannot
  tell what is past it. Without records it ends there, the instance invalid. With records it goes on,
@@ -208,6 +217,7 @@ public:
           names_(std::pmr::polymorphic_allocator<std::string_view>(&resource)),
           name_kinds_(std::pmr::polymorphic_allocator<std::uint8_t>(&resource)),
           indices_(std::pmr::polymorphic_allocator<std::size_t>(&resource)),
+          documents_(&resource),
           instance_location_(&resource),
           keyword_location_(&resource),
           absolute_location_(&resource),
@@ -390,6 +400,10 @@ private:
         bool valid = true;
         /** Whether it entered its resource into the dynamic scope, which its end leaves. */
         bool scoped = false;
+        /** Whether it runs on a name `propertyNames` reads, or in a document inside one. */
+        bool in_name = false;
+        /** The step its content failed at, for the annotations of its content keywords. */
+        content_step failed_content = content_holds;
         /** The waiting instruction's next child: a member, an item, an alternative. */
         std::uint64_t cursor = 0;
         /** Its count: passing alternatives, matches, failures, or a target's position. */
@@ -444,6 +458,8 @@ private:
         std::optional<path_token> member{};
         /** The instance's token, when the child descends into an item, a member or a name. */
         std::optional<path_token> at{};
+        /** Whether it descends into the document a string holds, which has no token. */
+        bool into_document = false;
     };
 
     // ---- the run's dispatch
@@ -469,6 +485,7 @@ private:
             case opcode::loop_unevaluated_items: return step_loop(top, in, child);
             case opcode::annotate: return step_annotate(top, in);
             case opcode::call_user: return step_user(top, in);
+            case opcode::assert_content: return step_content(top, in, child);
             default: return step_assertion(top, in);
         }
     }
@@ -506,7 +523,7 @@ private:
                               sink_.pass(keyword_location_, absolute_location_, instance_location_);
                           }) {
                 if (in.op != opcode::assert_format || !annotates(top)) {
-                    pass_at(top, in.location);  // else its annotation says that it holds
+                    pass_at(top, keyword_of(in.location));  // else its annotation says it holds
                 }
             }
             return next::advance;
@@ -559,15 +576,15 @@ private:
         if ((in.flags & second_flag_bit) != 0 && annotates(top)) {
             annotate_at(top, k, value);
         } else if constexpr (requires { sink_.wants_keyword_results(); }) {
-            pass_at(top, in.location);
+            pass_at(top, &k);
         }
         return next::advance;
     }
 
     /** Records a passing keyword when the sink needs its result for verbose output. */
-    void pass_at(std::size_t top, std::uint32_t location) {
-        if (location != no_location && sink_.wants_keyword_results()) {
-            spell_location(top, keyword_of(location));
+    void pass_at(std::size_t top, const ir::keyword* k) {
+        if (k != nullptr && sink_.wants_keyword_results()) {
+            spell_location(top, k);
             sink_.pass(keyword_location_, absolute_location_, instance_location_);
         }
     }
@@ -838,6 +855,125 @@ private:
                 return names_since(first);
             }
             default: return {};
+        }
+    }
+
+    // ---- the content of a string
+
+    /**
+     `contentEncoding`, `contentMediaType` and `contentSchema`: the string decoded, what it holds
+     read as JSON, and the schema's block run on that document. A failure is at the keyword of the
+     step that found it, and leaves the next steps undone.
+    */
+    next step_content(std::size_t top, const instruction& in, std::optional<bool> child) {
+        if (child) {
+            drop_document();
+            restore_name(top);
+            return finish(top, *child ? next::advance : content_fails(top, content_conforms));
+        }
+        const std::string_view text = frames_[top].instance->get_string();
+        if ((in.flags & flag_bit) == 0) {
+            return read_document(top, in, text);
+        }
+        if ((in.flags & second_flag_bit) == 0) {  // nothing reads the bytes
+            if (!is_base64(text)) {
+                return content_fails(top, content_decodes);
+            }
+            content_passes(top, ir::keyword_kind::content_encoding);
+            return next::advance;
+        }
+        const std::optional<std::pmr::string> bytes = base64_decode(text, *resource_);
+        if (!bytes) {
+            return content_fails(top, content_decodes);
+        }
+        content_passes(top, ir::keyword_kind::content_encoding);
+        return read_document(top, in, *bytes);
+    }
+
+    /** Reads `text` as JSON, then runs on the document the block of `contentSchema`, if any. */
+    next read_document(std::size_t top, const instruction& in, std::string_view text) {
+        if (in.a == no_block) {
+            decoded_document unused(*resource_);
+            if (const auto failed = read_json(text, *resource_, unused.value)) {
+                return document_fails(top, failed);
+            }
+            content_passes(top, ir::keyword_kind::content_media_type);
+            return next::advance;
+        }
+        boost::json::value& document = new_document();
+        if (const auto failed = read_json(text, *resource_, document)) {
+            drop_document();
+            return document_fails(top, failed);
+        }
+        content_passes(top, ir::keyword_kind::content_media_type);
+        start(top);
+        return push_child(
+            top, {
+                     .block = in.a,
+                     .instance = &document,
+                     .source = document_.find(node_of(top), ir::keyword_kind::content_schema),
+                     .member = std::nullopt,
+                     .at = std::nullopt,
+                     .into_document = true,
+                 });
+    }
+
+    /**
+     A null value for the document of a `contentSchema`: with records where they live, since an
+     error may point into it, and without them on `documents_`, until @ref drop_document.
+    */
+    boost::json::value& new_document() {
+        if constexpr (Sink::records) {
+            BOOST_ASSERT(options_.names.is_deallocate_trivial());
+            void* const place =
+                options_.names->allocate(sizeof(boost::json::value), alignof(boost::json::value));
+            return *::new (place) boost::json::value(options_.names);
+        } else {
+            return documents_.emplace_front(*resource_).value;
+        }
+    }
+
+    /** Frees the last document, but one the records may point into. */
+    void drop_document() noexcept {
+        if constexpr (!Sink::records) {
+            documents_.pop_front();
+        }
+    }
+
+    /**
+     The content is not JSON, or it nests too deep for the parser: then nothing here can say
+     whether it is, and it is a limit's error, as any other's.
+    */
+    next document_fails(std::size_t top, boost::system::error_code failed) {
+        if (failed != boost::json::error::too_deep) {
+            return content_fails(top, content_parses);
+        }
+        frames_[top].valid = false;
+        frames_[top].failed_content = content_parses;
+        limit_at(top, document_.find(node_of(top), ir::keyword_kind::content_media_type),
+                 error_kind::depth_limit, *frames_[top].instance,
+                 {.value = std::uint64_t{max_parse_depth}});
+        return stops(top) ? next::stop : next::advance;
+    }
+
+    /** The content fails at the keyword of `step`. */
+    next content_fails(std::size_t top, content_step step) {
+        ir::keyword_kind kind = ir::keyword_kind::content_schema;
+        if (step != content_conforms) {
+            kind = step == content_decodes ? ir::keyword_kind::content_encoding
+                                           : ir::keyword_kind::content_media_type;
+        }
+        frames_[top].failed_content = step;
+        fail_at(top, document_.find(node_of(top), kind), error_kind::content, {});
+        return stops(top) ? next::stop : next::advance;
+    }
+
+    /** The content keyword `kind` holds: said here only where its annotation will not say it. */
+    void content_passes(std::size_t top, ir::keyword_kind kind) {
+        if constexpr (requires { sink_.wants_keyword_results(); }) {
+            if (!annotates(top)) {
+                pass_at(top, document_.find(node_of(top), kind));
+            }
         }
     }
 
@@ -1284,12 +1420,7 @@ private:
         }
         const std::string_view key = member_at(members, f.cursor).key();
         ++f.cursor;
-        // One name at a time: its block runs on a string, where no loop runs, so no other name
-        // is alive; the arena starts over for each, so a short name allocates nothing.
-        kept_name_ = nullptr;
-        name_.emplace_null();
-        name_arena_.release();
-        name_.emplace_string().assign(key);
+        set_name(key);
         return push_child(top, {
                                    .block = in.a,
                                    .instance = &name_,
@@ -1297,6 +1428,37 @@ private:
                                    .member = std::nullopt,
                                    .at = path_token{.name = key, .index = 0, .is_index = false},
                                });
+    }
+
+    /**
+     Makes `key` the name read. There is one at a time: its block runs on a string, where no loop
+     runs but in a document inside it, after which @ref restore_name puts it back. The arena starts
+     over for each, so a short name allocates nothing.
+    */
+    void set_name(std::string_view key) {
+        kept_name_ = nullptr;
+        name_.emplace_null();
+        name_arena_.release();
+        name_.emplace_string().assign(key);
+    }
+
+    /**
+     After a document inside a name, whose own names may have taken its place: the name again, which
+     the first frame below that runs on something else, that of `propertyNames`, has as its member.
+    */
+    void restore_name(std::size_t top) {
+        if (frames_[top].instance != &name_) {
+            return;
+        }
+        std::size_t owner = top;
+        while (frames_[owner].instance == &name_) {
+            --owner;
+        }
+        const frame& f = frames_[owner];
+        const std::string_view key = member_at(f.instance->get_object(), f.cursor - 1).key();
+        if (name_.get_string() != key) {
+            set_name(key);
+        }
     }
 
     /** `dependentSchemas`: each entry whose name the instance has, on the instance itself. */
@@ -1713,14 +1875,14 @@ private:
 
     /**
      Whether the sink would keep an annotation of the top frame's node now: never without records,
-     nor on a name `propertyNames` reads, else as the sink's `wants_annotations` says when it has
-     one.
+     nor on a name `propertyNames` reads or inside one, else as the sink's `wants_annotations`
+     says when it has one.
     */
     [[nodiscard]] bool annotates(std::size_t top) const noexcept {
         if constexpr (!Sink::records) {
             return false;
         } else {
-            if (frames_[top].instance == &name_) {
+            if (frames_[top].in_name) {
                 return false;
             }
             if constexpr (requires { sink_.wants_annotations(true); }) {
@@ -1746,6 +1908,10 @@ private:
             frames_[top].instance->is_string() &&
             !is_of_format(in.b, frames_[top].instance->get_string())) {
             return next::advance;  // the format that failed: only a report of everything is here
+        }
+        if ((in.flags & third_flag_bit) == 0 && in.b != 0 &&
+            frames_[top].failed_content != content_holds && in.b >= frames_[top].failed_content) {
+            return next::advance;  // the content keyword that failed, or one after it
         }
         const ir::keyword& k = *keyword_of(in.location);
         if ((in.flags & second_flag_bit) != 0) {
@@ -1843,7 +2009,8 @@ private:
      delivered as failed at the next step.
     */
     next push_child(std::size_t top, const child_step& c) {
-        const std::uint32_t depth = frames_[top].depth + (c.at ? 1U : 0U);
+        const bool descends = c.at || c.into_document;
+        const std::uint32_t depth = frames_[top].depth + (descends ? 1U : 0U);
         const auto instance_size = static_cast<std::uint32_t>(instance_path_.size());
         const auto evaluation_size = static_cast<std::uint32_t>(evaluation_path_.size());
         if constexpr (Sink::records) {
@@ -1851,7 +2018,7 @@ private:
                 instance_path_.push_back(*c.at);
             }
         }
-        if (c.at && depth > options_.max_depth) {
+        if (descends && depth > options_.max_depth) {
             limit_at(top, c.source, error_kind::depth_limit, *c.instance,
                      {.value = std::uint64_t{options_.max_depth}});
             instance_path_.resize(instance_size);
@@ -1876,6 +2043,7 @@ private:
 
     void push_frame(std::uint32_t block, const boost::json::value& instance, std::uint32_t depth,
                     std::uint32_t instance_size, std::uint32_t evaluation_size) {
+        const bool in_name = &instance == &name_ || (!frames_.empty() && frames_.back().in_name);
         frames_.push_back({
             .block = block,
             .pc = plan_.blocks[block].first,
@@ -1885,6 +2053,7 @@ private:
             .evaluation_path_size = evaluation_size,
             .marks = marks_.size(),
             .scoped = enter_scope(plan_.blocks[block]),
+            .in_name = in_name,
         });
         if constexpr (Sink::records) {
             sink_.enter(context_of(frames_.back()));
@@ -2182,6 +2351,8 @@ private:
      annotation of `contains`.
     */
     inline_stack<std::size_t, 8> indices_;
+    /** Without records, the documents a `contentSchema` is being applied to, the inmost first. */
+    std::pmr::forward_list<decoded_document> documents_;
     /** A child past the depth limit, delivered as failed at the next step. */
     std::optional<bool> pending_;
     /** Whether the run reached a limit. */

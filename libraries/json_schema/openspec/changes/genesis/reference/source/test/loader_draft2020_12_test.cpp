@@ -507,13 +507,11 @@ void malformed_ids_are_invalid_uris() {
     }
 }
 
-// An option a load cannot honour yet is refused by name; those it honours, and those that are the
-// compiler's alone, are not.
+// A default dialect the validator lacks is refused; the options that are the compiler's alone are
+// nothing to a load.
 void options() {
     const auto always = [](std::string_view) noexcept { return true; };
     const std::array<js::format_entry, 1> formats{js::format_entry{.name = "x", .check = always}};
-    refused("{}", js::errc::invalid_keyword_value, "options", "content_assertion",
-            {.content_assertion = true});
     refused("{}", js::errc::unknown_dialect, "options", "openapi3_0",
             {.default_dialect = js::dialect::openapi3_0});
     // a default dialect outside the set is refused whatever $schema says
@@ -524,6 +522,7 @@ void options() {
              js::compile_options{.default_dialect = js::dialect::draft2020_12},
              js::compile_options{.format_assertion = true},
              js::compile_options{.formats = formats},
+             js::compile_options{.content_assertion = true},
              js::compile_options{.regex_step_budget = 10},
              js::compile_options{.unknown = js::unknown_keywords::annotate},
              js::compile_options{.unknown = js::unknown_keywords::ignore},

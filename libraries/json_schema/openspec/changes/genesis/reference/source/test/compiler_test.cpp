@@ -380,6 +380,50 @@ void a_format_asserts_and_annotates() {
     BOOST_TEST_EQ(plan(R"({"format": "none"})"), annotated);
 }
 
+// The content keywords that assert are one instruction, where the first of them stands; each
+// annotates at the end unless it failed.
+void the_content_is_one_instruction() {
+    const js::compile_options asserts{.content_assertion = true};
+    const std::string_view every = R"({
+        "contentSchema": {"type": "null"},
+        "contentMediaType": "application/json",
+        "minLength": 1,
+        "contentEncoding": "base64"
+    })";
+    BOOST_TEST_EQ(plan(every, asserts),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard string 1 ; urn:webcpp:root#/contentEncoding\n"
+                  "  1 assert_content base64 json 1 ; urn:webcpp:root#/contentEncoding\n"
+                  "  2 type_guard string 1 ; urn:webcpp:root#/minLength\n"
+                  "  3 assert_length min 1 ; urn:webcpp:root#/minLength\n"
+                  "  4 annotate string ; urn:webcpp:root#/contentSchema\n"
+                  "  5 annotate string \"application/json\" ; urn:webcpp:root#/contentMediaType\n"
+                  "  6 annotate string \"base64\" ; urn:webcpp:root#/contentEncoding\n"
+                  "  7 ret\n"
+                  "block 1 urn:webcpp:root#/contentSchema\n"
+                  "  0 assert_type null ; urn:webcpp:root#/contentSchema/type\n"
+                  "  1 ret\n");
+    BOOST_TEST_EQ(plan(R"({"contentMediaType": "application/json"})", asserts),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard string 1 ; urn:webcpp:root#/contentMediaType\n"
+                  "  1 assert_content json none ; urn:webcpp:root#/contentMediaType\n"
+                  "  2 annotate string \"application/json\" ; urn:webcpp:root#/contentMediaType\n"
+                  "  3 ret\n");
+    BOOST_TEST_EQ(plan(R"({"contentEncoding": "base64", "contentSchema": false})", asserts),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard string 1 ; urn:webcpp:root#/contentEncoding\n"
+                  "  1 assert_content base64 none ; urn:webcpp:root#/contentEncoding\n"
+                  "  2 annotate string \"base64\" ; urn:webcpp:root#/contentEncoding\n"
+                  "  3 ret\n");
+    // What nothing here decodes only annotates, whatever it says of its type.
+    BOOST_TEST_EQ(
+        plan(R"({"contentEncoding": "gzip", "contentMediaType": "application/json"})", asserts),
+        "block 0 urn:webcpp:root#\n"
+        "  0 annotate string \"gzip\" ; urn:webcpp:root#/contentEncoding\n"
+        "  1 annotate string \"application/json\" ; urn:webcpp:root#/contentMediaType\n"
+        "  2 ret\n");
+}
+
 // A keyword of a user vocabulary says the types it applies to; it annotates where it stands.
 void a_user_keyword_is_called() {
     const auto check = [](const boost::json::value&) -> boost::system::result<void> { return {}; };
@@ -621,6 +665,7 @@ int main() {
     prefix_items_and_items_are_one_loop();
     annotations_end_the_block();
     a_format_asserts_and_annotates();
+    the_content_is_one_instruction();
     a_user_keyword_is_called();
     contains_carries_its_bounds();
     the_table_joins_types_and_names();

@@ -136,7 +136,8 @@ inline bool validate_one(std::string_view input) {
     }
     const js::validator validator;
     js::compile_options options = options_of(dialect_of(input.front()), false);
-    options.format_assertion = true;  // each format's check runs too, and its annotation
+    options.format_assertion = true;   // each format's check runs too, and its annotation
+    options.content_assertion = true;  // and what a string holds is decoded, parsed and checked
     const auto compiled = validator.compile(*schema, options);
     if (!compiled) {
         return false;

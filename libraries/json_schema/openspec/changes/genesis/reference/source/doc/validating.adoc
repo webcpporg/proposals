@@ -74,7 +74,7 @@ set to `collect::errors_and_annotations`, the outcome holds them, in
 
 | `contentEncoding`, `contentMediaType`, and `contentSchema` beside
 `contentMediaType`
-| the keyword's own, on a string only
+| the keyword's own, on a string only, also when it asserts and holds
 
 | `properties`, `patternProperties`, `additionalProperties`
 | on an object, the names of the members the keyword was applied to, which may

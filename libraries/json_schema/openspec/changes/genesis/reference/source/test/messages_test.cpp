@@ -9,6 +9,8 @@
 
 #include <webcpp/json_schema.hpp>
 
+#include "require.hpp"
+
 #include <boost/core/lightweight_test.hpp>
 #include <boost/json/parse.hpp>
 #include <boost/json/value.hpp>
@@ -93,6 +95,16 @@ void templates_are_filled() {
         "Expected \"a very long constant that goes on and on and on and on and o... but found 1.");
     BOOST_TEST_EQ(first_message(R"({"uniqueItems": true})", "[1, 2, 1]"),
                   "Expected unique items but items 0, 2 are equal.");
+}
+
+void content_has_its_own_message() {
+    const auto s = validator.compile(boost::json::parse(R"({"contentEncoding": "base64"})"),
+                                     {.content_assertion = true});
+    webcpp::test::require(BOOST_TEST(s.has_value()));
+    const auto outcome = s->validate(boost::json::value("!"));
+    webcpp::test::require(BOOST_TEST(outcome.has_value() && !outcome->valid()));
+    BOOST_TEST_EQ(std::string(outcome->message(outcome->errors()[0])),
+                  "Expected content that decodes and matches its schema.");
 }
 
 // `1.0` is an integer but in draft 4, whose message must not find the type it asked for.
@@ -346,6 +358,7 @@ void a_golden_for_the_depth_limit() {
 int main() {
     the_table_is_whole();
     templates_are_filled();
+    content_has_its_own_message();
     the_received_type_is_never_the_expected_one();
     a_cut_never_splits_a_code_point();
     a_hook_replaces_the_templates();

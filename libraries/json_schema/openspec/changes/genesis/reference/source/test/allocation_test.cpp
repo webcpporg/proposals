@@ -250,6 +250,40 @@ void flag_frames_start_inline() {
     }
 }
 
+// A content that asserts is decoded, parsed and checked in the validation's allocator alone.
+void content_allocates_nothing_globally() {
+    const js::validator_for<js::draft2020_12> validator;
+    const auto compiled = validator.compile(boost::json::parse(R"({"items": {
+        "contentEncoding": "base64",
+        "contentMediaType": "application/json",
+        "contentSchema": {"items": {"type": "string"}}
+    }})"),
+                                            {.content_assertion = true});
+    if (!BOOST_TEST(compiled.has_value())) {
+        return;
+    }
+    const std::string_view strings = "WyJhIiwiYiJd";  // ["a","b"]
+    const std::string_view number = "WzFd";           // [1]
+    const boost::json::value instance{strings, number, strings};
+    malloc_resource upstream;
+    webcpp::test::counting_resource memory(&upstream);
+    const std::pmr::polymorphic_allocator<std::byte> allocator(&memory);
+    const std::size_t before = global_allocations;
+    counting = true;
+    const bool valid = compiled->is_valid(instance, js::validate_options(), allocator);
+    {
+        const auto outcome =
+            compiled->validate(instance, {.what = js::collect::everything}, allocator);
+        counting = false;
+        BOOST_TEST(outcome.has_value() && !outcome->valid());
+        counting = true;
+    }
+    counting = false;
+    BOOST_TEST(!valid);
+    BOOST_TEST_EQ(global_allocations, before);
+    BOOST_TEST_EQ(memory.live, 0U);
+}
+
 /** Makes `resource` the default one for as long as it lives. */
 class default_resource_scope {
 public:
@@ -326,6 +360,7 @@ int main() {
     emitting_allocates_nothing_globally();
     resolving_allocates_nothing();
     flag_frames_start_inline();
+    content_allocates_nothing_globally();
     const std::vector<sample> samples = read_samples();
     const js::validator_for<js::draft2020_12> validator;
     malloc_resource upstream;

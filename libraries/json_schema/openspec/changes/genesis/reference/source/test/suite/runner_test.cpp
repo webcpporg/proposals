@@ -20,9 +20,9 @@ namespace {
 
 void exact_refusals() {
     const suite::test_id id{
-        .file = "optional/content.json",
-        .case_description = "case",
-        .test_description = "test",
+        .file = "optional/bignum.json",
+        .case_description = "minimum integer comparison",
+        .test_description = "comparison works for very negative numbers",
     };
     const suite::run_options normal{
         .root = {},
@@ -31,8 +31,8 @@ void exact_refusals() {
     };
     auto record = normal;
     record.record = true;
-    const auto refused = js::detail::make_diagnostic(js::errc::invalid_keyword_value, "options",
-                                                     "content_assertion");
+    const auto refused =
+        js::detail::make_diagnostic(js::errc::invalid_number, "/minimum", "minimum");
 
     suite::ledger recorded;
     suite::note_refusal(recorded, record, id, refused);
@@ -49,10 +49,9 @@ void exact_refusals() {
     BOOST_TEST_EQ(run.unexpected, 0);
 
     for (const auto& changed : {
-             js::detail::make_diagnostic(js::errc::unknown_keyword, "options", "content_assertion"),
-             js::detail::make_diagnostic(js::errc::invalid_keyword_value, "/content",
-                                         "content_assertion"),
-             js::detail::make_diagnostic(js::errc::invalid_keyword_value, "options", "content"),
+             js::detail::make_diagnostic(js::errc::unknown_keyword, "/minimum", "minimum"),
+             js::detail::make_diagnostic(js::errc::invalid_number, "/maximum", "minimum"),
+             js::detail::make_diagnostic(js::errc::invalid_number, "/minimum", "maximum"),
          }) {
         suite::ledger changed_run{.known = *expected, .seen = {}, .recorded = {}};
         suite::note_refusal(changed_run, normal, id, changed);
@@ -156,10 +155,8 @@ void reasons_of_each_dialect() {
         BOOST_TEST(reason(dialect, "optional/bignum.json", integers, negative, bound)
                        .starts_with("permanent: decimal64_t"));
         BOOST_TEST_EQ(reason(dialect, "type.json", "c", "t", bound), "");
-        const bool content = dialect == "draft7";
         BOOST_TEST_EQ(
-            reason(dialect, "optional/content.json", "c", "t", option("content_assertion")),
-            content ? "E5: content" : "");
+            reason(dialect, "optional/content.json", "c", "t", option("content_assertion")), "");
     }
 }
 

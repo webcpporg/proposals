@@ -123,8 +123,10 @@ enum class opcode : std::uint8_t {
     /**
      A keyword's annotation, when the node holds: `a` the value, or with `flags` bit 1 a string that
      is the value; `flags` bit 0, whether only a string is annotated, and bit 2, whether it is an
-     asserting `format`, `b` its check, which does not annotate a string it refuses. Those of a node
-     are the last instructions of its block before `ret`, after everything that can fail.
+     asserting `format`, `b` its check, which does not annotate a string it refuses. Without bit 2,
+     `b` is 0, or for a content keyword that asserts its `content_step`, which does not annotate
+     when it failed or an earlier one did. Those of a node are the last instructions of its block
+     before `ret`, after everything that can fail.
 
      @note The applicators whose annotation is computed have none: their own instructions annotate.
     */
@@ -146,6 +148,12 @@ enum class opcode : std::uint8_t {
      value when it passes.
     */
     call_user = 37,
+    /**
+     `contentEncoding`, `contentMediaType` and `contentSchema`, when they assert, one after the
+     other: `flags` bit 0, whether the string is base64, and bit 1, whether what it holds is JSON;
+     `a` the block of `contentSchema`, applied to that document, or `no_block`.
+    */
+    assert_content = 38,
 };
 
 /**
@@ -192,6 +200,7 @@ constexpr std::string_view opcode_name(opcode op) noexcept {
         case opcode::loop_unevaluated_items: return "loop_unevaluated_items";
         case opcode::assert_format: return "assert_format";
         case opcode::call_user: return "call_user";
+        case opcode::assert_content: return "assert_content";
     }
     return "unknown";
 }

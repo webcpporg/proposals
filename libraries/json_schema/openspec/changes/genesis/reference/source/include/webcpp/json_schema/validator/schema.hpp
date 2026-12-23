@@ -80,7 +80,8 @@ public:
      runs on an explicit stack, so no nesting of the schema or of the instance reaches the C++
      stack. It allocates nothing
      for an instance nesting at most 32 levels, whose names are shorter than about 240 bytes, but
-     what a pattern's search or a format's check asks, and past that through `allocator`.
+     what a pattern's search, a format's check or a content that is parsed asks, and past that
+     through `allocator`.
 
      It fails closed: when it reaches a limit, a value nested deeper than `options.max_depth` or the
      step budget of a pattern's search, the instance is invalid, wherever in the schema that is,
@@ -122,10 +123,11 @@ public:
      alternatives: at most two runs, whatever the nesting, and @ref is_valid's when a limit was
      reached.
 
-     A value nested deeper than `options.max_depth` is an error of kind `depth_limit`, and a pattern
-     whose search reaches its step budget one of kind `pattern_limit`. Either makes the instance
-     invalid, wherever in the schema it is, and the outcome holds the error: it says that the
-     validation could not finish, not that the instance is wrong, and a higher limit may accept it.
+     A value nested deeper than `options.max_depth` is an error of kind `depth_limit`, as a content
+     that asserts is when it nests too deep to be parsed, and a pattern whose search reaches its
+     step budget one of kind `pattern_limit`. Either makes the instance invalid, wherever in the
+     schema it is, and the outcome holds the error: it says that the validation could not finish,
+     not that the instance is wrong, and a higher limit, where an option sets it, may accept it.
      Only a branch @ref is_valid does not reach, such as an alternative after one that passed, may
      meet a limit and leave the instance valid, without that branch's annotations.
 

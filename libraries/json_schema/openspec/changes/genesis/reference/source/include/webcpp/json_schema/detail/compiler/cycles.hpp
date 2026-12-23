@@ -74,12 +74,14 @@ public:
 
     /**
      A search of `document`, which is checked and outlives it, in `allocator`, for a cycle or a
-     chain of more than `longest` edges.
+     chain of more than `longest` edges; `content` is whether `contentSchema` is applied.
     */
-    cycle_search(const document_type& document, std::size_t longest, allocator_type allocator)
+    cycle_search(const document_type& document, std::size_t longest, bool content,
+                 allocator_type allocator)
         : document_(document),
           allocator_(allocator),
           longest_(longest),
+          content_(content),
           anchors_(rebind<std::pair<ir::string_id, ir::node_id>>(allocator)),
           state_(rebind<colour>(allocator)),
           lengths_(rebind<std::size_t>(allocator)),
@@ -105,7 +107,7 @@ public:
         if (!scan(document_.size(), nullptr)) {
             return std::nullopt;
         }
-        scoped_calls<Traits> reachable(document_, steps, allocator_);
+        scoped_calls<Traits> reachable(document_, steps, content_, allocator_);
         found_.clear();
         if (!reachable.discover()) {
             return fault{.code = errc::schema_analysis_limit, .keywords = std::move(found_)};
@@ -305,6 +307,8 @@ private:
     allocator_type allocator_;
     /** The most edges a chain may have. */
     std::size_t longest_;
+    /** Whether `contentSchema` is applied. */
+    bool content_;
     /** The dynamic anchors, by name. */
     table<std::pair<ir::string_id, ir::node_id>> anchors_;
     /** Each vertex's: the nodes' by id, then the anchors', of which a name's first is its own. */

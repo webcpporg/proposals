@@ -60,16 +60,14 @@ compile honours:
 * `validate_schema`, whether a schema is checked against its meta-schema;
 * `format_assertion` and `formats`, whether `format` asserts and by which
   checks (<<json_schema-formats>>);
+* `content_assertion`, whether the content keywords assert
+  (<<json_schema-content>>);
 * `vocabularies`, the program's own keywords (<<json_schema-vocabularies>>);
 * `unknown`, what a keyword nothing knows becomes: what its dialect has it be
   (`dialect_default`), an annotation (`annotate`), nothing (`ignore`), or
   `errc::unknown_keyword` (`reject`, but for a name that starts with `x-`);
 * `compatibility_keywords`, whether 2019-09 and 2020-12 also read the two
   keywords they renamed under their old names (<<json_schema-compatibility>>).
-
-An option a compile cannot honour yet is refused rather than ignored, as
-`errc::invalid_keyword_value` with `where` set to `options`:
-`content_assertion`.
 
 [#json_schema-compatibility]
 === Keywords of older drafts

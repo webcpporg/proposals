@@ -164,10 +164,6 @@ inline std::string_view recordable_reason(std::string_view dialect, const test_i
     if (kind != "compile_refusal") {
         return {};
     }
-    if (uses_content_assertion(dialect, id.file) &&
-        is_refusal(error, js::errc::invalid_keyword_value, "options", "content_assertion")) {
-        return "E5: content";
-    }
     // The bound needs 17 digits; decimal64_t refuses it instead of rounding.
     if (id.file == "optional/bignum.json" && id.case_description == "minimum integer comparison" &&
         id.test_description == "comparison works for very negative numbers" &&
