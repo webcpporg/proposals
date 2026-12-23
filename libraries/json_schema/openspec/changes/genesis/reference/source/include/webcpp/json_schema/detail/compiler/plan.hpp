@@ -74,6 +74,9 @@ struct instruction {
 
     /** The index of its keyword's location in the plan's `locations`, or @ref no_location. */
     std::uint32_t location = no_location;
+
+    /** Whether two instructions are the same, member by member. */
+    friend bool operator==(const instruction&, const instruction&) noexcept = default;
 };
 
 /** The code of one compiled node: `count` instructions from `first`, the last one `ret`. */
@@ -186,7 +189,7 @@ struct plan {
     /**
      The same blocks as `is_valid` runs them, under the same numbers, so that an instruction names a
      block whichever list it is run from. One that no optimization of `is_valid`'s alone changed has
-     the instructions of its namesake in `blocks`.
+     the instructions of its namesake in `blocks`, and one that nothing in this list names has none.
     */
     table<block> flag_blocks;
 

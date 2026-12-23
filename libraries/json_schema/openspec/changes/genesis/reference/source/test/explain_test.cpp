@@ -13,6 +13,7 @@
 
 #include <boost/core/lightweight_test.hpp>
 #include <boost/json/parse.hpp>
+#include <boost/json/parse_options.hpp>
 #include <boost/json/serialize.hpp>
 #include <boost/json/value.hpp>
 
@@ -33,9 +34,16 @@ namespace {
 
 const js::validator_for<js::draft2020_12> validator;
 
+/** The schema that `text` holds, nested deeper than Boost.JSON reads by default. */
+boost::json::value parsed(std::string_view text) {
+    boost::json::parse_options options;
+    options.max_depth = 256;
+    return boost::json::parse(text, {}, options);
+}
+
 /** The text of one of the plans of `schema`. */
 std::string plan(std::string_view schema, bool optimize, plan_list which = plan_list::flag) {
-    const auto document = validator.load(boost::json::parse(schema));
+    const auto document = validator.load(parsed(schema));
     const auto compiled = js::detail::compile_plan(*document, {}, js::compile_options(), optimize);
     std::pmr::monotonic_buffer_resource scratch;
     return std::string(js::detail::explain(*document, *compiled, which, scratch));
@@ -43,7 +51,7 @@ std::string plan(std::string_view schema, bool optimize, plan_list which = plan_
 
 /** `schema`, compiled with or without the optimizations. */
 js::schema compiled(std::string_view schema, bool optimize) {
-    auto document = validator.load(boost::json::parse(schema));
+    auto document = validator.load(parsed(schema));
     auto code = js::detail::compile_plan(*document, {}, js::compile_options(), optimize);
     return js::detail::schema_access::make<js::default_traits>(
         std::make_shared<const js::detail::compiled_schema<js::default_traits>>(
@@ -109,6 +117,32 @@ void unoptimized_plans_are_one() {
             "enum": [1, 2, 3, 4, 5, 6, 7, 8, 9]})";
     BOOST_TEST_EQ(plan(text, false), plan(text, false, plan_list::record));
     BOOST_TEST(!has(plan(text, false), "assert_enum_hash"));
+}
+
+// What no optimization changes is in the pool once, for both plans.
+void an_unchanged_block_is_shared() {
+    const auto instructions = [](std::string_view schema, bool optimize) {
+        const auto document = validator.load(parsed(schema));
+        return js::detail::compile_plan(*document, {}, js::compile_options(), optimize)
+            ->code.size();
+    };
+    constexpr std::string_view same = R"({"type": "integer", "properties": {"a": {"minimum": 1}}})";
+    BOOST_TEST_EQ(instructions(same, true), instructions(same, false));
+    constexpr std::string_view changed = R"({"type": "object", "minProperties": 1})";
+    BOOST_TEST_GT(instructions(changed, true), instructions(changed, false));
+}
+
+// A list of none begins where the next one does, which is followed all the same.
+void an_empty_list_hides_no_other() {
+    constexpr std::string_view text = R"({
+        "dependentSchemas": {}, "prefixItems": [{"type": "integer"}],
+        "properties": {"a": {"type": "integer"}}
+    })";
+    BOOST_TEST_NE(plan(text, true).find("block 1 urn:webcpp:root#/prefixItems/0"),
+                  std::string::npos);
+    agrees(text, R"(["a"])", false);
+    agrees(text, R"({"a": 1})", true);
+    agrees(text, R"({"a": "x"})", false);
 }
 
 // ---- a large enum
@@ -209,16 +243,391 @@ void a_value_larger_than_every_one_is_not_read() {
     BOOST_TEST_EQ(memory.allocations, 0U);
 }
 
+// ---- the plan of is_valid alone
+
+void a_type_and_its_guard_are_one_check() {
+    constexpr std::string_view text = R"({"type": "string", "maxLength": 3})";
+    BOOST_TEST_EQ(plan(text, true),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 assert_type_and_guard string 1 ; urn:webcpp:root#/type\n"
+                  "  1 assert_length max 3 ; urn:webcpp:root#/maxLength\n"
+                  "  2 ret\n");
+    BOOST_TEST_EQ(plan(text, true, plan_list::record), plan(text, false));
+    agrees(text, R"("abc")", true);
+    agrees(text, R"("abcd")", false);
+    agrees(text, "1", false);
+}
+
+// Of several types, the guarded keywords are skipped for the others; one guard serves every
+// keyword of its type.
+void several_types_and_keywords() {
+    constexpr std::string_view text =
+        R"({"type": ["null", "string"], "maxLength": 3, "minLength": 2, "minimum": 1})";
+    BOOST_TEST_EQ(plan(text, true),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 assert_type null|string ; urn:webcpp:root#/type\n"
+                  "  1 type_guard number 1 ; urn:webcpp:root#/minimum\n"
+                  "  2 assert_minimum 1 ; urn:webcpp:root#/minimum\n"
+                  "  3 type_guard string 2 ; urn:webcpp:root#/maxLength\n"
+                  "  4 assert_length max 3 ; urn:webcpp:root#/maxLength\n"
+                  "  5 assert_length min 2 ; urn:webcpp:root#/minLength\n"
+                  "  6 ret\n");
+    agrees(text, "null", true);
+    agrees(text, R"("abc")", true);
+    agrees(text, R"("a")", false);
+    agrees(text, "3", false);
+    constexpr std::string_view fused =
+        R"({"type": ["null", "string"], "maxLength": 3, "minLength": 2})";
+    BOOST_TEST_EQ(plan(fused, true),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 assert_type_and_guard null|string string 2 ; urn:webcpp:root#/type\n"
+                  "  1 assert_length max 3 ; urn:webcpp:root#/maxLength\n"
+                  "  2 assert_length min 2 ; urn:webcpp:root#/minLength\n"
+                  "  3 ret\n");
+    agrees(fused, "null", true);
+    agrees(fused, R"("abc")", true);
+    agrees(fused, R"("a")", false);
+    agrees(fused, "3", false);
+}
+
+// An integer is guarded as a number, and draft 4's rule for one stays with the check.
+void an_integer_is_a_number() {
+    constexpr std::string_view text = R"({"type": "integer", "minimum": 1})";
+    BOOST_TEST(has(plan(text, true), "assert_type_and_guard integer 1"));
+    agrees(text, "1", true);
+    agrees(text, "2.0", true);
+    agrees(text, "1.5", false);
+    agrees(text, "0", false);
+    agrees(text, "[]", false);
+}
+
+void true_and_false_are_folded() {
+    constexpr std::string_view all = R"({"allOf": [true, {"minimum": 1}]})";
+    BOOST_TEST_EQ(plan(all, true),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard number 1 ; urn:webcpp:root#/allOf/1/minimum\n"
+                  "  1 assert_minimum 1 ; urn:webcpp:root#/allOf/1/minimum\n"
+                  "  2 ret\n");
+    BOOST_TEST(has(plan(all, true, plan_list::record), "all_of"));
+    agrees(all, "1", true);
+    agrees(all, "0", false);
+    BOOST_TEST(
+        has(plan(R"({"allOf": [{"minimum": 1}, true, {"maximum": 3}]})", true), "all_of 1 3"));
+    constexpr std::string_view nothing = R"({"not": false, "minimum": 1})";
+    BOOST_TEST(!has(plan(nothing, true), "not"));
+    BOOST_TEST(has(plan(R"({"not": true})", true), "not"));
+    agrees(R"({"not": true})", "1", false);
+    agrees(nothing, "1", true);
+    agrees(nothing, "0", false);
+    constexpr std::string_view any = R"({"anyOf": [{"type": "string"}, true], "minimum": 1})";
+    BOOST_TEST(!has(plan(any, true), "any_of"));
+    agrees(any, "1", true);
+    agrees(any, "0", false);
+    constexpr std::string_view one = R"({"oneOf": [{"type": "string"}, true]})";
+    BOOST_TEST(has(plan(one, true), "one_of"));  // true is one of the two
+    agrees(one, "1", true);
+    agrees(one, R"("a")", false);
+}
+
+// What only annotates is true, and what holds nothing but true is true again, at any depth.
+void what_folds_folds_again() {
+    constexpr std::string_view text = R"({
+        "title": "T", "allOf": [{"allOf": [{"description": "D"}, {"anyOf": [{}, false]}]}]
+    })";
+    BOOST_TEST_EQ(plan(text, true),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 ret\n");
+    agrees(text, "1", true);
+}
+
+// In the scope of an unevaluated keyword an anyOf runs every alternative for what it evaluates,
+// though one is true.
+void an_alternative_that_evaluates_is_kept() {
+    constexpr std::string_view text = R"({
+        "anyOf": [true, {"properties": {"a": {"type": "integer"}}}], "unevaluatedProperties": false
+    })";
+    BOOST_TEST(has(plan(text, true), "any_of"));
+    agrees(text, R"({"a": 1})", true);
+    agrees(text, R"({"a": "x"})", false);
+    agrees(text, R"({"b": 1})", false);
+}
+
+// The keywords of an allOf's only member are the node's own, but where it reads what its own
+// keywords evaluated, or enters a resource the dynamic scope keeps.
+void what_an_only_member_reads_stays_its_own() {
+    constexpr std::string_view reads = R"({
+        "properties": {"a": true},
+        "allOf": [{"properties": {"b": true}, "anyOf": [{"properties": {"c": true}}, true],
+                   "unevaluatedProperties": false}]
+    })";
+    BOOST_TEST(has(plan(reads, true), "all_of"));
+    agrees(reads, R"({"b": 1})", true);
+    agrees(reads, R"({"a": 1})", false);
+    constexpr std::string_view enters = R"({
+        "$id": "urn:outer", "allOf": [{
+            "$id": "urn:inner", "$dynamicRef": "#t",
+            "$defs": {"t": {"$dynamicAnchor": "t", "type": "string"}}
+        }]
+    })";
+    BOOST_TEST(has(plan(enters, true), "all_of"));
+    agrees(enters, R"("a")", true);
+    agrees(enters, "1", false);
+    // of the node's own resource it enters none
+    constexpr std::string_view stays = R"({
+        "$dynamicAnchor": "t", "properties": {"a": {"$dynamicRef": "#t"}},
+        "allOf": [{"type": "object"}]
+    })";
+    BOOST_TEST(!has(plan(stays, true), "all_of"));
+    agrees(stays, R"({"a": {}})", true);
+    agrees(stays, R"({"a": {"a": 1}})", false);
+}
+
+/** `levels` nodes, each the only member of the allOf of the one before: `levels` + 2 instructions
+ when all are taken in, a bound of each, their guard and the end. */
+std::string chain(int levels) {
+    std::string text = R"({"minimum": 1})";
+    for (int i = 1; i < levels; ++i) {
+        text.insert(0, R"({"minimum": 1, "allOf": [)");
+        text += "]}";
+    }
+    return text;
+}
+
+// Of at most 64 instructions, so that a chain of allOf does not cost a plan of the square of it.
+void a_long_only_member_keeps_its_frame() {
+    BOOST_TEST(!has(plan(chain(63), true), "all_of"));
+    BOOST_TEST(has(plan(chain(64), true), "all_of"));
+    agrees(chain(64), "1", true);
+    agrees(chain(64), "0", false);
+}
+
+void the_cheapest_check_is_first() {
+    constexpr std::string_view text = R"({
+        "pattern": "^a", "minLength": 2, "const": "ab", "type": "string"
+    })";
+    BOOST_TEST_EQ(plan(text, true),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 assert_type string ; urn:webcpp:root#/type\n"
+                  "  1 assert_const ; urn:webcpp:root#/const\n"
+                  "  2 type_guard string 2 ; urn:webcpp:root#/minLength\n"
+                  "  3 assert_length min 2 ; urn:webcpp:root#/minLength\n"
+                  "  4 assert_pattern \"^a\" ; urn:webcpp:root#/pattern\n"
+                  "  5 ret\n");
+    agrees(text, R"("ab")", true);
+    agrees(text, R"("ac")", false);
+}
+
+// What an unevaluated keyword reads is left by the loops before it, which keep their order.
+void an_unevaluated_keyword_stays_the_last() {
+    constexpr std::string_view text = R"({
+        "contains": {"type": "string"}, "minItems": 1, "unevaluatedItems": {"type": "integer"}
+    })";
+    const std::string p = plan(text, true);
+    BOOST_TEST_LT(p.find("assert_item_count"), p.find("loop_contains"));
+    BOOST_TEST_LT(p.find("loop_contains"), p.find("loop_unevaluated_items"));
+    agrees(text, R"(["a", 1])", true);
+    agrees(text, R"(["a", null])", false);
+    agrees(text, "[]", false);
+}
+
+void required_names_are_checked_in_the_loop() {
+    constexpr std::string_view text = R"({
+        "required": ["b", "a"], "properties": {"a": {"type": "integer"}, "b": true, "c": true}
+    })";
+    BOOST_TEST_EQ(plan(text, true),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 type_guard object 1 ; urn:webcpp:root#/properties\n"
+                  "  1 loop_properties names 3 patterns 0 additional none required 2"
+                  " ; urn:webcpp:root#/properties\n"
+                  "  2 ret\n"
+                  "block 1 urn:webcpp:root#/properties/a\n"
+                  "  0 assert_type integer ; urn:webcpp:root#/properties/a/type\n"
+                  "  1 ret\n"
+                  "block 2 urn:webcpp:root#/properties/b\n"
+                  "  0 ret\n"
+                  "block 3 urn:webcpp:root#/properties/c\n"
+                  "  0 ret\n");
+    agrees(text, R"({"a": 1, "b": 2})", true);
+    agrees(text, R"({"c": 1, "b": 2, "a": 3})", true);
+    agrees(text, R"({"a": 1, "c": 2})", false);
+    agrees(text, R"({"a": "x", "b": 2})", false);
+    agrees(text, "{}", false);
+    agrees(text, "[]", true);
+}
+
+// The names `properties` does not list are still asked for.
+void the_other_required_names_stay() {
+    constexpr std::string_view text = R"({"properties": {"a": true}, "required": ["a", "x", "y"]})";
+    const std::string p = plan(text, true);
+    BOOST_TEST(has(p, R"(assert_required "x","y")"));
+    BOOST_TEST_LT(p.find("assert_required"), p.find("loop_properties"));
+    BOOST_TEST(has(p, "additional none required 1"));
+    agrees(text, R"({"a": 1, "x": 2, "y": 3})", true);
+    agrees(text, R"({"x": 2, "y": 3})", false);
+    agrees(text, R"({"a": 1, "x": 2})", false);
+}
+
+// Where failing is a way for the instance to be valid, a missing name is found before any member
+// is looked at, however deep below the applicator the object is.
+void the_required_names_of_an_alternative_come_first() {
+    const std::string object = R"({"properties": {"k": true}, "required": ["k"]})";
+    for (const std::string& text : {
+             R"({"oneOf": [)" + object + "]}",
+             R"({"anyOf": [)" + object + "]}",
+             R"({"not": )" + object + "}",
+             R"({"if": )" + object + R"(, "else": {"minProperties": 1}})",
+             R"({"contains": )" + object + "}",
+             R"({"anyOf": [{"items": )" + object + "}]}",
+         }) {
+        const std::string p = plan(text, true);
+        if (!BOOST_TEST_LT(p.find("assert_required"), p.find("loop_properties"))) {
+            std::cerr << text << '\n' << p;
+        }
+    }
+    for (const std::string& text : {
+             R"({"items": )" + object + "}",
+             R"({"dependentSchemas": {"a": )" + object + "}}",
+             R"({"if": {"maximum": 1}, "then": )" + object + "}",
+             R"({"allOf": [)" + object + R"(, {"items": {"minimum": 1}}]})",
+         }) {
+        BOOST_TEST(!has(plan(text, true), "assert_required"));
+    }
+    constexpr std::string_view kinds = R"({"oneOf": [
+        {"required": ["a"], "properties": {"a": {"type": "integer"}, "c": {"items": true}}},
+        {"required": ["b"], "properties": {"b": {"type": "integer"}, "c": {"items": true}}}
+    ]})";
+    agrees(kinds, R"({"a": 1, "c": [1]})", true);
+    agrees(kinds, R"({"c": [1], "b": 1})", true);
+    agrees(kinds, R"({"a": 1, "b": 1})", false);
+    agrees(kinds, R"({"c": [1]})", false);
+}
+
+// The names of a member of allOf and the node's own meet in one block, whose loop asks for the
+// node's: a name asked for twice is one, and the loop of the member asks for what it did.
+void the_required_names_of_a_member_taken_in() {
+    constexpr std::string_view twice = R"({
+        "properties": {"a": true}, "required": ["a"], "allOf": [{"required": ["a"]}]
+    })";
+    BOOST_TEST(has(plan(twice, true), "additional none required 1"));
+    BOOST_TEST(!has(plan(twice, true), "assert_required"));
+    agrees(twice, R"({"a": 1})", true);
+    agrees(twice, R"({"b": 1})", false);
+    constexpr std::string_view both = R"({
+        "required": ["b"], "allOf": [{"properties": {"a": true, "b": true}, "required": ["a"]}]
+    })";
+    BOOST_TEST(has(plan(both, true), R"(assert_required "b")"));
+    BOOST_TEST(has(plan(both, true), "additional none required 1"));
+    agrees(both, R"({"a": 1, "b": 1})", true);
+    agrees(both, R"({"b": 1})", false);
+    agrees(both, R"({"a": 1})", false);
+}
+
+// What many nodes refer to is not copied for each, or a small schema would make a huge plan.
+void what_many_nodes_share_is_not_copied() {
+    constexpr int count = 200;
+    std::string names = R"("n0")";
+    std::string nodes = R"({"$ref": "#/$defs/t", "properties": {"n0": true}})";
+    const std::string node = ", " + nodes;
+    for (int i = 1; i < count; ++i) {
+        names += R"(, "n)" + std::to_string(i) + '"';
+        nodes += node;
+    }
+    const std::string text =
+        R"({"$defs": {"t": {"required": [)" + names + R"(]}}, "prefixItems": [)" + nodes + "]}";
+    const auto operands = [&](bool optimize) {
+        const auto document = validator.load(parsed(text));
+        return js::detail::compile_plan(*document, {}, js::compile_options(), optimize)
+            ->operands.size();
+    };
+    BOOST_TEST_LT(operands(true), 3 * operands(false));
+    agrees(text, R"([{"n0": 1}])", false);
+    agrees(text, "[1]", true);
+}
+
+// More names than a word has bits, beside the names of another object.
+void many_required_names() {
+    std::string names;
+    std::string schemas;
+    std::string members;
+    for (int i = 0; i < 40; ++i) {
+        const std::string name = (i == 0 ? R"("n)" : R"(, "n)") + std::to_string(100 + i) + '"';
+        names += name;
+        schemas += name + ": true";
+        members += name + ": 1";
+    }
+    const std::string object =
+        R"({"properties": {)" + schemas + R"(}, "required": [)" + names + "]}";
+    const std::string text = R"({"required": ["in"], "properties": {"in": )" + object + "}}";
+    BOOST_TEST(has(plan(text, true), "additional none required 40"));
+    agrees(text, R"({"in": {)" + members + "}}", true);
+    for (const std::string_view lost : {"n100", "n131", "n132", "n139"}) {
+        std::string without = members;
+        without.replace(without.find(lost), lost.size(), "x");
+        agrees(text, R"({"in": {)" + without + "}}", false);
+    }
+}
+
+// A loop per object: each counts what it found again.
+void the_required_names_of_each_object() {
+    constexpr std::string_view text = R"({"items": {
+        "required": ["a"], "properties": {"a": {"required": ["b"], "properties": {"b": true}}}
+    }})";
+    agrees(text, R"([{"a": {"b": 1}}, {"a": {"b": 1}}])", true);
+    agrees(text, R"([{"a": {"b": 1}}, {"b": 1}])", false);
+    agrees(text, R"([{"a": {}}, {"a": {"b": 1}}])", false);
+}
+
+// A block that only the plan of validate reaches is no part of the text.
+void what_nothing_reaches_is_not_written() {
+    constexpr std::string_view text = R"({"allOf": [true, {"minimum": 1}]})";
+    BOOST_TEST(plan(text, true).find("block 1") == std::string::npos);
+    BOOST_TEST(plan(text, true, plan_list::record).find("block 1") != std::string::npos);
+}
+
+// No optimization of this section reaches the plan that validate runs.
+void the_plan_of_validate_is_as_lowered() {
+    constexpr std::string_view text = R"({
+        "type": "object", "required": ["a"], "not": false, "title": "T",
+        "properties": {"a": {"pattern": "^a", "minLength": 2, "type": "string"}},
+        "allOf": [true, {"minProperties": 1}]
+    })";
+    BOOST_TEST_EQ(plan(text, true, plan_list::record), plan(text, false));
+    BOOST_TEST_NE(plan(text, true), plan(text, false));
+    agrees(text, R"({"a": "ab"})", true);
+    agrees(text, R"({"a": "a"})", false);
+}
+
 }  // namespace
 
 int main() {
     the_text();
     a_schema_explains_the_plan_is_valid_runs();
     unoptimized_plans_are_one();
+    an_unchanged_block_is_shared();
+    an_empty_list_hides_no_other();
     a_large_enum_is_hashed_in_both_plans();
     a_hashed_enum_holds_what_it_lists();
     two_values_of_one_hash();
     a_table_of_a_thousand_values();
     a_value_larger_than_every_one_is_not_read();
+    a_type_and_its_guard_are_one_check();
+    several_types_and_keywords();
+    an_integer_is_a_number();
+    true_and_false_are_folded();
+    what_folds_folds_again();
+    an_alternative_that_evaluates_is_kept();
+    what_an_only_member_reads_stays_its_own();
+    a_long_only_member_keeps_its_frame();
+    the_cheapest_check_is_first();
+    an_unevaluated_keyword_stays_the_last();
+    required_names_are_checked_in_the_loop();
+    the_other_required_names_stay();
+    the_required_names_of_an_alternative_come_first();
+    the_required_names_of_a_member_taken_in();
+    what_many_nodes_share_is_not_copied();
+    many_required_names();
+    the_required_names_of_each_object();
+    what_nothing_reaches_is_not_written();
+    the_plan_of_validate_is_as_lowered();
     return boost::report_errors();
 }

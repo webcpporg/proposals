@@ -14,6 +14,7 @@
 #include <webcpp/json_schema/config.hpp>
 
 #include <webcpp/json_schema/detail/compiler/enum_table.hpp>
+#include <webcpp/json_schema/detail/compiler/name_table.hpp>
 #include <webcpp/json_schema/detail/compiler/opcode.hpp>
 #include <webcpp/json_schema/detail/compiler/plan.hpp>
 #include <webcpp/json_schema/detail/content/base64.hpp>
@@ -412,7 +413,10 @@ private:
         std::uint64_t count = 0;
         /** A loop's second count, target kind, `contains` mask or mark checkpoint. */
         std::uint64_t second = 0;
-        /** Its index among the `anyOf` and `oneOf` evaluations of the run. */
+        /**
+         Its index among the `anyOf` and `oneOf` evaluations of the run; for `loop_properties`, how
+         many of the names it asks for it met.
+        */
         std::uint64_t applicator = 0;
         /** Whether its failed alternatives count (P4). */
         bool keep_failed = false;
@@ -488,6 +492,7 @@ private:
             case opcode::annotate: return step_annotate(top, in);
             case opcode::call_user: return step_user(top, in);
             case opcode::assert_content: return step_content(top, in, child);
+            case opcode::assert_type_and_guard: return step_type_and_guard(top, in);
             default: return step_assertion(top, in);
         }
     }
@@ -498,6 +503,16 @@ private:
             frames_[top].pc += in.a;
         }
         return next::advance;
+    }
+
+    /** `assert_type_and_guard`: the type, then the guard of the instructions after it. */
+    next step_type_and_guard(std::size_t top, const instruction& in) {
+        const next n = step_assertion(top, in);
+        if (n == next::advance &&
+            !has_type(*frames_[top].instance, static_cast<std::uint16_t>(in.b))) {
+            frames_[top].pc += in.a;
+        }
+        return n;
     }
 
     static bool has_type(const boost::json::value& v, std::uint16_t type) noexcept {
@@ -596,6 +611,7 @@ private:
         switch (in.op) {
             case opcode::fail: return error_kind::false_schema;
             case opcode::assert_type:
+            case opcode::assert_type_and_guard:
                 return holds_type(in, v) ? std::nullopt : std::optional(error_kind::type);
             case opcode::assert_const:
                 return values_equal(v, document_.value(ir::value_id{in.a}))
@@ -930,15 +946,14 @@ private:
         }
         content_passes(top, ir::keyword_kind::content_media_type);
         start(top);
-        return push_child(
-            top, {
-                     .block = in.a,
-                     .instance = &document,
-                     .source = document_.find(node_of(top), ir::keyword_kind::content_schema),
-                     .member = std::nullopt,
-                     .at = std::nullopt,
-                     .into_document = true,
-                 });
+        return push_child(top, {
+                                   .block = in.a,
+                                   .instance = &document,
+                                   .source = keyword_of(top, ir::keyword_kind::content_schema),
+                                   .member = std::nullopt,
+                                   .at = std::nullopt,
+                                   .into_document = true,
+                               });
     }
 
     /**
@@ -973,7 +988,7 @@ private:
         }
         frames_[top].valid = false;
         frames_[top].failed_content = content_parses;
-        limit_at(top, document_.find(node_of(top), ir::keyword_kind::content_media_type),
+        limit_at(top, keyword_of(top, ir::keyword_kind::content_media_type),
                  error_kind::depth_limit, *frames_[top].instance,
                  {.value = std::uint64_t{max_parse_depth}});
         return stops(top) ? next::stop : next::advance;
@@ -987,7 +1002,7 @@ private:
                                            : ir::keyword_kind::content_media_type;
         }
         frames_[top].failed_content = step;
-        fail_at(top, document_.find(node_of(top), kind), error_kind::content, {});
+        fail_at(top, keyword_of(top, kind), error_kind::content, {});
         return stops(top) ? next::stop : next::advance;
     }
 
@@ -995,7 +1010,7 @@ private:
     void content_passes(std::size_t top, ir::keyword_kind kind) {
         if constexpr (requires { sink_.wants_keyword_results(); }) {
             if (!annotates(top)) {
-                pass_at(top, document_.find(node_of(top), kind));
+                pass_at(top, keyword_of(top, kind));
             }
         }
     }
@@ -1185,16 +1200,14 @@ private:
                 return finish(top, next::advance);
             }
             f.cursor = 2;
-            const ir::node_id node = node_of(top);
-            return push_child(
-                top, {
-                         .block = branch,
-                         .instance = f.instance,
-                         .source = document_.find(
-                             node, *child ? ir::keyword_kind::then_ : ir::keyword_kind::else_),
-                         .member = std::nullopt,
-                         .at = std::nullopt,
-                     });
+            return push_child(top, {
+                                       .block = branch,
+                                       .instance = f.instance,
+                                       .source = keyword_of(top, *child ? ir::keyword_kind::then_
+                                                                        : ir::keyword_kind::else_),
+                                       .member = std::nullopt,
+                                       .at = std::nullopt,
+                                   });
         }
         if (*child) {
             return finish(top, next::advance);
@@ -1229,6 +1242,10 @@ private:
     next step_properties(std::size_t top, const instruction& in, std::optional<bool> child) {
         frame& f = frames_[top];
         const boost::json::object& members = f.instance->get_object();
+        if (!child && required_in(in) > members.size()) {
+            f.valid = false;
+            return finish(top, next::stop);
+        }
         if (child && !*child) {
             frames_[top].valid = false;
             if (stops(top)) {
@@ -1262,7 +1279,17 @@ private:
         if constexpr (Sink::records) {
             report_per_kind(top);
         }
+        f.valid = f.valid && f.applicator == required_in(in);
         return finish(top, stops(top) ? next::stop : next::advance);
+    }
+
+    /** How many names a `loop_properties` asks for: none with records, which `required` does. */
+    [[nodiscard]] std::uint32_t required_in(const instruction& in) const noexcept {
+        if constexpr (!Sink::records) {
+            return (in.flags & second_flag_bit) != 0 ? names_of(in).required() : 0;
+        } else {
+            return 0;
+        }
     }
 
     static const boost::json::key_value_pair& member_at(const boost::json::object& o,
@@ -1278,20 +1305,24 @@ private:
                                           const boost::json::key_value_pair& member) {
         frame& f = frames_[top];
         const std::string_view key = member.key();
-        const ir::node_id node = node_of(top);
-        const std::uint32_t names = plan_.operands[in.a];
         const std::uint32_t additional_block = plan_.operands[in.b];
         const std::uint32_t patterns = plan_.operands[in.b + 1];
         const auto descend = path_token{.name = key, .index = 0, .is_index = false};
         if (f.count == 0) {
             f.count = 1;
-            if (const auto block = named_block(in.a + 1, names, key)) {
+            const name_table<Traits> names = names_of(in);
+            if (const auto place = names.find(key)) {
+                if constexpr (!Sink::records) {
+                    if ((in.flags & second_flag_bit) != 0 && names.requires_at(*place)) {
+                        ++f.applicator;
+                    }
+                }
                 f.matched = true;
                 f.second = named;
                 return child_step{
-                    .block = *block,
+                    .block = names.block_at(*place),
                     .instance = &member.value(),
-                    .source = document_.find(node, ir::keyword_kind::properties),
+                    .source = keyword_of(top, ir::keyword_kind::properties),
                     .member = path_token{.name = key, .index = 0, .is_index = false},
                     .at = descend,
                 };
@@ -1301,7 +1332,7 @@ private:
             const std::uint32_t i = static_cast<std::uint32_t>(f.count) - 1;
             ++f.count;
             const std::uint32_t pair = in.b + 2 + (2 * i);
-            const ir::keyword* source = document_.find(node, ir::keyword_kind::pattern_properties);
+            const ir::keyword* source = keyword_of(top, ir::keyword_kind::pattern_properties);
             switch (regex_policy::search(plan_.regexes[plan_.operands[pair]], key, allocator_)) {
                 case match_result::not_found: continue;
                 case match_result::limit:
@@ -1331,7 +1362,7 @@ private:
                 return child_step{
                     .block = additional_block,
                     .instance = &member.value(),
-                    .source = document_.find(node, ir::keyword_kind::additional_properties),
+                    .source = keyword_of(top, ir::keyword_kind::additional_properties),
                     .member = std::nullopt,
                     .at = descend,
                 };
@@ -1340,24 +1371,9 @@ private:
         return std::nullopt;
     }
 
-    /** The block of `key` in the name table of `count` pairs from `first`, sorted by bytes. */
-    [[nodiscard]] std::optional<std::uint32_t> named_block(std::uint32_t first, std::uint32_t count,
-                                                           std::string_view key) const noexcept {
-        std::uint32_t low = 0;
-        std::uint32_t high = count;
-        while (low < high) {
-            const std::uint32_t middle = low + ((high - low) / 2);
-            const std::string_view name =
-                document_.string(ir::string_id{plan_.operands[first + (2 * middle)]});
-            if (name < key) {
-                low = middle + 1;
-            } else if (key < name) {
-                high = middle;
-            } else {
-                return plan_.operands[first + (2 * middle) + 1];
-            }
-        }
-        return std::nullopt;
+    /** The name table of a `loop_properties`. */
+    [[nodiscard]] name_table<Traits> names_of(const instruction& in) const noexcept {
+        return {document_, std::span<const std::uint32_t>(plan_.operands).subspan(in.a)};
     }
 
     /** The text of the `i`-th entry of `patternProperties`, for the evaluation path. */
@@ -1409,7 +1425,7 @@ private:
             }
         };
         for (std::size_t k = 0; k < kinds.size(); ++k) {
-            const ir::keyword* const keyword = document_.find(node_of(top), kinds[k].first);
+            const ir::keyword* const keyword = keyword_of(top, kinds[k].first);
             gather(k);
             if (names_.size() != end) {
                 fail_at(top, keyword, kinds[k].second, names_since(end));
@@ -1540,31 +1556,28 @@ private:
                 in_prefix ? plan_.operands[in.a + 1 + static_cast<std::uint32_t>(i)] : in.b;
             if (block != no_block) {
                 ++f.cursor;
-                const ir::node_id node = node_of(top);
                 std::optional<path_token> member;
                 if (in_prefix) {
                     member = path_token{.name = {}, .index = i, .is_index = true};
                 }
                 return push_child(
-                    top,
-                    {
-                        .block = block,
-                        .instance = &items[static_cast<std::size_t>(i)],
-                        .source = document_.find(node, in_prefix ? ir::keyword_kind::prefix_items
+                    top, {
+                             .block = block,
+                             .instance = &items[static_cast<std::size_t>(i)],
+                             .source = keyword_of(top, in_prefix ? ir::keyword_kind::prefix_items
                                                                  : ir::keyword_kind::items),
-                        .member = member,
-                        .at = path_token{.name = {}, .index = i, .is_index = true},
-                    });
+                             .member = member,
+                             .at = path_token{.name = {}, .index = i, .is_index = true},
+                         });
             }
         }
         if constexpr (Sink::records) {
-            const ir::node_id node = node_of(top);
             if (f.count != 0) {
-                fail_at(top, document_.find(node, ir::keyword_kind::prefix_items),
+                fail_at(top, keyword_of(top, ir::keyword_kind::prefix_items),
                         error_kind::prefix_items, {.value = f.count});
             }
             if (f.second != 0) {
-                fail_at(top, document_.find(node, ir::keyword_kind::items), error_kind::items,
+                fail_at(top, keyword_of(top, ir::keyword_kind::items), error_kind::items,
                         {.value = f.second});
             }
             annotate_items(top, prefix, in.b != no_block);
@@ -1595,14 +1608,12 @@ private:
         if (!annotates(top)) {
             return;
         }
-        const ir::node_id node = node_of(top);
         if (f.count == 0 && std::min(prefix, size) != 0) {
-            annotate_at(top, *document_.find(node, ir::keyword_kind::prefix_items),
+            annotate_at(top, *keyword_of(top, ir::keyword_kind::prefix_items),
                         boost::json::value(as_json(std::min(prefix, size) - 1)));
         }
         if (f.second == 0 && has_items && size > prefix) {
-            annotate_at(top, *document_.find(node, ir::keyword_kind::items),
-                        boost::json::value(true));
+            annotate_at(top, *keyword_of(top, ir::keyword_kind::items), boost::json::value(true));
         }
     }
 
@@ -1693,18 +1704,17 @@ private:
     next finish_contains(std::size_t top, const instruction& in, const contains_bounds& bounds,
                          bool compact) {
         const frame& f = frames_[top];
-        const ir::node_id node = node_of(top);
         const bool enough = f.count >= bounds.minimum;
         if (!enough) {
-            const ir::keyword* minimum = document_.find(node, ir::keyword_kind::min_contains);
+            const ir::keyword* minimum = keyword_of(top, ir::keyword_kind::min_contains);
             fail_at(top, minimum == nullptr ? keyword_of(in.location) : minimum,
                     minimum == nullptr ? error_kind::contains : error_kind::min_contains,
                     {.value = f.count});
         }
         const bool exceeded = bounds.bounded && f.count > bounds.maximum;
         if (exceeded) {
-            fail_at(top, document_.find(node, ir::keyword_kind::max_contains),
-                    error_kind::max_contains, {.value = f.count});
+            fail_at(top, keyword_of(top, ir::keyword_kind::max_contains), error_kind::max_contains,
+                    {.value = f.count});
         }
         if (enough && !exceeded) {
             if (compact && f.second != 0) {
@@ -2161,6 +2171,20 @@ private:
         const keyword_location& l = plan_.locations[location];
         const auto index = static_cast<std::uint32_t>(l.keyword);
         return &document_.keywords(l.node)[index - document_.at(l.node).keywords.first];
+    }
+
+    /**
+     The keyword of `kind` of the top frame's node, or null when it has none, and always without
+     records, which alone ask for it: the block of a run without them may hold instructions of
+     several nodes.
+    */
+    [[nodiscard]] const ir::keyword* keyword_of(std::size_t top,
+                                                ir::keyword_kind kind) const noexcept {
+        if constexpr (Sink::records) {
+            return document_.find(node_of(top), kind);
+        } else {
+            return nullptr;
+        }
     }
 
     // ---- errors

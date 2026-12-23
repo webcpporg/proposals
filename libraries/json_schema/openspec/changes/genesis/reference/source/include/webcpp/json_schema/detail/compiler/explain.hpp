@@ -13,6 +13,7 @@
 
 #include <webcpp/json_schema/config.hpp>
 
+#include <webcpp/json_schema/detail/compiler/name_table.hpp>
 #include <webcpp/json_schema/detail/compiler/opcode.hpp>
 #include <webcpp/json_schema/detail/compiler/plan.hpp>
 #include <webcpp/json_schema/detail/json/pointer.hpp>
@@ -41,7 +42,8 @@ namespace webcpp::json_schema::detail {
 
  A block is a line `block <n> <resource URI>#<node pointer>`; each of its instructions a line of
  two spaces, its index in the block, its opcode's name, its operands in words, then ` ; ` and its
- keyword's absolute location, for an instruction that has one. After the blocks, the clamp of the
+ keyword's absolute location, for an instruction that has one. A block that nothing in the list
+ names any more is left out, and the others keep their numbers. After the blocks, the clamp of the
  regex nesting, once, and each pattern that compiled though dangerous, with its accepted reasons. A
  pointer is written as a URI fragment, as an error's absolute keyword location is. A block's pointer
  is spelled once, for its header and every location in it. A property name and a pattern are
@@ -81,6 +83,9 @@ public:
     std::pmr::string write() {
         for (std::size_t i = 0; i < blocks_.size(); ++i) {
             const block& b = blocks_[i];
+            if (b.count == 0) {
+                continue;  // nothing in this list names it
+            }
             pointer_.clear();
             document_.write_pointer(document_.at(b.node).pointer, pointer_);
             out_.append("block ");
@@ -237,6 +242,7 @@ private:
         switch (in.op) {
             case opcode::type_guard:
             case opcode::assert_type:
+            case opcode::assert_type_and_guard:
             case opcode::assert_const:
             case opcode::assert_enum:
             case opcode::assert_enum_hash:
@@ -311,11 +317,23 @@ private:
                 append_count(in.a, 0);
                 return;
             case opcode::assert_type: append_types(in.small); return;
+            case opcode::assert_type_and_guard: write_type_and_guard(in); return;
             case opcode::assert_const: return;
             case opcode::assert_enum:
             case opcode::assert_enum_hash: append_count(in.b, 0); return;
             default: append_operand(document_.number(ir::number_id{in.a})); return;
         }
+    }
+
+    /** The types, the guard's when a value of them may be of another, and what it skips. */
+    void write_type_and_guard(const instruction& in) {
+        append_types(in.small);
+        const unsigned of_guard =
+            in.b == ir::type_set::number ? ir::type_set::number | ir::type_set::integer : in.b;
+        if ((in.small & ~of_guard) != 0) {
+            append_types(static_cast<std::uint16_t>(in.b));
+        }
+        append_count(in.a, 0);
     }
 
     /**
@@ -402,6 +420,11 @@ private:
                 append_count(plan_.operands[in.b + 1], 0);
                 out_.append(" additional");
                 append_block(plan_.operands[in.b]);
+                if ((in.flags & second_flag_bit) != 0) {
+                    const auto names = std::span<const std::uint32_t>(plan_.operands).subspan(in.a);
+                    out_.append(" required");
+                    append_count(name_table<Traits>(document_, names).required(), 0);
+                }
                 return;
             case opcode::loop_dependent_schemas:
                 for (std::uint32_t i = 0; i < in.b; ++i) {

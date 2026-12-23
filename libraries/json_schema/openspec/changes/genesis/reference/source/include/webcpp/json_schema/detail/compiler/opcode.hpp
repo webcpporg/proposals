@@ -90,7 +90,8 @@ enum class opcode : std::uint8_t {
      the index in `operands` of the name table, its count then its (name, block) pairs sorted by
      the names' bytes; `b` the index of the additional block, then the pattern table's count and
      its (regex, block) pairs in source order. `flags` bit 0, whether it marks each member a block
-     was applied to as evaluated, in the scope of an `unevaluatedProperties`.
+     was applied to as evaluated, in the scope of an `unevaluatedProperties`, and bit 1, whether the
+     name table also says which of its names are required (name_table.hpp), in is_valid's plan.
     */
     loop_properties = 23,
     /** `propertyNames`: `a` the block. */
@@ -159,6 +160,12 @@ enum class opcode : std::uint8_t {
      its values (enum_table.hpp), `b` their count.
     */
     assert_enum_hash = 39,
+    /**
+     `type`, as @ref assert_type, then a guard of the type `b`, as @ref type_guard is one: `a` how
+     many instructions it skips when the instance passes `type` and is not of that one. In
+     is_valid's plan alone, which leaves the block when `type` fails.
+    */
+    assert_type_and_guard = 40,
 };
 
 /**
@@ -207,6 +214,7 @@ constexpr std::string_view opcode_name(opcode op) noexcept {
         case opcode::call_user: return "call_user";
         case opcode::assert_content: return "assert_content";
         case opcode::assert_enum_hash: return "assert_enum_hash";
+        case opcode::assert_type_and_guard: return "assert_type_and_guard";
     }
     return "unknown";
 }

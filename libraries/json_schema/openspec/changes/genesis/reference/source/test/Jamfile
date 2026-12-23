@@ -293,6 +293,11 @@ round-trip-runner openapi3-0 : openapi3_0 ;
 webcpp.run suite-cross-dialect : suite/suite_cross_dialect.cpp
   : <library>/webcpp/third_party//json-schema-test-suite ;
 
+# Every dialect's cases compiled with the optimizations and without: the same
+# verdicts, errors and annotations.
+webcpp.run suite-optimized : suite/suite_optimized.cpp
+  : <library>/webcpp/third_party//json-schema-test-suite ;
+
 # Its Schema Object through compile and validate, alone and in a whole document.
 webcpp.run openapi : openapi_test.cpp ;
 

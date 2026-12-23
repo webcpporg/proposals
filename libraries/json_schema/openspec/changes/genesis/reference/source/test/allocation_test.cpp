@@ -264,15 +264,16 @@ void resolving_allocates_nothing() {
     BOOST_TEST_EQ(global_allocations, before);
 }
 
-// A chain of in-place applicators uses frames even when the instance is a single value.
+// A chain of in-place applicators uses frames even when the instance is a single value; of anyOf,
+// since an allOf of one member has no frame of its own.
 void flag_frames_start_inline() {
     const js::validator_for<js::draft2020_12> validator;
     const boost::json::value instance(1);
     malloc_resource upstream;
     for (const std::size_t frames : {32U, 33U}) {
-        std::string schema = "true";
+        std::string schema = R"({"type":"integer"})";
         for (std::size_t i = 1; i < frames; ++i) {
-            schema.insert(0, R"({"allOf":[)");
+            schema.insert(0, R"({"anyOf":[)");
             schema += "]}";
         }
         const auto compiled = validator.compile(*js::parse(schema));

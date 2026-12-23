@@ -255,7 +255,7 @@ void an_error_of_its_own() {
     BOOST_TEST_EQ(fault(R"({"x-divisibleBy": 3})", "13"), "/x-divisibleBy | x-divisibleBy");
     BOOST_TEST_EQ(fault(R"({"not": {"x-divisibleBy": 3}})", "13"),
                   "/not/x-divisibleBy | x-divisibleBy");
-    BOOST_TEST_EQ(fault(R"({"anyOf": [{"x-divisibleBy": 3}, true]})", "13"),
+    BOOST_TEST_EQ(fault(R"({"anyOf": [{"x-divisibleBy": 3}, {"minimum": 1}]})", "13"),
                   "/anyOf/0/x-divisibleBy | x-divisibleBy");
     BOOST_TEST_EQ(fault(R"({"contains": {"x-divisibleBy": 3}})", "[1, 13, 3]"),
                   "/contains/x-divisibleBy | x-divisibleBy");
@@ -266,11 +266,16 @@ void an_error_of_its_own() {
     })",
                         R"({"a": 13})"),
                   "urn:b#/additionalProperties/x-divisibleBy | x-divisibleBy");
-    // `is_valid` stops where the verdict is known, before the keyword that errs.
-    const js::schema late =
-        compiled(R"({"anyOf": [true, {"x-divisibleBy": 3}]})", {.vocabularies = always});
-    BOOST_TEST(late.is_valid(boost::json::value(13)));
-    BOOST_TEST(late.validate(boost::json::value(13)).has_error());
+    // `is_valid` stops where the verdict is known, before the keyword that errs, and an alternative
+    // that is `true` is known before any other.
+    for (const std::string_view text : {
+             R"({"anyOf": [{"type": "integer"}, {"x-divisibleBy": 3}]})",
+             R"({"anyOf": [{"x-divisibleBy": 3}, true]})",
+         }) {
+        const js::schema late = compiled(text, {.vocabularies = always});
+        BOOST_TEST(late.is_valid(boost::json::value(13)));
+        BOOST_TEST(late.validate(boost::json::value(13)).has_error());
+    }
     // One that answers otherwise each time errs in the second run, which keeps what the
     // alternatives said, and that is an error too.
     int calls = 0;
@@ -289,6 +294,24 @@ void an_error_of_its_own() {
     BOOST_TEST(compiled(R"({"type": "string", "x-divisibleBy": 3})", {.vocabularies = always})
                    .validate(boost::json::value(13))
                    .has_error());
+}
+
+// An object with fewer members than its schema asks for by name fails before any is looked at.
+void what_a_short_object_is_not_asked() {
+    int calls = 0;
+    auto counts = [&calls](const js::user_call& /*call*/) -> boost::system::result<bool> {
+        ++calls;
+        return true;
+    };
+    const std::array counting{keyword{.name = "x-counts", .check = anything, .validate = counts}};
+    const std::array v{vocabulary{.uri = "urn:counting", .keywords = counting}};
+    const js::schema s =
+        compiled(R"({"properties": {"a": {"x-counts": 1}, "b": true}, "required": ["a", "b"]})",
+                 {.vocabularies = v});
+    BOOST_TEST(!s.is_valid(boost::json::parse(R"({"a": 1})")));
+    BOOST_TEST_EQ(calls, 0);
+    BOOST_TEST(s.is_valid(boost::json::parse(R"({"a": 1, "b": 1})")));
+    BOOST_TEST_EQ(calls, 1);
 }
 
 // Its value is checked by the load, which names it.
@@ -879,6 +902,7 @@ int main() {
     its_value_is_data();
     the_error();
     an_error_of_its_own();
+    what_a_short_object_is_not_asked();
     a_value_it_refuses();
     what_it_annotates();
     it_is_asked_once();
