@@ -12336,6 +12336,12 @@ $G commit -m "json_schema: draft 2019-09 whole, \$recursiveRef included, proven 
 
 ### Task E5.2: Drafts 7 and 6 whole
 
+> **Done 2026-12-23.** E5.0b had left no wrong verdict in either suite, so the test passed at once
+> and no header changed. It is wider than below: it asks each rule of both drafts, and of 2020-12
+> where that answers otherwise, and has the array `items` and what came with 2019-09 too. Seven
+> mutations of the rules, one at a time, each failed it. The lists stay as E5.0b recorded them:
+> `formats`, `content` (draft 7) and the permanent decimal64 refusal.
+
 Runs alongside E5.1 and E5.3 to E5.8 (slug `drafts-7-6`).
 
 **Files:**
@@ -12447,8 +12453,12 @@ $G commit -m "json_schema: drafts 7 and 6 whole, each proven by its suite" -- $F
 ### Task E5.3: Draft 4 whole
 
 > **Partly done in E5.0b (2026-12-22):** `is_integer_value`'s `false` branch, with its cases in
-> `numbers_test`, and draft 4's suite, where no verdict is wrong. What is left here is
-> `test/draft4_semantics_test.cpp`.
+> `numbers_test`, and draft 4's suite, where no verdict is wrong.
+>
+> **Done 2026-12-23:** `test/draft4_semantics_test.cpp`, which passed at once. It adds to the cases
+> below `id`, the edges of the 64-bit ranges, that `1.0` still equals `1`, the two keywords that
+> take a boolean, and what came with draft 6. `{"exclusiveMaximum": true}` alone is refused, since
+> draft 4's meta-schema asks for the `maximum`. Seven mutations of the rules each failed it.
 
 Runs alongside E5.1, E5.2 and E5.4 to E5.8 (slug `draft4`).
 
