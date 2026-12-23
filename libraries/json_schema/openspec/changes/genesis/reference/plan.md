@@ -14455,6 +14455,21 @@ $G commit -m "json_schema: every dialect round-trips into itself and into the ot
 
 ### Task E5.12: Two plans, `explain()`, and `enum` as a hash table
 
+> **Done 2026-12-23.** It differs from the text below:
+>
+> - `compile_plan` keeps its options, `(document, allocator, options, optimize = true)`, and
+>   `explain` its resource. The machine picks its list by `Sink::records`: the sink, a contract
+>   file, has no `short_circuits`;
+> - the hash of a value is a sum over the values in it, each with the hash of its place, so the
+>   walk needs no value's hash before another's. It is no template on the number, since `equal`
+>   compares the decimals an instance holds;
+> - the hash of an instance stops once the instance is heavier than every value of the `enum`:
+>   read whole, one under a recursive `items` would be read again at each level;
+> - a custom meta-schema's check compares the exact numbers of a schema's text, which a hash of
+>   the parsed values does not see, so there each value of the `enum` is compared;
+> - `suite-optimized`, beside the plan's tests, compiles every dialect's cases both ways and
+>   compares the verdicts, the errors in their order and the annotations.
+
 After E5.11. The first of three optimization tasks (the E2 to E5 review's
 I26).
 

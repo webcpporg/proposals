@@ -408,11 +408,13 @@ Blocks (one per compiled node, numbered breadth-first), instructions (`op`, `fla
 schema's allocator, indices only. The VM runs on an explicit stack of frames in the validation's
 allocator with an inline buffer first; an applicator pushes a child frame. `unevaluated*`:
 static analysis finds the contributors; only their loops mark what they evaluate, and a failing
-branch takes its marks back; a schema without `unevaluated*` pays nothing. Later
-optimizations (fused type checks, a large `enum` as a hash table, `required` with `properties`,
-cheap checks first, folded boolean subschemas, inlined small `$ref` targets, a static
-`unevaluated*` filter) apply to the flag plan only (PD10), so they never change a recorded
-error. `schema->explain()` prints the plan with each instruction's schema location.
+branch takes its marks back; a schema without `unevaluated*` pays nothing. The plan has two
+lists of its blocks over one pool of instructions (PD10), one for `validate` and one for
+`is_valid`. In both a large `enum` is a hash table. The other optimizations (fused type checks,
+`required` with `properties`, cheap checks first, folded boolean subschemas, inlined small
+`$ref` targets, a static `unevaluated*` filter) rewrite the blocks of `is_valid`'s list alone,
+so they never change a recorded error. `schema->explain()` prints that list with each
+instruction's schema location.
 
 ### D17. Output types and the frozen contract
 
@@ -530,7 +532,8 @@ with a slice of the suite passing on every target.
 - **PD8:** `time` admits leap seconds in `default_formats()`.
 - **PD9:** the Bowtie lane is local until the CI installs Docker and Bowtie.
 - **PD10:** two plans: `validate` runs a record plan, `is_valid` a flag plan with every
-  optimization.
+  optimization. They are two lists of blocks over one pool, so a block that none changes costs
+  its entry in the second.
 - **PD11:** the benchmark chart is an inline SVG in `doc/benchmark.adoc`.
 - **PD12:** `output/message_hook.hpp` holds the hook's alias alone, to freeze it.
 - **PD13:** `collect` lives in `output/error.hpp`.

@@ -736,7 +736,7 @@ The loader SHALL look a number up in `parse`'s table of exact numbers by its poi
 - **THEN** each bound keeps its own exact value
 
 ### Requirement: The compiled plan
-`compile` SHALL lower the IR into a plan in the schema's allocator: a flat instruction list (`op`, `flags`, `small`, `a`, `b`, `location`) grouped in blocks, one per node reached, numbered in breadth-first order from the root, with tables of operands, keyword locations and compiled patterns. The plan MUST hold indices only, so it can be copied whole.
+`compile` SHALL lower the IR into a plan in the schema's allocator: a flat instruction list (`op`, `flags`, `small`, `a`, `b`, `location`) grouped in blocks, one per node reached, numbered in breadth-first order from the root, with tables of operands, keyword locations and compiled patterns. The plan MUST hold indices only, so it can be copied whole. It SHALL have two lists of the blocks, under the same numbers and over the same instructions and tables: the record list, which `validate` runs, and the flag list, which `is_valid` runs.
 
 #### Scenario: The plan of a small schema
 - **WHEN** `{"type": "string", "maxLength": 3}` is compiled and explained
@@ -750,7 +750,7 @@ Each keyword that applies to one instance type SHALL open with `type_guard <type
 - **THEN** the root block holds one `loop_properties` naming one name and an additional block
 
 ### Requirement: Opcode values are fixed
-`detail::opcode` SHALL number instructions from 0 (`ret` 0, `type_guard` 1, `fail` 2, `assert_type` 3 to `assert_dependent_required` 17, `all_of` 18 to `if_then_else` 22, `loop_properties` 23 to `loop_contains` 27), each later instruction (`jump` 28, `dynamic_jump` 29, `annotate` 32, `loop_unevaluated_properties` 34, `loop_unevaluated_items` 35, `assert_format` 36, `call_user` 37, `assert_content` 38, `assert_enum_hash`) MUST take a new value.
+`detail::opcode` SHALL number instructions from 0 (`ret` 0, `type_guard` 1, `fail` 2, `assert_type` 3 to `assert_dependent_required` 17, `all_of` 18 to `if_then_else` 22, `loop_properties` 23 to `loop_contains` 27), each later instruction (`jump` 28, `dynamic_jump` 29, `annotate` 32, `loop_unevaluated_properties` 34, `loop_unevaluated_items` 35, `assert_format` 36, `call_user` 37, `assert_content` 38, `assert_enum_hash` 39) MUST take a new value.
 
 #### Scenario: opcode_name
 - **WHEN** `opcode_name(opcode::not_)` is called
@@ -826,14 +826,24 @@ A validation that reaches a limit, the instance depth or the nesting of a conten
 - **THEN** `is_valid` and `validate` both accept it
 
 ### Requirement: Optimizations change no verdict
-The compiler's optimizations (fused type checks, a large `enum` as a hash table consistent with JSON equality, `required` fused with `properties`, cheap checks first, folded boolean subschemas, inlined small non-recursive `$ref` targets, a static `unevaluated*` filter) SHALL apply to the flag plan `is_valid` runs; `validate` MUST run a record plan they leave unchanged in what it records. They MAY change which limits `is_valid` reaches, hence whether a valid instance is rejected at one, never accept an invalid one. The suite is the oracle.
+In both lists an `enum` of nine values or more SHALL be a hash table consistent with JSON equality: the hash of a number is of the decimal it denotes, that of an object is the same in any order of its members, and a value found by its hash is still compared. Where a meta-schema check compares exact numbers, which the hash does not see, each value MUST be compared instead. The hash of an instance MUST stop once it weighs more than every value of the `enum`, so that a large instance costs no more than comparing it did.
+
+The compiler's other optimizations (fused type checks, `required` fused with `properties`, cheap checks first, folded boolean subschemas, inlined small non-recursive `$ref` targets, a static `unevaluated*` filter) SHALL apply to the flag plan `is_valid` runs; `validate` MUST run a record plan they leave unchanged in what it records. They MAY change which limits `is_valid` reaches, hence whether a valid instance is rejected at one, never accept an invalid one. The suite is the oracle.
 
 #### Scenario: The suite before and after
-- **WHEN** the suite runs with optimizations on
-- **THEN** every verdict, every error and its order are the same as without them
+- **WHEN** `suite-optimized` compiles every dialect's cases with the optimizations and without
+- **THEN** every verdict, every error and its order, and every annotation are the same
+
+#### Scenario: A large enum
+- **WHEN** `{"enum": [1, 2, 3, 4, 5, 6, 7, 8, 9]}` is compiled
+- **THEN** both lists hold `assert_enum_hash`, `9.0` is valid, and `10` is invalid with one error of kind `enum`
+
+#### Scenario: Two values of one hash
+- **WHEN** an instance whose hash begins as that of a value of the `enum`, and which is not equal to it, is validated
+- **THEN** it is invalid
 
 ### Requirement: explain
-`basic_schema::explain(allocator)` SHALL return the plan as text, each block's header from its node's resource URI and pointer, each instruction on one line with its index, opcode name, operands in words and ` ; ` followed by its keyword's absolute location. `assert_const` SHALL print no operand and `assert_enum` SHALL print the count. Property names in `assert_required` and `loop_dependent_schemas`, the pattern of `assert_pattern`, and the pattern of each note of a dangerous pattern accepted (`dangerous regex <n> <pattern> ; <reasons>`) MUST be printed as JSON strings, so that each line holds one instruction or note and ` ; ` inside a name or a pattern never reads as the separator.
+`basic_schema::explain(allocator)` SHALL return the plan `is_valid` runs as text, each block's header from its node's resource URI and pointer, each instruction on one line with its index, opcode name, operands in words and ` ; ` followed by its keyword's absolute location. `assert_const` SHALL print no operand; `assert_enum` and `assert_enum_hash` SHALL print the count. Property names in `assert_required` and `loop_dependent_schemas`, the pattern of `assert_pattern`, and the pattern of each note of a dangerous pattern accepted (`dangerous regex <n> <pattern> ; <reasons>`) MUST be printed as JSON strings, so that each line holds one instruction or note and ` ; ` inside a name or a pattern never reads as the separator.
 
 For a fused instruction, `explain` SHALL select the first keyword present in the corresponding row, independent of source member order.
 

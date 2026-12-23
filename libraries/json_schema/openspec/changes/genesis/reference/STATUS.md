@@ -62,6 +62,7 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E5.9 | done: content as assertions, base64 decoded, JSON parsed and `contentSchema` applied to it; every case of draft 7's `optional/content.json` passes; the section "Content" of the page "Formats"; mutation-checked (the plan's note says where the code differs) |
 | E5.10 | done: no global allocation in any dialect's suite, with formats and content asserted, but Boost.Regex's, measured also on subjects of 100 KB (the plan's note says where the code differs) |
 | E5.11 | done: every dialect's suite round-trips through the emitter, and between the dialects no verdict changes; the annotation suite in five dialects, the output tests in 2019-09 too (the plan's note says where the code differs) |
+| E5.12 | done: a plan of two lists of blocks, `explain()`, and an `enum` of nine values or more as a hash table; mutation-checked (the plan's note says where the code differs) |
 | E5.15 | done: the benchmark's two programs, not measured (the plan's note says where the code differs) |
 | E5, P | the rest not started |
 
