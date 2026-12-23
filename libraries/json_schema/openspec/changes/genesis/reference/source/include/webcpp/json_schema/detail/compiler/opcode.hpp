@@ -140,6 +140,12 @@ enum class opcode : std::uint8_t {
     loop_unevaluated_items = 35,
     /** `format`, when it asserts: `a` the check, in the plan's `formats`. */
     assert_format = 36,
+    /**
+     A user vocabulary's keyword: `a` its function, in the plan's `user_checks`; `small` the types
+     it applies to, its `flags` bit 0 as @ref assert_type's; `flags` bit 1, whether it annotates its
+     value when it passes.
+    */
+    call_user = 37,
 };
 
 /**
@@ -185,6 +191,7 @@ constexpr std::string_view opcode_name(opcode op) noexcept {
         case opcode::loop_unevaluated_properties: return "loop_unevaluated_properties";
         case opcode::loop_unevaluated_items: return "loop_unevaluated_items";
         case opcode::assert_format: return "assert_format";
+        case opcode::call_user: return "call_user";
     }
     return "unknown";
 }

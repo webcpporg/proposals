@@ -207,7 +207,10 @@ struct basic_compile_options {
     */
     bool validate_schema = true;
 
-    /** The user vocabularies whose keywords the compile reads, as active as each one says. */
+    /**
+     The user vocabularies whose keywords the compile reads, as active as each one says. An active
+     keyword whose name another active one has, or its dialect, is `errc::vocabulary_conflict`.
+    */
     std::span<const basic_vocabulary<Traits>> vocabularies = {};
 
     /**

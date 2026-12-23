@@ -72,6 +72,9 @@ struct resource_dialect {
 
     /** The URI of its custom meta-schema, normalized; empty for the dialect's own. */
     std::string_view custom{};
+
+    /** The `$vocabulary` of its custom meta-schema, or null when that has none that is read. */
+    const boost::json::object* listed = nullptr;
 };
 
 /**

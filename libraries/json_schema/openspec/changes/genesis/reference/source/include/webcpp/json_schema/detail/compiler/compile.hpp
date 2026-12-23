@@ -20,6 +20,7 @@
 #include <webcpp/json_schema/detail/json/pointer.hpp>
 #include <webcpp/json_schema/detail/regex/both.hpp>
 #include <webcpp/json_schema/detail/regex/judge.hpp>
+#include <webcpp/json_schema/detail/user_keyword.hpp>
 #include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/formats/format_set.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
@@ -28,6 +29,7 @@
 #include <webcpp/json_schema/ir/node.hpp>
 #include <webcpp/json_schema/traits.hpp>
 #include <webcpp/json_schema/validator/options.hpp>
+#include <webcpp/json_schema/vocabulary/vocabulary.hpp>
 
 #include <webcpp/lexical/regex/features.hpp>
 #include <webcpp/lexical/regex/walk.hpp>
@@ -112,8 +114,9 @@ public:
 
      @param document The document, checked; it must outlive the lowering.
      @param allocator The allocator of the plan and of the scratch tables.
-     @param options The options: the patterns' step budget, limits and accepted dangers, and
-     whether formats assert, by which checks; the set must outlive the lowering.
+     @param options The options: the patterns' step budget, limits and accepted dangers, whether
+     formats assert, by which checks, and the user vocabularies; the set and the vocabularies must
+     outlive the lowering.
     */
     lowering(const document_type& document, allocator_type allocator,
              const basic_compile_options<Traits>& options)
@@ -124,6 +127,7 @@ public:
           accepted_dangers_(options.accept_dangerous_regex),
           format_assertion_(options.format_assertion),
           formats_(options.formats),
+          vocabularies_(options.vocabularies),
           plan_{
               .code = table<instruction>(rebind<instruction>(allocator)),
               .blocks = table<block>(rebind<block>(allocator)),
@@ -132,6 +136,7 @@ public:
               .dynamic_targets = table<dynamic_target>(rebind<dynamic_target>(allocator)),
               .regexes = table<regex_type>(rebind<regex_type>(allocator)),
               .formats = table<format_check>(rebind<format_check>(allocator)),
+              .user_checks = table<user_check>(rebind<user_check>(allocator)),
               .accepted_regexes = table<accepted_regex>(rebind<accepted_regex>(allocator)),
               .clamped_nesting =
                   options.regex_limits.max_nesting > json_schema::regex_limits::nesting_ceiling
@@ -183,7 +188,9 @@ public:
 
      @param index The block, reserved.
      @return Nothing, or @ref errc::invalid_regex for a pattern the regex policy refuses, `where`
-     its keyword's pointer and `what` the pattern.
+     its keyword's pointer and `what` the pattern; or the refusal of a user keyword that the
+     options do not have (@ref errc::unknown_vocabulary) or that has no value (@ref
+     errc::invalid_ir).
     */
     result<void> lower_block(std::uint32_t index) {
         const ir::node_id node = plan_.blocks[index].node;
@@ -288,6 +295,8 @@ private:
 
     using regex_policy = Traits::regex_policy;
 
+    using user_check = decltype(basic_user_keyword<Traits>::validate);
+
     /** The fused instructions lowered in the current node, each where its first keyword stands. */
     struct groups {
         /** `loop_properties`. */
@@ -385,6 +394,7 @@ private:
             case kind::unique_items: lower_unique(node, k); return {};
             case kind::pattern: return lower_pattern(node, k);
             case kind::format: lower_format(node, k); return {};
+            case kind::user: return lower_user(node, k);
             case kind::required:
             case kind::dependent_required: lower_required(node, k); return {};
             case kind::all_of:
@@ -621,6 +631,30 @@ private:
         lowered_format_ = check;
         emit_guarded(ir::type_set::string,
                      {.op = opcode::assert_format, .a = check, .location = locate(node, k)});
+    }
+
+    /**
+     A user keyword: a call of its function, which asks the types it applies to itself, since they
+     are a set, and annotates, since it alone knows whether the keyword passed.
+    */
+    result<void> lower_user(ir::node_id node, const ir::keyword& k) {
+        const std::string_view name = document_.string(k.name);
+        const auto* user = user_keyword_at(vocabularies_, std::get<ir::user_payload>(k.data), name);
+        if (user == nullptr || k.source == ir::no_value) {
+            spell(node, k);
+            return make_diagnostic(user == nullptr ? errc::unknown_vocabulary : errc::invalid_ir,
+                                   where_, name);
+        }
+        const std::uint32_t check = next_index(plan_.user_checks, 1);
+        plan_.user_checks.push_back(user->validate);
+        emit({
+            .op = opcode::call_user,
+            .flags = user->annotates ? std::uint8_t{flag_bit | second_flag_bit} : flag_bit,
+            .small = user->applies_to.bits,
+            .a = check,
+            .location = locate(node, k),
+        });
+        return {};
     }
 
     /** `required`, the names in the operands, and `dependentRequired`, the IR's range. */
@@ -1184,6 +1218,7 @@ private:
     regex_danger accepted_dangers_;
     bool format_assertion_;
     format_set formats_;
+    std::span<const basic_vocabulary<Traits>> vocabularies_;
     plan_type plan_;
     /** Each node's block, or @ref no_block before it is reached: by node id. */
     table<std::uint32_t> block_of_node_;
@@ -1222,14 +1257,17 @@ private:
  @param document The document, which @ref ir::basic_document::check accepts.
  @param allocator The allocator of the plan, its compiled patterns and the scratch.
  @param options The options; the compiler reads `max_schema_depth`, `max_schema_analysis_steps`,
- `regex_step_budget`, `regex_limits` and `accept_dangerous_regex`.
+ `format_assertion`, `formats`, `regex_step_budget`, `regex_limits`, `accept_dangerous_regex` and
+ `vocabularies`.
  @return The plan; @ref errc::reference_cycle, the cycle's keywords in `what`, for a document with
  a reachable cycle of references that consumes no part of the instance, and
  @ref errc::schema_too_deep for a chain of schemas applied to one value of more than
  `max_schema_depth` steps; @ref errc::schema_analysis_limit for an exhausted recheck;
- or the refusal of the first pattern, in the walk's order, that is refused:
+ or the refusal of the first pattern or user keyword, in the walk's order, that is refused:
  @ref errc::invalid_regex, @ref errc::unsupported_regex or @ref errc::dangerous_regex, `where` its
- pointer and `what` the pattern, then why in parentheses but for an invalid one.
+ pointer and `what` the pattern, then why in parentheses but for an invalid one;
+ @ref errc::unknown_vocabulary for a user keyword that the options' vocabularies do not have at its
+ place, or @ref errc::invalid_ir for one without a value, `what` its name.
  @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
  @throws std::length_error When a table of the plan would pass 2^32 - 1 entries, or the most its
  vector holds, which is fewer on a 32-bit target (@ref plan_index); without exceptions, the

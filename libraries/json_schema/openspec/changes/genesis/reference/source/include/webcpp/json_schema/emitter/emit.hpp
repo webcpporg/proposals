@@ -30,6 +30,7 @@
 #include <webcpp/json_schema/ir/document.hpp>
 #include <webcpp/json_schema/ir/ids.hpp>
 #include <webcpp/json_schema/traits.hpp>
+#include <webcpp/json_schema/vocabulary/vocabulary.hpp>
 
 #include <boost/json/object.hpp>
 #include <boost/json/storage_ptr.hpp>
@@ -40,6 +41,7 @@
 #include <memory>
 #include <memory_resource>
 #include <optional>
+#include <span>
 #include <utility>
 
 namespace webcpp::json_schema {
@@ -52,8 +54,15 @@ enum class unrepresentable : std::uint8_t {
     drop,
 };
 
-/** What the emitter is asked. */
-struct emit_options {
+/**
+ What the emitter is asked.
+
+ A program names the members it sets, as in `js::emit_options{.write_schema_keyword = false}`.
+
+ @tparam Traits The traits of the document written.
+*/
+template <traits Traits>
+struct basic_emit_options {
     /** What to do with a keyword the target cannot say. */
     unrepresentable on_unrepresentable = unrepresentable::error;
 
@@ -72,7 +81,16 @@ struct emit_options {
 
     /** The resource the emitter's own tables allocate through; the default one when null. */
     std::pmr::memory_resource* scratch = nullptr;
+
+    /**
+     The user vocabularies the document was loaded with, whose keywords' `write` the emitter calls;
+     when empty, every user keyword is copied, as one without a `write` is.
+    */
+    std::span<const basic_vocabulary<Traits>> vocabularies = {};
 };
+
+/** The options of the emitter, with the default traits. */
+using emit_options = basic_emit_options<default_traits>;
 
 /**
  What the emitter gives.
@@ -167,12 +185,14 @@ private:
  @param target The dialect of the output.
  @param options What is asked.
  @return The schema, or `errc::unrepresentable` at the node and the keyword that the target cannot
- say, when nothing may be dropped, or when the target is not one of the six dialects.
+ say, when nothing may be dropped, or when the target is not one of the six dialects; or
+ `errc::unknown_vocabulary` for a user keyword that the options' vocabularies do not have at the
+ place the document names, when they have any.
  @throws std::bad_alloc When an allocator throws it; without exceptions, the program ends.
 */
 template <traits Traits>
 [[nodiscard]] result<emitted> emit(const ir::basic_document<Traits>& doc, ir::node_id root,
-                                   dialect target, const emit_options& options = {}) {
+                                   dialect target, const basic_emit_options<Traits>& options = {}) {
     const detail::forms target_forms(target);
     if (!target_forms.valid()) {
         return detail::make_diagnostic(errc::unrepresentable, {}, "the target dialect");
@@ -188,7 +208,7 @@ template <traits Traits>
                                       .write_schema = options.write_schema_keyword,
                                       .storage = out.schema.storage(),
                                   },
-                                  scratch);
+                                  options.vocabularies, scratch);
     auto schema = output.run();
     if (!schema) {
         return schema.error();
@@ -210,7 +230,7 @@ template <traits Traits>
 */
 template <traits Traits>
 [[nodiscard]] result<emitted> emit(const ir::basic_document<Traits>& doc, dialect target,
-                                   const emit_options& options = {}) {
+                                   const basic_emit_options<Traits>& options = {}) {
     return emit(doc, doc.root(), target, options);
 }
 

@@ -60,7 +60,7 @@ enum class errc : int {
     /** `$schema` names a dialect outside the validator's set. */
     unknown_dialect = 4,
 
-    /** A required vocabulary is one the validator does not know. */
+    /** A required vocabulary, or a loaded user keyword's, is one the options do not have. */
     unknown_vocabulary = 5,
 
     /** A keyword is refused: by the option that rejects unknown keywords, or by OpenAPI 3.0. */

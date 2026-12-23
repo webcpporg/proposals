@@ -264,6 +264,12 @@ private:
             case opcode::loop_unevaluated_properties:
             case opcode::loop_unevaluated_items: write_loop_words(in); return;
             case opcode::annotate: write_annotation_words(in); return;
+            case opcode::call_user:
+                append_types(in.small);
+                if ((in.flags & second_flag_bit) != 0) {
+                    out_.append(" annotates");
+                }
+                return;
             default: return;
         }
     }

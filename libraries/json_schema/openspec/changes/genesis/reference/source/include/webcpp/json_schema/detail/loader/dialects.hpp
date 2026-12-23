@@ -329,12 +329,16 @@ private:
                 return bits.error();
             }
             read.vocabularies = *bits;
+            read.listed = list->if_object();
         }
         read.dialect = &d;
         return {};
     }
 
-    /** The bits of the vocabularies of `known` that `list`, the `$vocabulary` of `of`, names. */
+    /**
+     The bits of the vocabularies of `known` that `list`, the `$vocabulary` of `of`, names; one of
+     the options' has none, and one that neither has may not be required.
+    */
     [[nodiscard]] result<std::uint16_t> listed(const entry& of, const boost::json::value& list,
                                                std::span<const vocabulary_rule> known) const {
         const auto* members = list.if_object();
@@ -352,7 +356,10 @@ private:
                 if (member.value().get_bool()) {
                     bits = static_cast<std::uint16_t>(bits | found->required_bits);
                 }
-            } else if (member.value().get_bool()) {
+            } else if (member.value().get_bool() &&
+                       std::ranges::find(options_.vocabularies, uri,
+                                         &basic_vocabulary<Traits>::uri) ==
+                           options_.vocabularies.end()) {
                 return refusal_at(of, errc::unknown_vocabulary, "$vocabulary", uri, uri);
             }
         }

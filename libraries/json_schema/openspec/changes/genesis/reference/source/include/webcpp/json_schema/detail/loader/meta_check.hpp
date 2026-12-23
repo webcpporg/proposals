@@ -127,8 +127,9 @@ public:
      error's place in the document, after its URI and a `#` when there is one, and `what` its
      keyword;
      @ref errc::schema_too_deep in its place when it nests deeper than any schema a load with these
-     options reads; or the refusal of the meta-schema itself, which of a bundled one only the
-     traits' regex backend can give.
+     options reads; the own error of a user keyword a custom meta-schema has, at the keyword; or the
+     refusal of the meta-schema itself, which of a bundled one only the traits' regex backend can
+     give.
     */
     result<void> check(const checked_schema<Traits>& schema) {
         const auto* object = schema.value->if_object();
@@ -143,6 +144,17 @@ public:
 private:
     template <class T>
     using rebind = std::allocator_traits<allocator_type>::template rebind_alloc<T>;
+
+    /** What ended a check without a verdict, when something did. */
+    struct interruption {
+        /** A number the traits cannot represent. */
+        number_fault number{};
+        /** The own error of a user keyword. */
+        std::optional<diagnostic> user{};
+
+        /** Whether something did. */
+        [[nodiscard]] bool happened() const noexcept { return number.value != nullptr || user; }
+    };
 
     /**
      Checks `schema` against `meta`, as @ref check says.
@@ -160,15 +172,18 @@ private:
         }
         const auto* numbers = values.empty() ? nullptr : &values;
         bool limited = false;
-        number_fault unsupported;
-        if (is_valid(meta, value, resource.get(), numbers, limited, unsupported)) {
+        interruption ended;
+        if (is_valid(meta, value, resource.get(), numbers, limited, ended)) {
             return {};
         }
         first_error_sink sink(resource.get());
-        if (unsupported.value == nullptr) {
-            unsupported = find_first(meta, value, limited, sink, resource.get(), numbers);
+        if (!ended.happened()) {
+            find_first(meta, value, limited, sink, resource.get(), numbers, ended);
         }
-        if (unsupported.value != nullptr) {
+        if (ended.user) {
+            return in_meta_schema(*ended.user, schema.read->custom);
+        }
+        if (const number_fault& unsupported = ended.number; unsupported.value != nullptr) {
             return exact_values<Traits>::refusal(*unsupported.source, *unsupported.value,
                                                  unsupported.keyword, resource.get());
         }
@@ -197,36 +212,37 @@ private:
                    : (2 * options_.max_schema_depth) + below;
     }
 
-    /** Whether `document` is valid against `meta`, and in `limited` whether a limit was reached. */
+    /**
+     Whether `document` is valid against `meta`, in `limited` whether a limit was reached, and in
+     `ended` what ended the check without a verdict.
+    */
     bool is_valid(const compiled_schema<Traits>& meta, const boost::json::value& document,
                   std::pmr::memory_resource& resource, const exact_values<Traits>* numbers,
-                  bool& limited, number_fault& unsupported) {
+                  bool& limited, interruption& ended) {
         flag_sink flags;
         machine<Traits, flag_sink> verdict(meta, flags, allocator_, resource,
                                            {.max_depth = deepest()}, numbers);
         const bool valid = verdict.run(document);
         limited = verdict.limited();
-        unsupported = verdict.unsupported_number();
+        ended = {.number = verdict.unsupported_number(), .user = verdict.user_error()};
         return valid;
     }
 
-    /** Leaves the first error in `sink`, or returns an unsupported number. */
-    number_fault find_first(const compiled_schema<Traits>& meta, const boost::json::value& document,
-                            bool limited, first_error_sink& sink,
-                            std::pmr::memory_resource& resource,
-                            const exact_values<Traits>* numbers) {
+    /** Leaves the first error in `sink`, or in `ended` what ended the check without a verdict. */
+    void find_first(const compiled_schema<Traits>& meta, const boost::json::value& document,
+                    bool limited, first_error_sink& sink, std::pmr::memory_resource& resource,
+                    const exact_values<Traits>* numbers, interruption& ended) {
         // The name an error of `propertyNames` is about, which the error refers to.
         value_arena<allocator_type> names(allocator_);
         alternative_bits noted{std::pmr::polymorphic_allocator<std::uint64_t>(&resource)};
-        number_fault unsupported;
         const bool limit_kept = run_first(meta, document, sink, resource,
                                           {
                                               .max_depth = deepest(),
                                               .noted = &noted,
                                               .names = names.storage(),
                                           },
-                                          numbers, unsupported);
-        if (unsupported.value == nullptr && (any_bit(noted) || (limited && !limit_kept))) {
+                                          numbers, ended);
+        if (!ended.happened() && (any_bit(noted) || (limited && !limit_kept))) {
             sink.discard(false);
             (void)run_first(meta, document, sink, resource,
                             {
@@ -235,9 +251,8 @@ private:
                                 .names = names.storage(),
                                 .report_limit = limited,
                             },
-                            numbers, unsupported);
+                            numbers, ended);
         }
-        return unsupported;
     }
 
     /** Runs `document` against `meta` into `sink`, and gives whether the error of a limit stayed.
@@ -245,10 +260,10 @@ private:
     bool run_first(const compiled_schema<Traits>& meta, const boost::json::value& document,
                    first_error_sink& sink, std::pmr::memory_resource& resource,
                    const machine_options& options, const exact_values<Traits>* numbers,
-                   number_fault& unsupported) {
+                   interruption& ended) {
         machine<Traits, first_error_sink> run(meta, sink, allocator_, resource, options, numbers);
         (void)run.run(document);
-        unsupported = run.unsupported_number();
+        ended = {.number = run.unsupported_number(), .user = run.user_error()};
         return run.limit_kept();
     }
 
@@ -322,14 +337,20 @@ private:
         if (compiled) {
             return compiled;
         }
-        diagnostic fault = compiled.error();
-        // A pointer is a place in the root's resource; in another, the URI comes first.
-        if (fault.where.empty() || fault.where.front() == '/') {
-            auto where = basic_string<Traits>(fault.where, rebind<char>(allocator_));
-            make_absolute(where, uri);
-            return make_diagnostic(fault.code, where, fault.what);
+        return in_meta_schema(compiled.error(), uri);
+    }
+
+    /**
+     `fault`, found in the custom meta-schema `uri`, spelled from its URI: a pointer is a place in
+     the root's resource, and in another the URI comes first already.
+    */
+    [[nodiscard]] diagnostic in_meta_schema(const diagnostic& fault, std::string_view uri) const {
+        if (!fault.where.empty() && fault.where.front() != '/') {
+            return fault;
         }
-        return fault;
+        auto where = basic_string<Traits>(fault.where, rebind<char>(allocator_));
+        make_absolute(where, uri);
+        return make_diagnostic(fault.code, where, fault.what);
     }
 
     /** Compiles `schema`, unchecked, in the dialects of `dialects`, with `options`. */

@@ -11,6 +11,8 @@
 
 #include <boost/core/lightweight_test.hpp>
 #include <boost/json/parse.hpp>
+#include <boost/json/value.hpp>
+#include <boost/system/result.hpp>
 
 #include <array>
 #include <cstddef>
@@ -22,11 +24,37 @@ namespace js = webcpp::json_schema;
 
 namespace {
 
+using namespace std::string_view_literals;
+
 const js::validator_for<js::draft2020_12> validator;
+
+boost::system::result<void> anything(const boost::json::value& /*v*/) {
+    return {};
+}
+
+boost::system::result<bool> even(const js::user_call& call) {
+    return call.instance.as_int64() % 2 == 0;
+}
+
+const std::array user_keywords{
+    js::basic_user_keyword<js::default_traits>{
+        .name = "x-even"sv,
+        .check = anything,
+        .validate = even,
+    },
+};
+
+const std::array vocabularies{
+    js::basic_vocabulary<js::default_traits>{
+        .uri = "urn:even"sv,
+        .keywords = user_keywords,
+    },
+};
 
 std::string first_message(std::string_view schema, const boost::json::value& instance,
                           const js::validate_options& options = js::validate_options()) {
-    const auto s = validator.compile(boost::json::parse(schema), {.format_assertion = true});
+    const auto s = validator.compile(boost::json::parse(schema),
+                                     {.format_assertion = true, .vocabularies = vocabularies});
     const auto outcome = s->validate(instance, options);
     return std::string(outcome->message(outcome->errors()[0]));
 }
@@ -165,6 +193,11 @@ void a_golden_per_kind_first() {
             .schema = R"({"format": "email"})",
             .instance = "\"nope\"",
             .message = R"(Expected a string of format "email" but found "nope".)",
+        },
+        {
+            .schema = R"({"x-even": true})",
+            .instance = "3",
+            .message = "Expected the value to satisfy x-even.",
         },
         {
             .schema = R"({"minItems": 2})",

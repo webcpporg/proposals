@@ -84,7 +84,8 @@ public:
 
      It fails closed: when it reaches a limit, a value nested deeper than `options.max_depth` or the
      step budget of a pattern's search, the instance is invalid, wherever in the schema that is,
-     also where a failed subschema would make it valid.
+     also where a failed subschema would make it valid. So it is when a user keyword answers an
+     error, which @ref validate gives.
 
      @param instance The instance.
      @param options The options; `is_valid` reads `max_depth`.
@@ -128,6 +129,9 @@ public:
      Only a branch @ref is_valid does not reach, such as an alternative after one that passed, may
      meet a limit and leave the instance valid, without that branch's annotations.
 
+     A user keyword that answers an error ends the validation, wherever in the schema it is, also in
+     a branch that @ref is_valid does not reach.
+
      With `options.what` past `collect::errors`, the outcome holds the annotations of the keywords
      of every node that passed, with its parents: the values of the meta-data, `format`, content
      and unknown keywords, and the names or the items the applicators evaluated. Nothing is
@@ -137,7 +141,7 @@ public:
      @param options The options: what to collect, the message hook and `max_depth`.
      @param allocator The allocator of the outcome and of the validation's scratch.
      @return The outcome, which keeps the compiled schema alive; an error only for a user
-     keyword's own, from user vocabularies on.
+     keyword's own, its code, with the keyword's location in the schema and its name.
      @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
      @see "Validating", in the guide.
     */
@@ -166,6 +170,9 @@ public:
             state->valid = first.run(instance);
             state->steps = first.steps();
             state->runs = 1;
+            if (const auto erred = first.user_error()) {
+                return *erred;
+            }
             limited = first.limited();
             limit_kept = first.limit_kept();
         }
@@ -186,6 +193,9 @@ public:
                     .report_limit = limited,
                 });
             (void)second.run(instance);
+            if (const auto erred = second.user_error()) {
+                return *erred;
+            }
             state->steps += second.steps();
             state->runs = 2;
         }

@@ -27,6 +27,7 @@
 #include <webcpp/json_schema/detail/numbers/multiple_of.hpp>
 #include <webcpp/json_schema/detail/vm/event.hpp>
 #include <webcpp/json_schema/detail/vm/sink.hpp>
+#include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
 #include <webcpp/json_schema/ir/ids.hpp>
 #include <webcpp/json_schema/ir/keyword.hpp>
@@ -253,6 +254,7 @@ public:
                 case next::advance: ++frames_[top].pc; break;
                 case next::wait: break;  // a child was pushed, or one past the limit is pending
                 case next::stop: frames_[top].pc = b.first + b.count; break;  // P6
+                case next::fault: return false;
             }
             if (number_fault_.value != nullptr) {
                 return false;
@@ -290,6 +292,28 @@ public:
     /** The unsupported number reached during a meta-schema check, if any. */
     [[nodiscard]] number_fault unsupported_number() const noexcept { return number_fault_; }
 
+    /**
+     The error a user keyword answered in place of a verdict, which ended the run.
+
+     @return Nothing, or the keyword's own code, `where` its location, a pointer in the root's
+     resource and after its resource's URI and a `#` in another, and `what` its name.
+     @throws std::bad_alloc When the resource throws it; without exceptions, the program ends.
+    */
+    [[nodiscard]] std::optional<diagnostic> user_error() {
+        if (!user_fault_) {
+            return std::nullopt;
+        }
+        const keyword_location& at = plan_.locations[user_fault_->location];
+        const std::string_view name = document_.string(keyword_of(user_fault_->location)->name);
+        pointer_.clear();
+        document_.write_pointer(document_.at(at.node).pointer, pointer_);
+        append_token(pointer_, name);
+        if (document_.at(at.node).resource != ir::resource_id{0}) {
+            make_absolute(pointer_, resource_uri(at.node));
+        }
+        return make_diagnostic(user_fault_->code, pointer_, name);
+    }
+
 private:
     using document_type = ir::basic_document<Traits>;
     using regex_policy = Traits::regex_policy;
@@ -302,6 +326,16 @@ private:
         wait,
         /** The block is decided: return from it. */
         stop,
+        /** A user keyword erred: the run is over, without a verdict. */
+        fault,
+    };
+
+    /** What a user keyword answered in place of a verdict. */
+    struct user_fault {
+        /** Its error. */
+        boost::system::error_code code;
+        /** The keyword's location, in the plan's `locations`. */
+        std::uint32_t location = no_location;
     };
 
     /** Which keyword of a fused loop a child or a name belongs to. */
@@ -434,6 +468,7 @@ private:
             case opcode::loop_unevaluated_properties:
             case opcode::loop_unevaluated_items: return step_loop(top, in, child);
             case opcode::annotate: return step_annotate(top, in);
+            case opcode::call_user: return step_user(top, in);
             default: return step_assertion(top, in);
         }
     }
@@ -493,6 +528,40 @@ private:
             frames_[top].valid = false;
             return next::stop;
         }
+    }
+
+    /**
+     A user keyword: asked once for a value of its types, and past any other. Its own error ends the
+     run; and one that passes annotates at once when it does, as the loops do, since asking it again
+     at the block's end could answer otherwise.
+    */
+    next step_user(std::size_t top, const instruction& in) {
+        const boost::json::value& v = *frames_[top].instance;
+        const bool applies = holds_type(in, v);
+        const ir::keyword& k = *keyword_of(in.location);
+        if (number_fault_.value != nullptr) {
+            number_fault_.keyword = document_.string(k.name);
+            return next::stop;
+        }
+        if (!applies) {
+            return next::advance;
+        }
+        const boost::json::value& value = document_.value(k.source);
+        const auto holds = plan_.user_checks[in.a]({.value = value, .instance = v});
+        if (!holds) {
+            user_fault_.emplace(user_fault{.code = holds.error(), .location = in.location});
+            return next::fault;
+        }
+        if (!*holds) {
+            fail_at(top, &k, error_kind::user, v, {});
+            return stops(top) ? next::stop : next::advance;
+        }
+        if ((in.flags & second_flag_bit) != 0 && annotates(top)) {
+            annotate_at(top, k, value);
+        } else if constexpr (requires { sink_.wants_keyword_results(); }) {
+            pass_at(top, in.location);
+        }
+        return next::advance;
     }
 
     /** Records a passing keyword when the sink needs its result for verbose output. */
@@ -2119,6 +2188,8 @@ private:
     bool limited_ = false;
     /** The first unsupported number used during a meta-schema check. */
     number_fault number_fault_;
+    /** What a user keyword answered in place of a verdict. */
+    std::optional<user_fault> user_fault_;
     /** The limits' errors recorded and not discarded. */
     std::uint64_t kept_limits_ = 0;
     /** With `report_limit`, the first one. */

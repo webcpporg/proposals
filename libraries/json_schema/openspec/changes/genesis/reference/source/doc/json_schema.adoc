@@ -36,6 +36,8 @@ include::validating.adoc[]
 
 include::formats.adoc[]
 
+include::vocabularies.adoc[]
+
 include::output.adoc[]
 
 include::numbers.adoc[]

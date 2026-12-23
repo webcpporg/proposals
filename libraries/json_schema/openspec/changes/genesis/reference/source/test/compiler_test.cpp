@@ -10,7 +10,10 @@
 
 #include <boost/core/lightweight_test.hpp>
 #include <boost/json/parse.hpp>
+#include <boost/json/value.hpp>
+#include <boost/system/result.hpp>
 
+#include <array>
 #include <string>
 
 namespace js = webcpp::json_schema;
@@ -20,7 +23,7 @@ namespace {
 const js::validator_for<js::draft2020_12> validator;
 
 std::string plan(std::string_view schema, const js::compile_options& options = {}) {
-    const auto document = validator.load(boost::json::parse(schema));
+    const auto document = validator.load(boost::json::parse(schema), options);
     const auto compiled = js::detail::compile_plan(*document, {}, options);
     if (!compiled) {
         return std::string(compiled.error().code.message()) + " " +
@@ -377,6 +380,40 @@ void a_format_asserts_and_annotates() {
     BOOST_TEST_EQ(plan(R"({"format": "none"})"), annotated);
 }
 
+// A keyword of a user vocabulary says the types it applies to; it annotates where it stands.
+void a_user_keyword_is_called() {
+    const auto check = [](const boost::json::value&) -> boost::system::result<void> { return {}; };
+    const auto holds = [](const js::user_call&) -> boost::system::result<bool> { return true; };
+    using types = js::ir::type_set;
+    const std::array keywords{
+        js::basic_user_keyword<js::default_traits>{
+            .name = "x-even",
+            .check = check,
+            .validate = holds,
+            .applies_to = types{types::integer | types::null},
+            .annotates = true,
+        },
+        js::basic_user_keyword<js::default_traits>{
+            .name = "x-any",
+            .check = check,
+            .validate = holds,
+        },
+    };
+    const std::array vocabularies{
+        js::basic_vocabulary<js::default_traits>{
+            .uri = "urn:x",
+            .keywords = keywords,
+        },
+    };
+    BOOST_TEST_EQ(
+        plan(R"({"x-any": 1, "x-even": 2, "title": "T"})", {.vocabularies = vocabularies}),
+        "block 0 urn:webcpp:root#\n"
+        "  0 call_user null|boolean|object|array|number|string|integer ; urn:webcpp:root#/x-any\n"
+        "  1 call_user null|integer annotates ; urn:webcpp:root#/x-even\n"
+        "  2 annotate ; urn:webcpp:root#/title\n"
+        "  3 ret\n");
+}
+
 void contains_carries_its_bounds() {
     BOOST_TEST_EQ(plan(R"({"contains": {"type": "null"}})"),
                   "block 0 urn:webcpp:root#\n"
@@ -584,6 +621,7 @@ int main() {
     prefix_items_and_items_are_one_loop();
     annotations_end_the_block();
     a_format_asserts_and_annotates();
+    a_user_keyword_is_called();
     contains_carries_its_bounds();
     the_table_joins_types_and_names();
     if_then_without_else();

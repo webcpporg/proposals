@@ -170,9 +170,15 @@ webcpp.run format : format_test.cpp ;
 # A resource exhausted by a long IRI throws, which a build without exceptions
 # has no way to see.
 webcpp.run format_throw : format_throw_test.cpp : <exception-handling>on ;
+# A value 100,000 levels deep needs more memory than emscripten's fixed 16 MiB.
+webcpp.run vocabulary : vocabulary_test.cpp : $(.deep) ;
+# What a user keyword's function throws, which a build without exceptions has no
+# way to see.
+webcpp.run vocabulary_throw : vocabulary_throw_test.cpp : <exception-handling>on ;
 
 webcpp.headers-alone json_schema : ../include : json_schema/validator/validator.hpp ;
 webcpp.headers-alone json_schema : ../include : json_schema/detail/dialects/*.hpp json_schema/detail/loader/*.hpp ;
+webcpp.headers-alone json_schema : ../include : json_schema/detail/*.hpp ;
 webcpp.run loader_draft2020_12 : loader_draft2020_12_test.cpp ;
 webcpp.run loader_draft2019_09 : loader_draft2019_09_test.cpp ;
 webcpp.run loader_draft7 : loader_draft7_test.cpp ;

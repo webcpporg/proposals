@@ -26,6 +26,7 @@
 #include <webcpp/json_schema/detail/json/equal.hpp>
 #include <webcpp/json_schema/detail/numbers/compare.hpp>
 #include <webcpp/json_schema/detail/numbers/decompose.hpp>
+#include <webcpp/json_schema/detail/user_keyword.hpp>
 #include <webcpp/json_schema/dialects/dialect.hpp>
 #include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
@@ -34,6 +35,7 @@
 #include <webcpp/json_schema/ir/node.hpp>
 #include <webcpp/json_schema/numbers/number.hpp>
 #include <webcpp/json_schema/traits.hpp>
+#include <webcpp/json_schema/vocabulary/vocabulary.hpp>
 
 #include <boost/json/array.hpp>
 #include <boost/json/object.hpp>
@@ -153,15 +155,18 @@ public:
      @param plan The analysis of the graph, the same document's.
      @param target The forms of the dialect written, the plan's.
      @param options What is asked.
+     @param vocabularies The user vocabularies the document was loaded with, or none.
      @param scratch The resource every table of the writer allocates through.
      @throws std::bad_alloc When `scratch` throws it; without exceptions, the program ends.
     */
     writer(const document& doc, const reach_plan<Traits>& plan, const forms& target,
-           const writer_options& options, std::pmr::memory_resource& scratch)
+           const writer_options& options, std::span<const basic_vocabulary<Traits>> vocabularies,
+           std::pmr::memory_resource& scratch)
         : doc_(doc),
           plan_(plan),
           forms_(target),
           options_(options),
+          vocabularies_(vocabularies),
           storage_(options.storage),
           scratch_(&scratch),
           placed_(doc.size(), 0, &scratch),
@@ -180,7 +185,8 @@ public:
      Writes the graph.
 
      @return The schema, or `errc::unrepresentable` at the node and the keyword the target
-     cannot say, when nothing may be dropped.
+     cannot say, when nothing may be dropped; or `errc::unknown_vocabulary` at a user keyword
+     that the vocabularies, when there are some, do not have.
      @throws std::bad_alloc When an allocator throws it; without exceptions, the program ends.
     */
     [[nodiscard]] result<boost::json::value> run() {
@@ -433,9 +439,14 @@ private:
             dropped_.emplace_back(boost::json::string(what, storage_));
             return {};
         }
+        return fault_at_node(errc::unrepresentable, what);
+    }
+
+    // The refusal `code` of the current node's keyword `what`.
+    [[nodiscard]] diagnostic fault_at_node(errc code, std::string_view what) const {
         std::pmr::string where(scratch_);
         plan_.write_pointer(node_, true, false, where);
-        return make_diagnostic(errc::unrepresentable, where, what);
+        return make_diagnostic(code, where, what);
     }
 
     // One node: its object, then the slots of the subschemas it holds.
@@ -488,6 +499,9 @@ private:
             return r;
         }
         if (auto r = write_defs(); !r) {
+            return r;
+        }
+        if (auto r = write_users_members(); !r) {
             return r;
         }
         write_drop_report();
@@ -1185,14 +1199,54 @@ private:
         return {};
     }
 
-    // A keyword of a user vocabulary is written as it was read, or not at all.
-    [[nodiscard]] result<void> write_payload(const ir::keyword& kw,
-                                             [[maybe_unused]] const ir::user_payload& payload) {
+    // A keyword of a user vocabulary: copied, when its name is none of the target's, or left to
+    // `write_users_members` when its vocabulary has a `write` for it.
+    [[nodiscard]] result<void> write_payload(const ir::keyword& kw, const ir::user_payload& place) {
         const std::string_view name = name_of(kw);
-        if (kw.source == ir::no_value || !forms_.allows_raw(name)) {
-            return refuse(source_name(kw));
+        const auto* user = user_keyword_at(vocabularies_, place, name);
+        if (user == nullptr && !vocabularies_.empty()) {
+            return fault_at_node(errc::unknown_vocabulary, name);
+        }
+        if (user != nullptr && user->write && kw.source != ir::no_value) {
+            return {};
+        }
+        if (kw.source == ir::no_value || !forms_.allows_raw(name) || forms_.reserves(name)) {
+            return refuse(name);
         }
         write_raw_value(name, doc_.value(kw.source));
+        return {};
+    }
+
+    // What the `write` of the node's user keywords gives in their place: the members of an object,
+    // after every other of the node, since one of those has no second form.
+    [[nodiscard]] result<void> write_users_members() {
+        if (vocabularies_.empty()) {
+            return {};
+        }
+        for (const ir::keyword& kw : doc_.keywords(node_)) {
+            const auto* place = std::get_if<ir::user_payload>(&kw.data);
+            if (place == nullptr || kw.source == ir::no_value) {
+                continue;
+            }
+            const std::string_view name = name_of(kw);
+            const auto* user = user_keyword_at(vocabularies_, *place, name);
+            if (!user->write) {
+                continue;
+            }
+            const auto members = (*user->write)(doc_.value(kw.source), forms_.target(), storage_);
+            const auto* object = members ? members->if_object() : nullptr;
+            if (object == nullptr || !std::ranges::all_of(*object, [this](const auto& member) {
+                    return !obj_.contains(member.key()) && member.key() != drop_report_name;
+                })) {
+                if (auto r = refuse(name); !r) {
+                    return r;
+                }
+                continue;
+            }
+            for (const auto& member : *object) {
+                obj_.emplace(member.key(), copy(member.value()));
+            }
+        }
         return {};
     }
 
@@ -1200,6 +1254,7 @@ private:
     const reach_plan<Traits>& plan_;
     forms forms_;
     writer_options options_;
+    std::span<const basic_vocabulary<Traits>> vocabularies_;
     boost::json::storage_ptr storage_;
     std::pmr::memory_resource* scratch_;
     std::pmr::vector<unsigned char> placed_;

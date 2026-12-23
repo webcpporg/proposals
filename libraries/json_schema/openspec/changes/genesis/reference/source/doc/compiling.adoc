@@ -60,6 +60,7 @@ compile honours:
 * `validate_schema`, whether a schema is checked against its meta-schema;
 * `format_assertion` and `formats`, whether `format` asserts and by which
   checks (<<json_schema-formats>>);
+* `vocabularies`, the program's own keywords (<<json_schema-vocabularies>>);
 * `unknown`, what a keyword nothing knows becomes: what its dialect has it be
   (`dialect_default`), an annotation (`annotate`), nothing (`ignore`), or
   `errc::unknown_keyword` (`reject`, but for a name that starts with `x-`);
@@ -68,7 +69,7 @@ compile honours:
 
 An option a compile cannot honour yet is refused rather than ignored, as
 `errc::invalid_keyword_value` with `where` set to `options`:
-`content_assertion` and `vocabularies`.
+`content_assertion`.
 
 [#json_schema-compatibility]
 === Keywords of older drafts
@@ -189,6 +190,8 @@ holds it under or the `resolver` answers; one that nothing knows is
   keywords are unknown ones; the core vocabulary is always on;
 * one of the dialect that the list has is on, whether its value is `true` or
   `false`;
+* one of the options' `vocabularies` is active
+  (<<json_schema-active-vocabularies>>);
 * any other is `errc::unknown_vocabulary` when its value is `true`, and
   ignored when it is `false`;
 * without a `$vocabulary`, every vocabulary of the dialect is on.

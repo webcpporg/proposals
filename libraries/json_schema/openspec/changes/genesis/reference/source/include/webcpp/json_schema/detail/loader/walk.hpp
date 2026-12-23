@@ -23,6 +23,7 @@
 #include <webcpp/json_schema/detail/loader/readers.hpp>
 #include <webcpp/json_schema/detail/loader/resolve.hpp>
 #include <webcpp/json_schema/detail/loader/resources.hpp>
+#include <webcpp/json_schema/detail/loader/user_keywords.hpp>
 #include <webcpp/json_schema/detail/memory/resource.hpp>
 #include <webcpp/json_schema/detail/uri/rfc3986.hpp>
 #include <webcpp/json_schema/dialects/dialect.hpp>
@@ -56,8 +57,8 @@
 namespace webcpp::json_schema::detail {
 
 /**
- The name of the first option a load cannot honour yet, or nothing: one that asks for content or
- user vocabularies.
+ The name of the first option a load cannot honour, or nothing: one that asks for content, which
+ nothing reads yet, or more user vocabularies than the IR can name.
 
  Tip: `validate_schema` is a compile's, and `format_assertion`, `formats` and `regex_step_budget`
  the compiler's.
@@ -67,7 +68,7 @@ std::optional<std::string_view> unread_option(const basic_compile_options<Traits
     if (o.content_assertion) {
         return "content_assertion";
     }
-    if (!o.vocabularies.empty()) {
+    if (!user_keywords<Traits>::can_name(o.vocabularies)) {
         return "vocabularies";
     }
     return std::nullopt;
@@ -208,6 +209,7 @@ public:
           check_(check),
           operands_(operands),
           build_(allocator),
+          user_keywords_(options.vocabularies, allocator),
           keywords_(rebind<ir::keyword>(allocator)),
           held_keywords_(rebind<ir::keyword>(allocator)),
           held_nodes_(rebind<held_node>(allocator)),
@@ -332,15 +334,32 @@ private:
     }
 
     /**
+     `read`, once the user keywords active in it are known to have names of their own; else
+     @ref errc::vocabulary_conflict, `where` `"options"` and `what` the name.
+
+     Tip: the program's mistake, not the schema's, so it is told whatever the schema holds.
+    */
+    result<const resource_dialect*> admit(const resource_dialect* read) {
+        const auto name = user_keywords_.conflict(*read, [&](std::string_view word) {
+            return is_resource_keyword(word, read->dialect->rules) ||
+                   rule_of(*read, word) != nullptr;
+        });
+        if (name) {
+            return make_diagnostic(errc::vocabulary_conflict, "options", *name);
+        }
+        return read;
+    }
+
+    /**
      The dialect of a resource whose root, at `where` of the current resource, is `root`: its
-     `$schema`, else `inherited`.
+     `$schema`, else `inherited`; or the refusal of the `$schema`, or of @ref admit.
     */
     result<const resource_dialect*> dialect_of(const boost::json::object* root,
                                                const resource_dialect* inherited,
                                                ir::pointer_id where) {
         const boost::json::value* schema = root == nullptr ? nullptr : root->if_contains("$schema");
         if (schema == nullptr) {
-            return inherited;
+            return admit(inherited);
         }
         const auto* uri = schema->if_string();
         if (uri == nullptr) {
@@ -349,7 +368,7 @@ private:
         }
         const auto found = dialects_.find(*uri, resolved());
         if (found) {
-            return *found;
+            return admit(*found);
         }
         const diagnostic fault = found.error();
         return fault.where.empty()
@@ -429,7 +448,7 @@ private:
      `version`. Nothing in it is read until a reference reaches it.
 
      @return Its resource, or the refusal of a validator whose set lacks OpenAPI 3.0
-     (`errc::unknown_dialect`).
+     (`errc::unknown_dialect`), or of @ref admit.
     */
     result<ir::resource_id> open_whole_document(const fetched_document<Traits>& fetched,
                                                 ir::string_id uri, std::string_view version) {
@@ -440,6 +459,9 @@ private:
             build_.enter(id);
             return build_.refusal_at_member(errc::unknown_dialect, ir::empty_pointer, "openapi",
                                             version);
+        }
+        if (const auto r = admit(resource.entry); !r) {
+            return r.error();
         }
         resource.whole_document = true;
         resource.root = build_.reserve(build_.doc.value(fetched.value), id, ir::empty_pointer);
@@ -936,14 +958,13 @@ private:
     }
 
     /**
-     The row of `name` in the table of `resource`, or nullptr when no active vocabulary has it, or
-     when it is an older draft's and the options leave those out.
+     The row of `name` in the table of a resource read as `read`, or nullptr when no active
+     vocabulary has it, or when it is an older draft's and the options leave those out.
     */
-    [[nodiscard]] const keyword_rule* rule_of(ir::resource_id resource,
+    [[nodiscard]] const keyword_rule* rule_of(const resource_dialect& read,
                                               std::string_view name) const noexcept {
-        const loading_resource<Traits>& r = build_.resources[resource];
-        const keyword_rule* rule = rule_named(r.entry->dialect->keywords, name);
-        if (rule == nullptr || (rule->vocabulary & r.entry->vocabularies) == 0 ||
+        const keyword_rule* rule = rule_named(read.dialect->keywords, name);
+        if (rule == nullptr || (rule->vocabulary & read.vocabularies) == 0 ||
             (rule->compatibility && !options_.compatibility_keywords)) {
             return nullptr;
         }
@@ -952,7 +973,7 @@ private:
 
     /**
      Reads the member `name` of the node of `p`, whose value `view` views, into a keyword: through
-     its dialect's table, or as an unknown keyword, whose subschemas are not loaded.
+     its dialect's table, or as a user vocabulary's or an unknown one, whose value is data.
     */
     result<void> read_member(const pending& p, ir::value_id view, std::string_view name,
                              const boost::json::value& v) {
@@ -964,8 +985,12 @@ private:
             return name_id.error();
         }
         const ir::value_id source = build_.view_of_member(view, *name_id);
-        const keyword_rule* found = rule_of(p.resource, name);
+        const resource_dialect& read = *build_.resources[p.resource].entry;
+        const keyword_rule* found = rule_of(read, name);
         if (found == nullptr) {
+            if (const auto place = user_keywords_.find(read, name)) {
+                return read_user(p, *place, *name_id, v, source);
+            }
             return read_unknown(p, *name_id, source);
         }
         const keyword_rule rule = meant_by(*found, p.value->get_object(), v);
@@ -1017,6 +1042,21 @@ private:
             return build_.refusal(errc::invalid_keyword_value, p.pointer, "a name not UTF-8");
         }
         return build_.doc.intern(name);
+    }
+
+    /**
+     Reads the user keyword at `place`, named `name`, whose value is `v`: the keyword, or the
+     refusal of a value its `check` does not take (`errc::invalid_keyword_value`).
+    */
+    result<void> read_user(const pending& p, ir::user_payload place, ir::string_id name,
+                           const boost::json::value& v, ir::value_id source) {
+        const auto& keyword = options_.vocabularies[place.vocabulary].keywords[place.keyword];
+        if (!keyword.check(v)) {
+            return build_.refusal_at_member(errc::invalid_keyword_value, p.pointer, keyword.name,
+                                            keyword.name);
+        }
+        add_keyword(ir::keyword_kind::user, name, source, place);
+        return {};
     }
 
     /**
@@ -1102,6 +1142,8 @@ private:
     /** Where a meta-schema compile keeps the exact values of its numeric operands. */
     exact_values<Traits>* operands_;
     builder<Traits> build_;
+    /** The keywords of the options' vocabularies. */
+    user_keywords<Traits> user_keywords_;
     std::vector<ir::keyword, rebind<ir::keyword>> keywords_;
     std::vector<ir::keyword, rebind<ir::keyword>> held_keywords_;
     std::vector<held_node, rebind<held_node>> held_nodes_;

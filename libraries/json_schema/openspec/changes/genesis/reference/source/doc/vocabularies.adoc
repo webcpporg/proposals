@@ -1,0 +1,113 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-vocabularies]
+== User vocabularies
+
+A user vocabulary is a set of keywords a program adds. Each is an assertion,
+an annotation or both, and works as an official one: it is checked when the
+schema loads, runs with the plan, fails with an error of its own kind, and is
+written back by the emitter. Its value is data, so it is never an applicator:
+nothing in it is a schema, a reference or a resource.
+
+A keyword is a `js::basic_user_keyword`:
+
+[cols="1,3"]
+|===
+| Member | What it is
+
+| `name`
+| the keyword as a schema writes it
+
+| `check`
+| checks the keyword's value when the schema loads; an error refuses the load,
+as `errc::invalid_keyword_value` at the keyword
+
+| `validate`
+| given a `js::user_call`, the keyword's `value` and the `instance`, answers
+whether the instance satisfies the keyword
+
+| `applies_to`
+| the types of instance it is asked about, all by default; any other passes. A
+number with no fraction is an `integer`, `9.0` too
+
+| `annotates`
+| whether an instance of those types that satisfies it is annotated with the
+keyword's value (<<json_schema-annotations>>); `false` by default
+
+| `write`
+| how the emitter writes it (<<json_schema-emitting-vocabularies>>)
+|===
+
+An instance that does not satisfy it is an error of kind `error_kind::user`,
+whose `keyword()` is the name and whose `expected()` is the keyword's value.
+
+[#json_schema-active-vocabularies]
+=== Where a vocabulary is active
+
+A `js::basic_vocabulary` has a `uri`, its `keywords`, and says in `active`
+where they are read:
+
+* `activation::always`, the default: in every resource, of any dialect;
+* `activation::when_declared`: only in a resource read by a custom
+  meta-schema (<<json_schema-dialects>>) whose `$vocabulary` lists the
+  vocabulary's `uri`, whether as `true` or as `false`.
+
+Elsewhere its keywords are unknown ones. A `$vocabulary` that requires the
+`uri` of a vocabulary in the options is understood, whatever its `active`.
+
+`compile_options::vocabularies` is a span of them. Two keywords active in one
+resource never share a name, nor does one have a name that the resource's
+dialect reads: that is `errc::vocabulary_conflict`, with `where` set to
+`options` and `what` to the name, whether or not the schema has the keyword. A
+name that a dialect does not read is free in it, and so are the old names that
+`compatibility_keywords` leaves out (<<json_schema-compatibility>>).
+
+What a dialect says of every keyword holds for these: up to draft 7 one beside
+a `$ref` is ignored, and the meta-schema of OpenAPI 3.0 refuses a name that
+does not start with `x-`.
+
+=== An error of its own
+
+`validate` of a keyword may also answer an error: it could not decide, as when
+a table it needs is not there. That says nothing of the instance, so it ends
+the validation. `schema.validate` returns the error as its own, `code` the
+keyword's, `where` its place in the schema and `what` its name; and `is_valid`
+answers `false`. It does so wherever in the schema the keyword is, also under
+`not` or in one alternative of several. `is_valid` stops as soon as it knows
+the verdict, so it may accept an instance before it reaches a keyword that
+`validate` finds in error.
+
+In a custom meta-schema a user keyword checks the schemas that use it, and its
+own error refuses the schema that is being checked.
+
+[#json_schema-emitting-vocabularies]
+=== Writing one
+
+A document of the IR names a user keyword by its place in the vocabularies it
+was loaded with. What compiles that document needs the same
+`compile_options::vocabularies`, and refuses others as
+`errc::unknown_vocabulary`.
+
+The emitter copies a user keyword as it is, name and value, when the name
+means nothing to the target: into OpenAPI 3.0, one that starts with `x-`. Given
+the document's vocabularies, in `emit_options::vocabularies`, it calls the
+`write` of a keyword that has one, with the value, the target dialect and the
+storage of the output. `write` answers an object, whose members take the
+keyword's place, after the node's other keywords: `{"multipleOf": 3}` for a
+keyword of one's own that means the same, or `{}` to leave it out. They are
+written as they are, so a reference among them is not adjusted to where the
+output has its target. When `write` answers an error, or a value that is not an
+object, or a member the node has already, the keyword has no form in the target,
+and is refused or dropped as `on_unrepresentable` says.
+
+=== Lifetimes and threads
+
+The vocabularies and their keywords must outlive the call they are given to: a
+load, a compile or an emit. A schema keeps the `validate` of each keyword it
+uses, so that function must outlive every schema compiled with it, and threads
+that validate at once call it at once. What a function throws, the call that
+asked it throws.

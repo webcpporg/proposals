@@ -98,9 +98,13 @@ public:
      options' registry, the bundled meta-schemas or through the options' resolver, is in the
      document, whole.
 
-     Options a load cannot honour yet are refused rather than ignored: `content_assertion` and
-     `vocabularies`. `validate_schema` is a compile's, which a load never runs, and
-     `format_assertion` and `formats` are the compiler's: a load reads neither.
+     A keyword of the options' vocabularies is read where its vocabulary is active, once its `check`
+     takes the value; the document names it by its place there, so what compiles or emits the
+     document is given the same vocabularies.
+
+     An option a load cannot honour yet is refused rather than ignored: `content_assertion`.
+     `validate_schema` is a compile's, which a load never runs, and `format_assertion` and
+     `formats` are the compiler's: a load reads neither.
 
      @param schema The schema.
      @param options The options.
@@ -113,7 +117,9 @@ public:
      @ref errc::invalid_number, @ref errc::schema_too_deep, @ref errc::invalid_uri,
      @ref errc::duplicate_resource, @ref errc::invalid_json_pointer, @ref errc::resolver_failed, and
      @ref errc::unresolvable_reference, for a reference nothing answers. A refused option's `where`
-     is `"options"`. A cycle of references is a compile's to refuse, not a load's.
+     is `"options"`, and so is that of @ref errc::vocabulary_conflict, for a user keyword whose
+     name, `what`, is taken in a dialect the schema uses. A cycle of references is a compile's to
+     refuse, not a load's.
      @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
      @see "Loading a schema", in the guide.
     */
@@ -157,7 +163,8 @@ public:
      @param allocator The allocator of the compiled schema, and of the compile's scratch.
      @return The schema, or the diagnostic of the first fault: @ref errc::meta_schema_violation for
      a document its meta-schema refuses, `where` the first error's place in it and `what` the
-     meta-schema's keyword, empty for a `false` there, or the load's, then the compiler's:
+     meta-schema's keyword, empty for a `false` there, the own error of a user keyword in a custom
+     meta-schema, or the load's, then the compiler's:
      @ref errc::reference_cycle, for references that lead back to themselves on the same part of the
      instance, `where` the first one's location and `what` all of theirs;
      @ref errc::schema_too_deep, for more than `max_schema_depth` schemas applied to one value one
@@ -211,10 +218,13 @@ public:
      @param document The document.
      @param options The options; the compiler reads `max_schema_depth`,
      `max_schema_analysis_steps`, `format_assertion`, `formats`, `regex_step_budget`,
-     `regex_limits` and `accept_dangerous_regex`.
+     `regex_limits`, `accept_dangerous_regex` and `vocabularies`, those the document was loaded
+     with.
      @param allocator The allocator of the compiled schema, and of the compile's scratch.
-     @return The schema; @ref errc::invalid_ir for a document `check` refuses; or the first
-     pattern refused, as the other overloads'.
+     @return The schema; @ref errc::invalid_ir for a document `check` refuses, or one that has a
+     user keyword without a value; @ref errc::unknown_vocabulary for a user keyword the options'
+     vocabularies do not have where the document says, `where` its pointer and `what` its name; or
+     the first pattern refused, as the other overloads'.
      @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
      @throws std::length_error When a table of the plan would be full; without exceptions, the
      program ends.

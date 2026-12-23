@@ -18,6 +18,7 @@
 #include <webcpp/json_schema/ir/ids.hpp>
 #include <webcpp/json_schema/regex/regex_policy.hpp>
 #include <webcpp/json_schema/traits.hpp>
+#include <webcpp/json_schema/vocabulary/vocabulary.hpp>
 
 #include <cstddef>
 #include <cstdint>
@@ -136,9 +137,9 @@ struct accepted_regex {
 /**
  A compiled plan: the instructions, grouped in blocks, and the tables they name.
 
- It holds indices only, and of the user's the formats' functions, which outlive it, so it can be
- copied, or moved to another allocator, whole. Every table allocates through the traits' allocator:
- `std::pmr::vector` with the default traits.
+ It holds indices only, and of the user's the formats' and the vocabularies' functions, which
+ outlive it, so it can be copied, or moved to another allocator, whole. Every table allocates
+ through the traits' allocator: `std::pmr::vector` with the default traits.
 
  @tparam Traits The traits of the document it was compiled from.
 */
@@ -178,6 +179,9 @@ struct plan {
 
     /** The checks of the formats that assert, one per `format` keyword compiled to one. */
     table<format_check> formats;
+
+    /** The functions of the user keywords, one per keyword compiled to a call. */
+    table<decltype(basic_user_keyword<Traits>::validate)> user_checks;
 
     /** The patterns that compiled though dangerous, their reasons accepted; in compile order. */
     table<accepted_regex> accepted_regexes;

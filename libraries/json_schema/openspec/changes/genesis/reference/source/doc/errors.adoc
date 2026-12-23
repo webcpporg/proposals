@@ -22,7 +22,8 @@ fixed: a value is never reused, and a new error takes the next one.
 | `invalid_keyword_value` | a keyword's value has the wrong shape, or an option is refused
 | `meta_schema_violation` | the schema is invalid against its meta-schema
 | `unknown_dialect` | the dialect is outside the validator's set, or `$schema` names no meta-schema that is found
-| `unknown_vocabulary` | a custom meta-schema requires a vocabulary the validator does not know
+| `unknown_vocabulary` | a custom meta-schema requires a vocabulary the validator does not know, or a document has a user keyword that the options' vocabularies do not
+| `vocabulary_conflict` | the name of a user keyword is another keyword's too
 | `unknown_keyword` | a keyword nothing knows, which the options reject
 | `duplicate_keyword` | a keyword is under its old name and its new one, as `definitions` and `$defs`
 | `unresolvable_reference` | no resource for the reference, or no anchor of its name
@@ -42,8 +43,8 @@ fixed: a value is never reused, and a new error takes the next one.
 | `output_not_collected` | the output format needs more than was collected
 |===
 
-`validate` answers an error only for a user keyword's own, which no
-vocabulary raises yet. An allocation that fails is not a value: it raises
+`validate` answers an error only for a user keyword's own
+(<<json_schema-vocabularies>>). An allocation that fails is not a value: it raises
 `std::bad_alloc`, and without exceptions it ends the program. A build
 without exceptions, `WEBCPP_NO_EXCEPTIONS` or
 `WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS`, has no `compile_or_throw`; every other

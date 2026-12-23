@@ -69,6 +69,12 @@ such an arena here, even when the target refuses it.
 The memory resource the emitter's own tables allocate through, and give back.
 It is the default resource when null.
 
+`vocabularies`::
+The user vocabularies the document was loaded with, whose keywords the emitter
+then writes as they say (<<json_schema-emitting-vocabularies>>). Others are
+refused as `errc::unknown_vocabulary`, also with `drop`. When empty, the
+default, every user keyword is copied.
+
 An `emitted` moves and is not copied. A `schema` or `components` moved out of
 one that owns its arena still lives there, so keep the `emitted`, or a copy of
 its `storage`, for as long as the value. Boost.JSON's copy goes to a storage of
@@ -254,8 +260,10 @@ A few rules sit behind the table:
 * OpenAPI 3.0 has no `patternProperties`, `contentEncoding`,
   `contentMediaType` or `contentSchema`. A restrictive `additionalProperties`
   beside nonempty `patternProperties` also has no form because it would
-  apply to more property names on its own. User keywords must begin with
-  `x-` to be written to OpenAPI 3.0.
+  apply to more property names on its own.
+* A user keyword is copied when its name means nothing to the target, which in
+  OpenAPI 3.0 is one that begins `x-`, or written by its own function
+  (<<json_schema-emitting-vocabularies>>).
 * `integer` in draft 4 does not mean what it means elsewhere, a number with no
   fraction, so a `type` that holds it is written in draft 4 only when it was
   read there.
