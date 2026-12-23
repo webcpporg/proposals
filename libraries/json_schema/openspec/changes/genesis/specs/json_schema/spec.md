@@ -415,7 +415,7 @@ A reference's absolute URI, fragment removed, SHALL be looked up among the docum
 - **THEN** the compile fails with `unresolvable_reference`, `what` holding that URI and `where` the reference's location
 
 ### Requirement: Base URIs and resources
-The root's base URI SHALL be `compile_options::base_uri`, else `urn:webcpp:root`. A relative path that merges with this initial base SHALL use the supplied path before normalization. The normalized retrieval URI SHALL be used for lookup. A `$id` (draft 4's `id`) that is not an RFC 3986 URI-reference MUST be `errc::invalid_uri` at its `$id`, and a root whose resolved URI is not an RFC 3986 absolute URI (section 4.3) MUST be `errc::unresolvable_reference`. Each `$id` without a fragment MUST open a resource whose URI is resolved against the enclosing base and normalized. In 2019-09 and 2020-12 an empty fragment is dropped and a non-empty one is `errc::invalid_uri`. Two resources with one URI are `errc::duplicate_resource`. A refusal's `where` SHALL be a JSON Pointer in the root's resource, and `<resource URI>#<pointer>` in any other.
+The root's base URI SHALL be `compile_options::base_uri`, else `urn:webcpp:root`. A relative path that merges with this initial base SHALL use the supplied path before normalization. The normalized retrieval URI SHALL be used for lookup. A `$id` (draft 4's `id`) that is not an RFC 3986 URI-reference MUST be `errc::invalid_uri` at its `$id`, and a root whose resolved URI is not an RFC 3986 absolute URI (section 4.3) MUST be `errc::unresolvable_reference`. Each `$id` without a fragment MUST open a resource whose URI is resolved against the enclosing base and normalized. In 2019-09 and 2020-12 an empty fragment is dropped and a non-empty one is `errc::invalid_uri`. In drafts 4 to 7 an id that is a fragment alone opens no resource, and a fragment after a URI names the root of the resource the URI opens. Whether an embedded schema's id opens a resource SHALL be read by the dialect around it, and what the resource holds by its own. Two resources with one URI are `errc::duplicate_resource`. A refusal's `where` SHALL be a JSON Pointer in the root's resource, and `<resource URI>#<pointer>` in any other.
 
 #### Scenario: A retrieval URI ends in a dot segment
 - **WHEN** the initial base is `http://a/b/..` and the schema has `"$ref": "c"`
@@ -430,11 +430,15 @@ The root's base URI SHALL be `compile_options::base_uri`, else `urn:webcpp:root`
 - **THEN** the load fails with `invalid_uri` at `/$id`
 
 ### Requirement: Anchors
-A node SHALL be reachable by `$anchor` (2019-09, 2020-12), by drafts 4 to 7's `"$id": "#name"`, by `$dynamicAnchor` (2020-12, also a plain anchor of the same name) and by `$recursiveAnchor: true` (2019-09, a dynamic anchor named ""). Two anchors of one name and kind in one resource MUST be `errc::duplicate_anchor`.
+A node SHALL be reachable by `$anchor` (2019-09, 2020-12), by drafts 4 to 7's `"$id": "#name"`, by `$dynamicAnchor` (2020-12, also a plain anchor of the same name) and by `$recursiveAnchor: true` (2019-09, a dynamic anchor named "") at the root of a resource; elsewhere that keyword names nothing. A name in `$anchor` or `$dynamicAnchor` MUST be one its dialect allows (2019-09: a letter first, `:` allowed; 2020-12: a letter or `_` first, no `:`), else `errc::invalid_keyword_value`; an id's fragment in drafts 4 to 7 that is no plain name, such as a JSON Pointer, SHALL name nothing. Two anchors of one name and kind in one resource MUST be `errc::duplicate_anchor`.
 
 #### Scenario: A plain-name fragment
 - **WHEN** `{"$ref": "#item", "$defs": {"a": {"$anchor": "item", "type": "integer"}}}` validates `"x"`
 - **THEN** the instance is invalid with a `type` error reached through the anchor
+
+#### Scenario: An id that is a schema's own pointer
+- **WHEN** draft 7's `{"properties": {"a": {"$id": "#/properties/a"}}}` is loaded
+- **THEN** it loads as one resource without anchors
 
 ### Requirement: JSON Pointer fragments
 A JSON Pointer fragment SHALL resolve within the resource the URI names, following 2020-12 core 9.2.1 when it crosses into an embedded resource. A fragment that is not a JSON Pointer, or points at nothing, MUST be `errc::invalid_json_pointer`. A pointer into an unknown keyword SHALL load the value there as a schema of the resource around it, whose own `$id` and anchors, and those below it, name nothing, so that what a name means never depends on which references a schema holds.
@@ -633,7 +637,7 @@ A boolean schema SHALL be an `always_valid` or `never_valid` node in drafts 6, 7
 - **THEN** the load fails with `not_a_schema`
 
 ### Requirement: Normalizing items
-In drafts 4, 6, 7 and 2019-09, an array `items` SHALL load as `prefix_items` named `items`, a schema `items` as `items`, and `additionalItems` beside an array `items` as `items` named `additionalItems`; `additionalItems` beside a schema `items`, or alone, MUST load as `ignored`. In 2020-12, `prefixItems` and `items` load as themselves.
+In drafts 4, 6, 7 and 2019-09, an array `items` SHALL load as `prefix_items` named `items`, a schema `items` as `items`, and `additionalItems` beside an array `items` as `items` named `additionalItems`; `additionalItems` beside a schema `items`, or alone, MUST load as `ignored`. An empty array is `errc::invalid_keyword_value`, as each of their meta-schemas has it. In 2020-12, `prefixItems` and `items` load as themselves.
 
 #### Scenario: additionalItems alone
 - **WHEN** draft 7's `{"additionalItems": false}` validates `[1]`
@@ -660,7 +664,7 @@ In 2019-09 and 2020-12 a schema that holds the older name and the new name of on
 - **THEN** the first fails with `duplicate_keyword`, `where` `/definitions`, and the second loads, `definitions` an unknown keyword
 
 ### Requirement: References hide their siblings up to draft 7
-In drafts 4, 6, 7 and OpenAPI 3.0 a `$ref` SHALL make every sibling keyword `ignored`; in 2019-09 and 2020-12 siblings MUST be evaluated with the reference.
+In drafts 4, 6, 7 and OpenAPI 3.0 a `$ref` SHALL make every sibling keyword `ignored`, an id and `definitions` included, whatever its value and `unknown_keywords` say; a `$schema` beside it at a resource's root still names the dialect, and a JSON Pointer into a sibling still resolves, as into an unknown keyword; in 2019-09 and 2020-12 siblings MUST be evaluated with the reference.
 
 #### Scenario: A sibling of $ref in draft 7
 - **WHEN** draft 7's `{"$ref": "#/definitions/a", "maxItems": 0, "definitions": {"a": {}}}` validates `[1]`
@@ -926,7 +930,17 @@ What a target cannot express SHALL be `errc::unrepresentable` naming the node by
 
 OpenAPI 3.0 SHALL emit built-in keywords only when its Schema Object or Reference Object has a form for them. Raw unknown and user keywords MUST be specification extensions named with `x-`. Keywords recorded as ignored are omitted when emitting to OpenAPI 3.0.
 
-An unknown keyword MUST NOT be written under a name the target reads as its own keyword by default, `definitions` and `dependencies` in 2019-09 and 2020-12 included.
+An unknown keyword MUST NOT be written under a name the target reads as its own keyword by default, `definitions` and `dependencies` in 2019-09 and 2020-12 included. An `ignored` keyword SHALL be written only into its own dialect, and only where that ignores it again: MUST NOT be written beside a `$ref` that goes into an `allOf`, nor in place of the definitions the output holds.
+
+A `contains` whose dialect and target differ on whether its matches are evaluated items has no form when the output holds an `unevaluatedItems`, nor does an anchor whose name the target does not allow.
+
+#### Scenario: Definitions that a reference hid
+- **WHEN** draft 7's `{"$ref": "#/definitions/a", "definitions": {"a": {"type": "string"}}}` is emitted as draft 7
+- **THEN** the result is `{"$ref": "#/definitions/__schema0", "definitions": {"__schema0": {"type": "string"}}}`, equivalent to it once loaded
+
+#### Scenario: Items that contains evaluates
+- **WHEN** 2020-12's `{"contains": {"type": "string"}, "unevaluatedItems": false}` is emitted as 2019-09
+- **THEN** the emission fails with `unrepresentable`, `what` `contains`
 
 New drop names SHALL follow any existing array of strings at the node. When a new drop report replaces a value of a different shape, it SHALL also list `x-webcpp-dropped` to record that loss. If there are no new drops, the existing value is written as an ordinary annotation.
 

@@ -68,7 +68,7 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 
 ## 5. E5: every other dialect, formats, vocabularies, the proofs and the page
 
-- [ ] 5.0a The machinery of 2019-09, draft 7 and draft 6 (plan: Task E5.0a)
+- [x] 5.0a The machinery of 2019-09, draft 7 and draft 6 (plan: Task E5.0a)
 - [ ] 5.0b Draft 4, OpenAPI 3.0, the six-dialect `validator`, and every runner (plan: Task E5.0b)
 - [ ] 5.1 2019-09 whole: `$recursiveRef` at run time (plan: Task E5.1)
 - [ ] 5.2 Drafts 7 and 6 whole (plan: Task E5.2)

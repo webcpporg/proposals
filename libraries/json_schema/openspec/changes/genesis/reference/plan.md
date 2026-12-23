@@ -10898,6 +10898,34 @@ own reason, and E5.18 removes the rule and every `E5:` reason with it.
 
 ### Task E5.0a: The machinery of 2019-09, draft 7 and draft 6
 
+> **Done 2026-12-22.** `source/` supersedes the code below, which it differs from in these points:
+> - built and tested in the local test copy (`webcpp-local-test`, json_schema branch
+>   `proposals-e5`), committed here only. Batch 0 (E4's last fixes, E5.0a, E5.1, E5.0b) has one
+>   full run, at its end; until then each task runs the tests of what it changes;
+> - `dialect_rules` is in `detail/dialects/keyword_table.hpp`, beside `keyword_rule`; there is no
+>   `rule.hpp` and no function `rule`, since the rows are written as 2020-12's are. Its
+>   `boolean_schemas` and `integer_by_value` come with E5.0b, the first dialects to differ. It has
+>   two more, `underscore_begins_anchor` and `colon_in_anchor`: 2019-09's meta-schema allows
+>   `^[A-Za-z][-A-Za-z0-9.:_]*$` as an anchor and 2020-12's `^[A-Za-z_][-A-Za-z0-9._]*$`;
+> - 2019-09's table has 54 rows, not 52: the specification reads `definitions` and `dependencies`
+>   there under `compatibility_keywords`, as in 2020-12. It has its vocabularies too;
+> - no `read_result`: `meant_by` turns the row of `items` or `additionalItems` into the row of the
+>   keyword its value means, and the readers are those of 2020-12;
+> - an empty array `items` is refused, as each meta-schema refuses it (`minItems` 1);
+> - an id's fragment in drafts 6 and 7 that is no plain name names nothing and is no fault:
+>   generators write `"$id": "#/properties/a"`. After a URI, a plain name names the root of the
+>   resource the URI opens;
+> - whether an embedded schema opens a resource is read by the dialect around it, since only that
+>   one says whether a `$ref` hides the id; the resource's own dialect reads the rest;
+> - the cases drafts 6 and 7 share are in `test/loader_drafts.hpp`, for draft 4 to run too;
+> - the emitter had three faults that only these dialects reach, fixed here: it crashed on
+>   `{"$ref": "#/definitions/a", "definitions": {...}}` read in draft 7, whose `definitions` is an
+>   `ignored` keyword that took the place of the output's; it wrote `contains` between 2019-09 and
+>   2020-12 beside an `unevaluatedItems`, which changed the verdict; and it wrote an anchor under a
+>   name the target refuses;
+> - for E5.5: 2019-09 core has a `format` vocabulary listed as `true` assert. The specification's
+>   table says `assertion = false` for 2019-09 whatever the list says, which the loader does.
+
 Runs first, alone.
 
 **Files:**
