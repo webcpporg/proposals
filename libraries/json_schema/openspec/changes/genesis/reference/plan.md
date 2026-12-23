@@ -14747,6 +14747,20 @@ $G commit -m "json_schema: is_valid's plan folded, fused and ordered cheapest fi
 
 ### Task E5.14: Inlined references and the static `unevaluated*` filter
 
+> **Done 2026-12-23.** It differs from the text below:
+>
+> - both are in the list of `is_valid` alone. A report has a unit for the target of a `$ref`,
+>   with its own verdict and annotations, and `validate` gives an error to the reference; and a
+>   failed member of an `allOf` takes its marks back, so that its names are reported as
+>   unevaluated: neither can be known before a run;
+> - the filter is no table of names. An `unevaluated*` whose only contributor is one loop of its
+>   block becomes what that loop applies to the rest, and one after a loop that evaluates
+>   everything is left out, so there is nothing to look up either. Two loops, such as a base's
+>   and its extension's, still leave marks;
+> - a target that reaches itself is taken in too: each jump gives place once;
+> - a block that took in a long list neither copies nor reads it. Without that, 8,000 nodes that
+>   refer to one `required` of 8,000 names, a schema of half a megabyte, made 256 MB of operands.
+
 After E5.13.
 
 **Files:**

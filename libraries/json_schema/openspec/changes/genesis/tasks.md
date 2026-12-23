@@ -84,7 +84,7 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [x] 5.11 Round trips for every dialect, annotations and output of 2019-09 (plan: Task E5.11)
 - [x] 5.12 Two plans, `explain()`, and `enum` as a hash table (plan: Task E5.12)
 - [x] 5.13 The flag plan's optimizations (plan: Task E5.13)
-- [ ] 5.14 Inlined references and the static `unevaluated*` filter (plan: Task E5.14)
+- [x] 5.14 Inlined references and the static `unevaluated*` filter (plan: Task E5.14)
 - [x] 5.15 The benchmark's programs (plan: Task E5.15)
 - [ ] 5.16 The benchmark's driver, after the owner's pins (plan: Task E5.16)
 - [ ] 5.17 The benchmark's page, generated (plan: Task E5.17)

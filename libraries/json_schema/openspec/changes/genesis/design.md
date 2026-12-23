@@ -412,9 +412,9 @@ branch takes its marks back; a schema without `unevaluated*` pays nothing. The p
 lists of its blocks over one pool of instructions (PD10), one for `validate` and one for
 `is_valid`. In both a large `enum` is a hash table. The other optimizations (fused type checks,
 `required` with `properties`, cheap checks first, folded boolean subschemas, inlined small
-`$ref` targets, a static `unevaluated*` filter) rewrite the blocks of `is_valid`'s list alone,
-so they never change a recorded error. `schema->explain()` prints that list with each
-instruction's schema location.
+`$ref` targets, an `unevaluated*` that reads one loop as that loop's own rest) rewrite the
+blocks of `is_valid`'s list alone, so they never change a recorded error. `schema->explain()`
+prints that list with each instruction's schema location.
 
 ### D17. Output types and the frozen contract
 

@@ -828,9 +828,13 @@ A validation that reaches a limit, the instance depth or the nesting of a conten
 ### Requirement: Optimizations change no verdict
 In both lists an `enum` of nine values or more SHALL be a hash table consistent with JSON equality: the hash of a number is of the decimal it denotes, that of an object is the same in any order of its members, and a value found by its hash is still compared. Where a meta-schema check compares exact numbers, which the hash does not see, each value MUST be compared instead. The hash of an instance MUST stop once it weighs more than every value of the `enum`, so that a large instance costs no more than comparing it did.
 
-The compiler's other optimizations (fused type checks, `required` fused with `properties`, cheap checks first, folded boolean subschemas, inlined small non-recursive `$ref` targets, a static `unevaluated*` filter) SHALL apply to the flag list alone, and leave the record list, which `validate` runs, as it was lowered. They MAY change which limits `is_valid` reaches, hence whether a valid instance is rejected at one, and which user keywords it asks before its verdict is known; never accept an invalid one. The suite is the oracle.
+The compiler's other optimizations (fused type checks, `required` fused with `properties`, cheap checks first, folded boolean subschemas, inlined small `$ref` targets, a static `unevaluated*` filter) SHALL apply to the flag list alone, and leave the record list, which `validate` runs, as it was lowered. They MAY change which limits `is_valid` reaches, hence whether a valid instance is rejected at one, and which user keywords it asks before its verdict is known; never accept an invalid one. The suite is the oracle.
 
 In the flag list, annotations and what every instance passes SHALL be left out: a `true` in an `allOf`, a `not` of `false`, and an `anyOf` that holds `true` unless an `unevaluated*` reads what its alternatives evaluate. The names of `required` that the node's `properties` lists too SHALL be counted by its loop, except in a node reached through `anyOf`, `oneOf`, `not`, `if` or `contains`, where failing is a way for the instance to be valid and the names are asked for first. The checks of a block SHALL run in the order of what they cost: `type`; `const` and `enum`; the bounds and `multipleOf`; the lengths, the counts, `required` and `dependentRequired`; then the rest, in the order they were lowered.
+
+A `$ref` SHALL give place to the instructions of its target when they are at most eight, hold no `unevaluated*`, and enter no resource into the dynamic scope that the block does not; each does so once, so a target may reach itself. An `unevaluated*` SHALL be left out after a loop that evaluates every member or item, and one that reads a single loop, with no other keyword that may evaluate, SHALL become the block this loop applies to what it lists no other for. Neither then leaves a mark. Every other reads marks. `validate`'s list MUST keep both as they are written, since a unit of a report and an error name the reference and the `unevaluated*`.
+
+What the optimizations add to a plan, and the time they take, SHALL be linear in the plan as it was lowered, however many nodes refer to one schema: a list of more than 64 words that a block took in is neither copied nor read for it.
 
 #### Scenario: The suite before and after
 - **WHEN** `suite-optimized` compiles every dialect's cases with the optimizations and without
@@ -851,6 +855,18 @@ In the flag list, annotations and what every instance passes SHALL be left out: 
 #### Scenario: A user keyword beside true
 - **WHEN** `{"anyOf": [{"even": true}, true]}`, whose user keyword answers an error for every number, validates `1`
 - **THEN** `validate` fails with that error, and `is_valid` answers `true`
+
+#### Scenario: A small target taken in
+- **WHEN** `{"$defs": {"i": {"type": "integer"}}, "properties": {"a": {"$ref": "#/$defs/i"}}}` is compiled and validates `{"a": "x"}`
+- **THEN** the flag list's block of `a` holds `assert_type` and no `jump`, and the error's keyword location is `/properties/a/$ref/type`
+
+#### Scenario: A list that many nodes share
+- **WHEN** 200 nodes, each with a `properties` of its own, refer to one schema that requires 200 names
+- **THEN** the plan has fewer than three times the operands it was lowered to
+
+#### Scenario: An unevaluated keyword of one loop
+- **WHEN** `{"properties": {"a": true}, "unevaluatedProperties": false}` is compiled and validates `{"b": 1}`
+- **THEN** the flag list holds one `loop_properties` with an additional block and no `loop_unevaluated_properties`, and `validate` reports `unevaluatedProperties`, naming `b`
 
 #### Scenario: Two values of one hash
 - **WHEN** an instance whose hash begins as that of a value of the `enum`, and which is not equal to it, is validated
