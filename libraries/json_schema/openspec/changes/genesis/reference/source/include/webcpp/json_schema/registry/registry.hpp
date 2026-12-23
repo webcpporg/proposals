@@ -48,7 +48,7 @@ struct compiled_schema;
  compiles, of any validator of the same traits. It is the user's object, so this is no global state;
  two threads never write one registry at once, which a compile that checks its schema may do.
 
- A document is looked up by its retrieval URI alone: its own `$id`, and the `$id`s inside it, are
+ A document is looked up by its retrieval URI alone: its own `$id`, and any `$id` inside it, are
  read when a reference reaches it.
 
  @tparam Traits The traits, whose allocator holds the registry's documents.

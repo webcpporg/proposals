@@ -84,7 +84,12 @@ struct boost_url {
         return {};
     }
 
-    /** Whether `ref` is a URI, one with a scheme; its fragment is allowed. */
+    /**
+     Whether `ref` is a URI, one with a scheme; its fragment is allowed.
+
+     @param ref The reference.
+     @return Whether it is one.
+    */
     static bool is_absolute(std::string_view ref) noexcept {
         return detail::rfc3986::reference(ref, false, true);
     }

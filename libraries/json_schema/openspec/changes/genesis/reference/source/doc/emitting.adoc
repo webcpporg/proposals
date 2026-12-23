@@ -217,7 +217,7 @@ A few rules sit behind the table:
 
 * Drafts 4 to 7 and OpenAPI 3.0 ignore the siblings of a `$ref`. In drafts
   4 to 7, a reference with siblings which assert is
-  written `"allOf": [{"$ref": ...}]`. In OpenAPI 3.0 any emitted sibling
+  written `+"allOf": [{"$ref": ...}]+`. In OpenAPI 3.0 any emitted sibling
   needs this form, including an annotation or a drop report. The schemas of
   the node's own `allOf` go after the reference, and a pointer to a schema
   inside that array uses its new index.

@@ -45,9 +45,13 @@ namespace webcpp::json_schema {
  @see "Output", in the guide.
 */
 enum class output_format : std::uint8_t {
+    /** The verdict alone. */
     flag,
+    /** The errors, as a flat list. */
     basic,
+    /** The failing nodes, as a tree. */
     detailed,
+    /** Every node evaluated, as a tree. */
     verbose,
 };
 

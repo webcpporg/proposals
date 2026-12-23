@@ -81,7 +81,7 @@ struct boost::json::is_deallocate_trivial<webcpp::json_schema::detail::arena_res
 namespace webcpp::json_schema::detail {
 
 /**
- The JSON values json_schema owns: their storage, an @ref arena_resource over the resource of an
+ The JSON values json_schema owns: their storage, an `arena_resource` over the resource of an
  allocator, which frees them all at once when the arena dies.
 
  It is neither copyable nor movable, since its storage is its own member and a value points to it;

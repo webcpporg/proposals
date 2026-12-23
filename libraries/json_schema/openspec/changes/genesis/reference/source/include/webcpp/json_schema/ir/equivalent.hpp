@@ -61,14 +61,22 @@ struct comparable_keyword {
     ir::payload data;
 };
 
-// The immutable outermost bindings on paths through one IR. An empty scope can acquire
-// bindings. A null scope denotes a structural walk of a shadowed initial target.
+/**
+ The immutable outermost bindings on paths through one IR.
+
+ An empty scope can acquire bindings. A null scope denotes a structural walk of a shadowed
+ initial target.
+*/
 class equivalence_scopes {
 public:
+    /** A dynamic anchor's name and the node it is bound to. */
     using binding = std::pair<ir::string_id, ir::node_id>;
+    /** The bindings of a path, sorted by name. */
     using bindings = std::pmr::vector<binding>;
+    /** A path's interned bindings, or null for a structural walk. */
     using scope = const bindings*;
 
+    /** The scopes of an IR whose anchors are `anchors`, held in `scratch`. */
     equivalence_scopes(std::span<const ir::anchor> anchors, std::pmr::memory_resource& scratch)
         : anchors_(&scratch),
           scopes_(&scratch),
@@ -84,8 +92,10 @@ public:
                           [](const ir::anchor& a) { return std::pair{a.resource, a.name}; });
     }
 
+    /** The scope that binds nothing. */
     [[nodiscard]] scope empty() const noexcept { return &empty_; }
 
+    /** The scope of a path in `inherited` that enters `resource`, an outer binding kept. */
     [[nodiscard]] scope enter(scope inherited, ir::resource_id resource) {
         if (inherited == nullptr || anchors_.empty()) {
             return inherited;
@@ -102,6 +112,7 @@ public:
         return at->second;
     }
 
+    /** The node `ref` leads to under the bindings `in`, its initial target when none binds it. */
     [[nodiscard]] static ir::node_id resolve(const ir::dynamic_reference& ref, const bindings& in) {
         const auto at = std::ranges::lower_bound(in, ref.anchor, {}, &binding::first);
         return at != in.end() && at->first == ref.anchor ? at->second : ref.initial_target;

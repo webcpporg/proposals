@@ -89,10 +89,18 @@ struct serialised {
         /** `R`'s compiled pattern. */
         using inner_type = R::template compiled<Allocator>;
 
-        /** `R`'s pattern. */
+        /**
+         A pattern that holds `inner`.
+
+         @param inner `R`'s pattern.
+        */
         explicit compiled(inner_type inner) : inner_(std::move(inner)) {}
 
-        /** `R`'s pattern. */
+        /**
+         `R`'s pattern.
+
+         @return The pattern, which lives as long as this one.
+        */
         [[nodiscard]] const inner_type& inner() const noexcept { return inner_; }
 
     private:
@@ -103,6 +111,10 @@ struct serialised {
      Compiles `text` with `R`, under the lock: `R`'s compile may reach its global state too.
 
      @tparam Allocator The schema's allocator.
+     @param text The pattern.
+     @param allocator The schema's allocator.
+     @param step_budget The step budget of its searches; 0 for `R`'s default.
+     @return The pattern, or `R`'s reason to refuse it.
     */
     template <class Allocator>
     static boost::system::result<compiled<Allocator>> compile(std::string_view text,
@@ -121,6 +133,10 @@ struct serialised {
 
      @tparam Allocator The schema's allocator.
      @tparam ValidationAlloc The validation's allocator.
+     @param re The pattern.
+     @param text The text, well-formed UTF-8.
+     @param allocator The validation's allocator.
+     @return `R`'s answer.
     */
     template <class Allocator, class ValidationAlloc>
     static match_result search(const compiled<Allocator>& re, std::string_view text,
@@ -174,20 +190,42 @@ struct pool {
         /** The copy `R` compiles. */
         using copy = R::template compiled<Allocator>;
 
-        /** A pattern of `text`, its copies to be added. */
+        /**
+         A pattern of `text`, its copies to be added.
+
+         @param text The pattern.
+         @param allocator The schema's allocator.
+         @param step_budget The step budget of its searches; 0 for `R`'s default.
+        */
         compiled(std::string_view text, const Allocator& allocator, std::size_t step_budget)
             : state_(std::allocate_shared<state>(allocator, text, allocator, step_budget)) {}
 
-        /** Adds a copy, at schema compile. */
+        /**
+         Adds a copy, at schema compile.
+
+         @param c The copy.
+        */
         void add(copy c) { state_->copies.push_back(std::move(c)); }
 
-        /** The text. */
+        /**
+         The text.
+
+         @return The pattern's text, which lives as long as the pattern.
+        */
         [[nodiscard]] std::string_view text() const noexcept { return state_->text; }
 
-        /** The step budget. */
+        /**
+         The step budget.
+
+         @return The budget, as it was given.
+        */
         [[nodiscard]] std::size_t step_budget() const noexcept { return state_->step_budget; }
 
-        /** A free copy's index, taken; or nothing when every copy is busy. */
+        /**
+         Takes a free copy.
+
+         @return The copy's index, to be given back, or nothing when every copy is busy.
+        */
         [[nodiscard]] std::optional<std::size_t> take() const {
             const std::scoped_lock hold(state_->lock);
             for (std::size_t i = 0; i < state_->copies.size(); ++i) {
@@ -199,10 +237,19 @@ struct pool {
             return std::nullopt;
         }
 
-        /** The copy `i`, taken. */
+        /**
+         The copy `i`, taken.
+
+         @param i The index `take` gave.
+         @return The copy.
+        */
         [[nodiscard]] const copy& at(std::size_t i) const noexcept { return state_->copies[i]; }
 
-        /** Gives the copy `i` back. */
+        /**
+         Gives the copy `i` back.
+
+         @param i The index `take` gave.
+        */
         void give_back(std::size_t i) const {
             const std::scoped_lock hold(state_->lock);
             state_->busy[i] = false;
@@ -230,6 +277,10 @@ struct pool {
      Compiles `text` `Size` times with `R`, in the schema's allocator.
 
      @tparam Allocator The schema's allocator.
+     @param text The pattern.
+     @param allocator The schema's allocator.
+     @param step_budget The step budget of its searches; 0 for `R`'s default.
+     @return The pattern, or `R`'s reason to refuse it.
     */
     template <class Allocator>
     static boost::system::result<compiled<Allocator>> compile(std::string_view text,
@@ -252,6 +303,10 @@ struct pool {
 
      @tparam Allocator The schema's allocator.
      @tparam ValidationAlloc The validation's allocator.
+     @param re The pattern.
+     @param text The text, well-formed UTF-8.
+     @param allocator The validation's allocator.
+     @return `R`'s answer, or a limit when `R` refuses the copy compiled for this search.
     */
     template <class Allocator, class ValidationAlloc>
     static match_result search(const compiled<Allocator>& re, std::string_view text,
@@ -308,17 +363,35 @@ struct per_thread_copy {
     template <class Allocator>
     class compiled {
     public:
-        /** A pattern of `text`. */
+        /**
+         A pattern of `text`.
+
+         @param text The pattern.
+         @param allocator The schema's allocator.
+         @param step_budget The step budget of its searches; 0 for `R`'s default.
+        */
         compiled(std::string_view text, const Allocator& allocator, std::size_t step_budget)
             : text_(text, allocator), step_budget_(step_budget), identity_(next_identity()) {}
 
-        /** The text. */
+        /**
+         The text.
+
+         @return The pattern's text, which lives as long as the pattern.
+        */
         [[nodiscard]] std::string_view text() const noexcept { return text_; }
 
-        /** The step budget. */
+        /**
+         The step budget.
+
+         @return The budget, as it was given.
+        */
         [[nodiscard]] std::size_t step_budget() const noexcept { return step_budget_; }
 
-        /** The identity, which no other pattern of the program has. */
+        /**
+         The identity, which no other pattern of the program has.
+
+         @return The identity.
+        */
         [[nodiscard]] std::uint64_t identity() const noexcept { return identity_; }
 
     private:
@@ -336,6 +409,10 @@ struct per_thread_copy {
      Checks that `R` compiles `text`, and keeps the text.
 
      @tparam Allocator The schema's allocator.
+     @param text The pattern.
+     @param allocator The schema's allocator.
+     @param step_budget The step budget of its searches; 0 for `R`'s default.
+     @return The pattern, or `R`'s reason to refuse it.
     */
     template <class Allocator>
     static boost::system::result<compiled<Allocator>> compile(std::string_view text,
@@ -352,6 +429,10 @@ struct per_thread_copy {
 
      @tparam Allocator The schema's allocator.
      @tparam ValidationAlloc The validation's allocator.
+     @param re The pattern.
+     @param text The text, well-formed UTF-8.
+     @param allocator The validation's allocator.
+     @return `R`'s answer, or a limit when `R` refuses the thread's copy.
     */
     template <class Allocator, class ValidationAlloc>
     static match_result search(const compiled<Allocator>& re, std::string_view text,

@@ -119,5 +119,5 @@ include::{library-root}/test/locale_test.cpp[tag=catalogue,indent=0]
 ----
 
 A hook made from that locale, `js::locale_messages<> hook(locale)`, given as
-`validate_options::messages`, writes `type`'s message as "Esperado string,
+`validate_options::messages`, writes ``type``'s message as "Esperado string,
 encontrado integer."

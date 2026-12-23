@@ -28,7 +28,7 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | Group 0 | done but 0.5's maintainer check |
 | E1.4a to E1.4c | done: the policy, the Boost backend, the conformance and threads tests |
 | E1.10 to E1.15 | done: compiler, machine, `validate`, output, suite runner, measured limits |
-| E1.16 | done but the strict MrDocs build, left to CI (MrDocs 2026.9.29 runs on Linux x86-64 only) |
+| E1.16 | done, the strict MrDocs build included since 2026-12-22 |
 | E1.17 | done: the freeze review (below), the tag `contract-1`, the canonical repository, the E2 to E4 worktrees |
 | E2.1 | done: the URL policy (`../design.md`, D6); no keyword uses it before E2.3 |
 | E2.2 | done: the 19 meta-schemas as text in generated headers; nothing reads them before E2.3 |
@@ -245,13 +245,15 @@ stale entries, and `--record` prints the committed list.
 The whole lint is clean on 2026-12-22 (`lint: clean`, clang-tidy over 163 translation units and
 349 compile commands), with `libs/document/example`, which needs `cobalt`, taken out as before.
 
-Still open for E4:
+The strict documentation build passes on 2026-12-22 with MrDocs 2026.9.29 on macOS: `doc-check`,
+the reference and `rendered-check`, and the page is written.
 
-- the strict documentation build fails with MrDocs 2026.9.29. `doc-check` passes, but MrDocs
-  reports 102 faults, most of them parameters and return values without a Doc Comment in the
-  regex headers of E1.4, and `doc_comments.py` reports 9 symbols without a brief in
-  `ir/equivalent.hpp`. The page was therefore not rendered;
-- the round trip on GCC 15, whose compilation needs more memory than the local 2 GiB VM has.
+On GCC 15.3 (arm64), in a VM of 6 GiB on 2026-12-22, every test and example passes from scratch,
+165 tests, with `debug-symbols=off` and GCC's garbage collector tightened. The round trip reports
+the same counts as the other targets and `loader_draft2020_12` passes too. Compiled alone, each
+peaks under 1.7 GiB; three compiles at once peak at 4.4 GiB.
+
+Nothing is open for E4.
 
 E2 review, on 2026-12-20: with the suite pinned at `5b0ee16`, the verdict and output runners
 share one list. In standalone builds, each has 1,457 passes, 880 matching compile refusals
@@ -400,7 +402,7 @@ Only a build from scratch (`-a`) counts as evidence. A test reading the suite ge
 - **lexical, not json_schema:** its `is_regex` checks duplicate group names in quadratic time
   (`(?<a>x)|` 8192 times takes 1.9 s natively).
 - **Not carried:** the work ledgers and measurement programs of the sessions that built E1.
-- **GCC 15 and MrDocs** need a Linux machine with more memory, or CI.
+- **GCC 15** needs more than 2 GiB of memory; a local VM of 6 GiB builds every test, `-j3`.
 
 ## Decisions pending
 

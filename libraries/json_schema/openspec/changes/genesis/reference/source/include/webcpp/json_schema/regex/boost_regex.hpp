@@ -238,17 +238,30 @@ struct boost_regex {
     template <class Allocator>
     class compiled {
     public:
-        /** The program of `text`, written by the emitter: a copy shares Boost's program. */
+        /**
+         A pattern of `program`, which the emitter wrote: a copy shares Boost's program.
+
+         @param program Boost's program.
+         @param step_budget The step budget of its searches; 0 for the default.
+        */
         compiled(const boost::basic_regex<char32_t, ecma262_traits>& program,
                  std::size_t step_budget)
             : program_(program), step_budget_(step_budget) {}
 
-        /** Boost's program. */
+        /**
+         Boost's program.
+
+         @return The program, which lives as long as this pattern.
+        */
         [[nodiscard]] const boost::basic_regex<char32_t, ecma262_traits>& program() const noexcept {
             return program_;
         }
 
-        /** The step budget of a search: 0 for the default. */
+        /**
+         The step budget of a search: 0 for the default.
+
+         @return The budget, as it was given.
+        */
         [[nodiscard]] std::size_t step_budget() const noexcept { return step_budget_; }
 
     private:
@@ -262,6 +275,7 @@ struct boost_regex {
      @tparam Allocator The schema's allocator.
      @param written The emitter, fed by a whole walk of a valid pattern.
      @param step_budget The step budget of its searches; 0 for the default.
+     @return The pattern, or the reason it is refused.
     */
     template <class Allocator>
     static boost::system::result<compiled<Allocator>> compile_emitted(
@@ -317,6 +331,9 @@ struct boost_regex {
 
      @tparam Allocator The schema's allocator.
      @tparam ValidationAlloc The validation's allocator.
+     @param re The pattern.
+     @param text The text.
+     @param allocator The validation's allocator.
      @return Found, not found, or a limit when the budget is spent; with exceptions, Boost's own
      limits (`std::bad_alloc`, `error_stack`, `error_complexity`) are answered `limit` too.
     */

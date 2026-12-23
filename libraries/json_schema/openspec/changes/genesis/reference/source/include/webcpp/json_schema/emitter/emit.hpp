@@ -145,8 +145,9 @@ struct emitted final {
     boost::json::value schema;
 
     /**
-     The components of OpenAPI 3.0, including the root when a reference needs it. The caller
-     places them under `components/schemas`. This is empty for every other target.
+     The components of OpenAPI 3.0, including the root when a reference needs it.
+
+     The caller places them under `components/schemas`. This is empty for every other target.
     */
     boost::json::object components;
 

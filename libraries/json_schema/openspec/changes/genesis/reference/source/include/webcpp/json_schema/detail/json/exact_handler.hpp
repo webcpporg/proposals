@@ -93,7 +93,7 @@ struct exact_table_step_less {
 };
 
 namespace impl {
-/** The order of a traits type that names none: @ref exact_table_step_less. */
+/** The order of a traits type that names none: `exact_table_step_less`. */
 template <class Traits, class = void>
 struct exact_table_compare {
     /** The order. */
@@ -109,7 +109,7 @@ struct exact_table_compare<Traits, std::void_t<typename Traits::exact_compare>> 
 }  // namespace impl
 
 /** The order @ref exact_table keeps by default: `Traits::exact_compare` when it names one, else
-    @ref exact_table_step_less. Only a test names one, to count the comparisons a parse performs;
+    `exact_table_step_less`. Only a test names one, to count the comparisons a parse performs;
     `exact_handler` always takes the default. */
 template <class Traits>
 using exact_table_compare_t = impl::exact_table_compare<Traits>::type;

@@ -225,26 +225,48 @@ constexpr bool in_any_class(char32_t cp, const class_mask& m) noexcept {
 */
 class ecma262_traits {
 public:
+    /** A code point. */
     using char_type = char32_t;
+    /** A length, in code points. */
     using size_type = std::size_t;
+    /** A string of code points. */
     using string_type = std::u32string;
     /** No locale: an int nobody reads. */
     using locale_type = int;
+    /** A set of character classes. */
     using char_class_type = detail::regex::class_mask;
 
     /** Boost's extensions of the traits are this class's. */
     struct boost_extensions_tag {};
 
+    /**
+     The length of a string that a zero ends.
+
+     @param p The string.
+     @return Its code points, the zero aside.
+    */
     static size_type length(const char_type* p) noexcept {
         return std::char_traits<char32_t>::length(p);
     }
 
+    /**
+     What a character means in a pattern: Boost's default for ASCII, itself for any other.
+
+     @param c The character.
+     @return Its meaning.
+    */
     [[nodiscard]] static boost::regex_constants::syntax_type syntax_type(char_type c) {
         return c > 0 && c < 0x7F
                    ? boost::BOOST_REGEX_DETAIL_NS::get_default_syntax_type(static_cast<char>(c))
                    : boost::regex_constants::syntax_char;
     }
 
+    /**
+     What a character means after a backslash: Boost's default for ASCII, itself for any other.
+
+     @param c The character.
+     @return Its meaning.
+    */
     [[nodiscard]] static boost::regex_constants::escape_syntax_type escape_syntax_type(
         char_type c) {
         return c > 0 && c < 0x7F ? boost::BOOST_REGEX_DETAIL_NS::get_default_escape_syntax_type(
@@ -252,31 +274,82 @@ public:
                                  : boost::regex_constants::syntax_char;
     }
 
+    /**
+     The character a search with case compares: itself.
+
+     @param c The character.
+     @return `c`.
+    */
     [[nodiscard]] static char_type translate(char_type c) noexcept { return c; }
 
-    /** u mode's Canonicalize: simple case folding. */
+    /**
+     u mode's Canonicalize: simple case folding.
+
+     @param c The character.
+     @return What it folds to.
+    */
     [[nodiscard]] static char_type translate_nocase(char_type c) noexcept {
         return lexical::ecma262::canonicalize(c);
     }
 
+    /**
+     The character a search compares, folded when the case is ignored.
+
+     @param c The character.
+     @param icase Whether the case is ignored.
+     @return What `c` folds to under `icase`, else `c`.
+    */
     [[nodiscard]] static char_type translate(char_type c, bool icase) noexcept {
         return icase ? translate_nocase(c) : c;
     }
 
+    /**
+     The lower case Boost asks for: u mode's Canonicalize.
+
+     @param c The character.
+     @return What it folds to.
+    */
     [[nodiscard]] static char_type tolower(char_type c) noexcept {
         return lexical::ecma262::canonicalize(c);
     }
 
+    /**
+     The upper case Boost asks for: the character itself, unchanged.
+
+     @param c The character.
+     @return `c`.
+    */
     [[nodiscard]] static char_type toupper(char_type c) noexcept { return c; }
 
+    /**
+     The sort key of a string: the string, since no locale orders it.
+
+     @param p1 The first code point.
+     @param p2 One past the last.
+     @return The string.
+    */
     [[nodiscard]] static string_type transform(const char_type* p1, const char_type* p2) {
         return {p1, p2};
     }
 
+    /**
+     The primary sort key of a string: the string, since no locale orders it.
+
+     @param p1 The first code point.
+     @param p2 One past the last.
+     @return The string.
+    */
     [[nodiscard]] static string_type transform_primary(const char_type* p1, const char_type* p2) {
         return {p1, p2};
     }
 
+    /**
+     The collating element a name gives: a single character names itself, and there is no other.
+
+     @param p1 The first code point.
+     @param p2 One past the last.
+     @return The character, or an empty string for any other name.
+    */
     [[nodiscard]] static string_type lookup_collatename(const char_type* p1, const char_type* p2) {
         return p2 - p1 == 1 ? string_type(p1, p2) : string_type();
     }
@@ -285,6 +358,10 @@ public:
      The class a name gives: those Boost asks for itself (`w`, `s`, `d`, `lower`, `upper`,
      `alpha`), and `#<bit>`, optionally followed by a closure flag (`i`, `n`, `x`), the only form
      the emitter writes.
+
+     @param p1 The first code point of the name.
+     @param p2 One past its last.
+     @return The class, or none for a name that gives none.
     */
     [[nodiscard]] static char_class_type lookup_classname(const char_type* p1,
                                                           const char_type* p2) {
@@ -340,6 +417,10 @@ public:
     /**
      Whether `c` is in a class of `m`; under i, with a closure flag, whether some code point of
      its case orbit is in one (`i`), some is outside every one (`n`), or none is in any (`x`).
+
+     @param c The character.
+     @param m The classes, and the closure flag.
+     @return Whether it is.
     */
     [[nodiscard]] static bool isctype(char_type c, const char_class_type& m) noexcept {
         using bits = detail::regex::class_bits;
@@ -358,10 +439,25 @@ public:
             orbit, [&](char32_t x) { return detail::regex::in_any_class(x, m) == any; });
     }
 
+    /**
+     Reads a number from the front of a string.
+
+     @param p1 The first code point; moved past the digits read.
+     @param p2 One past the last.
+     @param radix The base.
+     @return The number, or a negative one when no digit was read or it overflows.
+    */
     std::intmax_t toi(const char_type*& p1, const char_type* p2, int radix) const {
         return boost::BOOST_REGEX_DETAIL_NS::global_toi(p1, p2, radix, *this);
     }
 
+    /**
+     The value of a digit in a base.
+
+     @param c The digit, of either case.
+     @param radix The base.
+     @return Its value, or -1 when it is no digit of the base.
+    */
     [[nodiscard]] static int value(char_type c, int radix) noexcept {
         int v = -1;
         if (c >= '0' && c <= '9') {
@@ -374,12 +470,27 @@ public:
         return v < radix ? v : -1;
     }
 
-    /** Nothing: the traits read no locale. */
+    /**
+     Nothing: the traits read no locale.
+
+     @param l The locale, which changes nothing.
+     @return `l`.
+    */
     static locale_type imbue(locale_type l) noexcept { return l; }
 
-    /** Nothing: the traits read no locale. */
+    /**
+     Nothing: the traits read no locale.
+
+     @return 0.
+    */
     [[nodiscard]] static locale_type getloc() noexcept { return 0; }
 
+    /**
+     Boost's default text of an error.
+
+     @param n The error.
+     @return Its text.
+    */
     [[nodiscard]] static std::string error_string(boost::regex_constants::error_type n) {
         return boost::BOOST_REGEX_DETAIL_NS::get_default_error_string(n);
     }

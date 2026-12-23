@@ -60,7 +60,11 @@ struct regex_engine_limits {
     /** A bound on the native stack a search takes. */
     bool stack = false;
 
-    /** Whether all three are proven. */
+    /**
+     Whether all three are proven.
+
+     @return `true` when `time`, `heap` and `stack` all are.
+    */
     [[nodiscard]] constexpr bool all() const noexcept { return time && heap && stack; }
 };
 
@@ -129,7 +133,12 @@ struct feature_table {
     /** The Unicode version of the backend's property features, when its tables are its own. */
     std::string_view unicode_version;
 
-    /** The status of `f`. */
+    /**
+     The status of `f`.
+
+     @param f The feature.
+     @return Its status, `not_measured` when nobody filled it.
+    */
     [[nodiscard]] constexpr feature_status of(lexical::ecma262::feature f) const noexcept {
         return status[static_cast<std::size_t>(f)];
     }
@@ -151,17 +160,35 @@ enum class regex_danger : std::uint8_t {
     unsynchronised = 4,
 };
 
-/** Both sets of reasons. */
+/**
+ Both sets of reasons.
+
+ @param a A set.
+ @param b Another.
+ @return Every reason in `a` or in `b`.
+*/
 [[nodiscard]] constexpr regex_danger operator|(regex_danger a, regex_danger b) noexcept {
     return static_cast<regex_danger>(static_cast<std::uint8_t>(a) | static_cast<std::uint8_t>(b));
 }
 
-/** The reasons in both sets. */
+/**
+ The reasons in both sets.
+
+ @param a A set.
+ @param b Another.
+ @return Every reason in `a` and in `b`.
+*/
 [[nodiscard]] constexpr regex_danger operator&(regex_danger a, regex_danger b) noexcept {
     return static_cast<regex_danger>(static_cast<std::uint8_t>(a) & static_cast<std::uint8_t>(b));
 }
 
-/** The reasons of `a` that are not in `b`. */
+/**
+ The reasons of `a` that are not in `b`.
+
+ @param a The set taken from.
+ @param b The reasons taken off.
+ @return What is left of `a`.
+*/
 [[nodiscard]] constexpr regex_danger without(regex_danger a, regex_danger b) noexcept {
     return static_cast<regex_danger>(
         static_cast<std::uint8_t>(static_cast<unsigned>(a) & ~static_cast<unsigned>(b)));

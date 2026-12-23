@@ -335,7 +335,6 @@ inline diagnostic make_diagnostic(boost::system::error_code code, std::string_vi
 
  @param d The diagnostic raised.
  @param loc Where `value()` was called.
- @throws boost::system::system_error Always.
  @see "Errors and exceptions", in the guide.
 */
 [[noreturn]] inline void throw_exception_from_error(const diagnostic& d,

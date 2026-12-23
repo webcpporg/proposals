@@ -228,11 +228,12 @@ public:
     /**
      Compiles a schema as @ref compile does, and raises its fault.
 
+     The fault is raised as a `boost::system::system_error`, with the diagnostic's code and text.
+
      @param schema The schema.
      @param options The options.
      @param allocator The allocator of the compiled schema, and of the compile's scratch.
      @return The schema.
-     @throws boost::system::system_error The compile's diagnostic, its code and its text.
      @throws std::bad_alloc When the allocator throws it.
      @see "Validating", in the guide.
     */
