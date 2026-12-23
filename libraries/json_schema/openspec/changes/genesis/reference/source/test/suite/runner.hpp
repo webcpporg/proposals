@@ -250,18 +250,18 @@ inline void note_refusal(ledger& l, const run_options& options, const test_id& i
     if (options.record) {
         const std::string_view reason = recordable_reason(options.dialect, id, error, kind);
         if (!reason.empty()) {
+            const boost::json::object failure{
+                {"kind", kind},
+                {"code", error.code.value()},
+                {"where", std::string_view(error.where)},
+                {"what", std::string_view(error.what)},
+            };
             l.recorded.push_back({
                 {"file", id.file},
                 {"case", id.case_description},
                 {"test", id.test_description},
                 {"reason", reason},
-                {"failure",
-                 {
-                     {"kind", kind},
-                     {"code", error.code.value()},
-                     {"where", std::string_view(error.where)},
-                     {"what", std::string_view(error.what)},
-                 }},
+                {"failure", failure},
             });
             return;
         }

@@ -1,7 +1,7 @@
 # webcpp::json_schema: where the implementation stopped, and how to resume
 
 Written 2026-10-12, when this proposal revived the library; rewritten 2026-12-09, updated
-2026-12-21. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
+2026-12-22. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
 `source/` is the library's tree at `65e0c9d`, 2026-12-19, with the review's fixes and the E3
 and E4 work since, which are committed in this repository only. The
 earlier snapshot (branch `e1` at `80c3b69`) and `source-wip/` (task E1.10 in progress) are in this repository's
@@ -231,6 +231,27 @@ builds with these changes and the OpenAPI fixes passed the emitter and 2020-12 r
 trip on native, wasip2, wasip3 and Emscripten. Each round trip reported 1,454 passes,
 883 known failures, zero unexpected failures and zero stale entries. The native emitter
 test also passed with exceptions disabled.
+
+The E4 memory fixes give an `emitted` an arena of its own unless the options name a storage,
+and sort the anchors without a buffer of the global `operator new`. The E4 test fixes compile
+each emitted suite schema again without the first registry, record a known failure only for its
+exact kind, location and test, and stop the emitter tests at a failed result. With an emitter
+changed to embed no document, the round trip finds 44 failures; with the first registry it found
+4. On 2026-12-22 the library's tests and examples passed on native, wasip2, wasip3 and
+Emscripten, b2 rebuilding what each change reached. Each round trip reported 1,454 passes, 883
+known failures (880 compile refusals and 3 emission refusals), zero unexpected failures and zero
+stale entries, and `--record` prints the committed list.
+
+The whole lint is clean on 2026-12-22 (`lint: clean`, clang-tidy over 163 translation units and
+349 compile commands), with `libs/document/example`, which needs `cobalt`, taken out as before.
+
+Still open for E4:
+
+- the strict documentation build fails with MrDocs 2026.9.29. `doc-check` passes, but MrDocs
+  reports 102 faults, most of them parameters and return values without a Doc Comment in the
+  regex headers of E1.4, and `doc_comments.py` reports 9 symbols without a brief in
+  `ir/equivalent.hpp`. The page was therefore not rendered;
+- the round trip on GCC 15, whose compilation needs more memory than the local 2 GiB VM has.
 
 E2 review, on 2026-12-20: with the suite pinned at `5b0ee16`, the verdict and output runners
 share one list. In standalone builds, each has 1,457 passes, 880 matching compile refusals

@@ -87,7 +87,9 @@ void an_outer_anchor_shadows_a_cycle() {
         BOOST_TEST(valid(*s, "42"));
         BOOST_TEST(!valid(*s, R"("hello")"));
     }
-    schema.as_object().at("$defs").as_object().at("override").as_object().erase("$dynamicAnchor");
+    boost::json::object& definitions = schema.at("$defs").as_object();
+    boost::json::object& overriding = definitions.at("override").as_object();
+    overriding.erase("$dynamicAnchor");
     const auto cycle = validator.compile(schema);
     if (BOOST_TEST(cycle.has_error())) {
         BOOST_TEST(cycle.error().code == js::errc::reference_cycle);

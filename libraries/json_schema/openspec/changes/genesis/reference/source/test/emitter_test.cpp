@@ -1938,7 +1938,7 @@ void openapi_recursive_root() {
         {"components", {{"schemas", std::move(schemas)}}},
     };
     boost::system::error_code ec;
-    const auto& address = out->schema.as_object().at("$ref").as_string();
+    const auto& address = out->schema.at("$ref").as_string();
     const auto* destination = api.find_pointer(std::string_view(address).substr(1), ec);
     if (!BOOST_TEST(destination != nullptr)) {
         return;

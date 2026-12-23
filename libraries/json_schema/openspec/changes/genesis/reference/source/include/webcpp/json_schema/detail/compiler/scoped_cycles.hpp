@@ -62,8 +62,10 @@ std::optional<schema_call> schema_call_of(const ir::basic_document<Traits>& docu
         case kind::pattern_properties: {
             const auto entries = document.entries(std::get<ir::named_subschemas>(k.data).entries);
             if (item < entries.size()) {
-                return schema_call{.target = entries[item].schema,
-                                   .descends = k.kind != kind::dependent_schemas};
+                return schema_call{
+                    .target = entries[item].schema,
+                    .descends = k.kind != kind::dependent_schemas,
+                };
             }
             break;
         }
@@ -85,14 +87,18 @@ std::optional<schema_call> schema_call_of(const ir::basic_document<Traits>& docu
         case kind::unevaluated_items:
         case kind::unevaluated_properties:
             if (item == 0) {
-                return schema_call{.target = std::get<ir::subschema>(k.data).schema,
-                                   .descends = true};
+                return schema_call{
+                    .target = std::get<ir::subschema>(k.data).schema,
+                    .descends = true,
+                };
             }
             break;
         case kind::contains:
             if (item == 0) {
-                return schema_call{.target = std::get<ir::contains_payload>(k.data).schema,
-                                   .descends = true};
+                return schema_call{
+                    .target = std::get<ir::contains_payload>(k.data).schema,
+                    .descends = true,
+                };
             }
             break;
         case kind::ref:
@@ -102,8 +108,9 @@ std::optional<schema_call> schema_call_of(const ir::basic_document<Traits>& docu
             break;
         case kind::dynamic_ref:
             if (item == 0) {
-                return schema_call{.target =
-                                       std::get<ir::dynamic_reference>(k.data).initial_target};
+                return schema_call{
+                    .target = std::get<ir::dynamic_reference>(k.data).initial_target,
+                };
             }
             break;
         default: break;
@@ -134,7 +141,7 @@ public:
 
     /** An empty graph with a budget for its discovery, using the schema's allocator. */
     scoped_calls(const ir::basic_document<Traits>& document, std::size_t steps,
-                 typename Traits::allocator_type allocator)
+                 Traits::allocator_type allocator)
         : document_(document),
           remaining_(steps),
           anchors_(rebind<ir::anchor>(allocator)),
@@ -271,7 +278,8 @@ private:
     }
 
     /** Applies the dynamic scope to a reference. For other keywords the given target stands. */
-    ir::node_id target_of(const ir::keyword& k, const bindings& scope, ir::node_id initial) const {
+    [[nodiscard]] ir::node_id target_of(const ir::keyword& k, const bindings& scope,
+                                        ir::node_id initial) const {
         const auto* ref = std::get_if<ir::dynamic_reference>(&k.data);
         if (ref != nullptr && ref->bookended) {
             const auto found = std::ranges::lower_bound(scope, ref->anchor, {}, &binding::first);
@@ -301,10 +309,14 @@ private:
                 }
                 if (!call->descends) {
                     const auto keyword = document_.at(from.node).keywords.first + j;
-                    edges_.push_back(
-                        {.target = *to,
-                         .via = {.keyword = ir::keyword_id{static_cast<std::uint32_t>(keyword)},
-                                 .node = from.node}});
+                    edges_.push_back({
+                        .target = *to,
+                        .via =
+                            {
+                                .keyword = ir::keyword_id{static_cast<std::uint32_t>(keyword)},
+                                .node = from.node,
+                            },
+                    });
                 }
             }
         }

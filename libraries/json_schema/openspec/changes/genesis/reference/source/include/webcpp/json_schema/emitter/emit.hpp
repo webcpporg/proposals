@@ -101,7 +101,11 @@ struct emitted final {
           schema(output ? *output : storage->storage()),
           components(schema.storage()) {}
 
-    /** Takes the arena and the values of `other`, which holds none after. */
+    /**
+     Takes the arena and the values of `other`, which holds none after.
+
+     @param other The output taken.
+    */
     emitted(emitted&& other) noexcept = default;
 
     /**

@@ -207,6 +207,29 @@ void relative_uris_use_the_retrieval_path() {
     }
 }
 
+// A reference by `keyword`, `prefix` and `fragment`, to the definition `name`: read when it fits
+// the capacity of the URL policy, else refused at the keyword.
+void check_reference_capacity(std::string_view keyword, std::string_view prefix,
+                              const std::string& fragment, const std::string& name, bool fits) {
+    boost::json::object source;
+    source["$id"] = "https://example.com/";
+    auto& target = source["$defs"].emplace_object()[name].emplace_object();
+    target["type"] = "integer";
+    source[keyword] = std::string(prefix) + fragment;
+    const auto compiled = validator.compile(boost::json::value(std::move(source)));
+    if (!fits) {
+        if (BOOST_TEST(compiled.has_error())) {
+            BOOST_TEST(compiled.error().code == js::errc::invalid_uri);
+            BOOST_TEST_EQ(std::string(compiled.error().where), "/" + std::string(keyword));
+        }
+        return;
+    }
+    if (BOOST_TEST(compiled.has_value())) {
+        BOOST_TEST(valid(*compiled, "1"));
+        BOOST_TEST(!valid(*compiled, "null"));
+    }
+}
+
 void fragment_references_obey_the_url_capacity() {
     constexpr std::string_view base = "https://example.com/";
     constexpr std::string_view pointer = "#/$defs/";
@@ -216,21 +239,7 @@ void fragment_references_obey_the_url_capacity() {
         const std::string fragment = std::string(pointer) + name;
         for (const std::string_view keyword : {"$ref", "$dynamicRef"}) {
             for (const std::string_view prefix : {std::string_view{}, base}) {
-                boost::json::object source;
-                source["$id"] = base;
-                auto& target = source["$defs"].emplace_object()[name].emplace_object();
-                target["type"] = "integer";
-                source[keyword] = std::string(prefix) + fragment;
-                const auto compiled = validator.compile(boost::json::value(std::move(source)));
-                if (size == capacity) {
-                    if (BOOST_TEST(compiled.has_value())) {
-                        BOOST_TEST(valid(*compiled, "1"));
-                        BOOST_TEST(!valid(*compiled, "null"));
-                    }
-                } else if (BOOST_TEST(compiled.has_error())) {
-                    BOOST_TEST(compiled.error().code == js::errc::invalid_uri);
-                    BOOST_TEST_EQ(std::string(compiled.error().where), "/" + std::string(keyword));
-                }
+                check_reference_capacity(keyword, prefix, fragment, name, size == capacity);
             }
         }
     }

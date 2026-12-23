@@ -139,7 +139,8 @@ void dynamic_scope_through_two_callers() {
     auto& properties = schema.at("properties").as_object();
     auto& caller = properties.at("a").as_object();
     auto& local = caller.at("$defs").as_object();
-    local.at("override").as_object().erase("$dynamicAnchor");
+    auto& overriding = local.at("override").as_object();
+    overriding.erase("$dynamicAnchor");
     const js::compile_options options{.validate_schema = false};
     const auto a = validator.compile(source, options);
     const auto b = validator.compile(changed, options);
@@ -153,7 +154,7 @@ void dynamic_scope_through_two_callers() {
 
     // A plain anchor at the initial target makes the call static.
     auto static_source = source;
-    auto& initial_defs = static_source.as_object().at("$defs").as_object();
+    auto& initial_defs = static_source.at("$defs").as_object();
     auto& initial = initial_defs.at("initial").as_object();
     initial.erase("$dynamicAnchor");
     initial.emplace("$anchor", "n");
@@ -182,10 +183,11 @@ void shadowed_dynamic_target() {
         "$dynamicRef": "urn:initial#n"
     })");
     auto changed = source;
-    auto& defs = changed.as_object().at("$defs").as_object();
+    auto& defs = changed.at("$defs").as_object();
     auto& initial = defs.at("initial").as_object();
     auto& local = initial.at("$defs").as_object();
-    local.at("hidden").as_object().erase("$dynamicAnchor");
+    auto& hidden = local.at("hidden").as_object();
+    hidden.erase("$dynamicAnchor");
     const auto original = validator.load(source);
     const auto unbound = validator.load(changed);
     if (!BOOST_TEST(original.has_value()) || !BOOST_TEST(unbound.has_value())) {

@@ -17,6 +17,7 @@
 #include <boost/json/serialize.hpp>
 #include <boost/json/value.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory_resource>
@@ -124,6 +125,26 @@ boost::json::value alternating_items(std::size_t size) {
     return v;
 }
 
+// The one `contains` annotation of `outcome` lists the odd indexes of an array of `size` items.
+void check_odd_matches(const js::outcome& outcome, std::size_t size) {
+    std::size_t seen = 0;
+    for (const js::annotation& annotation : outcome.annotations()) {
+        if (annotation.keyword() != "contains") {
+            continue;
+        }
+        ++seen;
+        const auto* matches = annotation.value().if_array();
+        if (!BOOST_TEST(matches != nullptr)) {
+            continue;
+        }
+        BOOST_TEST_EQ(matches->size(), size / 2);
+        for (std::size_t i = 0; i < matches->size(); ++i) {
+            BOOST_TEST((*matches)[i] == boost::json::value(static_cast<std::int64_t>((2 * i) + 1)));
+        }
+    }
+    BOOST_TEST_EQ(seen, 1U);
+}
+
 void contains_marks_fit_small_arrays() {
     const auto schema = validator.compile(
         boost::json::parse(R"({"contains": {"const": 1}, "unevaluatedItems": {"const": 0}})"));
@@ -131,45 +152,26 @@ void contains_marks_fit_small_arrays() {
         return;
     }
     for (const std::size_t size : {40U, 64U, 65U}) {
-        boost::json::value v = alternating_items(size);
+        const boost::json::value v = alternating_items(size);
         webcpp::test::counting_resource memory;
         BOOST_TEST(schema->is_valid(v, {}, std::pmr::polymorphic_allocator<std::byte>(&memory)));
         BOOST_TEST_EQ(memory.allocations == 0, size <= 64);
         BOOST_TEST_EQ(memory.live, 0U);
 
         const auto options = js::validate_options{.what = js::collect::errors_and_annotations};
-        {
-            const auto outcome = schema->validate(v, options);
-            if (BOOST_TEST(outcome.has_value()) && BOOST_TEST(outcome->valid())) {
-                std::size_t seen = 0;
-                for (const js::annotation& annotation : outcome->annotations()) {
-                    if (annotation.keyword() != "contains") {
-                        continue;
-                    }
-                    ++seen;
-                    const auto* matches = annotation.value().if_array();
-                    if (BOOST_TEST(matches != nullptr)) {
-                        BOOST_TEST_EQ(matches->size(), size / 2);
-                        for (std::size_t i = 0; i < matches->size(); ++i) {
-                            BOOST_TEST((*matches)[i] ==
-                                       boost::json::value(static_cast<std::int64_t>(2 * i + 1)));
-                        }
-                    }
-                }
-                BOOST_TEST_EQ(seen, 1U);
-            }
+        const auto outcome = schema->validate(v, options);
+        if (BOOST_TEST(outcome.has_value()) && BOOST_TEST(outcome->valid())) {
+            check_odd_matches(*outcome, size);
         }
-        v.get_array()[4] = 2;
-        BOOST_TEST(!schema->is_valid(v));
-        const auto refused = schema->validate(v, options);
+        boost::json::value wrong = v;
+        wrong.get_array()[4] = 2;
+        BOOST_TEST(!schema->is_valid(wrong));
+        const auto refused = schema->validate(wrong, options);
         if (BOOST_TEST(refused.has_value())) {
             BOOST_TEST(!refused->valid());
-            bool found = false;
-            for (const js::error& e : refused->errors()) {
-                found = found ||
-                        (e.kind() == js::error_kind::const_value && e.instance_location() == "/4");
-            }
-            BOOST_TEST(found);
+            BOOST_TEST(std::ranges::any_of(refused->errors(), [](const js::error& e) {
+                return e.kind() == js::error_kind::const_value && e.instance_location() == "/4";
+            }));
         }
     }
 }
@@ -185,6 +187,22 @@ void failed_branches_discard_contains_marks() {
     BOOST_TEST(valid(schema, "[0, 0]"));
     BOOST_TEST(!valid(schema, "[0, 1]"));
     BOOST_TEST_EQ(errors_of(schema, "[0, 1]"), " 1;");
+}
+
+// `outcome` has an error of `unevaluatedItems`, and each says that `expected` items were left.
+void check_unevaluated_count(const js::outcome& outcome, std::size_t expected) {
+    bool found = false;
+    for (const js::error& e : outcome.errors()) {
+        if (e.kind() != js::error_kind::unevaluated_items) {
+            continue;
+        }
+        found = true;
+        const auto* count = std::get_if<std::uint64_t>(&e.details().value);
+        if (BOOST_TEST(count != nullptr)) {
+            BOOST_TEST_EQ(*count, expected);
+        }
+    }
+    BOOST_TEST(found);
 }
 
 void failed_contains_keeps_prior_marks() {
@@ -203,17 +221,7 @@ void failed_contains_keeps_prior_marks() {
         const auto outcome = schema->validate(v);
         if (BOOST_TEST(outcome.has_value())) {
             BOOST_TEST(!outcome->valid());
-            bool found = false;
-            for (const js::error& e : outcome->errors()) {
-                if (e.kind() == js::error_kind::unevaluated_items) {
-                    found = true;
-                    const auto* count = std::get_if<std::uint64_t>(&e.details().value);
-                    if (BOOST_TEST(count != nullptr)) {
-                        BOOST_TEST_EQ(*count, size - 1);
-                    }
-                }
-            }
-            BOOST_TEST(found);
+            check_unevaluated_count(*outcome, size - 1);
         }
     }
 }

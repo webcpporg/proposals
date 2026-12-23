@@ -19,7 +19,11 @@ namespace suite = webcpp::test::suite;
 namespace {
 
 void exact_refusals() {
-    const suite::test_id id{"optional/format/example.json", "case", "test"};
+    const suite::test_id id{
+        .file = "optional/format/example.json",
+        .case_description = "case",
+        .test_description = "test",
+    };
     const suite::run_options normal{
         .root = {},
         .dialect = "draft2020-12",
@@ -35,7 +39,10 @@ void exact_refusals() {
     BOOST_TEST_EQ(recorded.unexpected, 0);
     webcpp::test::require(BOOST_TEST_EQ(recorded.recorded.size(), 1U));
     const auto expected = suite::read_known(recorded.recorded);
-    webcpp::test::require(BOOST_TEST(expected.has_value()));
+    if (!expected) {
+        BOOST_ERROR("the recorded list is not read again");
+        return;
+    }
     suite::ledger run{.known = *expected, .seen = {}, .recorded = {}};
     suite::note_refusal(run, normal, id, refused);
     BOOST_TEST_EQ(run.matched, 1);
@@ -70,9 +77,10 @@ void exact_refusals() {
     auto duplicate = recorded.recorded;
     duplicate.push_back(recorded.recorded.front());
     BOOST_TEST(!suite::read_known(duplicate));
-    recorded.recorded.front().as_object().at("failure").as_object()["kind"] = "verdict";
+    auto& entry = recorded.recorded.front().as_object();
+    entry.at("failure").as_object()["kind"] = "verdict";
     BOOST_TEST(!suite::read_known(recorded.recorded));
-    recorded.recorded.front().as_object().erase("failure");
+    entry.erase("failure");
     BOOST_TEST(!suite::read_known(recorded.recorded));
 }
 
@@ -89,9 +97,11 @@ void compiled_failures() {
     BOOST_TEST(suite::check_test(*schema, test, &*rejected_output) ==
                "basic report fails the output schema");
 
-    const suite::test_id id{"optional/cross-draft.json",
-                            "refs to historic drafts are processed as historic drafts",
-                            "first item not a string is valid"};
+    const suite::test_id id{
+        .file = "optional/cross-draft.json",
+        .case_description = "refs to historic drafts are processed as historic drafts",
+        .test_description = "first item not a string is valid",
+    };
     auto fixture = test;
     fixture["description"] = id.test_description;
     const boost::json::object c{
@@ -100,11 +110,11 @@ void compiled_failures() {
         {"tests", boost::json::array{fixture}},
     };
     const suite::expected_refusal expected{
-        js::errc::unknown_dialect,
-        "http://localhost:1234/draft2019-09/ignore-prefixItems.json#/$schema",
-        "https://json-schema.org/draft/2019-09/schema",
+        .code = js::errc::unknown_dialect,
+        .where = "http://localhost:1234/draft2019-09/ignore-prefixItems.json#/$schema",
+        .what = "https://json-schema.org/draft/2019-09/schema",
     };
-    js::basic_registry<typename decltype(validator)::traits_type> registry;
+    js::basic_registry<decltype(validator)::traits_type> registry;
     for (const bool recording : {false, true}) {
         const suite::run_options options{
             .root = {},

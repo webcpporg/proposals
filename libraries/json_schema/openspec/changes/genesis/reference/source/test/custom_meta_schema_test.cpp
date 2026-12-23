@@ -84,12 +84,11 @@ constexpr std::string_view core_and_applicator = R"({
 
 void a_custom_meta_schema_checks_exact_numeric_assertions() {
     js::registry registry;
-    BOOST_TEST(registry
-                   .add("urn:integer-meta", *js::parse(R"({
+    const auto integer_meta = js::parse(R"({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {"minimum": {"type": "integer"}, "x": {"multipleOf": 3e-330}}
-    })"))
-                   .has_value());
+    })");
+    BOOST_TEST(registry.add("urn:integer-meta", *integer_meta).has_value());
     const js::compile_options options{.registry = &registry};
     BOOST_TEST_EQ(answer(R"({"$schema": "urn:integer-meta", "minimum": 0})", options), "ok");
     BOOST_TEST_EQ(answer(R"({"$schema": "urn:integer-meta", "minimum": 1e-330})", options),
@@ -101,16 +100,15 @@ void a_custom_meta_schema_checks_exact_numeric_assertions() {
 
 void equality_uses_exact_numbers_in_both_documents() {
     js::registry registry;
-    BOOST_TEST(registry
-                   .add("urn:equality-meta", *js::parse(R"({
+    const auto equality_meta = js::parse(R"({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {
             "a": {"$ref": "urn:constant"},
             "b": {"enum": [[1e-330], [3e-330]]},
             "c": {"uniqueItems": true}
         }
-    })"))
-                   .has_value());
+    })");
+    BOOST_TEST(registry.add("urn:equality-meta", *equality_meta).has_value());
     BOOST_TEST(
         registry.add("urn:constant", *js::parse(R"({"const": {"x/y~": [1e-330]}})")).has_value());
     const js::compile_options options{.registry = &registry};
@@ -128,17 +126,17 @@ void equality_uses_exact_numbers_in_both_documents() {
 
 void a_numeric_assertion_cannot_hide_an_unsupported_number() {
     js::registry registry;
-    BOOST_TEST(registry
-                   .add("urn:negated-meta", *js::parse(R"({
+    const auto negated_meta = js::parse(R"({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {"a/b~": {"items": {"not": {"minimum": 1}}}}
-    })"))
-                   .has_value());
+    })");
+    BOOST_TEST(registry.add("urn:negated-meta", *negated_meta).has_value());
     const js::compile_options options{.registry = &registry};
-    const auto s = validator.compile(*js::parse(R"({
-        "$schema": "urn:negated-meta", "a/b~": [0.30000000000000001]
-    })"),
-                                     options);
+    const auto source = js::parse(R"({
+        "$schema": "urn:negated-meta",
+        "a/b~": [0.30000000000000001]
+    })");
+    const auto s = validator.compile(*source, options);
     if (BOOST_TEST(s.has_error())) {
         BOOST_TEST(s.error().code == js::errc::invalid_number);
         BOOST_TEST_EQ(std::string_view(s.error().where), "/a~1b~0/0");
@@ -150,12 +148,11 @@ void a_numeric_assertion_cannot_hide_an_unsupported_number() {
 
 void an_unsupported_operand_names_its_meta_schema_document() {
     js::registry registry;
-    BOOST_TEST(registry
-                   .add("urn:operand-meta", *js::parse(R"({
+    const auto operand_meta = js::parse(R"({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "properties": {"x": {"$ref": "urn:operand"}}
-    })"))
-                   .has_value());
+    })");
+    BOOST_TEST(registry.add("urn:operand-meta", *operand_meta).has_value());
     BOOST_TEST(
         registry.add("urn:operand", *js::parse(R"({"const": [0.30000000000000001]})")).has_value());
     const auto s = validator.compile(*js::parse(R"({"$schema": "urn:operand-meta", "x": [0.3]})"),

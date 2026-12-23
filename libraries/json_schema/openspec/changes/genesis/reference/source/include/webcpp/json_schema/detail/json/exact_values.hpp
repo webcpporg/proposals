@@ -24,6 +24,7 @@
 #include <memory>
 #include <memory_resource>
 #include <optional>
+#include <ranges>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -52,7 +53,7 @@ template <traits Traits>
 class exact_values {
 public:
     /** An empty index in the schema allocator. */
-    explicit exact_values(const typename Traits::allocator_type& allocator)
+    explicit exact_values(const Traits::allocator_type& allocator)
         : by_address_(std::less<>(), rebind<map_entry>(allocator)) {}
 
     /** Whether no usable table entries were found. */
@@ -117,7 +118,7 @@ private:
     using map_entry = std::pair<const boost::json::value* const, exact_value>;
 
     /** The number's decomposition, if the traits held its lexeme. */
-    static std::optional<decomposed> decompose(const typename exact_table<Traits>::entry& number) {
+    static std::optional<decomposed> decompose(const exact_table<Traits>::entry& number) {
         if (!number.representable) {
             return std::nullopt;
         }
@@ -127,7 +128,7 @@ private:
     /** One path step during the search for the unsupported value. */
     struct path_step {
         /** The value reached by this step. */
-        const boost::json::value* value;
+        const boost::json::value* value = nullptr;
         /** Where its parent was recorded. The root's parent is itself. */
         std::size_t parent = 0;
         /** A member's key, engaged even when the key is empty. */
@@ -150,8 +151,8 @@ private:
                     path.push_back(j);
                 }
                 std::pmr::string where(&scratch);
-                for (auto at = path.rbegin(); at != path.rend(); ++at) {
-                    const auto& step = steps[*at];
+                for (const std::size_t at : std::views::reverse(path)) {
+                    const auto& step = steps[at];
                     if (step.key) {
                         append_token(where, *step.key);
                     } else {

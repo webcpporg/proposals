@@ -210,25 +210,25 @@ private:
         using boost::urls::grammar::hexdig_value;
         using boost::urls::grammar::to_lower;
         using boost::urls::grammar::to_upper;
-        char* write = out.data() + start;
+        std::size_t write = start;
         const char* const end = out.data() + out.size();
-        for (const char* read = write; read != end; ++read) {
+        for (const char* read = out.data() + start; read != end; ++read) {
             char c = *read;
             if (c == '%') {
                 const char high = read[1];
                 const char low = read[2];
                 read += 2;
-                c = static_cast<char>(16 * hexdig_value(high) + hexdig_value(low));
+                c = static_cast<char>((16 * hexdig_value(high)) + hexdig_value(low));
                 if (!detail::rfc3986::unreserved(c)) {
-                    *write++ = '%';
-                    *write++ = to_upper(high);
-                    *write++ = to_upper(low);
+                    out[write++] = '%';
+                    out[write++] = to_upper(high);
+                    out[write++] = to_upper(low);
                     continue;
                 }
             }
-            *write++ = lowercase ? to_lower(c) : c;
+            out[write++] = lowercase ? to_lower(c) : c;
         }
-        out.resize(static_cast<std::size_t>(write - out.data()));
+        out.resize(write);
     }
 };
 

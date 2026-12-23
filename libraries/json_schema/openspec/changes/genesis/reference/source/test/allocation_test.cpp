@@ -230,7 +230,8 @@ void flag_frames_start_inline() {
     for (const std::size_t frames : {32U, 33U}) {
         std::string schema = "true";
         for (std::size_t i = 1; i < frames; ++i) {
-            schema = R"({"allOf":[)" + schema + "]}";
+            schema.insert(0, R"({"allOf":[)");
+            schema += "]}";
         }
         const auto compiled = validator.compile(*js::parse(schema));
         if (!BOOST_TEST(compiled.has_value())) {
@@ -240,7 +241,7 @@ void flag_frames_start_inline() {
         const std::pmr::polymorphic_allocator<std::byte> allocator(&memory);
         const std::size_t before = global_allocations;
         counting = true;
-        const bool valid = compiled->is_valid(instance, {}, allocator);
+        const bool valid = compiled->is_valid(instance, js::validate_options(), allocator);
         counting = false;
         BOOST_TEST(valid);
         BOOST_TEST_EQ(global_allocations, before);
