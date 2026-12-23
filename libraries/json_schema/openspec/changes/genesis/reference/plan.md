@@ -13925,6 +13925,8 @@ $G commit -m "json_schema: verdicts compared with Hyperjump and Corvus over gene
 > - a document inside a name may have names of its own, so the machine puts the outer one back;
 > - text nested too deep for the parser is a `depth_limit`, not of kind `content`;
 > - an encoding alone is checked where it is, without a copy;
+> - `application/json` is recognised in any case and with any parameters (owner, 2026-12-23,
+>   after batch 7);
 > - the loader no longer refuses `content_assertion`, and no known failure is left in draft 7 but
 >   the permanent one of `optional/bignum.json`;
 > - the page's section, "Content" in `doc/formats.adoc`, is written here, without its example.

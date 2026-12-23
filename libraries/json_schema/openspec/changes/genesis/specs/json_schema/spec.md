@@ -957,7 +957,7 @@ A `format` SHALL assert when `format_payload::assertion` is set (by a meta-schem
 - **THEN** it is valid and annotated
 
 ### Requirement: Content keywords
-`contentEncoding`, `contentMediaType` and `contentSchema` SHALL annotate from 2019-09 on (and draft 7's pair). With `content_assertion` they SHALL assert on strings, one after the other: `contentEncoding` `base64` MUST be decoded (RFC 4648, section 4: padded, without a space), `contentMediaType` `application/json` parsed with Boost.JSON into the validation's allocator, and `contentSchema`, beside such a `contentMediaType`, applied to the document. The two names are compared as they are. Beside another encoding none asserts, and beside another media type only `contentEncoding` does. `content_assertion` MUST NOT reach the check of a schema by its meta-schema.
+`contentEncoding`, `contentMediaType` and `contentSchema` SHALL annotate from 2019-09 on (and draft 7's pair). With `content_assertion` they SHALL assert on strings, one after the other: `contentEncoding` `base64` MUST be decoded (RFC 4648, section 4: padded, without a space), `contentMediaType` `application/json` parsed with Boost.JSON into the validation's allocator, and `contentSchema`, beside such a `contentMediaType`, applied to the document. A media type SHALL be recognised as `application/json` in any case (ASCII) and with any parameters, `charset` too: its first `;`, the blanks before it and what follows it are not looked at. It annotates as it is written; `base64` is compared as it is. Beside another encoding none asserts, and beside another media type only `contentEncoding` does. `content_assertion` MUST NOT reach the check of a schema by its meta-schema.
 
 The first step that fails SHALL be an error of kind `content` at its keyword, `contentSchema`'s after those of its subschemas, and the next steps are not taken: a keyword that fails, or whose step is not taken, MUST NOT annotate, and one that passes does. A place inside the document is spelled after the string's own. An error's `received()` MUST live as long as the outcome.
 
@@ -966,6 +966,14 @@ A document is one level below its string for `max_depth`, and a reference cycle 
 #### Scenario: Asserted JSON content
 - **WHEN** `{"contentMediaType": "application/json"}` validates `"{"` with `content_assertion`
 - **THEN** the instance is invalid with an error of kind `content`
+
+#### Scenario: JSON content with a parameter
+- **WHEN** `{"contentMediaType": "Application/JSON; charset=utf-8"}` validates `"{"` with `content_assertion`
+- **THEN** the instance is invalid with an error of kind `content`
+
+#### Scenario: Another type of JSON content
+- **WHEN** `{"contentMediaType": "application/problem+json"}` validates `"{"` with `content_assertion`
+- **THEN** it is valid and annotated
 
 #### Scenario: An error inside a document
 - **WHEN** `{"properties": {"p": {"contentMediaType": "application/json", "contentSchema": {"properties": {"a": {"type": "string"}}}}}}` validates `{"p": "{\"a\": 1}"}` with `content_assertion`

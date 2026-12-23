@@ -452,8 +452,8 @@ webcpp::lexical (`is_date_time`, `is_email`, `is_hostname`, `is_idn_hostname`, `
 functions, calling the allocating ones through their resource overload (amendment A2,
 `format_entry::check_in`). An unknown format is an annotation; PD20 has the rest of the
 rules. Content (`contentEncoding`, `contentMediaType`, `contentSchema`) annotates from
-2019-09 on; `content_assertion` decodes `base64`, parses `application/json` and applies
-`contentSchema`. PD22 has the rest of the rules.
+2019-09 on; `content_assertion` decodes `base64`, parses `application/json`, in any case and with
+any parameters, and applies `contentSchema`. PD22 has the rest of the rules.
 
 - **Cost:** a program that uses the default set carries lexical's and idna's code, about
   350 KB natively and 490 KB on wasm32-wasip2, optimized. One whose every load and compile
@@ -558,7 +558,7 @@ with a slice of the suite passing on every target.
     constructor in Boost 1.92; options that name another set still are.
   - `load` ignores `format_assertion` and `formats`, which a compile alone reads.
   - The emitter refuses a `format` that a vocabulary makes assert, or drops it on request.
-- **PD21:** user vocabularies (E5.6, 2026-12-23; not yet judged by the owner).
+- **PD21:** user vocabularies (E5.6, 2026-12-23; the owner has judged only what is marked so).
   - The IR holds a user keyword by its place in the options' vocabularies, and no pointer, so
     what compiles or emits a document is given the vocabularies of its load. The compiler refuses
     others, or none, as `unknown_vocabulary`; the emitter refuses others, and with none copies.
@@ -571,15 +571,21 @@ with a slice of the suite passing on every target.
   - A conflict of names is the program's mistake: it is looked for in each dialect the schema
     uses, whatever the schema holds, and told before the check by the meta-schema.
   - An error of `validate` ends the validation also in a branch that would not count, and
-    `is_valid` may accept before it reaches that keyword.
+    `is_valid` may accept before it reaches that keyword, so the two may differ there. Kept as
+    it is, with E5.14's optimizations in `is_valid` alone (owner, 2026-12-23).
   - A vocabulary of the options is known to every `$vocabulary`, and active in one that lists it
     as `false`, as an official one is.
   - User keywords active in a custom meta-schema assert when it checks a schema.
-- **PD22:** content that asserts (E5.9, 2026-12-23; not yet judged by the owner).
+- **PD22:** content that asserts (E5.9, 2026-12-23; the owner has judged only what is marked so).
   - The three keywords are one instruction, `assert_content`, whose steps each fail at their own
     keyword. One that fails, and those after it, do not annotate, as in PD20.
   - An encoding other than `base64` turns the three off, for nothing here knows what the string
-    holds. The names are compared as they are: `application/json; charset=utf-8` is not read.
+    holds. Its name is compared as it is.
+  - A media type is `application/json` in any case and whatever its parameters (owner,
+    2026-12-23), as `Application/JSON; charset=utf-8`: names have no case (RFC 2045, 5.1), and
+    JSON's type defines no parameter, so that a `charset` has no effect (RFC 8259, 11). They are
+    not read, not even for their syntax. `application/problem+json` and the other types that
+    build on JSON are not recognised.
   - A place inside the document is spelled after the string's, `/payload/a`. That pointer finds
     nothing in the instance, and `received()` has the value.
   - The outcome keeps every document that a `contentSchema` was applied to, since errors point
