@@ -1,0 +1,37 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-guarantees]
+== Guarantees
+
+. [[json_schema-invariant-1]]A compiled schema is immutable, and may be
+shared between threads: any number of validations run on it at once.
+. [[json_schema-invariant-2]]`is_valid` and `validate` agree on every
+instance.
+. [[json_schema-invariant-3]]`is_valid` allocates nothing when the work fits
+the inline scratch and the checks it calls need no allocation
+(<<json_schema-limits>>). Instance depth alone does not determine this.
+. [[json_schema-invariant-4]]No function recurses on the depth of a JSON
+value, a schema, the IR or an output, and parsing is bounded by
+`max_parse_depth`.
+. [[json_schema-invariant-5]]The library touches no network, no disk and no
+clock.
+. [[json_schema-invariant-6]]A runaway or oversized pattern is an error,
+never a hang or an abort.
+. [[json_schema-invariant-7]]`validate` runs the plan at most twice.
+
+[#json_schema-licences]
+=== Licences
+
+json_schema is under the Boost Software License 1.0. The official
+meta-schemas it bundles, as text in its headers, are the JSON Schema
+Specification Authors', under the BSD 3-Clause License, whose notice is the
+repository's `LICENSE-JSON-SCHEMA.txt`. That licence asks that a program
+distributed as a binary that holds the text reproduce the notice in its
+documentation or the materials that come with it. The schema of OpenAPI 3.0,
+bundled the same way, is the OpenAPI Initiative's, under the Apache License,
+Version 2.0, whose text is the repository's `LICENSE-OPENAPI.txt` and goes
+with every copy.

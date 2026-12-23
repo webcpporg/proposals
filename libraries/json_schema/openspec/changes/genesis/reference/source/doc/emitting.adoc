@@ -1,0 +1,366 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-emitting]
+== The emitter
+
+A loaded schema is a graph, and `emit` writes the graph back as a schema: a
+`boost::json::value` in the forms of the dialect it is asked for, which need
+not be the one the schema was read in. The output loads again to the same
+graph, which is how json_schema checks its own emitter: every 2020-12 schema of
+the official suite that compiles and that the emitter can write is emitted,
+compiled again without the documents it was first compiled with, found
+equivalent by `ir::equivalent`, and has the verdicts it had. The schemas
+refused, by the compiler or by the emitter, are listed with their reasons in
+`test/known_failures/draft2020-12-round-trip.json`.
+
+[source]
+----
+include::{examples}/json_schema_emit.cpp[tag=emit,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_emit.expected[]
+----
+
+The same schema is written twice. 2020-12 says `prefixItems`, `items` and
+`unevaluatedItems`. Draft 7 has no `prefixItems`, so its array form of `items`
+holds them and `additionalItems` holds the one that followed; and it has no
+`unevaluatedItems`, so that keyword is left out, and its name is added to the
+node's `x-webcpp-dropped`.
+
+=== `emit` and its options
+
+`emit(document, target, options)` writes the document's root as a schema of
+`target`, one of the six dialects; `emit(document, root, target, options)`
+writes the graph under any node. It returns an `emitted`, whose `schema` is
+the output and whose `components` is a `boost::json::object`, empty for every
+target but OpenAPI 3.0. `emit_options` holds:
+
+`on_unrepresentable`::
+What to do with a keyword the target has no form for. `error`, the default,
+refuses the schema with `errc::unrepresentable`, whose `where` is the node
+in the output and whose `what` is the keyword, spelled as 2020-12 spells it.
+`drop` leaves the keyword out and adds its name to that node's
+`x-webcpp-dropped` array. New names follow any existing array of strings
+at that node. If a new report replaces a value with a different shape, it
+also lists `x-webcpp-dropped` to record the replacement. With no new names,
+the emitter preserves the existing value as an annotation.
+
+`write_schema_keyword`::
+Whether the root says which dialect it is in, with the target's `$schema`.
+OpenAPI 3.0 has none.
+
+`storage`::
+The storage of every value of the output. When empty, the default, the
+`emitted` owns an arena over the default memory resource, and its values are
+destroyed without recursion however deep they are. A storage given here is
+used as it is. Boost.JSON's destructor recurses in every storage but one that
+frees nothing and that the values do not share, such as a
+`boost::json::monotonic_resource` given by its address; one made with
+`make_shared_resource` recurses. A schema nested a great many levels deep needs
+such an arena here, even when the target refuses it.
+
+`scratch`::
+The memory resource the emitter's own tables allocate through, and give back.
+It is the default resource when null.
+
+An `emitted` moves and is not copied. A `schema` or `components` moved out of
+one that owns its arena still lives there, so keep the `emitted`, or a copy of
+its `storage`, for as long as the value. Boost.JSON's copy goes to a storage of
+its own; it recurses, as its serializer does.
+
+Nothing the emitter does recurses on the depth of the schema or on the length
+of a chain of references.
+
+=== The forms
+
+Each target gets the forms it has. A cell that says "no form" is
+unrepresentable: refused, or dropped, as the options say.
+
+[cols="2,2,2,2,2,2",options="header"]
+|===
+| Schema | 2020-12 | 2019-09 | Drafts 6 and 7 | Draft 4 | OpenAPI 3.0
+
+| definitions
+| `$defs`
+| `$defs`
+| `definitions`
+| `definitions`
+| `emitted::components`
+
+| `prefixItems` with `items`
+| as is
+| `items` as an array, `additionalItems`
+| likewise
+| likewise
+| no form
+
+| `exclusiveMaximum`, `exclusiveMinimum`
+| a number
+| a number
+| a number
+| `maximum` or `minimum`, and `true`
+| likewise
+
+| `$dynamicRef`
+| as is
+| no form
+| no form
+| no form
+| no form
+
+| `$recursiveRef`
+| no form
+| as is
+| no form
+| no form
+| no form
+
+| `dependentRequired`, `dependentSchemas`
+| as is
+| as is
+| one `dependencies`
+| one `dependencies`
+| no form
+
+| `type` with several types
+| an array
+| an array
+| an array
+| an array
+| one type, and `nullable: true`; else an `anyOf` of single types
+
+| `const`
+| as is
+| as is
+| as is
+| `enum` of one value
+| likewise
+
+| `unevaluatedItems`, `unevaluatedProperties`
+| as is
+| as is
+| no form
+| no form
+| no form
+
+| `true` and `false` as schemas
+| as is
+| as is
+| as is
+| `{}` and `{"not": {}}`, and as is in `additionalProperties` and
+  `additionalItems`
+| likewise, and as is in `additionalProperties`
+
+| `contains`, `propertyNames`
+| as is
+| as is
+| as is
+| no form
+| no form
+
+| `minContains`, `maxContains`
+| as is
+| as is
+| no form
+| no form
+| no form
+
+| `if`, `then`, `else`
+| as is
+| as is
+| as is in draft 7, no form in draft 6
+| no form
+| no form
+
+| `$id`
+| as is
+| as is
+| as is
+| `id`
+| no form
+
+| `$anchor`
+| as is
+| as is
+| `$id` of `#name`, on a node with no `$id`
+| `id` of `#name`, likewise
+| no form
+
+| `$dynamicAnchor`
+| as is
+| `$recursiveAnchor` when it has no name
+| no form
+| no form
+| no form
+
+| `examples`, `$comment`
+| as is
+| as is
+| as is
+| as is
+| no form
+
+| a keyword the schema's dialect left unknown
+| as is
+| as is
+| as is
+| as is
+| only a name that begins `x-`
+|===
+
+A few rules sit behind the table:
+
+* Drafts 4 to 7 and OpenAPI 3.0 ignore the siblings of a `$ref`. In drafts
+  4 to 7, a reference is written `+"allOf": [{"$ref": ...}]+` when beside it
+  the node has keywords which assert, an `$id` or an anchor, or definitions
+  that hold one. In OpenAPI 3.0 any emitted sibling
+  needs this form, including an annotation or a drop report. The schemas of
+  the node's own `allOf` go after the reference, and a pointer to a schema
+  inside that array uses its new index.
+* An unknown keyword that the target would read as its own keyword has no form
+  either: a custom meta-schema that left out the validation vocabulary makes
+  `minimum` an annotation, and writing it as `minimum` under the standard
+  `$schema` would make it assert. The same holds for `definitions` and
+  `dependencies` in 2019-09 and 2020-12, which read them by default
+  (`compatibility_keywords`). The names `example`, `xml`, `discriminator`,
+  and `externalDocs` are reserved for OpenAPI 3.0. JSON Schema targets can
+  carry them as unknown keywords.
+* Draft 4 and OpenAPI 3.0 omit empty `required`. Draft 4 omits empty
+  property-dependency lists. An empty list for a trigger leaves any schema
+  dependency for it in place.
+* Drafts 4, 6, and 7 keep the first occurrence of each `enum` value using
+  JSON equality. An empty `enum` becomes a final `allOf` clause that always
+  fails, written as `{"not": {}}` in Draft 4 and OpenAPI 3.0 and `false`
+  in Drafts 6 and 7.
+* A keyword that a dialect ignored in a schema it read, such as one beside a
+  `$ref` in draft 7, is written back only when the target is that JSON Schema
+  dialect and ignores it again: not beside a reference written in an `allOf`,
+  and not in place of definitions the output needs. OpenAPI 3.0 omits ignored
+  keywords.
+* What `contains` matches is an evaluated item in 2020-12 and not in 2019-09.
+  Beside an `unevaluatedItems` anywhere in the output, which tells the two
+  apart, the `contains` of one has no form in the other.
+* An anchor has no form in a dialect whose names do not allow its own: 2020-12
+  has no `:` in one, and 2019-09 no `_` at the start.
+* OpenAPI 3.0 writes a single type as a string and supplies `items: {}` for
+  a declared array without an item constraint, including an array branch
+  generated within `anyOf`. A node's own representable `items` keeps its place.
+* OpenAPI 3.0 has no `patternProperties`, `contentEncoding`,
+  `contentMediaType` or `contentSchema`. A restrictive `additionalProperties`
+  beside nonempty `patternProperties` also has no form because it would
+  apply to more property names on its own. User keywords must begin with
+  `x-` to be written to OpenAPI 3.0.
+* `integer` in draft 4 does not mean what it means elsewhere, a number with no
+  fraction, so a `type` that holds it is written in draft 4 only when it was
+  read there.
+* A number is written only when its text reads back as the same number; one
+  that no double holds is unrepresentable, and json_schema never rounds it.
+
+=== OpenAPI 3.0
+
+[source]
+----
+include::{examples}/json_schema_openapi.cpp[tag=openapi,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_openapi.expected[]
+----
+
+The first line is `schema`, a Schema Object, and the second `components`,
+which the program places under its document's `components/schemas`, where every
+`$ref` of both points.
+
+An OpenAPI 3.0 schema says less than JSON Schema does. These have no form in
+it, and are refused or dropped as `on_unrepresentable` says:
+
+* `if`, `then` and `else`, `contains` and its bounds, `propertyNames`,
+  `patternProperties`, `prefixItems`, `unevaluatedItems` and
+  `unevaluatedProperties`, `dependentRequired` and `dependentSchemas`;
+* a `type` of `null` alone, of several types and `null`, or of several types
+  beside an `anyOf`. One type and `null` is that type with `nullable`, and
+  several alone are an `anyOf`;
+* `$id`, anchors and dynamic references: a component is found by its name
+  alone;
+* `examples`, `$comment`, `contentEncoding`, `contentMediaType` and
+  `contentSchema`, and an unknown keyword whose name does not begin `x-`.
+
+=== Sharing, cycles and order
+
+A node that a `$ref` targets, that more than one place reaches, or that a
+cycle passes through is written once, under the definitions of the output, as
+`__schema0`, `__schema1` and so on in the order they are first reached, and
+every place that needs it holds a `$ref` to it. A definition keeps its own name
+and place, and the number of a generated name skips any a definition already
+has, so that emitting a schema again gives the same text. A `$ref` is written
+from where its target now is, and a schema from another document that a
+reference reaches is embedded with its `$id`, under the first available
+`__resource<N>` name in the root's definitions. If only references reach a
+schema inside a plain value, such as an unknown keyword's, the emitter writes
+it once under the definitions of the resource that holds it. Every `$ref` or
+`$dynamicRef` to the schema points there.
+
+A subschema emitted alone has no `$id`, unless a document it embeds refers
+back into the subschema's resource: the output then declares that resource's
+URI, under which its definitions are found. OpenAPI 3.0 needs none, since a
+`$ref` names a component there.
+
+In 2020-12, a `$dynamicRef` with a JSON Pointer is written from the new
+location of its initial target. A named fragment keeps its anchor name;
+across resources it uses the `$id` of the resource that holds the anchor.
+This preserves both plain anchor references and lookups in the dynamic
+scope. In 2019-09, a `$recursiveRef` is written as a `$ref` is, and one that
+looks its target up has no form where the root of its resource is not the
+root of one in the output, as in a subschema emitted alone.
+
+Generated definitions keep boolean schemas as `true` or `false` when the
+target supports them. A boolean schema that needs an object for a resource
+identifier or an anchor puts the literal in a single-element `allOf`.
+
+OpenAPI 3.0 has no definitions inside a schema. The definitions of the root, the
+shared nodes and the embedded documents are in `emitted::components`, in that
+order, for the program to place under `components/schemas`, and every `$ref`
+points into them. A `$defs` below the root has no name there: what a reference
+leads to inside it is a component of its own.
+
+A definition name outside `[A-Za-z0-9._-]+` gets an available `__schema<N>`
+name. If a reference needs the selected root, the root body is also written
+as a generated component, and `emitted::schema` is a Reference Object that
+points to it. This gives references to a recursive root a location inside the
+OpenAPI document.
+
+A schema that was read in a whole OpenAPI document, at
+`/components/schemas/Pet`, is written as the component `Pet`. When a definition
+of the root or an earlier component has that name, it gets a generated one.
+
+The keys of an object come in one order: `$schema`, `$id` and the anchors,
+the keywords in the order the document holds them, then the definitions. The
+same graph gives the same text.
+
+=== Equivalence
+
+`ir::equivalent(a, a_root, b, b_root)` says whether two graphs are the same
+schema. It compares kinds and payloads, not text: `properties` and the other
+lists of names by name, `allOf` and the other lists in order, constants by JSON
+equality, numbers by their exact value, and cycles as cycles. It forgives only
+what the emitter rewrites: the order of keywords, the definitions a graph does
+not reach, a `$ref` held by a node of its own where the other graph holds it
+inline, an `allOf` of one, the `ignored` keywords, and the URIs. A singleton
+`allOf` compares as a reference to its child, with any sibling keywords still
+compared. For a dynamic reference it compares the initial target, anchor name,
+form and bookended flag. For a bookended reference it also compares the target
+selected by the outermost binding on each path, including bindings from
+resources entered through transparent nodes. It walks iteratively on a stack
+of its scratch resource.
+
+A schema that the suite's custom meta-schema case describes does not round
+trip: its `minimum` was an annotation there, and the emitter's `$schema` names
+the standard dialect, so the emitter refuses it. The suite's list of known
+failures records those three tests as such.

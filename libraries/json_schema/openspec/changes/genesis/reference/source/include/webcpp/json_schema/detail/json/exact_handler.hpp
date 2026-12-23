@@ -49,7 +49,9 @@ namespace webcpp::json_schema::detail {
 /** A node of @ref exact_table looked up: its parent and its token, read from a pointer or a key
     without allocating. */
 struct exact_table_step_view {
+    /** The index of its parent node. */
     std::size_t parent{};
+    /** Its token, escaped, a view of the text it was read from. */
     std::string_view token;
 };
 
@@ -57,7 +59,9 @@ struct exact_table_step_view {
     outlives the text it was read from. */
 template <class Alloc>
 struct exact_table_step {
+    /** The index of its parent node. */
     std::size_t parent{};
+    /** Its token, escaped, owned. */
     std::basic_string<char, std::char_traits<char>, Alloc> token;
 };
 
@@ -70,13 +74,16 @@ struct exact_table_step {
  flooding of a prior, hashed version of this table).
 */
 struct exact_table_step_less {
+    /** Marks the order transparent: a view is compared with a stored step as it is. */
     using is_transparent = void;
 
+    /** The view of a step, stored or viewed. */
     template <class Step>
     static exact_table_step_view view(const Step& s) noexcept {
         return {.parent = s.parent, .token = s.token};
     }
 
+    /** Whether `a` comes before `b`: by parent, then by the token's bytes. */
     template <class A, class B>
     bool operator()(const A& a, const B& b) const noexcept {
         const exact_table_step_view x = view(a);
@@ -86,19 +93,23 @@ struct exact_table_step_less {
 };
 
 namespace impl {
+/** The order of a traits type that names none: `exact_table_step_less`. */
 template <class Traits, class = void>
 struct exact_table_compare {
+    /** The order. */
     using type = exact_table_step_less;
 };
 
+/** The order of a traits type that names one: its `exact_compare`. */
 template <class Traits>
 struct exact_table_compare<Traits, std::void_t<typename Traits::exact_compare>> {
+    /** The order. */
     using type = Traits::exact_compare;
 };
 }  // namespace impl
 
 /** The order @ref exact_table keeps by default: `Traits::exact_compare` when it names one, else
-    @ref exact_table_step_less. Only a test names one, to count the comparisons a parse performs;
+    `exact_table_step_less`. Only a test names one, to count the comparisons a parse performs;
     `exact_handler` always takes the default. */
 template <class Traits>
 using exact_table_compare_t = impl::exact_table_compare<Traits>::type;
@@ -143,6 +154,24 @@ public:
         : steps_(comp, step_allocator(a)),
           entries_(1, std::nullopt, entry_allocator(a)),
           allocator_(a) {}
+
+    /**
+     Copies the nodes and the numbers of `other` into this table, which is empty, through its own
+     allocator.
+
+     Tip: the map's own copy would copy each token with the allocator its string selects for a
+     copy, the default resource for a polymorphic one, never this table's.
+    */
+    void copy_from(const exact_table& other) {
+        for (const auto& [s, node] : other.steps_) {
+            steps_.emplace_hint(
+                steps_.end(),
+                step{.parent = s.parent, .token = string(s.token, char_allocator(allocator_))},
+                node);
+        }
+        entries_.assign(other.entries_.begin(), other.entries_.end());
+        recorded_ = other.recorded_;
+    }
 
     /**
      The entry of `pointer`, or nullptr: for a pointer that is not one, names no number recorded,
@@ -193,6 +222,15 @@ public:
             return std::nullopt;
         }
         return found->second;
+    }
+
+    /** Visits a node's children by their escaped tokens and indices. */
+    template <class Visitor>
+    void for_each_child(std::size_t parent, Visitor visit) const {
+        auto child = steps_.lower_bound(exact_table_step_view{.parent = parent, .token = {}});
+        for (; child != steps_.end() && child->first.parent == parent; ++child) {
+            visit(std::string_view(child->first.token), child->second);
+        }
     }
 
     /** The child of `parent` whose escaped token is `token`, added when there is none. */
@@ -480,14 +518,16 @@ private:
     /**
      Records the lexeme at the current value's pointer unless the double `d` denotes the same
      `Number`: its shortest round-trip text, never its fixed notation, which spells the binary
-     value's digits (2^60 as 1152921504606846976).
+     value's digits (2^60 as 1152921504606846976). A lexeme `Number` would round is recorded as
+     not representable, even when the double rounds to the same `Number`: `0.30000000000000001`
+     is not the bound 0.3.
     */
     void record(double d) {
         using number_type = Traits::number_type;
-        const auto exact = number_traits<number_type>::from_chars(lexeme_);
+        const auto exact = exact_number_of_text<number_type>(lexeme_);
         if (exact && std::isfinite(d)) {
             std::array<char, 32> buffer{};
-            const auto denoted = number_traits<number_type>::from_chars(shortest_text(d, buffer));
+            const auto denoted = exact_number_of_text<number_type>(shortest_text(d, buffer));
             if (denoted && *denoted == *exact) {
                 forget();
                 return;

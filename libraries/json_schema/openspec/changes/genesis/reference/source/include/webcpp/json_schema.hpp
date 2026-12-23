@@ -23,9 +23,12 @@
 
 #include <webcpp/json_schema/dialects/dialect.hpp>
 
+#include <webcpp/json_schema/emitter/emit.hpp>
+
 #include <webcpp/json_schema/formats/format_set.hpp>
 
 #include <webcpp/json_schema/ir/document.hpp>
+#include <webcpp/json_schema/ir/equivalent.hpp>
 #include <webcpp/json_schema/ir/ids.hpp>
 #include <webcpp/json_schema/ir/keyword.hpp>
 #include <webcpp/json_schema/ir/node.hpp>
@@ -38,14 +41,22 @@
 
 #include <webcpp/json_schema/output/error.hpp>
 #include <webcpp/json_schema/output/message_hook.hpp>
+#include <webcpp/json_schema/output/messages.hpp>
+#include <webcpp/json_schema/output/outcome.hpp>
 
+#include <webcpp/json_schema/regex/boost_regex.hpp>
+#include <webcpp/json_schema/regex/ecma262_traits.hpp>
 #include <webcpp/json_schema/regex/regex_policy.hpp>
-#include <webcpp/json_schema/regex/webcpp_regex.hpp>
+#include <webcpp/json_schema/regex/wrappers.hpp>
 
 #include <webcpp/json_schema/registry/registry.hpp>
 #include <webcpp/json_schema/registry/resolver.hpp>
 
+#include <webcpp/json_schema/url/boost_url.hpp>
+#include <webcpp/json_schema/url/url_policy.hpp>
+
 #include <webcpp/json_schema/validator/options.hpp>
+#include <webcpp/json_schema/validator/schema.hpp>
 #include <webcpp/json_schema/validator/validator.hpp>
 
 #include <webcpp/json_schema/vocabulary/vocabulary.hpp>

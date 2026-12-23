@@ -10,6 +10,7 @@
 
 #include "counting_resource.hpp"
 #include "recording_resource.hpp"
+#include "require.hpp"
 
 #include <boost/core/lightweight_test.hpp>
 #include <boost/decimal/decimal128_t.hpp>
@@ -95,7 +96,7 @@ void sources_are_views_of_the_document() {
 
 void anchors_and_unknown_keywords() {
     const auto d = load(R"({"$anchor": "a", "$dynamicAnchor": "d", "x-note": {"$id": "urn:no"},
-                            "$comment": "c", "definitions": {}})");
+                            "$comment": "c"})");
     if (!BOOST_TEST(d.has_value())) {
         return;
     }
@@ -138,8 +139,10 @@ void exact_numbers_reach_the_ir() {
 // The checks below cover every reader, the options, the resource keywords, the allocator, the
 // depth and the order of refusals.
 
-static_assert(std::is_same_v<js::validator, js::validator_for<js::draft2020_12>>);
-static_assert(js::validator::dialects.size() == 1 &&
+static_assert(
+    std::is_same_v<js::validator, js::validator_for<js::draft2020_12, js::draft2019_09, js::draft7,
+                                                    js::draft6, js::draft4, js::openapi3_0>>);
+static_assert(js::validator::dialects.size() == 6 &&
               js::validator::dialects[0] == js::dialect::draft2020_12);
 static_assert(std::is_final_v<js::validator>);
 
@@ -267,7 +270,7 @@ void every_keyword_of_the_table() {
         BOOST_TEST((resource.vocabularies & bit) != 0);
     }
     BOOST_TEST((resource.vocabularies & v::format_assertion) == 0);
-    BOOST_TEST_EQ(table.size(), 52U);
+    BOOST_TEST_EQ(table.size(), 54U);
 }
 
 // Each reader refuses a value of the wrong shape, at the keyword's pointer, naming it.
@@ -343,7 +346,56 @@ void counts() {
     const auto exact = wide.load(*js::parse<wide_traits>(fraction));
     BOOST_TEST(exact.error().code == js::errc::invalid_keyword_value);
     BOOST_TEST(load(fraction).has_value());
-    BOOST_TEST(validator.load(*js::parse(fraction)).has_value());  // decimal64 rounds it to 2
+    // decimal64 would round its text to 2: refused, never rounded.
+    BOOST_TEST(validator.load(*js::parse(fraction)).error().code == js::errc::invalid_number);
+}
+
+// A bound's text the number type would round is refused, through `parse` and through a value
+// alike, even when the double rounds to the same number; the value has only the double's text.
+void inexact_bounds_are_refused() {
+    const auto minimum_of = [](const auto& d) {
+        return js::detail::decompose(
+            d->number(std::get<ir::bound>(d->find(d->root(), k::minimum)->data).value));
+    };
+    const auto three = js::detail::decompose_double(0.3);
+    if (!three.has_value()) {
+        BOOST_ERROR("0.3 has no decomposition");
+        return;
+    }
+    const auto point_three = *three;
+    const js::basic_validator<wide_traits, js::draft2020_12> wide;
+
+    // 17 significant digits: decimal64_t holds 16, decimal128_t 34.
+    constexpr std::string_view seventeen = R"({"minimum": 0.30000000000000004})";
+    const auto parsed = validator.load(*js::parse(seventeen));
+    BOOST_TEST(parsed.error().code == js::errc::invalid_number);
+    BOOST_TEST_EQ(std::string(parsed.error().where), "/minimum");
+    BOOST_TEST(load(seventeen).error().code == js::errc::invalid_number);
+    const auto wide_parsed = wide.load(*js::parse<wide_traits>(seventeen));
+    const auto wide_value = wide.load(boost::json::parse(seventeen));
+    const auto exact =
+        js::number_traits<boost::decimal::decimal128_t>::from_chars("0.30000000000000004");
+    webcpp::test::require(
+        BOOST_TEST(wide_parsed.has_value() && wide_value.has_value() && exact.has_value()));
+    const auto seventeen_digits =
+        js::number_traits<boost::decimal::decimal128_t>::decompose(*exact);
+    BOOST_TEST(js::detail::compare(minimum_of(wide_parsed), seventeen_digits) == 0);
+    BOOST_TEST(js::detail::compare(minimum_of(wide_value), seventeen_digits) == 0);
+
+    // Trailing zeros change nothing.
+    constexpr std::string_view zeros = R"({"minimum": 0.30000000000000000})";
+    const auto from_text = validator.load(*js::parse(zeros));
+    const auto from_value = load(zeros);
+    webcpp::test::require(BOOST_TEST(from_text.has_value() && from_value.has_value()));
+    BOOST_TEST(js::detail::compare(minimum_of(from_text), point_three) == 0);
+    BOOST_TEST(js::detail::compare(minimum_of(from_value), point_three) == 0);
+
+    // The double is 0.3, so its text is 0.3; only `parse` still has the lexeme.
+    constexpr std::string_view hidden = R"({"minimum": 0.30000000000000001})";
+    BOOST_TEST(validator.load(*js::parse(hidden)).error().code == js::errc::invalid_number);
+    const auto through_double = load(hidden);
+    webcpp::test::require(BOOST_TEST(through_double.has_value()));
+    BOOST_TEST(js::detail::compare(minimum_of(through_double), point_three) == 0);
 }
 
 // A bound keeps an integer that fits as one, and any other number as a Number; the exact number
@@ -393,7 +445,8 @@ void anchors() {
     BOOST_TEST(same->anchors()[2].target == items);
 }
 
-// The root's $id names its resource; a relative or nested one is refused until references exist.
+// The root's $id names its resource, and a nested one a resource of its own, whose nodes' pointers
+// start at it.
 void ids() {
     const auto absolute = load(R"({"$id": "https://example.com/root.json#"})");
     BOOST_TEST_EQ(absolute->string(absolute->resources()[0].uri), "https://example.com/root.json");
@@ -402,10 +455,56 @@ void ids() {
     BOOST_TEST_EQ(empty->string(empty->resources()[0].uri), "urn:webcpp:root");
     refused(R"({"$id": "https://example.com/a#b"})", js::errc::invalid_uri, "/$id",
             "https://example.com/a#b");
-    refused(R"({"$id": "root.json"})", js::errc::unresolvable_reference, "/$id", "root.json");
     refused(R"({"$id": 1})", js::errc::invalid_keyword_value, "/$id", "$id");
-    refused(R"({"items": {"$id": "urn:inner"}})", js::errc::unresolvable_reference, "/items/$id",
-            "urn:inner");
+    const auto nested = load(
+        R"({"$id": "http://a/b/c", "items": {"$id": "d#", "items": {"not": {"$id": "../e"}}}})");
+    if (!BOOST_TEST(nested.has_value()) || !BOOST_TEST_EQ(nested->resources().size(), 3U)) {
+        return;
+    }
+    BOOST_TEST(nested->check().has_value());
+    BOOST_TEST_EQ(nested->string(nested->resources()[1].uri), "http://a/b/d");
+    BOOST_TEST_EQ(nested->string(nested->resources()[2].uri), "http://a/e");
+    BOOST_TEST(nested->resources()[2].parent == ir::resource_id{1});
+    const auto inner = std::get<ir::subschema>(find(*nested, k::items)->data).schema;
+    BOOST_TEST(nested->resources()[1].root == inner);
+    BOOST_TEST(nested->at(inner).pointer == ir::empty_pointer);
+    const auto below = std::get<ir::subschema>(nested->find(inner, k::items)->data).schema;
+    std::string pointer;
+    nested->write_pointer(nested->at(below).pointer, pointer);
+    BOOST_TEST_EQ(pointer, "/items");
+}
+
+// A $id that is not an RFC 3986 URI-reference is refused where it stands, whatever its scheme
+// says; one that is loads, however unusual its characters.
+void malformed_ids_are_invalid_uris() {
+    for (const std::string_view id : {
+             std::string_view("https://example.test/a b"),
+             std::string_view("http://x/%zz"),
+             std::string_view("http://[::1"),
+             std::string_view("http://x:8a/"),
+             std::string_view("https://example.test/\u00e9"),
+             std::string_view("a b"),
+         }) {
+        const std::string schema = R"({"$id": ")" + std::string(id) + R"("})";
+        const auto loaded = validator.load(boost::json::parse(schema));
+        if (!BOOST_TEST(loaded.has_error())) {
+            continue;
+        }
+        BOOST_TEST(loaded.error().code == js::errc::invalid_uri);
+        BOOST_TEST_EQ(std::string(loaded.error().where), "/$id");
+    }
+    refused(R"({"properties": {"x": {"$id": "http://x/%zz"}}})", js::errc::invalid_uri,
+            "/properties/x/$id", "http://x/%zz");
+    for (const std::string_view id : {
+             std::string_view(
+                 "urn:example:weather?=op=map&lat=39.56&lon=-104.85&datetime=1969-07-21T02:56:15Z"),
+             std::string_view("urn:example:foo-bar-baz-qux?+CCResolve:cc=uk"),
+             std::string_view("http://[::1]:8080/a?b#"),
+             std::string_view("http://user@host:80/p%20q"),
+         }) {
+        const auto loaded = load(R"({"$id": ")" + std::string(id) + R"("})");
+        BOOST_TEST(loaded.has_value());
+    }
 }
 
 // Options, and the name of the one a load refuses among them.
@@ -416,21 +515,12 @@ struct option_case {
 
 // Options a load cannot honour are refused by name; those it honours are not.
 void options() {
-    js::registry registry;
     const auto always = [](std::string_view) noexcept { return true; };
     const std::array<js::format_entry, 1> formats{js::format_entry{.name = "x", .check = always}};
-    const auto resolver = [](std::string_view, const boost::json::storage_ptr&) {
-        return boost::system::result<boost::json::value>(boost::json::value{});
-    };
-    const std::array<option_case, 8> unread{
-        option_case{.options = {.registry = &registry}, .name = "registry"},
-        option_case{.options = {.resolver = resolver}, .name = "resolver"},
-        option_case{.options = {.base_uri = "https://example.com/"}, .name = "base_uri"},
+    const std::array<option_case, 3> unread{
         option_case{.options = {.format_assertion = true}, .name = "format_assertion"},
         option_case{.options = {.formats = formats}, .name = "formats"},
         option_case{.options = {.content_assertion = true}, .name = "content_assertion"},
-        option_case{.options = {.unknown = js::unknown_keywords::reject}, .name = "unknown"},
-        option_case{.options = {.unknown = js::unknown_keywords::ignore}, .name = "unknown"},
     };
     for (const option_case& c : unread) {
         refused("{}", js::errc::invalid_keyword_value, "options", c.name, c.options);
@@ -445,6 +535,8 @@ void options() {
              js::compile_options{.default_dialect = js::dialect::draft2020_12},
              js::compile_options{.regex_step_budget = 10},
              js::compile_options{.unknown = js::unknown_keywords::annotate},
+             js::compile_options{.unknown = js::unknown_keywords::ignore},
+             js::compile_options{.unknown = js::unknown_keywords::reject},
              js::compile_options{.compatibility_keywords = false},
              js::compile_options{.validate_schema = false},
              js::compile_options{.max_schema_depth = 0},
@@ -485,8 +577,8 @@ void refusals_come_in_document_order() {
 
 // A subschema of an unknown keyword, enum or const is not walked: no refusal, no node.
 void unknown_keywords_hold_data() {
-    const auto d = load(R"({"x": {"type": 1, "$id": "rel"}, "definitions": {"a": {"minLength": -1}},
-                            "dependencies": {"a": 1}})");
+    const auto d = load(R"({"x": {"type": 1, "$id": "rel"}, "definition": {"a": {"minLength": -1}},
+                            "dependency": {"a": 1}})");
     if (!BOOST_TEST(d.has_value())) {
         return;
     }
@@ -565,6 +657,66 @@ void allocations_go_through_the_allocator() {
     BOOST_TEST_EQ(recorded.mismatched, 0U);
 }
 
+// What references reach goes through the allocator too: the registry's copies and its numbers
+// through the registry's, and what the resolver builds and the meta-schema's text through the
+// load's.
+template <class Traits>
+void load_with_references(typename Traits::allocator_type registered,
+                          typename Traits::allocator_type loading) {
+    const auto document = js::parse<Traits>(R"({"$defs": {"a key too long for a small string": {
+            "maximum": 0.1234567890123456}}})",
+                                            registered);
+    js::basic_registry<Traits> registry(registered);
+    BOOST_TEST(registry.add("http://example.com/registered", *document).has_value());
+    auto resolve =
+        [](std::string_view,
+           const boost::json::storage_ptr& storage) -> boost::system::result<boost::json::value> {
+        boost::json::object built(storage);
+        built["const"] = "a string too long for a small string";
+        return boost::json::value(std::move(built));
+    };
+    js::basic_compile_options<Traits> options;
+    options.registry = &registry;
+    options.resolver.emplace(resolve);
+    const js::basic_validator<Traits, js::draft2020_12> loader;
+    const auto schema = js::parse<Traits>(R"({"allOf": [
+        {"$ref": "http://example.com/registered#/$defs/a%20key%20too%20long%20for%20a%20small%20string"},
+        {"$ref": "http://example.com/resolved"},
+        {"$ref": "https://json-schema.org/draft/2020-12/meta/validation#/$defs/simpleTypes"},
+        {"$ref": "#/a~1key/another key too long for a small string~0"}
+    ], "a/key": {"another key too long for a small string~": {"$ref": "#"}}})",
+                                          loading);
+    BOOST_TEST(loader.load(*schema, options, loading).error().code == js::errc::invalid_uri);
+    const auto good = js::parse<Traits>(R"({"allOf": [
+        {"$ref": "http://example.com/registered#/$defs/a%20key%20too%20long%20for%20a%20small%20string"},
+        {"$ref": "http://example.com/resolved"},
+        {"$ref": "https://json-schema.org/draft/2020-12/meta/validation#/$defs/simpleTypes"},
+        {"$ref": "#/a~1key/another%20key%20too%20long%20for%20a%20small%20string~0"}
+    ], "a/key": {"another key too long for a small string~": {"$ref": "#"}}})",
+                                        loading);
+    const auto d = loader.load(*good, options, loading);
+    BOOST_TEST(d.has_value() && d->check().has_value());
+}
+
+void references_go_through_the_allocator() {
+    webcpp::test::counting_resource elsewhere;
+    const default_resource_guard guard(&elsewhere);
+    webcpp::test::counting_resource registered;
+    webcpp::test::counting_resource loading;
+    load_with_references<js::default_traits>(&registered, &loading);
+    BOOST_TEST_EQ(elsewhere.allocations, 0U);
+    BOOST_TEST_GT(registered.allocations, 0U);
+    BOOST_TEST_EQ(registered.live, 0U);
+    BOOST_TEST_EQ(loading.live, 0U);
+
+    webcpp::test::recording_resource recorded;
+    const webcpp::test::recording_allocator<std::byte> allocator(&recorded);
+    load_with_references<recording_traits>(allocator, allocator);
+    BOOST_TEST_EQ(elsewhere.allocations, 0U);
+    BOOST_TEST_EQ(recorded.live_blocks(), 0U);
+    BOOST_TEST_EQ(recorded.mismatched, 0U);
+}
+
 // The most bytes a load of `schema` holds at once through its allocator.
 template <class Schema>
 std::size_t peak_of(const Schema& schema) {
@@ -601,7 +753,7 @@ std::string list_of(std::string_view open, std::size_t count, Item item, std::st
 // The shapes that hold the most for each byte of their text, each just past a power of two.
 void the_smallest_items_stay_within_the_constant() {
     constexpr std::size_t count = 16'385;
-    const std::array<std::string, 5> shapes{
+    const std::array<std::string, 8> shapes{
         list_of(
             R"({"anyOf": [)", count, [](std::size_t) { return std::string("{}"); }, "]}"),
         list_of(
@@ -614,6 +766,15 @@ void the_smallest_items_stay_within_the_constant() {
         list_of(
             R"({"anyOf": [)", count,
             [](std::size_t i) { return "{\"" + std::to_string(i % 10) + "\": 0}"; }, "]}"),
+        list_of(
+            R"({"anyOf": [)", count, [](std::size_t) { return std::string(R"({"$ref":"#"})"); },
+            "]}"),
+        list_of(
+            R"({"anyOf": [)", count,
+            [](std::size_t i) { return R"({"$ref":"#/anyOf/)" + std::to_string(i) + "\"}"; }, "]}"),
+        list_of(
+            R"({"anyOf": [)", count,
+            [](std::size_t i) { return R"({"$id":")" + std::to_string(i) + "\"}"; }, "]}"),
     };
     for (const std::string& text : shapes) {
         const auto parsed = js::parse(text);
@@ -710,15 +871,18 @@ int main() {
     every_keyword_of_the_table();
     every_reader_refuses_its_wrong_shapes();
     counts();
+    inexact_bounds_are_refused();
     bounds_keep_their_kind();
     anchors();
     ids();
+    malformed_ids_are_invalid_uris();
     options();
     text_that_is_not_utf8();
     refusals_come_in_document_order();
     unknown_keywords_hold_data();
     nested_to_the_limit();
     allocations_go_through_the_allocator();
+    references_go_through_the_allocator();
     memory_is_linear_in_the_input();
     checking_spells_no_pointer();
     the_smallest_items_stay_within_the_constant();

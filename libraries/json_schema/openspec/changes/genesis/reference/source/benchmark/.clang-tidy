@@ -1,0 +1,8 @@
+# The benchmark's programs inherit the superproject's configuration and switch
+# off one option, as ../example/.clang-tidy does for the examples, and for its
+# reason: main lets a std::bad_alloc or a stream's failure end the process.
+---
+InheritParentConfig: true
+CheckOptions:
+  - key: bugprone-exception-escape.CheckMain
+    value: 'false'

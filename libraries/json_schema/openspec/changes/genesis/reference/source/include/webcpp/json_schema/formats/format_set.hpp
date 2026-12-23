@@ -7,7 +7,7 @@
 /**
  The format set: the checks `format` calls, each under the name a schema gives it.
 
- @see "Formats", in the guide.
+ @see "Options", in the guide.
 */
 #ifndef WEBCPP_JSON_SCHEMA_FORMATS_FORMAT_SET_HPP
 #define WEBCPP_JSON_SCHEMA_FORMATS_FORMAT_SET_HPP
@@ -26,7 +26,7 @@ namespace webcpp::json_schema {
 
  The check must outlive every schema compiled with a set that holds it.
 
- @see "Formats", in the guide.
+ @see "Options", in the guide.
 */
 struct format_entry {
     /** The format's name, for example `date-time`. */
@@ -43,7 +43,7 @@ struct format_entry {
  failure is an error of kind `error_kind::format`; a name the set does not hold is an annotation
  only. The entries must outlive every schema compiled with them.
 
- @see "Formats", in the guide.
+ @see "Options", in the guide.
 */
 using format_set = std::span<const format_entry>;
 

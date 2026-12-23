@@ -1,0 +1,19 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+# The benchmark's programs, built in release and run by hand or by its driver,
+# never part of test or of a lane: a CI machine is not stable enough to time.
+# runner is jsonschema-benchmark's contract, for its schemas and instances;
+# micro needs no file, and runs on every target.
+project : requirements <library>/webcpp/json_schema//json_schema <variant>release ;
+
+import webcpp ;
+
+webcpp.targets native wasip2 wasip3 emscripten ;
+
+webcpp.link runner : implementation/runner.cpp ;
+webcpp.link micro : implementation/micro.cpp ;
+explicit runner micro ;

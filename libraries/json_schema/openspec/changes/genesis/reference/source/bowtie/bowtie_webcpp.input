@@ -1,0 +1,14 @@
+{"cmd": "start", "version": 1}
+{"cmd": "dialect", "dialect": "https://json-schema.org/draft/2020-12/schema"}
+{"cmd": "run", "seq": 1, "output": "flag", "case": {"description": "minimum", "schema": {"minimum": 2}, "tests": [{"description": "1", "instance": 1}, {"description": "3", "instance": 3}]}}
+{"cmd": "run", "seq": "2f", "output": "flag", "case": {"description": "a reference into the registry", "schema": {"$ref": "http://example.com/int"}, "registry": {"http://example.com/int": {"type": "integer"}}, "tests": [{"description": "a", "instance": "a"}, {"description": "1", "instance": 1}]}}
+{"cmd": "run", "seq": 3, "output": "flag", "case": {"description": "the registry of a case is its own", "schema": {"$ref": "http://example.com/int"}, "tests": [{"description": "1", "instance": 1}]}}
+{"cmd": "run", "seq": 4, "output": "flag", "case": {"description": "a registry that is refused", "schema": true, "registry": {"int": {"type": "integer"}}, "tests": [{"description": "1", "instance": 1}]}}
+{"cmd": "run", "seq": 5, "output": "annotations", "case": {"description": "annotations", "schema": {"$id": "http://example.com/a", "title": "t", "properties": {"x y": {"default": 1}}, "required": ["x y"]}, "tests": [{"description": "valid", "instance": {"x y": 2}}, {"description": "invalid", "instance": {}}]}}
+{"cmd": "dialect", "dialect": "http://json-schema.org/draft-04/schema#"}
+{"cmd": "run", "seq": 6, "output": "flag", "case": {"description": "draft 4's integer", "schema": {"type": "integer"}, "tests": [{"description": "1.0", "instance": 1.0}]}}
+{"cmd": "dialect", "dialect": "http://json-schema.org/draft-06/schema#"}
+{"cmd": "run", "seq": 7, "output": "flag", "case": {"description": "draft 6's integer", "schema": {"type": "integer"}, "tests": [{"description": "1.0", "instance": 1.0}]}}
+{"cmd": "dialect", "dialect": "http://json-schema.org/draft-03/schema#"}
+{"cmd": "stop"}
+{"cmd": "dialect", "dialect": "http://json-schema.org/draft-07/schema#"}

@@ -1,0 +1,62 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-testing]
+== Testing
+
+A program tests what it builds with json_schema as it tests any function: a
+schema compiled once, and instances against it, `is_valid` for the verdict
+and `validate` for the errors it expects, each error's `kind()` and
+`instance_location()` being stable.
+
+json_schema itself is tested by {n-tests} tests and {n-examples} examples,
+each built and run natively and for wasm32-wasip2, wasm32-wasip3 and
+emscripten, from the superproject's root:
+
+[source,bash]
+----
+b2 libs/json_schema/test libs/json_schema/example
+b2 toolset=clang-wasip2 testing.launcher=wasmtime libs/json_schema/test
+----
+
+Its evidence is the official JSON-Schema-Test-Suite, the superproject's
+submodule `third_party/libs/JSON-Schema-Test-Suite`, pinned at a commit. The
+runner of each dialect, `suite-draft2020-12` to `suite-draft4`, runs every
+test through `compile`, `is_valid` and `validate`. OpenAPI 3.0 has no suite:
+`suite-openapi3-0` runs the cases of draft 4 whose schemas are Schema Objects,
+and cases of its own. The verdict and output runners share
+`test/known_failures/<dialect>.json`. Each entry gives the reason and the
+expected diagnostic. A different failure, an unlisted failure, a listed
+test that passes or a missing listed test fails the run. The output runner
+checks reports for every compiled test. It compares each report's verdict
+with the validation result, checks the structure for the requested format,
+and applies the official output schema. A structural failure names the
+format and the JSON Pointer into the report. Disagreement among validation
+modes and invalid reports always fail the run. The runner records the list
+from a native run under explicit rules for each reason. The round-trip runner
+emits each compiled schema and compiles it again without the first registry, so
+that a document the emitter lost is not found there; its list also holds the
+schemas that the emitter refuses.
+
+The other tests prove the rest of the page: the numbers against an exact
+oracle, the regex backend against V8 (<<json_schema-regex>>), what each call
+allocates, hostile input, and one compiled schema shared by threads. The
+threads' tests also run under ThreadSanitizer, and the regex backends' under
+AddressSanitizer too, in lanes of their own.
+
+The lane `fuzz` gives the loader, and a schema with an instance, to libFuzzer
+on Linux, under AddressSanitizer and UndefinedBehaviorSanitizer, starting from
+the suite's cases. Beside no crash, it asks that a schema that compiles also
+loads, and that `is_valid` and every mode of `validate` agree. An input that
+ever failed is kept, and the test `fuzz_regressions` gives it to the library
+again on every target.
+
+`bowtie/` holds json_schema's harness for https://bowtie.report[Bowtie], which
+compares the JSON Schema implementations of many languages. Its transcript is
+an example, checked on every target; `b2 libs/json_schema/bowtie//bowtie` runs
+Bowtie itself against the harness's container.
+
+The matrix of every lane is at https://webcpporg.github.io/report/.

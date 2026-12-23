@@ -35,22 +35,41 @@ namespace webcpp::json_schema {
  The deepest nesting of schemas a compile reads by default; a schema nested deeper is
  `errc::schema_too_deep`.
 
- @note A starting value, not measured yet. The measured value is the largest power of two at which
- loading and compiling a schema nested that deep uses at most 1 MiB of memory on wasip2 at -O0.
+ Measured (test/measure/schema_depth_probe.cpp): the largest power of two at which loading,
+ compiling and validating `[]` against `{"items": ...}` nested that deep, then destroying it all,
+ peaks at most 1 MiB of the given allocators' memory on wasip2 at -O0, without the check against
+ the meta-schema, which adds its own validation: 1,587,727 bytes in all at 2,048 on wasip2. Nothing
+ recurses, so the bound is memory, never stack:
+
+ | Depth | wasip2, wasip3, emscripten (32-bit) | native, macOS (64-bit) |
+ | --- | --- | --- |
+ | 1,024 | 335,356 bytes | 410,844 bytes |
+ | 2,048 | 671,500 bytes | 689,628 bytes |
+ | 4,096 | 1,343,772 bytes | 1,378,300 bytes |
+
  @see "Limits", in the guide.
 */
-inline constexpr std::size_t default_max_schema_depth = 1024;
+inline constexpr std::size_t default_max_schema_depth = 2048;
 
 /**
  The deepest nesting of an instance a validation descends into by default; a value nested deeper
  is an error of kind `error_kind::depth_limit`.
 
- @note A starting value, not measured yet. The measured value is the largest power of two at which
- validating an instance nested that deep against the 2020-12 meta-schema uses at most 1 MiB of
- validation memory on wasip2 at -O0.
+ Measured (test/measure/meta_depth_probe.cpp): the largest power of two at which validating
+ `{"properties": ...}` nested that deep against the 2020-12 meta-schema, with `collect::errors`,
+ peaks at most 1 MiB of the validation's memory on wasip2 at -O0. Each level runs the meta-schema's
+ `$dynamicRef`, its `allOf` and the applicator vocabulary's loops, some frames a level:
+
+ | Depth | wasip2, wasip3, emscripten (32-bit) | native, macOS (64-bit) |
+ | --- | --- | --- |
+ | 256 | 303,480 bytes | 467,496 bytes |
+ | 512 | 522,664 bytes | 847,544 bytes |
+ | 1,024 | 1,234,744 bytes | 1,892,424 bytes |
+ | 2,048 | 2,120,128 bytes | 3,424,096 bytes |
+
  @see "Limits", in the guide.
 */
-inline constexpr std::size_t default_max_depth = 1024;
+inline constexpr std::size_t default_max_depth = 512;
 
 /**
  What a compile does with a keyword that no dialect, vocabulary or user vocabulary it reads knows.
@@ -70,7 +89,10 @@ enum class unknown_keywords : std::uint8_t {
     /** Inert, in every dialect: it neither asserts nor annotates. */
     ignore,
 
-    /** `errc::unknown_keyword`, naming the keyword, in every dialect. */
+    /**
+     `errc::unknown_keyword`, naming the keyword, in every dialect, but for a name that starts with
+     `x-`, an extension, which is as its dialect says.
+    */
     reject,
 };
 
@@ -90,13 +112,14 @@ template <traits Traits>
 struct basic_compile_options {
     /**
      The user's documents, looked up by references after the document's own resources; a compile
-     also keeps in it the meta-schemas it compiles, for later compiles.
+     also keeps in it the official meta-schemas it compiles, for later compiles.
     */
     basic_registry<Traits>* registry = nullptr;
 
     /**
-     Asked once for each absolute URI that neither the document, the registry nor the bundled
-     meta-schemas know; without it such a URI is `errc::unresolvable_reference`.
+     Asked for each absolute URI that neither the document, the registry nor the bundled
+     meta-schemas know, once, and once more for one that a custom meta-schema refers to too; without
+     it such a URI is `errc::unresolvable_reference`, or `errc::unknown_dialect` in a `$schema`.
     */
     std::optional<resolver_ref> resolver{};
 
@@ -123,14 +146,35 @@ struct basic_compile_options {
     bool content_assertion = false;
 
     /**
-     The step budget of each search of a `pattern` or a `patternProperties` key, 0 for the regex
-     policy's default; past it the search stops, an error of kind `error_kind::pattern_limit`.
+     The step budget of each search of a `pattern` or a `patternProperties` key, in the regex
+     backend's steps; 0, the default, means 10,000,000 plus 64 per byte of the text, and there is
+     no unlimited budget.
 
-     @note The step is the configured backend's unit, as webcpp::regex counts it, and no bound on
-     time or memory: on SRELL, backtracking failures of groups and alternatives from one start
-     position; on Boost.Regex, iterator steps per search; `std::regex` reads no budget.
+     Past it the search stops, an error of kind `error_kind::pattern_limit`, and the instance is
+     invalid. A higher budget lets a slow pattern finish, and lets a hostile text take as much
+     longer: raise it for schemas and instances you trust.
+
+     @note The step is the backend's own unit: with the default backend, Boost.Regex, a step of
+     its matcher's iterator over the text's code points.
     */
     std::size_t regex_step_budget = 0;
+
+    /**
+     The bounds of every pattern, given to lexical's walk: a longer or deeper pattern is
+     `errc::unsupported_regex`.
+
+     A `max_nesting` above lexical's ceiling of 64 is clamped to it,
+     and the compile says so.
+    */
+    json_schema::regex_limits regex_limits = {};
+
+    /**
+     The reasons a pattern may be dangerous for and still compile, combined with `|`: none by
+     default, so that a pattern the backend is not proven safe for is `errc::dangerous_regex`.
+
+     `explain` lists each accepted pattern with its reasons.
+    */
+    regex_danger accept_dangerous_regex = regex_danger::none;
 
     /** What a keyword no dialect or vocabulary read knows becomes. */
     unknown_keywords unknown = unknown_keywords::dialect_default;
@@ -138,20 +182,42 @@ struct basic_compile_options {
     /**
      Whether 2019-09 and 2020-12 read `definitions` and `dependencies` as drafts 4 to 7 do, as
      `$defs` and as `dependentRequired` and `dependentSchemas`; else they are unknown keywords.
+
+     Both names of one keyword in one schema are `errc::duplicate_keyword`: `definitions` beside
+     `$defs`, or `dependencies` beside the one its members are entries of.
     */
     bool compatibility_keywords = true;
 
     /**
-     Whether each resource is validated against its meta-schema first; a violation is
-     `errc::meta_schema_violation`, naming where the schema breaks it.
+     Whether a compile validates the schema, and each document it reaches, against its
+     meta-schema first; a violation is `errc::meta_schema_violation`, naming where the schema breaks
+     it.
+
+     A compile compiles the meta-schema for it, an official one once for a `registry`. A load never
+     does.
     */
     bool validate_schema = true;
 
     /** The user vocabularies whose keywords the compile reads, as active as each one says. */
     std::span<const basic_vocabulary<Traits>> vocabularies = {};
 
-    /** The deepest nesting of schemas the compile reads; deeper is `errc::schema_too_deep`. */
+    /**
+     The deepest nesting of schemas the compile reads; deeper is `errc::schema_too_deep`.
+
+     It also bounds the schemas applied to one value one from another, through `$ref`,
+     `$dynamicRef`, `allOf` and the other keywords that stay on the value: `validate` records an
+     error for each, with its whole path, so a failure at the end of such a chain costs the square
+     of its length.
+    */
     std::size_t max_schema_depth = default_max_schema_depth;
+
+    /**
+     The budget of the scope analysis used to recheck a possible cycle or a long chain.
+
+     Past it the compile returns @ref errc::schema_analysis_limit. Zero allows only the first
+     check, which accepts a schema when all candidate paths are safe.
+    */
+    std::size_t max_schema_analysis_steps = 1'048'576;
 };
 
 /** The compile options of the default traits. */
@@ -177,7 +243,10 @@ struct basic_validate_options {
 
     /**
      The deepest nesting of the instance the validation descends into; a value deeper is an error
-     of kind `error_kind::depth_limit`, and its branch fails.
+     of kind `error_kind::depth_limit`, and the instance is invalid.
+
+     A higher limit accepts deeper instances, and lets a hostile one take as much more memory:
+     raise it for instances you trust.
     */
     std::size_t max_depth = default_max_depth;
 };

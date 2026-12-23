@@ -109,7 +109,7 @@ decisions after approval"; REL marks `WEBCPP_RELEASE_DESIGN.md`.
 | D9 | One engine compiled at runtime into an instruction list; `validate` only runs it; no separate interpreter; the suite is the oracle; build-time compilation out of scope | 7, 20 |
 | D10 | `format` follows each dialect by default (annotation in 4 to 2020-12, assertion in v1); `format_assertion` forces assertion with the extensible set from the options; the suite runs both ways | 10 |
 | D11 | Regex engine: `webcpp::regex`, whose default backend is SRELL through the mirror; the policy stays a template parameter, and its default, `webcpp_regex`, is the only one shipped | 4.2, 3 |
-| D12 | URLs: Boost.URL, extended, never reimplemented; a program using the default URL policy links `/boost//url`; json_schema stays header-only | 4.2, 8 |
+| D12 | URLs: Boost.URL parses URIs, the URL policy resolves and normalizes them, and a program using the default policy links `/webcpp//boost_url`; json_schema stays header-only | 4.2, 8 |
 | S1 | Pipeline `boost::json -> load -> IR -> compile -> plan -> validate -> events -> output`, `IR -> emit(dialect)`; the components; policies grouped in one `traits`; `load`/`compile`/`validate` return `boost::system::result`; a throwing form only when exceptions are enabled | 3, 4 |
 | S2 | `js::validator`, `js::validator_for<D...>`, `js::basic_validator<Traits, D...>`; `compile(doc, compile_options, allocator)` with designated initializers; the compiled schema self-contained, immutable, thread-safe; `is_valid` allocation-free on the common path; `validate(instance, validate_options, allocator)` returning an `outcome` with `errors()` and `to_json(format, storage_ptr)`; hook and resolver are function references; `schema->ir()`; `js::emit` | 4 |
 | S3 | A pattern compiled once, at compile, through webcpp::regex, an invalid pattern fails compile, a runaway search is a validation error; Boost.URL as D12; locale header on every target with exceptions, refused by name under `WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS`; numbers read exactly from text through a `basic_parser` handler, a `double` converted once, `Number` a parameter (`decimal64_t` default), integers exact, `multipleOf` exact | 4.2, 4.4, 12 |
@@ -268,6 +268,10 @@ enum class errc : int {
     unrepresentable = 18,       // emit: the target dialect cannot express a node
     output_not_collected = 19,  // to_json: a format needs more than validate collected
     vocabulary_conflict = 20,   // a user keyword's name is taken in a resource
+    unsupported_regex = 21,     // a valid pattern the regex backend cannot run
+    dangerous_regex = 22,       // a pattern the backend is not proven safe for
+    duplicate_keyword = 23,     // a keyword under its old name and its new one (section 6.2)
+    schema_analysis_limit = 24, // the reachability analysis ran out of steps
 };
 
 const boost::system::error_category& error_category() noexcept;   // "webcpp.json_schema"
@@ -414,13 +418,12 @@ concept url_policy = requires(std::string_view base, std::string_view ref,
 };
 
 template <std::size_t Capacity = 4096>
-struct boost_url { static constexpr std::size_t capacity = Capacity; /* boost::urls::
-    parse_uri_reference, resolve into a static_url<Capacity>, normalize */ };
+struct boost_url { static constexpr std::size_t capacity = Capacity; /* parsed by Boost.URL,
+    joined as 5.2.2 to 5.2.4 say, normalized in the caller's static_string<Capacity> */ };
 ```
 
-Resolution writes into a fixed buffer on the stack, then into the schema's
-allocator; Boost.URL's own types never allocate on the heap here. A URI
-longer than the capacity is `errc::invalid_uri`.
+Resolution writes into the caller's fixed buffer without allocation. If the
+joined URI exceeds the capacity, the loader reports `errc::invalid_uri`.
 
 ### 4.3 Dialects (`dialects/dialect.hpp`)
 
@@ -508,6 +511,7 @@ struct basic_compile_options {
     bool validate_schema = true;                     // S5: check against the meta-schema
     std::span<const basic_vocabulary<Traits>> vocabularies = {};
     std::size_t max_schema_depth = default_max_schema_depth;
+    std::size_t max_schema_analysis_steps = 1'048'576;
 };
 
 enum class collect : std::uint8_t { errors, errors_and_annotations, everything };
@@ -694,7 +698,7 @@ public:
     result<void> add(std::string_view uri, const boost::json::value& document);
     result<void> add(std::string_view uri, const basic_parsed_json<Traits>& document);
 
-    bool contains(std::string_view uri) const noexcept;
+    bool contains(std::string_view uri) const;
     allocator_type get_allocator() const noexcept;
 };
 using registry = basic_registry<default_traits>;
@@ -775,10 +779,12 @@ enum class unrepresentable : std::uint8_t {
 struct emit_options {
     unrepresentable on_unrepresentable = unrepresentable::error;
     bool write_schema_keyword = true;          // $schema at the root (none for OpenAPI 3.0)
-    boost::json::storage_ptr storage = {};
+    std::optional<boost::json::storage_ptr> storage{};   // empty: an arena `emitted` owns
+    std::pmr::memory_resource* scratch = nullptr;        // null: the default resource
 };
 
-struct emitted {
+struct emitted final {                // moves, is not copied; frees its values, then the arena
+    std::shared_ptr<arena_type> storage;   // null when the options name a storage
     boost::json::value schema;
     boost::json::object components;   // OpenAPI 3.0 only: the shared nodes, which the
                                       // caller places under components/schemas
@@ -1056,10 +1062,11 @@ reused. `basic_document::check()` verifies 1 to 11, 13 and 15.
    (S3). `multiple_of` is greater than zero. `count` values are integers
    (draft 6 on accepts `2.0`).
 8. **Text.** Strings are valid UTF-8.
-9. **Resources.** Resource 0 is the root's. Each has an absolute, normalized
-   base URI without fragment (`urn:webcpp:root` when none is given), unique
-   in the document. Each node belongs to exactly one resource; a resource's
-   root node has pointer `empty_pointer`.
+9. **Resources.** Resource 0 is the root's. Each has a normalized base URI
+   that is an RFC 3986 absolute URI (section 4.3), so without fragment
+   (`urn:webcpp:root` when none is given), unique in the document. Each node
+   belongs to exactly one resource; a resource's root node has pointer
+   `empty_pointer`.
 10. **Anchors.** A plain name is unique within its resource, and so is a
     dynamic one; the target belongs to the anchor's resource.
 11. **Values.** Every value lives in the document's storage and is immutable
@@ -1166,6 +1173,12 @@ payloads, constants by JSON equality, numbers by value, the reached graph
 including cycles), ignoring `name`, `source`, pointers and resource URIs: the
 emitter's round trip test (section 16.4).
 
+It follows lone references and singleton `allOf` schemas as transparent
+edges. A singleton `allOf` beside other keywords compares as a reference to
+its child. Bookended dynamic references compare both the initial target's
+structure and the target selected by the outermost binding on each path.
+Transparent edges still enter their resources' dynamic scopes.
+
 ### 5.5 The freeze
 
 At the end of E1 the IR headers (`ir/*.hpp` but `equivalent.hpp`) and the
@@ -1208,10 +1221,11 @@ OpenAPI 3.0.
 | Source | Dialects | IR |
 | --- | --- | --- |
 | boolean schema | 6, 7, 19, 20 | node `always_valid` / `never_valid` |
-| boolean schema | 4, OA | `errc::not_a_schema` |
+| boolean schema | 4, OA | `errc::not_a_schema`, but in `additionalProperties` and 4's `additionalItems`: the node, as in 6 |
 | `id` (4), `$id` (6 on) without fragment | 4, 6, 7, 19, 20 | a new resource, URI resolved against the enclosing base |
 | `"$id": "#name"`, `"id": "#name"` | 4, 6, 7 | a plain anchor |
 | `$id` with an empty fragment | 19, 20 | accepted, fragment dropped; a non-empty fragment is `errc::invalid_uri` |
+| `$id` that is not an RFC 3986 URI-reference | 4, 6, 7, 19, 20 | `errc::invalid_uri` at the `$id` |
 | `$anchor` | 19, 20 | a plain anchor |
 | `$dynamicAnchor` | 20 | a dynamic anchor and a plain anchor of the same name |
 | `"$recursiveAnchor": true` | 19 | `resource::recursive_anchor`, and a dynamic anchor named `""` |
@@ -1231,8 +1245,8 @@ OpenAPI 3.0.
 | `exclusiveMaximum: n` | 6, 7, 19, 20 | `exclusive_maximum n` (and the minimum pair likewise) |
 | `dependencies` | 4, 6, 7; 19, 20 with `compatibility_keywords` | each member: an array to a `dependent_required` entry, a schema to a `dependent_schemas` entry, both named `dependencies`; otherwise `unknown` |
 | `dependentRequired`, `dependentSchemas` | 19, 20 | `dependent_required`, `dependent_schemas` |
-| `type` with `integer` | 4 | `integer_by_value = false` (`1.0` is not an integer) |
-| `type` | others | `integer_by_value = true` |
+| `type` with `integer` | 4 | `integer_by_value = false` (`1.0` is not an integer; an integral double at most -2^63 or at least 2^64 is) |
+| `type` | others, and 4 without `integer` | `integer_by_value = true` |
 | `contains` | 6, 7, 19 | `annotates_items = false` |
 | `contains` | 20 | `annotates_items = true` |
 | `minContains`, `maxContains` | 19, 20 | `min_contains`, `max_contains` |
@@ -1246,10 +1260,19 @@ OpenAPI 3.0.
 | `discriminator`, `example`, `xml`, `externalDocs` | OA | their annotation kinds |
 | a known keyword of a vocabulary the resource's meta-schema leaves out | 19, 20 | `unknown` (S4; `vocabulary.json`) |
 | unknown keyword | 19, 20 | `unknown` (annotation by default) |
-| unknown keyword | 4, 6, 7 | `unknown` (no annotation: these dialects have no annotation output) |
+| unknown keyword | 4, 6, 7 | `ignored` (no annotation: these dialects have no annotation output; PD2) |
 | unknown keyword but `x-` | OA | `errc::unknown_keyword` by default (the Schema Object lists what it supports) |
 | `$schema`, `$vocabulary` | all | the resource's dialect and vocabularies, not keywords |
 | a user vocabulary's keyword, active (4.8) | all | `user` |
+
+In 19 and 20, an older name beside the new name of the same keyword is
+`errc::duplicate_keyword` at the older one: `definitions` beside `$defs`, and
+`dependencies` beside `dependentRequired` when it has an array, or beside
+`dependentSchemas` when it has a schema. A node holds one keyword of a kind
+(invariant 4), and neither may be dropped (the owner's decision of
+2026-12-17: the frozen invariant stays). An array of `dependencies` is read
+with the validation vocabulary and a schema with the applicator one; an empty
+`dependencies` is `ignored`.
 
 A schema inside an unknown keyword is not loaded unless a reference reaches
 it; then it is loaded at that point, and an `$id` inside it does not
@@ -1288,10 +1311,10 @@ struct block { std::uint32_t first, count; ir::node_id node; std::uint32_t flags
 | Category | Instructions (E1 marks the core subset E1 builds) |
 | --- | --- |
 | Assertion | `fail` (false schema), `assert_type`, `assert_const`, `assert_enum`, `assert_multiple_of`, the four bounds, `assert_length`, `assert_pattern`, `assert_item_count`, `assert_unique`, `assert_property_count`, `assert_required`, `assert_dependent_required` (E1); `assert_format`, `assert_content`, `call_user`, `assert_enum_hash` (E5) |
-| Annotation | `annotate` (meta-data, `unknown`, format and content annotations, a user keyword that annotates) (E2) |
+| Annotation | `annotate` (meta-data, `unknown`, format and content annotations, a user keyword that annotates), the last instructions of a block; the loops annotate what they computed themselves (E2) |
 | Logical | `all_of`, `any_of`, `one_of`, `not`, `if_then_else` (E1) |
-| Loop | `loop_properties` (properties, patternProperties and additionalProperties fused: name table, then patterns, then the rest), `loop_property_names`, `loop_dependent_schemas`, `loop_items` (prefix blocks and the rest), `loop_contains` (with its bounds) (E1); `loop_unevaluated_properties`, `loop_unevaluated_items` (E2) |
-| Control | `type_guard` (skip the rest of the block unless the instance has a type), `return` (E1); `jump` (`$ref`), `dynamic_jump`, `enter_resource`, `leave_resource`, `mark_evaluated` (E2) |
+| Loop | `loop_properties` (properties, patternProperties and additionalProperties fused: name table, then patterns, then the rest), `loop_property_names`, `loop_dependent_schemas`, `loop_items` (prefix blocks and the rest), `loop_contains` (with its bounds) (E1); `loop_unevaluated_properties`, `loop_unevaluated_items`, and in a scope of theirs the loops mark what they evaluate (E2) |
+| Control | `type_guard` (skip the rest of the block unless the instance has a type), `return` (E1); `jump` (`$ref`), `dynamic_jump` (E2) |
 
 Fused instructions and the optimizations of S6 (fused type checks, a large
 `enum` as a hash table on a hash consistent with JSON equality, `required`
@@ -1358,12 +1381,13 @@ evaluate properties (`properties`, `patternProperties`,
 (`prefixItems`, `items`, `contains` when `annotates_items`, a nested
 `unevaluatedItems`).
 
-- **E2:** only contributors in such a scope emit `mark_evaluated(instance
-  location, name or index)` into a mark stack; `checkpoint` and `rewind`
-  around each branch drop the marks of a branch that failed; the
-  `loop_unevaluated_*` instruction applies its schema to every member or item
-  without a mark at its instance location. A schema without `unevaluated*`
-  pays nothing.
+- **E2:** in such a scope, the loops of the contributors mark the members or
+  items they evaluated, as ranges of indices, on a mark stack; a frame that
+  fails, a frame that runs on a member or an item, and `not` take their marks
+  back as they end; the `loop_unevaluated_*` instruction applies its schema to
+  every member or item no mark of its node's block covers. An `anyOf` and a
+  `contains` in a scope run in full in `is_valid` too. A schema without
+  `unevaluated*` pays nothing.
 - **E5:** when every contributor is static (names, patterns, "all", reached
   only through `allOf` and `$ref`), the loop gets a compile-time filter and
   no marks are emitted, as Blaze does (R 6.2).
@@ -1372,29 +1396,36 @@ evaluate properties (`properties`, `patternProperties`,
 
 `ref` compiles to `jump` to the target's block; a recursive schema is a loop
 of the plan. A `dynamic_ref` that is not bookended is a plain `jump`; one that
-is becomes `dynamic_jump(anchor)`, and only then does the plan carry
-`enter_resource`/`leave_resource` at resource roots, to keep the dynamic
-scope (S5). At run time `dynamic_jump` takes the outermost resource of the
+is becomes `dynamic_jump(anchor)`, and only then does the plan list the
+dynamic anchors looked up and flag the blocks of their resources, whose
+frames keep the dynamic scope: a frame enters its resource, unless it is
+there, and its end leaves it (S5). At run time `dynamic_jump` takes the outermost resource of the
 scope that holds a dynamic anchor of that name (2020-12), or applies
 2019-09's `$recursiveAnchor` rule for `form = recursive`; the suite is the
 oracle for both.
 
-Before lowering, the compiler builds the graph of in-place edges (the
-applicators of 7.4 and `not`; every keyword that descends into a member, an
-item, a property name or decoded content consumes) and refuses a cycle made
-of in-place edges alone with `errc::reference_cycle`, naming the keyword
-locations around it (S5). A `$dynamicRef` adds an edge to every candidate.
-Reaching one node twice without a cycle is fine
-(`infinite-loop-detection.json`).
+Before lowering, the compiler checks in-place calls, including `not`.
+Its first graph shares the candidates of a `$dynamicRef` by name. A
+possible failure is rechecked from the root, with a node and its
+outermost bindings making up a state. A call on a child instance can
+reach another state but cannot close an in-place cycle or extend an
+in-place chain. A cycle of reachable in-place states is
+`errc::reference_cycle`, naming the keyword locations around it (S5).
+If discovery exceeds `max_schema_analysis_steps`, compile reports
+`errc::schema_analysis_limit`. Reaching one state twice by different
+paths does not form a cycle (`infinite-loop-detection.json`).
 
 ### 7.6 The depth limit
 
 `validate_options::max_depth` bounds instance nesting: descending past it is
-an error of kind `depth_limit` at that instance location, and that branch
-fails. `default_max_depth` is measured, not chosen: the largest power of two
+an error of kind `depth_limit` at that instance location, and the instance is
+invalid, wherever in the schema it is; so is one whose pattern's search
+reaches its step budget or the engine's own cap (`../specs/json_schema/spec.md`, "A limit reached
+rejects the instance"). `default_max_depth` is measured, not chosen: the largest power of two
 at which validating the 2020-12 meta-schema against an instance nested to that
 depth uses at most 1 MiB of validation memory on wasip2 at `-O0`. The
-expectation is about 1024. `default_max_schema_depth` is measured the same way
+expectation was about 1024; measured, it is 512 (522,664 bytes at 512,
+1,234,744 at 1,024). `default_max_schema_depth` is measured the same way
 on the loader and the compiler.
 
 ## 8. References and the registry
@@ -1402,6 +1433,8 @@ on the loader and the compiler.
 ### 8.1 Base URIs and identification
 
 The root's base URI is `compile_options::base_uri`, else `urn:webcpp:root`.
+The loader merges against the supplied retrieval path when resolving a relative
+reference against that base. It uses the normalized retrieval URI for lookup.
 Each `$id` (or `id`) opens a resource whose URI is resolved against the
 enclosing base by the URL policy (D12) and normalized (RFC 3986 section
 6.2.2); a trailing empty fragment is dropped. A node is reachable by its
@@ -1440,23 +1473,33 @@ themselves.
 
 ### 8.4 Meta-schema validation at compile
 
-With `validate_schema` (the default), `compile` validates each resource
-against its meta-schema, compiled once per compile call; a registry given in
+With `validate_schema` (the default), `compile` validates each document, the
+schema and those the registry or the resolver give it, against its root's
+meta-schema before it walks it, the meta-schema compiled once per compile call; a registry given in
 the options keeps the compiled meta-schemas for later compiles (it is the
 user's object, so this is no global state; a registry is not written by two
 threads at once). A violation is `errc::meta_schema_violation` whose `where`
 is the first error's instance location in the schema and whose `what` is its
 keyword (S5).
 
+Both runs of the check use the numbers kept by `parse`, in the document
+being checked and in the meta-schema's equality operands. When a numeric
+assertion needs a number the traits cannot represent, the check ends with
+`errc::invalid_number` at the number's source.
+
 ### 8.5 `$vocabulary`
 
 Read only from a meta-schema (2019-09, 2020-12). A required (`true`)
 vocabulary the validator does not know, official or user, is
 `errc::unknown_vocabulary` naming its URI; an optional unknown one is
-ignored; a known vocabulary left out switches its keywords to `unknown` for
-every resource using that meta-schema; `format-assertion` sets
-`format_payload::assertion` (S4). Vocabularies are not inherited through
-`$ref`.
+ignored; a known one is read whether it is required or not; a known
+vocabulary left out switches its keywords to `unknown` for
+every resource using that meta-schema, but for the core one, always read;
+`format-assertion` sets `format_payload::assertion` (S4). Without a
+`$vocabulary`, every vocabulary of the dialect is read. Vocabularies are not
+inherited through `$ref`. The dialect is the one the meta-schema's own
+`$schema` names, through a chain of custom ones of at most
+`max_schema_depth`, followed in a loop.
 
 ## 9. Output and messages
 
@@ -1553,15 +1596,36 @@ with `boost::locale::format`. It links `/boost//locale`, needs exceptions
 | `type` with several types | array | array | array | array | one type plus `nullable: true`, else `anyOf` of single types |
 | `const_` | `const` | `const` | `const` | `enum: [v]` | `enum: [v]` |
 | `unevaluated_*` | as is | as is | unrepresentable | unrepresentable | unrepresentable |
+| `minContains`, `maxContains` | as is | as is | unrepresentable | unrepresentable | unrepresentable |
 | boolean nodes | `true`/`false` | likewise | likewise | `{}` / `{"not": {}}` | likewise |
 | `contains`, `if_`, `property_names` | as is | as is | as is (6: no `if`) | unrepresentable | unrepresentable |
-| annotations, `unknown` | as is | as is | as is | as is | `x-` names only, else unrepresentable |
-| `user` | its `write`, else the value | likewise | likewise | likewise | likewise |
+| `unknown` | as is | as is | as is | as is | `x-` names only, else unrepresentable |
+| `user` | its `write`, else the value | likewise | likewise | likewise | `x-` names only, else unrepresentable |
 
 Unrepresentable means `errc::unrepresentable` naming the node, or under
 `unrepresentable::drop` the keyword is left out and its name added to the
-node's `"x-webcpp-dropped"` array (S9). `ignored` keywords are written back
-only into their own dialect.
+node's `"x-webcpp-dropped"` array (S9). New names follow an existing array
+of strings. A replacement of another kind of value reports
+`x-webcpp-dropped` as well. With no new drops the existing value is
+written as an ordinary annotation. `ignored` keywords are written back
+only into their own dialect among the JSON Schema targets. OpenAPI 3.0
+omits them so that an ignored value cannot become an active field.
+
+OpenAPI's `example`, `xml`, `discriminator` and `externalDocs` are available
+as unknown keywords when written from JSON Schema into another JSON Schema
+dialect. Draft 4 and OpenAPI 3.0 omit empty `required`. Draft 4 omits empty
+property-dependency lists. Drafts 4 to 7 keep only the first occurrence of
+each `enum` value under JSON equality. Drafts 4 to 7 and OpenAPI 3.0 append an
+always-false `allOf` clause for an empty `enum`.
+
+OpenAPI 3.0 writes a single type as a string, adds `items: {}` to a declared
+array with no item constraint and supplies it in generated array branches of
+`anyOf`. It retains the node's own `items` where that constraint has a form.
+The OpenAPI 3.0 form list excludes `patternProperties`, `contentEncoding`,
+`contentMediaType` and `contentSchema`. A restrictive `additionalProperties`
+has no form beside nonempty `patternProperties`, for the same reason that
+`items` beside `prefixItems` has none. A reference with an emitted sibling
+is written in `allOf`, even when the sibling is an annotation or a drop report.
 
 ### 11.2 Sharing, cycles, order
 
@@ -1571,6 +1635,15 @@ only into their own dialect.
   convention, ZOD 7). Every IR `ref` is written as a `$ref` to its target's
   location. Resources of other documents are embedded with their `$id`, in
   the target's forms.
+- In OpenAPI 3.0 the root's named definitions, extracted nodes and embedded
+  resources go into `emitted::components`, for `components/schemas`. The
+  emitter replaces a definition name outside `[A-Za-z0-9._-]+` with an
+  available `__schema<N>` before it writes any references. If the emitted
+  root needs a reference, it is also extracted, and `emitted::schema`
+  holds its component reference.
+- A generated definition of a boolean schema is a literal in dialects that
+  support it. When an object is needed to carry an identifier or anchor, its
+  `allOf` contains the literal as its only child.
 - Keys follow the IR's keyword order (invariant 5), with `$schema`, `$id`,
   `$anchor`, `$dynamicAnchor` first; the output is identical for the same
   IR, byte for byte once serialized.
@@ -1594,7 +1667,10 @@ output is checked against zod's own `toJSONSchema` (S9).
   modelling `number` (4.2); `decimal128_t` for bignums (S3).
 - **Schema numbers** are exact (invariant 7): integers stay `int64_t` or
   `uint64_t`; other numbers come from the lexeme through `parse`, else from
-  the double's shortest round-trip text.
+  the double's shortest round-trip text. A bound that needs more precision than
+  the selected type provides fails with `errc::invalid_number`. The 2020-12
+  suite's optional bignum minimum needs 17 digits from its double. The default
+  `decimal64_t` refuses it and `decimal128_t` can represent it exactly.
 - **Instance numbers** come from the `boost::json::value`: `int64_t` and
   `uint64_t` exactly. An instance `double` is read once as the decimal its
   shortest round-trip representation denotes (at most 17 digits, in a
@@ -1645,13 +1721,14 @@ output is checked against zod's own `toJSONSchema` (S9).
 ## 14. Allocation
 
 - **Two allocators** (S2): the schema's, given to `load` and `compile`,
-  holds the IR, the plan, the constants, the compiled regexes (through
-  `webcpp::regex::basic_regex`'s `Allocator`) and the `shared` control block
-  (`std::allocate_shared`); the validation's, given to `validate` and
+  holds the IR, the plan, the constants, the regex emitter's output, the walk's scratch
+  and the `shared` control block (`std::allocate_shared`); the validation's, given to `validate` and
   `is_valid`, holds the frames, the marks, the dynamic scope, the collected
   events, the error strings, the messages and a search's state (through
-  `match_results`); nothing allocates outside the two on the default backend
-  (regex's guarantee 4). `to_json` writes into the `storage_ptr` it is given.
+  `match_results`). Boost.Regex allocates its compiled program and backtracking
+  stack through global `operator new`. Suite compiles measured up to 10 such
+  allocations per pattern. Longer patterns can allocate more. D5 gives the bounds.
+  `to_json` writes into the `storage_ptr` it is given.
 - **pmr by default** (W alloc): `std::pmr::polymorphic_allocator<std::byte>`.
   Boost.JSON allocates through `detail::json_resource`, a header-only adapter
   from `std::pmr::memory_resource` to `boost::container::pmr::memory_resource`
@@ -1659,20 +1736,23 @@ output is checked against zod's own `toJSONSchema` (S9).
   given as a non-owning `storage_ptr`, so no counted resource is created
   with `operator new`, and `boost::container::pmr`'s compiled globals are
   never used. A non-pmr allocator type gets the same adapter over it.
-- **`is_valid` allocates nothing on the common path** (S2): its frames, marks
-  and dynamic scope start in inline buffers; only a nesting past them
-  allocates, in the validation's allocator.
+- **`is_valid` allocates nothing on the common path** (S2). Its frames, evaluated
+  marks and sets, dynamic scope, equality scratch, and property name storage
+  start inline. Scratch that spills uses the validation allocator. Instance
+  depth alone does not bound the active frames or the evaluated sets.
 - **No recursion on input depth** anywhere: loader, compiler, VM, renderers,
   emitter, `equivalent`, `check`.
 - **Policies included** (S2): a policy allocates only through the allocator
-  it is given (the concepts take it). The URL policy works in a stack buffer.
+  it is given (the concepts take it), with the Boost.Regex exception above.
+  The URL policy works in a stack buffer.
 - **Proof:** `test/allocation_test.cpp` replaces `operator new` for itself and
   counts zero global allocations across `parse`, `compile` and `validate` of
-  the suite's schemas, with counting resources upstream of both allocators,
-  and zero allocations of any kind in `is_valid` within the inline depth. Its
-  exceptions, stated on the page: what the user's resolver, hook, format or
-  vocabulary functions allocate, and Boost.Locale's own allocations in the
-  optional header.
+  the suite's pattern-free schemas, with counting resources upstream of both allocators,
+  and checks the inline frame boundary in `is_valid`. `test/unevaluated_test.cpp`
+  checks inline coverage of disjoint `contains` matches and spilling for a larger array.
+  For schemas with patterns it measures the global compile and search allocations separately.
+  The page also lists allocations in user callbacks and in the optional
+  Boost.Locale header.
 
 ## 15. Targets
 
@@ -1777,8 +1857,8 @@ not failed.
   Boost.JSON's recursive destruction; parsed text needs
   `parse_options::max_depth` raised) gives a `depth_limit` error, no stack
   overflow, on every target (S10); a schema nested 100,000 levels gives
-  `schema_too_deep`; a chain of 100,000 in-place `$ref`s compiles or fails
-  as a value; catastrophic patterns give `pattern_limit`; an in-place
+  `schema_too_deep`; a chain of 100,000 in-place `$ref`s gives
+  `schema_too_deep`, and runs with the limit raised; catastrophic patterns give `pattern_limit`; an in-place
   reference cycle gives `reference_cycle`.
 
 ### 16.6 Fuzzing

@@ -15,12 +15,18 @@ webcpp.targets native wasip2 wasip3 emscripten ;
 webcpp.headers-alone json_schema : ../include : json_schema.hpp json_schema/*.hpp ;
 webcpp.headers-alone json_schema : ../include : json_schema/detail/memory/*.hpp ;
 
-# config.hpp defines WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS exactly when the build
-# has no exceptions, and keeps it when a developer defines it in a build
-# that has them.
+# config.hpp defines WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS exactly when webcpp has
+# no exceptions, and keeps it when a developer defines it in a build that has
+# them.
 webcpp.compile config : config_test.cpp ;
 webcpp.compile config_developer_defined : config_test.cpp
-  : <define>WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS <define>WEBCPP_TEST_JSON_SCHEMA_DEVELOPER_DEFINED ;
+  : <define>WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
+    <define>WEBCPP_TEST_JSON_SCHEMA_DEVELOPER_DEFINED ;
+# WEBCPP_NO_EXCEPTIONS, which a developer defines for every webcpp library at
+# once, defines WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS in a build that has
+# exceptions.
+webcpp.compile config_all_off : config_test.cpp
+  : <define>WEBCPP_NO_EXCEPTIONS <define>WEBCPP_TEST_JSON_SCHEMA_ALL_OFF ;
 
 webcpp.run errors : errors_test.cpp ;
 # result::value() of an error raises it, which this test catches.
@@ -48,7 +54,8 @@ webcpp.run numbers_oracle : numbers_oracle_test.cpp
   : <define>"\"WEBCPP_TEST_JSON_SCHEMA_NUMBERS=\\\"$(.numbers)\\\"\""
     [ webcpp.data $(NUMBERS) ] <dependency>numbers/oracle.txt ;
 webcpp.generated numbers_oracle : numbers/oracle.py : : numbers/oracle.txt ;
-webcpp.lane oracle : generated-numbers_oracle ;
+webcpp.lane oracle : generated-numbers_oracle generated-regex_suite
+    generated-regex_fuzz generated-meta_schemas ;
 
 webcpp.headers-alone json_schema : ../include : json_schema/detail/json/*.hpp ;
 # Values nested 10^6 levels deep need more memory than emscripten's fixed
@@ -58,6 +65,14 @@ webcpp.run equality : equality_test.cpp : $(.deep) ;
 webcpp.run deep_copy : deep_copy_test.cpp : $(.deep) ;
 webcpp.run pointer : pointer_test.cpp : $(.deep) ;
 webcpp.run utf8 : utf8_test.cpp ;
+
+# RFC 3986's syntax, which the loader and the IR check hold every $id and
+# resource URI to, against webcpp::lexical's rules over Boost.URL.
+webcpp.headers-alone json_schema : ../include : json_schema/detail/uri/*.hpp ;
+webcpp.run uri : uri_test.cpp ;
+# The URL policy, against a resolver written from RFC 3986's pseudocode.
+webcpp.headers-alone json_schema : ../include : json_schema/url/*.hpp ;
+webcpp.run url : url_test.cpp ;
 webcpp.run json_memory : json_memory_test.cpp ;
 # An allocation that scratch cannot make reaches the caller of equal and of
 # deep_copy as std::bad_alloc, which this test catches; built without
@@ -73,7 +88,57 @@ webcpp.headers-alone json_schema : ../include : json_schema/detail/vm/*.hpp json
 webcpp.run sink : sink_test.cpp ;
 
 webcpp.headers-alone json_schema : ../include : json_schema/regex/*.hpp ;
+webcpp.headers-alone json_schema : ../include : json_schema/detail/regex/*.hpp ;
 webcpp.run regex : regex_test.cpp ;
+# Without exceptions, a cap of Boost.Regex reached before the step budget
+# would end the program: every runaway search ends at the budget first.
+webcpp.run regex_without_exceptions : regex_test.cpp : <exception-handling>off ;
+# The regex policy's concept, the judgment of a pattern's features against a
+# backend's table, limits and threads, the words of a refusal, the clamp, and
+# the three wrappers, over a test policy of its own.
+webcpp.run regex_policy : regex_policy_test.cpp ;
+# The backend's conformance test over the corvus-dotnet corpus of V8's answers
+# (/webcpp/third_party//ecma262-regex-test-data): lexical against V8 on every
+# pattern, Boost's answers against V8's, and the feature table that follows
+# from them, which must be the committed one, the generated header and its
+# report regex_conformance/boost_regex.json (`regex_corpus --write-json
+# <path> --write-header <path>` writes both again). The native lane runs it;
+# the corpus is 400 MB, which the WebAssembly lanes are not given.
+path-constant REGEX_CONFORMANCE : regex_conformance ;
+.regex-conformance = [ regex.replace $(REGEX_CONFORMANCE) "\\\\" "/" ] ;
+webcpp.run regex_corpus : regex_conformance/corpus.cpp
+  : <library>/webcpp/third_party//ecma262-regex-test-data
+    <define>"\"WEBCPP_TEST_JSON_SCHEMA_REGEX_CONFORMANCE=\\\"$(.regex-conformance)\\\"\""
+    <dependency>regex_conformance/boost_regex.json
+    <dependency>regex_conformance/fuzz/expected/fuzz.jsonl
+    <dependency>regex_conformance/fuzz/expected/spike.jsonl
+  : native ;
+# The regex-dependent tests of the JSON-Schema-Test-Suite against the Boost
+# backend, on every target: regex_conformance/suite_queries.json, which
+# suite_queries.py writes from the suite (the own lane oracle checks it), and
+# the committed list of refused patterns, regex_conformance/
+# boost_regex_refusals.txt.
+webcpp.run regex_suite : regex_conformance/suite_test.cpp
+  : <define>"\"WEBCPP_TEST_JSON_SCHEMA_REGEX_CONFORMANCE=\\\"$(.regex-conformance)\\\"\""
+    [ webcpp.data $(REGEX_CONFORMANCE) ]
+    <dependency>regex_conformance/suite_queries.json
+    <dependency>regex_conformance/boost_regex_refusals.txt ;
+# The fuzz and the spike's cases, patterns and texts, from lexical's grammar
+# (regex_conformance/fuzz.py); V8's answers are regex_conformance/fuzz/
+# expected, which the own lane regex-oracle checks (regex_conformance/oracle).
+webcpp.generated regex_fuzz : regex_conformance/fuzz.py
+  : ../../lexical/tools/generate_patterns.py
+  : regex_conformance/fuzz/cases/fuzz.json regex_conformance/fuzz/cases/spike.json ;
+build-project regex_conformance/oracle ;
+webcpp.generated regex_suite : regex_conformance/suite_queries.py
+  : ../../../third_party/libs/JSON-Schema-Test-Suite/tests
+  : regex_conformance/suite_queries.json ;
+
+# The threads test, in the own lanes threads-tsan and threads-asan.
+build-project threads ;
+
+# The probes that measure the limits, linked in every lane, run by hand.
+build-project measure ;
 
 webcpp.headers-alone json_schema : ../include : json_schema/dialects/*.hpp json_schema/json/*.hpp ;
 webcpp.run dialect : dialect_test.cpp ;
@@ -82,6 +147,19 @@ webcpp.run parse : parse_test.cpp ;
 webcpp.headers-alone json_schema : ../include
   : json_schema/ir/ids.hpp json_schema/ir/keyword.hpp json_schema/ir/node.hpp json_schema/ir/document.hpp ;
 webcpp.run ir : ir_test.cpp ;
+
+# Two IR graphs compared by structure, modulo the emitter's own rewrites.
+webcpp.headers-alone json_schema : ../include : json_schema/ir/equivalent.hpp ;
+# A schema nested 50,000 levels deep needs more memory than emscripten's fixed
+# 16 MiB.
+webcpp.run equivalent : equivalent_test.cpp : $(.deep) ;
+
+# The emitter writes a graph back as JSON; it reads the IR and nothing else.
+webcpp.headers-alone json_schema : ../include : json_schema/emitter/*.hpp ;
+webcpp.headers-alone json_schema : ../include : json_schema/detail/emitter/*.hpp ;
+# A schema nested 50,000 levels deep needs more memory than emscripten's fixed
+# 16 MiB.
+webcpp.run emitter : emitter_test.cpp : $(.deep) ;
 
 webcpp.headers-alone json_schema : ../include : json_schema/output/message_hook.hpp ;
 webcpp.headers-alone json_schema : ../include
@@ -92,7 +170,164 @@ webcpp.run options : options_test.cpp ;
 webcpp.headers-alone json_schema : ../include : json_schema/validator/validator.hpp ;
 webcpp.headers-alone json_schema : ../include : json_schema/detail/dialects/*.hpp json_schema/detail/loader/*.hpp ;
 webcpp.run loader_draft2020_12 : loader_draft2020_12_test.cpp ;
+webcpp.run loader_draft2019_09 : loader_draft2019_09_test.cpp ;
+webcpp.run loader_draft7 : loader_draft7_test.cpp ;
+webcpp.run loader_draft6 : loader_draft6_test.cpp ;
+webcpp.run loader_draft4 : loader_draft4_test.cpp ;
+webcpp.run loader_openapi3_0 : loader_openapi3_0_test.cpp ;
+# What the older drafts mean at run time where 2020-12 means something else.
+webcpp.run draft7_semantics : draft7_semantics_test.cpp ;
+webcpp.run draft4_semantics : draft4_semantics_test.cpp ;
 webcpp.run compile_errors : compile_errors_test.cpp ;
+webcpp.run references : references_test.cpp ;
+webcpp.run dynamic : dynamic_test.cpp ;
+webcpp.run recursive_ref : recursive_ref_test.cpp ;
+webcpp.run meta_validation : meta_validation_test.cpp ;
+webcpp.run custom_meta_schema : custom_meta_schema_test.cpp ;
+webcpp.run compatibility : compatibility_test.cpp ;
 # A dialect policy asked before the validator is included gives the same
 # answer after it.
 webcpp.run dialect_order : dialect_order_test.cpp ;
+
+webcpp.headers-alone json_schema : ../include : json_schema/detail/compiler/*.hpp ;
+webcpp.run compiler : compiler_test.cpp ;
+# A plan's table past its last index or its vector's max_size() raises
+# std::length_error, which this test catches; built without exceptions, it
+# ends the program.
+webcpp.run compiler_throw : compiler_throw_test.cpp : <exception-handling>on ;
+webcpp.run-fail compiler_without_exceptions : compiler_throw_test.cpp
+  : <exception-handling>off <define>WEBCPP_TEST_JSON_SCHEMA_CALL=1 ;
+
+webcpp.headers-alone json_schema : ../include : json_schema/validator/schema.hpp ;
+webcpp.run vm : vm_test.cpp ;
+# compile_or_throw raises, which this test catches.
+webcpp.run compile_throw : compile_throw_test.cpp : <exception-handling>on ;
+
+webcpp.headers-alone json_schema : ../include : json_schema/output/outcome.hpp ;
+webcpp.run validate : validate_test.cpp ;
+webcpp.run lifetime : lifetime_test.cpp ;
+# One compiled schema shared by threads. No WASI or emscripten target here
+# runs threads, so the test is native.
+webcpp.run threads : threads_test.cpp : <threading>multi : native ;
+
+webcpp.headers-alone json_schema : ../include : json_schema/output/messages.hpp ;
+webcpp.run messages : messages_test.cpp ;
+webcpp.run output : output_test.cpp ;
+
+# The official suite's runners. The known failures are a directory a WASI
+# program reaches through webcpp.data; the suite comes with its own target.
+path-constant KNOWN : known_failures ;
+.known = [ regex.replace $(KNOWN) "\\\\" "/" ] ;
+
+rule suite-runner ( name : source : dialect )
+{
+    webcpp.run suite-$(name) : $(source)
+      : <library>/webcpp/third_party//json-schema-test-suite
+        <define>"\"WEBCPP_TEST_JSON_SCHEMA_KNOWN=\\\"$(.known)/$(dialect).json\\\"\""
+        [ webcpp.data $(KNOWN) ]
+        <dependency>known_failures/$(dialect).json ;
+}
+
+suite-runner draft2020-12 : suite/suite_draft2020_12.cpp : draft2020-12 ;
+suite-runner draft2020-12-round-trip : suite/suite_draft2020_12_round_trip.cpp
+  : draft2020-12-round-trip ;
+suite-runner draft2019-09 : suite/suite_draft2019_09.cpp : draft2019-09 ;
+suite-runner draft7 : suite/suite_draft7.cpp : draft7 ;
+suite-runner draft6 : suite/suite_draft6.cpp : draft6 ;
+suite-runner draft4 : suite/suite_draft4.cpp : draft4 ;
+
+# OpenAPI 3.0 has no suite of its own: draft 4's cases that are Schema Objects,
+# and the cases under openapi/, a directory a WASI program reaches as well.
+path-constant OPENAPI : openapi ;
+.openapi = [ regex.replace $(OPENAPI) "\\\\" "/" ] ;
+webcpp.run suite-openapi3-0 : suite/suite_openapi3_0.cpp
+  : <library>/webcpp/third_party//json-schema-test-suite
+    <define>"\"WEBCPP_TEST_JSON_SCHEMA_KNOWN=\\\"$(.known)/openapi3-0.json\\\"\""
+    <define>"\"WEBCPP_TEST_JSON_SCHEMA_OPENAPI=\\\"$(.openapi)\\\"\""
+    [ webcpp.data $(KNOWN) $(OPENAPI) ]
+    <dependency>known_failures/openapi3-0.json
+    <dependency>openapi/discriminator.json
+    <dependency>openapi/example.json
+    <dependency>openapi/nullable.json
+    <dependency>openapi/reference.json
+    <dependency>openapi/refused.json ;
+
+# Its Schema Object through compile and validate, alone and in a whole document.
+webcpp.run openapi : openapi_test.cpp ;
+
+webcpp.run suite_runner : suite/runner_test.cpp ;
+
+# What json_schema allocates outside the given allocators, over the suite's
+# 2020-12 cases, and hostile input as values.
+webcpp.run allocation : allocation_test.cpp
+  : <library>/webcpp/third_party//json-schema-test-suite ;
+webcpp.run hostile : hostile_test.cpp : $(.deep) ;
+
+# The inputs that the own lane fuzz (fuzz/Jamfile) once failed on, replayed on
+# every lane. A WASI program reaches the directory through webcpp.data.
+path-constant REGRESSIONS : fuzz/regressions ;
+.regressions = [ regex.replace $(REGRESSIONS) "\\\\" "/" ] ;
+.regression = [ glob fuzz/regressions/* ] ;
+webcpp.run fuzz_regressions : fuzz_regressions_test.cpp
+  : <define>"\"WEBCPP_TEST_JSON_SCHEMA_REGRESSIONS=\\\"$(.regressions)\\\"\""
+    [ webcpp.data $(REGRESSIONS) ] <dependency>$(.regression) ;
+
+# The official suite's annotations, and what it leaves out.
+webcpp.run annotations : annotations_test.cpp
+  : <library>/webcpp/third_party//json-schema-test-suite ;
+
+# unevaluatedProperties and unevaluatedItems, by marks that a failed branch
+# takes back.
+webcpp.run unevaluated : unevaluated_test.cpp ;
+
+# The official meta-schemas, text in headers that meta_schemas/generate.py
+# writes from the files fetched beside it. The own lane oracle checks that the
+# committed headers are what the script writes.
+.meta-schemas = ../include/webcpp/json_schema/detail/meta_schemas ;
+webcpp.generated meta_schemas : ../meta_schemas/generate.py :
+  : $(.meta-schemas)/draft2019_09_meta_applicator.hpp
+    $(.meta-schemas)/draft2019_09_meta_content.hpp
+    $(.meta-schemas)/draft2019_09_meta_core.hpp
+    $(.meta-schemas)/draft2019_09_meta_format.hpp
+    $(.meta-schemas)/draft2019_09_meta_meta_data.hpp
+    $(.meta-schemas)/draft2019_09_meta_validation.hpp
+    $(.meta-schemas)/draft2019_09_schema.hpp
+    $(.meta-schemas)/draft2020_12_meta_applicator.hpp
+    $(.meta-schemas)/draft2020_12_meta_content.hpp
+    $(.meta-schemas)/draft2020_12_meta_core.hpp
+    $(.meta-schemas)/draft2020_12_meta_format_annotation.hpp
+    $(.meta-schemas)/draft2020_12_meta_format_assertion.hpp
+    $(.meta-schemas)/draft2020_12_meta_meta_data.hpp
+    $(.meta-schemas)/draft2020_12_meta_unevaluated.hpp
+    $(.meta-schemas)/draft2020_12_meta_validation.hpp
+    $(.meta-schemas)/draft2020_12_schema.hpp
+    $(.meta-schemas)/draft_04_schema.hpp
+    $(.meta-schemas)/draft_06_schema.hpp
+    $(.meta-schemas)/draft_07_schema.hpp
+    $(.meta-schemas)/index.hpp
+    $(.meta-schemas)/openapi3_0_schema.hpp ;
+webcpp.headers-alone json_schema : ../include : json_schema/detail/meta_schemas/*.hpp ;
+webcpp.run meta_schemas : meta_schemas_test.cpp ;
+
+# The .pot catalogue: what tools/pot.hpp prints from the message table, and
+# what i18n/ holds. A WASI program reaches the directory through webcpp.data.
+path-constant I18N : ../i18n ;
+.i18n = [ regex.replace $(I18N) "\\\\" "/" ] ;
+webcpp.run pot : pot_test.cpp
+  : <define>"\"WEBCPP_TEST_JSON_SCHEMA_POT=\\\"$(.i18n)/webcpp_json_schema.pot\\\"\""
+    [ webcpp.data $(I18N) ] <dependency>../i18n/webcpp_json_schema.pot ;
+
+# Boost.Locale reports errors by throwing, so the locale header and its test
+# need exceptions; the specification names native, wasip2 and wasip3.
+webcpp.headers-alone json_schema : ../include : json_schema/output/locale.hpp
+  : <exception-handling>on <library>/webcpp//boost_locale : native wasip2 wasip3 ;
+webcpp.run locale : locale_test.cpp
+  : <exception-handling>on <library>/webcpp//boost_locale : native wasip2 wasip3 ;
+webcpp.compile-diagnostic locale_without_exceptions : locale_without_exceptions.cpp
+  : <define>WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS ;
+
+# The reports, against the official output schema: the suite's output tests,
+# and every passing test of the suite rendered in the three formats.
+webcpp.run output_suite : output_suite_test.cpp
+  : <library>/webcpp/third_party//json-schema-test-suite ;
+suite-runner draft2020-12-output : suite/suite_draft2020_12_output.cpp : draft2020-12 ;

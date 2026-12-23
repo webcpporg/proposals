@@ -1,0 +1,45 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-numbers]
+== Numbers
+
+Every comparison of numbers is exact: `minimum` and the other bounds,
+`multipleOf`, `const`, `enum` and `uniqueItems`.
+
+[#json_schema-exact-numbers]
+=== Exact numbers
+
+An instance's integer, `int64_t` or `uint64_t`, is compared as it is. An
+instance's double is read once as the decimal its shortest round-trip text
+denotes, which has at most 17 digits, and is never rounded: the double `1.1`
+is the decimal 1.1, not its binary value, so it is not greater than the
+schema's `1.1`, and `0.0075` is a multiple of `0.0001`.
+
+A schema's number is exact too. An integer that `int64_t` or `uint64_t` holds
+stays one; any other is the traits' number type, `decimal64_t` by default.
+From a `boost::json::value`, a number is its double's shortest text; from
+`js::parse`, its own text, so that a literal no double holds keeps every
+digit it wrote. A number the number type cannot hold exactly is
+`errc::invalid_number`, never rounded, since a rounded bound would move a
+verdict either way: `decimal64_t` holds 16 digits, and a program with longer
+numbers names `decimal128_t` in its traits (<<json_schema-customization>>).
+
+[source]
+----
+include::{examples}/json_schema_numbers.cpp[tag=numbers,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_numbers.expected[]
+----
+
+The first line is exactness: 0.07 is a multiple of 0.01, and 0.075 is not.
+The second is what `js::parse` is for: the double the first schema holds is
+9007199254740992, below the instance's integer, while the text the second
+keeps is 9007199254740993. A constant of `const` or `enum` is compared at the
+precision its `boost::json::value` holds, a double as its shortest text.

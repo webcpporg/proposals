@@ -48,7 +48,9 @@ public:
     /** Allocates its blocks from `upstream`, which must outlive this resource. */
     explicit arena_resource(std::pmr::memory_resource& upstream) : monotonic_(&upstream) {}
 
+    /** Not copyable: a copy would hand out the same blocks twice. */
     arena_resource(const arena_resource&) = delete;
+    /** Not copyable: a copy would hand out the same blocks twice. */
     arena_resource& operator=(const arena_resource&) = delete;
 
 protected:
@@ -79,7 +81,7 @@ struct boost::json::is_deallocate_trivial<webcpp::json_schema::detail::arena_res
 namespace webcpp::json_schema::detail {
 
 /**
- The JSON values json_schema owns: their storage, an @ref arena_resource over the resource of an
+ The JSON values json_schema owns: their storage, an `arena_resource` over the resource of an
  allocator, which frees them all at once when the arena dies.
 
  It is neither copyable nor movable, since its storage is its own member and a value points to it;
@@ -93,7 +95,9 @@ public:
     /** An empty arena, which allocates through a copy of `a`. */
     explicit value_arena(const Allocator& a) : upstream_(a), arena_(upstream_.get()) {}
 
+    /** Not copyable: the storage it gives refers to its own arena. */
     value_arena(const value_arena&) = delete;
+    /** Not copyable: the storage it gives refers to its own arena. */
     value_arena& operator=(const value_arena&) = delete;
 
     /** The storage of the values: it does not own the arena, and it deallocates trivially. */

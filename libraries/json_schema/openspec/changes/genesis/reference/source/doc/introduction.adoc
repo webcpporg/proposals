@@ -1,0 +1,31 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-introduction]
+== Introduction
+
+A validator is a set of dialects, as a type: `js::validator` reads JSON
+Schema 2020-12, 2019-09 and drafts 7, 6 and 4, and OpenAPI 3.0's Schema
+Object (<<json_schema-dialects>>). Its `compile` loads a schema into an
+intermediate representation, checks it, and lowers it into a plan; the schema
+it returns is a shared handle on that plan. `is_valid` answers the verdict alone, the
+fastest way, and `validate` answers an outcome that holds every error, each
+with where it is in the instance and in the schema, and its message.
+
+[source]
+----
+include::{examples}/json_schema_first.cpp[tag=first,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_first.expected[]
+----
+
+Every call that can fail answers a `result`: the value, or a diagnostic with
+its code, the place in the schema where the fault is, and what it saw
+(<<json_schema-errors>>). A compiled schema is never changed: one compile
+serves every validation that follows.

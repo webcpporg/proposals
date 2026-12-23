@@ -1,0 +1,181 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-regex]
+== Regular expressions
+
+JSON Schema's `pattern` and `patternProperties` are ECMA-262 regular
+expressions in `u` mode, searched, not matched whole. json_schema reads each
+pattern once, at compile, with lexical's walk, and hands it to a regex
+backend, a policy of the traits: `default_traits::regex_policy` is
+`boost_regex`, Boost.Regex 1.92, header-only and unmodified, over code
+points. Another library plugs in through the concept `regex_policy`, its
+correctness and its safety measured by the same test.
+
+[#json_schema-regex-judged]
+=== How a pattern is judged
+
+A pattern meets three judges, in order, and the first that refuses it
+decides:
+
+. lexical's walk: a pattern that is no ECMA-262 `Pattern` in `u` mode is
+  `errc::invalid_regex`, whatever the backend. One longer than
+  `compile_options::regex_limits.max_length`, or nested deeper than its
+  `max_nesting` (32 by default, clamped to lexical's ceiling of 64, which the
+  refusal and `explain` say), is `errc::unsupported_regex`.
+. The backend: a valid pattern it cannot run as ECMA-262 does is
+  `errc::unsupported_regex`, with the reason. Boost's are a lookbehind of
+  variable width past its leftmost quantifier, alternatives of different
+  widths inside a lookbehind, a backreference inside a lookbehind, a
+  backreference to a group that an iteration of a quantified atom may leave
+  out, two groups of one name, a counted group inside a lookbehind too
+  long to write out or counted 0 around a capture, and a finite quantifier
+  bound outside Boost's range on the target.
+. The backend's table and limits: a pattern is dangerous when it uses a
+  feature its backend's table does not mark `verified` (`unverified`), when
+  the backend does not prove a time limit, a heap ceiling and a stack bound
+  (`unbounded`), or when its thread strategy is not proven
+  (`unsynchronised`). A dangerous pattern is `errc::dangerous_regex` unless
+  `compile_options::accept_dangerous_regex` accepts each of its reasons;
+  `explain` lists every pattern compiled though dangerous.
+
+[#json_schema-regex-boost]
+=== The Boost backend
+
+The emitter, a visitor of lexical's walk, writes each pattern in Boost's Perl
+syntax with ECMA-262's meaning: classes and properties through
+`ecma262_traits`, which reads lexical's Unicode 17 tables and never the
+locale; `^`, `$` and `.` by ECMA-262's line terminators; a backreference that
+matches the empty string where its group did not take part; ranges under `i`
+as the case foldings of their members. A search spends a step budget
+(10,000,000 steps and 64 per byte of the text, or the budget the options
+give) and ends as `match_result::limit` when it is spent. Its compiled
+program and its backtracking stack are Boost's own allocations, through the
+global `operator new`, within the block cap of `/webcpp//boost_regex`; with
+exceptions, the cap reached is a `limit`, and without them the backend is
+`unbounded`, since a repeat of backtracking alternatives reaches the cap on a
+long text before the budget.
+
+The two limits measured together, with the default budget and 1,024 blocks,
+built with `-O2` (texts doubled from 256 bytes to 512 KiB):
+
+[cols="2,1,1,1,1"]
+|===
+| Shape | native | wasip2 | wasip3 | Emscripten
+
+| `^(?:a\|ab)*$` on a run of `a`, then `!`
+| cap from 64 KiB
+| cap from 128 KiB
+| cap from 128 KiB
+| cap from 128 KiB
+
+| `^(?:a+?)*$` on a run of `a`, then `!`
+| budget, then cap from 64 KiB
+| budget, then cap from 128 KiB
+| budget, then cap from 128 KiB
+| budget, then cap from 128 KiB
+
+| `^(?:(?:a+)+)+b$` on a run of `a`
+| budget, at most 0.26 s
+| budget, at most 0.85 s
+| budget, at most 0.86 s
+| budget, at most 0.77 s
+
+| `^(?:(a)b)*\1$` on a run of `ab`, then `!`
+| cap from 64 KiB
+| cap from 128 KiB
+| cap from 128 KiB
+| cap from 128 KiB
+
+| `^(a\|bc)*$` on a run of `a`, then `!` (no capture kept)
+| neither: linear
+| neither
+| neither
+| neither
+|===
+
+A 32-bit target keeps smaller states, so its cap comes at twice the text.
+Every search ended at one of the two limits; with exceptions the cap is a
+`limit`, and without them it ends the program, the reason the backend is
+`unbounded` there.
+
+A compiled pattern is searched from any thread at once (strategy `shared`),
+proven by the threads test: eight threads search shared compiled patterns
+while the global locale changes, under ThreadSanitizer and under
+AddressSanitizer, in the own lanes `threads-tsan` and `threads-asan`, with no
+report from either. The wrappers `serialised`, `pool` and `per_thread_copy`
+give another backend a strategy, and the same test runs them.
+
+[#json_schema-regex-conformance]
+=== The conformance test
+
+The test any backend's author runs, `test/regex_conformance`, asks the
+backend what V8 answers and keeps every answer apart:
+
+* every regex-dependent test of the JSON-Schema-Test-Suite (`regex_suite`, on
+  every target): 881 tests, judged by a small evaluator that answers the
+  structural keywords once for every backend
+  (`regex_conformance/suite_queries.py`), so that the regex part alone is
+  judged; reported per draft, required and required plus optional, as
+  fail % = (failed + errors) / (total - skipped);
+* the corpus of corvus-dotnet/ecma262-regex-test-data, the superproject's
+  submodule `third_party/libs/ecma262-regex-test-data`, V8 13.6's answers with
+  Unicode 17, asked as JSON Schema asks them (`u` mode, a record's flags as a
+  modifier group, texts that are well-formed UTF-8), its records of V8's
+  known deviations left out;
+* the study's fuzz, 20,130 patterns from lexical's grammar with their texts,
+  and the spike's cases the suite does not test, answered by the CI's Node
+  in the own lane `regex-oracle`. A search is answered as ECMA-262 defines
+  one, a sticky match from each code point boundary, since V8 14.6's
+  `RegExp.prototype.test` answers `/[^a]$/u` on `"\u\{10400}"` false; the
+  records where V8 departs from ECMA-262 otherwise are listed in
+  `regex_conformance/oracle/v8.mjs`.
+
+The feature table follows from the corpus and the fuzz: a pattern fails when
+any of its answers is wrong or ends at the budget, and it counts against every
+feature it has. A feature is `verified` when 95% of the compiled patterns
+that have it are right, a provisional threshold, to be agreed once other
+backends are measured; `wrong` below it; `refused` when the backend refuses
+every pattern that has it; `not_measured` when fewer than 30 of them compile.
+The report adds, for each feature, the fail rate of the patterns with it and
+without it, which points at the likely culprit and decides nothing. The test
+fails when lexical and V8 disagree on a pattern, when the backend refuses
+what it wrote itself, or when the measured table is not the committed one,
+`include/webcpp/json_schema/detail/regex/boost_regex_table.hpp`, with its
+report `test/regex_conformance/boost_regex.json`, both written by
+`regex_corpus --write-json --write-header`.
+
+A backend fails the test over 10% of refusals of the suite's tests; the
+default backend passes at 100% but the committed list of refused patterns,
+`test/regex_conformance/boost_regex_refusals.txt`.
+
+[#json_schema-regex-figures]
+=== The Boost backend's figures
+
+The suite: 881 of 881 regex-dependent tests pass on native, wasip2, wasip3
+and Emscripten, none refused; the 4 tests of draft 2019-09's
+`recursiveRef.json` that use `$recursiveAnchor` are skipped.
+
+The corpus, the fuzz and the spike's cases: lexical and V8 agree on the
+validity of every one of 130,388 patterns but 2 nested past lexical's
+ceiling; of the 77,664 valid ones, 68,046 compile and 9,618 are refused;
+3,594,549 answers, 1,609 wrong and 8 at the budget, in 248 patterns.
+
+The table: 46 of lexical's 48 features `verified`, `group_named_duplicate`
+`refused`, `quantifier_large` `not_measured` (6 patterns). The lowest are
+`lookbehind_unequal_alternatives` (97.357%) and `quantified_nullable`
+(97.358%, whose patterns fail 2.642% of the time, against 0.007% of those
+without it).
+
+Of the wrong answers, three in four are a fault of Boost.Regex 1.92 itself,
+which Perl's answers on the same written pattern show: a counted repeat whose
+required iteration matches through an assertion, `(?:\A|x)\{2}a` on `"xa"`,
+does not match. The rest are where Perl's rules, which Boost follows, are not
+ECMA-262's: an iteration that matches the empty string, which ECMA-262
+refuses with its captures past the least count, and the direction of a
+lookbehind, which ECMA-262 matches from right to left. json_schema works
+around no fault of a backend's library: it measures it, and the table says
+it.

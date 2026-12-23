@@ -8,7 +8,7 @@
  User vocabularies: keywords a program adds, each an assertion or an annotation that works as an
  official keyword does.
 
- @see "User vocabularies", in the guide.
+ @see "Options", in the guide.
 */
 #ifndef WEBCPP_JSON_SCHEMA_VOCABULARY_VOCABULARY_HPP
 #define WEBCPP_JSON_SCHEMA_VOCABULARY_VOCABULARY_HPP
@@ -34,7 +34,7 @@ namespace webcpp::json_schema {
 /**
  What a user keyword's `validate` receives: the keyword's value and the instance it applies to.
 
- @see "User vocabularies", in the guide.
+ @see "Options", in the guide.
 */
 struct user_call {
     /** The keyword's value in the schema. */
@@ -53,7 +53,7 @@ struct user_call {
  functions must outlive every schema compiled with it.
 
  @tparam Traits The traits of the validator that reads it.
- @see "User vocabularies", in the guide.
+ @see "Options", in the guide.
 */
 template <traits Traits>
 struct basic_user_keyword {
@@ -90,7 +90,7 @@ struct basic_user_keyword {
 /**
  Where a user vocabulary's keywords are recognized.
 
- @see "User vocabularies", in the guide.
+ @see "Options", in the guide.
 */
 enum class activation : std::uint8_t {
     /** In every resource. */
@@ -107,7 +107,7 @@ enum class activation : std::uint8_t {
  vocabulary's, as when it is an official one.
 
  @tparam Traits The traits of the validator that reads it.
- @see "User vocabularies", in the guide.
+ @see "Options", in the guide.
 */
 template <traits Traits>
 struct basic_vocabulary {

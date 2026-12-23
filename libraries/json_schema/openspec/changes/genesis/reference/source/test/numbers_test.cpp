@@ -13,6 +13,7 @@
 #include "require.hpp"
 
 #include <boost/core/lightweight_test.hpp>
+#include <boost/json/parse.hpp>
 #include <boost/json/value.hpp>
 
 #include <array>
@@ -381,7 +382,17 @@ void comparisons_beyond_any_number() {
 
 void integers_by_value() {
     BOOST_TEST(js::detail::is_integer_value(boost::json::value(1.0), true));
-    BOOST_TEST(!js::detail::is_integer_value(boost::json::value(1.0), false));  // draft 4
+    // Draft 4: an integer is one by how it is written, and one that no 64 bits hold is a double.
+    BOOST_TEST(!js::detail::is_integer_value(boost::json::value(1.0), false));
+    BOOST_TEST(!js::detail::is_integer_value(boost::json::value(-0.0), false));
+    BOOST_TEST(!js::detail::is_integer_value(boost::json::value(9007199254740992.0), false));
+    // -2^63 as a double: the integer one below it rounds there, and it is itself an int64_t.
+    BOOST_TEST(boost::json::parse("-9223372036854775808").is_int64());
+    BOOST_TEST(js::detail::is_integer_value(boost::json::parse("-9223372036854775809"), false));
+    BOOST_TEST(js::detail::is_integer_value(boost::json::value(18446744073709551616.0), false));
+    BOOST_TEST(js::detail::is_integer_value(boost::json::value(1.2345678910111213e52), false));
+    BOOST_TEST(js::detail::is_integer_value(boost::json::value(-1.2345678910111213e52), false));
+    BOOST_TEST(!js::detail::is_integer_value(boost::json::value(1.5), false));
     BOOST_TEST(js::detail::is_integer_value(boost::json::value(std::int64_t{1}), false));
     BOOST_TEST(!js::detail::is_integer_value(boost::json::value(1.5), true));
     const auto big = js::detail::schema_number_of_double<d64>(1e20);

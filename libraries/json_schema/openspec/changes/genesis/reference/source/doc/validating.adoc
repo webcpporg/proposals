@@ -1,0 +1,133 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-validating]
+== Validating
+
+A compiled schema validates a `boost::json::value` two ways, which never
+disagree:
+
+* `is_valid(instance)` answers the verdict and records nothing: a node stops
+  at its first failing keyword, `allOf` at its first failing subschema,
+  `anyOf` at its first passing one, unless an `unevaluated*` reads what its
+  alternatives evaluate, and `oneOf` at its second;
+* `validate(instance)` evaluates every branch in full and answers an
+  outcome, which holds every error that counts, in evaluation order, a
+  keyword's own error after its subschemas'.
+
+An error says which keyword failed (`kind()` and `keyword()`), and where:
+`instance_location()`, the JSON Pointer of the value it checked;
+`keyword_location()`, the evaluation path to the keyword; and
+`absolute_keyword_location()`, the keyword's own URI, its resource's and its
+pointer as a fragment. `expected()` is the keyword's value in the compiled
+schema, `received()` the instance's value, and `details()` what more the
+kind has to say: the missing names of `required`, the measured length of
+`maxLength`, the two equal items of `uniqueItems`.
+
+[source]
+----
+include::{examples}/json_schema_errors.cpp[tag=errors,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_errors.expected[]
+----
+
+An alternative of `anyOf` or `oneOf` that fails while another passes does
+not count, nor the operand of `not`, a failed `if`, or an item that does not
+match `contains`. When the instance is invalid and an `anyOf` or a `oneOf`
+failed with no passing alternative, its failed alternatives are what explain
+it: `validate` then runs the plan once more from the top, keeping them, and
+never more than twice, however deep such applicators nest. (When it reached a
+limit, it also asks `is_valid`, whose verdict it gives.)
+
+The outcome keeps the compiled schema alive, so it outlives every handle on
+the schema, and its errors point into the instance, which must outlive it. A
+value nested deeper than `validate_options::max_depth` is an error of kind
+`depth_limit` at that place, and makes the instance invalid wherever in the
+schema it is (<<json_schema-limit-reached>>).
+
+[#json_schema-annotations]
+=== Annotations
+
+A keyword that passes may say something of the instance: its title, its
+default, the names of the members it looked at. With `validate_options::what`
+set to `collect::errors_and_annotations`, the outcome holds them, in
+`annotations()`, each with its three locations, as an error has, and its
+`value()`, a copy the outcome owns:
+
+[cols="1,2"]
+|===
+| Keyword | Value
+
+| `title`, `description`, `default`, `examples`, `deprecated`, `readOnly`,
+`writeOnly`, and a keyword nothing knows
+| the keyword's own
+
+| `format`
+| the format's name, on a value of any type
+
+| `contentEncoding`, `contentMediaType`, and `contentSchema` beside
+`contentMediaType`
+| the keyword's own, on a string only
+
+| `properties`, `patternProperties`, `additionalProperties`
+| on an object, the names of the members the keyword was applied to, which may
+be none
+
+| `prefixItems`
+| the largest index it was applied to, when there is one
+
+| `items`
+| `true`, when it was applied to an item
+
+| `contains`
+| on an array, the indices of the items that match, which may be none
+
+| `unevaluatedProperties`
+| on an object, the names of the members it was applied to, which may be none
+
+| `unevaluatedItems`
+| `true`, when it was applied to an item
+|===
+
+A node annotates after its subschemas, its own constants last. The
+annotations of a node that fails are dropped, with those of everything in it,
+so an invalid instance has none. Nothing is annotated on a name
+`propertyNames` checks, since a name is no value of the instance. `$comment`
+is never an annotation.
+
+[source]
+----
+include::{examples}/json_schema_annotations.cpp[tag=annotations,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_annotations.expected[]
+----
+
+[#json_schema-unevaluated]
+=== `unevaluatedProperties` and `unevaluatedItems`
+
+They apply their schema to what the rest of their schema object left
+unevaluated. A member or an item is evaluated when `properties`,
+`patternProperties`, `additionalProperties`, `prefixItems`, `items`, `contains`
+or another `unevaluated*` was applied to it, in the same schema object or in a
+subschema applied to the same value through `allOf`, `anyOf`, `oneOf`, `if`,
+`then`, `else`, `dependentSchemas`, `$ref` or `$dynamicRef`, and that subschema
+passed. Nothing evaluated under `not` counts, nor what the schema objects
+around them or inside a member evaluated. They work whether annotations are
+collected or not.
+
+A schema without them pays nothing for them. With them, `is_valid` runs every
+alternative of an `anyOf` and every item of a `contains` that they read, and a
+loop over an object or an array of more than 512 members or items (256 on a
+32-bit target) takes a set of what is evaluated from the validation's
+allocator.
+
+One compiled schema validates on any number of threads at once.

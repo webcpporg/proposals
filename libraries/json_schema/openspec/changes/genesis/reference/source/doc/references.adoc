@@ -1,0 +1,84 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-references]
+== References, anchors, dynamic references
+
+A load resolves every `$ref`, `$dynamicRef` and `$recursiveRef`, so a compiled schema looks up
+no URI. Each `$id` opens a resource, whose URI is the `$id` resolved against
+the one around it; the root's base is `base_uri`, else `urn:webcpp:root`.
+Whether an embedded schema's `$id` is one is for the dialect around it to say:
+up to draft 7 none beside a `$ref` is, draft 4 spells it `id`, and OpenAPI 3.0
+has none. A reference's URI, without its fragment, is looked up in this order:
+
+. among the resources the load has read;
+. in the `registry`, where a program adds documents by the URIs it would
+  retrieve them by, `registry.add(uri, document)`;
+. among the official meta-schemas of every draft, which json_schema bundles;
+. through the `resolver`, the program's own function, called once for each
+  URI, and once more for one that a custom meta-schema refers to too.
+  json_schema never reads the network or the disk itself.
+
+A registry holds the documents a program has, under the URIs its schemas
+name them by. `add` copies each one in, refusing only a URI that is not
+absolute and one the registry already has; a document's faults are found by
+the compile whose reference reaches it:
+
+[source]
+----
+include::{examples}/json_schema_registry.cpp[tag=registry,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_registry.expected[]
+----
+
+A resolver finds the others. It builds the document in the storage it is
+given, or returns an error, which refuses the compile as
+`errc::resolver_failed`, `what` the URI:
+
+[source]
+----
+include::{examples}/json_schema_resolver.cpp[tag=resolver,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_resolver.expected[]
+----
+
+What is found is copied into the compiled schema, so neither the registry nor
+what the resolver built need outlive the compile. A document found so is read
+in the dialect its `$schema` names, else in the one of the schema that refers
+to it; a <<json_schema-dialects,whole OpenAPI document>> is OpenAPI 3.0's.
+
+The fragment then names the resource's root, when it is empty; a place in it,
+when it is a JSON Pointer; or an `$anchor` or a `$dynamicAnchor` of it, or in
+drafts 4, 6 and 7 the fragment of an `$id`. A
+pointer may lead into an unknown keyword: the schema there is read in the
+resource around it, its own `$id` and anchors naming nothing.
+
+A `$dynamicRef` whose fragment names a `$dynamicAnchor` where it resolves is
+looked up again as the instance is validated: among the resources the
+validation is in, the outermost one with a `$dynamicAnchor` of that name
+gives the target. So a schema can extend a recursive one, as the meta-schemas
+do. Any other `$dynamicRef` is a plain `$ref`.
+
+2019-09 says the same with `"$recursiveRef": "#"`, looked up among the
+resources whose root has `"$recursiveAnchor": true` when its own root is one of
+them.
+
+A schema may refer to itself, as `{"items": {"$ref": "#"}}` does, as long as
+each turn goes into a part of the instance, which ends. A cycle that stays on
+one value, such as `{"$ref": "#"}`, would never end. `compile` refuses a
+reachable cycle as `errc::reference_cycle` and lists its keywords in `what`.
+The compiler first checks all candidate targets and rechecks suspected
+cycles and overlong chains from the root with the outermost bindings of
+each call. A shadowed target or an unreachable definition cannot cause a
+cycle by itself. The recheck considers conditional branches possible. If
+it exhausts `max_schema_analysis_steps`, compile returns
+`errc::schema_analysis_limit`.

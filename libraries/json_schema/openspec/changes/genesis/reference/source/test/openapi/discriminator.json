@@ -1,0 +1,11 @@
+[
+    {
+        "description": "discriminator validates nothing",
+        "schema": {"type": "object", "discriminator": {"propertyName": "kind"}},
+        "tests": [
+            {"description": "without the property", "data": {}, "valid": true},
+            {"description": "with it", "data": {"kind": "a"}, "valid": true},
+            {"description": "a string", "data": "a", "valid": false}
+        ]
+    }
+]

@@ -1,0 +1,9 @@
+# The harness inherits the superproject's configuration and switches off one
+# option, as ../example/.clang-tidy does for the examples, and for its reason:
+# main lets what the standard library or Boost.JSON throws end the process,
+# which Bowtie then reports.
+---
+InheritParentConfig: true
+CheckOptions:
+  - key: bugprone-exception-escape.CheckMain
+    value: 'false'

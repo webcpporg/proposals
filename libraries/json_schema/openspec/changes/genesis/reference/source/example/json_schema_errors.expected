@@ -1,0 +1,12 @@
+maxLength
+  instance: '/a~1b'
+  keyword: /properties/a~1b/maxLength
+  absolute: urn:webcpp:root#/properties/a~1b/maxLength
+properties
+  instance: ''
+  keyword: /properties
+  absolute: urn:webcpp:root#/properties
+required
+  instance: ''
+  keyword: /required
+  absolute: urn:webcpp:root#/required

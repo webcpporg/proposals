@@ -1,0 +1,4922 @@
+[
+    {
+        "file": "optional/bignum.json",
+        "case": "minimum integer comparison",
+        "test": "comparison works for very negative numbers",
+        "reason": "permanent: decimal64_t cannot hold the bound; decimal128_t traits can",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 16,
+            "where": "/minimum",
+            "what": "minimum"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "all string formats ignore integers",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "all string formats ignore floats",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "all string formats ignore objects",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "all string formats ignore arrays",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "all string formats ignore booleans",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "all string formats ignore nulls",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "a valid date-time string",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "a valid date-time string without second fraction",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "a valid date-time string with plus offset",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "a valid date-time string with minus offset",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "a valid date-time with a leap second, UTC",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "a valid date-time with a leap second, with minus offset",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "an invalid date-time past leap second, UTC",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "an invalid date-time with leap second on a wrong minute, UTC",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "an invalid date-time with leap second on a wrong hour, UTC",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "an invalid hour in date-time string",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "an invalid minute in date-time string",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "an invalid offset minute in date-time string",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "an invalid day in date-time string",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "an invalid offset in date-time string",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "an invalid closing Z after time-zone offset",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "an invalid date-time string",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "case-insensitive T and Z",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "only RFC3339 not all of ISO 8601 are valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "invalid non-padded month dates",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "invalid non-padded day dates",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "invalid non-ASCII '\u09ea' (a Bengali 4) in date portion",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "invalid non-ASCII '\u09ea' (a Bengali 4) in time portion",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "invalid extended year",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "a numeric offset without minutes is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "hour 24 is invalid even with a leap second",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "a second fraction of fifteen nines is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "a trailing newline is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "an invalid date-time string without seconds",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "an invalid date-time string with trailing content after the offset",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "an invalid minute in date-time string, with a numeric offset",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "a valid date-time string with 28 days in February (normal)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "an invalid date-time string with 30 days in February (leap)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "2021 is not a leap year",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "2020 is a leap year",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "century year 0100 is not a leap year",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "century year 0400 is a leap year",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/date-time.json",
+        "case": "validation of date-time strings",
+        "test": "century year 2100 is not a leap year",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "all string formats ignore integers",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "all string formats ignore floats",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "all string formats ignore objects",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "all string formats ignore arrays",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "all string formats ignore booleans",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "all string formats ignore nulls",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a valid e-mail address",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "an invalid e-mail address",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "tilde in local part is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "tilde before local part is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "tilde after local part is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a quoted string with a space in the local part is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a quoted string with a double dot in the local part is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a quoted string with a @ in the local part is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "an IPv4-address-literal after the @ is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "an IPv6-address-literal after the @ is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "dot before local part is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "dot after local part is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "two separated dots inside local part are valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "two subsequent dots inside local part are not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "an invalid domain",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "an invalid IPv4-address-literal",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "two email addresses is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "full \"From\" header is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "local part is required",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "domain is required",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "unquoted space in local part is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a domain that looks like an IPv4 address without brackets is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "an empty quoted string in the local part is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a quoted string containing only a space in the local part is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "consecutive hyphens inside a domain label are valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a domain label starting with a digit is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a non-ASCII character in the local part is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a non-ASCII character in the domain is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a fullwidth commercial at is not a valid separator",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a non-ASCII character in a quoted pair is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a trailing line feed is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a trailing carriage return is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a trailing space is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a leading space is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a tab in the local part is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a delete character in the local part is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a quoted string with no special characters in the local part is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a quoted pair in the local part is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "an escaped double quote in the local part is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "an escaped backslash in the local part is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "an unescaped double quote in an unquoted local part is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "text after the closing double quote in the local part is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "an unclosed double quote in the local part is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "two unquoted @ signs are not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a backslash-escaped @ in an unquoted local part is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "an address literal in the local part position is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "an empty string is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a domain label starting with a hyphen is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a domain label ending with a hyphen is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a domain starting with a dot is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a domain ending with a dot is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "two subsequent dots inside the domain are not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a single-label domain is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "an unclosed address literal is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "empty brackets after the @ are not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "an IPv4-address-literal with three octets is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "an IPv4-address-literal with five octets is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "bracketed content that is not an address is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a domain label before the opening bracket is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a lowercase IPv6 tag in an address literal is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a comma in an unquoted local part is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a semicolon in an unquoted local part is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a colon in an unquoted local part is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a parenthesis in an unquoted local part is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/email.json",
+        "case": "validation of e-mail addresses",
+        "test": "a parenthesis in the domain is not valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "all string formats ignore integers",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "all string formats ignore floats",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "all string formats ignore objects",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "all string formats ignore arrays",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "all string formats ignore booleans",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "all string formats ignore nulls",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "a valid host name",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "a valid punycoded IDN hostname",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "hostname with consecutive hyphens (RFC1123)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "a host name starting with an illegal character",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "a host name containing illegal characters",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "a host name with a component too long",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "starts with hyphen",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "ends with hyphen",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "starts with underscore",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "ends with underscore",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "contains underscore",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "exceeds maximum overall length (256)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "maximum label length",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "exceeds maximum label length",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "single label",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "single label with hyphen",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "single label with digits",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "single label ending with digit",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "empty string",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "single dot",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "leading dot",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "trailing dot",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "IDN label separator",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "trailing newline is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/hostname.json",
+        "case": "validation of host names",
+        "test": "invalid non-ASCII KELVIN SIGN (U+212A)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "all string formats ignore integers",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "all string formats ignore floats",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "all string formats ignore objects",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "all string formats ignore arrays",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "all string formats ignore booleans",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "all string formats ignore nulls",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "a valid IP address",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "an IP address with too many components",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "an IP address with out-of-range values",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "an IP address without 4 components",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "a 2-part address resolving to a routable IP (inet_aton shorthand)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "a 3-part address resolving to a routable IP (inet_aton shorthand)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "an IP address as an integer",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "an IP address as an integer (decimal)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "invalid non-ASCII '\u09e8' (a Bengali 2)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "invalid fullwidth digits (non-ASCII)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "invalid mathematical bold digits (non-ASCII)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "netmask is not a part of ipv4 address",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "leading whitespace is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "trailing whitespace is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "trailing newline is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "hexadecimal notation is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "octal notation explicit is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "empty part (double dot) is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "leading dot is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "trailing dot is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "minimum valid IPv4 address",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "maximum valid IPv4 address",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "valid IPv4 with an octet in the 200 to 249 range",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "valid IPv4 with two-digit octets",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "empty string is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "plus sign is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "negative sign is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "exponential notation is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "alpha characters are invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "internal whitespace is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "tab character is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "additional content after an embedded NUL byte",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "with port number is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "an IPv4-mapped IPv6 address is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv4.json",
+        "case": "validation of IP addresses",
+        "test": "single octet out of range in last position",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "all string formats ignore integers",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "all string formats ignore floats",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "all string formats ignore objects",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "all string formats ignore arrays",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "all string formats ignore booleans",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "all string formats ignore nulls",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "a valid IPv6 address",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "a group with 5 hex digits is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "trailing 4 hex symbols is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "trailing 5 hex symbols is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "an IPv6 address with too many components",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "an IPv6 address containing illegal characters",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "no digits is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "leading colons is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "trailing colons is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "missing leading octet is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "missing trailing octet is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "missing leading octet with omitted octets later",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "single set of double colons in the middle is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "two sets of double colons is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "mixed format with the ipv4 section as decimal octets",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "mixed format with double colons between the sections",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "mixed format with ipv4 section with octet out of range",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "mixed format with ipv4 section with a hex octet",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "mixed format with leading double colons (ipv4-mapped ipv6 address)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "triple colons is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "8 octets",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "insufficient octets without double colons",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "no colons is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "ipv4 is not ipv6",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "ipv4 segment must have 4 octets",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "leading whitespace is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "trailing whitespace is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "netmask is not a part of ipv6 address",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "zone id is not a part of ipv6 address",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "a long valid ipv6",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "a long invalid ipv6, below length limit, first",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "a long invalid ipv6, below length limit, second",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "invalid non-ASCII '\u09ea' (a Bengali 4)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "invalid non-ASCII '\u09ea' (a Bengali 4) in the IPv4 portion",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "a bracketed address is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "a leading zero in the last IPv4 octet is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "uppercase hex digits are valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "leading zeros in every group are valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "two groups before '::' and four groups after is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "eight groups alongside '::' is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "trailing newline is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "an out-of-range first octet in the embedded IPv4 is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "one group before '::' and five groups after is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "'::' followed by six groups is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/ipv6.json",
+        "case": "validation of IPv6 addresses",
+        "test": "leading '::' before five groups and an embedded IPv4 is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "all string formats ignore integers",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "all string formats ignore floats",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "all string formats ignore objects",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "all string formats ignore arrays",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "all string formats ignore booleans",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "all string formats ignore nulls",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "a valid JSON-pointer",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "not a valid JSON-pointer (~ not escaped)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer with empty segment",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer with the last empty segment",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer as stated in RFC 6901 #1",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer as stated in RFC 6901 #2",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer as stated in RFC 6901 #3",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer as stated in RFC 6901 #4",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer as stated in RFC 6901 #5",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer as stated in RFC 6901 #6",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer as stated in RFC 6901 #7",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer as stated in RFC 6901 #8",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer as stated in RFC 6901 #9",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer as stated in RFC 6901 #10",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer as stated in RFC 6901 #11",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer as stated in RFC 6901 #12",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer used adding to the last array position",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer (- used as object member name)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer (multiple escaped characters)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer (escaped with fraction part) #1",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer (escaped with fraction part) #2",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "not a valid JSON-pointer (URI Fragment Identifier) #1",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "not a valid JSON-pointer (URI Fragment Identifier) #2",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "not a valid JSON-pointer (URI Fragment Identifier) #3",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "not a valid JSON-pointer (some escaped, but not all) #1",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "not a valid JSON-pointer (some escaped, but not all) #2",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "not a valid JSON-pointer (wrong escape character) #1",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "not a valid JSON-pointer (wrong escape character) #2",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "not a valid JSON-pointer (multiple characters not escaped)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "not a valid JSON-pointer (isn't empty nor starts with /) #1",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "not a valid JSON-pointer (isn't empty nor starts with /) #2",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "not a valid JSON-pointer (isn't empty nor starts with /) #3",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer (Unicode characters allowed by RFC 6901)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/json-pointer.json",
+        "case": "validation of JSON-pointers (JSON String Representation)",
+        "test": "valid JSON-pointer (control characters allowed after JSON unescaping)",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/unknown.json",
+        "case": "unknown format",
+        "test": "unknown formats ignore integers",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/unknown.json",
+        "case": "unknown format",
+        "test": "unknown formats ignore floats",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/unknown.json",
+        "case": "unknown format",
+        "test": "unknown formats ignore objects",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/unknown.json",
+        "case": "unknown format",
+        "test": "unknown formats ignore arrays",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/unknown.json",
+        "case": "unknown format",
+        "test": "unknown formats ignore booleans",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/unknown.json",
+        "case": "unknown format",
+        "test": "unknown formats ignore nulls",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/unknown.json",
+        "case": "unknown format",
+        "test": "unknown formats ignore strings",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "all string formats ignore integers",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "all string formats ignore floats",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "all string formats ignore objects",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "all string formats ignore arrays",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "all string formats ignore booleans",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "all string formats ignore nulls",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "a valid URI",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "a valid protocol-relative URI Reference",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "a valid relative URI Reference",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "an invalid URI Reference",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "a valid URI Reference",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "a valid URI fragment",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "an invalid URI fragment",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "unescaped non US-ASCII characters",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "invalid backslash character",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "URI with leading-zero IPv4 is structurally valid as a reg-name",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "URI with out-of-bounds IPv4 is structurally valid as a reg-name",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "an empty URI reference",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "a query-only reference",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "a network-path reference with an empty authority",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "an incomplete percent-encoding",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "incomplete percent-encoding triplet",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "lone percent sign is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "a double quote in a path",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "square brackets outside an authority",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "a non-numeric port in a network-path reference",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "more than one at-sign in the authority",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "a leading zero in the IPv4 part of an IPv6 literal",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "a colon in the first segment of a relative-path reference",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "a colon in the first segment preceded by a dot-segment",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-reference.json",
+        "case": "validation of URI References",
+        "test": "a trailing line feed",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "all string formats ignore integers",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "all string formats ignore floats",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "all string formats ignore objects",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "all string formats ignore arrays",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "all string formats ignore booleans",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "all string formats ignore nulls",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a valid uri-template",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "an invalid uri-template",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a valid uri-template without variables",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a valid relative uri-template",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "an empty expression is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "an empty varspec inside the variable list is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a zero prefix max-length is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a five-digit prefix max-length is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "an empty string is a valid uri-template",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "an unmatched closing brace is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a percent-encoded triplet in a literal is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a literal with a lone percent sign is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a literal with an incomplete percent-encoded triplet is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a literal with non-hex percent encoding is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a supplementary plane character in a literal is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a private-use character in a literal is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a supplementary private-use character in a literal is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "reserved expansion operator",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "fragment expansion operator",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "label expansion operator",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "path segment expansion operator",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "path style parameter expansion operator",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "form style query expansion operator",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "form style query continuation operator",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "the explode modifier is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "combined prefix and explode modifiers are invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a variable list with more than one varspec is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a dotted variable name is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a double dot in a variable name is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a variable name may start with a percent-encoded triplet",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a variable name with a lone percent sign is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a variable name with an incomplete percent-encoded triplet is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a variable name with non-hex percent encoding is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a four-digit prefix max-length is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a leading zero in the prefix max-length is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a space in a literal is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a delete character in a literal is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a trailing comma in the variable list is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "a default value in a varspec is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "an operator in place of the first varspec is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri-template.json",
+        "case": "format: uri-template",
+        "test": "an apostrophe in a literal is valid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "all string formats ignore integers",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "all string formats ignore floats",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "all string formats ignore objects",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "all string formats ignore arrays",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "all string formats ignore booleans",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "all string formats ignore nulls",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "a valid URL with anchor tag",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "a valid URL with anchor tag and parentheses",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "a valid URL with URL-encoded stuff",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "a valid puny-coded URL ",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "a valid URL with many special characters",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "a valid URL based on IPv4",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "a valid URL with ftp scheme",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "a valid URL for a simple text file",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "a valid URL",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "a valid mailto URI",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "a valid newsgroup URI",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "a valid tel URI",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "a valid URN",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "an invalid protocol-relative URI Reference",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "an invalid relative URI Reference",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "an invalid URI",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "an invalid URI though valid URI reference",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "an invalid URI with spaces",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "an invalid URI with spaces and missing scheme",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "an invalid URI with comma in scheme",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "invalid userinfo",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "unescaped non US-ASCII characters",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "invalid backslash character",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "invalid \" character",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "invalid <> characters",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "invalid {} characters",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "invalid ^ character",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "invalid ` character",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "invalid SPACE character",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "invalid | character",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "URI with leading-zero IPv4 is structurally valid as a reg-name",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "URI with out-of-bounds IPv4 is structurally valid as a reg-name",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "invalid percent-encoding with non-hex digits",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "incomplete percent-encoding triplet",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "lone percent sign is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "scheme must start with a letter",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "invalid character in scheme",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "non-numeric port is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "leading zero in an embedded IPv4 address is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "square brackets are not allowed in a path segment",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    },
+    {
+        "file": "optional/format/uri.json",
+        "case": "validation of URIs",
+        "test": "a trailing newline after a valid URI is invalid",
+        "reason": "E5: formats",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 2,
+            "where": "options",
+            "what": "format_assertion"
+        }
+    }
+]

@@ -1,0 +1,173 @@
+diff --git a/.gitmodules b/.gitmodules
+index 3b5005c..e41822e 100644
+--- a/.gitmodules
++++ b/.gitmodules
+@@ -110,3 +110,7 @@
+ 	path = third_party/libs/nip44
+ 	url = https://github.com/paulmillr/nip44.git
+ 	shallow = true
++[submodule "third_party/libs/ecma262-regex-test-data"]
++	path = third_party/libs/ecma262-regex-test-data
++	url = https://github.com/corvus-dotnet/ecma262-regex-test-data.git
++	shallow = true
+diff --git a/AGENTS.md b/AGENTS.md
+index 3cb37b8..6a0d782 100644
+--- a/AGENTS.md
++++ b/AGENTS.md
+@@ -114,7 +114,8 @@ webcpp/
+                       a submodule under third_party/libs/, pinned at a commit and keeping its
+                       own licence (openssl, libdatachannel, bearssl, secp256k1, bitcoin for
+                       ctaes, xkcp, libsodium, blake3, and the test data wycheproof, bips,
+-                      hpke, nip44, JSON-Schema-Test-Suite and nativejson-benchmark), and the
++                      hpke, nip44, JSON-Schema-Test-Suite, ecma262-regex-test-data and
++                      nativejson-benchmark), and the
+                       Jamfile that declares it as /webcpp/third_party//<target> and
+                       /third_party//<target> (guidelines chapter 10)
+   doc/                the index page (index.adoc, Jamfile)
+diff --git a/CODING-GUIDELINES.md b/CODING-GUIDELINES.md
+index 75ea85e..633420c 100644
+--- a/CODING-GUIDELINES.md
++++ b/CODING-GUIDELINES.md
+@@ -997,6 +997,7 @@ update --init third_party/libs/<name>`; a build that needs none never looks.
+ | `botan_vectors` | Botan's own test data, `src/tests/data` of the submodule `third_party/libs/botan` at `01af88c`, test data: hash's tests read `hash/whirlpool.vec`, `hash/skein.vec`, `passhash/bcrypt.vec`, `bcrypt_pbkdf.vec` and `kdf/sp800_108_ctr.vec` at run time under the directory its define `WEBCPP_TEST_BOTAN_VECTORS` gives, natively and on Emscripten (`webcpp.data`), and run again when they change | BSD-2-Clause |
+ | `ca_certificates` | Dated Mozilla/curl CA data snapshot under `third_party/ca_certificates`, verified against its manifest and embedded by a build-generated header; updated explicitly by `tools/ca_certificates/update.py` | MPL-2.0 |
+ | `ctaes` | `src/crypto/ctaes` of `bitcoin/bitcoin` v31.1 at `9be056a` (commit `9be056a8a72b624dae9623b2f7bded92c2a21c91`), the submodule `third_party/libs/bitcoin`, shallow; `third_party/Jamfile` compiles its `ctaes.c` alone, with webcpp::crypto's canary, on every target (`WEBCPP_CRYPTO_HAS_CTAES=1`); the tree's `src/secp256k1/` subtree is never on an include path and no glob over `third_party/libs` reaches it | MIT |
++| `ecma262-regex-test-data` | corvus-dotnet's ECMA-262 regex test data at `e3041c1` (2026-10-31), shallow, test data: V8's answers (V8 13.6, Unicode 17) to the validity of patterns and to whether each matches its texts; json_schema's regex conformance test reads `data/*.jsonl` and `data/manifest.json` at run time from the directory its define `WEBCPP_TEST_ECMA262_REGEX_TEST_DATA` gives (wasmtime is given it, `webcpp.data`), and runs again when they change | MIT; its files from test262 under BSD-3-Clause (`NOTICE-test262.md`) |
+ | `ed25519-speccheck` | `novifinancial/ed25519-speccheck` at `65519336` (2021-02-26), shallow, test data: crypto's tests read the twelve Ed25519 edge cases of "Taming the many EdDSAs", its `cases.json`, at run time under the directory its define `WEBCPP_TEST_ED25519_SPECCHECK` gives, on every target (wasmtime is given it, `webcpp.data`), and run again when it changes | Apache-2.0 |
+ | `hpke` | `cfrg/draft-irtf-cfrg-hpke` at `5f503c5` (2021-05-24), shallow, test data: crypto's tests read RFC 9180's test vectors, its `test-vectors.json` (Appendix A's source, 128 entries), at run time under the directory its define `WEBCPP_TEST_HPKE` gives, on every target (wasmtime is given it, `webcpp.data`), and run again when it changes | IETF Trust Legal Provisions (BCP 78; code components under the Simplified BSD License) |
+ | `json-schema-test-suite` | the JSON Schema Test Suite at `5b0ee16` (2026-09-21), test data: a test that names it reads the suite at run time from the directory its define `WEBCPP_TEST_JSON_SCHEMA_TEST_SUITE` gives, on every target (wasmtime is given it, `webcpp.data`), and runs again when a file of the suite changes | MIT |
+diff --git a/Jamroot b/Jamroot
+index d41cf21..8e7c293 100644
+--- a/Jamroot
++++ b/Jamroot
+@@ -411,6 +411,22 @@ obj throw_exception : tools/throw_exception.cpp ;
+ # <exception-handling>off, reach it, as they reach the handler.
+ lib boost_json : tools/boost_json.cpp : <link>static ;
+ 
++# Boost.Regex, header-only, in its one configuration: a library that includes
++# <boost/regex.hpp> puts <library>/webcpp//boost_regex in its usage
++# requirements, never /boost//regex nor macros of its own, so that every
++# translation unit of a program compiles Boost.Regex's inline code with the
++# same values, Boost's own defaults written out. BOOST_REGEX_MAX_BLOCKS caps
++# one search's backtracking stack, in blocks of 4 KiB: 4 MiB. A search may
++# reach it before json_schema's step budget, whatever the value, as measured
++# on every target (json_schema's page, "Regular expressions"): Boost then
++# raises error_stack, which ends the program without exceptions. The block
++# cache is process-wide state, shared by the threads that search: Boost's
++# synchronised one, which json_schema's threads test (test/threads) passes
++# under ThreadSanitizer and AddressSanitizer.
++alias boost_regex : : : : <library>/boost//headers
++  <define>BOOST_REGEX_MAX_BLOCKS=1024
++  <define>BOOST_REGEX_MAX_CACHE_BLOCKS=16 ;
++
+ # The projects in the directories that pattern matches, each named
+ # ./<directory>: b2 takes a directory for the project in it, and a bare doc
+ # would name the alias doc itself.
+@@ -889,8 +905,8 @@ notfile dist : @dist : : <dependency>doc <webcpp-boost-check>off ;
+ # This target is declared only for the lint's explicit preparation request.
+ webcpp-lint-headers.declare-lint-headers ;
+ 
+-explicit boost_version throw_exception boost_json boost_url boost_charconv
+-    boost_locale node-test emscripten-reference test example doc install $(.install)
++explicit boost_version throw_exception boost_json boost_regex boost_url
++    boost_charconv boost_locale node-test emscripten-reference test example doc install $(.install)
+     declared-targets declared-lanes site site-serve check-release whats-new
+     dist ;
+ if [ glob site/Jamfile ]
+diff --git a/third_party/Jamfile b/third_party/Jamfile
+index c19663d..09b7afc 100644
+--- a/third_party/Jamfile
++++ b/third_party/Jamfile
+@@ -56,6 +56,35 @@ alias json-schema-test-suite : : <conditional>@suite-checked-out : :
+ 
+ explicit json-schema-test-suite ;
+ 
++# ECMA-262 regex test data (MIT; its files from test262 under test262's
++# BSD-3-Clause, NOTICE-test262.md), corvus-dotnet/ecma262-regex-test-data: V8's
++# answers to patterns and texts, test data, never compiled into a program. A
++# test that names ecma262-regex-test-data reads data/*.jsonl and
++# data/manifest.json from the directory WEBCPP_TEST_ECMA262_REGEX_TEST_DATA
++# names, with forward slashes, the directory given to wasmtime on WASI
++# (webcpp.data), and runs again when one of them changes.
++path-constant ECMA262_REGEX_TEST_DATA : libs/ecma262-regex-test-data ;
++.regex-data = [ regex.replace $(ECMA262_REGEX_TEST_DATA) "\\\\" "/" ] ;
++.regex-data-files = [ glob libs/ecma262-regex-test-data/data/*.jsonl
++    libs/ecma262-regex-test-data/data/manifest.json ] ;
++
++rule regex-data-checked-out ( properties * )
++{
++    if ! [ path.exists [ path.native $(ECMA262_REGEX_TEST_DATA)/data/manifest.json ] ]
++    {
++        errors.user-error "third_party/libs/ecma262-regex-test-data is not checked out: it"
++            "holds no data/manifest.json. Check it out with `git submodule update --init"
++            "third_party/libs/ecma262-regex-test-data`." ;
++    }
++}
++
++alias ecma262-regex-test-data : : <conditional>@regex-data-checked-out : :
++    <define>"\"WEBCPP_TEST_ECMA262_REGEX_TEST_DATA=\\\"$(.regex-data)\\\"\""
++    [ webcpp.data $(ECMA262_REGEX_TEST_DATA) ]
++    <dependency>$(.regex-data-files) ;
++
++explicit ecma262-regex-test-data ;
++
+ # nativejson-benchmark (MIT), miloyip/nativejson-benchmark: Milo Yip's JSON
+ # benchmark, whose three files, data/canada.json, data/citm_catalog.json and
+ # data/twitter.json, document's benchmarks read (libs/document/bench); test
+diff --git a/third_party/libs/ecma262-regex-test-data b/third_party/libs/ecma262-regex-test-data
+new file mode 160000
+index 0000000..e3041c1
+--- /dev/null
++++ b/third_party/libs/ecma262-regex-test-data
+@@ -0,0 +1 @@
++Subproject commit e3041c18c5f5ce40c18af25023085c60befa16d8
+diff --git a/tools/ci/matrix.py b/tools/ci/matrix.py
+index 467c2a1..905953a 100755
+--- a/tools/ci/matrix.py
++++ b/tools/ci/matrix.py
+@@ -201,14 +201,18 @@ CHROME_LANES = {('asio', 'browser'), ('asio', 'browser-workers'),
+ # wasip2 crypto's runs dudect alone, which needs none. codecs' and crypto's fuzz lanes link
+ # libFuzzer, AddressSanitizer and UndefinedBehaviorSanitizer, whose runtimes and sanitizer/ headers
+ # (the malloc hooks their targets count the heap with) are libclang-rt-18-dev's, and their
+-# sanitizers symbolise their reports with llvm-symbolizer-18. The lint, which analyses those
++# sanitizers symbolise their reports with llvm-symbolizer-18. json_schema's threads lanes run its
++# threads test under ThreadSanitizer and under AddressSanitizer, whose runtimes are
++# libclang-rt-18-dev's, symbolised with llvm-symbolizer-18. The lint, which analyses those
+ # programs natively, installs every package of the table (lint-packages).
+ OWN_LANE_PACKAGES: dict[tuple[str, str, str], tuple[str, ...]] = {
+     ('crypto', 'constant-time', 'native'): ('valgrind', 'llvm-18', 'libclang-rt-18-dev'),
+     ('secure', 'constant-time', 'native'): ('valgrind', 'llvm-18', 'libclang-rt-18-dev'),
+     ('codecs', 'constant-time', 'native'): ('valgrind', 'llvm-18', 'libclang-rt-18-dev'),
+     ('codecs', 'fuzz', 'native'): ('llvm-18', 'libclang-rt-18-dev'),
+-    ('crypto', 'fuzz', 'native'): ('llvm-18', 'libclang-rt-18-dev')}
++    ('crypto', 'fuzz', 'native'): ('llvm-18', 'libclang-rt-18-dev'),
++    ('json_schema', 'threads-tsan', 'native'): ('llvm-18', 'libclang-rt-18-dev'),
++    ('json_schema', 'threads-asan', 'native'): ('llvm-18', 'libclang-rt-18-dev')}
+ 
+ # MSVC's lanes build 64-bit programs, embed their manifest with the linker and abbreviate b2's
+ # paths against Windows's MAX_PATH, as xstate-cpp's green Windows jobs did. b2 abbreviates each
+diff --git a/tools/ci/matrix_test.py b/tools/ci/matrix_test.py
+index 6b5bb51..03cb686 100755
+--- a/tools/ci/matrix_test.py
++++ b/tools/ci/matrix_test.py
+@@ -1340,7 +1340,8 @@ def test_an_own_lane_installs_its_packages(root):
+     # libclang-rt-18-dev (clang-18's MemorySanitizer runtime and its sanitizer/ headers);
+     # crypto's on wasip2, where it runs dudect alone, none; codecs' and crypto's fuzz lanes
+     # natively llvm-18 and libclang-rt-18-dev (libFuzzer's and the sanitizers' runtimes, and the
+-    # sanitizer/ header of the malloc hooks), and no Valgrind; every other own lane none. The
++    # sanitizer/ header of the malloc hooks), and no Valgrind; json_schema's threads lanes the same
++    # (ThreadSanitizer's and AddressSanitizer's runtimes); every other own lane none. The
+     # own-lanes job installs them with apt on Linux, only where the list is not empty, before the
+     # lane runs.
+     packages = ('valgrind', 'llvm-18', 'libclang-rt-18-dev')
+@@ -1349,7 +1350,9 @@ def test_an_own_lane_installs_its_packages(root):
+                                         ('secure', 'constant-time', 'native'): packages,
+                                         ('codecs', 'constant-time', 'native'): packages,
+                                         ('codecs', 'fuzz', 'native'): fuzz_packages,
+-                                        ('crypto', 'fuzz', 'native'): fuzz_packages}
++                                        ('crypto', 'fuzz', 'native'): fuzz_packages,
++                                        ('json_schema', 'threads-tsan', 'native'): fuzz_packages,
++                                        ('json_schema', 'threads-asan', 'native'): fuzz_packages}
+     boost_only(root)
+     oracle_library(root, 'beta')
+     harness.add_library(root, 'crypto',

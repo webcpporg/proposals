@@ -1,0 +1,156 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-limits]
+== Limits
+
+Nothing in json_schema recurses on the depth of a value: the loader, the
+compiler, the machine, equality, copies and the reports each walk on a stack
+of their own, in the given allocator. Its limits are therefore limits of
+memory, each a default a program may change, but one: Boost.JSON's parser
+recurses once per level, so `js::parse` reads at most `max_parse_depth`
+levels.
+
+The limits are measured, each by a program of `test/measure`, in a debug
+build (-O0) with each target's default stack:
+
+[cols="2,1,3"]
+|===
+| Limit | Value | Measured
+
+| `max_parse_depth`, the deepest text `js::parse` reads
+| 256
+| half the shallowest nesting that ran out of stack on any target: 557
+levels read on emscripten, 560 on wasip2 and wasip3, at least 16,384
+natively
+
+| `default_max_schema_depth`, the deepest schema a compile reads
+| 2,048
+| the largest power of two whose load, compile and validation peak at most 1
+MiB on wasip2, without the check against the meta-schema: 671,500 bytes at
+2,048, 1,343,772 at 4,096; with it, 1,587,727 at 2,048
+
+| `default_max_depth`, the deepest instance a validation descends into
+| 512
+| the largest power of two at which the validation allocator peaks at most
+1 MiB for nested `+{"properties": ...}+` objects checked against the 2020-12
+meta-schema with `collect::errors` on wasip2 (522,664 bytes at 512 and
+1,234,744 at 1,024). The measurement excludes the input, compiled schema,
+inline VM scratch space and global regex allocations.
+
+| `regex_inline_bytes`, a search's results before they reach the allocator
+| 128
+| the smallest power of two at which the suite's searches of up to 64 bytes
+never spill
+|===
+
+A run of `is_valid` uses inline scratch. If it fills a buffer, the VM or
+equality check allocates through the validation allocator. The buffers hold
+32 active frames including the root, 16 distinct resources in the dynamic
+scope, 16 evaluated marks, eight machine words of evaluated sets and 32
+pending JSON value pairs in an equality check. The `propertyNames` arena
+has 256 bytes including storage overhead. The documented allocation
+exceptions for pattern searches and user callbacks still apply.
+
+A chain of in-place applicators can fill the frame stack on a single
+instance value. Wide arrays and objects can fill the evaluated-set storage
+without deep nesting. When an `unevaluatedItems` keyword needs the matches
+of `contains` on an array of up to 64 items, those matches fit in one mark,
+including disjoint matches. The `contains` annotation still lists the
+matched indices. `allocation_test.cpp` checks both sides of the frame
+boundary. `unevaluated_test.cpp` checks the small-array case and the
+allocator used by a larger array.
+
+No depth of a schema or of an instance reaches the {cpp} stack, but a compile
+that checks the schema against its meta-schema compiles the meta-schema
+inside it: at most 56 KB of stack natively without optimization and 33 KB at
+`-O2`, for the schemas measured. The tests run in the 64 KiB that wasip2,
+wasip3 and emscripten give by default. A thread with less compiles with a
+registry that already holds the meta-schema, or without the check.
+
+[#json_schema-hostile]
+=== Hostile input
+
+A hostile schema or instance is a value, never a crash, a hang or an abort:
+text nested past `max_parse_depth` is `boost::json::error::too_deep`; a
+schema nested past `max_schema_depth` is `errc::schema_too_deep`; an
+instance nested past `max_depth` is an error of kind `depth_limit`; two
+instances nested 100,000 levels compare without recursion; a cycle of
+references that consumes no part of the instance is `errc::reference_cycle`;
+a pattern too long or too deep is `errc::unsupported_regex`, and a search
+past its step budget an error of kind `pattern_limit`
+(<<json_schema-regex>>). The test `hostile_test.cpp` builds each case in
+code, on every target.
+
+`max_schema_depth` also bounds a chain of schemas applied to one value, each
+from the one before it through `$ref`, `$dynamicRef`, `allOf` or another
+keyword that stays on the value: a longer one is `errc::schema_too_deep` too.
+The scope recheck spends at most `max_schema_analysis_steps` (1,048,576 by
+default) discovering reachable calls and their bindings. If it runs out,
+compilation returns `errc::schema_analysis_limit`.
+When an instance fails at the end of a chain of _n_, `validate` records an
+error for each, whose location names every step before it, so time and memory
+grow as the square of _n_: some seconds for 25,000. `is_valid`, which records
+nothing, grows as _n_. Raise the limit only for schemas you trust.
+
+[#json_schema-limit-reached]
+=== When a validation reaches a limit
+
+A validation may reach two limits: the depth of the instance,
+`validate_options::max_depth`, and the steps of a pattern's search,
+`compile_options::regex_step_budget`. Past either it does not know whether
+the instance matches, so it *rejects the instance*. It does so wherever in the
+schema the limit is, also under `not`, in an alternative of `oneOf` or in an
+`if`, where a subschema that only counted as failed could make an invalid
+instance pass.
+
+The outcome then holds an error of kind `depth_limit` or `pattern_limit`. It
+does not say that the instance is wrong: it says that the validation could not
+finish. An instance that is valid may be rejected so: with `anyOf`, a limit in
+the first alternative rejects it although the second would pass. What was
+decided before the limit stands: `is_valid` stops at the first alternative
+that passes, so a limit in a later one is never reached, and `validate` gives
+the same verdict. An accepted instance is therefore always a valid one; which
+valid ones a limit rejects may depend on the order of the schema.
+
+A program that needs such instances raises the limit and validates again:
+
+[cols="1,2,2"]
+|===
+| Error | Raise | What it costs
+
+| `depth_limit`
+| `validate_options::max_depth`, for one validation
+| memory, for each level of the instance that the schema descends into
+
+| `pattern_limit`
+| `compile_options::regex_step_budget`, and compile the schema again
+| time, for each search of each pattern
+|===
+
+WARNING: The limits are what bounds the work a hostile instance can ask for.
+With a higher one, whoever sends the instance can make each validation take as
+much more memory or time. Raise them for instances and schemas you trust, to
+the value you need and not to the largest possible, and keep the defaults for
+the rest.
+
+Two limits do not move with those options. `js::parse` reads at most
+`max_parse_depth` levels, so a `max_depth` above it serves only instances
+built in code or read by another parser. And a search may reach Boost.Regex's
+own block cap before its step budget, also a `pattern_limit`: a higher budget
+does not help there, only another pattern or a program built with a larger
+`BOOST_REGEX_MAX_BLOCKS` (<<json_schema-regex>>).
+
+[#json_schema-deep-instances]
+=== Building a deep instance
+
+A program that builds a deep instance itself, in code or with Boost.JSON's
+parser, owns two recursions that are Boost.JSON's, not json_schema's: the
+parser's, which `boost::json::parse_options::max_depth` bounds, and which
+`js::parse` clamps to `max_parse_depth`; and the destructor's, which a
+`boost::json::monotonic_resource` avoids, since a value in storage that
+deallocates trivially is destroyed without walking its children. The hostile
+test builds its instances 100,000 levels deep that way.

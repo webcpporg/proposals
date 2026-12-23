@@ -18,15 +18,15 @@ The Jamroot SHALL declare the aggregates `test`, `example`, `doc` and `install` 
 ## ADDED Requirements
 
 ### Requirement: Build: Boost.Regex in one configuration
-The Jamroot SHALL provide `/webcpp//boost_regex`, a header-only alias whose usage requirements are `<library>/boost//headers` and Boost.Regex's configuration: `BOOST_REGEX_MAX_BLOCKS` at the value measured so that webcpp::json_schema's default step budget ends every search before the cap on native, wasip2, wasip3 and Emscripten, and the block cache either Boost's synchronised cache or turned off with `BOOST_REGEX_MAX_CACHE_BLOCKS=0`, as json_schema's threads test under ThreadSanitizer proves. A library that includes `<boost/regex.hpp>` MUST name `<library>/webcpp//boost_regex` in its target's usage requirements and MUST NOT define Boost.Regex's macros itself nor name `/boost//regex`, so that every translation unit of a program sees one configuration. The Jamroot's comment SHALL name the measurement and the test each value comes from.
+The Jamroot SHALL provide `/webcpp//boost_regex`, a header-only alias whose usage requirements are `<library>/boost//headers` and Boost.Regex's configuration: `BOOST_REGEX_MAX_BLOCKS` at 1024, Boost's default, the ceiling of 4 MiB webcpp::json_schema states for one search's backtracking stack, and the block cache either Boost's synchronised cache or turned off with `BOOST_REGEX_MAX_CACHE_BLOCKS=0`, as json_schema's threads test under ThreadSanitizer proves. A library that includes `<boost/regex.hpp>` MUST name `<library>/webcpp//boost_regex` in its target's usage requirements and MUST NOT define Boost.Regex's macros itself nor name `/boost//regex`, so that every translation unit of a program sees one configuration. The cap is not above json_schema's step budget for every pattern, and no finite value is: a library that searches with Boost.Regex MUST treat the cap as a limit a search may reach, which Boost reports as `error_stack` with exceptions and which ends the program without them. The Jamroot's comment SHALL name the measurement and the test each value comes from.
 
 #### Scenario: One configuration in every translation unit
 - **WHEN** a program names `/webcpp//boost_regex` and two of its translation units include `<boost/regex.hpp>`
 - **THEN** both see the same `BOOST_REGEX_MAX_BLOCKS` and the same cache configuration, the Jamroot's
 
-#### Scenario: The cap is above the step budget
-- **WHEN** json_schema searches `(a|bc)*$` over a megabyte of `a` with its default step budget, on every target, with and without exceptions
-- **THEN** the search ends at the budget or with an answer, and never at Boost's block cap
+#### Scenario: A search reaches the cap
+- **WHEN** json_schema searches `^(?:a|ab)*$` over 100,000 `a` with its default step budget, natively and with exceptions
+- **THEN** the search ends at Boost's block cap, before the budget, and json_schema answers `limit`
 
 #### Scenario: Nothing is compiled
 - **WHEN** a program names `/webcpp//boost_regex`

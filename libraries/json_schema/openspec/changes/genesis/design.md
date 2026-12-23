@@ -169,11 +169,18 @@ header-only and unmodified.
     reads the locale (`imbue` and `getloc` do nothing);
   - compile with `perl`, `no_mod_m`, `no_mod_s` (and `icase` as the modifiers ask); search over
     the UTF-8 text through a decoding iterator that spends the step budget;
-  - its limits: steps; a heap ceiling of `BOOST_REGEX_MAX_BLOCKS` times 4 KiB per search, the
-    budget always ending a search before the block cap (measured together on every target,
-    wasm32 included), and per compile a ceiling bounded by lexical's length and nesting; the
-    stack of Boost's non-recursive matcher; with exceptions, `bad_alloc` and `error_stack`
-    caught and answered `limit`;
+  - its limits: steps; a heap ceiling of `BOOST_REGEX_MAX_BLOCKS` times 4 KiB per search, a
+    search ending at the budget or at the cap, whichever comes first (measured together on every
+    target, wasm32 included; see below), and per compile a ceiling bounded by lexical's length and
+    nesting; the stack of Boost's non-recursive matcher; with exceptions, `bad_alloc` and
+    `error_stack` caught and answered `limit`;
+  - the cap may come before the budget (owner, 2026-12-15): a repeat of alternatives that may
+    backtrack, `^(?:a|ab)*$`, keeps about 100 bytes a code point and spends few steps, fewer
+    than the budget grows by, so a long text reaches any finite cap first. With exceptions that
+    is a `limit`; without them it ends the program, so the backend states no heap ceiling there
+    and its patterns are dangerous, reason `unbounded`. Rejected: a larger cap, which only moves
+    the length of the text and takes more memory for it; a budget that counts Boost's saved
+    states, which needs a modified Boost.Regex;
   - its thread strategy is shared, on three conditions: the traits never read the locale (a
     test changes the global locale while searching), the block cache is synchronised or off,
     and the threads test passes under both sanitizers;
@@ -181,11 +188,12 @@ header-only and unmodified.
     one target every user names, `/webcpp//boost_regex` (the organization's change
     `boost-regex-target`), never json_schema's own macros.
 - **Allocation, stated as an exception, with a ceiling:** Boost.Regex allocates its compiled
-  program (7 to 9 global allocations per pattern) and its backtracking stack (4 KiB blocks)
+  program (up to 18 global allocations for a pattern of the meta-schemas,
+  measured on the suite, more for longer patterns) and its backtracking stack (4 KiB blocks)
   through the global `operator new`, up to the ceilings above; no `operator new` replacement
   (only a program may replace it). The emitter's output and `match_results` go through the given
-  allocators. The two-allocator guarantee and the allocation-free `is_valid` hold for schemas
-  without patterns; the page and the allocation test state both ceilings.
+  allocators. Without patterns the VM scratch uses only the validation allocator and stays
+  allocation-free when it fits inline. The page and the allocation test state the regex ceilings.
 - **The conformance test**, reusable by any backend's author: it runs every regex-dependent
   test of the JSON-Schema-Test-Suite (all of them, never sampled), the corpus tagged by lexical's
   features (the suite, a V8 fuzz with V8's answers committed, the spike's section 2.6 cases),
@@ -229,6 +237,32 @@ policy stays a template parameter.
 - **Alternatives:** a URI parser of webcpp's own (reimplementation); ada-url (not header-only,
   global state).
 
+**The policy joins the base and the reference itself** (task 2.1, 2026-12-15). Boost.URL parses
+both. The policy follows RFC 3986 sections 5.2.2 to 5.2.4 when joining them. In a test of
+2.8 million pairs of a base and a reference, Boost 1.92's `boost::urls::resolve` had three
+problems.
+
+- merges the path of a reference that has the base's scheme (`urn:x` against `urn:a/b/c` gives
+  `urn:a/b/x`), which the RFC allows only to parsers that are not strict, and which would give
+  two schemas one URI or a `$ref` the wrong one;
+- keeps a `..` that leads a path (`http://h/../g`), so one resource has two texts. Boost.URL does
+  so on purpose, after RFC 3986's erratum 4547, which is held for a later revision; the policy
+  follows the RFC's text, as browsers do;
+- fails an assertion for a base such as `x:%7e` and a reference with an authority, so a schema's
+  text alone would end a program built with assertions. Boost.URL's `develop` has mended this
+  since 2026-10-16 (its issue 1008).
+
+A string is held to RFC 3986 by `detail/uri/rfc3986.hpp` first, since Boost.URL also reads `[` in
+a query, a second `#` and a zone identifier. **Alternative:** mending what `resolve` gives; the
+assertion fails inside it, and a merged path cannot be told from a right one.
+
+The policy normalizes the joined URI in the output buffer. Boost.URL's `normalize()` also decodes
+escapes for reserved characters that the component allows, which can give distinct schemas the
+same URI. The policy decodes only unreserved octets, including encoded dots before dot-segment
+removal. The loader retains the supplied retrieval path for merging and uses its normalized URI
+for lookup, so a trailing `/..` in a retrieval URI cannot change which directory a relative
+reference is merged into.
+
 ### D7. Blaze's ideas only
 
 Blaze is AGPL: its design (a compiled instruction list, static `unevaluated*` analysis, fused
@@ -255,6 +289,19 @@ suite is the oracle from the first slice. Two modes share the engine through a t
 - **Alternatives:** a tree-walking interpreter (recursion on depth, slower, a second engine to
   keep in agreement); ajv's code generation (needs a runtime compiler, which C++ and WebAssembly
   do not have); build-time compilation (out of scope; the plan is what it would consume).
+
+**A limit reached rejects the instance** (owner, 2026-12-14). Past the instance depth or a
+pattern's step budget the machine does not know the answer. Counting the branch as failed let an
+invalid instance pass where a failure helps: `not`, `oneOf`, `if`, `maxContains`.
+
+- **The rule:** `is_valid` ends at the first limit it reaches, the instance invalid. `validate`,
+  which evaluates every branch, takes `is_valid`'s verdict when it met a limit, and its outcome
+  holds the limit's error.
+- **What it costs:** a valid instance may be rejected, and which ones may depend on the order of
+  evaluation. An accepted one is always valid. The caller who needs the others and knows the risk
+  raises the limit.
+- **Alternative:** a third verdict, undecided, through every applicator. It rejects less, and
+  needs a rule for each keyword, present and future; not worth it for instances at a limit.
 
 ### D10. `format` follows each dialect, with an option to assert
 
@@ -337,13 +384,21 @@ Every resource has a base URI (the root's from `compile_options::base_uri`, else
 `urn:webcpp:root`; each `$id` opens a resource). Nodes are reachable by JSON Pointer, plain
 anchors (and drafts 6/7's `"$id": "#name"`) and dynamic anchors. `$ref` is resolved at compile
 into a direct jump; `$dynamicRef` is a runtime lookup in the dynamic scope only where it is
-bookended, else a plain jump. A cycle of in-place references that consumes no instance is
-refused at compile (`errc::reference_cycle`). Lookup order: the document's resources, the
+bookended, else a plain jump. A reachable cycle of in-place references that consumes no instance
+is refused at compile (`errc::reference_cycle`). The first check shares candidate lists by
+anchor name. If it finds a possible cycle or long chain, the compiler discovers reachable pairs
+of a node and its outermost bindings from the root. A child instance carries those bindings but
+starts a new in-place chain. Discovery has a separate budget because one node can appear with
+many combinations of bindings. The compiler treats conditional calls as possible without
+solving their instance predicates. Lookup order: the document's resources, the
 user's `registry`, the bundled official meta-schemas (parsed only when referenced), the user's
 synchronous `resolver`; the library never touches network or disk; what was used is copied into
 the IR. `compile` validates each resource against its meta-schema by default
-(`validate_schema`), and a given registry caches the compiled meta-schemas. The suite's
-`remotes/` are registered under `http://localhost:1234/`.
+(`validate_schema`), and a given registry caches the compiled meta-schemas. The verdict and
+diagnostic use the same exact parsed numbers, including numeric operands from resources the
+meta-schema references. A numeric assertion that needs an unrepresentable value stops the
+check with `invalid_number`. This leaves vocabulary selection and the cache lifetime unchanged.
+The suite's `remotes/` are registered under `http://localhost:1234/`.
 
 ### D16. The compiled plan and the VM
 
@@ -351,8 +406,8 @@ Blocks (one per compiled node, numbered breadth-first), instructions (`op`, `fla
 `a`, `b`, `location`), and tables (operands, locations, compiled patterns, constants), in the
 schema's allocator, indices only. The VM runs on an explicit stack of frames in the validation's
 allocator with an inline buffer first; an applicator pushes a child frame. `unevaluated*`:
-static analysis finds the contributors; only they emit `mark_evaluated`, with checkpoint and
-rewind across failing branches; a schema without `unevaluated*` pays nothing. Later
+static analysis finds the contributors; only their loops mark what they evaluate, and a failing
+branch takes its marks back; a schema without `unevaluated*` pays nothing. Later
 optimizations (fused type checks, a large `enum` as a hash table, `required` with `properties`,
 cheap checks first, folded boolean subschemas, inlined small `$ref` targets, a static
 `unevaluated*` filter) apply to the flag plan only (PD10), so they never change a recorded
@@ -368,6 +423,19 @@ headers, the sink and its events, the output record, `output/error.hpp`, `output
 and `output/message_hook.hpp` freeze (tag `contract-1`): a later change is proposed and applied
 to every open branch at once; appending a `keyword_kind`, `errc` or `error_kind` value is not a
 change; reusing or reordering one is forbidden.
+
+The verbose evaluation-order repair adds one count per recorded annotation under
+`collect::everything`. It stores how many errors preceded that annotation, so a
+renderer can order events that share a unit position. Replay clears the counts
+with the rest of the record. The existing position accessors keep their meaning.
+Integrate the added count and its renderer together across open branches.
+
+The output hierarchy repair adds passing keyword results to the verbose record.
+The renderer groups subschema results by the applicator in their evaluation path.
+A group appears at its first recorded result and preserves the order of its own
+results, including when fused loops interleave different applicators. Detailed
+output collapses a group with a single failing child. Keep the record and
+renderer changes together when integrating the open branches.
 
 - **Why:** E2, E3 and E4 then run in parallel against a stable interface.
 
@@ -392,7 +460,9 @@ extracts nodes reached more than once into definitions (named by their `defs` na
 `__schema<N>`), turns cycles into `$ref`, keeps a deterministic key order, writes a `$ref` with
 evaluated siblings as `allOf` in drafts 4 to 7 (PD4), and treats what the target cannot express
 as `errc::unrepresentable` (default) or drops it into `"x-webcpp-dropped"`. OpenAPI 3.0's
-shared nodes come back in `emitted::components`. Proven by a round trip of the whole suite:
+shared nodes come back in `emitted::components`. The output lives in the storage the options name,
+else in an arena `emitted` owns, so that a deep output, or a refused one, dies without recursion
+(D20). Proven by a round trip of the whole suite:
 load, emit, reload, equivalent IR (`ir::equivalent`) and identical verdicts.
 
 ### D20. Deep input, allocation and exceptions
@@ -417,9 +487,11 @@ The suite is the superproject's submodule `third_party/libs/JSON-Schema-Test-Sui
 read at run time (never copied: MIT test data). One runner per dialect on every target
 compiles each case with the dialect as default, registers the remotes, runs `is_valid` and
 `validate` on every test and requires them to agree. Known failures are
-`test/known_failures/<runner>.json`, recorded from a native run; the runner fails on an unlisted
-failure, on a listed test that passes and on a listed test it cannot find, so the lists never
-lie. Also: unit tests per module, the annotation and output suites, the emitter round trip, an
+`test/known_failures/<dialect>.json`, shared by the verdict and output runners. Each entry
+pins the expected failure, and recording from a native run requires a matching rule for the
+reason. A changed diagnostic, a stale entry, disagreement between validation modes or a bad
+report fails the run. The output runner checks reports even when the verdict differs from the
+suite's expectation. Also: unit tests per module, the annotation and output suites, the emitter round trip, an
 allocation-counting test, both exception modes, a 100,000-level hostile instance, libFuzzer
 targets (Linux clang lane), the Bowtie harness, and the benchmark.
 
@@ -439,11 +511,14 @@ with a slice of the suite passing on every target.
   does the catalogue, the locale header and the proofs.
 - **PD2:** an unknown keyword's IR kind carries its meaning: `unknown` (annotates) in 2019-09 and
   2020-12, `ignored` (inert) in drafts 4 to 7, refused in OpenAPI 3.0.
+  `reject` leaves an `x-` name as the dialect has it.
 - **PD3:** `ir::equivalent` is modulo the emitter's rewrites.
-- **PD4:** a `$ref` with evaluated siblings is emitted as `allOf` in drafts 4 to 7 and OpenAPI.
+- **PD4:** a `$ref` with evaluated siblings is emitted as `allOf` in drafts 4 to 7 and OpenAPI. In
+  drafts 4 to 7 so is one beside an id or an anchor, or definitions that hold one (2026-12-22):
+  those dialects read none of them there.
 - **PD5:** `error_kind::schema` (41) is reserved; no keyword raises it.
-- **PD7:** draft 4's `integer`: an integral double outside both 64-bit ranges counts as an
-  integer (`1e60`, the one stated deviation).
+- **PD7:** draft 4's `integer`: an integral double at most -2^63 or at least 2^64, what an integer
+  literal past 64 bits is read as, counts as an integer (`1e60`, the one stated deviation).
 - **PD8:** `time` admits leap seconds in `default_formats()`.
 - **PD9:** the Bowtie lane is local until the CI installs Docker and Bowtie.
 - **PD10:** two plans: `validate` runs a record plan, `is_valid` a flag plan with every
@@ -451,11 +526,16 @@ with a slice of the suite passing on every target.
 - **PD11:** the benchmark chart is an inline SVG in `doc/benchmark.adoc`.
 - **PD12:** `output/message_hook.hpp` holds the hook's alias alone, to freeze it.
 - **PD13:** `collect` lives in `output/error.hpp`.
-- **PD14:** `validator` is `validator_for<draft2020_12>` until every dialect has its machinery.
+- **PD14:** `validator` was `validator_for<draft2020_12>` until every dialect had its machinery; it
+  holds the six since 2026-12-22.
 - **PD15:** references are defined after resolution, so the frozen document is never mutated.
 - **PD16:** with `validate_schema`, the meta-schema check runs before the walk; `load()` never
   checks.
 - **PD17:** the URL policy links `/webcpp//boost_url`.
+- **PD19:** a reference into a whole OpenAPI 3.0 document, `#/components/schemas/Pet`, names the
+  Schema Object there (owner, 2026-12-23). Only the schemas that references reach are read and
+  checked, not the document around them. The document is one resource, whose root node has no
+  keyword and which no reference may name, so the IR's contract did not change.
 
 ## Risks / Trade-offs
 
@@ -465,8 +545,9 @@ with a slice of the suite passing on every target.
   not. Until 1.4b the snapshot builds only where webcpp::regex still exists (STATUS.md).
 - [Boost.Regex allocates outside the given allocators] -> stated as an exception on the page and
   measured by the allocation test; schemas without patterns keep the full guarantee.
-- [Boost's block cap] -> the superproject's `/webcpp//boost_regex` sets it above the step budget,
-  measured together on every target, so a search ends at the budget first.
+- [Boost's block cap] -> the superproject's `/webcpp//boost_regex` fixes it at 1,024 blocks;
+  a search may reach it before the step budget, a `limit` with exceptions, and the backend is
+  `unbounded` without them (D5).
 - [Search speed] -> 2x to 400x slower than SRELL on megabyte instances; the benchmark measures
   it; a faster policy can be added later without changing the concept.
 - [Compiled Boost libraries in CI] -> Boost.URL and Boost.Locale are built from Boost's sources
@@ -475,8 +556,13 @@ with a slice of the suite passing on every target.
   checks it before the freeze.
 - [E2 is the largest track] -> dynamic scope, `unevaluated*`, meta-schema compile cost; the
   registry cache mitigates the last.
-- [Licences of bundled text] -> the official meta-schemas are "BSD 3-clause or AFL-3.0", the
-  OpenAPI 3.0 schema Apache-2.0, jsonschema-benchmark has no licence; owner decisions below.
+- [Licences of bundled text] -> the official meta-schemas are "BSD 3-clause or AFL-3.0": they
+  are committed under the BSD 3-Clause License with its notice, `LICENSE-JSON-SCHEMA.txt` (owner,
+  2026-12-16), an exception to the rule that a library of webcpp's own has no
+  `LICENSE-<ORIGIN>.txt`; the page says that a binary holding the text owes the notice. The
+  OpenAPI 3.0 schema is committed the same way under Apache-2.0, with `LICENSE-OPENAPI.txt`
+  (owner, 2026-12-22); its repository has no NOTICE file to carry. jsonschema-benchmark has no
+  licence; owner decision below.
 - [Exactness inside constants] -> bounded by the `boost::json::value`'s precision; a user needing
   more parses with `js::parse` and a larger `Number` (covers bounds, not constants).
 - [IDN formats tied to a Unicode version] -> a residue becomes known failures in E5.
@@ -504,7 +590,4 @@ Rollback: the change is a proposal; withdrawing it archives
 - The owner's go to revive the library, and where its canonical local repository lives now.
 - Amendment A1 (numbers, the exact decimal of the shortest text), which E1.2 implements; and A2
   (`format_entry::check_in`), which E5.5 needs.
-- The licence of the bundled meta-schemas and the OpenAPI schema inside a BSL-1.0 repository
-  (recommended: commit them with `LICENSE-JSON-SCHEMA.txt` and `LICENSE-OPENAPI.txt`).
-- jsonschema-benchmark's missing licence, the benchmark's pins (its commit, Blaze, ajv) and
-  Bowtie's pin.
+- jsonschema-benchmark's missing licence, the benchmark's pins (its commit, Blaze, ajv).

@@ -28,11 +28,10 @@ created: 2026-10-09
 > `~/.buzz/RESEARCH` the owner's planning notes, which are not published;
 > `STATUS.md` says how to recreate what a resumed implementation needs.
 > Outside E1.4, where this plan names SRELL, webcpp::regex, the srell mirror
-> or `/webcpp/regex//regex` (the Tech Stack, the shared item S3, the
-> `superproject_worktree` function, E1.1's `build.jam` and `AGENTS.md`, the
-> include boundaries, the risks), `design.md`'s decision "Regular
-> expressions" supersedes it; `tasks.md`'s group 0 and task 1.4 say what
-> changes.
+> or `/webcpp/regex//regex` (the Tech Stack, the shared item S3, Task 0,
+> E1.1's `build.jam` and `AGENTS.md`, the include boundaries, the risks),
+> `design.md`'s decision "Regular expressions" supersedes it; `tasks.md`'s
+> group 0 and task 1.4 say what changes.
 >
 > **Sections and `tasks.md`.** Group 0 of `tasks.md` (bring the snapshot up
 > to the superproject's current rules) has no section here; `STATUS.md` holds
@@ -89,6 +88,8 @@ official JSON-Schema-Test-Suite on native, wasip2, wasip3 and emscripten.
 - **E5** starts with a serial base (every dialect's machinery), then:
   - the dialects, formats, user vocabularies, fuzzing and Bowtie, in
     parallel;
+  - verdicts compared with two JavaScript implementations over generated
+    schemas;
   - then content, the optimizations, the benchmark and the conformance
     documentation.
 
@@ -106,7 +107,8 @@ official JSON-Schema-Test-Suite on native, wasip2, wasip3 and emscripten.
 - wasi-sdk 34, wasmtime 47.0.3, Emscripten 6.0.11, MrDocs 2026.9.29,
   Asciidoctor.js, Python 3.9 or newer.
 - E5's own lanes: libFuzzer (Linux clang 18), Docker with Bowtie,
-  sourcemeta-research/jsonschema-benchmark.
+  sourcemeta-research/jsonschema-benchmark, and Node with
+  `@hyperjump/json-schema` and `@corvus-dotnet/json-schema` (E5.8b).
 
 **Spec:** `spec.md` beside this file (originally `~/.buzz/PLANS/WEBCPP_JSON_SCHEMA_SPEC.md`) (approved
 2026-10-09, with its section 10 edits of the same day). The plan never edits
@@ -155,27 +157,34 @@ Other sources:
 - **A clone's `origin`** points at the canonical repository or a track's
   clone. That is the one kind of remote allowed; no other remote is ever
   added.
-- **The superproject branch** of each worktree is based on the infra track's
-  `infra/shared` (S1 to S5), never on `main`, until the controller
-  integrates the infra track into `main`. Its submodules come from local
-  clones only (`superproject_worktree` below).
-  - After that integration, the controller sets `SUPERPROJECT_BASE=main` in
-    the ledger, and every later rebase uses it.
-  - Nothing of S3 reaches `main` before the owner creates `webcpporg/srell`.
+- **The superproject branch** of each worktree is based on `main`
+  (`SUPERPROJECT_BASE`), and `superproject_worktree` below prepares it.
+  - Boost.Regex has no submodule: it comes with Boost's headers, configured
+    by the Jamroot's alias `/webcpp//boost_regex`. The default backend's
+    conformance test reads the submodule
+    `third_party/libs/ecma262-regex-test-data`.
+  - While `main` has neither, the function applies them from the
+    organization change `boost-regex-target`, its
+    `reference/superproject.diff` (`BOOST_REGEX_DIFF`), and leaves them
+    uncommitted.
+  - While webcpp::lexical's change `strategies` is unpublished, the function
+    checks `libs/lexical` out from a local repository that has it
+    (`LEXICAL_REPO`, `LEXICAL_REV`).
 - **Outward actions:** none until Task P. No push, no GitHub, no Bowtie pull
   request.
 
 **Commits and text**
-- **The machine's global git identity never reaches a webcpp commit, as
-  author or as committer** (ruling recorded in WEBCPP_DESIGN.md).
-  - Every git command that writes a commit or a tag runs as `git -c
-    user.name=R -c user.email=github.overboard312@passmail.net ...`, written `$G`
-    below: commit, rebase, cherry-pick, a merge that is not a fast-forward,
-    am, amend, and `tag -a`.
+- **Every commit is made under the implementer's own git identity, as
+  author and as committer** (`CODING-GUIDELINES.md`, chapter 2).
+  - The implementer sets `WEBCPP_GIT_NAME` and `WEBCPP_GIT_EMAIL`; the shell
+    functions below export them as git's author and committer. Every git
+    command that writes a commit or a tag runs in that shell, written `$G`:
+    commit, rebase, cherry-pick, a merge that is not a fast-forward, am,
+    amend, and `tag -a`.
   - Before each integration (`merge_task`, `merge_track`, Task E1.17's
     fast-forward, Task P), `ids_ok` checks `git log --format='%an %ae %cn
-    %ce'` over the range to be integrated. Every line must read `R
-    github.overboard312@passmail.net R github.overboard312@passmail.net`.
+    %ce'` over the range to be integrated. Every line must read that name
+    and address, as author and as committer.
 - Commit with `$G commit -m "<subject>" -- <paths>`.
   - No trailer, never an agent co-author.
   - A body paragraph never starts with `word:`.
@@ -211,9 +220,18 @@ shell, from a worktree's root):
 
 ```bash
 B2="env -u CPATH -u CPLUS_INCLUDE_PATH -u C_INCLUDE_PATH b2 --user-config=.local/user-config.jam"
-G="git -c user.name=R -c user.email=github.overboard312@passmail.net"
+# Set before this block: WEBCPP_GIT_NAME and WEBCPP_GIT_EMAIL, your own git
+# identity; BOOST_REGEX_DIFF, the absolute path of boost-regex-target's
+# reference/superproject.diff; and, while lexical's `strategies` is
+# unpublished, LEXICAL_REPO (a local repository that has it) and LEXICAL_REV
+# (the full hash to check out).
+: "${WEBCPP_GIT_NAME:?the name you commit under}"
+: "${WEBCPP_GIT_EMAIL:?the e-mail address you commit under}"
+export GIT_AUTHOR_NAME="$WEBCPP_GIT_NAME" GIT_COMMITTER_NAME="$WEBCPP_GIT_NAME"
+export GIT_AUTHOR_EMAIL="$WEBCPP_GIT_EMAIL" GIT_COMMITTER_EMAIL="$WEBCPP_GIT_EMAIL"
+G=git
 CANONICAL=~/dev/webcpp-repos/json_schema
-SUPERPROJECT_BASE=${SUPERPROJECT_BASE:-infra/shared}
+SUPERPROJECT_BASE=${SUPERPROJECT_BASE:-main}
 export EM_CACHE=~/dev/webcpp/.local/emscripten-cache
 FROZEN="include/webcpp/json_schema/ir/ids.hpp include/webcpp/json_schema/ir/number.hpp \
 include/webcpp/json_schema/ir/keyword.hpp include/webcpp/json_schema/ir/node.hpp \
@@ -222,10 +240,9 @@ include/webcpp/json_schema/detail/vm/sink.hpp include/webcpp/json_schema/detail/
 include/webcpp/json_schema/output/error.hpp include/webcpp/json_schema/output/outcome.hpp \
 include/webcpp/json_schema/output/message_hook.hpp"
 
-ids_ok() {       # ids_ok <repository> <range>: every commit of the range is R's, both identities
-  local bad
-  bad=$(git -C "$1" log --format='%an %ae %cn %ce' "$2" \
-    | grep -vx 'R github.overboard312@passmail.net R github.overboard312@passmail.net')
+ids_ok() {       # ids_ok <repository> <range>: every commit of the range is yours, both identities
+  local bad me="$WEBCPP_GIT_NAME $WEBCPP_GIT_EMAIL"
+  bad=$(git -C "$1" log --format='%an %ae %cn %ce' "$2" | grep -vxF "$me $me")
   [ -z "$bad" ] || { echo "ids_ok: another identity in $2:"; echo "$bad"; return 1; }
 }
 
@@ -255,13 +272,27 @@ lanes() {   # lanes <b2 targets...>: the five lanes, from scratch, in parallel
   return $status
 }
 
-superproject_worktree() {   # superproject_worktree <path> <branch>, the infra plan's lines
+superproject_worktree() {   # superproject_worktree <path> <branch>
+  local modules=(libs/config libs/document libs/idna libs/lexical
+    third_party/libs/JSON-Schema-Test-Suite third_party/libs/ecma262-regex-test-data)
   git -C ~/dev/webcpp worktree add "$1" -b "$2" "$SUPERPROJECT_BASE" || return 1
-  git -C "$1" -c protocol.file.allow=always \
-    -c submodule.third_party/libs/JSON-Schema-Test-Suite.url="$HOME/.buzz/REPOS/JSON-Schema-Test-Suite" \
-    -c submodule.third_party/libs/srell.url="$HOME/.buzz/REPOS/srell.git" \
-    submodule update --init third_party/libs/JSON-Schema-Test-Suite third_party/libs/srell || return 1
-  git -C "$1" submodule status third_party/libs
+  if ! grep -q '^alias boost_regex ' "$1/Jamroot"; then
+    # .gitmodules is written here: every submodule main gains conflicts with
+    # the diff's own lines for that file.
+    local corpus=submodule.third_party/libs/ecma262-regex-test-data
+    git -C "$1" apply --index --exclude=.gitmodules "$BOOST_REGEX_DIFF" || return 1
+    git config -f "$1/.gitmodules" $corpus.path third_party/libs/ecma262-regex-test-data
+    git config -f "$1/.gitmodules" $corpus.url \
+      https://github.com/corvus-dotnet/ecma262-regex-test-data.git
+    git config -f "$1/.gitmodules" $corpus.shallow true
+    git -C "$1" add .gitmodules
+  fi
+  git -C "$1" submodule update --init "${modules[@]}" || return 1
+  if [ -n "$LEXICAL_REPO" ]; then
+    git -C "$1/libs/lexical" fetch "$LEXICAL_REPO" "$LEXICAL_REV" || return 1
+    git -C "$1/libs/lexical" checkout --detach FETCH_HEAD || return 1
+  fi
+  git -C "$1" submodule status "${modules[@]}"
   ln -s ~/dev/webcpp/.local "$1/.local"
 }
 
@@ -297,7 +328,7 @@ merge_track() {      # merge_track <N>, from the worktree of e<N>: the controlle
     [ "$FROZEN_CHANGE_APPROVED" = yes ] || {
       echo "merge_track: a frozen file changed; the ledger must approve it first"; return 1; }
   fi
-  $G rebase "$SUPERPROJECT_BASE" || return 1
+  $G rebase --autostash "$SUPERPROJECT_BASE" || return 1
   lanes libs/json_schema/test libs/json_schema/example || return 1
   $B2 -a --build-dir=bin/doc libs/json_schema/doc > bin/doc.log 2>&1 || return 1
   lint_clean || return 1
@@ -549,6 +580,8 @@ them where its rule says (spec 19).
   test/openapi/*.json                                               E5.0b
   test/fuzz/  Jamfile bodies.hpp seed.hpp loader_fuzz.cpp validator_fuzz.cpp regressions/  E5.7
   test/bowtie/  Jamfile                                             E5.8
+  test/differential/  generate.py cases/ expected/ divergent.json
+                      oracle/Jamfile package.json package-lock.json verdicts.mjs  E5.8b
   example/  Jamfile json_schema_*.cpp .expected, bowtie_webcpp.cpp .input .expected
   bowtie/  Dockerfile README.md run.sh compare.py                   E5.8
   benchmark/  Jamfile implementation/runner.cpp implementation/micro.cpp run.py report.py
@@ -588,7 +621,7 @@ E5 (after E2, E3 and E4 are merged):
        -> { E5.1 2019-09 | E5.2 drafts 7, 6 | E5.3 draft 4 | E5.4 OpenAPI | E5.5 formats
             | E5.6 vocabularies | E5.7 fuzz | E5.8 Bowtie }
           merged in that order, each merge followed by record_known of every list
-       -> E5.9 content -> E5.10 allocation -> E5.11 round trips -> E5.12 -> E5.13 -> E5.14
+       -> E5.8b differential -> E5.9 content -> E5.10 allocation -> E5.11 round trips -> E5.12 -> E5.13 -> E5.14
        -> E5.15 -> E5.17 Steps 1-2 -> E5.18 -> E5.19 -> E5.20 (merge)
        E5.16 (owner's decisions 2, 3) -> E5.17 Steps 3-4 (owner's run): a later fast-forward
 Task P (controller, the owner's go)
@@ -2522,8 +2555,8 @@ struct boost_regex {
   on the stack; with exceptions, `bad_alloc` and `error_stack` caught and answered `limit`.
 - No Boost.Regex macro is defined here: `/webcpp//boost_regex` carries them. The block cap and
   the budget are measured together on every target (the value the organization's change
-  records), and the per-compile ceiling (7 to 9 allocations, bounded by lexical's length and
-  nesting) by the allocation test.
+  records), and the allocation test measures global allocations per pattern (up to 10 on the
+  suite; longer patterns can allocate more).
 
 **The conformance and threads tests** (part c):
 
@@ -4520,26 +4553,27 @@ std::pmr::string explain(const ir::basic_document<Traits>& document, const plan<
 | node `never_valid` | `fail` | none |
 | node `always_valid` | none | the block is `ret` alone |
 | `type` | `assert_type` | `small` the bits; `flags` bit 0 `integer_by_value`. Words: the type names joined by `\|`, in bit order |
-| `const_`, `enum_` | `assert_const`, `assert_enum` | `a` the value id, or `a`, `b` first and count in `operands`. Words: the count |
+| `const_`, `enum_` | `assert_const`, `assert_enum` | `a` the value id, or `a`, `b` first and count in `operands`. Words: none for `assert_const`, the count for `assert_enum` |
 | `multiple_of` and the four bounds | `assert_multiple_of`, `assert_maximum`, ... | `a` the number id. Words: the number |
 | `max_length`, `min_length` | `assert_length` | `flags` 1 for max; `a`, `b` the count's low and high words. Words: `max <n>` or `min <n>` |
-| `pattern` | `assert_pattern` | `a` the regex index; compiled here through `R::compile(text, allocator, options.regex_step_budget)`, a refusal is `invalid_regex` with `where` the keyword's location and `what` the pattern. Words: the pattern |
+| `pattern` | `assert_pattern` | `a` the regex index; compiled here through `R::compile(text, allocator, options.regex_step_budget)`, a refusal is `invalid_regex` with `where` the keyword's location and `what` the pattern. Words: the pattern as a JSON string |
 | `max_items`, `min_items` | `assert_item_count` | as `assert_length` |
 | `unique_items` | `assert_unique`, only when `true` | none |
 | `max_properties`, `min_properties` | `assert_property_count` | as `assert_length` |
-| `required` | `assert_required` | `a`, `b` the string ids in `operands`. Words: the names joined by `,` |
+| `required` | `assert_required` | `a`, `b` the string ids in `operands`. Words: the names as JSON strings joined by `,` |
 | `dependent_required` | `assert_dependent_required` | `a`, `b` the dependencies' range. Words: the count |
 | `all_of`, `any_of`, `one_of` | the same name | `a`, `b` the child blocks in `operands`. Words: the blocks |
 | `not_` | `not_` | `a` the block |
 | `if_` (with `then_`, `else_`) | `if_then_else` | `a` the if block, `b` the first of then and else in `operands` (`no_block` when absent). Words: the three, `none` for an absent one |
 | `properties`, `pattern_properties`, `additional_properties` | one `loop_properties` | `a` the (name id, block) pairs, `b` the (regex, block) pairs, both in `operands`; `small` and `flags` locate the additional block. Words: `names <n> patterns <n> additional <block\|none>` |
 | `property_names` | `loop_property_names` | `a` the block |
-| `dependent_schemas` | `loop_dependent_schemas` | the (name id, block) pairs |
+| `dependent_schemas` | `loop_dependent_schemas` | the (name id, block) pairs. Words: each name as a JSON string followed by its block |
 | `prefix_items`, `items` | one `loop_items` | `a` the prefix blocks, `b` the rest's block or `no_block`. Words: `prefix <n> rest <block\|none>` |
 | `contains`, `min_contains`, `max_contains` | one `loop_contains` | `a` the block, its bounds in `operands`. Words: `<block> min <n> max <n\|none>` |
 | annotations, `unknown`, `ignored`, `comment`, `defs`, `format`, `content_*` | nothing yet | |
 
-  A block ends with `ret`.
+  Fused instructions take their displayed location from the first keyword present
+  in their table row, in the order printed above. A block ends with `ret`.
 
 - [ ] **Step 1: Write the failing test** `test/compiler_test.cpp`:
 
@@ -4584,7 +4618,7 @@ void blocks_follow_a_breadth_first_walk() {
                   "  0 type_guard object 1 ; urn:webcpp:root#/properties\n"
                   "  1 loop_properties names 1 patterns 0 additional none ; urn:webcpp:root#/properties\n"
                   "  2 type_guard object 1 ; urn:webcpp:root#/required\n"
-                  "  3 assert_required a ; urn:webcpp:root#/required\n"
+                  "  3 assert_required \"a\" ; urn:webcpp:root#/required\n"
                   "  4 all_of 2 3 ; urn:webcpp:root#/allOf\n"
                   "  5 ret\n"
                   "block 1 urn:webcpp:root#/properties/a\n"
@@ -4791,7 +4825,9 @@ using schema = basic_schema<default_traits>;
   - the machine fails the keyword with kind `depth_limit` at that child's
     instance location, `expected` the keyword's value and the limit as
     details;
-  - it delivers `false` as the child's result.
+  - it carries the depth failure to an enclosing `not` with its instance location,
+    so that negation cannot turn the incomplete check into success. An ordinary
+    mismatch still satisfies `not`.
 
   The machine gets the validation's `allocator_type` as well as its
   resource, for `R::search(re, text, allocator)`. Its frames, paths and
@@ -6323,7 +6359,8 @@ grep 'suite draft2020-12' bin/lane-*.log
     `not`, `oneOf`, `pattern`, `patternProperties`, `prefixItems`,
     `properties`, `propertyNames`, `required`, `type`, `uniqueItems`.
   - The optional `bignum`, `float-overflow`, `ecmascript-regex` and
-    `non-bmp-regex` pass whole.
+    `non-bmp-regex` pass apart from the default traits' permanent bignum
+    deviation in spec 12. Pin that case by its file, case and test names.
 - [ ] **Step 4:** Add to `AGENTS.md` the paragraph "Recording the known
   failures":
   - `record_known`'s commands, written out;
@@ -6354,15 +6391,12 @@ After E1.14.
   - `include/webcpp/json_schema/json/parse.hpp` (`max_parse_depth`);
   - `include/webcpp/json_schema/validator/options.hpp`
     (`default_max_schema_depth`);
-  - `include/webcpp/json_schema/regex/regex_policy.hpp`
-    (`max_regex_alternatives`);
-  - `include/webcpp/json_schema/regex/webcpp_regex.hpp` (`regex_inline_bytes`);
+  - `include/webcpp/json_schema/regex/regex_policy.hpp` (`regex_inline_bytes`);
   - `test/Jamfile`.
 
 **Interfaces:**
-- Produces the four measured constants, each with its table in the comment
-  above it. `max_regex_nesting` is gone: webcpp::regex bounds nesting
-  itself (`max_nesting`).
+- Produces the three measured constants below. Lexical's walk enforces
+  `compile_options::regex_limits` for length and nesting.
 - `default_max_depth` stays 1024 until E2.10 measures it with the 2020-12
   meta-schema (spec 7.6).
 
@@ -6417,8 +6451,8 @@ int main(int argc, char** argv) {
   `schema_depth_probe.cpp` builds the same nesting in code, and loads,
   compiles, validates `[]`, and destroys it into a counting resource. It
   prints the depth and the peak bytes. `regex_probe.cpp` compiles a pattern
-  of `<n>` alternatives and prints the result; nesting is webcpp::regex's
-  own bound (`max_nesting`), measured in WEBCPP_REGEX_PLAN.md, not here.
+  of `<n>` alternatives and reports the schema allocator's peak and Boost.Regex's
+  global allocation count and cumulative bytes for that compile.
 
   The measurement, for each target `T` in `clang-wasip2`, `clang-wasip3`,
   `emscripten` and the native debug build:
@@ -6440,11 +6474,6 @@ done
     smallest depth that trapped on any target.
   - `default_max_schema_depth` is the largest power of two whose peak stays
     under 1 MiB on wasip2 at `-O0`.
-  - `max_regex_alternatives` is half the smallest count that trapped, as a
-    power of two: a wide pattern costs SRELL's compile the square of its
-    alternatives, and until regex's `max_alternatives` is measured on every
-    target (amendment A1) json_schema keeps its own bound; the task that
-    adopts the measured value removes it.
   - `regex_inline_bytes` is the smallest power of two at which every
     pattern of the 2020-12 suite's `pattern.json`, `patternProperties.json`
     and `optional/ecmascript-regex.json` searches its strings of up to 64
@@ -6518,64 +6547,18 @@ class malloc_resource final : public std::pmr::memory_resource {
     bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override { return this == &other; }
 };
 
-struct sample {
-    std::string schema;
-    std::vector<std::string> instances;
-};
-
-std::vector<sample> read_samples() {   // before counting starts
-    std::vector<sample> samples;
-    webcpp::test::suite::for_each_case(WEBCPP_TEST_JSON_SCHEMA_TEST_SUITE, "draft2020-12",
-        [&](const std::string&, const boost::json::object& c) {
-            sample s{.schema = boost::json::serialize(c.at("schema")), .instances = {}};
-            for (const auto& t : c.at("tests").as_array()) {
-                s.instances.push_back(boost::json::serialize(t.as_object().at("data")));
-            }
-            samples.push_back(std::move(s));
-        });
-    return samples;
-}
-
 }  // namespace
-
-int main() {
-    const std::vector<sample> samples = read_samples();
-    const js::validator_for<js::draft2020_12> validator;
-    malloc_resource upstream;
-    webcpp::test::counting_resource schema_memory(&upstream);
-    webcpp::test::counting_resource validation_memory(&upstream);
-    const std::pmr::polymorphic_allocator<std::byte> schema_alloc(&schema_memory);
-    const std::pmr::polymorphic_allocator<std::byte> validation_alloc(&validation_memory);
-    std::size_t compiled = 0;
-    counting = true;
-    for (const sample& s : samples) {
-        const auto text = js::parse(s.schema, schema_alloc);
-        const auto schema = validator.compile(*text, {}, schema_alloc);
-        if (!schema) {
-            continue;   // a known failure until its track
-        }
-        ++compiled;
-        for (const std::string& i : s.instances) {
-            const auto instance = js::parse(i, validation_alloc);
-            (void)schema->validate(instance->value, {}, validation_alloc);
-            const std::size_t before = validation_memory.allocations;
-            (void)schema->is_valid(instance->value, {}, validation_alloc);
-            if (i.size() <= 64) {
-                BOOST_TEST_EQ(validation_memory.allocations, before);   // the common path
-            }
-        }
-    }
-    counting = false;
-    BOOST_TEST(compiled > 300);
-    BOOST_TEST_EQ(global_allocations, 0U);
-    BOOST_TEST(schema_memory.allocations > 0);
-    return boost::report_errors();
-}
 ```
 
-  The `// ...` line in the block above stands for the remaining lines of
-  pratt's replacements, copied as they are. It is the only elision in this
-  test, and nothing of the replacements is written anew.
+The suite loop uses these counters.
+
+- Count allocations for compilation and validation separately for each suite
+  schema. A schema without patterns has zero global allocations. For schemas
+  with patterns, record global compile allocations divided by the number of
+  distinct compiled patterns, rounded up. The largest suite result is 10.
+- Check global search allocations against Boost.Regex's backtracking block cap
+  and measure when `match_results` spills from its inline buffer. Keep the
+  allocation-free common-path check for pattern-free schemas.
 
 `test/hostile_test.cpp` (spec 16.5, the deep-input ruling; the reviewer's
 reproductions). Every deep value is built in code, never parsed from text
@@ -6652,7 +6635,7 @@ void hostile_patterns_are_values() {
     const std::string groups = std::string(10000, '(') + "a" + std::string(10000, ')');
     boost::json::object schema;
     schema["pattern"] = groups;
-    BOOST_TEST(validator.compile(schema).error().code == js::errc::invalid_regex);
+    BOOST_TEST(validator.compile(schema).error().code == js::errc::unsupported_regex);
 }
 
 }  // namespace
@@ -6680,7 +6663,7 @@ webcpp.run hostile : hostile_test.cpp ;
 
 - [ ] **Step 3: Run them and watch them fail or pass.**
   `$B2 libs/json_schema/test//allocation libs/json_schema/test//hostile`.
-  Expected: the allocation test fails while any path allocates globally.
+  Expected: the allocation test detects a global allocation in a pattern-free schema or a suite compile above the measured count.
   Find each path with a breakpoint on the replaced `operator new` while
   `counting` is set, fix it, and run again until both pass.
 - [ ] **Step 4: Run the lanes.**
@@ -6696,11 +6679,11 @@ lint_clean
 ```bash
 cd libs/json_schema
 F="include/webcpp/json_schema/json/parse.hpp include/webcpp/json_schema/validator/options.hpp \
-include/webcpp/json_schema/regex/regex_policy.hpp include/webcpp/json_schema/regex/srell.hpp \
+include/webcpp/json_schema/regex/regex_policy.hpp \
 test/Jamfile test/measure/Jamfile test/measure/parse_depth_probe.cpp test/measure/schema_depth_probe.cpp \
 test/measure/regex_probe.cpp test/allocation_test.cpp test/hostile_test.cpp"
 git add $F
-$G commit -m "json_schema: measured limits, nothing allocated outside the given allocators, hostile input" -- $F
+$G commit -m "json_schema: measured limits, Boost.Regex allocations and hostile input" -- $F
 ```
 
 ### Task E1.16: Doc Comments, the reference, the page and its first examples
@@ -7239,7 +7222,8 @@ webcpp.run url : url_test.cpp ;
 
 - [ ] **Step 2: Run it and watch it fail.** `$B2 libs/json_schema/test//url`.
   Expected: FAIL, `'webcpp/json_schema/url/boost_url.hpp' file not found`.
-- [ ] **Step 3: Implement.**
+- [ ] **Step 3: Implement.** The sketch below is superseded (2026-12-15): `boost::urls::resolve`
+  is not strict and may fail an assertion (`../design.md`, D6); `source/` holds the code.
 
 ```cpp
 template <std::size_t Capacity>
@@ -7288,6 +7272,15 @@ $G commit -m "json_schema: the URL policy, Boost.URL resolving and normalizing i
 ```
 
 ### Task E2.2: The bundled meta-schemas, generated and checked
+
+> **Done 2026-12-16, under (a).** `source/` supersedes the code below, which it differs from in
+> these points:
+> - a meta-schema is one `std::string_view`, `text`, not `chunks`: adjacent literals of at most
+>   8,000 bytes, so that `js::parse` reads it as it is (MSVC takes 65,535 bytes in all);
+> - the generator checks each file's SHA-256 and identifier against `meta_schemas/README.md`, and
+>   finds each output by its name, not by its place;
+> - the target is `generated-meta_schemas`, in the lane `oracle`, with no lane of its own;
+> - `test/meta_schemas_test.cpp` is new, and `.gitattributes` needed no change.
 
 Runs alongside E2.1 (slug `meta`). Needs S1.
 - **Written for decision 1's recommended outcome (a):** the fetched files
@@ -7566,6 +7559,26 @@ $G commit -m "json_schema: the official meta-schemas, bundled by a generator who
 
 ### Task E2.3: Resources, anchors, the registry, the resolver, and `$ref`
 
+> **Done 2026-12-16.** `source/` supersedes the code below, which it differs from in these points:
+> - references resolve first in, first out, not from a stack, so that the fault reported is the
+>   first of the document's order; a fragment alone (`#...`) skips the URL policy and its length
+>   limit;
+> - a hidden value's anchors name nothing, as its `$id` opens nothing, below it too;
+> - a resource is reserved in the loader's own table with its root's node, and opened when the walk
+>   reaches it, since a node names its resource and the document's table cannot be changed;
+> - a refusal outside the root's resource is at `<resource URI>#<pointer>`, in the loader and the
+>   compiler;
+> - `defs.json` and `ref.json` keep two known failures each: they reach the 2020-12 meta-schema,
+>   which needs `$dynamicRef` (E2.4, which settled them);
+> - `{"$ref": "#"}` compiled and its validation did not end, until E2.4 refused the cycle;
+> - `validate` of an instance that fails at the end of a chain of n references records n errors,
+>   each with its whole path, so time and memory grow with n squared (n of 25,000: 9 s); `is_valid`
+>   is linear. The owner decided a bound (2026-12-16): the compile refuses a
+>   chain of more than `max_schema_depth` schemas applied to one value as `schema_too_deep`.
+
+The loader now checks fragment-only references with the URL policy too. They still select the
+current resource directly once the joined URI fits.
+
 After E2.1 and E2.2 are merged.
 
 **Files:**
@@ -7841,6 +7854,28 @@ $G commit -m "json_schema: resources, anchors, the registry, the resolver, and \
 
 ### Task E2.4: `$dynamicRef`, the dynamic scope, and cycles refused
 
+> **Done 2026-12-16.** `source/` supersedes the code below, which it differs from in these points:
+> - there is no `enter_resource` nor `leave_resource`, and opcodes 30 and 31 stay unused, the later
+>   ones keeping their values. `is_valid` leaves a block at its first failure, so it would skip a
+>   `leave_resource` at its end, and the compiler does not know which resource a `dynamic_jump`
+>   enters. The machine's frames keep the scope instead: a frame enters its block's resource unless
+>   it is there already, and its end leaves it;
+> - the plan has a table, `dynamic_targets`, of the anchors looked up, each with its resource and
+>   its block, and a flag on the blocks of those resources; a plan that looks nothing up has
+>   neither;
+> - the search for a cycle is a class, `cycle_search`, which takes the schema's allocator and gives
+>   locations, not ids; each anchor name is one vertex, so its time is linear where an edge from
+>   each `$dynamicRef` to each candidate would be quadratic;
+> - a cycle is refused wherever it is, in a schema nothing refers to as well;
+> - two tests of E1 and E2.3 compiled schemas with such a cycle, and now use `items`.
+
+The cycle review revised this check. The original graph is a first pass;
+the compiler confirms a possible cycle or overlong chain using reachable
+states and their outermost dynamic anchor bindings. The recheck follows
+child instance calls for reachability and counts only in-place calls for
+cycles and chain length. It reports `schema_analysis_limit` if discovery
+runs out of steps.
+
 After E2.3.
 
 **Files:**
@@ -7849,8 +7884,7 @@ After E2.3.
 - Modify:
   - `detail/loader/walk.hpp`, `detail/loader/resolve.hpp`
     (`dynamic_reference`);
-  - `detail/compiler/opcode.hpp` (appends `dynamic_jump = 29`,
-    `enter_resource = 30`, `leave_resource = 31`), `compile.hpp`,
+  - `detail/compiler/opcode.hpp` (appends `dynamic_jump = 29`), `compile.hpp`,
     `explain.hpp`;
   - `detail/vm/machine.hpp`;
   - `test/compile_errors_test.cpp`, `test/hostile_test.cpp`,
@@ -7866,19 +7900,16 @@ After E2.3.
     - `jump` for a reference that is not bookended;
     - `dynamic_jump` (`a` the anchor's string id, `b` the initial block)
       for one that is;
-    - and, only when the plan holds a `dynamic_jump`, `enter_resource` and
-      `leave_resource` (`a` the resource id) around every block whose node
-      roots a resource, and around every jump into a node of another
-      resource.
+    - and, only when the plan holds a `dynamic_jump`, a flag on every block
+      whose node's resource holds an anchor looked up.
   - The machine keeps the dynamic scope as an `inline_stack<ir::resource_id,
     16>` in the validation's resource. `dynamic_jump` takes the outermost
     resource on it that holds a dynamic anchor of the name, and jumps to
     that anchor's target; with none, it jumps to the initial target (2020-12
     core 8.2.3.2). A `form = recursive` reference is refused with
     `invalid_ir` naming it, until 2019-09's runtime arrives.
-  - `template <class Traits> std::optional<std::pmr::vector<ir::keyword_id>>
-    detail::find_cycle(const ir::basic_document<Traits>&,
-    std::pmr::memory_resource&)` over the in-place edges of spec 7.5:
+  - `detail::cycle_search<Traits>(document, allocator).find()`, an optional
+    list of keyword locations, over the in-place edges of spec 7.5:
     - a cycle is `reference_cycle`;
     - its `where` is the first keyword's location;
     - its `what` is the locations around the cycle joined by ` -> `, cut
@@ -8069,6 +8100,29 @@ $G commit -m "json_schema: \$dynamicRef in its dynamic scope, and in-place refer
 
 ### Task E2.5: Meta-schema validation at compile, and the registry's cache
 
+> **Done 2026-12-16.** `source/` supersedes the code below, which it differs from in these points:
+> - the walker defers no shape fault: the check comes before the walk reads a document, so the only
+>   fault that comes first is a `$schema` that names no dialect of the validator;
+> - the check keeps its first error alone, through a sink of its own
+>   (`detail/vm/first_error_sink.hpp`), since a fault at the bottom of a deep schema is an error at
+>   each level above it, each with its whole path;
+> - it descends `2 * max_schema_depth + 3` levels, not `default_max_depth`, so that it refuses no
+>   schema the walk reads, and what is deeper is `schema_too_deep`;
+> - a fault of a number whose double is another (`1e-330` is 0) is left to the walk;
+> - a bundled document is not checked, and the registry's documents never stand for an official
+>   meta-schema;
+> - an embedded resource of another dialect is checked by its document's meta-schema alone. One
+>   dialect has its machinery, so nothing tests another: E5 must check it by its own;
+> - the meta-schema is compiled inside the schema's compile, so the walker keeps its one URI buffer
+>   in the allocator and the check has one machine on the stack at a time: the 64 KiB of stack of the
+>   WASM targets did not hold the code below;
+> - at 2,048 levels the check brings a compile's peak from 671,500 to 1,587,727 bytes on wasip2,
+>   and `default_max_schema_depth` is measured without it.
+
+The exact-number review replaced deferral to the walk. Both meta-schema VM runs use the same
+parsed numbers. The compiled meta-schema owns the numeric operands it needs, including those
+of referenced documents. An unsupported number used by an assertion now stops the check.
+
 After E2.4 (and E2.2 merged).
 
 **Files:**
@@ -8205,6 +8259,22 @@ $G commit -m "json_schema: schemas checked against their meta-schemas first, the
 
 ### Task E2.6: `$vocabulary` and custom meta-schemas
 
+> **Done 2026-12-16.** `source/` supersedes the code below, which it differs from in these points:
+> - what a `$schema` names is found by a class of its own, `detail/loader/dialects.hpp`, one for a
+>   compile, shared by the load and the check, so that a custom meta-schema is fetched once; the
+>   tests are in `test/custom_meta_schema_test.cpp`;
+> - a custom meta-schema is compiled without being checked against its own. Otherwise a resolver
+>   that answers each meta-schema with another would nest a compile for each on the C++ stack;
+> - a registry does not keep a compiled custom meta-schema: what it refers to may come from the
+>   resolver, which another compile may answer otherwise;
+> - the core vocabulary is always read, and a listed vocabulary that is known is read whatever its
+>   value, as the suite's `format-assertion.json` says;
+> - `format-assertion` sets the payload, but no format has a check before E5: until then it
+>   annotates, and `optional/format-assertion.json` stays in the known failures;
+> - `optional/no-schema` was already passing;
+> - still for E5: an embedded resource whose `$schema` is not its document's is read by its own but
+>   checked by its document's meta-schema. Custom meta-schemas make that testable from here on.
+
 After E2.5.
 
 **Files:**
@@ -8290,6 +8360,22 @@ $G commit -m "json_schema: \$vocabulary and custom meta-schemas" -- $F
 ```
 
 ### Task E2.7: Compatibility keywords, and what an unknown keyword becomes
+
+> **Done 2026-12-17.** `source/` supersedes the code below, which it differs from in these points:
+> - a schema with the older and the new name of one keyword would put two keywords of one kind in a
+>   node, which the frozen invariant 4 forbids. The owner decided to refuse it and keep the
+>   contract: `errc::duplicate_keyword` (23, appended) at the older name. `dependencies` is refused
+>   only beside the keyword its members are entries of;
+> - both are rows of the dialect's table, `keyword_rule::compatibility` saying that the option
+>   governs them. A dialect that has them as its own (E5.0a) leaves it `false`, and nothing is
+>   refused there;
+> - an array of `dependencies` needs the validation vocabulary and a schema the applicator one; an
+>   empty `dependencies` is `ignored`;
+> - `reject` leaves an `x-` name as its dialect has it, so `ignored` in drafts 4 to 7. The function
+>   `kind_of_unknown` already answers for every dialect, so E5 only adds the tests of its loads;
+> - a custom meta-schema is compiled with the compile's options but `unknown`;
+> - the tests are in `test/compatibility_test.cpp`, which GCC 15 compiles in the container;
+> - `optional/unknownKeyword`, `refOfUnknownKeyword` and `id` were already passing.
 
 After E2.6.
 
@@ -8388,6 +8474,23 @@ $G commit -m "json_schema: compatibility keywords, and an unknown keyword's kind
 ```
 
 ### Task E2.8: Annotations
+
+> **Done 2026-12-17.** `source/` supersedes the code below, which it differs from in these points:
+> - `annotate` (32) is emitted for the constants alone: `a` the value, or a string with `flags` bit
+>   1, and `flags` bit 0 for a string instance only. The applicators have none: each loop annotates
+>   what it computed as it ends, since a later instruction would search every pattern again.
+>   `loop_contains` carries `annotates_items` in its `flags`, bit 1;
+> - the `annotate`s of a node are the last instructions of its block, whatever order its keywords
+>   stand in, so `is_valid` leaves the block at the first one and a failed node copies nothing;
+> - the machine asks a sink that has one its `wants_annotations(valid)`, as it asks `wants_errors`,
+>   and computes nothing that would not be kept. The frozen `evaluation_sink` is unchanged;
+> - a computed value is built in the validation's scratch, not in the record's `storage()`: the
+>   record copies what it keeps, and would hold both;
+> - nothing is annotated on a name `propertyNames` checks, which the suite asks for;
+> - until a format has a check (E5), one that the `format-assertion` vocabulary marks annotates too;
+> - the suite's 2020-12 cases are 44 assertions without `unevaluated*`, all holding, and 18 cases
+>   skipped until E2.9. The suite runner also checks that collecting annotations changes neither
+>   the verdict nor the count of errors.
 
 After E2.4, in `task_worktree 2 annotations`, alongside E2.5 to E2.7.
 
@@ -8579,6 +8682,32 @@ $G commit -m "json_schema: annotations, collected as the specification defines t
 
 ### Task E2.9: `unevaluated*` with marks, checkpoint and rewind
 
+> **Done 2026-12-19.** `source/` supersedes the code below, which it differs from in these points:
+> - no `mark_evaluated` instruction, and value 33 stays unused: in a scope, `loop_properties`,
+>   `loop_items` and `loop_contains` mark what they evaluated themselves, by a bit of their `flags`
+>   (bit 0, bit 2 for `loop_contains`), since a later instruction would search every pattern again,
+>   as E2.8 found. `loop_unevaluated_properties` is 34 and `loop_unevaluated_items` 35, `a` their
+>   block, `flags` bit 0 when another of their kind reads what they evaluated;
+> - `detail::evaluated_scopes` (`evaluated.hpp`) replaces `contributors(document, node)`: one walk
+>   gives each node the scopes it is in, and whether it is reached from another node's, in time
+>   linear in the document. A block is shared, so a node in a scope marks wherever it is reached;
+> - a mark is a range of indices, joined to the frame's last when they meet, and names no instance:
+>   a frame that runs on a member or an item takes its marks back as it ends, as a frame that fails
+>   and `not` do, so no checkpoint or rewind instruction is needed. 16 marks live inline, not 64;
+> - a `contains` in a scope runs every item in `is_valid` too, as an `anyOf` there runs every
+>   alternative;
+> - the loops build the set of what is evaluated on the machine's `indices_`, one bit per member or
+>   item: past 8 words (512, or 256 on a 32-bit target) it takes the validation's allocator;
+> - `unevaluatedProperties` annotates the names it was applied to, also none, and `unevaluatedItems`
+>   `true` when it was applied to an item;
+> - the 76 known failures of `unevaluated*` pass; the annotation suite has 84 assertions, all
+>   holding, none skipped.
+
+The allocation review narrowed the inline guarantee to the actual scratch capacities.
+A `contains` in scope keeps the matches for up to 64 items in one mark. Its range
+representation remains for larger arrays, with a checkpoint that preserves earlier marks
+when `contains` fails.
+
 After E2.8, in the same worktree. Then `merge_task 2 annotations`.
 
 **Files:**
@@ -8698,6 +8827,26 @@ merge_task 2 annotations
 
 ### Task E2.10: The measured instance depth
 
+> **Done 2026-12-19.** `source/` supersedes the steps below in these points:
+> - `default_max_depth` is 512, not about 1024: the peak of the validation's memory, with
+>   `collect::errors`, on wasip2 at `-O0` (wasip3 and Emscripten the same; native, 64-bit, beside):
+>
+>   | Depth | 32-bit | native |
+>   | --- | --- | --- |
+>   | 256 | 303,480 bytes | 467,496 bytes |
+>   | 512 | 522,664 bytes | 847,544 bytes |
+>   | 1,024 | 1,234,744 bytes | 1,892,424 bytes |
+>   | 2,048 | 2,120,128 bytes | 3,424,096 bytes |
+>   | 4,096 | 5,011,128 bytes | 7,652,968 bytes |
+>   | 8,192 | 8,587,616 bytes | not measured |
+>
+>   Each level of `{"properties": ...}` runs the meta-schema's `$dynamicRef`, its `allOf` and the
+>   applicator vocabulary's loops, some frames of about 100 bytes each; the steps are the stacks
+>   doubling;
+> - the probe counts the validation's memory alone: the meta-schema is compiled on the default
+>   resource, through `{"$ref": "https://json-schema.org/draft/2020-12/schema"}`;
+> - `test/options_test.cpp`, which asserts the value, and `doc/limits.adoc` follow it.
+
 After E2.7 and E2.9 are both in `e2`.
 
 **Files:**
@@ -8743,6 +8892,24 @@ $G commit -m "json_schema: the default instance depth, measured against the 2020
 ```
 
 ### Task E2.11: E2 complete: 2020-12 whole, the reasons cleaned, the page, the merge
+
+> **Done 2026-12-19.** `source/` supersedes the steps below in these points:
+> - recorded again, the list did not change, so `test/known_failures/draft2020-12.json` is not in
+>   the commit; its reasons are `E5: formats`, `E5: other dialects` and the permanent one of
+>   `optional/bignum.json`, which Step 1's expected list leaves out. The runner also loses
+>   `schema_traits`, and `note_failure` and `reason_for` their schema parameter;
+> - `json_schema_annotations.expected` has `properties` first, then `title`: a node annotates its
+>   constants last (E2.8);
+> - the registry, the resolver and the meta-schema check were already on Compiling; the section
+>   References moved from it to `doc/references.adoc`, a chapter after Numbers, with the two
+>   listings;
+> - the merge fast-forwarded the canonical `main` from `8fbc1bc` to `65e0c9d`, after `ids_ok` (13
+>   commits, all signed) and the frozen files unchanged since `contract-1`. It did not rebase the
+>   superproject worktree, which holds the boost-regex-target changes uncommitted; it did not run
+>   the doc build, MrDocs being left to CI (E1.16); and `lint_clean` cannot print `lint: clean`
+>   here, its clang-tidy step finding no compilation database while a library's example needs a
+>   submodule that is absent. clang-tidy ran directly on every changed file, clean, and a script
+>   checked that the page's includes, tags and cross-references resolve.
 
 After E2.10.
 
@@ -8938,6 +9105,22 @@ that holds them is frozen.
 
 ### Task E3.1: The `.pot` catalogue, printed from the table
 
+> **Done 2026-12-19.** `source/` supersedes the steps below in these points:
+> - `tools/pot.hpp`, `tools/make_pot.cpp` and `tools/Jamfile` open with the licence notice, and
+>   `write_pot` has a Doc Comment; the test's comment says what it checks;
+> - Step 1 failed earlier than it expects: b2 stopped at the missing
+>   `i18n/webcpp_json_schema.pot`, a dependency of the test, before the compiler could look for
+>   `tools/pot.hpp`;
+> - the work is committed in this repository only, on `source/` after the review's fixes
+>   (`527efb98`, `d568d0f3`, `7da201a9`), built in a copy of it. There is no library commit, no
+>   task branch `pot` and no merge. The catalogue has 43 entries, and `msgfmt --check` accepts it;
+> - the lint's rules pass on the new files, but for clang-tidy's step, which writes no
+>   compilation database while a library's example needs a submodule that is absent. clang-tidy
+>   ran on the two programs with the lint's arguments: no finding in their files. The headers
+>   they include hold findings from the review's fixes (`url/boost_url.hpp`,
+>   `compiler/scoped_cycles.hpp`), and `dynamic_test.cpp` a fluent chain, which those fixes have
+>   to clear.
+
 Runs alongside E3.2 (slug `pot`).
 
 **Files:**
@@ -9072,6 +9255,26 @@ $G commit -m "json_schema: the .pot catalogue, printed from the message table an
 ```
 
 ### Task E3.2: The Boost.Locale header
+
+> **Done 2026-12-19.** `source/` supersedes the steps below in these points:
+> - `test/mo.hpp` adds the catalogue's header, the translation of the empty msgid with
+>   `charset=UTF-8`: Boost.Locale refuses a catalogue that does not name its encoding ("Invalid
+>   mo-format, encoding is not specified");
+> - `locale_messages` keeps the six rendered parameters alive until the format is written:
+>   `boost::locale::format` holds a reference to each argument, and a temporary per argument left
+>   every position reading the last one. It translates with `str(locale, "webcpp_json_schema")`,
+>   so the domain is named rather than the locale's first, and a locale without a catalogue
+>   leaves every message English;
+> - the test finds each error by its kind rather than by its index, keeps the instance alive
+>   while the outcome's messages are read (an outcome refers to it), and adds a third case, the
+>   classic locale; the `#error` line and the test's `expected-error` are kept whole between
+>   `clang-format off` and `on`;
+> - the six parameters carry their positions as comments, one per line: packed on one line,
+>   clang-format and clang-tidy's `readability-trailing-comma` disagree;
+> - Boost.Locale now builds for Emscripten too (`CODING-GUIDELINES.md`, chapter 10), but the
+>   specification names native, wasip2 and wasip3, so the locale programs stay on those three;
+> - the lint's clang-tidy step does not run here (E3.1's note); clang-tidy on `locale_test.cpp`
+>   with the lint's arguments finds nothing in this task's files.
 
 Runs alongside E3.1 (slug `locale`). Needs S4b (`/webcpp//boost_locale`).
 
@@ -9242,6 +9445,20 @@ $G commit -m "json_schema: an optional Boost.Locale header that translates the m
 
 ### Task E3.3: Every report of the suite checked against the official output schema
 
+> **Done 2026-12-19.** `source/` supersedes the steps below in these points:
+> - Step 1 has no rebase: the work is on `source/` after E2, the review's fixes, E3.1 and E3.2;
+> - no renderer changed. `output_suite` passed as soon as it built, and in output mode every
+>   test that passes its verdict has its basic, detailed and verbose reports valid against the
+>   official output schema; a check fed a report the schema rejects fails all 1457, so the check
+>   bites. `detail/output/render.hpp` is not in the commit;
+> - the recorded list is the main list, 880 tests, its reasons the two of E5 and the permanent
+>   one of `optional/bignum.json`, which the expected list of Step 3 leaves out;
+> - `output_suite_test.cpp` holds each parsed file before it walks its cases, and checks one file
+>   per function; the runner's check is a function of its own, `reports_of`, its output schema
+>   passed to `run_case` as a pointer, null when the reports are not checked;
+> - the lint's clang-tidy step does not run here (E3.1's note); clang-tidy on the two programs
+>   with the lint's arguments finds nothing in this task's files, `runner.hpp` among them.
+
 After E3.1 and E3.2, and after E2 is merged into the canonical `main`.
 
 **Files:**
@@ -9392,6 +9609,25 @@ $G commit -m "json_schema: every report of the suite valid against the official 
 ```
 
 ### Task E3.4: A golden per message kind, the page, the merge
+
+> **Done 2026-12-20.** `source/` supersedes the steps below in these points:
+> - Step 4 has no merge: the work is committed in this repository only, under `source/`, and no
+>   library repository takes it;
+> - the goldens passed as soon as they built: they record the messages as they are. A template
+>   changed in the message table fails its row, so they bite. The first table has 21 rows, the
+>   second 13, and a third test holds the depth limit's message at `max_depth = 1`; the tables
+>   are `std::to_array<golden>` so that clang-tidy's trailing comma has a place;
+> - the example shows the English message and a hook's, as the code of Step 2 does, and not the
+>   locale header's hook its prose names: that hook needs Boost.Locale, which the example's
+>   wasm lanes do not link. The page shows `locale_messages` through the test's catalogue;
+> - doc-check accepted the include `{library-root}/test/locale_test.cpp[tag=catalogue]`, so
+>   there is no `json_schema_locale.cpp`;
+> - `doc/limits.adoc` writes `{cpp}` where it wrote `C++`, a fault doc-check reported before
+>   this task;
+> - the page's build with MrDocs and Asciidoctor was not run, neither being installed here;
+>   doc-check passes. The lint fails only where it did before this task: its clang-tidy step
+>   (E3.1's note) and the fluent chain of `test/dynamic_test.cpp`; clang-tidy on
+>   `messages_test.cpp` and the example with the lint's arguments finds nothing.
 
 After E3.3.
 
@@ -9590,15 +9826,61 @@ defined modulo exactly those rewrites:
 2. A node whose one comparable keyword is a `ref` is transparent: its
    target is compared in its place. A chain of such nodes is followed with
    a visited set, and a chain that loops is compared as itself.
-3. An `all_of` of exactly one subschema that is a transparent node compares
-   as that node's `ref`.
+3. An `all_of` of exactly one subschema compares as a reference to its
+   child. It is transparent when it is the node's only comparable keyword.
 4. `ignored` keywords are not compared, and neither are `name`, `source`,
    pointers and resource URIs (spec 5.4).
+
+The dynamic reference comparison preserves the form, anchor name, bookended
+flag and initial target's structure. For bookended references it also compares
+the targets selected by the outermost bindings on each path, including the
+resources entered through transparent nodes. The walk records comparisons by
+both node and bindings on each side.
 
 The emitter introduces no other rewrite into the same dialect; any new one
 adds its rule here and in E4.1's test in the same change.
 
 ### Task E4.1: `ir::equivalent`
+
+> **Done 2026-12-20.** `source/` supersedes the steps below in these points:
+> - There is no `~/dev/webcpp-json-schema-e4`, no `task_worktree`, no `merge_task` and no library
+>   commit, and E4.2 does not run alongside it: the work was built and tested in the local test
+>   copy (`webcpp-local-test`, json_schema branch `proposals-e4`, this repository's `source/`
+>   overlaid and staged, never committed) and is committed here only, under `source/`. Step 5 is
+>   that commit;
+> - the library is on E2, not on `contract-1`, so references exist: the test calls
+>   `modulo_the_emitter_s_rewrites` always, `WEBCPP_TEST_JSON_SCHEMA_WITH_REFERENCES` is defined
+>   nowhere, and E4.4 has no condition to remove;
+> - Step 2 stopped before any compile: b2 refused the Jamfile, `webcpp.headers-alone ...
+>   matches no public header`, the header not existing yet;
+> - the walk is a class, `detail::equivalence<Traits>`, in `ir/equivalent.hpp`. It tracks the
+>   node and interned bindings of each side in its visited pairs. The bindings, visited sets,
+>   work stack and keyword lists allocate through `scratch`;
+> - the rules, as the code reads them: keywords are compared sorted by kind, then by name for
+>   `unknown` and `user` (whose names tell them apart), so their order is not compared;
+>   `properties`, `patternProperties`, `dependentSchemas` and `dependentRequired` are compared by
+>   name, and not in the order written; `allOf`, `anyOf`, `oneOf`, `prefixItems`, `enum` and
+>   `required` in order; the URI of a `ref` or a `dynamic_ref` is not compared (its target is),
+>   nor are their names; a `dynamic_ref` also compares its anchor, its form and `bookended`;
+> - when a node has both a `ref` and a singleton `allOf`, the plain `ref` sorts first. Following
+>   a transparent chain adds the bindings of each resource it enters. Chains are followed
+>   afresh, with a visited set to end cycles;
+> - the test has more cases than the plan's: each payload, each rule and its negation, the
+>   `dynamic_ref`, `defs`, `ignored`, `user`, `format`'s assertion, `$recursiveRef`'s form and
+>   `contains`'s flag (the last five built in code, which a 2020-12 schema cannot give), a
+>   schema nested 50,000 levels, a chain of 20,000 references and the allocation of both forms.
+>   Its Jamfile line takes `$(.deep)`: Emscripten's fixed 16 MiB ran out on the deep schemas;
+> - the mutation check: 30 changes to the header, one for each rule and payload, a loop left
+>   undetected and a missing visited set among them. 29 failed the test (three by never
+>   ending). One survived, an equivalent change: a looping chain standing for the node where the
+>   loop closes and not for its first node, since any two loops of lone references are the same
+>   graph. The first run left four alive (an `allOf` of two, the names of `dependentRequired`,
+>   `$recursiveRef`'s form, `contains`'s flag); the cases above close them;
+> - clang-tidy on the new header and test, with the lint's arguments and a database of
+>   `b2 -n -a` for the test and a translation unit of the header, finds nothing. The lint fails
+>   where it did before this task (its clang-tidy step, the fluent chain of
+>   `test/dynamic_test.cpp:90`) and in two places of earlier commits, `suite/runner_test.cpp`
+>   (fluent chains) and `custom_meta_schema_test.cpp` (JSON literals), which are not this task's.
 
 Runs alongside E4.2 (slug `equivalent`).
 
@@ -9757,7 +10039,80 @@ $G commit -m "json_schema: equivalence of two IR graphs, modulo the emitter's ow
 
 ### Task E4.2: The emitter, 2020-12
 
-Runs alongside E4.1 (slug `emitter`).
+> **Done 2026-12-20.** `source/` supersedes the steps below in these points:
+> - there is no `~/dev/webcpp-json-schema-e4`, no `task_worktree`, no `merge_task` and no library
+>   commit, and this task did not run alongside E4.1, which was done first: the work was built
+>   and tested in the local test copy (`webcpp-local-test`, json_schema branch `proposals-e4`,
+>   this repository's `source/` overlaid and staged, never committed) and is committed here only,
+>   under `source/`. Step 5 is that commit;
+> - the library is on E2, so references exist: the test runs its references cases always, and
+>   `WEBCPP_TEST_JSON_SCHEMA_WITH_REFERENCES` is defined nowhere;
+> - Step 2 stopped before any compile: b2 refused the Jamfile, `webcpp.headers-alone ...
+>   matches no public header`, the headers not existing yet;
+> - spec 4.10 is not in this repository, so `unrepresentable`, `emit_options` and `emitted` are the
+>   plan's usages, in `emitter/emit.hpp`: `emit_options` has `on_unrepresentable`,
+>   `write_schema_keyword`, `storage` and `scratch` (a resource for the emitter's own tables, the
+>   default one when null), `emitted` has `schema` and `components`, which stays null until
+>   E4.3. `detail/emitter/writer.hpp` does not include `emit.hpp`: it takes a small
+>   `writer_options` of its own;
+> - 2020-12 is the only target written. The plan says the other targets are written in 2020-12's
+>   forms for now; they are instead refused with `errc::unrepresentable` (`where` empty, `what`
+>   "the target dialect"), so that nothing is written wrongly. E4.3 writes the rest;
+> - the cycle colouring in `reach.hpp` is not written. A cycle needs no marking: one the root is
+>   not on is entered from outside, so its first node has two edges and is extracted, and one
+>   that passes a `$ref` target, a definition or the root of a resource stops there. The writer's
+>   own record of the nodes it has written ends any descent that would still go round, with a
+>   reference to where that node is, so a graph built in code cannot loop it. The test has the
+>   cycle through the root and the cycle beside it;
+> - the analysis is a class, `detail::reach_plan<Traits>`, one preorder walk, the first subschema
+>   of a node first. A node is extracted when a `$ref` targets it or it has two edges, unless it
+>   is the output's root, the root of another resource, a definition (it keeps its name, and the
+>   place its first `$defs` gives it, whichever edge reaches it first) or a boolean that no `$ref`
+>   targets (written where it stands). The numbers `__schema<N>` run from 0 in order of first
+>   reach, once for the whole output, and skip any `N` that a definition already named
+>   `__schema<N>` holds, so that a schema emitted again keeps its text;
+> - a `$ref` is always written from where its target now is (`#`, `#/$defs/<name>`, the path of a
+>   definition in place, the URI of another resource and the pointer inside it), percent-encoded
+>   as a URI fragment; the URI as written is not kept. A `$dynamicRef` is written as it was;
+> - the resources: the root of another resource that a `$ref` or a `$dynamicRef` leads to, and
+>   that the walk did not reach, is embedded as `__resource<N>` in the output's `$defs`, after the
+>   definitions; one reached by the walk (a nested `$id`) stays where it is. A node extracted
+>   from such a resource goes under that resource's own `$defs`. `emit(doc, root, ...)` with a
+>   root that is not the document's writes what a `$ref` leads to from outside it under its
+>   definitions;
+> - `ignored` keywords are not written. A `$dynamicAnchor` is written as that and not also as
+>   `$anchor` (the document holds both); a node with two anchors of a kind, or an anchor
+>   without a name (`$recursiveAnchor`), is unrepresentable. So are a `$recursiveRef`, a `type`
+>   with `integer_by_value` false, a user keyword that has no source, and a bound that no double
+>   holds as the same number (its shortest text is read back and compared); a `type` keeps the
+>   order it was written in, and the writer's own order when built in code;
+> - Boost.JSON writes a double its own way (0.5 as `5E-1`), so the test compares numbers as
+>   values, and its serializer recurses, so the deep cases (50,000 levels, a chain of 20,000
+>   references) are checked by walking the output and by `ir::equivalent` against a reload, and
+>   are emitted into an arena: a value nested that deep is destroyed without recursion only in
+>   storage that frees nothing, which the caller passes as `storage`. The Jamfile line takes
+>   `$(.deep)` as `equivalent`'s does;
+> - the test has more cases than the plan's: 28 forms, each also round-tripped through the loader
+>   and `ir::equivalent` and emitted a second time to the same text; the numbers; the order of the
+>   keys; shared, cyclic, mutual and nested definitions, and names a pointer and a URI escape;
+>   nested and registry resources, `$dynamicRef` into another one, and their numbering;
+>   graphs built in code (a shared node, a shared boolean, the root of a resource shared, a cycle
+>   through the root and one beside it, a definition that is also used, a resource nested whose
+>   node is extracted, two anchors); the refusals, with `where` and `what`, and `drop`;
+>   an unknown keyword the options ignore; an explicit root; a target that is not 2020-12; the
+>   allocation of the output and of the scratch, also when the emit fails;
+> - the mutation check: 43 changes to `reach.hpp` and `writer.hpp`, one for each rule and
+>   payload. The first run left seven alive (the case of `emit` from a subschema with a `$ref` to
+>   outside it, the path of a node extracted in a nested resource, a name with a leading zero,
+>   a number a double holds differently, a boolean root of a resource that is `false`, an `$id`
+>   on the document's root when it is not the output's, and two anchors of a kind); the cases
+>   above close them, and the last run, on the code as committed, failed the test for all 43 (one
+>   by never ending);
+> - clang-tidy on the new headers and test, with the lint's arguments and a database of
+>   `b2 -n -a`, finds nothing. The lint fails where it did before this task (its clang-tidy step,
+>   the fluent chain of `test/dynamic_test.cpp:90`) and in two places of earlier commits,
+>   `suite/runner_test.cpp` (fluent chains) and `custom_meta_schema_test.cpp` (JSON literals),
+>   which are not this task's.
 
 **Files:**
 - Create:
@@ -9972,6 +10327,99 @@ $G commit -m "json_schema: the emitter: shared nodes extracted, cycles as refere
 
 ### Task E4.3: Every dialect's forms, and OpenAPI 3.0's emit side
 
+> **Done 2026-12-20.** `source/` supersedes the steps below in these points:
+> - there is no `~/dev/webcpp-json-schema-e4`, no `task_worktree`, no `merge_task` and no library
+>   commit: the work was built and tested in the local test copy (`webcpp-local-test`, json_schema
+>   branch `proposals-e4`, this repository's `source/` overlaid and staged, never committed) and
+>   is committed here only, under `source/`. Step 5 is that commit. The plan names `writer.hpp`
+>   and `forms.hpp` only; `emit.hpp` and `reach.hpp` change too, for the reasons below;
+> - this note corrects two lines of E4.2's. `ignored` keywords are written, back into their own
+>   dialect only (the resource's `source_dialect` is the target), as spec 11.1 says; E4.2 never
+>   wrote them. And `emitted::components` is a `boost::json::object` as spec 4.10 has it, not
+>   a `value` that stayed null: it is empty for every target but OpenAPI 3.0;
+> - `forms.hpp` is one class, `detail::forms(dialect)`, a table that the writer and the plan read:
+>   the name of each keyword (`definitions` or `$defs`, `id` or `$id`, `items` for `prefixItems`
+>   and `additionalItems` for `items` beside it, `dependencies`), the keywords a dialect has no
+>   form for (`supports`), and the few switches (`boolean_schemas`, `numeric_exclusive`,
+>   `has_const`, `ref_hides_siblings`, `merged_dependencies`). The rewrites themselves are in
+>   `writer.hpp`, one function each. 2020-12's `keyword_name` moved there from `reach.hpp`. A
+>   target that is none of the six is still `errc::unrepresentable`, now only for such a value;
+> - `reach_plan` takes the forms: its pointers spell each step in the target (`#/definitions/a`,
+>   `#/items/0/definitions/n`, `#/dependencies/c`, `#/components/schemas/a`), so a `$ref` always
+>   leads to where its target is now;
+> - the `$anchor` row of the table was a placeholder (`"definitions":{}`). An anchor in drafts 4,
+>   6 and 7 is the node's own `id`, `"#a"`, so a node that has an `$id` as well cannot say it:
+>   the row is `!`, and in `drop` mode the `$anchor` is named. A node's own anchor, with no
+>   `$id`, is `{"$id":"#a",...}` in 6 and 7 and `{"id":"#a",...}` in 4. A dynamic anchor, two
+>   anchors of a kind or an anchor in OpenAPI 3.0 are refused; 2019-09 writes a dynamic anchor
+>   with no name as `$recursiveAnchor: true` (the loader makes none yet: only the test builds
+>   one) and refuses a named one;
+> - the table's `dependentSchemas` `$ref` row was rewritten: a node a `$ref` targets is extracted
+>   and not written in place, so the rows say where the reference now points, and the ones with a
+>   definition in the node keep it where it is;
+> - a `$ref` with evaluated siblings, in drafts 4 to 7 and OpenAPI 3.0, is `"allOf":[{"$ref"}]`
+>   in the place of whichever of the `$ref` and the node's own `allOf` comes first in the IR; the
+>   reference is the first item, the node's `allOf` follows it and the other keyword is not
+>   written again. Evaluated is anything but `$ref`, `ignored`, `defs` and an annotation;
+> - draft 4 and OpenAPI 3.0 write `exclusiveMaximum` as `maximum` and the flag, refused when the
+>   node has a `maximum` already (`minimum` likewise), and `const` as `enum:[v]`, refused when
+>   the node already emits an `enum`. Draft 4 to 7 write `dependentRequired` and
+>   `dependentSchemas` as one `dependencies`, the lists first and then the schemas. Draft 4
+>   omits empty `required` and filters empty property-dependency lists before merging.
+>   A name remaining in both lists and schemas is refused.
+>   OpenAPI 3.0 refuses both. `then` and `else` are refused beside an `if` the target lacks, each
+>   named; `items` beside `prefixItems` is refused with it in OpenAPI 3.0, since alone it would
+>   mean something else. A refusal names the keyword as 2020-12 spells it (`prefixItems`, not
+>   `items`);
+> - `type` and `integer`: draft 4 refuses a set with `integer` when `integer_by_value` is true,
+>   every other target when it is false (E4.2 refused a false one whatever the set); the OpenAPI
+>   3.0 form is one type, with `nullable: true` when `null` is in the set, an `anyOf` of single
+>   types for several, and a refusal for `null` alone, for several and `null`, and for several
+>   beside an `anyOf`;
+> - boolean nodes in draft 4 and OpenAPI 3.0 are `{}` and `{"not":{}}` everywhere, the root and
+>   an extracted node included; `$schema` is the target's, and none in OpenAPI 3.0;
+> - OpenAPI 3.0: the root's `defs` entries, then the generated `__schema<N>`, then the resources
+>   of other documents as `__resource<N>` go to `emitted::components`, in that order, and the
+>   tree has no definitions; every `$ref` is `#/components/schemas/<name>`. A `defs` below the
+>   root has no name there, so its entries are left out and what a `$ref` leads to in one is
+>   written as a `__schema<N>`. A resource embedded loses its `$id` quietly, a `$id` anywhere
+>   else is refused, and so are `$comment`, `examples` and an unknown keyword that is not `x-`.
+>   A user keyword is written as in the other targets;
+> - `minContains` and `maxContains` are written in 2019-09 and 2020-12. The other targets
+>   refuse them or record the drop. Only OpenAPI 3.0 reserves `discriminator`, `example`,
+>   `xml` and `externalDocs`. JSON Schema targets can carry them as unknown keywords.
+> - drafts 4 to 7 keep the first occurrence of each `enum` value under JSON equality and
+>   append an always-false `allOf` clause for an empty `enum`. Appending keeps the indexes
+>   of the schemas and references already written there.
+> - new drop names follow any existing `x-webcpp-dropped` array of strings at the node. If a
+>   new report needs to replace a different value, it records that keyword's name too.
+> - only 2020-12 loads here (the validators of drafts 4 and 7 do not compile), so the table's
+>   sources are 2020-12 schemas written to the other targets, and the round trip through each
+>   target's loader is E4.4's and E5's. The test has 86 cells (the plan's table, with its
+>   rows corrected as above and more of mine), the `$schema` of each target, the `drop` mode in
+>   each, the components of OpenAPI 3.0 (a definition, a shared node, a resource of another
+>   document and a node inside one, a nested resource, a definition below the root), and graphs
+>   built in code: an ignored keyword across four dialects, draft 4's `integer`, 2019-09's
+>   recursive reference and anchor;
+> - the mutation check: 56 changes to `forms.hpp`, `reach.hpp` and `writer.hpp`. The first run
+>   left eight alive (a `$ref` beside a keyword in OpenAPI 3.0, a target past the sixth,
+>   a node inside a foreign resource in OpenAPI 3.0, a `$ref` under an `items` beside
+>   `prefixItems`, that `items` dropped in OpenAPI 3.0, a name in both `dependent*` and its
+>   being refused once); the cases above close them, and the last run, on the code as committed,
+>   failed the test for all 56;
+> - clang-tidy on the new header, the changed ones and the test, with the lint's arguments and a
+>   database of `b2 -n -a`, finds nothing. The lint fails where it did before this task: its
+>   clang-tidy step, the fluent chain of `test/dynamic_test.cpp:90` and `suite/runner_test.cpp`,
+>   and `custom_meta_schema_test.cpp` (JSON literals), none of them this task's.
+
+The E4.3 review fixes complete the OpenAPI 3.0 form list and write each type
+as a string, with `items` for every declared array. OpenAPI 3.0 omits empty
+`required`, writes empty `enum` as an always-false clause and wraps references
+when there are annotations or drop reports beside them. The reference plan
+assigns legal names to the components and places a referenced root under a
+generated component. Its reference destinations are checked in the assembled
+OpenAPI document.
+
 After E4.1 and E4.2 are merged.
 
 **Files:**
@@ -10139,6 +10587,72 @@ $G commit -m "json_schema: each dialect's forms in the emitter, OpenAPI 3.0 incl
 ```
 
 ### Task E4.4: E4 complete: the round trip, the page, the merge
+
+> **Done 2026-12-20.** `source/` supersedes the steps below in these points:
+> - there is no `~/dev/webcpp-json-schema-e4`, no `task_worktree`, no `merge_task`, no
+>   `merge_track 4` and no library commit: the work was built and tested in the local test copy
+>   (`webcpp-local-test`, json_schema branch `proposals-e4`, this repository's `source/`
+>   overlaid and staged, never committed) and is committed here only, under `source/`. Step 1
+>   (the rebase on E2) and Step 5 (the merge) do not apply: E2 is in the canonical `main` and
+>   this branch carries E4 on top of it. The two conditions of Step 1 do not exist:
+>   `WEBCPP_TEST_JSON_SCHEMA_WITH_REFERENCES` is defined nowhere and the `$ref` cases of
+>   `equivalent_test.cpp` and `emitter_test.cpp` have run always since E4.1 and E4.2;
+> - `run_options::round_trip` is appended as the plan says, and the round trip is in
+>   `run_case` with the helpers `round_trip` and `same_verdict` and a struct `round_trip_of`.
+>   The tests run against the schema compiled again, and also have their verdict compared with
+>   the original's. The list of a refusal gains a second kind: `emit_refusal`, beside
+>   `compile_refusal`, for a schema that compiled and that the emitter refuses; `read_known` and
+>   `note_refusal` take it, and an entry matches only a refusal of its own kind. `runner_test.cpp`
+>   tests it, the mode, and the three findings of a round trip (the reload refused, the graph
+>   changed, the verdict changed). `suite_draft2020_12_round_trip.cpp` and its list are the
+>   plan's, with `.output = false` named. `test/suite/runner.hpp` and `runner_test.cpp` also
+>   hold another session's uncommitted edits; this commit holds only this task's hunks, and the
+>   working tree keeps both;
+> - the round trip found two faults of the emitter, and one of its headers. **A number**: the
+>   writer read the text of a number back with Boost.JSON's default parse, which is one unit off
+>   the nearest double for a decimal of sixteen digits and more, so the check that the double is
+>   the schema's number failed and the two `optional/bignum.json` cases with a bound of 27
+>   digits were refused; it now reads with `number_precision::precise`, and prints
+>   `9.727837981879871E26`. **An unknown keyword with a name the target reads as its own**:
+>   the cases of a custom meta-schema with no validation vocabulary hold `minimum` as an
+>   annotation, written under the standard `$schema` where it asserts, so the graphs and the
+>   verdicts differed. `forms::reserves(name)` says which names a target reads, and an `unknown`
+>   keyword of such a name is unrepresentable (also from 2020-12 into draft 7 for `definitions`,
+>   `dependencies`, `additionalItems`, `id` and the like). **A name**: `runner.hpp` includes
+>   `emit.hpp`, and `pot_test.cpp` includes `output/messages.hpp` first, whose function
+>   `detail::type_name` hid the writer's struct of the same name; the struct is now
+>   `type_spelling`;
+> - the list is `[]` first, as the plan says, then recorded. It has 883 entries: the 880 of
+>   `draft2020-12.json` (878 `E5: formats`, one `E5: other dialects` and the bignum `permanent` of
+>   E1) and three new, of the vocabulary case, `emit_refusal`,
+>   `unrepresentable` at `/properties/numberProperty`, `minimum`, with the reason
+>   "permanent until the IR names a resource's meta-schema: the emitted $schema cannot switch the
+>   vocabulary off again". **This is for the owner**: the IR keeps no custom meta-schema (the
+>   contract is frozen), so the emitter cannot write the `$schema` that switches `minimum` off
+>   again, and refuses; an IR that names a resource's meta-schema would let the three tests
+>   round-trip. 1,454 tests round-trip, equivalent, with the same verdicts;
+> - the page is `doc/emitting.adoc`, titled "The emitter" (the `@see "The emitter"` of the new
+>   headers names it), after the references page in `json_schema.adoc`. It holds the example,
+>   `emit` and its options, the forms table of OpenAPI 3.0 included (its emit side is E4.3's, so
+>   the plan's remark that it joins with its loader does not apply), sharing, cycles and order,
+>   and equivalence. `example/json_schema_emit.cpp` is the plan's, with `std::to_array` for the
+>   targets, and prints the plan's two lines;
+> - not done: the page was not built, as MrDocs is not installed here; doc-check passes on it,
+>   with the library's other pages. The spec's second half of 16.4, every other target
+>   dialect, waits for E5: only 2020-12 loads;
+> - the mutation check of what this task added: 19 changes, to `forms::reserves`, the number
+>   reading and the runner. Sixteen fail a test (five of the `reserves` ones after cases were
+>   added for them); three survive, all in `run_case`: the call that compares the verdicts, that
+>   the tests run against the schema compiled again, and `default_dialect` of the reload (the
+>   output holds its `$schema`, so it is redundant). Each takes an emitter that keeps the graph
+>   and changes verdicts, or one that drops `$schema`, to be seen; the functions they call are
+>   tested;
+> - checks as for E4.3: clang-tidy (the database of `b2 -n -a`) finds nothing in this task's
+>   lines; it finds `runner.hpp:252` and `runner_test.cpp` lines 19 to 99, which were already
+>   there. On GCC 15 `suite-draft2020-12-round-trip` is killed by the kernel while compiling, at
+>   1,900 MB in a Podman machine of 2 GiB, which is not changed here; `emitter` and the
+>   header-alone targets of the writer, the forms and `emit` pass, the example has no GCC
+>   target here. CI is the place for those two.
 
 After E4.3, and after E2 is merged into the canonical `main`.
 
@@ -10376,13 +10890,39 @@ the same value: `assert_format = 36` (E5.5), `call_user = 37` (E5.6),
 `assert_type_and_guard = 40` (E5.13). Each task appends its own line to
 `opcode.hpp`; a rebase conflict there keeps both lines, in value order.
 
-**Reasons in E5.** E5.0b appends a rule to `reason_for`: a failure in a
-runner of another dialect than 2020-12, with no other reason, is
-`E5: <dialect>` (`E5: draft2019-09`, `E5: draft7`, `E5: draft6`,
-`E5: draft4`, `E5: openapi3-0`). Each dialect's task leaves no entry of its
-own reason, and E5.18 removes the rule and every `E5:` reason with it.
+**Reasons in E5.** A dialect is no reason: a failure of its own semantics
+cannot be recorded, so each dialect's list holds only refusals that another
+task's reason explains (E5.0b's note). E5.18 removes every `E5:` reason.
 
 ### Task E5.0a: The machinery of 2019-09, draft 7 and draft 6
+
+> **Done 2026-12-22.** `source/` supersedes the code below, which it differs from in these points:
+> - built and tested in the local test copy (`webcpp-local-test`, json_schema branch
+>   `proposals-e5`), committed here only. Batch 0 (E4's last fixes, E5.0a, E5.1, E5.0b) has one
+>   full run, at its end; until then each task runs the tests of what it changes;
+> - `dialect_rules` is in `detail/dialects/keyword_table.hpp`, beside `keyword_rule`; there is no
+>   `rule.hpp` and no function `rule`, since the rows are written as 2020-12's are. Its
+>   `boolean_schemas` and `integer_by_value` come with E5.0b, the first dialects to differ. It has
+>   two more, `underscore_begins_anchor` and `colon_in_anchor`: 2019-09's meta-schema allows
+>   `^[A-Za-z][-A-Za-z0-9.:_]*$` as an anchor and 2020-12's `^[A-Za-z_][-A-Za-z0-9._]*$`;
+> - 2019-09's table has 54 rows, not 52: the specification reads `definitions` and `dependencies`
+>   there under `compatibility_keywords`, as in 2020-12. It has its vocabularies too;
+> - no `read_result`: `meant_by` turns the row of `items` or `additionalItems` into the row of the
+>   keyword its value means, and the readers are those of 2020-12;
+> - an empty array `items` is refused, as each meta-schema refuses it (`minItems` 1);
+> - an id's fragment in drafts 6 and 7 that is no plain name names nothing and is no fault:
+>   generators write `"$id": "#/properties/a"`. After a URI, a plain name names the root of the
+>   resource the URI opens;
+> - whether an embedded schema opens a resource is read by the dialect around it, since only that
+>   one says whether a `$ref` hides the id; the resource's own dialect reads the rest;
+> - the cases drafts 6 and 7 share are in `test/loader_drafts.hpp`, for draft 4 to run too;
+> - the emitter had three faults that only these dialects reach, fixed here: it crashed on
+>   `{"$ref": "#/definitions/a", "definitions": {...}}` read in draft 7, whose `definitions` is an
+>   `ignored` keyword that took the place of the output's; it wrote `contains` between 2019-09 and
+>   2020-12 beside an `unevaluatedItems`, which changed the verdict; and it wrote an anchor under a
+>   name the target refuses;
+> - for E5.5: 2019-09 core has a `format` vocabulary listed as `true` assert. The specification's
+>   table says `assertion = false` for 2019-09 whatever the list says, which the loader does.
 
 Runs first, alone.
 
@@ -10946,6 +11486,40 @@ $G commit -m "json_schema: the keyword tables and resource rules of 2019-09, dra
 ```
 
 ### Task E5.0b: Draft 4, OpenAPI 3.0, the six-dialect `validator`, and every runner
+
+> **Done 2026-12-22**, after E5.1. The owner chose decision 1's (a): the OpenAPI schema is
+> committed with `LICENSE-OPENAPI.txt`; its repository has no NOTICE file. `source/` supersedes the
+> code below, which it differs from in these points:
+> - the readers are `flagged_bound`, `flag`, `single_type`, `schema_or_boolean` and
+>   `literal_count`, in `keyword_table.hpp`; a `required` that is empty is refused by the rule
+>   `empty_name_lists`, since the names are read as 2020-12's are. `literal_count` refuses `2.0`,
+>   which is no `integer` in draft 4, the dialect both meta-schemas are written in;
+> - a boolean is a schema in draft 4's `additionalProperties` and `additionalItems` too, as its
+>   meta-schema says, and not in OpenAPI's alone. The emitter writes it as a boolean there, where
+>   E4.3 wrote `{}` and `{"not": {}}`;
+> - PD7's `is_integer_value` is done here and not in E5.3: draft 4's `optional/bignum.json` gives a
+>   wrong verdict without it, and a wrong verdict cannot be recorded. -2^63 itself counts, since
+>   `-9223372036854775809` is read as that double;
+> - a `type` that refuses `1.0` for `integer` calls it a `number` in its message, where
+>   `type_name` would have said "Expected integer but found integer.";
+> - a `type` without `integer` has `integer_by_value = true` in draft 4 as elsewhere, or the same
+>   schema read in two dialects would not be equivalent;
+> - OpenAPI's meta-schema is compiled by a set of its own, draft 4 alone, so that
+>   `validator_for<openapi3_0>` has it. The definition allows no `$ref`, so a root Reference Object
+>   is not checked: the load reads it;
+> - `$schema` is an unknown name inside an OpenAPI schema, as the Schema Object has none;
+> - `reason_for` has no rule by dialect. A dialect is no reason: every entry of the five lists is a
+>   refusal, given by its code, place and detail (`formats` and `content` until E5.5 and E5.9, and
+>   the permanent decimal64 one). Draft 7's `optional/content.json` runs with `content_assertion`,
+>   and 2020-12's round trip has a rule for the 2019-09 document it cannot write;
+> - `run_openapi` leaves out draft 4's cases that refer to another document, which is draft 4's;
+>   a `refused` case gives the `where` its violation must have; and `test/openapi/reference.json`
+>   is a fifth file;
+> - counted natively, passed and known: 2019-09 1418 and 875, draft 7 1036 and 804, draft 6 946 and
+>   410, draft 4 717 and 292, OpenAPI 3.0 423 and 0; none unexpected, none stale;
+> - for E5.4: a document of the registry is read as a schema, so a reference into a whole OpenAPI
+>   document (`#/components/schemas/Pet`) is refused. `loader_openapi3_0_test` pins it until E5.4
+>   supports it (PD19).
 
 After E5.0a, alone. Waits for the owner's decision 1, which covers the
 OpenAPI 3.0 schema (Apache-2.0).
@@ -11586,8 +12160,8 @@ lint_clean
 
   Expected:
   - the four tests `**passed**`;
-  - each list's reasons among `E5: formats`, `E5: other dialects`,
-    `E5: content` and its own `E5: <dialect>`;
+  - each list's reasons among `E5: formats`, `E5: other dialects` and
+    `E5: content`;
   - `lanes: green`, every runner `0 unexpected, 0 stale`;
   - `lint: clean`.
 - [ ] **Step 5: Commit.**
@@ -11610,6 +12184,18 @@ $G commit -m "json_schema: draft 4 and OpenAPI 3.0 loaded, every dialect in vali
 ```
 
 ### Task E5.1: 2019-09 whole: `$recursiveRef` at run time
+
+> **Done 2026-12-22**, before E5.0b by the owner's decision, since 2019-09's meta-schema is itself
+> written with `$recursiveRef` and no 2019-09 schema compiles without it. `source/` supersedes the
+> steps below in these points:
+> - the machine has no rule and `dynamic_jump` no flag: a `$recursiveAnchor` is a dynamic anchor
+>   without a name, which no `$dynamicAnchor` can be, so the lookup of `$dynamicRef` finds it;
+> - `compile_errors_test` loses the case that pinned the refusal of `$recursiveRef`;
+> - E4.3 had written the emitter's row. What it wrote was wrong for a subschema emitted alone: the
+>   `#` it copied then named another schema. `$recursiveRef` is now written from where its target
+>   is, and refused, as its `$recursiveAnchor` is, where the resource's root is not a resource's
+>   root in the output;
+> - 2019-09's suite and its list came with its runner, in E5.0b: no verdict of it is wrong.
 
 Runs alongside E5.2 to E5.8 (slug `draft2019-09`).
 
@@ -11750,6 +12336,12 @@ $G commit -m "json_schema: draft 2019-09 whole, \$recursiveRef included, proven 
 
 ### Task E5.2: Drafts 7 and 6 whole
 
+> **Done 2026-12-23.** E5.0b had left no wrong verdict in either suite, so the test passed at once
+> and no header changed. It is wider than below: it asks each rule of both drafts, and of 2020-12
+> where that answers otherwise, and has the array `items` and what came with 2019-09 too. Seven
+> mutations of the rules, one at a time, each failed it. The lists stay as E5.0b recorded them:
+> `formats`, `content` (draft 7) and the permanent decimal64 refusal.
+
 Runs alongside E5.1 and E5.3 to E5.8 (slug `drafts-7-6`).
 
 **Files:**
@@ -11860,6 +12452,14 @@ $G commit -m "json_schema: drafts 7 and 6 whole, each proven by its suite" -- $F
 
 ### Task E5.3: Draft 4 whole
 
+> **Partly done in E5.0b (2026-12-22):** `is_integer_value`'s `false` branch, with its cases in
+> `numbers_test`, and draft 4's suite, where no verdict is wrong.
+>
+> **Done 2026-12-23:** `test/draft4_semantics_test.cpp`, which passed at once. It adds to the cases
+> below `id`, the edges of the 64-bit ranges, that `1.0` still equals `1`, the two keywords that
+> take a boolean, and what came with draft 6. `{"exclusiveMaximum": true}` alone is refused, since
+> draft 4's meta-schema asks for the `maximum`. Seven mutations of the rules each failed it.
+
 Runs alongside E5.1, E5.2 and E5.4 to E5.8 (slug `draft4`).
 
 **Files:**
@@ -11948,8 +12548,44 @@ $G commit -m "json_schema: draft 4 whole, integers by their representation, prov
 
 ### Task E5.4: OpenAPI 3.0 whole, and its page
 
+> **Done 2026-12-23,** Step 0 first. It differs from the text below:
+>
+> - a whole document is a resource whose root node has no keyword, since the IR asks a root of every
+>   resource; no reference may name it (`errc::not_a_schema`), and OpenAPI 3.0's components leave it
+>   out;
+> - its schemas are OpenAPI 3.0's whatever the dialect of the schema that refers to them, so a
+>   validator without it answers `errc::unknown_dialect`. `emitter_test` read one as 2020-12 until
+>   then, and now reads it as what it is;
+> - a schema keeps its name among the components from any document it was read in at
+>   `/components/schemas/<name>`: no dialect has a keyword there;
+> - PD19's OpenAPI 3.1 is refused to an OpenAPI 3.0 schema alone. To a 2020-12 one its document is
+>   a schema with unknown keywords, which it may refer into, as before;
+> - a schema emitted alone, to which another file of the same description refers back, was refused
+>   for its `$id`; OpenAPI 3.0 names the component and needs no URI;
+> - Step 1's test gives a verdict or "refused", not `false` for both, and asks for the place of an
+>   error in a whole document. It passed at once, as E5.0b's loading left no verdict wrong;
+> - Step 2 had nothing to record: `openapi3-0.json` is empty;
+> - a second example, `json_schema_openapi_document`, shows the reference into a whole document, on
+>   the page's part on dialects;
+> - the fuzz target loads each OpenAPI 3.0 input as a component of a whole document too.
+
 Runs alongside E5.1 to E5.3 and E5.5 to E5.8 (slug `openapi`). Written for
 decision 1's (a), as E5.0b is; under (b) nothing here changes.
+
+> **Added by the owner on 2026-12-23 (PD19): a reference into a whole OpenAPI document works.** Do
+> it first, test first, as Step 0:
+> - a document of the registry or the resolver whose root has an `openapi` that begins `3.0.` is not
+>   walked or checked as a schema. A JSON Pointer into it names a Schema Object, or a Reference
+>   Object, which is checked against the definition and walked as OpenAPI 3.0;
+> - what that schema refers to with `#/components/schemas/b` is found in the same document, and
+>   checked when it is reached, once;
+> - a reference to the document's root is refused, as is a pointer to nothing;
+> - a fault keeps its full place, `urn:api#/components/schemas/a/maxLength`;
+> - `loader_openapi3_0_test`'s `a_whole_document_is_no_schema` pins the refusal of today: it
+>   becomes these cases, with a chain, a cycle, a shared schema and a resolver's document;
+> - the emitter writes such a schema into `emitted::components`, under its name in the document
+>   when that is free, and the round trip holds;
+> - the guide's paragraph on whole documents, in `doc/compiling.adoc`, is rewritten.
 
 **Files:**
 - Create: `test/openapi_test.cpp`,
@@ -12448,6 +13084,23 @@ $G commit -m "json_schema: user vocabularies, checked at load, called by the pla
 
 ### Task E5.7: The fuzz lane
 
+> **Done 2026-12-23,** by codecs' convention for a fuzz lane, so it differs from the text below:
+>
+> - `test/fuzz/fuzz.mjs`, run by `webcpp.drive`, makes the corpus from the suite's cases at each
+>   run, fuzzes each target for 40 seconds with a fixed seed, and prints an artifact in base64. There
+>   is no `seed.hpp`, and nothing of the suite is committed.
+> - The first byte of an input names its dialect, so the six are fuzzed, not 2020-12 alone.
+> - `bodies.hpp` asks more than no crash: a schema that compiles also loads, `is_valid` agrees with
+>   `validate` under each `collect`, and the verbose report writes. `fuzz_regressions` also checks
+>   that the bodies reach a verdict, so that a lane that refuses every input cannot pass unseen.
+> - The threads test of one compiled schema runs in the lane `threads-tsan`, which was there, and so
+>   on macOS too.
+>
+> The lane passed with Clang 18 on Linux arm64, 0.9 million inputs a target, and a campaign of 15
+> minutes with another seed, 36 million inputs, found nothing. For E5.20, in the superproject:
+> `tools/ci/matrix.py`'s `OWN_LANE_PACKAGES` needs `('json_schema', 'fuzz', 'native'):
+> ('llvm-18', 'libclang-rt-18-dev')`, and its comment and `matrix_test.py` the same.
+
 Runs alongside E5.1 to E5.6 and E5.8 (slug `fuzz`).
 
 **Files:**
@@ -12717,8 +13370,25 @@ $G commit -m "json_schema: a fuzz lane over the loader and the validator, with r
 
 ### Task E5.8: The Bowtie harness and its lane
 
-Runs alongside E5.1 to E5.7 (slug `bowtie`). Its lane waits for the owner's
-Bowtie pin (decision 4); the harness and its transcript do not.
+> **Done 2026-12-23,** with Bowtie pinned at 2026.11.4 by the owner (decision 4). On Podman: the
+> smoke test works in the five drafts, the suite's 5,580 tests fail only where
+> `test/known_failures/` says, the bignum refusal of each draft, and the 78 annotation cases
+> pass. It differs from the text below:
+>
+> - The harness is in `bowtie/`, as the specification says, and `example/Jamfile` names it there. It
+>   answers `"output": "annotations"` too, a field that the protocol now has in each `run`.
+> - A document of the `registry` that is refused is the case's error, not passed over.
+> - Bowtie's `suite` command no longer reads the layout of the pinned suite, `tests/<draft>/`, so
+>   `bowtie/suite.py` writes the cases for `bowtie run`, each named by its file, and reads the report,
+>   whose cases and results are records apart, joined by `seq`. It replaces `compare.py`, and
+>   `suite_test.py` tests it. Bowtie exits with 0 whatever the answers are, so it alone is the
+>   verdict. The files that need `format` or content to assert are left out: Bowtie passes no option.
+> - The image has Boost.Regex in webcpp's configuration, no SRELL, and GCC 15 of Alpine 3.23, pinned
+>   by digest. The engine is Docker or Podman, as Bowtie chooses.
+> - It is the explicit target `libs/json_schema/bowtie//bowtie`, not a `webcpp.lane` of
+>   `test/bowtie/`: the CI runs every declared lane, and it has no Bowtie (PD9).
+
+Runs alongside E5.1 to E5.7 (slug `bowtie`).
 
 **Files:**
 - Create:
@@ -13021,6 +13691,187 @@ done
   Expected: for each, `lanes: green` and `lint: clean`, and no
   `record_all: ... gained` line. A conflict in a shared file is resolved
   by keeping both sides, then `merge_e5` is run again for that slug.
+
+### Task E5.8b: Verdicts compared with Hyperjump and Corvus
+
+Runs after the merges of the parallel group, before E5.9 (slug
+`differential`), so that every dialect is whole and a disagreement is never
+an `E5:` reason. Added by the owner on 2026-12-19 (decision 6).
+
+**Why.** The suite is written by hand and checks each keyword with a few
+cases. This task asks two other implementations about thousands of small
+schemas the suite never wrote, and compares their verdicts with ours.
+Neither is an authority: json_schema is webcpp's own (`"port-of": null`),
+so this is no chapter 12 oracle of an original; it uses that chapter's
+rules as the regex conformance test does for V8. Two references make a
+disagreement cheap to settle: where both agree against us, we are probably
+wrong; where only one disagrees, it probably is.
+
+- **Hyperjump**, `@hyperjump/json-schema`, MIT, by a member of the JSON
+  Schema team. Bowtie's report of 2026-12-19 (Bowtie 2026.11.4, version
+  1.18.0): 3 failures of 1,362 on 2020-12, all three `multipleOf` on tiny
+  numbers, which it computes in doubles; 4 skipped, schemas that name
+  themselves with `file:` URIs, which it refuses on purpose. The same on
+  2019-09, 7, 6 and 4. It also reads OpenAPI 3.0.
+- **Corvus**, `@corvus-dotnet/json-schema`, Apache-2.0, a port of
+  Corvus.Text.Json's .NET evaluator, from the authors of the
+  `ecma262-regex-test-data` E1.4 reads. No failure on any draft in the
+  same report; first released on 2026-09-30, so young. No OpenAPI 3.0.
+
+**Files:**
+- Create:
+  - `test/differential/generate.py`, which writes
+    `test/differential/cases/<dialect>.json`;
+  - `test/differential/oracle/Jamfile`, `package.json`,
+    `package-lock.json`, `verdicts.mjs`;
+  - `test/differential/expected/<dialect>.jsonl` (written by
+    `update-expected` alone);
+  - `test/differential/divergent.json`;
+  - `test/differential_test.cpp`.
+- Modify: `test/Jamfile`, `doc/conformance.adoc` (the section E5.18
+  writes).
+
+**Interfaces:**
+- `<dialect>` is one of `draft2020-12`, `draft2019-09`, `draft7`, `draft6`,
+  `draft4` and `openapi3-0`; OpenAPI 3.0 has Hyperjump's verdicts alone.
+- A case file is a JSON array of
+  `{"id": N, "schema": S, "registry": {URI: S, ...}, "instances": [I, ...]}`;
+  the root's URI is `https://webcpp.test/differential/<dialect>/<id>`, and
+  every URI of a registry starts with `https://webcpp.test/`.
+- An expected file has one line per case:
+  `{"id": N, "hyperjump": [V, ...], "corvus": [V, ...]}`, each `V` `true`
+  or `false`, one per instance.
+- `divergent.json` is a JSON array of
+  `{"dialect", "id", "instance", "right", "reason"}`: `right` is `webcpp`,
+  `hyperjump` or `corvus`, which the specification proves right, and
+  `reason` names the section of the specification that decides it. An
+  entry whose `right` is not `webcpp` is a bug of ours, kept until fixed,
+  with a reason as a known failure has.
+- The own lane `differential`: `cases-verdicts`, which needs Node and npm,
+  as `regex-oracle` does. The check that `generate.py` still writes the
+  committed cases is `generated-differential`, in the lane `oracle`.
+- `differential_test` is a `webcpp.run` on the four targets, reading the
+  cases, the expected files and `divergent.json` through `webcpp.data`.
+
+**What the generator writes, and what it leaves out.** `generate.py` draws
+from `random.Random(<seed>)`, a fixed seed, 1,000 schemas a dialect, each
+with 6 instances, so the output is the same on every run:
+- a schema is at most 3 levels deep, each node with 1 to 3 keywords of its
+  dialect: `type`, `enum`, `const`, the length, size and count bounds,
+  `required`, `properties`, `patternProperties`, `additionalProperties`,
+  the dialect's forms of `items` (`prefixItems`, `items`,
+  `additionalItems`), `contains` with `minContains` and `maxContains`,
+  `allOf`, `anyOf`, `oneOf`, `not`, `if`, `then`, `else`,
+  `dependentRequired`, `dependentSchemas` or `dependencies`,
+  `propertyNames`, `uniqueItems`, `unevaluatedProperties`,
+  `unevaluatedItems`, `$ref` to the schema's own `$defs` or `definitions`
+  or to its registry, `$dynamicRef` with `$dynamicAnchor` (2020-12) and
+  `$recursiveRef` with `$recursiveAnchor` (2019-09);
+- an instance is drawn from the schema: the property names it mentions,
+  lengths and counts at each bound and one past it, the values of its
+  `enum` and `const`, and one value of each type;
+- **numbers** are integers below 2^31 in magnitude and decimals of at most
+  15 significant digits, which a double holds as written; `multipleOf`
+  takes integers alone; no instance is written `1.0`, which JavaScript's
+  `JSON.parse` reads as `1` (draft 4's `integer`, PD7). Exact arithmetic
+  is the numbers oracle's (E1.2), where Hyperjump is known wrong;
+- **patterns** are taken from a fixed list of 40 in `generate.py`, each one
+  that the regex suite's queries already answer with V8, so both
+  references run JavaScript's engine on patterns whose answer is known;
+- no `format`, `contentEncoding`, `contentMediaType` or `contentSchema`:
+  they annotate by default, and the references differ on what drafts 4 to
+  7 assert;
+- no `$id` with a `file:` URI and no reference outside the registry.
+
+- [ ] **Step 1: The licences and the pins.** Record in the ledger, with the
+  date: both packages' licences (`npm view <package>@<version> license`:
+  `MIT`, `Apache-2.0`), their dependencies' licences, and the versions the
+  owner pinned (decision 6; 1.18.2 and 0.1.2 on 2026-12-19). Nothing of
+  either package is committed: `package.json` names the two exact
+  versions, `package-lock.json` pins the rest, and `npm ci` installs them
+  under `.node-modules/`, as chapter 12's `webcpp.original` does.
+- [ ] **Step 2: The generator, and its check first.** Write `generate.py`
+  and its `webcpp.generated` line, then run it:
+
+```bash
+$B2 libs/json_schema/test//update-generated 2>&1 | tail -1
+$B2 libs/json_schema/test//generated-differential 2>&1 | tail -1
+python3 -c 'import json; print(sum(len(c["instances"]) for c in json.load(open("libs/json_schema/test/differential/cases/draft2020-12.json"))))'
+```
+
+  Expected: the update succeeds, the check passes, and `6000`.
+- [ ] **Step 3: `verdicts.mjs`.** Reads each `<dialect>.json` of the cases
+  directory and writes `<dialect>.jsonl` into the output directory. For
+  each case it asks both references, in turn, each instance:
+  - Hyperjump: `import { registerSchema, unregisterSchema, validate } from
+    "@hyperjump/json-schema/draft-2020-12"`, with the dialect's own entry
+    imported too (`draft-2019-09`, `draft-07`, `draft-06`, `draft-04`,
+    `openapi-3-0`); `registerSchema(schema, uri)` for the root and each
+    registry entry, `const check = await validate(rootUri)`,
+    `check(instance).valid`, then `unregisterSchema` of each URI;
+  - Corvus: `import { compile, Dialect } from "@corvus-dotnet/json-schema"`,
+    `compile(schema, { defaultDialect, resolveDocument: (uri) =>
+    registry[uri] })`, and the returned function on each instance.
+  - `globalThis.fetch` is replaced first by a function that throws, since
+    Hyperjump fetches a URI it does not hold: a case that reaches the
+    network is a bug of the generator, and the oracle stops naming it.
+  - A reference that throws on a case stops the oracle with the case's
+    dialect and id: the generator writes only schemas both accept.
+
+  `test/differential/oracle/Jamfile`:
+
+```
+import webcpp ;
+
+webcpp.original node ;
+webcpp.cases verdicts : verdicts.mjs : ../cases : ../expected ;
+webcpp.lane differential : cases-verdicts ;
+```
+
+```bash
+$B2 libs/json_schema/test/differential/oracle//update-expected 2>&1 | tail -1
+$B2 -a libs/json_schema/test/differential/oracle//differential 2>&1 | tail -1
+```
+
+  Expected: six expected files, then the lane passes.
+- [ ] **Step 4: `differential_test`.** For each case and instance:
+  - where the two references agree, our verdict must equal theirs;
+  - where they disagree, the instance must be in `divergent.json`, and our
+    verdict must be the one its `right` names;
+  - where our verdict differs from what both say, the instance must be in
+    `divergent.json`;
+  - an entry of `divergent.json` that no longer differs fails the test as
+    stale, as `record_known` finds a list that shrank.
+
+  Each failure prints the dialect, the id, the instance's index, the three
+  verdicts and the schema. Run it with an empty `divergent.json`; every
+  line it prints is settled by reading the specification: a bug of ours
+  is fixed in this task when small, else entered with `right` naming the
+  reference and a reason; a reference's error is entered with `right`
+  `webcpp`.
+
+```bash
+lanes libs/json_schema/test
+lint_clean
+```
+
+  Expected: `lanes: green`, `lint: clean` (the Python lint reads
+  `generate.py`).
+- [ ] **Step 5: The page.** The conformance chapter gains "Compared with
+  other implementations": the two references and their pinned versions,
+  the number of cases and verdicts a dialect, what the generator leaves
+  out and why, and each entry of `divergent.json` with its reason.
+- [ ] **Step 6: Commit.**
+
+```bash
+cd libs/json_schema
+F="test/Jamfile test/differential_test.cpp test/differential/generate.py test/differential/cases \
+test/differential/expected test/differential/divergent.json test/differential/oracle/Jamfile \
+test/differential/oracle/package.json test/differential/oracle/package-lock.json \
+test/differential/oracle/verdicts.mjs doc/conformance.adoc"
+git add $F
+$G commit -m "json_schema: verdicts compared with Hyperjump and Corvus over generated schemas, in the own lane differential" -- $F
+```
 
 ### Task E5.9: Content
 
@@ -13834,6 +14685,12 @@ $G commit -m "json_schema: small references inlined, and unevaluated keywords fi
 
 ### Task E5.15: The benchmark's programs
 
+> **Done 2026-12-23,** before E5.14, which it does not need. `runner` follows jsonschema-benchmark's
+> contract as its README states it on that day, where the code below does not: `parse` times the
+> parsing of every instance from memory, not of the schema; an instance that is not valid fails the
+> program; and `warm` is one pass after at most 100 passes or 10 seconds of them. Both programs built
+> and ran natively and on wasip2, `micro` on Emscripten too; no number is recorded.
+
 After E5.14. Written for decisions 2 and 3's recommended outcome: the
 community benchmark runs from a pinned commit cloned into `.local/`, never
 copied into the repository, and only our `results.json` is published.
@@ -13955,12 +14812,8 @@ long long median(std::vector<long long> v) {
 }
 
 std::string meta_schema_text() {
-    std::string text;
-    for (const std::string_view chunk :
-         js::detail::find_meta_schema("https://json-schema.org/draft/2020-12/schema")->chunks) {
-        text += chunk;
-    }
-    return text;
+    return std::string(
+        js::detail::find_meta_schema("https://json-schema.org/draft/2020-12/schema")->text);
 }
 
 }  // namespace
@@ -15025,10 +15878,10 @@ deviation from spec 6.2's "unknown" rows for drafts 4 to 7, which the
 conformance chapter states.
 
 **PD3. Equivalence is modulo the emitter's rewrites (section E4, E4.1).**
-`defs` is not compared; a node whose one comparable keyword is a `ref` is
-transparent; an `all_of` of one transparent node reads as its `ref`;
-`ignored` keywords are not compared. So E4.4's and E5.11's round trips pass
-by construction.
+`defs` and `ignored` are skipped. A node whose one comparable keyword is a
+`ref` is transparent. A singleton `all_of` reads as a reference to its child.
+This covers the wrapper that carries a boolean resource's `$id` as well as a
+singleton whose shared child the emitter extracts.
 
 **PD4. A `$ref` with evaluated siblings is written `"allOf": [{"$ref":
 ...}]`** in drafts 4 to 7 and OpenAPI 3.0 (E4.3), the one form that keeps
@@ -15091,6 +15944,19 @@ is never mutated.
 **PD17. The URL policy links `/webcpp//boost_url`** (S4), replacing spec
 3's `/boost//url`, by the owner's decision of 2026-10-09.
 
+**PD18. Verdicts compared with two implementations (E5.8b).** An own lane
+the spec does not list, added by the owner on 2026-12-19: Hyperjump and
+Corvus, pinned through npm, answer generated schemas, and
+`differential_test` compares our verdicts with theirs. It adds evidence
+beside the suite and changes no requirement; the conformance chapter
+states it with every recorded difference.
+
+**PD19. A reference into a whole OpenAPI 3.0 document (E5.4),** decided by
+the owner on 2026-12-23: `#/components/schemas/Pet` names the Schema Object
+there. Only the schemas that references reach are read and checked, so a
+fault elsewhere in the document refuses nothing. A document of OpenAPI 3.1,
+whose schemas are not 3.0's, is refused as before.
+
 ## What the owner must decide
 
 1. **Third-party text inside a BSL-1.0 repository.** The bundled
@@ -15105,6 +15971,8 @@ is never mutated.
      generate the headers into the build directory; then the library is
      not usable from its headers alone without that step.
    - E2.2 and E5.0b are written for (a), with (b) named in each.
+   - Decided: (a), for the meta-schemas on 2026-12-16 and for the OpenAPI
+     schema on 2026-12-22.
 2. **jsonschema-benchmark has no licence** (no LICENSE at `724607b`).
    - Recommended: clone it at run time into `.local/`, never into the
      repository, publish only our `results.json`, and ask sourcemeta to add
@@ -15114,10 +15982,14 @@ is never mutated.
 3. **The benchmark's pins** (AGENTS chapter 6): the benchmark's commit,
    Blaze's commit (AGPL, run in its container, never linked) and ajv's
    version. E5.16 waits.
-4. **Bowtie's pin**, and whether its lane stays local (PD9). E5.8's lane
-   waits; its harness does not.
+4. **Bowtie's pin**, and whether its lane stays local (PD9).
+   - Decided on 2026-12-23: 2026.11.4, on demand and in no lane of the CI.
 5. **Amendment A2** (`format_entry::check_in`), and the reading of
    amendment A1, which the controller may settle as the ruling's intent.
+6. **E5.8b's references and pins.** Added on 2026-12-19 with Hyperjump as
+   the main reference. Open: whether Corvus is the second reference (young,
+   no OpenAPI 3.0) or Hyperjump stands alone, and the versions pinned when
+   E5.8b starts (1.18.2 and 0.1.2 on 2026-12-19). E5.8b waits for the pins.
 
 ## Review disposition
 

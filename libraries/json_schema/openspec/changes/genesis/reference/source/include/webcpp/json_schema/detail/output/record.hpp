@@ -51,6 +51,8 @@ struct unit {
     bool valid = true;
     /** False once discarded, which only `collect::everything` keeps. */
     bool counts = true;
+    /** Whether this unit is a passing keyword result rather than a schema node. */
+    bool keyword_result = false;
 };
 
 /**
@@ -93,13 +95,18 @@ public:
           errors_(&arena_),
           error_units_(&arena_),
           error_counts_(&arena_),
+          error_positions_(&arena_),
           annotations_(&arena_),
           annotation_units_(&arena_),
           annotation_counts_(&arena_),
+          annotation_positions_(&arena_),
+          annotation_errors_before_(&arena_),
           counting_errors_(&arena_),
           counting_error_units_(&arena_),
+          counting_error_positions_(&arena_),
           counting_annotations_(&arena_),
-          counting_annotation_units_(&arena_) {}
+          counting_annotation_units_(&arena_),
+          counting_annotation_positions_(&arena_) {}
 
     /** Not copyable: views into the arena would be shared. */
     record(const record&) = delete;
@@ -121,6 +128,17 @@ public:
                                             : error_units_;
     }
 
+    /**
+     Where each error `errors()` holds was recorded among the units: how many units had been
+     entered then, so that it comes after every unit of a smaller index, its unit's children
+     among them, and before the others.
+    */
+    [[nodiscard]] std::span<const std::uint32_t> error_positions() const noexcept {
+        return what_ == collect::everything
+                   ? std::span<const std::uint32_t>(counting_error_positions_)
+                   : error_positions_;
+    }
+
     /** The annotations that count, in evaluation order, complete once `finish()` has run. */
     [[nodiscard]] std::span<const annotation> annotations() const noexcept {
         return what_ == collect::everything ? std::span<const annotation>(counting_annotations_)
@@ -132,6 +150,13 @@ public:
         return what_ == collect::everything
                    ? std::span<const std::uint32_t>(counting_annotation_units_)
                    : annotation_units_;
+    }
+
+    /** Where each annotation `annotations()` holds was recorded, as @ref error_positions. */
+    [[nodiscard]] std::span<const std::uint32_t> annotation_positions() const noexcept {
+        return what_ == collect::everything
+                   ? std::span<const std::uint32_t>(counting_annotation_positions_)
+                   : annotation_positions_;
     }
 
     /** Every unit entered; under `collect::everything` the discarded ones stay, flagged. */
@@ -150,6 +175,11 @@ public:
         return error_counts_;
     }
 
+    /** Where each recorded error was recorded among the units. */
+    [[nodiscard]] std::span<const std::uint32_t> recorded_error_positions() const noexcept {
+        return error_positions_;
+    }
+
     /** Every annotation recorded; under `collect::everything` the discarded ones stay. */
     [[nodiscard]] std::span<const annotation> recorded_annotations() const noexcept {
         return annotations_;
@@ -163,6 +193,22 @@ public:
     /** For each recorded annotation, 1 while it counts and 0 once dropped. */
     [[nodiscard]] std::span<const std::uint8_t> recorded_annotation_counts() const noexcept {
         return annotation_counts_;
+    }
+
+    /** Where each recorded annotation was recorded among the units. */
+    [[nodiscard]] std::span<const std::uint32_t> recorded_annotation_positions() const noexcept {
+        return annotation_positions_;
+    }
+
+    /**
+     How many errors preceded each recorded annotation, under `collect::everything`.
+
+     The renderer uses the count to order errors and annotations that share a unit position.
+     Other collection modes have no entries here.
+    */
+    [[nodiscard]] std::span<const std::uint32_t> recorded_annotation_errors_before()
+        const noexcept {
+        return annotation_errors_before_;
     }
 
     /** The arena, monotonic over the given resource, which holds everything recorded. */
@@ -219,11 +265,21 @@ public:
     /** The open unit that errors and annotations are recorded in, or `no_unit`. */
     [[nodiscard]] std::uint32_t current_unit() const noexcept { return current_; }
 
+    /** Adds a passing keyword result at its location, under the current node. */
+    void add_keyword_success(std::string_view keyword_location, std::string_view absolute,
+                             std::string_view instance_location) {
+        BOOST_ASSERT(what_ == collect::everything);
+        const auto index = open_unit();
+        units_[index].keyword_result = true;
+        close_unit(true, keyword_location, absolute, instance_location);
+    }
+
     /** Records `e` in the current unit, its strings and details copied into the arena. */
     void add_error(const error& e) {
         errors_.push_back(error_access::copy_into(e, arena_));
         error_units_.push_back(current_);
         error_counts_.push_back(1);
+        error_positions_.push_back(index_of(units_.size()));
     }
 
     /**
@@ -241,6 +297,10 @@ public:
             error_access::copy_into(a, arena_, storage(), *arena_.upstream_resource()));
         annotation_units_.push_back(current_);
         annotation_counts_.push_back(1);
+        annotation_positions_.push_back(index_of(units_.size()));
+        if (what_ == collect::everything) {
+            annotation_errors_before_.push_back(index_of(errors_.size()));
+        }
     }
 
     /** What was recorded since `p` no longer counts: removed, or flagged under `everything`. */
@@ -251,9 +311,11 @@ public:
             truncate(errors_, p.errors);
             truncate(error_units_, p.errors);
             truncate(error_counts_, p.errors);
+            truncate(error_positions_, p.errors);
             truncate(annotations_, p.annotations);
             truncate(annotation_units_, p.annotations);
             truncate(annotation_counts_, p.annotations);
+            truncate(annotation_positions_, p.annotations);
             return;
         }
         for (std::size_t i = p.units; i < units_.size(); ++i) {
@@ -269,9 +331,34 @@ public:
             truncate(annotations_, annotations);
             truncate(annotation_units_, annotations);
             truncate(annotation_counts_, annotations);
+            truncate(annotation_positions_, annotations);
             return;
         }
         zero(annotation_counts_, annotations);
+    }
+
+    /**
+     Empties the record for a run from the top, keeping its arena: every sequence empty, no unit
+     open. What the arena held stays allocated until the record goes.
+    */
+    void reset() noexcept {
+        units_.clear();
+        errors_.clear();
+        error_units_.clear();
+        error_counts_.clear();
+        error_positions_.clear();
+        annotations_.clear();
+        annotation_units_.clear();
+        annotation_counts_.clear();
+        annotation_positions_.clear();
+        annotation_errors_before_.clear();
+        counting_errors_.clear();
+        counting_error_units_.clear();
+        counting_error_positions_.clear();
+        counting_annotations_.clear();
+        counting_annotation_units_.clear();
+        counting_annotation_positions_.clear();
+        current_ = no_unit;
     }
 
     /**
@@ -287,18 +374,22 @@ public:
         }
         counting_errors_.clear();
         counting_error_units_.clear();
+        counting_error_positions_.clear();
         for (std::size_t i = 0; i < errors_.size(); ++i) {
             if (error_counts_[i] != 0) {
                 counting_errors_.push_back(errors_[i]);
                 counting_error_units_.push_back(error_units_[i]);
+                counting_error_positions_.push_back(error_positions_[i]);
             }
         }
         counting_annotations_.clear();
         counting_annotation_units_.clear();
+        counting_annotation_positions_.clear();
         for (std::size_t i = 0; i < annotations_.size(); ++i) {
             if (annotation_counts_[i] != 0) {
                 counting_annotations_.push_back(annotations_[i]);
                 counting_annotation_units_.push_back(annotation_units_[i]);
+                counting_annotation_positions_.push_back(annotation_positions_[i]);
             }
         }
     }
@@ -329,13 +420,18 @@ private:
     std::pmr::vector<error> errors_;
     std::pmr::vector<std::uint32_t> error_units_;
     std::pmr::vector<std::uint8_t> error_counts_;
+    std::pmr::vector<std::uint32_t> error_positions_;
     std::pmr::vector<annotation> annotations_;
     std::pmr::vector<std::uint32_t> annotation_units_;
     std::pmr::vector<std::uint8_t> annotation_counts_;
+    std::pmr::vector<std::uint32_t> annotation_positions_;
+    std::pmr::vector<std::uint32_t> annotation_errors_before_;
     std::pmr::vector<error> counting_errors_;
     std::pmr::vector<std::uint32_t> counting_error_units_;
+    std::pmr::vector<std::uint32_t> counting_error_positions_;
     std::pmr::vector<annotation> counting_annotations_;
     std::pmr::vector<std::uint32_t> counting_annotation_units_;
+    std::pmr::vector<std::uint32_t> counting_annotation_positions_;
     std::uint32_t current_ = no_unit;
 };
 

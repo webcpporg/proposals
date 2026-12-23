@@ -103,8 +103,12 @@ void the_double_is_its_shortest_text() {
         BOOST_TEST_EQ(exact->read_as, 1152921504606846976.0);
     }
     BOOST_TEST(in_wide->exact_numbers.find("/1") == nullptr);
+    // decimal64_t would round the text: recorded as one no number holds, for the loader to refuse.
     const auto in_d64 = js::parse("[1152921504606846976.0]");
-    BOOST_TEST(in_d64->exact_numbers.empty());
+    const auto* rounded = in_d64->exact_numbers.find("/0");
+    if (BOOST_TEST(rounded != nullptr)) {
+        BOOST_TEST(!rounded->representable);
+    }
 }
 
 void the_last_duplicate_wins_in_the_table_too() {
@@ -165,12 +169,18 @@ void pointers_are_rfc_6901() {
 
 void most_documents_record_nothing() {
     const auto parsed =
-        js::parse(R"({"a": [0.1, 0.2, 0.30000000000000004, 1e300, -0.0, 5e-324, 12, -3]})");
+        js::parse(R"({"a": [0.1, 0.2, 0.3000000000000001, 1e300, -0.0, 5e-324, 12, -3]})");
     if (!BOOST_TEST(parsed.has_value())) {
         return;
     }
     BOOST_TEST(parsed->exact_numbers.empty());
     BOOST_TEST(parsed->exact_numbers.find("/a/0") == nullptr);
+    // 17 significant digits, one more than decimal64_t holds: recorded, not representable.
+    const auto seventeen = js::parse("[0.30000000000000004]");
+    const auto* entry = seventeen->exact_numbers.find("/0");
+    if (BOOST_TEST(entry != nullptr)) {
+        BOOST_TEST(!entry->representable);
+    }
 }
 
 void the_options_given_are_kept_but_the_numbers() {

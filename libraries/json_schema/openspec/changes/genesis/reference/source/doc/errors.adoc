@@ -1,0 +1,83 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-errors]
+== Errors and exceptions
+
+A call that can fail answers `js::result<T>`, Boost.System's `result` with a
+`js::diagnostic` as its error: `code`, an `errc` of the category
+`webcpp.json_schema`; `where`, the JSON Pointer of the place in the schema,
+after the URI of its resource and a `#` when that is not the root's, or
+`options`; and `what`, what was found there. The values of `errc` are
+fixed: a value is never reused, and a new error takes the next one.
+
+[cols="1,3"]
+|===
+| Error | Meaning
+
+| `not_a_schema` | the value is not a schema
+| `invalid_keyword_value` | a keyword's value has the wrong shape, or an option is refused
+| `meta_schema_violation` | the schema is invalid against its meta-schema
+| `unknown_dialect` | the dialect is outside the validator's set, or `$schema` names no meta-schema that is found
+| `unknown_vocabulary` | a custom meta-schema requires a vocabulary the validator does not know
+| `unknown_keyword` | a keyword nothing knows, which the options reject
+| `duplicate_keyword` | a keyword is under its old name and its new one, as `definitions` and `$defs`
+| `unresolvable_reference` | no resource for the reference, or no anchor of its name
+| `resolver_failed` | the resolver answered an error
+| `invalid_json_pointer` | the reference's JSON Pointer is invalid or points at nothing
+| `invalid_uri` | the URI is not a URI reference
+| `duplicate_resource` | two resources have one URI
+| `duplicate_anchor` | two anchors have one name
+| `reference_cycle` | a cycle of references consumes no part of the instance
+| `invalid_regex` | the pattern is not a valid ECMA-262 regular expression
+| `unsupported_regex` | the regex backend cannot run the pattern, or it is too long or too deep
+| `dangerous_regex` | the regex backend is not proven safe for the pattern
+| `schema_too_deep` | the schema nests too deeply, or applies too long a chain of schemas to one value
+| `schema_analysis_limit` | the scope analysis exhausted `max_schema_analysis_steps`
+| `invalid_number` | the number cannot be represented exactly
+| `invalid_ir` | the IR breaks an invariant
+| `output_not_collected` | the output format needs more than was collected
+|===
+
+`validate` answers an error only for a user keyword's own, which no
+vocabulary raises yet. An allocation that fails is not a value: it raises
+`std::bad_alloc`, and without exceptions it ends the program. A build
+without exceptions, `WEBCPP_NO_EXCEPTIONS` or
+`WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS`, has no `compile_or_throw`; every other
+call is the same in both.
+
+[#json_schema-allocation]
+=== Allocation
+
+json_schema allocates through the two allocators a program gives it: the
+schema's, given to `load` and `compile`, which holds the IR, the plan and
+the compiled patterns' text; and the validation's, given to `is_valid` and
+`validate`, which holds the stacks, the outcome and the messages. Both are
+`std::pmr::polymorphic_allocator<std::byte>` by default; any other allocator
+of `std::byte` gets an adapter.
+
+[source]
+----
+include::{examples}/json_schema_allocators.cpp[tag=allocators,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_allocators.expected[]
+----
+
+Nothing else allocates, as `allocation_test.cpp` measures over the suite,
+but one stated exception: Boost.Regex allocates a pattern's compiled program,
+and a search's backtracking stack, through the global `operator new`. A
+compile takes from 7 global allocations for the shortest pattern to 18 for
+the longest of the 2020-12 meta-schema, more for a longer one, about 330
+bytes for each byte of the pattern, bounded by `regex_limits.max_length`; a
+search takes at most `BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB, and ends as a
+limit at its step budget or at that cap, whichever comes first
+(<<json_schema-regex>>). The 2020-12 meta-schema, which a compile checks its
+schema against, holds two patterns: 27 global allocations for each compile,
+or for the first one given a registry. A schema without a pattern allocates
+nothing globally itself.

@@ -29,7 +29,7 @@ The library SHALL be header-only C++20, in namespace `webcpp::json_schema`, with
 - **THEN** it compiles, and no Boost.Locale header is included
 
 ### Requirement: Include boundaries
-`meta/include-boundaries.json` SHALL keep: the IR from the compiler, the VM, the output, the emitter, Boost.URL and Boost.Regex; the emitter from the compiler and the VM; `boost/locale` inside `output/locale.hpp`; `boost/url` inside `url/boost_url.hpp`; webcpp::lexical inside `formats/default_formats.hpp` (`webcpp/lexical`) and `regex/boost_regex.hpp` (`webcpp/lexical/regex/walk.hpp`, `features.hpp`, `classes.hpp` and `property.hpp`), and lexical's walk and feature report also inside `regex/regex_policy.hpp` and the compiler's header that judges patterns (`webcpp/lexical/regex/walk.hpp` and `features.hpp`); `boost/regex` inside `regex/boost_regex.hpp` alone; and `webcpp/lexical/detail` out of every header. No header MUST include `srell` or `webcpp/regex`.
+`meta/include-boundaries.json` SHALL keep: the IR from the compiler, the VM, the output, the emitter, Boost.URL and Boost.Regex; the emitter from the compiler and the VM; `boost/locale` inside `output/locale.hpp`; `boost/url` inside `url/boost_url.hpp`; webcpp::lexical inside `formats/default_formats.hpp` (`webcpp/lexical`) and, its public regex headers only, inside the Boost backend (`regex/boost_regex.hpp`, `regex/ecma262_traits.hpp`, `detail/regex/boost_emitter.hpp` and `detail/regex/boost_regex_table.hpp`); lexical's walk and feature report also inside `regex/regex_policy.hpp`, `detail/regex/judge.hpp` and `detail/compiler/compile.hpp` (`webcpp/lexical/regex/walk.hpp` and `features.hpp`); lexical's walk and events inside `detail/regex/both.hpp`; `boost/regex` inside `regex/boost_regex.hpp` and `regex/ecma262_traits.hpp` alone; and `webcpp/lexical/detail` out of every header. The other headers MUST name lexical's features through `json_schema::regex_features`, declared in `regex/regex_policy.hpp`. No header MUST include `srell` or `webcpp/regex`.
 
 #### Scenario: The lint refuses a header crossing a boundary
 - **WHEN** a header under `ir/` includes `<webcpp/json_schema/detail/vm/sink.hpp>`
@@ -71,7 +71,11 @@ Every API that throws SHALL sit behind `#ifndef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
 - **THEN** each enumerator has the value listed, and no value is reused
 
 ### Requirement: Error codes after 15, and the category
-`errc` SHALL continue with `invalid_number` 16, `invalid_ir` 17, `unrepresentable` 18, `output_not_collected` 19, `vocabulary_conflict` 20, `unsupported_regex` 21 and `dangerous_regex` 22; a new error MUST take the next value. The category's name SHALL be `webcpp.json_schema` and its fixed identity `0x6a736368656d6100`, with `make_error_code` and the `is_error_code_enum` specialization.
+`errc` SHALL continue with `invalid_number` 16, `invalid_ir` 17, `unrepresentable` 18, `output_not_collected` 19, `vocabulary_conflict` 20, `unsupported_regex` 21, `dangerous_regex` 22, `duplicate_keyword` 23 and `schema_analysis_limit` 24. A new error MUST take the next value. The category's name SHALL be `webcpp.json_schema` and its fixed identity `0x6a736368656d6100`, with `make_error_code` and the `is_error_code_enum` specialization.
+
+#### Scenario: The two regex error messages
+- **WHEN** a caller requests the category message for `unsupported_regex` or `dangerous_regex`
+- **THEN** the messages are respectively "the pattern exceeds a regex limit or uses an unsupported feature" and "the regex backend is not proven safe for the pattern"
 
 #### Scenario: An errc converts to an error code of the category
 - **WHEN** `make_error_code(errc::invalid_regex)` is compared with `error_category()`
@@ -99,11 +103,11 @@ Every operation that can fail SHALL return `result<T>`, `boost::system::result<T
 - **THEN** it does not model `traits`, since `number_traits<double>` is not specialized
 
 ### Requirement: The regex policy concept
-A regex policy `R` SHALL provide `R::compile(text, schema_allocator, step_budget)` returning `result<R::compiled<SchemaAlloc>>` and `R::search(re, text, validation_allocator)` returning `match_result` (`found`, `not_found`, `limit`), and SHALL state, as `constexpr` members, what json_schema judges it by: `limits` (whether it proves a time limit, a heap ceiling and a native stack depth, each enforced inside the engine and ending as `limit` without exceptions), `threading` (`shared`, `per_call`, `per_thread_copy`, `pool` or `serialised`, and whether the threads test proves it), and `features`, its committed table giving each of lexical's features (`lexical::ecma262::feature`) the status `verified`, `wrong`, `not_measured` or `refused`, with the Unicode version of its property features. The pattern is ECMA-262 in `u` mode, unanchored, over UTF-8, already judged valid by lexical's walk; the searched text MUST be well-formed UTF-8. json_schema SHALL provide wrappers that give a policy the `per_thread_copy`, `pool` and `serialised` strategies, a copy being made by compiling the text again.
+A regex policy `R` SHALL provide `R::compile(text, schema_allocator, step_budget)` returning `result<R::compiled<SchemaAlloc>>` and `R::search(re, text, validation_allocator)` returning `match_result` (`found`, `not_found`, `limit`), and SHALL state, as `constexpr` members, what json_schema judges it by: `limits` (whether it proves a time limit, a heap ceiling and a native stack depth, each enforced inside the engine and ending as `limit` in the build at hand, with or without exceptions), `threading` (`shared`, `per_call`, `per_thread_copy`, `pool` or `serialised`, and whether the threads test proves it), and `features`, its committed table giving each of lexical's features (`lexical::ecma262::feature`) the status `verified`, `wrong`, `not_measured` or `refused`, with the Unicode version of its property features. The pattern is ECMA-262 in `u` mode, unanchored, over UTF-8, already judged valid by lexical's walk; the searched text MUST be well-formed UTF-8. json_schema SHALL provide wrappers that give a policy the `per_thread_copy`, `pool` and `serialised` strategies, a copy being made by compiling the text again.
 
 #### Scenario: The default policy models the concept
 - **WHEN** `regex_policy<boost_regex, alloc, alloc>` is asked with the default allocator, and with a non-polymorphic validation allocator
-- **THEN** both hold, and `boost_regex` states all three limits, the `shared` strategy and a table of all 48 features
+- **THEN** both hold, and `boost_regex` states all three limits with exceptions, the time and the stack but no heap ceiling without them, the `shared` strategy and a table of all 48 features
 
 #### Scenario: A policy that states no stack limit
 - **WHEN** a policy whose `limits` lacks the native stack depth is used to compile a schema with a pattern
@@ -139,12 +143,20 @@ Every `pattern` and every `patternProperties` key SHALL be compiled once, at sch
 - **WHEN** a schema holds `"pattern": "(?<=\\$\\d*)x"`
 - **THEN** the compile fails with `unsupported_regex`, naming the keyword and the pattern
 
-### Requirement: Runaway searches are errors, never aborts
-A search SHALL spend a step budget, `compile_options::regex_step_budget` in steps per search, 0 meaning 10,000,000 plus 64 per byte of the text; there is no unlimited budget. A spent budget MUST answer `match_result::limit`, which the keyword reports as an error of kind `pattern_limit`; a search MUST NOT hang, and MUST NOT abort through Boost's block cap, which `/webcpp//boost_regex` sets above the budget, measured together on every target; with exceptions, Boost's `bad_alloc` and `error_stack` MUST be caught and answered `limit`.
+### Requirement: Runaway searches are errors
+A search SHALL spend a step budget, `compile_options::regex_step_budget` in steps per search, 0 meaning 10,000,000 plus 64 per byte of the text; there is no unlimited budget. A spent budget MUST answer `match_result::limit`, which the keyword reports as an error of kind `pattern_limit`; a search MUST NOT hang. A search of `boost_regex` ends with an answer, at the budget, or at Boost's block cap (`BOOST_REGEX_MAX_BLOCKS`, set by `/webcpp//boost_regex`), whichever comes first: a repeat of alternatives that may backtrack keeps about 100 bytes a code point and spends few steps, so on a long text the cap comes first, whatever its value. With exceptions, Boost's `bad_alloc` and `error_stack` MUST be caught and answered `limit`. Without them the cap ends the program, so `boost_regex` MUST NOT state a heap ceiling there and its patterns are dangerous, reason `unbounded`: a schema with a pattern compiles only where the caller accepts that reason. The page MUST state both limits, measured together on every target, and that a higher budget does not move the cap.
 
 #### Scenario: Catastrophic backtracking
 - **WHEN** `(a*)*b` is searched in 40 `a`, or `(x+x+)+y` in 30 `x`
 - **THEN** the answer is `limit` within a bounded time, on every target, with and without exceptions
+
+#### Scenario: The block cap before the budget
+- **WHEN** `^(?:a|ab)*$` is searched in 100,000 `a` with the default budget, natively and with exceptions
+- **THEN** the answer is `limit`, through Boost's block cap
+
+#### Scenario: A pattern without exceptions
+- **WHEN** a schema with a `pattern` is compiled with `boost_regex` in a build without exceptions
+- **THEN** the compile fails with `dangerous_regex`, reason `unbounded`, unless `accept_dangerous_regex` holds `regex_danger::unbounded`
 
 ### Requirement: Dangerous patterns and their reasons
 A runnable pattern SHALL be dangerous for one of three reasons: `unverified` (it uses a feature the backend's table marks `wrong` or `not_measured`), `unbounded` (the backend does not prove all three limits) or `unsynchronised` (the backend's thread strategy is not proven). `compile_options::accept_dangerous_regex` SHALL accept each reason separately (`regex_danger::unverified`, `unbounded`, `unsynchronised`, combinable, none by default); a dangerous pattern whose reason is not accepted MUST fail the compile with `errc::dangerous_regex`, its message naming the reason and, for `unverified`, the features; an accepted one MUST compile, and `explain` and the conformance report MUST list it with its reason. A feature the table marks `refused` MUST be `unsupported_regex`.
@@ -158,7 +170,7 @@ A runnable pattern SHALL be dangerous for one of three reasons: `unverified` (it
 - **THEN** the compile fails with `dangerous_regex`, reason `unverified`
 
 ### Requirement: The regex limits and the clamp
-`compile_options::regex_limits` SHALL hold `max_length` (65,536) and `max_nesting` (32) and be given to lexical's walk for every pattern. A `max_nesting` above lexical's ceiling of 64 is clamped by lexical; json_schema MUST tell the user: a pattern that reaches the ceiling fails with `unsupported_regex` and a message naming the ceiling, the nesting asked and that it was clamped, and `explain` MUST note once that the requested nesting was clamped to 64.
+`compile_options::regex_limits` SHALL hold `max_length` (65,536) and `max_nesting` (32) and be given to lexical's walk for every pattern. `regex_limits::nesting_ceiling` SHALL name lexical's ceiling of the nesting. The caller MAY raise `max_length` for a schema with longer patterns. A `max_nesting` above lexical's ceiling of 64 is clamped by lexical; json_schema MUST tell the user: a pattern that reaches the ceiling fails with `unsupported_regex` and a message naming the ceiling, the nesting asked and that it was clamped, and `explain` MUST note once that the requested nesting was clamped to 64.
 
 #### Scenario: A clamped nesting
 - **WHEN** `regex_limits.max_nesting` is 100 and a pattern nests groups 70 deep
@@ -187,11 +199,31 @@ A backend whose strategy is `shared` SHALL pass a threads test, eight threads se
 - **THEN** both pass with no report from either sanitizer
 
 ### Requirement: The URL policy
-A URL policy SHALL resolve a reference against a base (RFC 3986 5.2), normalize it (6.2.2) with the fragment kept apart, and answer `is_absolute`, writing into a `static_string<Capacity>`. The default, `boost_url<4096>`, uses Boost.URL and allocates nothing on the heap; a URI longer than the capacity MUST be `errc::invalid_uri`.
+A URL policy SHALL resolve a reference against a base as a strict parser does (RFC 3986 5.2), normalize it (6.2.2) with the fragment kept apart, and answer `is_absolute`, whether a reference has a scheme, writing into a `static_string<Capacity>`. Normalization SHALL preserve percent encodings for reserved octets and decode unreserved octets before removing dot segments. The default, `boost_url<4096>`, reads with Boost.URL, normalizes in the output buffer and allocates nothing on the heap. It MUST avoid `boost::urls::resolve` and MUST refuse URIs that RFC 3986 forbids and Boost.URL accepts. No text of a schema may make it raise or end the program. A policy answers `boost::system::errc::value_too_large` when the joined URI exceeds the capacity with dot segments counted. The schema that holds one MUST fail with `errc::invalid_uri`.
 
 #### Scenario: A relative $id resolves against its base
 - **WHEN** a resource with base `http://example.com/root.json` holds `"$id": "nested/a.json"`
 - **THEN** the nested resource's URI is `http://example.com/nested/a.json`
+
+#### Scenario: A reference with the base's scheme
+- **WHEN** `urn:x` is resolved against `urn:a/b/c`
+- **THEN** the result is `urn:x`, not `urn:a/b/x`
+
+#### Scenario: Dot segments above the root
+- **WHEN** `%2e%2E/%2e%2e/g` is resolved against `http://a/b/`
+- **THEN** the result is `http://a/g`
+
+#### Scenario: Mixed encoded and literal dot segments
+- **WHEN** `%2e/../g` is resolved against `http://a/b/`
+- **THEN** the result is `http://a/g`, as it is for `./../g`
+
+#### Scenario: Escaped reserved characters
+- **WHEN** `http://a/p%3aq?x=%2f` is normalized
+- **THEN** the result is `http://a/p%3Aq?x=%2F`
+
+#### Scenario: A base Boost.URL's resolve stops at
+- **WHEN** `//h` is resolved against `x:%7e`
+- **THEN** the result is `x://h`, and no assertion fails
 
 ### Requirement: Dialect tags and values
 `dialect` SHALL have the fixed values `draft4` 1, `draft6` 2, `draft7` 3, `draft2019_09` 4, `draft2020_12` 5, `openapi3_0` 6, appended only (v1 when published), with one empty tag type per value whose `id` names it, and `uri_of(dialect)` giving the `$schema` URI, empty for OpenAPI 3.0.
@@ -222,7 +254,7 @@ A resource's dialect SHALL be its `$schema`, else the enclosing resource's, else
 `js::parse(text, allocator, options)` SHALL return a `basic_parsed_json` holding the `boost::json::value` and, for every number whose double does not denote its lexeme's value, the exact `Number` keyed by its JSON Pointer; duplicate keys keep the last. Boost.JSON's recursive parser MUST be bounded by `max_depth` clamped to a depth measured safe on every target; deeper text is an error value.
 
 #### Scenario: A bound beyond the double's precision
-- **WHEN** `{"minimum": 0.10000000000000000001}` is parsed and compiled
+- **WHEN** the traits use `decimal128_t` and `{"minimum": 0.10000000000000000001}` is parsed and compiled
 - **THEN** the bound compares as that exact decimal, not as the double `0.1`
 
 ### Requirement: A stateless validator with load and compile
@@ -233,7 +265,7 @@ A resource's dialect SHALL be its `$schema`, else the enclosing resource's, else
 - **THEN** the compiled schema stays valid after the temporary is destroyed
 
 ### Requirement: Compile options
-`basic_compile_options` SHALL hold, with designated initializers: `registry` (null), `resolver` (none), `base_uri` (empty, meaning `urn:webcpp:root`), `default_dialect` (none), `format_assertion` (false), `formats`, `content_assertion` (false), `regex_step_budget` (0), `regex_limits` (65,536 bytes, nesting 32), `accept_dangerous_regex` (none), `unknown` (`dialect_default`), `compatibility_keywords` (true), `validate_schema` (true), `vocabularies` (empty), `max_schema_depth` (measured default).
+`basic_compile_options` SHALL hold, with designated initializers: `registry` (null), `resolver` (none), `base_uri` (empty, meaning `urn:webcpp:root`), `default_dialect` (none), `format_assertion` (false), `formats`, `content_assertion` (false), `regex_step_budget` (0), `regex_limits` (65,536 bytes, nesting 32), `accept_dangerous_regex` (none), `unknown` (`dialect_default`), `compatibility_keywords` (true), `validate_schema` (true), `vocabularies` (empty), `max_schema_depth` (measured default) and `max_schema_analysis_steps` (1,048,576).
 
 #### Scenario: Default options
 - **WHEN** a schema is compiled with `compile_options()`
@@ -305,9 +337,19 @@ For every instance and schema, `is_valid` SHALL return the same verdict as `vali
 ### Requirement: Annotations
 `annotation` SHALL give `keyword()`, `instance_location()`, `keyword_location()`, `absolute_keyword_location()` and `value()`, the schema's constant or a computed value (a set of evaluated property names). The annotations of a failed node MUST be discarded.
 
+The meta-data keywords, `format` and an unknown keyword SHALL annotate their value on every instance, and the content keywords on a string only, `contentSchema` only beside `contentMediaType`. `properties`, `patternProperties` and `additionalProperties` SHALL annotate an object with the names they were applied to, each once, also when there is none; `prefixItems` the largest index it was applied to, and `items` `true`, when they were applied to an item; `contains` (2020-12) an array with the indices it matched, also when there is none. `$comment` MUST NOT annotate, and nothing SHALL be annotated on a name `propertyNames` checks. A node annotates after its subschemas.
+
 #### Scenario: A title is annotated
 - **WHEN** `{"title": "T"}` validates `1` with `collect::errors_and_annotations`
 - **THEN** `annotations()` holds one annotation with keyword `title` and value `"T"`
+
+#### Scenario: The names an applicator evaluated
+- **WHEN** `{"properties": {"a": true}, "additionalProperties": true}` validates `{"a": 1, "b": 2}` with `collect::errors_and_annotations`
+- **THEN** `annotations()` holds `["a"]` from `properties` and `["b"]` from `additionalProperties`
+
+#### Scenario: A property name is not annotated
+- **WHEN** `{"propertyNames": {"title": "N"}}` validates `{"a": 1}` with `collect::errors_and_annotations`
+- **THEN** `annotations()` is empty
 
 ### Requirement: Output formats
 `to_json` SHALL write 2020-12 section 12's formats: `flag` `{"valid": bool}`; `basic` a flat list of units; `detailed` the hierarchy of failing branches, a node with no children removed and one with a single child replaced by it; `verbose` the full hierarchy with `valid` on every node and annotations. A format needing more than was collected MUST be `errc::output_not_collected`.
@@ -329,6 +371,10 @@ Each `error_kind` SHALL have an English template with named parameters in one ta
 #### Scenario: The default message of type
 - **WHEN** `{"type": "string"}` validates `1` and `message(e)` is asked
 - **THEN** the text follows the `type` template with `string` and the received type
+
+#### Scenario: A number that draft 4 does not take for an integer
+- **WHEN** draft 4's `{"type": "integer"}` validates `1.0` and `message(e)` is asked
+- **THEN** the text is "Expected integer but found number."
 
 ### Requirement: The message hook
 `validate_options::messages` SHALL accept a `basic_message_hook`, a `function_ref` receiving the `error` and a `basic_string` of the traits' allocator to write into; when given it MUST replace the templates entirely. `output/message_hook.hpp` holds the alias alone.
@@ -359,39 +405,55 @@ Each `error_kind` SHALL have an English template with named parameters in one ta
 - **THEN** the compile succeeds and the reference validates against that schema
 
 ### Requirement: The registry
-`basic_registry` SHALL register documents under their retrieval URIs (`add` of a value or a parsed JSON, copied into the registry's allocator), answer `contains`, move taking the source's allocator and never be copied. It MAY cache compiled meta-schemas for later compiles; it is the user's object and MUST NOT be written by two threads at once.
+`basic_registry` SHALL register documents under their retrieval URIs (`add` of a value or a parsed JSON, copied into the registry's allocator), answer `contains`, move taking the source's allocator and never be copied. A retrieval URI SHALL be normalized, so that two spellings are one; one that is not absolute or has a non-empty fragment MUST be `errc::invalid_uri`, and one added twice `errc::duplicate_resource`, the registry unchanged. A compile that checks its schema SHALL keep the meta-schema it compiled in the registry, in the registry's allocator, for later compiles; it is the user's object and MUST NOT be written by two threads at once.
 
 #### Scenario: The suite's remotes
 - **WHEN** the suite's `remotes/` are added to a registry under `http://localhost:1234/`
 - **THEN** cases referring to them compile with that registry in the options
 
 ### Requirement: Reference lookup order
-A reference's absolute URI, fragment removed, SHALL be looked up among the document's resources, then in `compile_options::registry`, then among the bundled meta-schemas, then through `compile_options::resolver`, called once per URI. A resolver error MUST be `errc::resolver_failed` naming the URI; no resource found MUST be `errc::unresolvable_reference` naming it.
+A reference's absolute URI, fragment removed, SHALL be looked up among the document's resources, then in `compile_options::registry`, then among the bundled meta-schemas, then through `compile_options::resolver`, called once per URI. A resolver error MUST be `errc::resolver_failed` naming the URI; no resource found MUST be `errc::unresolvable_reference` naming it. A document found so SHALL be walked whole, in the dialect its `$schema` names, else the referring resource's, and found again by both its retrieval URI and its `$id`.
 
 #### Scenario: No resolver and an unknown URI
 - **WHEN** a schema refers to `https://example.com/missing.json` with no registry entry and no resolver
-- **THEN** the compile fails with `unresolvable_reference`, `where` holding that URI
+- **THEN** the compile fails with `unresolvable_reference`, `what` holding that URI and `where` the reference's location
 
 ### Requirement: Base URIs and resources
-The root's base URI SHALL be `compile_options::base_uri`, else `urn:webcpp:root`. Each `$id` (draft 4's `id`) without a fragment MUST open a resource whose URI is resolved against the enclosing base and normalized; in 2019-09 and 2020-12 an empty fragment is dropped and a non-empty one is `errc::invalid_uri`. Two resources with one URI are `errc::duplicate_resource`.
+The root's base URI SHALL be `compile_options::base_uri`, else `urn:webcpp:root`. A relative path that merges with this initial base SHALL use the supplied path before normalization. The normalized retrieval URI SHALL be used for lookup. A `$id` (draft 4's `id`) that is not an RFC 3986 URI-reference MUST be `errc::invalid_uri` at its `$id`, and a root whose resolved URI is not an RFC 3986 absolute URI (section 4.3) MUST be `errc::unresolvable_reference`. Each `$id` without a fragment MUST open a resource whose URI is resolved against the enclosing base and normalized. In 2019-09 and 2020-12 an empty fragment is dropped and a non-empty one is `errc::invalid_uri`. In drafts 4 to 7 an id that is a fragment alone opens no resource, and a fragment after a URI names the root of the resource the URI opens. Whether an embedded schema's id opens a resource SHALL be read by the dialect around it, and what the resource holds by its own. Two resources with one URI are `errc::duplicate_resource`. A refusal's `where` SHALL be a JSON Pointer in the root's resource, and `<resource URI>#<pointer>` in any other.
+
+#### Scenario: A retrieval URI ends in a dot segment
+- **WHEN** the initial base is `http://a/b/..` and the schema has `"$ref": "c"`
+- **THEN** the reference selects `http://a/b/c`
 
 #### Scenario: A fragment in a 2020-12 $id
 - **WHEN** a 2020-12 schema holds `"$id": "http://example.com/a.json#foo"`
 - **THEN** the load fails with `invalid_uri`
 
+#### Scenario: A space in a $id
+- **WHEN** a 2020-12 schema holds `"$id": "https://example.test/a b"`
+- **THEN** the load fails with `invalid_uri` at `/$id`
+
 ### Requirement: Anchors
-A node SHALL be reachable by `$anchor` (2019-09, 2020-12), by drafts 4 to 7's `"$id": "#name"`, by `$dynamicAnchor` (2020-12, also a plain anchor of the same name) and by `$recursiveAnchor: true` (2019-09, a dynamic anchor named ""). Two anchors of one name and kind in one resource MUST be `errc::duplicate_anchor`.
+A node SHALL be reachable by `$anchor` (2019-09, 2020-12), by drafts 4 to 7's `"$id": "#name"`, by `$dynamicAnchor` (2020-12, also a plain anchor of the same name) and by `$recursiveAnchor: true` (2019-09, a dynamic anchor named "") at the root of a resource; elsewhere that keyword names nothing. A name in `$anchor` or `$dynamicAnchor` MUST be one its dialect allows (2019-09: a letter first, `:` allowed; 2020-12: a letter or `_` first, no `:`), else `errc::invalid_keyword_value`; an id's fragment in drafts 4 to 7 that is no plain name, such as a JSON Pointer, SHALL name nothing. Two anchors of one name and kind in one resource MUST be `errc::duplicate_anchor`.
 
 #### Scenario: A plain-name fragment
 - **WHEN** `{"$ref": "#item", "$defs": {"a": {"$anchor": "item", "type": "integer"}}}` validates `"x"`
 - **THEN** the instance is invalid with a `type` error reached through the anchor
 
+#### Scenario: An id that is a schema's own pointer
+- **WHEN** draft 7's `{"properties": {"a": {"$id": "#/properties/a"}}}` is loaded
+- **THEN** it loads as one resource without anchors
+
 ### Requirement: JSON Pointer fragments
-A JSON Pointer fragment SHALL resolve within the resource the URI names, following 2020-12 core 9.2.1 when it crosses into an embedded resource. A fragment that is not a JSON Pointer, or points at nothing, MUST be `errc::invalid_json_pointer`.
+A JSON Pointer fragment SHALL resolve within the resource the URI names, following 2020-12 core 9.2.1 when it crosses into an embedded resource. A fragment that is not a JSON Pointer, or points at nothing, MUST be `errc::invalid_json_pointer`. A pointer into an unknown keyword SHALL load the value there as a schema of the resource around it, whose own `$id` and anchors, and those below it, name nothing, so that what a name means never depends on which references a schema holds.
 
 #### Scenario: A pointer to nothing
 - **WHEN** a schema holds `{"$ref": "#/$defs/missing"}`
 - **THEN** the compile fails with `invalid_json_pointer`, naming the reference's location
+
+#### Scenario: An `$id` in an unknown keyword
+- **WHEN** a schema holds `"x": {"$id": "urn:in"}`, a `$ref` to `#/x` and one to `urn:in`
+- **THEN** the first resolves and the second fails with `unresolvable_reference`
 
 ### Requirement: Static references
 `$ref` SHALL be resolved at compile into a direct jump to its target's block; a recursive schema MUST become a loop of the plan, and no URI is looked up after load. A node referenced from many places exists once.
@@ -401,46 +463,123 @@ A JSON Pointer fragment SHALL resolve within the resource the URI names, followi
 - **THEN** the verdict is computed without recursion on the C++ stack
 
 ### Requirement: Dynamic references
-A `$dynamicRef` whose initial target carries the matching `$dynamicAnchor` (bookended) SHALL compile to a runtime lookup taking the outermost resource of the dynamic scope that holds a dynamic anchor of that name; otherwise it MUST compile to a plain jump. `$recursiveRef` SHALL apply 2019-09's `$recursiveAnchor` rule. Only then does the plan track the dynamic scope.
+A `$dynamicRef` whose initial target carries the matching `$dynamicAnchor` (bookended) SHALL compile to a runtime lookup taking the outermost resource of the dynamic scope that holds a dynamic anchor of that name; otherwise it MUST compile to a plain jump. `$recursiveRef` SHALL apply 2019-09's `$recursiveAnchor` rule: when the resource root it first resolves to has `"$recursiveAnchor": true`, the target is the root of the outermost resource of the dynamic scope that has it too; otherwise it is a plain jump. Only then does a validation track the dynamic scope: the resources holding a dynamic anchor that is looked up, each entered by the first schema of it applied and left when that schema is done, whatever its verdict.
 
 #### Scenario: The suite's dynamicRef cases
 - **WHEN** the 2020-12 runner runs `dynamicRef.json`
 - **THEN** every test passes
 
+#### Scenario: A resource left is out of the scope
+- **WHEN** the first branch of an `anyOf` goes through a resource with a dynamic anchor and fails, and the second looks that anchor's name up without going through it
+- **THEN** the second branch does not find the first's anchor
+
+#### Scenario: A recursive schema extended
+- **WHEN** 2019-09's `strict-tree`, `{"$recursiveAnchor": true, "$ref": "tree", "unevaluatedProperties": false}`, whose `tree` has `"$recursiveAnchor": true` and refers to itself through `$recursiveRef`, validates `{"children": [{"daat": 1}]}`
+- **THEN** the instance is invalid, and valid when either `$recursiveAnchor` is left out
+
 ### Requirement: Reference cycles that consume nothing are refused
-Before lowering, the compiler SHALL build the graph of in-place edges (the in-place applicators, `not`, and every candidate of a `$dynamicRef`) and refuse a cycle made of them alone with `errc::reference_cycle`, naming the keyword locations around it. Reaching one node twice without such a cycle MUST be accepted.
+Before lowering, the compiler SHALL check the graph of calls that stay on one instance location. The first check MAY consider all nodes and all candidates of a `$dynamicRef`. It MUST share the candidate list of each anchor name across references to that name. When this check finds a possible cycle or an overlong chain, the compiler SHALL recheck states reachable from the root. Each state consists of a node and the outermost dynamic anchor binding for each name. A bookended reference SHALL use the binding of its name or its initial target when that name has no binding. Each child inherits its parent's scope independently of its siblings. Calls on child instance locations SHALL discover reachable states without contributing to a cycle or chain on one location.
+
+The compiler SHALL refuse a cycle of in-place edges between reachable states with `errc::reference_cycle`. The diagnostic SHALL give the first keyword location in `where` and all cycle keyword locations joined by ` -> ` in `what`, with the usual truncation. Reaching one state by two paths does not itself form a cycle. The compiler SHALL treat conditionally applied children as possible. A `then` or `else` without an `if` applies nothing.
+
+The recheck SHALL bound discovery with `max_schema_analysis_steps`, counting attempts to enter a state, inspected keywords, and the bindings inspected when merging a scope. If the budget runs out, compile MUST fail with `errc::schema_analysis_limit`, `where` set to `options` and `what` set to `max_schema_analysis_steps`. A budget of zero permits the first check only.
 
 #### Scenario: A self-reference that consumes nothing
 - **WHEN** `{"$ref": "#"}` is compiled
 - **THEN** the compile fails with `reference_cycle`
 
+#### Scenario: A dynamic anchor shadows a self-reference
+- **WHEN** a reachable resource contains a bookended reference to itself, and an outer resource always binds that name to a schema that ends
+- **THEN** compile accepts the schema and validation follows the outer binding
+
+#### Scenario: A cycle only in an unused definition
+- **WHEN** a definition refers to itself on one value and the root cannot reach it
+- **THEN** that cycle does not cause compile to refuse the root
+
+### Requirement: A chain applied to one value is bounded
+`compile` SHALL refuse a reachable path of more than `max_schema_depth` in-place edges with `errc::schema_too_deep`, `where` the first keyword of a path that long. The cycle check SHALL measure these paths with one edge for a `$dynamicRef` to the target selected in that scope. `validate` records an error for each step of a failing path, with its whole location, so its cost grows as the square of the path. The page MUST say so.
+
+#### Scenario: A chain one reference too long
+- **WHEN** a chain of 2049 references, the first the root's and each to the next, is compiled with the default options
+- **THEN** the compile fails with `schema_too_deep`, and with `max_schema_depth` 2049 it succeeds
+
 ### Requirement: Bundled meta-schemas
-The official meta-schemas of 2020-12 and its vocabularies, 2019-09 and its vocabularies, drafts 7, 6 and 4, and OpenAPI 3.0's Schema Object SHALL be text in generated headers under `detail/meta_schemas/`, written by `meta_schemas/generate.py` from fetched files whose URL, date and SHA-256 its README records. A check MUST fail the build when a header differs; they are parsed only when referenced and never validated against themselves.
+The official meta-schemas of 2020-12 and its vocabularies, 2019-09 and its vocabularies, drafts 7, 6 and 4, and OpenAPI 3.0's Schema Object SHALL be text in generated headers under `detail/meta_schemas/`, written by `meta_schemas/generate.py` from fetched files whose URL, date and SHA-256 its README records, and found by their URI, with or without an empty fragment. A check MUST fail the build when a header differs, or when a fetched file is not the one the README records; the repository SHALL hold the licences of the files, `LICENSE-JSON-SCHEMA.txt` for JSON Schema's and `LICENSE-OPENAPI.txt` (Apache-2.0) for OpenAPI 3.0's, each header naming its own; they are parsed only when referenced and never validated against themselves.
 
 #### Scenario: A header edited by hand
 - **WHEN** a generated meta-schema header is edited without the generator
 - **THEN** the generated-file check fails, naming it
 
+#### Scenario: A fetched file edited by hand
+- **WHEN** a byte of `meta_schemas/draft-07/schema.json` changes and its README's SHA-256 does not
+- **THEN** the generator writes nothing and the check fails, naming the file
+
+#### Scenario: A draft-07 schema's `$schema`
+- **WHEN** the bundled meta-schemas are asked for `http://json-schema.org/draft-07/schema#`
+- **THEN** the answer is the text of draft 7's meta-schema, as json-schema.org serves it
+
 ### Requirement: Meta-schema validation at compile
-With `validate_schema` (the default), `compile` SHALL validate each resource against its meta-schema before the walk; a violation MUST be `errc::meta_schema_violation` with `where` the first error's instance location in the schema and `what` its keyword. With it off, the loader refuses shapes the meta-schema would refuse with `errc::invalid_keyword_value`.
+With `validate_schema` (the default), `compile` SHALL validate the schema, and each document it reaches through the registry or the resolver, against its root's meta-schema, the bundled one of its dialect or the custom one its `$schema` names, before walking it. A violation MUST be `errc::meta_schema_violation` with `where` the first error's instance location in the schema, after the document's URI and a `#` when it is not the schema's own, and `what` its keyword, empty when a `false` of the meta-schema refused it. A bundled meta-schema SHALL be compiled once for a compile, or once for a registry, with the default options whatever the compile's are. A custom one SHALL be compiled once for each compile, with that compile's options but `unknown`, which is about the schema and not about what checks it. No registry keeps a compiled custom meta-schema. No meta-schema is checked against its own, so that one compile runs inside another and never more, and a bundled document is never checked. The check MUST descend as deep as a schema within `max_schema_depth` may, a deeper one being `errc::schema_too_deep`. `load`, and `compile` of an IR document, never check. With it off, the loader refuses shapes the meta-schema would refuse with `errc::invalid_keyword_value`; in draft 4 and OpenAPI 3.0 these include a count written with a fraction (`2.0`) and an empty `required`.
+
+An OpenAPI 3.0 schema SHALL be checked against the Schema Object's definition in the bundled schema of OpenAPI 3.0, `#/definitions/Schema`, which needs no other dialect in the validator's set though it is written in draft 4. A root that is a Reference Object SHALL be left to the load, since that definition allows no `$ref`.
+
+Both the verdict and the diagnostic runs SHALL use the exact numbers preserved by `parse` for numeric bounds, `multipleOf`, integer-by-value checks, and equality. Equality SHALL use exact numbers in both documents, including those inside values compared by `const`, `enum`, and `uniqueItems`. When an assertion needs a number the selected traits cannot represent, the check MUST end with `errc::invalid_number` independently of the verdict of its surrounding applicators. The diagnostic SHALL give the number's pointer in `where`, prefixed by its source URI and a `#` when available, and the assertion's keyword in `what`.
 
 #### Scenario: A negative maxLength
 - **WHEN** `{"maxLength": -1}` is compiled with the default options
 - **THEN** the compile fails with `meta_schema_violation`, `where` `/maxLength`
 
+#### Scenario: A name OpenAPI 3.0 does not have
+- **WHEN** `{"const": 1}` is compiled with `default_dialect` `openapi3_0`
+- **THEN** the error is `meta_schema_violation` with `where` `/const` and an empty `what`
+
+#### Scenario: A document of the registry
+- **WHEN** a schema refers to `http://a/bad`, which the registry holds as `{"items": {"minItems": -1}}`
+- **THEN** the compile fails with `meta_schema_violation`, `where` `http://a/bad#/items/minItems`
+
+#### Scenario: A registry given twice
+- **WHEN** two schemas are compiled with one registry
+- **THEN** the second compile allocates nothing in the registry
+
+#### Scenario: A number no double holds
+- **WHEN** `{"multipleOf": 1e-330}`, read by `parse`, is compiled with the default options
+- **THEN** it compiles, though its double is 0
+
+#### Scenario: An exact number beside a separate violation
+- **WHEN** `{"multipleOf": 1e-330, "$recursiveRef": true}`, read by `parse`, is compiled against the bundled 2020-12 meta-schema
+- **THEN** the compile fails with `meta_schema_violation`, `where` `/$recursiveRef`
+
+#### Scenario: A custom meta-schema compares parsed constants
+- **WHEN** a custom meta-schema requires a property to equal `1e-330` and the schema supplies `2e-330`, both read by `parse`
+- **THEN** the compile fails with `meta_schema_violation` even though both doubles are 0
+
 ### Requirement: Vocabularies of a meta-schema
-`$vocabulary` SHALL be read only from a meta-schema (2019-09, 2020-12). A required vocabulary the validator does not know, official or user, MUST be `errc::unknown_vocabulary` naming its URI; an optional unknown one is ignored; a known vocabulary left out turns its keywords `unknown` in every resource using that meta-schema; `format-assertion` turns format assertion on. Vocabularies are not inherited through `$ref`.
+A `$schema` that names no official dialect SHALL name a custom meta-schema, looked up in the registry, among the bundled ones and through the resolver; one that none has, or an official URI in another spelling, MUST be `errc::unknown_dialect`. Its dialect is the one its own `$schema` names, through any number of custom ones up to `max_schema_depth`, past which it is `errc::schema_too_deep`; meta-schemas that name each other are `errc::unknown_dialect`.
+
+`$vocabulary` SHALL be read only from a meta-schema (2019-09, 2020-12). A required vocabulary the validator does not know, official or user, MUST be `errc::unknown_vocabulary` naming its URI; an optional unknown one is ignored; a known vocabulary listed is read whether it is required or not; a known vocabulary left out turns its keywords `unknown` in every resource using that meta-schema, but for the core one, which is always read; `format-assertion` turns format assertion on. A meta-schema without `$vocabulary` has every vocabulary of its dialect. The vocabularies of a meta-schema another one refers to through `$ref` MUST NOT be added to its own. A fault in a custom meta-schema MUST be reported with `where` starting with its URI and a `#`.
 
 #### Scenario: A required unknown vocabulary
 - **WHEN** a schema's custom meta-schema requires `https://example.com/vocab/x` and no such vocabulary is registered
 - **THEN** the load fails with `unknown_vocabulary` naming that URI
 
+#### Scenario: A vocabulary left out
+- **WHEN** a schema's custom meta-schema lists the core and applicator vocabularies alone, and `{"minimum": 10}` written for it validates `1`
+- **THEN** the instance is valid, and `minimum` is an unknown keyword of the IR
+
+#### Scenario: Meta-schemas that name each other
+- **WHEN** `urn:one` has the `$schema` `urn:two`, which has the `$schema` `urn:one`, and a schema names `urn:one`
+- **THEN** the load fails with `unknown_dialect`, `where` `urn:two#/$schema`
+
 ### Requirement: Unknown keywords
-An unknown keyword SHALL be, by `unknown_keywords::dialect_default`, an annotation in 2019-09 and 2020-12, inert in drafts 4 to 7, and `errc::unknown_keyword` in OpenAPI 3.0 unless it starts with `x-`. The option MUST also offer `annotate`, `ignore` and `reject`. A schema inside an unknown keyword is loaded only when a reference reaches it, and an `$id` inside it registers no resource.
+An unknown keyword SHALL be, by `unknown_keywords::dialect_default`, an annotation in 2019-09 and 2020-12, inert in drafts 4 to 7, and `errc::unknown_keyword` in OpenAPI 3.0 unless it starts with `x-`. The option MUST also offer `annotate`, `ignore` and `reject`, each for every dialect; `reject` leaves a name that starts with `x-` as the dialect has it. A schema inside an unknown keyword is loaded only when a reference reaches it, and an `$id` inside it registers no resource.
 
 #### Scenario: A non-extension keyword in OpenAPI 3.0
 - **WHEN** an OpenAPI 3.0 schema holds `{"foo": 1}` and meta-schema validation is off
 - **THEN** the load fails with `unknown_keyword` naming `foo`
+
+#### Scenario: Unknown keywords rejected
+- **WHEN** 2020-12's `{"foo": 1}` and `{"x-foo": 1}` are loaded with `unknown_keywords::reject`
+- **THEN** the first fails with `unknown_keyword`, `where` `/foo`, and the second loads, `x-foo` an unknown keyword of the IR
 
 ### Requirement: The IR's shape
 The IR (`webcpp::json_schema::ir`) SHALL hold nodes (`always_valid`, `never_valid`, `object`; a resource, a pointer, a contiguous keyword range), resources (URI, source dialect, root, parent, vocabularies, recursive anchor), anchors, and pointers as steps (parent, name or element index), named only by index types (`node_id`, `keyword_id`, `resource_id`, `string_id`, `value_id`, `number_id`, `pointer_id`). It MUST hold no pointer inside.
@@ -487,9 +626,15 @@ At the end of E1 the IR headers (`ir/ids.hpp`, `ir/number.hpp`, `ir/keyword.hpp`
 ### Requirement: Structural equivalence of IRs
 `ir::equivalent(a, node, b, node)` SHALL compare two graphs structurally (kinds, payloads, constants by JSON equality, numbers by value, the reached graph including cycles), ignoring names, sources, pointers, resource URIs, `defs` and `ignored` keywords, and treating a lone `ref` (and an `all_of` of one) as transparent.
 
+For a dynamic reference it SHALL compare the form, anchor name, bookended flag and initial target. For a bookended reference it SHALL also compare the target selected by the outermost binding on each path. Every resource entered on the path contributes its dynamic anchors, including resources of transparent nodes. A shadowed initial target is compared structurally.
+
 #### Scenario: Equivalence after a round trip
 - **WHEN** a schema is loaded, emitted in its own dialect and reloaded
 - **THEN** `equivalent` holds between the two roots
+
+#### Scenario: A scope changes a dynamic reference's target
+- **WHEN** the same bookended reference is reached through two callers and one of their resources changes the outermost binding to a different schema
+- **THEN** `equivalent` finds the difference even after comparing the reference through the other caller
 
 ### Requirement: The loader walks iteratively
 `load` SHALL walk the schema with an explicit work list in the document's allocator: determine each resource's dialect on entry, reserve a node, record `$id`, anchors and `$schema`, read every member through the dialect's keyword table, then resolve every reference until none is open. Nesting past `max_schema_depth` MUST be `errc::schema_too_deep`.
@@ -499,14 +644,18 @@ At the end of E1 the IR headers (`ir/ids.hpp`, `ir/number.hpp`, `ir/keyword.hpp`
 - **THEN** the load fails with `schema_too_deep`, without a stack overflow
 
 ### Requirement: Boolean schemas
-A boolean schema SHALL be an `always_valid` or `never_valid` node in drafts 6, 7, 2019-09 and 2020-12, and MUST be `errc::not_a_schema` in draft 4 and OpenAPI 3.0, as is a value that is neither object nor boolean where a schema must be.
+A boolean schema SHALL be an `always_valid` or `never_valid` node in drafts 6, 7, 2019-09 and 2020-12, and MUST be `errc::not_a_schema` in draft 4 and OpenAPI 3.0, as is a value that is neither object nor boolean where a schema must be. The value of `additionalProperties` in those two, and of `additionalItems` in draft 4, SHALL be a boolean or a schema, as their meta-schemas say, the boolean being such a node.
 
 #### Scenario: false in draft 4
 - **WHEN** a draft 4 schema holds `{"not": false}`
 - **THEN** the load fails with `not_a_schema`
 
+#### Scenario: additionalProperties false in draft 4
+- **WHEN** draft 4's `{"properties": {"a": {}}, "additionalProperties": false}` validates `{"b": 1}`
+- **THEN** the instance is invalid
+
 ### Requirement: Normalizing items
-In drafts 4, 6, 7 and 2019-09, an array `items` SHALL load as `prefix_items` named `items`, a schema `items` as `items`, and `additionalItems` beside an array `items` as `items` named `additionalItems`; `additionalItems` beside a schema `items`, or alone, MUST load as `ignored`. In 2020-12, `prefixItems` and `items` load as themselves.
+In drafts 4, 6, 7 and 2019-09, an array `items` SHALL load as `prefix_items` named `items`, a schema `items` as `items`, and `additionalItems` beside an array `items` as `items` named `additionalItems`; `additionalItems` beside a schema `items`, or alone, MUST load as `ignored`. An empty array is `errc::invalid_keyword_value`, as each of their meta-schemas has it. In 2020-12, `prefixItems` and `items` load as themselves.
 
 #### Scenario: additionalItems alone
 - **WHEN** draft 7's `{"additionalItems": false}` validates `[1]`
@@ -520,32 +669,56 @@ In draft 4 and OpenAPI 3.0, `maximum: n` with `exclusiveMaximum: true` SHALL loa
 - **THEN** the instance is invalid
 
 ### Requirement: Compatibility keywords
-`definitions` SHALL load as `defs` named `definitions` in drafts 4, 6, 7, and in 2019-09 and 2020-12 when `compatibility_keywords` is on (the default); `dependencies` MUST split each member into a `dependent_required` (array) or `dependent_schemas` (schema) entry named `dependencies`, under the same rule. With the option off they load as `unknown`.
+`definitions` SHALL load as `defs` named `definitions` in drafts 4, 6, 7, and in 2019-09 and 2020-12 when `compatibility_keywords` is on (the default); `dependencies` MUST split each member into a `dependent_required` (array) or `dependent_schemas` (schema) entry named `dependencies`, under the same rule. With the option off they load as an unknown keyword does. An array is read with the validation vocabulary and a schema with the applicator one; a `dependencies` without members is `ignored`.
+
+In 2019-09 and 2020-12 a schema that holds the older name and the new name of one keyword MUST be `errc::duplicate_keyword`, `where` the older one and `what` naming both: `definitions` beside `$defs`, `dependencies` with an array beside `dependentRequired`, and with a schema beside `dependentSchemas`.
 
 #### Scenario: dependencies in 2020-12
 - **WHEN** 2020-12's `{"dependencies": {"a": ["b"]}}` validates `{"a": 1}` with default options
 - **THEN** the instance is invalid with a `dependent_required` error naming `b`
 
+#### Scenario: Both names of a keyword
+- **WHEN** 2020-12's `{"$defs": {}, "definitions": {}}` is loaded with default options, and with `compatibility_keywords` off
+- **THEN** the first fails with `duplicate_keyword`, `where` `/definitions`, and the second loads, `definitions` an unknown keyword
+
 ### Requirement: References hide their siblings up to draft 7
-In drafts 4, 6, 7 and OpenAPI 3.0 a `$ref` SHALL make every sibling keyword `ignored`; in 2019-09 and 2020-12 siblings MUST be evaluated with the reference.
+In drafts 4, 6, 7 and OpenAPI 3.0 a `$ref` SHALL make every sibling keyword `ignored`, an id and `definitions` included, whatever its value and `unknown_keywords` say; a `$schema` beside it at a resource's root still names the dialect, and a JSON Pointer into a sibling still resolves, as into an unknown keyword; in 2019-09 and 2020-12 siblings MUST be evaluated with the reference.
 
 #### Scenario: A sibling of $ref in draft 7
 - **WHEN** draft 7's `{"$ref": "#/definitions/a", "maxItems": 0, "definitions": {"a": {}}}` validates `[1]`
 - **THEN** the instance is valid
 
 ### Requirement: Integers and contains per dialect
-`type` with `integer` SHALL set `integer_by_value` false in draft 4 (`1.0` is not an integer) and true elsewhere. `contains` SHALL set `annotates_items` true only in 2020-12. `minContains` and `maxContains` MUST load in 2019-09 and 2020-12.
+`type` with `integer` SHALL set `integer_by_value` false in draft 4 (`1.0` is not an integer) and true elsewhere; a `type` without `integer` SHALL set it true in every dialect. In draft 4 a `double` without a fraction SHALL be an integer when it is at most -2^63 or at least 2^64, since Boost.JSON reads an integer literal that no 64 bits hold as such a `double`. `contains` SHALL set `annotates_items` true only in 2020-12. `minContains` and `maxContains` MUST load in 2019-09 and 2020-12.
 
 #### Scenario: 1.0 as an integer
 - **WHEN** `{"type": "integer"}` validates `1.0` in draft 7 and in draft 4
 - **THEN** it is valid in draft 7 and invalid in draft 4
 
+#### Scenario: An integer past 64 bits in draft 4
+- **WHEN** draft 4's `{"type": "integer"}` validates `12345678910111213141516171819202122232425262728293031`
+- **THEN** the instance is valid
+
 ### Requirement: OpenAPI 3.0's Schema Object
-In OpenAPI 3.0, `nullable: true` beside `type` SHALL add `null` to the type set and keep the keyword as `ignored`; `nullable` without `type` is `ignored`; `discriminator`, `example`, `xml` and `externalDocs` MUST load as annotations. OpenAPI 3.0 is chosen only by `default_dialect` or by standing first in the list.
+In OpenAPI 3.0, `nullable: true` beside `type` SHALL add `null` to the type set and keep the keyword as `ignored`; `nullable` without `type` is `ignored`; `discriminator`, `example`, `xml` and `externalDocs` MUST load as annotations. OpenAPI 3.0 is chosen only by `default_dialect` or by standing first in the list. It has no resources and no anchors: `$schema`, `id` and `$id` inside a schema are unknown names.
+
+A document of the registry or the resolver whose root has an `openapi` member that begins `3.0.` is a whole OpenAPI document. A JSON Pointer into one, as `#/components/schemas/Pet`, SHALL name the Schema Object there, read and checked as an OpenAPI 3.0 schema whatever the dialect of the schema that refers to it, whose own references resolve in the whole document. It SHALL be checked once, when the first reference reaches it, and a fault MUST name its place in the document. The rest of the document MUST be neither read nor checked. The document itself is no schema, so a reference to its root MUST be `errc::not_a_schema`, and a validator whose set lacks OpenAPI 3.0 MUST answer `errc::unknown_dialect`.
 
 #### Scenario: A nullable string
 - **WHEN** an OpenAPI 3.0 schema `{"type": "string", "nullable": true}` validates `null`
 - **THEN** the instance is valid
+
+#### Scenario: A reference into a whole document
+- **WHEN** an OpenAPI 3.0 schema refers to `urn:api#/components/schemas/a`, the registry holds the whole document as `urn:api`, and `a` refers to `#/components/schemas/b`
+- **THEN** the schema compiles, and an instance is judged by both
+
+#### Scenario: A reference to a whole document's root
+- **WHEN** an OpenAPI 3.0 schema refers to `urn:api` and the registry holds a whole document there
+- **THEN** the compile fails with `not_a_schema`, naming `urn:api`
+
+#### Scenario: A fault in a whole document
+- **WHEN** `a` of the whole document `urn:api` has a `maxLength` of `-1`
+- **THEN** a schema that reaches `a` fails at `urn:api#/components/schemas/a/maxLength`, and one that reaches only other schemas compiles
 
 ### Requirement: Exact numbers inside nested resources
 The loader SHALL look a number up in `parse`'s table of exact numbers by its pointer from the document's root, and refusals MUST name that pointer, while a node's `pointer` is from its resource's root; the walk carries both when a nested resource starts its own chain.
@@ -569,7 +742,7 @@ Each keyword that applies to one instance type SHALL open with `type_guard <type
 - **THEN** the root block holds one `loop_properties` naming one name and an additional block
 
 ### Requirement: Opcode values are fixed
-`detail::opcode` SHALL number instructions from 0 (`ret` 0, `type_guard` 1, `fail` 2, `assert_type` 3 to `assert_dependent_required` 17, `all_of` 18 to `if_then_else` 22, `loop_properties` 23 to `loop_contains` 27), each later instruction (`annotate`, `jump`, `dynamic_jump`, `enter_resource`, `leave_resource`, `mark_evaluated`, `loop_unevaluated_*`, `assert_format`, `assert_content`, `call_user`, `assert_enum_hash`) MUST take a new value.
+`detail::opcode` SHALL number instructions from 0 (`ret` 0, `type_guard` 1, `fail` 2, `assert_type` 3 to `assert_dependent_required` 17, `all_of` 18 to `if_then_else` 22, `loop_properties` 23 to `loop_contains` 27), each later instruction (`jump` 28, `dynamic_jump` 29, `annotate` 32, `loop_unevaluated_properties` 34, `loop_unevaluated_items` 35, `assert_format`, `assert_content`, `call_user`, `assert_enum_hash`) MUST take a new value.
 
 #### Scenario: opcode_name
 - **WHEN** `opcode_name(opcode::not_)` is called
@@ -590,35 +763,97 @@ The VM SHALL report through a sink modelling `detail::evaluation_sink`: `records
 - **THEN** the outcome is valid and holds no error from the first branch
 
 ### Requirement: unevaluated keywords
-The compiler SHALL find each `unevaluatedProperties` or `unevaluatedItems` node's contributors (its own keywords and every in-place applicator reachable from it, never through `not`); only they emit `mark_evaluated`, with checkpoint and rewind dropping a failed branch's marks, and the loop MUST apply its schema to every member or item without a mark. A schema without `unevaluated*` pays nothing.
+The compiler SHALL find each `unevaluatedProperties` or `unevaluatedItems` node's scope (its own node and every node an in-place applicator reaches from it, never through `not`); only there do the loops mark what they evaluate, and the marks of a failed branch, of a member or an item, and of `not` MUST be dropped. A `contains` that fails its bounds MUST leave earlier marks intact and drop all its own marks. The loop MUST apply its schema to every member or item its node's block left without a mark, and an `anyOf` or a `contains` in the scope MUST run in full also in `is_valid`. `unevaluatedProperties` SHALL annotate the names it was applied to and `unevaluatedItems` `true` when it was applied to an item. A schema without `unevaluated*` pays nothing.
+
+For arrays of at most 64 items, a `contains` that contributes coverage SHALL keep all matched indices in one mark, or leave no mark when it matches none. Its public annotation SHALL still be the matched indices in order.
 
 #### Scenario: Properties evaluated inside allOf
 - **WHEN** `{"allOf": [{"properties": {"a": {}}}], "unevaluatedProperties": false}` validates `{"a": 1}` and `{"a": 1, "b": 2}`
 - **THEN** the first is valid and the second invalid, naming `b`
 
+#### Scenario: A failed branch evaluates nothing
+- **WHEN** `{"anyOf": [{"properties": {"b": true}, "required": ["x"]}, true], "unevaluatedProperties": false}` validates `{"b": 1}`
+- **THEN** it is invalid, with `is_valid` and with `validate`
+
+#### Scenario: Not evaluates nothing
+- **WHEN** `{"not": {"not": {"properties": {"a": true}}}, "unevaluatedProperties": false}` validates `{"a": 1}`
+- **THEN** it is invalid
+
 ### Requirement: The instance depth limit
-`validate_options::max_depth` SHALL bound instance nesting: descending past it MUST be an error of kind `depth_limit` at that instance location, failing that branch. `default_max_depth` is measured: the largest power of two at which validating the 2020-12 meta-schema against an instance nested that deep uses at most 1 MiB of validation memory on wasip2 at `-O0`.
+`validate_options::max_depth` SHALL bound instance nesting: descending past it MUST be an error of kind `depth_limit` at that instance location, and "A limit reached rejects the instance" applies. `default_max_depth` is 512. For nested `{"properties": ...}` objects validated against the 2020-12 meta-schema with `collect::errors` on wasip2 at `-O0`, 512 is the largest power of two at which the validation allocator peaks at most 1 MiB. That measurement excludes the input and compiled schema, inline VM scratch space and global regex allocations.
 
 #### Scenario: A limit given by the caller
 - **WHEN** `max_depth` is 8 and an instance nests arrays 9 deep against `{"items": {"$ref": "#"}}`
 - **THEN** the outcome holds a `depth_limit` error at the ninth level
 
+#### Scenario: A depth limit inside negation
+- **WHEN** `{"not":{"items":{"type":"integer"}}}` validates `[1]` with `max_depth = 0`
+- **THEN** `is_valid` returns false and `validate` with error collection reports `depth_limit` at `/0`
+
+#### Scenario: An ordinary mismatch inside negation
+- **WHEN** the same schema validates `["a"]` with `max_depth = 1`
+- **THEN** the item fails the integer check and the instance satisfies `not`
+
+### Requirement: A limit reached rejects the instance
+A validation that reaches a limit, the instance depth (`depth_limit`) or a limit of a pattern's search, its step budget or the backend's own cap (`pattern_limit`), SHALL find the instance invalid, wherever in the schema it reaches it: under `not`, in an alternative of `anyOf` or `oneOf`, in an `if`, or in an item `contains` counts. The limits reached are those `is_valid` meets in its evaluation order, which short-circuits; it MUST end at the first, and `validate` MUST give the same verdict, so an alternative after the one that decides `anyOf` rejects nothing. An instance accepted MUST be one that is valid without limits; a valid one MAY be rejected. An outcome so rejected MUST hold an error of the limit's kind, with the locations where it was reached, also when its branch's other records are discarded. The caller MAY raise `validate_options::max_depth` or `compile_options::regex_step_budget` and validate again; the page MUST say so, with the risk: a higher limit lets a hostile instance take as much more memory or time; and that neither option moves Boost's block cap.
+
+#### Scenario: A limit in an alternative of oneOf
+- **WHEN** `{"oneOf":[{"type":"array"},{"items":{"type":"integer"}}]}` validates `[1]` with `max_depth = 0`
+- **THEN** it is invalid with a `depth_limit` error at `/0`, not valid through its first alternative
+
+#### Scenario: A limit in a condition
+- **WHEN** `{"if":{"items":{"type":"integer"}},"then":{"maxItems":0}}` validates `[1]` with `max_depth = 0`
+- **THEN** it is invalid with a `depth_limit` error at `/0`
+
+#### Scenario: A step budget inside negation
+- **WHEN** `{"not":{"pattern":"a$"}}` validates a text of 40 `a` with `regex_step_budget = 20`
+- **THEN** it is invalid with a `pattern_limit` error
+
+#### Scenario: A valid instance is rejected
+- **WHEN** `{"anyOf":[{"items":{"type":"integer"}},{"type":"array"}]}` validates `[1]` with `max_depth = 0`
+- **THEN** it is invalid with a `depth_limit` error, and valid with `max_depth = 1`
+
+#### Scenario: Decided before the limit
+- **WHEN** `{"anyOf":[{"type":"array"},{"items":{"type":"integer"}}]}` validates `[1]` with `max_depth = 0`
+- **THEN** `is_valid` and `validate` both accept it
+
 ### Requirement: Optimizations change no verdict
-The compiler's optimizations (fused type checks, a large `enum` as a hash table consistent with JSON equality, `required` fused with `properties`, cheap checks first, folded boolean subschemas, inlined small non-recursive `$ref` targets, a static `unevaluated*` filter) SHALL apply to the flag plan `is_valid` runs; `validate` MUST run a record plan they leave unchanged in what it records. The suite is the oracle.
+The compiler's optimizations (fused type checks, a large `enum` as a hash table consistent with JSON equality, `required` fused with `properties`, cheap checks first, folded boolean subschemas, inlined small non-recursive `$ref` targets, a static `unevaluated*` filter) SHALL apply to the flag plan `is_valid` runs; `validate` MUST run a record plan they leave unchanged in what it records. They MAY change which limits `is_valid` reaches, hence whether a valid instance is rejected at one, never accept an invalid one. The suite is the oracle.
 
 #### Scenario: The suite before and after
 - **WHEN** the suite runs with optimizations on
 - **THEN** every verdict, every error and its order are the same as without them
 
 ### Requirement: explain
-`basic_schema::explain(allocator)` SHALL return the plan as text, each block's header from its node's resource URI and pointer, each instruction on one line with its index, opcode name, operands in words and ` ; ` followed by its keyword's absolute location.
+`basic_schema::explain(allocator)` SHALL return the plan as text, each block's header from its node's resource URI and pointer, each instruction on one line with its index, opcode name, operands in words and ` ; ` followed by its keyword's absolute location. `assert_const` SHALL print no operand and `assert_enum` SHALL print the count. Property names in `assert_required` and `loop_dependent_schemas`, the pattern of `assert_pattern`, and the pattern of each note of a dangerous pattern accepted (`dangerous regex <n> <pattern> ; <reasons>`) MUST be printed as JSON strings, so that each line holds one instruction or note and ` ; ` inside a name or a pattern never reads as the separator.
+
+For a fused instruction, `explain` SHALL select the first keyword present in the corresponding row, independent of source member order.
+
+| Instruction | Keywords in order of preference |
+| --- | --- |
+| `loop_properties` | `properties`, `patternProperties`, `additionalProperties` |
+| `loop_items` | `prefixItems`, `items` |
+| `loop_contains` | `contains` |
+| `if_then_else` | `if` |
+
+#### Scenario: Unambiguous names and a stable instruction location
+- **WHEN** `{"additionalProperties":false,"properties":{},"required":["a,b",""]}` is explained with either ordering of its first two members
+- **THEN** the location of `loop_properties` ends in `#/properties` and the required names read `"a,b",""`
+
+#### Scenario: A pattern with a line break stays on one line
+- **WHEN** `{"pattern": "a\nb"}`, whose pattern holds a line feed, is explained
+- **THEN** the instruction reads `assert_pattern "a\nb"` followed by ` ; ` and the keyword's location, on one line
 
 #### Scenario: Blocks in breadth-first order
 - **WHEN** a schema with `properties` and `allOf` children is explained
 - **THEN** the root is block 0, then the children in the order the walk reaches them
 
 ### Requirement: Schema numbers are exact
-Every `bound` SHALL be exact: an integer that fits stays `int64_t` or `uint64_t`, any other value is a `Number` from the lexeme when the schema came from `parse`, else from the double's shortest round-trip text. `multipleOf` MUST be greater than zero. A schema number the `Number` cannot hold (`1e400` in `decimal64_t`) MUST be `errc::invalid_number`.
+Every `bound` SHALL be exact: an integer that fits stays `int64_t` or `uint64_t`, any other value is a `Number` from the lexeme when the schema came from `parse`, else from the double's shortest round-trip text. `multipleOf` MUST be greater than zero. A schema bound outside the range or exact precision of the selected type MUST fail with `errc::invalid_number`.
+
+#### Scenario: The optional bignum minimum
+- **WHEN** the default traits compile the bound from the 2020-12 suite's `optional/bignum.json` case "minimum integer comparison" from its JSON value
+- **THEN** compilation returns `invalid_number` because the double's shortest round-trip text needs 17 digits. Traits using `decimal128_t` can represent that bound exactly
 
 #### Scenario: A bound beyond decimal64_t
 - **WHEN** `{"maximum": 1e400}` is compiled with the default traits
@@ -681,53 +916,150 @@ A user keyword's `check` error SHALL refuse the load naming the keyword. Its `va
 - **THEN** the load fails with `vocabulary_conflict`
 
 ### Requirement: The emitter writes each dialect's forms
-`js::emit(document, [root,] dialect, options)` SHALL write the target's forms: `$defs` or `definitions` (OpenAPI 3.0: `emitted::components`), `prefixItems` or array `items` with `additionalItems`, numeric or draft 4's boolean `exclusiveMaximum`, `$dynamicRef` or `$recursiveRef`, split dependents or `dependencies`, `const` or a one-value `enum`, boolean nodes or `{}`/`{"not": {}}`, `nullable` for OpenAPI 3.0.
+`js::emit(document, [root,] dialect, options)` SHALL write the target's forms: `$defs` or `definitions` (OpenAPI 3.0: `emitted::components`), `prefixItems` or array `items` with `additionalItems`, numeric or draft 4's boolean `exclusiveMaximum`, `$dynamicRef` or `$recursiveRef`, split dependents or `dependencies`, `const` or a one-value `enum`, boolean nodes or `{}`/`{"not": {}}`, `nullable` for OpenAPI 3.0. In draft 4 and OpenAPI 3.0 a boolean node SHALL be written as a boolean where the dialect reads one, in `additionalProperties` and draft 4's `additionalItems`.
+
+#### Scenario: A boolean definition with a resource identifier
+- **WHEN** a registered resource whose schema is `false` is emitted in a dialect with boolean schemas
+- **THEN** its embedded definition keeps its `$id` and has `"allOf": [false]`, so the schema reloads without the registry and is equivalent
 
 #### Scenario: 2020-12 emitted as draft 7
 - **WHEN** `{"prefixItems": [{}], "items": false}` is emitted as draft 7
 - **THEN** the result is `{"items": [{}], "additionalItems": false}` with draft 7's `$schema`
 
+#### Scenario: Empty property lists emitted to Draft 4
+- **WHEN** a schema is emitted to Draft 4
+- **THEN** empty `required` and property-dependency lists are omitted, and schema dependencies for their triggers are preserved
+
+#### Scenario: An empty enum emitted to older drafts
+- **WHEN** a schema with an empty `enum` is emitted to Draft 4, 6, or 7
+- **THEN** the emitter appends an always-false clause to its `allOf`, preserving the locations of existing children
+
+#### Scenario: Duplicate enum values emitted to an older draft
+- **WHEN** a schema with repeated `enum` values is emitted to Draft 4, 6, or 7
+- **THEN** the first occurrence of each value under JSON equality is emitted in order
+
+#### Scenario: OpenAPI names used as JSON Schema annotations
+- **WHEN** a 2020-12 schema with the unknown keywords `example`, `xml`, `discriminator` or `externalDocs` is emitted into the same dialect
+- **THEN** the emitted document keeps each annotation's name and value and reloads to an equivalent IR
+
+#### Scenario: An OpenAPI 3.0 array type
+- **WHEN** a JSON Schema type set containing `array` is emitted to OpenAPI 3.0
+- **THEN** every emitted `type` is a string, and every Schema Object declaring `"type": "array"` has `items`, using an empty schema where it has no item constraint
+
+#### Scenario: Empty required and enum lists emitted to OpenAPI 3.0
+- **WHEN** a schema with an empty `required` or `enum` list is emitted to OpenAPI 3.0
+- **THEN** the emitter omits the empty `required` and writes the empty `enum` as a final always-false `allOf` clause
+
+### Requirement: The storage of an emitted schema
+`emit` SHALL write every value of its output in `emit_options::storage` when one is given, and otherwise in a trivially deallocating arena over the default memory resource, which the returned `emitted` owns and which outlives what was written before a refusal. Its working tables SHALL use `emit_options::scratch`, or the default memory resource, and be given back before it returns. Nothing MUST be allocated elsewhere. `emitted` SHALL be movable and not copyable, and MUST free its values before its arena.
+
+#### Scenario: A deep constant in the default storage
+- **WHEN** a schema whose `const` is nested 200,000 levels is emitted with the default options, once into a dialect that can express it and once into one that refuses another of its keywords
+- **THEN** the output and the refusal are both destroyed without a stack overflow, and so is an output replaced by move assignment
+
+#### Scenario: Many anchors
+- **WHEN** a schema with 300 anchors is emitted under a replaced global `operator new`, with a storage and a scratch, and again with the default options and a counting default resource
+- **THEN** the global count is zero both times and every block is given back
+
 ### Requirement: Unrepresentable features
-What a target cannot express SHALL be `errc::unrepresentable` naming the node by default; under `unrepresentable::drop` the keyword MUST be left out and its name added to the node's `"x-webcpp-dropped"` array. A `$ref` with evaluated siblings is written as `allOf` of the reference and the siblings in drafts 4 to 7 and OpenAPI 3.0.
+What a target cannot express SHALL be `errc::unrepresentable` naming the node by default. Under `unrepresentable::drop` the keyword MUST be left out and its name added to the node's `"x-webcpp-dropped"` array. In drafts 4 to 7 a `$ref` SHALL be written in `allOf` when the node also has siblings that assert, an `$id` or an anchor, or definitions that hold one, since those dialects read nothing beside a `$ref`. OpenAPI 3.0 SHALL use that form for any emitted siblings, including annotations and drop reports.
+
+OpenAPI 3.0 SHALL emit built-in keywords only when its Schema Object or Reference Object has a form for them. Raw unknown and user keywords MUST be specification extensions named with `x-`. Keywords recorded as ignored are omitted when emitting to OpenAPI 3.0.
+
+An unknown keyword MUST NOT be written under a name the target reads as its own keyword by default, `definitions` and `dependencies` in 2019-09 and 2020-12 included. An `ignored` keyword SHALL be written only into its own dialect, and only where that ignores it again: MUST NOT be written beside a `$ref` that goes into an `allOf`, nor in place of the definitions the output holds.
+
+A `contains` whose dialect and target differ on whether its matches are evaluated items has no form when the output holds an `unevaluatedItems`, nor does an anchor whose name the target does not allow. In 2019-09, neither a `$recursiveAnchor` nor a `$recursiveRef` that looks its target up has a form where the resource's root is not a resource's root in the output.
+
+#### Scenario: Definitions that a reference hid
+- **WHEN** draft 7's `{"$ref": "#/definitions/a", "definitions": {"a": {"type": "string"}}}` is emitted as draft 7
+- **THEN** the result is `{"$ref": "#/definitions/__schema0", "definitions": {"__schema0": {"type": "string"}}}`, equivalent to it once loaded
+
+#### Scenario: Items that contains evaluates
+- **WHEN** 2020-12's `{"contains": {"type": "string"}, "unevaluatedItems": false}` is emitted as 2019-09
+- **THEN** the emission fails with `unrepresentable`, `what` `contains`
+
+New drop names SHALL follow any existing array of strings at the node. When a new drop report replaces a value of a different shape, it SHALL also list `x-webcpp-dropped` to record that loss. If there are no new drops, the existing value is written as an ordinary annotation.
 
 #### Scenario: unevaluatedProperties to draft 7
 - **WHEN** `{"unevaluatedProperties": false}` is emitted as draft 7 with the default options
 - **THEN** the result is `unrepresentable`, naming the node
 
+#### Scenario: A reference in a node with an identifier emitted to draft 7
+- **WHEN** `{"$id": "http://y/b", "$ref": "#/$defs/c", "$defs": {"c": {}}}` is emitted as draft 7
+- **THEN** the reference is in `allOf`, and `$id` and `definitions` stand beside it
+
+#### Scenario: dependencies read with the compatibility keywords off
+- **WHEN** `{"dependencies": {"a": ["b"]}}` is loaded as 2020-12 with `compatibility_keywords` off and emitted as 2020-12
+- **THEN** the result is `unrepresentable`, since a reload with the default options would evaluate it
+
+#### Scenario: A contains bound emitted to Draft 7
+- **WHEN** `{"contains": {"type": "string"}, "minContains": 2}` is emitted as Draft 7
+- **THEN** error mode refuses `minContains`, and drop mode lists it in `x-webcpp-dropped`
+
+#### Scenario: A node already has a drop report
+- **WHEN** `{"x-webcpp-dropped": ["previous"], "unevaluatedProperties": false}` is emitted as Draft 7 in drop mode
+- **THEN** `x-webcpp-dropped` holds `["previous", "unevaluatedProperties"]`
+
+#### Scenario: Pattern properties dropped from OpenAPI 3.0
+- **WHEN** a schema combines nonempty `patternProperties` with a restrictive `additionalProperties` and is emitted to OpenAPI 3.0
+- **THEN** error mode refuses the unsupported forms, and drop mode reports and omits both keywords because the additional property constraint would apply to more names on its own
+
 ### Requirement: Shared nodes, cycles and order in emitted schemas
-A node reached more than once, or by a cycle, SHALL be written once under the target's definitions (its `defs` name, else `__schema<N>` in order of first reach) and referenced by `$ref`. Keys MUST follow the IR's order with `$schema`, `$id`, `$anchor`, `$dynamicAnchor` first, identical byte for byte for the same IR; the emitter is iterative.
+A node reached more than once, or by a cycle, SHALL be written once under the target's definitions (its `defs` name, else `__schema<N>` in order of first reach) and referenced by `$ref`. Keys MUST follow the IR's order with `$schema`, `$id`, `$anchor`, `$dynamicAnchor` first, identical byte for byte for the same IR; the emitter is iterative. When the emitted root is not the root of its resource and an embedded resource refers back into that resource, the output SHALL declare the resource's URI, but in OpenAPI 3.0, whose references name a component.
+
+For OpenAPI 3.0, references SHALL use paths in `#/components/schemas/`. A node that needs to be referenced MUST have a component location, including the node selected as the emitted root. Component names preserve legal definition names and use distinct generated names for definitions whose names OpenAPI 3.0 cannot use. A component read at `/components/schemas/<name>` of its document SHALL keep that name when it is legal and neither a definition of the root nor an earlier component has it. A whole OpenAPI document that a schema was read in MUST NOT be a component itself.
+
+#### Scenario: Components of a whole OpenAPI document
+- **WHEN** a schema that refers to `urn:api#/components/schemas/Pet`, in a whole document, is emitted to OpenAPI 3.0
+- **THEN** `emitted::components` holds `Pet` and what it refers to under their names, and they read again as an equivalent IR
+
+#### Scenario: A reference to the emitted OpenAPI 3.0 root
+- **WHEN** a retained schema refers to the node selected as the emitted root
+- **THEN** the root body is written once in `emitted::components`, and `emitted::schema` and the reference to the root both point to that component
+
+#### Scenario: A subschema an embedded resource refers back to
+- **WHEN** a subschema is emitted alone, and a resource it embeds refers to another schema of the subschema's resource
+- **THEN** the output declares that resource's URI as its `$id` and reloads without the registry
 
 #### Scenario: Two emits of one IR
 - **WHEN** one document is emitted twice into the same dialect
 - **THEN** the two serialized results are identical
 
 ### Requirement: The round trip
-Every suite schema of every runner SHALL load, emit into its own dialect, reload to an equivalent IR, and give every test the same verdict. Emitting into each other dialect MUST give the same verdicts where `emit` succeeds; an unrepresentable case is counted and reported, not failed.
+Every suite schema of every runner SHALL load, emit into its own dialect, reload without the registry it was compiled with to an equivalent IR, and give every test the same verdict, but for the refusals listed as known failures. An entry SHALL be recorded only for the exact kind, code, location and detail of a refusal, in a test, that a reason accounts for. Emitting into each other dialect MUST give the same verdicts where `emit` succeeds; an unrepresentable case is counted and reported, not failed.
 
 #### Scenario: The 2020-12 suite round trip
 - **WHEN** the round-trip mode of the 2020-12 runner runs
-- **THEN** every case reloads equivalent and every verdict is unchanged
+- **THEN** every case not listed as a known failure reloads equivalent and every verdict is unchanged
+
+#### Scenario: A document lost by the emitter
+- **WHEN** a schema that refers to a registered document is emitted without that document and compiled again by the round trip
+- **THEN** the reload is refused and the run fails, though the first registry holds the document
 
 ### Requirement: Two allocators
 The schema's allocator, given to `load` and `compile`, SHALL hold the IR, the plan, constants, the emitter's output and the walk's scratch for patterns, and the shared control block; the validation's, given to `validate` and `is_valid`, the frames, marks, dynamic scope, events, strings, messages and a search's state. Nothing MUST allocate outside them except what the next requirement states.
 
 #### Scenario: Counting resources upstream
-- **WHEN** a schema without patterns is parsed, compiled and validated with counting resources and a replaced global `operator new`
+- **WHEN** a schema without patterns is parsed, compiled and validated with counting resources, a registry that holds its compiled meta-schema and a replaced global `operator new`
 - **THEN** the global count is zero
 
 ### Requirement: Stated allocation exceptions
-The allocations outside the two allocators SHALL be stated on the page: the user's resolver, hook, format and vocabulary functions; Boost.Locale in the optional header; and Boost.Regex's compiled program (7 to 9 global allocations per pattern, bounded by lexical's length and nesting) and backtracking stack (at most `BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB per search, the step budget ending a search first). The allocation test MUST measure them and the page MUST state both ceilings, never hide them.
+The allocations outside the two allocators SHALL be stated on the page: the user's resolver, hook, format and vocabulary functions; Boost.Locale in the optional header; and Boost.Regex's compiled program (up to 18 global allocations for a pattern of the meta-schemas, measured on the suite; longer patterns may allocate more within the configured length and nesting limits), which the two patterns of the 2020-12 meta-schema cost each compile that checks its schema without a registry that holds it, and backtracking stack (at most `BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB per search, which ends at the step budget or at that cap, whichever comes first). The allocation test MUST measure them and the page MUST state both ceilings, never hide them.
 
 #### Scenario: A pattern's compile
 - **WHEN** the allocation test compiles `{"pattern": "^[a-z]+$"}`
 - **THEN** it reports Boost.Regex's global allocations as the stated exception, and the emitter's output and the walk's scratch in the schema's resource
 
 ### Requirement: is_valid allocates nothing on the common path
-`is_valid` SHALL allocate nothing when the instance nests at most 32 levels and the schema holds no pattern: its frames, marks and dynamic scope start in inline buffers, and only a nesting past them allocates, in the validation's allocator.
+`is_valid` SHALL allocate nothing when its work and that of the checks it calls fit in inline storage. Its inline storage SHALL hold 32 active frames including the root, 16 distinct active resources for dynamic scope, 16 evaluated marks, eight machine words of evaluated-set scratch, 32 pending pairs in an equality check and a 256-byte arena for a property name including overhead. The frame count includes applicators that do not descend into the instance. The VM and equality scratch MUST use the validation allocator when an inline buffer fills. The stated exceptions for regex and user callbacks still apply.
 
-#### Scenario: A shallow instance
-- **WHEN** `is_valid` checks a 10-level instance against a pattern-free schema with a counting resource
-- **THEN** the resource counts zero allocations
+#### Scenario: Active frames at the inline boundary
+- **WHEN** `is_valid` checks a scalar through 31 nested `allOf` applicators and a counting resource, then repeats with one more applicator
+- **THEN** both runs give the same verdict, the first allocates nothing and the second uses the validation allocator
+
+#### Scenario: Small disjoint contains matches
+- **WHEN** `is_valid` checks 40 alternating zeroes and ones against `{"contains": {"const": 1}, "unevaluatedItems": {"const": 0}}` with a counting resource
+- **THEN** it accepts without allocating, and `validate` reports all 20 matched indices when collecting annotations
 
 ### Requirement: Boost.JSON storage through an adapter
 Boost.JSON SHALL allocate through `detail::json_resource`, a header-only adapter from `std::pmr::memory_resource` to Boost.JSON's resource, held inside the compiled schema or the outcome and given as a non-owning `storage_ptr`; `boost::container::pmr`'s compiled globals MUST NOT be used. A non-pmr allocator type gets the same adapter.
@@ -751,14 +1083,24 @@ Every test and example SHALL declare native, wasip2, wasip3 and Emscripten, unle
 - **THEN** the suite runners read the suite and pass with their known-failure lists
 
 ### Requirement: Suite runners
-One runner per dialect (`suite-draft2020-12`, `suite-draft2019-09`, `suite-draft7`, `suite-draft6`, `suite-draft4`, `suite-openapi3-0`) SHALL walk the pinned suite's required tests, optional groups and `optional/format/`, register the remotes, compile each case with its dialect as default and run `is_valid` and `validate`; `optional/format/` and `format-assertion.json` MUST run with `format_assertion` on. A case that fails to load fails its tests, printing the diagnostic.
+One runner per dialect (`suite-draft2020-12`, `suite-draft2019-09`, `suite-draft7`, `suite-draft6`, `suite-draft4`, `suite-openapi3-0`) SHALL walk the pinned suite's required tests, optional groups and `optional/format/`, register the remotes, compile each case with its dialect as default and run `is_valid` and `validate`; `optional/format/` and `format-assertion.json` MUST run with `format_assertion` on, and draft 7's `optional/content.json` with `content_assertion`. A case that fails to load fails its tests, printing the diagnostic.
 
 #### Scenario: OpenAPI 3.0's runner
 - **WHEN** `suite-openapi3-0` runs
-- **THEN** it runs the draft 4 cases using only Schema Object keywords with `default_dialect = openapi3_0`, and the cases of `test/openapi/`
+- **THEN** it runs the draft 4 cases using only Schema Object keywords, and no reference to another document, with `default_dialect = openapi3_0`, and the cases of `test/openapi/`, where a `refused` case gives the exact `where` of the violation its compile reports
 
 ### Requirement: Known failures never lie
-Each runner's known failures SHALL be `test/known_failures/<runner>.json`, entries of `file`, `case`, `test` and `reason`, recorded from a native run, never edited by hand. The runner MUST fail on an unlisted failing test, on a listed test that passes and on a listed test it cannot find.
+The verdict and output runners for a dialect SHALL share `test/known_failures/<dialect>.json`. Its entries SHALL identify the `file`, `case` and `test`, give the `reason`, and specify the expected `failure`. A compile refusal matches only when its error code, location and detail match. The runner MUST fail on unlisted, changed, duplicate or stale failures. It SHALL record the list from a native run and MUST record a failure only when it matches an explicit rule for that reason. A wrong verdict has no rule in any dialect.
+
+The output runner SHALL check all reports for every compiled case, including when the verdict differs from the suite's expectation. Disagreement among validation modes or a failure to produce or validate a report MUST fail the runner and MUST NOT be recordable.
+
+#### Scenario: A changed failure
+- **WHEN** a listed test fails with a different diagnostic
+- **THEN** the runner reports an unexpected failure
+
+#### Scenario: A verdict mismatch with bad output
+- **WHEN** a compiled test's verdict differs from the suite's expectation and a report fails the output schema
+- **THEN** the output runner reports the bad output as a failure that cannot be recorded
 
 #### Scenario: A fixed bug
 - **WHEN** a listed test starts to pass
@@ -772,7 +1114,7 @@ The tests SHALL include `ir_test`, a `loader_<dialect>_test` per normalization r
 - **THEN** each `errc` a load or compile can return is produced once with its expected `where`
 
 ### Requirement: Hostile input
-Tests SHALL prove: an instance nested 100,000 levels gives `depth_limit` without stack overflow on every target; a schema nested 100,000 levels gives `schema_too_deep`; a chain of 100,000 in-place `$ref`s compiles or fails as a value; catastrophic patterns give `pattern_limit`; an in-place reference cycle gives `reference_cycle`.
+Tests SHALL prove: an instance nested 100,000 levels gives `depth_limit` without stack overflow on every target; a schema nested 100,000 levels gives `schema_too_deep`; a chain of 100,000 in-place `$ref`s gives `schema_too_deep`, and compiles and validates with `max_schema_depth` raised to it; catastrophic patterns give `pattern_limit`; an in-place reference cycle gives `reference_cycle`.
 
 #### Scenario: The deep instance on Emscripten
 - **WHEN** the hostile test runs on Emscripten
@@ -786,7 +1128,7 @@ Tests SHALL prove: an instance nested 100,000 levels gives `depth_limit` without
 - **THEN** an ordinary test replays it on native, wasip2, wasip3 and Emscripten
 
 ### Requirement: Bowtie harness
-`bowtie/bowtie_webcpp.cpp` SHALL speak IHOP v1 over standard input and output (`start`, `dialect`, `run` with its `registry`, `stop`) for every dialect of `js::validator`, and be a `webcpp.example` with an `.input` transcript and its `.expected` answers on every lane. A local lane MUST run Bowtie against its container; a pull request to Bowtie needs the owner's go.
+`bowtie/bowtie_webcpp.cpp` SHALL speak IHOP v1 over standard input and output (`start`, `dialect`, `run` with its `registry` and either `output`, `stop`) for every draft of `js::validator`, and be a `webcpp.example` with an `.input` transcript and its `.expected` answers on every lane. An explicit target, no lane of the CI, MUST run Bowtie, at the version `bowtie/README.md` pins, against its container, with the pinned suite's cases, and fail unless the tests that fail are the known failures; a pull request to Bowtie needs the owner's go.
 
 #### Scenario: The transcript
 - **WHEN** the example runs with its `.input`
