@@ -15,6 +15,8 @@
 #include <webcpp/json_schema/ir/keyword.hpp>
 #include <webcpp/json_schema/traits.hpp>
 
+#include <algorithm>
+#include <functional>
 #include <string_view>
 #include <variant>
 
@@ -25,7 +27,7 @@ struct asserted_content {
     /** `contentEncoding`, when it is `base64`. */
     const ir::keyword* encoding = nullptr;
 
-    /** `contentMediaType`, when it is `application/json`. */
+    /** `contentMediaType`, when it is `application/json`, however it is written. */
     const ir::keyword* media_type = nullptr;
 
     /** `contentSchema`, beside such a `contentMediaType`. */
@@ -33,12 +35,31 @@ struct asserted_content {
 };
 
 /**
+ Whether a media type is `application/json`, in any case and whatever its parameters.
+
+ The type and the subtype have no case (RFC 2045, section 5.1), and `application/json` defines no
+ parameter: one that is there, `charset` too, changes nothing of how the text is read (RFC 8259,
+ section 11). So the parameters are not looked at, not even for their syntax.
+
+ @param written The media type, as `contentMediaType` has it.
+ @return Whether it is.
+*/
+constexpr bool is_json_media_type(std::string_view written) noexcept {
+    constexpr std::string_view json = "application/json";
+    const auto lower = [](char c) {
+        return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+    };
+    written.remove_suffix(written.size() - std::min(written.find(';'), written.size()));
+    written.remove_suffix(written.size() - (written.find_last_not_of(" \t") + 1));
+    return std::ranges::equal(written, json, std::ranges::equal_to{}, lower);
+}
+
+/**
  The content keywords of `node` that assert when the options ask for it.
 
- The names are compared as they are, without folding their case or reading a media type's
- parameters. Beside a `contentEncoding` that is not `base64` none asserts, since nothing here
- knows what the string holds; and `contentSchema` says nothing without a `contentMediaType`
- (validation, section 8.5).
+ `base64` is compared as it is, and the media type by `is_json_media_type`. Beside a
+ `contentEncoding` that is not `base64` none asserts, since nothing here knows what the string
+ holds; and `contentSchema` says nothing without a `contentMediaType` (validation, section 8.5).
 
  @param document The document.
  @param node The node.
@@ -47,16 +68,16 @@ struct asserted_content {
 template <traits Traits>
 asserted_content content_of(const ir::basic_document<Traits>& document, ir::node_id node) noexcept {
     using kind = ir::keyword_kind;
-    const auto is = [&](const ir::keyword& k, std::string_view name) {
+    const auto written = [&](const ir::keyword& k) {
         const auto* const text = std::get_if<ir::text>(&k.data);
-        return text != nullptr && document.string(text->value) == name;
+        return text == nullptr ? std::string_view{} : document.string(text->value);
     };
     asserted_content found{.encoding = document.find(node, kind::content_encoding)};
-    if (found.encoding != nullptr && !is(*found.encoding, "base64")) {
+    if (found.encoding != nullptr && written(*found.encoding) != "base64") {
         return {};
     }
     const ir::keyword* const type = document.find(node, kind::content_media_type);
-    if (type != nullptr && is(*type, "application/json")) {
+    if (type != nullptr && is_json_media_type(written(*type))) {
         found.media_type = type;
         found.schema = document.find(node, kind::content_schema);
     }

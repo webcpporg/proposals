@@ -121,6 +121,78 @@ void when_it_is_not() {
     BOOST_TEST(holds(R"({"contentEncoding": "base64", "contentSchema": false})", "MQ=="));
 }
 
+js::schema of_media_type(std::string_view type) {
+    return compiled(R"({"contentMediaType": )" + boost::json::serialize(boost::json::value(type)) +
+                    R"(, "contentSchema": {"required": ["a"]}})");
+}
+
+// A media type's name has no case, and its parameters, a `charset` too, change nothing of how JSON
+// is read (RFC 2045, section 5.1; RFC 8259, section 11). It annotates as it is written.
+void json_however_it_is_written() {
+    for (const std::string_view type : {
+             "application/json",
+             "Application/JSON",
+             "APPLICATION/JSON",
+             "application/json; charset=utf-8",
+             "application/json;charset=utf-8",
+             "application/json ; charset=utf-8",
+             "application/json \t;v=1",
+             R"(application/json; v="a;b")",
+             R"(Application/Json; Charset="UTF-8")",
+             "application/json;",
+             "application/json ",
+         }) {
+        const js::schema s = of_media_type(type);
+        const bool read = !valid(s, "{") && !valid(s, "{}") && valid(s, R"({"a": 1})");
+        BOOST_TEST(read);
+        if (!read) {
+            BOOST_LIGHTWEIGHT_TEST_OSTREAM << "not read as JSON: " << type << '\n';
+        }
+        const boost::json::value instance(R"({"a": 1})");
+        const auto outcome = s.validate(instance, {.what = js::collect::errors_and_annotations});
+        webcpp::test::require(BOOST_TEST(outcome.has_value()));
+        std::string_view written;
+        for (const js::annotation& a : outcome->annotations()) {
+            if (a.keyword_location() == "/contentMediaType") {
+                written = a.value().as_string();
+            }
+        }
+        BOOST_TEST_EQ(written, type);
+    }
+}
+
+void what_only_looks_like_json() {
+    for (const std::string_view type : {
+             "",
+             ";",
+             "; application/json",
+             " application/json",
+             "application",
+             "application/",
+             "application/jso",
+             "application/jsonp",
+             "application/json5",
+             "application/json-seq",
+             "application/json-patch+json",
+             "application/problem+json",
+             "application/ json",
+             "application/json charset=utf-8",
+             "application/json, text/plain",
+             "text/json",
+             "text/plain; a=application/json",
+             "application\x0Fjson",
+             "applicatio\x0E/json",
+         }) {
+        const bool read = !valid(of_media_type(type), "{");
+        BOOST_TEST(!read);
+        if (read) {
+            BOOST_LIGHTWEIGHT_TEST_OSTREAM << "read as JSON: " << type << '\n';
+        }
+    }
+    // The name of an encoding is compared as it is.
+    BOOST_TEST(holds(R"({"contentEncoding": "BASE64"})", "!"));
+}
+
 // Each dialect asserts the keywords it has: `contentSchema` is of 2019-09 and after, the two others
 // of draft 7 and after.
 void in_each_dialect() {
@@ -520,6 +592,8 @@ void the_check_of_a_schema() {
 int main() {
     what_is_checked();
     when_it_is_not();
+    json_however_it_is_written();
+    what_only_looks_like_json();
     in_each_dialect();
     its_numbers_are_exact();
     where_an_error_is();
