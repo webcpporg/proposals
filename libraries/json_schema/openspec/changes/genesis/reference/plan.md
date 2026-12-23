@@ -12153,6 +12153,18 @@ $G commit -m "json_schema: draft 4 and OpenAPI 3.0 loaded, every dialect in vali
 
 ### Task E5.1: 2019-09 whole: `$recursiveRef` at run time
 
+> **Done 2026-12-22**, before E5.0b by the owner's decision, since 2019-09's meta-schema is itself
+> written with `$recursiveRef` and no 2019-09 schema compiles without it. `source/` supersedes the
+> steps below in these points:
+> - the machine has no rule and `dynamic_jump` no flag: a `$recursiveAnchor` is a dynamic anchor
+>   without a name, which no `$dynamicAnchor` can be, so the lookup of `$dynamicRef` finds it;
+> - `compile_errors_test` loses the case that pinned the refusal of `$recursiveRef`;
+> - E4.3 had written the emitter's row. What it wrote was wrong for a subschema emitted alone: the
+>   `#` it copied then named another schema. `$recursiveRef` is now written from where its target
+>   is, and refused, as its `$recursiveAnchor` is, where the resource's root is not a resource's
+>   root in the output;
+> - 2019-09's suite and its list come with its runner, in E5.0b.
+
 Runs alongside E5.2 to E5.8 (slug `draft2019-09`).
 
 **Files:**

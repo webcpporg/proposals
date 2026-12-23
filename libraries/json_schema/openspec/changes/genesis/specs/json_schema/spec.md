@@ -459,7 +459,7 @@ A JSON Pointer fragment SHALL resolve within the resource the URI names, followi
 - **THEN** the verdict is computed without recursion on the C++ stack
 
 ### Requirement: Dynamic references
-A `$dynamicRef` whose initial target carries the matching `$dynamicAnchor` (bookended) SHALL compile to a runtime lookup taking the outermost resource of the dynamic scope that holds a dynamic anchor of that name; otherwise it MUST compile to a plain jump. `$recursiveRef` SHALL apply 2019-09's `$recursiveAnchor` rule. Only then does a validation track the dynamic scope: the resources holding a dynamic anchor that is looked up, each entered by the first schema of it applied and left when that schema is done, whatever its verdict.
+A `$dynamicRef` whose initial target carries the matching `$dynamicAnchor` (bookended) SHALL compile to a runtime lookup taking the outermost resource of the dynamic scope that holds a dynamic anchor of that name; otherwise it MUST compile to a plain jump. `$recursiveRef` SHALL apply 2019-09's `$recursiveAnchor` rule: when the resource root it first resolves to has `"$recursiveAnchor": true`, the target is the root of the outermost resource of the dynamic scope that has it too; otherwise it is a plain jump. Only then does a validation track the dynamic scope: the resources holding a dynamic anchor that is looked up, each entered by the first schema of it applied and left when that schema is done, whatever its verdict.
 
 #### Scenario: The suite's dynamicRef cases
 - **WHEN** the 2020-12 runner runs `dynamicRef.json`
@@ -468,6 +468,10 @@ A `$dynamicRef` whose initial target carries the matching `$dynamicAnchor` (book
 #### Scenario: A resource left is out of the scope
 - **WHEN** the first branch of an `anyOf` goes through a resource with a dynamic anchor and fails, and the second looks that anchor's name up without going through it
 - **THEN** the second branch does not find the first's anchor
+
+#### Scenario: A recursive schema extended
+- **WHEN** 2019-09's `strict-tree`, `{"$recursiveAnchor": true, "$ref": "tree", "unevaluatedProperties": false}`, whose `tree` has `"$recursiveAnchor": true` and refers to itself through `$recursiveRef`, validates `{"children": [{"daat": 1}]}`
+- **THEN** the instance is invalid, and valid when either `$recursiveAnchor` is left out
 
 ### Requirement: Reference cycles that consume nothing are refused
 Before lowering, the compiler SHALL check the graph of calls that stay on one instance location. The first check MAY consider all nodes and all candidates of a `$dynamicRef`. It MUST share the candidate list of each anchor name across references to that name. When this check finds a possible cycle or an overlong chain, the compiler SHALL recheck states reachable from the root. Each state consists of a node and the outermost dynamic anchor binding for each name. A bookended reference SHALL use the binding of its name or its initial target when that name has no binding. Each child inherits its parent's scope independently of its siblings. Calls on child instance locations SHALL discover reachable states without contributing to a cycle or chain on one location.
@@ -932,7 +936,7 @@ OpenAPI 3.0 SHALL emit built-in keywords only when its Schema Object or Referenc
 
 An unknown keyword MUST NOT be written under a name the target reads as its own keyword by default, `definitions` and `dependencies` in 2019-09 and 2020-12 included. An `ignored` keyword SHALL be written only into its own dialect, and only where that ignores it again: MUST NOT be written beside a `$ref` that goes into an `allOf`, nor in place of the definitions the output holds.
 
-A `contains` whose dialect and target differ on whether its matches are evaluated items has no form when the output holds an `unevaluatedItems`, nor does an anchor whose name the target does not allow.
+A `contains` whose dialect and target differ on whether its matches are evaluated items has no form when the output holds an `unevaluatedItems`, nor does an anchor whose name the target does not allow. In 2019-09, neither a `$recursiveAnchor` nor a `$recursiveRef` that looks its target up has a form where the resource's root is not a resource's root in the output.
 
 #### Scenario: Definitions that a reference hid
 - **WHEN** draft 7's `{"$ref": "#/definitions/a", "definitions": {"a": {"type": "string"}}}` is emitted as draft 7
