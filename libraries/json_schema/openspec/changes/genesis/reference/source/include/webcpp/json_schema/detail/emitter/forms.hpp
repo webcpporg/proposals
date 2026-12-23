@@ -267,8 +267,9 @@ public:
      that name would not stay an annotation there.
 
      @param word A member name.
-     @return `true` for the names the dialect gives the kinds it has, and for its core and
-     reference keywords.
+     @return `true` for the names the dialect gives the kinds it has, for its core and reference
+     keywords, and in 2019-09 and 2020-12 for `definitions` and `dependencies`, which
+     `compatibility_keywords` reads there by default.
     */
     [[nodiscard]] constexpr bool reserves(std::string_view word) const noexcept {
         if (word.empty()) {
@@ -289,7 +290,9 @@ public:
             }
         }
         return word == "$schema" || word == id_name() || (has_anchor() && word == "$anchor") ||
-               (has_anchor() && word == "$vocabulary") || (is_2020() && word == "$dynamicAnchor") ||
+               (has_anchor() &&
+                (word == "$vocabulary" || word == "definitions" || word == "dependencies")) ||
+               (is_2020() && word == "$dynamicAnchor") ||
                (is_2019() && (word == "$recursiveRef" || word == "$recursiveAnchor"));
     }
 

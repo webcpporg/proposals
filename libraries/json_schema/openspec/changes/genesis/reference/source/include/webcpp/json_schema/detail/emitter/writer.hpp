@@ -294,20 +294,9 @@ private:
                                         [&all](std::uint32_t i) { return all[i].target; });
     }
 
-    // The `$id` of a node: the URI of the resource it is the root of, unless it is the default.
-    [[nodiscard]] std::string_view id_of(ir::node_id n) const {
-        const ir::resource_id r = doc_.at(n).resource;
-        const ir::resource& res = doc_.resources()[static_cast<std::size_t>(r)];
-        if (res.root != n || (r == plan_.root_resource() && n != plan_.root())) {
-            return {};
-        }
-        const std::string_view uri = doc_.string(res.uri);
-        return uri == default_base_uri ? std::string_view() : uri;
-    }
-
     // A boolean schema that needs no object to hold its metadata, keywords or definitions.
     [[nodiscard]] bool bare_boolean(ir::node_id n) const {
-        return is_boolean(n) && doc_.keywords(n).empty() && id_of(n).empty() &&
+        return is_boolean(n) && doc_.keywords(n).empty() && plan_.declared_uri(n).empty() &&
                anchors_of(n).empty() && plan_.of(n).first_definition == ir::no_node &&
                (n != plan_.root() || plan_.embedded().empty());
     }
@@ -531,7 +520,7 @@ private:
         if (node_ == plan_.root() && options_.write_schema && !schema_uri.empty()) {
             obj_.emplace("$schema", boost::json::string(schema_uri, storage_));
         }
-        if (const std::string_view id = id_of(node_); !id.empty()) {
+        if (const std::string_view id = plan_.declared_uri(node_); !id.empty()) {
             if (auto r = write_id(id); !r) {
                 return r;
             }
@@ -1130,7 +1119,7 @@ private:
         if (forms_.target() != dialect::draft4 || !entries.empty()) {
             obj_.emplace("dependencies", std::move(entries));
         }
-        return clash ? refuse("dependencies") : result<void>();
+        return clash ? refuse("dependentSchemas") : result<void>();
     }
 
     [[nodiscard]] result<void> write_payload(const ir::keyword& kw, const ir::dependencies& d) {

@@ -1607,7 +1607,7 @@ void dropping_in_every_target() {
     }
     BOOST_TEST_EQ(
         dropped(R"({"dependentRequired":{"a":["b"]},"dependentSchemas":{"a":{}}})", d::draft7),
-        R"({"dependencies":{"a":["b"]},"x-webcpp-dropped":["dependencies"]})");
+        R"({"dependencies":{"a":["b"]},"x-webcpp-dropped":["dependentSchemas"]})");
     BOOST_TEST_EQ(
         dropped(R"({"x-webcpp-dropped":["previous"],"unevaluatedProperties":false})", d::draft7),
         R"({"x-webcpp-dropped":["previous","unevaluatedProperties"]})");
@@ -1624,6 +1624,89 @@ void dropping_in_every_target() {
         R"({"x-webcpp-dropped":["root"],)"
         R"("properties":{"a":{"x-webcpp-dropped":["child","unevaluatedProperties"]},)"
         R"("b":{"x-webcpp-dropped":["unevaluatedItems"]}}})");
+}
+
+// Drafts 4 to 7 read nothing beside a `$ref`: neither the node's id or anchor, nor the ids inside
+// its definitions. The reference goes into an `allOf`, so that what the node declares is read.
+void what_a_reference_would_hide() {
+    struct cell {
+        std::string_view source;
+        std::string_view expected;
+    };
+
+    constexpr auto cells = std::to_array<cell>({
+        // the id of an embedded resource, and a pointer inside it
+        {.source = R"({"$id":"http://x/root","$defs":{"b":{"$id":"http://y/b","$ref":"#/$defs/c",)"
+                   R"("$defs":{"c":{"type":"string"}}}},"properties":{"p":{"$ref":"http://y/b"}}})",
+         .expected = R"({"$id":"http://x/root","definitions":{"b":{"$id":"http://y/b",)"
+                     R"("allOf":[{"$ref":"#/definitions/c"}],)"
+                     R"("definitions":{"c":{"type":"string"}}}},)"
+                     R"("properties":{"p":{"$ref":"http://y/b"}}})"},
+        // an anchor
+        {.source = R"({"$defs":{"b":{"$anchor":"foo","$ref":"#/$defs/c"},"c":{"type":"string"}},)"
+                   R"("properties":{"p":{"$ref":"#foo"}}})",
+         .expected = R"({"definitions":{"b":{"$id":"#foo","allOf":[{"$ref":"#/definitions/c"}]},)"
+                     R"("c":{"type":"string"}},"properties":{"p":{"$ref":"#/definitions/b"}}})"},
+        // a resource inside the root's definitions
+        {.source = R"({"$ref":"http://y/b","$defs":{"b":{"$id":"http://y/b","type":"string"}}})",
+         .expected = R"({"allOf":[{"$ref":"http://y/b"}],)"
+                     R"("definitions":{"b":{"$id":"http://y/b","type":"string"}}})"},
+        // annotations, and definitions that declare nothing, stay beside the reference
+        {.source = R"({"$ref":"#/$defs/a","title":"T","$defs":{"a":{"type":"string"}}})",
+         .expected = R"({"$ref":"#/definitions/a","title":"T",)"
+                     R"("definitions":{"a":{"type":"string"}}})"},
+    });
+    for (const cell& c : cells) {
+        const auto document = validator.load(boost::json::parse(c.source));
+        if (!BOOST_TEST(document.has_value())) {
+            continue;
+        }
+        for (const js::dialect target : {d::draft7, d::draft6}) {
+            BOOST_TEST_EQ(text_of(js::emit(*document, target, bare)), c.expected);
+        }
+        // the dialects that read a reference's siblings keep it as it was
+        BOOST_TEST_EQ(text_of(js::emit(*document, d::draft2020_12, bare)).find(R"("allOf")"),
+                      std::string::npos);
+    }
+}
+
+// The root of a document that a base URI alone names writes it, and a reference with it.
+void a_reference_beside_a_base_uri() {
+    const auto document =
+        validator.load(boost::json::parse(R"({"$ref":"#/$defs/a","$defs":{"a":{}}})"),
+                       {.base_uri = "http://x/root"});
+    if (!BOOST_TEST(document.has_value())) {
+        return;
+    }
+    BOOST_TEST_EQ(text_of(js::emit(*document, d::draft4, bare)),
+                  R"({"id":"http://x/root","allOf":[{"$ref":"#/definitions/a"}],)"
+                  R"("definitions":{"a":{}}})");
+}
+
+// A subschema emitted alone keeps the URI of its resource when a document it embeds refers back
+// into that resource, whose schemas are now the output's.
+void a_subschema_referred_back_to() {
+    const auto document = validator.load(
+        boost::json::parse(R"({"$id":"http://x/root","$defs":{"b":{"$id":"http://y/b",)"
+                           R"("items":{"$ref":"http://x/root#/$defs/c"}},"c":{"type":"string"}},)"
+                           R"("properties":{"p":{"$ref":"http://y/b"}}})"));
+    if (!BOOST_TEST(document.has_value())) {
+        return;
+    }
+    const auto out =
+        js::emit(*document, property_node(*document, "p"), js::dialect::draft2020_12, bare);
+    BOOST_TEST_EQ(text_of(out),
+                  R"({"$id":"http://x/root","$ref":"http://y/b","$defs":{)"
+                  R"("__schema0":{"type":"string"},"__resource0":{"$id":"http://y/b",)"
+                  R"("items":{"$ref":"http://x/root#/$defs/__schema0"}}}})");
+    if (!out) {
+        return;
+    }
+    const auto reloaded = compile_for_verdicts(out->schema);
+    if (BOOST_TEST(reloaded.has_value())) {
+        BOOST_TEST(reloaded->is_valid(boost::json::parse(R"(["a"])")));
+        BOOST_TEST(!reloaded->is_valid(boost::json::parse("[1]")));
+    }
 }
 
 // OpenAPI 3.0 has no `$defs`: the definitions are the components the caller places, and every
@@ -2016,9 +2099,12 @@ void unknown_keywords_the_target_reads() {
     BOOST_TEST_EQ(text_of(js::emit(minimum, d::draft2020_12, drop)),
                   R"({"x-webcpp-dropped":["minimum"]})");
     BOOST_TEST_EQ(text_of(js::emit(named("x-minimum"), d::draft7, bare)), R"({"x-minimum":10})");
-    // a name that only an older dialect reads is an annotation in the newer
-    BOOST_TEST_EQ(text_of(js::emit(named("definitions"), d::draft2020_12, bare)),
-                  R"({"definitions":10})");
+    // 2019-09 and 2020-12 read the older names of their keywords too, by default
+    for (const std::string_view name : {"definitions", "dependencies"}) {
+        for (const js::dialect target : {d::draft2020_12, d::draft2019_09}) {
+            BOOST_TEST_EQ(text_of(js::emit(named(name), target, bare)), "!");
+        }
+    }
     BOOST_TEST_EQ(text_of(js::emit(named("definitions"), d::draft7, bare)), "!");
     BOOST_TEST_EQ(text_of(js::emit(named("additionalItems"), d::draft2019_09, bare)), "!");
     BOOST_TEST_EQ(text_of(js::emit(named("$recursiveRef"), d::draft2019_09, bare)), "!");
@@ -2362,6 +2448,9 @@ int main() {
     contains_bounds_are_refused();
     schema_keywords_by_target();
     dropping_in_every_target();
+    what_a_reference_would_hide();
+    a_reference_beside_a_base_uri();
+    a_subschema_referred_back_to();
     components_of_openapi();
     components_from_another_document();
     components_inside_another_document();

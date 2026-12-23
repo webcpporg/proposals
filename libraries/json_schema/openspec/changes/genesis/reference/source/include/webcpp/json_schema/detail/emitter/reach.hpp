@@ -218,6 +218,9 @@ struct node_plan {
     /** Whether the output puts the node's `$ref` first in an `allOf` array. */
     bool wraps_ref = false;
 
+    /** Whether a plain anchor names it. */
+    bool anchored = false;
+
     /** Whether it is written once under the definitions, as `__schema<number>`. */
     bool extracted = false;
 
@@ -227,7 +230,7 @@ struct node_plan {
     /** Its name in that `$defs`. */
     ir::string_id defs_name{};
 
-    /** Where it is written in place in the target dialect. */
+    /** Where it is written in place, its index the one it has in the document. */
     step_in home;
 
     /** The N of `__schema<N>`, for an extracted node. */
@@ -321,6 +324,7 @@ public:
         nodes_.resize(doc.size());
         walk();
         number();
+        wrap_references();
     }
 
     /** The root of the output. */
@@ -332,6 +336,22 @@ public:
     /** What is known of `n`. */
     [[nodiscard]] const node_plan& of(ir::node_id n) const noexcept {
         return nodes_[static_cast<std::size_t>(n)];
+    }
+
+    /**
+     The URI a node declares in the output: that of the resource it is the root of. The output's
+     root declares its resource's too when an embedded resource refers back into it.
+
+     @param n The node.
+     @return The URI, or `""` for a node that declares none, or whose resource has only the default.
+    */
+    [[nodiscard]] std::string_view declared_uri(ir::node_id n) const {
+        const ir::resource_id r = doc_.at(n).resource;
+        const ir::resource& res = doc_.resources()[static_cast<std::size_t>(r)];
+        const bool declares =
+            r == root_resource_ ? n == root_ && (res.root == n || referred_back_) : res.root == n;
+        const std::string_view uri = declares ? doc_.string(res.uri) : std::string_view();
+        return uri == default_base_uri ? std::string_view() : uri;
     }
 
     /** The roots of the resources the output embeds, in their order of first reach. */
@@ -492,14 +512,18 @@ private:
         work_.push_back(n);
     }
 
+    [[nodiscard]] bool has_definitions(ir::node_id n) const noexcept {
+        return doc_.find(n, ir::keyword_kind::defs) != nullptr ||
+               of(n).first_definition != ir::no_node || (n == root_ && !embedded_.empty());
+    }
+
     // OpenAPI wraps whenever siblings would be emitted, so annotations and drop reports
-    // belong to a Schema Object themselves.
-    [[nodiscard]] bool wraps_reference(ir::node_id n) const noexcept {
-        if (!forms_.ref_hides_siblings()) {
-            return false;
-        }
+    // belong to a Schema Object themselves. Drafts 4 to 7 wrap for what asserts, and for the ids
+    // a `$ref` would hide: the node's own, its anchor's, and those inside its definitions.
+    [[nodiscard]] bool wraps_reference(ir::node_id n, bool ids_inside) const {
         bool has_ref = false;
-        bool has_sibling = false;
+        bool has_sibling = !forms_.components() && (of(n).anchored || !declared_uri(n).empty() ||
+                                                    (ids_inside && has_definitions(n)));
         for (const ir::keyword& kw : doc_.keywords(n)) {
             using k = ir::keyword_kind;
             if (kw.kind == k::ref) {
@@ -513,13 +537,30 @@ private:
         return has_ref && has_sibling;
     }
 
+    // Decides, once the output's ids and definitions are known, which references are wrapped.
+    void wrap_references() {
+        if (!forms_.ref_hides_siblings()) {
+            return;
+        }
+        bool ids_inside =
+            std::ranges::any_of(order_, [this](ir::node_id n) { return is_resource_root(n); });
+        for (const ir::anchor& a : doc_.anchors()) {
+            if (!a.dynamic && of(a.target).visited) {
+                mutable_of(a.target).anchored = true;
+                ids_inside = true;
+            }
+        }
+        for (const ir::node_id n : order_) {
+            mutable_of(n).wraps_ref = wraps_reference(n, ids_inside);
+        }
+    }
+
     // Walks in preorder, the first subschema of a node first, and records the order.
     void drain() {
         while (!work_.empty()) {
             const ir::node_id n = work_.back();
             work_.pop_back();
             order_.push_back(n);
-            mutable_of(n).wraps_ref = wraps_reference(n);
             fresh_.clear();
             for_each_edge(doc_, n, [this, n](const edge& e) { follow(n, e); });
             work_.insert(work_.end(), fresh_.rbegin(), fresh_.rend());
@@ -537,6 +578,11 @@ private:
         if (e.role == edge_role::reference) {
             mutable_of(e.target).ref_target = true;
         }
+        if (e.role != edge_role::child && e.role != edge_role::defs_entry) {
+            const ir::resource_id there = doc_.at(e.target).resource;
+            referred_back_ =
+                referred_back_ || (there == root_resource_ && doc_.at(from).resource != there);
+        }
         if (e.role == edge_role::reference || e.role == edge_role::dynamic_target) {
             pending_.push_back(e.target);
             return;
@@ -545,9 +591,6 @@ private:
         ++p.reaches;
         step_in place = e.place;
         place.parent = from;
-        if (place.form == token_form::element) {
-            place.index = output_index(from, place.kind, place.index);
-        }
         if (e.role == edge_role::defs_entry) {
             const std::string_view name = doc_.string(place.member);
             reserve_name(name, schema_definition_prefix, reserved_schemas_);
@@ -727,7 +770,7 @@ private:
             append_token(doc_.string(s.place.member), percent, out);
         } else if (s.place.form == token_form::element) {
             out += '/';
-            out += std::to_string(s.place.index);
+            out += std::to_string(output_index(s.place.parent, s.place.kind, s.place.index));
         }
     }
 
@@ -739,6 +782,8 @@ private:
     forms forms_;
     ir::node_id root_;
     ir::resource_id root_resource_;
+    // Whether a node of another resource refers to one of the output's.
+    bool referred_back_ = false;
     std::pmr::memory_resource* scratch_;
     std::pmr::vector<node_plan> nodes_;
     std::pmr::vector<ir::node_id> order_;

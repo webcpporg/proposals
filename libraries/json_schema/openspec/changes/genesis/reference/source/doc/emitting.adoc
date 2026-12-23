@@ -216,15 +216,18 @@ unrepresentable: refused, or dropped, as the options say.
 A few rules sit behind the table:
 
 * Drafts 4 to 7 and OpenAPI 3.0 ignore the siblings of a `$ref`. In drafts
-  4 to 7, a reference with siblings which assert is
-  written `+"allOf": [{"$ref": ...}]+`. In OpenAPI 3.0 any emitted sibling
+  4 to 7, a reference is written `+"allOf": [{"$ref": ...}]+` when beside it
+  the node has keywords which assert, an `$id` or an anchor, or definitions
+  that hold one. In OpenAPI 3.0 any emitted sibling
   needs this form, including an annotation or a drop report. The schemas of
   the node's own `allOf` go after the reference, and a pointer to a schema
   inside that array uses its new index.
 * An unknown keyword that the target would read as its own keyword has no form
   either: a custom meta-schema that left out the validation vocabulary makes
   `minimum` an annotation, and writing it as `minimum` under the standard
-  `$schema` would make it assert. The names `example`, `xml`, `discriminator`,
+  `$schema` would make it assert. The same holds for `definitions` and
+  `dependencies` in 2019-09 and 2020-12, which read them by default
+  (`compatibility_keywords`). The names `example`, `xml`, `discriminator`,
   and `externalDocs` are reserved for OpenAPI 3.0. JSON Schema targets can
   carry them as unknown keywords.
 * Draft 4 and OpenAPI 3.0 omit empty `required`. Draft 4 omits empty
@@ -265,6 +268,10 @@ reference reaches is embedded with its `$id`, under the first available
 schema inside a plain value, such as an unknown keyword's, the emitter writes
 it once under the definitions of the resource that holds it. Every `$ref` or
 `$dynamicRef` to the schema points there.
+
+A subschema emitted alone has no `$id`, unless a document it embeds refers
+back into the subschema's resource: the output then declares that resource's
+URI, under which its definitions are found.
 
 In 2020-12, a `$dynamicRef` with a JSON Pointer is written from the new
 location of its initial target. A named fragment keeps its anchor name;
