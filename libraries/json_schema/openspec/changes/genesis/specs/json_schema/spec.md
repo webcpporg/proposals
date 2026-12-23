@@ -71,7 +71,7 @@ Every API that throws SHALL sit behind `#ifndef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
 - **THEN** each enumerator has the value listed, and no value is reused
 
 ### Requirement: Error codes after 15, and the category
-`errc` SHALL continue with `invalid_number` 16, `invalid_ir` 17, `unrepresentable` 18, `output_not_collected` 19, `vocabulary_conflict` 20, `unsupported_regex` 21, `dangerous_regex` 22, `duplicate_keyword` 23 and `schema_analysis_limit` 24. A new error MUST take the next value. The category's name SHALL be `webcpp.json_schema` and its fixed identity `0x6a736368656d6100`, with `make_error_code` and the `is_error_code_enum` specialization.
+`errc` SHALL continue with `invalid_number` 16, `invalid_ir` 17, `unrepresentable` 18, `output_not_collected` 19, `vocabulary_conflict` 20, `unsupported_regex` 21, `dangerous_regex` 22, `duplicate_keyword` 23, `schema_analysis_limit` 24 and `unsupported_encoding` 25. A new error MUST take the next value. The category's name SHALL be `webcpp.json_schema` and its fixed identity `0x6a736368656d6100`, with `make_error_code` and the `is_error_code_enum` specialization.
 
 #### Scenario: The two regex error messages
 - **WHEN** a caller requests the category message for `unsupported_regex` or `dangerous_regex`
@@ -957,7 +957,7 @@ A `format` SHALL assert when `format_payload::assertion` is set (by a meta-schem
 - **THEN** it is valid and annotated
 
 ### Requirement: Content keywords
-`contentEncoding`, `contentMediaType` and `contentSchema` SHALL annotate from 2019-09 on (and draft 7's pair). With `content_assertion` they SHALL assert on strings, one after the other: `contentEncoding` `base64` MUST be decoded (RFC 4648, section 4: padded, without a space), `contentMediaType` `application/json` parsed with Boost.JSON into the validation's allocator, and `contentSchema`, beside such a `contentMediaType`, applied to the document. A media type SHALL be recognised as `application/json` in any case (ASCII) and with any parameters, `charset` too: its first `;`, the blanks before it and what follows it are not looked at. It annotates as it is written; `base64` is compared as it is. Beside another encoding none asserts, and beside another media type only `contentEncoding` does. `content_assertion` MUST NOT reach the check of a schema by its meta-schema.
+`contentEncoding`, `contentMediaType` and `contentSchema` SHALL annotate from 2019-09 on (and draft 7's pair). With `content_assertion` they SHALL assert on strings, one after the other: `contentEncoding` `base64` MUST be decoded (RFC 4648, section 4: padded, without a space), `contentMediaType` `application/json` parsed with Boost.JSON into the validation's allocator, and `contentSchema`, beside such a `contentMediaType`, applied to the document. A media type SHALL be recognised as `application/json` in any case (ASCII) and with any parameters, `charset` too: its first `;`, the blanks before it and what follows it are not looked at. It annotates as it is written. `base64` SHALL be recognised in any case too (RFC 2045, section 6.1). With `content_assertion` a compile MUST refuse a schema it reaches whose `contentEncoding` is another, with `errc::unsupported_encoding`, `where` the keyword and `what` its name. Beside another media type only `contentEncoding` asserts. `content_assertion` MUST NOT reach the check of a schema by its meta-schema.
 
 The first step that fails SHALL be an error of kind `content` at its keyword, `contentSchema`'s after those of its subschemas, and the next steps are not taken: a keyword that fails, or whose step is not taken, MUST NOT annotate, and one that passes does. A place inside the document is spelled after the string's own. An error's `received()` MUST live as long as the outcome.
 
@@ -969,6 +969,14 @@ A document is one level below its string for `max_depth`, and a reference cycle 
 
 #### Scenario: JSON content with a parameter
 - **WHEN** `{"contentMediaType": "Application/JSON; charset=utf-8"}` validates `"{"` with `content_assertion`
+- **THEN** the instance is invalid with an error of kind `content`
+
+#### Scenario: An encoding that is not read
+- **WHEN** `{"contentEncoding": "gzip"}` is compiled with `content_assertion`
+- **THEN** the compile fails with `unsupported_encoding` at `/contentEncoding`, `what` being `gzip`; without the option it compiles, and the keyword annotates
+
+#### Scenario: Base64 in capitals
+- **WHEN** `{"contentEncoding": "BASE64"}` validates `"!"` with `content_assertion`
 - **THEN** the instance is invalid with an error of kind `content`
 
 #### Scenario: Another type of JSON content

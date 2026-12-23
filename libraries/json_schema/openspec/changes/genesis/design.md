@@ -547,7 +547,7 @@ with a slice of the suite passing on every target.
   Schema Object there (owner, 2026-12-23). Only the schemas that references reach are read and
   checked, not the document around them. The document is one resource, whose root node has no
   keyword and which no reference may name, so the IR's contract did not change.
-- **PD20:** how a `format` asserts (E5.5, 2026-12-23; not yet judged by the owner).
+- **PD20:** how a `format` asserts (E5.5; agreed by the owner, 2026-12-23).
   - A `format` that asserts and passes also annotates, as 2019-09 (validation, 7.2.1) and
     2020-12 (7.2.2) ask; one that fails does not.
   - 2019-09's `format` vocabulary listed `true` asserts, as its section 7.2.2 asks.
@@ -558,7 +558,7 @@ with a slice of the suite passing on every target.
     constructor in Boost 1.92; options that name another set still are.
   - `load` ignores `format_assertion` and `formats`, which a compile alone reads.
   - The emitter refuses a `format` that a vocabulary makes assert, or drops it on request.
-- **PD21:** user vocabularies (E5.6, 2026-12-23; the owner has judged only what is marked so).
+- **PD21:** user vocabularies (E5.6; agreed by the owner, 2026-12-23).
   - The IR holds a user keyword by its place in the options' vocabularies, and no pointer, so
     what compiles or emits a document is given the vocabularies of its load. The compiler refuses
     others, or none, as `unknown_vocabulary`; the emitter refuses others, and with none copies.
@@ -571,16 +571,18 @@ with a slice of the suite passing on every target.
   - A conflict of names is the program's mistake: it is looked for in each dialect the schema
     uses, whatever the schema holds, and told before the check by the meta-schema.
   - An error of `validate` ends the validation also in a branch that would not count, and
-    `is_valid` may accept before it reaches that keyword, so the two may differ there. Kept as
-    it is, with E5.14's optimizations in `is_valid` alone (owner, 2026-12-23).
+    `is_valid` may accept before it reaches that keyword, so the two may differ there. E5.14's
+    optimizations are in `is_valid` alone. The guide says what `is_valid` leaves out for speed,
+    and that tests and CI call `validate`.
   - A vocabulary of the options is known to every `$vocabulary`, and active in one that lists it
     as `false`, as an official one is.
   - User keywords active in a custom meta-schema assert when it checks a schema.
-- **PD22:** content that asserts (E5.9, 2026-12-23; the owner has judged only what is marked so).
+- **PD22:** content that asserts (E5.9; the owner has judged only what is marked so).
   - The three keywords are one instruction, `assert_content`, whose steps each fail at their own
     keyword. One that fails, and those after it, do not annotate, as in PD20.
-  - An encoding other than `base64` turns the three off, for nothing here knows what the string
-    holds. Its name is compared as it is.
+  - A compile refuses an encoding other than `base64`, `errc::unsupported_encoding`, for nothing
+    here knows what the string holds (owner, 2026-12-23; it turned the three off before). Without
+    `content_assertion` any encoding annotates. The name has no case (RFC 2045, 6.1).
   - A media type is `application/json` in any case and whatever its parameters (owner,
     2026-12-23), as `Application/JSON; charset=utf-8`: names have no case (RFC 2045, 5.1), and
     JSON's type defines no parameter, so that a `charset` has no effect (RFC 8259, 11). They are
