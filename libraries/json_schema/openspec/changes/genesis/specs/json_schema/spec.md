@@ -1105,11 +1105,19 @@ The schema's allocator, given to `load` and `compile`, SHALL hold the IR, the pl
 - **THEN** the global count is zero
 
 ### Requirement: Stated allocation exceptions
-The allocations outside the two allocators SHALL be stated on the page: the user's resolver, hook, format and vocabulary functions; Boost.Locale in the optional header; and Boost.Regex's compiled program (up to 18 global allocations for a pattern of the meta-schemas, measured on the suite; longer patterns may allocate more within the configured length and nesting limits), which the two patterns of the 2020-12 meta-schema cost each compile that checks its schema without a registry that holds it, and backtracking stack (at most `BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB per search, which ends at the step budget or at that cap, whichever comes first). The allocation test MUST measure them and the page MUST state both ceilings, never hide them.
+The allocations outside the two allocators SHALL be stated on the page: the user's resolver, hook, format and vocabulary functions; Boost.Locale in the optional header; and Boost.Regex's compiled program (up to 18 global allocations for a pattern of the meta-schemas, measured on the suite; one that is longer or that looks ahead may allocate more within the configured length and nesting limits), which the two patterns of the 2020-12 meta-schema cost each compile that checks its schema without a registry that holds it, or against a custom meta-schema that refers to it, and backtracking stack (at most `BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB per search, which ends at the step budget or at that cap, whichever comes first). The allocation test MUST measure them and the page MUST state both ceilings, never hide them.
 
 #### Scenario: A pattern's compile
 - **WHEN** the allocation test compiles `{"pattern": "^[a-z]+$"}`
 - **THEN** it reports Boost.Regex's global allocations as the stated exception, and the emitter's output and the walk's scratch in the schema's resource
+
+#### Scenario: Every dialect's suite
+- **WHEN** the allocation test compiles every case of every dialect's suite with formats and content asserted, and validates its instances
+- **THEN** no schema without a pattern allocates globally, and one with patterns stays within the stated ceilings
+
+#### Scenario: A long subject
+- **WHEN** `^(?:a|ab)*$` is searched in 100 KB of `a` that end in `!`
+- **THEN** the instance is rejected, and the search takes at most `BOOST_REGEX_MAX_BLOCKS` global allocations
 
 ### Requirement: is_valid allocates nothing on the common path
 `is_valid` SHALL allocate nothing when its work and that of the checks it calls fit in inline storage. Its inline storage SHALL hold 32 active frames including the root, 16 distinct active resources for dynamic scope, 16 evaluated marks, eight machine words of evaluated-set scratch, 32 pending pairs in an equality check and a 256-byte arena for a property name including overhead. The frame count includes applicators that do not descend into the instance. The VM and equality scratch MUST use the validation allocator when an inline buffer fills. The stated exceptions for regex and user callbacks still apply.

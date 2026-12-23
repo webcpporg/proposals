@@ -60,6 +60,7 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E5.7 | done: libFuzzer over the loader and the validation in six dialects, and the replay of its finds on every target; 36 million inputs found nothing (the plan's note says where the code differs) |
 | E5.8 | done: the harness, its transcript on every target, and the run against Bowtie, pinned at 2026.11.4 by the owner on 2026-12-23, which passes (the plan's note says where the code differs) |
 | E5.9 | done: content as assertions, base64 decoded, JSON parsed and `contentSchema` applied to it; every case of draft 7's `optional/content.json` passes; the section "Content" of the page "Formats"; mutation-checked (the plan's note says where the code differs) |
+| E5.10 | done: no global allocation in any dialect's suite, with formats and content asserted, but Boost.Regex's, measured also on subjects of 100 KB (the plan's note says where the code differs) |
 | E5.15 | done: the benchmark's two programs, not measured (the plan's note says where the code differs) |
 | E5, P | the rest not started |
 

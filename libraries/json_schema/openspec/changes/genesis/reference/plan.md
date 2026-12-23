@@ -14064,6 +14064,16 @@ $G commit -m "json_schema: content assertion, base64 and JSON decoded into the v
 
 ### Task E5.10: Allocation, over every dialect, formats and patterns
 
+> **Done 2026-12-23.** It differs from the text below, which was written for SRELL:
+>
+> - with Boost.Regex, `global_allocations` is 0 for a schema without a pattern, and within the
+>   stated ceilings for one with them: 14 for each pattern of a schema on average, 24 for the
+>   eight patterns below, `BOOST_REGEX_MAX_BLOCKS` for a search;
+> - the suite's remotes are registered, so that every case compiles but the permanent one of
+>   `optional/bignum.json`, and OpenAPI 3.0 has draft 4's cases that are Schema Objects;
+> - no path of the library had to change. A custom meta-schema is compiled by every compile, by
+>   design, and the page now says that its patterns are allocated each time.
+
 After E5.9.
 
 **Files:** Modify `test/allocation_test.cpp`.

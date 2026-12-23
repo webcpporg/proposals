@@ -189,7 +189,7 @@ header-only and unmodified.
     `boost-regex-target`), never json_schema's own macros.
 - **Allocation, stated as an exception, with a ceiling:** Boost.Regex allocates its compiled
   program (up to 18 global allocations for a pattern of the meta-schemas,
-  measured on the suite, more for longer patterns) and its backtracking stack (4 KiB blocks)
+  measured on the suite, more for one that is longer or looks ahead) and its backtracking stack (4 KiB blocks)
   through the global `operator new`, up to the ceilings above; no `operator new` replacement
   (only a program may replace it). The emitter's output and `match_results` go through the given
   allocators. Without patterns the VM scratch uses only the validation allocator and stays
