@@ -18,7 +18,7 @@ fixed: a value is never reused, and a new error takes the next one.
 |===
 | Error | Meaning
 
-| `not_a_schema` | the value is not a schema
+| `not_a_schema` | the value is not a schema, or a reference names a whole OpenAPI document
 | `invalid_keyword_value` | a keyword's value has the wrong shape, or an option is refused
 | `meta_schema_violation` | the schema is invalid against its meta-schema
 | `unknown_dialect` | the dialect is outside the validator's set, or `$schema` names no meta-schema that is found
@@ -38,6 +38,7 @@ fixed: a value is never reused, and a new error takes the next one.
 | `dangerous_regex` | the regex backend is not proven safe for the pattern
 | `schema_too_deep` | the schema nests too deeply, or applies too long a chain of schemas to one value
 | `schema_analysis_limit` | the scope analysis exhausted `max_schema_analysis_steps`
+| `unsupported_encoding` | `content_assertion` asks to check a content whose `contentEncoding` is not `base64`
 | `invalid_number` | the number cannot be represented exactly
 | `invalid_ir` | the IR breaks an invariant
 | `output_not_collected` | the output format needs more than was collected

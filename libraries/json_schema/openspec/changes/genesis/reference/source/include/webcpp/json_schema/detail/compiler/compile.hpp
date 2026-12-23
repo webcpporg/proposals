@@ -194,7 +194,7 @@ public:
      @return Nothing, or @ref errc::invalid_regex for a pattern the regex policy refuses, `where`
      its keyword's pointer and `what` the pattern; or the refusal of a user keyword that the
      options do not have (@ref errc::unknown_vocabulary) or that has no value (@ref
-     errc::invalid_ir).
+     errc::invalid_ir); or @ref errc::unsupported_encoding, as @ref lower_content.
     */
     result<void> lower_block(std::uint32_t index) {
         const ir::node_id node = plan_.blocks[index].node;
@@ -426,7 +426,7 @@ private:
             case kind::max_contains: lower_contains(node); return {};
             case kind::content_encoding:
             case kind::content_media_type:
-            case kind::content_schema: lower_content(node); return {};
+            case kind::content_schema: return lower_content(node);
             default: return {};
         }
     }
@@ -657,16 +657,21 @@ private:
     /**
      The content keywords, when the options make them assert: one `assert_content`, guarded by
      `string`, located at the first of its steps, where the first of them stands; nothing for a
-     content that nothing here reads.
+     media type that nothing here reads, and @ref errc::unsupported_encoding for such an encoding.
     */
-    void lower_content(ir::node_id node) {
+    result<void> lower_content(ir::node_id node) {
         if (!content_assertion_ || std::exchange(lowered_groups_.content, true)) {
-            return;
+            return {};
         }
         const asserted_content c = content_of(document_, node);
+        if (c.unsupported != nullptr) {
+            spell(node, *c.unsupported);
+            return make_diagnostic(errc::unsupported_encoding, where_,
+                                   text_of(document_, *c.unsupported));
+        }
         const ir::keyword* const first = c.encoding != nullptr ? c.encoding : c.media_type;
         if (first == nullptr) {
-            return;
+            return {};
         }
         lowered_content_ = c;
         const std::uint32_t at = locate(node, *first);
@@ -679,6 +684,7 @@ private:
                          .a = c.schema != nullptr ? block_of(child_of(*c.schema)) : no_block,
                          .location = at,
                      });
+        return {};
     }
 
     /**
@@ -1315,11 +1321,13 @@ private:
  a reachable cycle of references that consumes no part of the instance, and
  @ref errc::schema_too_deep for a chain of schemas applied to one value of more than
  `max_schema_depth` steps; @ref errc::schema_analysis_limit for an exhausted recheck;
- or the refusal of the first pattern or user keyword, in the walk's order, that is refused:
+ or the refusal of the first pattern, user keyword or encoding, in the walk's order, that is
+ refused:
  @ref errc::invalid_regex, @ref errc::unsupported_regex or @ref errc::dangerous_regex, `where` its
  pointer and `what` the pattern, then why in parentheses but for an invalid one;
  @ref errc::unknown_vocabulary for a user keyword that the options' vocabularies do not have at its
- place, or @ref errc::invalid_ir for one without a value, `what` its name.
+ place, or @ref errc::invalid_ir for one without a value, `what` its name; and
+ @ref errc::unsupported_encoding for a `contentEncoding` that asserts and is not `base64`.
  @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
  @throws std::length_error When a table of the plan would pass 2^32 - 1 entries, or the most its
  vector holds, which is fewer on a 32-bit target (@ref plan_index); without exceptions, the

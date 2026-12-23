@@ -170,7 +170,9 @@ public:
      from another, `where` the first keyword of the chain;
      @ref errc::schema_analysis_limit if the scope recheck exhausts its budget; then
      @ref errc::invalid_regex, @ref errc::unsupported_regex or @ref errc::dangerous_regex for the
-     first pattern refused, `where` its pointer and `what` the pattern.
+     first pattern refused, `where` its pointer and `what` the pattern; or
+     @ref errc::unsupported_encoding, with `options.content_assertion`, for a `contentEncoding`
+     nothing here reads, `where` its pointer and `what` its name.
      @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
      @throws std::length_error When a table of the plan would be full; without exceptions, the
      program ends.
@@ -223,7 +225,7 @@ public:
      @return The schema; @ref errc::invalid_ir for a document `check` refuses, or one that has a
      user keyword without a value; @ref errc::unknown_vocabulary for a user keyword the options'
      vocabularies do not have where the document says, `where` its pointer and `what` its name; or
-     the first pattern refused, as the other overloads'.
+     the first pattern or encoding refused, as the other overloads'.
      @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
      @throws std::length_error When a table of the plan would be full; without exceptions, the
      program ends.

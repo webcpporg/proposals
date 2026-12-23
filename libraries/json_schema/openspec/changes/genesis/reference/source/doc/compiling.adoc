@@ -175,9 +175,11 @@ Such a document is one whose `openapi` begins `3.0.`:
 * a reference to the document itself is `errc::not_a_schema`, and a
   validator without OpenAPI 3.0 gives `errc::unknown_dialect`.
 
-An OpenAPI 3.0 schema that refers into a document of OpenAPI 3.1 is refused.
-There a schema is a 2020-12 one, so a 2020-12 schema may refer into the
-document, whose `components` is to it an unknown keyword.
+An OpenAPI 3.0 schema that refers into a document of OpenAPI 3.1 is refused:
+`errc::meta_schema_violation` at that document's `/openapi`, or
+`errc::unknown_keyword` there when `validate_schema` is off. There a schema is a
+2020-12 one, so a 2020-12 schema may refer into the document, whose
+`components` is to it an unknown keyword.
 
 A `$schema` may also name a custom meta-schema, by the URI the `registry`
 holds it under or the `resolver` answers; one that nothing knows is

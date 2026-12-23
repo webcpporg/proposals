@@ -24,7 +24,10 @@ namespace webcpp::json_schema::detail {
 
 /** The content keywords of a node that assert, each null when it only annotates or is absent. */
 struct asserted_content {
-    /** `contentEncoding`, when it is `base64`. */
+    /** `contentEncoding`, when it is another than `base64`: then the others are null. */
+    const ir::keyword* unsupported = nullptr;
+
+    /** `contentEncoding`, when it is `base64`, in any case. */
     const ir::keyword* encoding = nullptr;
 
     /** `contentMediaType`, when it is `application/json`, however it is written. */
@@ -33,6 +36,20 @@ struct asserted_content {
     /** `contentSchema`, beside such a `contentMediaType`. */
     const ir::keyword* schema = nullptr;
 };
+
+/**
+ Whether `written` is `name` but for the case of its ASCII letters.
+
+ @param written The name as a schema writes it.
+ @param name The name, in small letters.
+ @return Whether it is.
+*/
+constexpr bool is_named(std::string_view written, std::string_view name) noexcept {
+    const auto lower = [](char c) {
+        return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
+    };
+    return std::ranges::equal(written, name, std::ranges::equal_to{}, lower);
+}
 
 /**
  Whether a media type is `application/json`, in any case and whatever its parameters.
@@ -45,21 +62,31 @@ struct asserted_content {
  @return Whether it is.
 */
 constexpr bool is_json_media_type(std::string_view written) noexcept {
-    constexpr std::string_view json = "application/json";
-    const auto lower = [](char c) {
-        return c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c;
-    };
     written.remove_suffix(written.size() - std::min(written.find(';'), written.size()));
     written.remove_suffix(written.size() - (written.find_last_not_of(" \t") + 1));
-    return std::ranges::equal(written, json, std::ranges::equal_to{}, lower);
+    return is_named(written, "application/json");
+}
+
+/**
+ The text that is the value of a keyword, or an empty one for a value of another shape.
+
+ @param document The document.
+ @param k A keyword of it.
+ @return The text, in the document.
+*/
+template <traits Traits>
+std::string_view text_of(const ir::basic_document<Traits>& document,
+                         const ir::keyword& k) noexcept {
+    const auto* const text = std::get_if<ir::text>(&k.data);
+    return text == nullptr ? std::string_view{} : document.string(text->value);
 }
 
 /**
  The content keywords of `node` that assert when the options ask for it.
 
- `base64` is compared as it is, and the media type by `is_json_media_type`. Beside a
- `contentEncoding` that is not `base64` none asserts, since nothing here knows what the string
- holds; and `contentSchema` says nothing without a `contentMediaType` (validation, section 8.5).
+ An encoding's name has no case (RFC 2045, section 6.1). Beside one that is not `base64` none
+ asserts, since nothing here knows what the string holds: a compile refuses it. `contentSchema`
+ says nothing without a `contentMediaType` (validation, section 8.5).
 
  @param document The document.
  @param node The node.
@@ -68,16 +95,13 @@ constexpr bool is_json_media_type(std::string_view written) noexcept {
 template <traits Traits>
 asserted_content content_of(const ir::basic_document<Traits>& document, ir::node_id node) noexcept {
     using kind = ir::keyword_kind;
-    const auto written = [&](const ir::keyword& k) {
-        const auto* const text = std::get_if<ir::text>(&k.data);
-        return text == nullptr ? std::string_view{} : document.string(text->value);
-    };
-    asserted_content found{.encoding = document.find(node, kind::content_encoding)};
-    if (found.encoding != nullptr && written(*found.encoding) != "base64") {
-        return {};
+    const ir::keyword* const encoding = document.find(node, kind::content_encoding);
+    if (encoding != nullptr && !is_named(text_of(document, *encoding), "base64")) {
+        return {.unsupported = encoding};
     }
+    asserted_content found{.encoding = encoding};
     const ir::keyword* const type = document.find(node, kind::content_media_type);
-    if (type != nullptr && is_json_media_type(written(*type))) {
+    if (type != nullptr && is_json_media_type(text_of(document, *type))) {
         found.media_type = type;
         found.schema = document.find(node, kind::content_schema);
     }

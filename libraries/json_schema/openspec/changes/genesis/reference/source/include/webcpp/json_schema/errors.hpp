@@ -129,6 +129,12 @@ enum class errc : int {
 
     /** A compile exhausted its budget for checking reachable dynamic scopes. */
     schema_analysis_limit = 24,
+
+    /**
+     `compile_options::content_assertion` asks to check a content whose `contentEncoding` nothing
+     here reads; `what` is its name.
+    */
+    unsupported_encoding = 25,
 };
 
 namespace detail {
@@ -162,6 +168,7 @@ inline const char* message_of(int value) noexcept {
         case errc::vocabulary_conflict: return "a user keyword's name is taken";
         case errc::duplicate_keyword: return "a keyword is under its old name and its new one";
         case errc::schema_analysis_limit: return "the schema scope analysis exhausted its budget";
+        case errc::unsupported_encoding: return "the content's encoding is not one that is read";
     }
     return "unknown webcpp.json_schema error";
 }

@@ -53,6 +53,51 @@ value nested deeper than `validate_options::max_depth` is an error of kind
 `depth_limit` at that place, and makes the instance invalid wherever in the
 schema it is (<<json_schema-limit-reached>>).
 
+[#json_schema-speed]
+=== Speed, or every check
+
+`is_valid` is the fast one: it stops as soon as it knows the verdict. It never
+accepts an invalid instance for that, but it leaves out work whose result a
+program may want to see:
+
+[cols="2,2,2"]
+|===
+| What | `is_valid` | `validate`
+
+| the errors after the first
+| not looked for
+| all in the outcome
+
+| the alternatives of an `anyOf` after one that passes
+| not run, unless an `unevaluated*` reads them
+| run
+
+| a user keyword the verdict does not need, such as one beside a `true` in an
+`anyOf`
+| not asked, so an error of its own is not seen
+| asked, and its error ends the validation
+
+| a limit in a branch the verdict does not need
+| not reached
+| reached, and the verdict is the same
+
+| the annotations
+| none
+| those `validate_options::what` asks for
+|===
+
+Three options of a compile choose between the two as well:
+
+* `validate_schema`, on by default. Off, a compile is faster, and a mistake
+  that only the meta-schema knows of, such as an empty `enum` in draft 4, goes
+  unnoticed;
+* `format_assertion` and `content_assertion`, off by default, as the drafts have
+  them. Off, a wrong `format` or content is not an error: it only annotates.
+
+In tests and in CI, call `validate`, keep `validate_schema` on, and set the same
+assertions as the program does. Where the verdict is all a program needs, as
+for each request of a server, call `is_valid`.
+
 [#json_schema-annotations]
 === Annotations
 

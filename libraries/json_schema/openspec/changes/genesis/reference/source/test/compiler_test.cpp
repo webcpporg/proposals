@@ -417,13 +417,12 @@ void the_content_is_one_instruction() {
                   "  1 assert_content base64 none ; urn:webcpp:root#/contentEncoding\n"
                   "  2 annotate string \"base64\" ; urn:webcpp:root#/contentEncoding\n"
                   "  3 ret\n");
-    // What nothing here decodes only annotates, whatever it says of its type.
-    BOOST_TEST_EQ(
-        plan(R"({"contentEncoding": "gzip", "contentMediaType": "application/json"})", asserts),
-        "block 0 urn:webcpp:root#\n"
-        "  0 annotate string \"gzip\" ; urn:webcpp:root#/contentEncoding\n"
-        "  1 annotate string \"application/json\" ; urn:webcpp:root#/contentMediaType\n"
-        "  2 ret\n");
+    // Without the option every encoding only annotates.
+    BOOST_TEST_EQ(plan(R"({"contentEncoding": "gzip", "contentMediaType": "application/json"})"),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 annotate string \"gzip\" ; urn:webcpp:root#/contentEncoding\n"
+                  "  1 annotate string \"application/json\" ; urn:webcpp:root#/contentMediaType\n"
+                  "  2 ret\n");
 }
 
 // A keyword of a user vocabulary says the types it applies to; it annotates where it stands.

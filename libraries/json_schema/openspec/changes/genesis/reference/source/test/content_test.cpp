@@ -105,14 +105,7 @@ void when_it_is_not() {
             BOOST_TEST(valid(s, boost::json::parse(other)));
         }
     }
-    // An encoding nothing here reads hides what the content is; a media type leaves the encoding.
-    BOOST_TEST(holds(R"({"contentEncoding": "base32"})", "!"));
-    BOOST_TEST(holds(R"({
-        "contentEncoding": "base32",
-        "contentMediaType": "application/json",
-        "contentSchema": false
-    })",
-                     "!"));
+    // A media type nothing here reads leaves the encoding.
     BOOST_TEST(holds(R"({"contentMediaType": "text/html", "contentSchema": false})", "{"));
     BOOST_TEST(holds(R"({"contentEncoding": "base64", "contentMediaType": "text/html"})", "ew=="));
     BOOST_TEST(!holds(R"({"contentEncoding": "base64", "contentMediaType": "text/html"})", "{"));
@@ -189,8 +182,65 @@ void what_only_looks_like_json() {
             BOOST_LIGHTWEIGHT_TEST_OSTREAM << "read as JSON: " << type << '\n';
         }
     }
-    // The name of an encoding is compared as it is.
-    BOOST_TEST(holds(R"({"contentEncoding": "BASE64"})", "!"));
+}
+
+// The name of an encoding has no case either (RFC 2045, section 6.1).
+void base64_in_any_case() {
+    for (const std::string_view name : {"base64", "Base64", "BASE64", "bAsE64"}) {
+        const js::schema s = compiled(R"({"contentEncoding": ")" + std::string(name) +
+                                      R"(", "contentMediaType": "application/json"})");
+        const bool read = !valid(s, "!") && !valid(s, "ew==") && valid(s, "e30=");
+        BOOST_TEST(read);
+        if (!read) {
+            BOOST_LIGHTWEIGHT_TEST_OSTREAM << "not decoded: " << name << '\n';
+        }
+    }
+}
+
+// What a compile with `options` answers: "ok", or the refusal's code, place and text.
+std::string answer(std::string_view text, const js::compile_options& options = asserts) {
+    const auto schema = validator.compile(boost::json::parse(text), options);
+    if (schema) {
+        return "ok";
+    }
+    return schema.error().code.message() + " | " + std::string(schema.error().where) + " | " +
+           std::string(schema.error().what);
+}
+
+// An encoding nothing here reads leaves the content unknown, so a schema that asks to check it is
+// refused where it names it, and one that only describes it is not.
+void an_encoding_nothing_reads() {
+    const std::string refused = "the content's encoding is not one that is read | ";
+    for (const std::string_view name :
+         {"", "base32", "base16", "base64url", "gzip", "binary", "base64 ", "base64;", "BASE6"}) {
+        const std::string text = R"({"contentEncoding": ")" + std::string(name) + R"("})";
+        BOOST_TEST_EQ(answer(text), refused + "/contentEncoding | " + std::string(name));
+        BOOST_TEST_EQ(answer(text, {}), "ok");
+        BOOST_TEST(holds(text, "!", {}));
+    }
+    const std::string_view beside_others = R"({
+        "contentSchema": false,
+        "contentMediaType": "text/plain",
+        "contentEncoding": "gzip"
+    })";
+    BOOST_TEST_EQ(answer(beside_others), refused + "/contentEncoding | gzip");
+    const std::string_view inside = R"({
+        "properties": {"a/b": {"anyOf": [true, {"contentEncoding": "x"}]}}
+    })";
+    BOOST_TEST_EQ(answer(inside), refused + "/properties/a~1b/anyOf/1/contentEncoding | x");
+    const std::string_view in_a_resource = R"({
+        "$ref": "urn:a",
+        "$defs": {"a": {"$id": "urn:a", "contentEncoding": "x"}}
+    })";
+    BOOST_TEST_EQ(answer(in_a_resource), refused + "urn:a#/contentEncoding | x");
+    // Not where no instance is asked, nor in a dialect that has no such keyword.
+    BOOST_TEST_EQ(answer(R"({"$defs": {"a": {"contentEncoding": "gzip"}}})"), "ok");
+    js::compile_options older = asserts;
+    older.default_dialect = js::dialect::draft6;
+    BOOST_TEST_EQ(answer(R"({"contentEncoding": "gzip"})", older), "ok");
+    older.default_dialect = js::dialect::draft7;
+    BOOST_TEST_EQ(answer(R"({"contentEncoding": "gzip"})", older),
+                  refused + "/contentEncoding | gzip");
 }
 
 // Each dialect asserts the keywords it has: `contentSchema` is of 2019-09 and after, the two others
@@ -577,13 +627,18 @@ void the_check_of_a_schema() {
     const auto meta = js::parse(R"({
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "$id": "urn:m",
-        "properties": {"default": {"contentMediaType": "application/json"}}
+        "properties": {
+            "default": {"contentMediaType": "application/json"},
+            "title": {"contentEncoding": "gzip"}
+        }
     })");
     BOOST_TEST(registry.add("urn:m", *meta).has_value());
     js::compile_options options = asserts;
     options.registry = &registry;
     BOOST_TEST(
-        validator.compile(boost::json::parse(R"({"$schema": "urn:m", "default": "{"})"), options)
+        validator
+            .compile(boost::json::parse(R"({"$schema": "urn:m", "default": "{", "title": "!"})"),
+                     options)
             .has_value());
 }
 
@@ -594,6 +649,8 @@ int main() {
     when_it_is_not();
     json_however_it_is_written();
     what_only_looks_like_json();
+    base64_in_any_case();
+    an_encoding_nothing_reads();
     in_each_dialect();
     its_numbers_are_exact();
     where_an_error_is();

@@ -108,15 +108,16 @@ member `a` of the document in the string `/payload`. That pointer finds
 nothing in the instance; `received()` has the value, for as long as the
 outcome lives.
 
-The media type is recognised in any case and with any parameters, as in
-`Application/JSON; charset=utf-8`. The parameters are not looked at: the type
-defines none, and the text is read as UTF-8 whatever a `charset` says. A type
-that builds on JSON, such as `application/problem+json`, is another media type.
-`base64` is compared as it is.
+Neither name is case sensitive (RFC 2045, sections 5.1 and 6.1): `BASE64` is
+`base64`, and `Application/JSON; charset=utf-8` is `application/json`. The
+parameters of a media type are not looked at: JSON's defines none, and the text
+is read as UTF-8 whatever a `charset` says. A type that builds on JSON, such as
+`application/problem+json`, is another media type.
 
-Beside any other encoding none of the three asserts, since json_schema does
-not know what the string holds; beside any other media type the encoding alone
-does. What does not assert annotates, and so does what asserts and passes.
+With the option, a compile refuses any other encoding, as `gzip`, with
+`errc::unsupported_encoding` at the keyword: json_schema could check nothing of
+what the string holds. Beside any other media type the encoding alone asserts.
+What does not assert annotates, and so does what asserts and passes.
 
 As `format_assertion`, the option is about the instances of a schema: the
 meta-schema that checks the schema itself never reads content because of it.
