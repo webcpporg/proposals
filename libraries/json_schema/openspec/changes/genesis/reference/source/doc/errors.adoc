@@ -70,15 +70,17 @@ include::{examples}/json_schema_allocators.cpp[tag=allocators,indent=0]
 include::{examples}/json_schema_allocators.expected[]
 ----
 
-Nothing else allocates, as `allocation_test.cpp` measures over the suite,
-but one stated exception: Boost.Regex allocates a pattern's compiled program,
-and a search's backtracking stack, through the global `operator new`. A
-compile takes from 7 global allocations for the shortest pattern to 18 for
-the longest of the 2020-12 meta-schema, more for a longer one, about 330
-bytes for each byte of the pattern, bounded by `regex_limits.max_length`; a
-search takes at most `BOOST_REGEX_MAX_BLOCKS` blocks of 4 KiB, and ends as a
-limit at its step budget or at that cap, whichever comes first
-(<<json_schema-regex>>). The 2020-12 meta-schema, which a compile checks its
-schema against, holds two patterns: 27 global allocations for each compile,
-or for the first one given a registry. A schema without a pattern allocates
-nothing globally itself.
+Nothing else allocates, as `allocation_test.cpp` measures over the suite of
+every dialect, with formats and content that assert, but one stated exception:
+Boost.Regex allocates a pattern's compiled program, and a search's backtracking
+stack, through the global `operator new`. A compile's allocations grow with the
+pattern's length and with what it holds: 5 for a plain word, 18 for the longest
+pattern of the 2020-12 meta-schema, and 24 for one of 26 bytes that looks ahead
+twice; about 330 bytes for each byte of the pattern, bounded by
+`regex_limits.max_length`. A search takes at most `BOOST_REGEX_MAX_BLOCKS`
+blocks of 4 KiB, and ends as a limit at its step budget or at that cap,
+whichever comes first (<<json_schema-regex>>). The 2020-12 meta-schema, which a
+compile checks its schema against, holds two patterns: 27 global allocations
+for each compile, or for the first one given a registry. A custom meta-schema
+that refers to it costs them in every compile, since no registry keeps it. A
+schema without a pattern allocates nothing globally itself.

@@ -272,7 +272,7 @@ webcpp.run openapi : openapi_test.cpp ;
 webcpp.run suite_runner : suite/runner_test.cpp ;
 
 # What json_schema allocates outside the given allocators, over the suite's
-# 2020-12 cases, and hostile input as values.
+# cases of every dialect, and hostile input as values.
 webcpp.run allocation : allocation_test.cpp
   : <library>/webcpp/third_party//json-schema-test-suite ;
 webcpp.run hostile : hostile_test.cpp : $(.deep) ;

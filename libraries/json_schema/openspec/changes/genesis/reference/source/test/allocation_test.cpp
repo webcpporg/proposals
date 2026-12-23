@@ -5,10 +5,11 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 // What json_schema allocates outside the two allocators it is given (spec 14), counted by the
-// global operator new replaced here, over every case of the 2020-12 suite: a schema without a
-// pattern, parsed, compiled and validated, allocates nothing globally; a schema with one allocates
-// globally only Boost.Regex's compiled program and backtracking stack, the stated exception, which
-// this test measures. It also checks the VM's inline frame capacity and the URL policy.
+// global operator new replaced here, over every case of every dialect's suite, formats and content
+// asserted: a schema without a pattern, parsed, compiled and validated, allocates nothing globally;
+// a schema with one allocates globally only Boost.Regex's compiled program and backtracking stack,
+// the stated exception, which this test measures, also on long subjects. It also checks the VM's
+// inline frame capacity and the URL policy.
 
 #include <webcpp/json_schema.hpp>
 
@@ -22,6 +23,7 @@
 #include <boost/static_string/static_string.hpp>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -151,11 +153,39 @@ class malloc_resource final : public std::pmr::memory_resource {
     }
 };
 
+namespace suite = webcpp::test::suite;
+
+/** A dialect, and the suite's directory whose cases are its samples. */
+struct dialect_samples {
+    std::string_view name;
+    std::string_view directory;
+    js::dialect tag;
+};
+
+constexpr auto dialects = std::to_array<dialect_samples>({
+    {.name = "draft2020-12", .directory = "draft2020-12", .tag = js::dialect::draft2020_12},
+    {.name = "draft2019-09", .directory = "draft2019-09", .tag = js::dialect::draft2019_09},
+    {.name = "draft7", .directory = "draft7", .tag = js::dialect::draft7},
+    {.name = "draft6", .directory = "draft6", .tag = js::dialect::draft6},
+    {.name = "draft4", .directory = "draft4", .tag = js::dialect::draft4},
+    {.name = "openapi3-0", .directory = "draft4", .tag = js::dialect::openapi3_0},
+});
+
 /** A case of the suite: its schema and its instances, as text. */
 struct sample {
     std::string schema;
     std::vector<std::string> instances;
+    /** Whether a meta-schema of the suite's own checks it, which no registry keeps. */
+    bool custom_meta_schema;
 };
+
+/** Whether the root of `schema` names one of the suite's own meta-schemas. */
+bool names_custom_meta_schema(const boost::json::value& schema) {
+    const auto* object = schema.if_object();
+    const auto* name = object != nullptr ? object->if_contains("$schema") : nullptr;
+    return name != nullptr && name->is_string() &&
+           name->get_string().starts_with("http://localhost:1234/");
+}
 
 /**
  The distinct patterns of `ir`, each one Boost.Regex compiled: those of every document the schema
@@ -178,15 +208,25 @@ std::size_t patterns_of(const js::ir::document& ir) {
     return texts.size();
 }
 
-/** Every case of the suite, read before counting starts. */
-std::vector<sample> read_samples() {
+/**
+ Every case of a dialect, required and optional, read before counting starts.
+
+ Tip: OpenAPI 3.0 has no suite; its samples are the required cases of draft 4 whose schemas are
+ Schema Objects.
+*/
+std::vector<sample> read_samples(const dialect_samples& of) {
     std::vector<sample> samples;
-    webcpp::test::suite::for_each_case(
-        WEBCPP_TEST_JSON_SCHEMA_TEST_SUITE, "draft2020-12",
-        [&](const std::string& /*file*/, const boost::json::object& c) {
+    suite::for_each_case(
+        WEBCPP_TEST_JSON_SCHEMA_TEST_SUITE, of.directory,
+        [&](const std::string& file, const boost::json::object& c) {
+            if (of.tag == js::dialect::openapi3_0 &&
+                (file.starts_with("optional/") || !suite::schema_object_only(c.at("schema")))) {
+                return;
+            }
             sample s{
                 .schema = boost::json::serialize(c.at("schema")),
                 .instances = {},
+                .custom_meta_schema = names_custom_meta_schema(c.at("schema")),
             };
             for (const auto& t : c.at("tests").as_array()) {
                 s.instances.push_back(boost::json::serialize(t.as_object().at("data")));
@@ -198,7 +238,9 @@ std::vector<sample> read_samples() {
 
 /** What the samples with patterns allocated globally: the stated exception, measured. */
 struct exception_measured {
-    std::size_t compiles = 0;
+    std::size_t compiled = 0;
+    std::size_t refused = 0;
+    std::size_t with_patterns = 0;
     std::size_t most_per_pattern = 0;
     std::size_t most_per_validation = 0;
 };
@@ -354,6 +396,180 @@ void emitting_allocates_nothing_globally() {
     BOOST_TEST_EQ(defaults.live, 0U);
 }
 
+/** The two resources a compile and a validation are given, over memory no operator new gives. */
+struct given_memory {
+    malloc_resource upstream;
+    webcpp::test::counting_resource schema{&upstream};
+    webcpp::test::counting_resource validation{&upstream};
+
+    std::pmr::polymorphic_allocator<std::byte> schema_alloc{&schema};
+    std::pmr::polymorphic_allocator<std::byte> validation_alloc{&validation};
+};
+
+/** Compiles one sample and validates its instances, counting what each allocates globally. */
+void measure(const js::validator& validator, const js::compile_options& options, const sample& s,
+             const given_memory& memory, exception_measured& regex) {
+    counting = true;
+    const std::size_t before_compile = global_allocations;
+    const auto text = js::parse(s.schema, memory.schema_alloc);
+    const auto schema = validator.compile(*text, options, memory.schema_alloc);
+    const std::size_t by_compile = global_allocations - before_compile;
+    counting = false;  // what follows is the test's own
+    if (!schema) {
+        ++regex.refused;
+        return;
+    }
+    ++regex.compiled;
+    // Each compile compiles a custom meta-schema too, with the two patterns of the official one.
+    const std::size_t patterns = patterns_of(schema->ir()) + (s.custom_meta_schema ? 2 : 0);
+    counting = true;
+    const std::size_t before_validation = global_allocations;
+    for (const std::string& i : s.instances) {
+        const auto instance = js::parse(i, memory.validation_alloc);
+        (void)schema->validate(instance->value, {.what = js::collect::errors_and_annotations},
+                               memory.validation_alloc);
+        (void)schema->is_valid(instance->value, js::validate_options(), memory.validation_alloc);
+    }
+    counting = false;
+    const std::size_t by_validation = global_allocations - before_validation;
+    if (patterns != 0) {
+        ++regex.with_patterns;
+        // rounded up: a pattern's share of its schema's compile
+        const std::size_t per_pattern = (by_compile + patterns - 1) / patterns;
+        regex.most_per_pattern = std::max(regex.most_per_pattern, per_pattern);
+        regex.most_per_validation = std::max(regex.most_per_validation, by_validation);
+    } else if (!BOOST_TEST_EQ(by_compile + by_validation, 0U)) {
+        std::printf("global allocations: %zu compiling, %zu validating %s\n", by_compile,
+                    by_validation, s.schema.c_str());
+    }
+}
+
+// Every case of a dialect's suite, with formats and content asserted.
+void the_suite_of(const dialect_samples& of) {
+    const std::vector<sample> samples = read_samples(of);
+    const js::validator validator;
+    const given_memory memory;
+    js::registry registry(memory.schema_alloc);
+    BOOST_TEST(suite::add_remotes(registry, WEBCPP_TEST_JSON_SCHEMA_TEST_SUITE));
+    const js::compile_options options{
+        .registry = &registry,
+        .default_dialect = of.tag,
+        .format_assertion = true,
+        .content_assertion = true,
+    };
+    // The meta-schema that a compile checks its schema against, compiled before the count, and
+    // those of the documents it refers to, which may be of another dialect: their patterns are the
+    // exception too, once for a registry.
+    for (const dialect_samples& each : dialects) {
+        js::compile_options first = options;
+        first.default_dialect = each.tag;
+        BOOST_TEST(
+            validator.compile(boost::json::object(), first, memory.schema_alloc).has_value());
+    }
+    exception_measured regex;
+    for (const sample& s : samples) {
+        measure(validator, options, s, memory, regex);
+    }
+    std::printf(
+        "%s: %zu compiled, %zu refused, %zu with patterns, at most %zu global allocations a "
+        "pattern, %zu a case's validations\n",
+        std::string(of.name).c_str(), regex.compiled, regex.refused, regex.with_patterns,
+        regex.most_per_pattern, regex.most_per_validation);
+    // The stated exception's ceilings (Limits): a pattern's compile, the mean of a schema's
+    // measured over the suite, most for the two of the 2020-12 meta-schema, 9 and 18 allocations;
+    // and a search's backtracking stack, Boost's block cap.
+    BOOST_TEST(regex.with_patterns > 0);
+    BOOST_TEST(regex.most_per_pattern <= 14U);
+    BOOST_TEST(regex.most_per_validation <= std::size_t{BOOST_REGEX_MAX_BLOCKS});
+    // The one schema refused has a bound that decimal64_t cannot hold, in every suite.
+    BOOST_TEST_EQ(regex.refused, of.tag == js::dialect::openapi3_0 ? 0U : 1U);
+    BOOST_TEST(regex.compiled > 90);
+    BOOST_TEST(memory.schema.allocations > 0);
+}
+
+/** A pattern, and the end of the subjects of 1 KB and 100 KB searched for it, all `fill` before. */
+struct pattern_case {
+    std::string pattern;
+    char fill;
+    std::string_view tail;
+    /** Whether the pattern is found in the subjects. */
+    bool found;
+};
+
+/** The first words of 36 whose alternation is at most 200 bytes. */
+std::string alternation_of_200_bytes() {
+    static constexpr auto words = std::to_array<std::string_view>({
+        "alpha",  "bravo",    "charlie", "delta",  "echo",    "foxtrot",  "golf",    "hotel",
+        "india",  "juliett",  "kilo",    "lima",   "mike",    "november", "oscar",   "papa",
+        "quebec", "romeo",    "sierra",  "tango",  "uniform", "victor",   "whiskey", "xray",
+        "yankee", "zulu",     "amber",   "basalt", "cobalt",  "dolomite", "emerald", "feldspar",
+        "garnet", "hematite", "iolite",  "jasper",
+    });
+    std::string out = "(?:";
+    for (const std::string_view word : words) {
+        if (out.size() + word.size() + 2 > 200) {
+            break;
+        }
+        if (out.size() > 3) {
+            out += '|';
+        }
+        out += word;
+    }
+    return out + ")";
+}
+
+// Patterns of every shape, searched on long subjects.
+void patterns_on_long_subjects() {
+    const std::vector<pattern_case> cases{
+        {.pattern = "^[a-z]+$", .fill = 'a', .tail = "", .found = true},
+        {.pattern = R"(\p{Letter}+)", .fill = 'z', .tail = "\xc3\xa9", .found = true},
+        {.pattern = alternation_of_200_bytes(), .fill = 'x', .tail = "zulu", .found = true},
+        {.pattern = R"(^(?=.*\d)(?=.*[a-z]).{8,}$)", .fill = 'a', .tail = "1", .found = true},
+        {.pattern = R"((\d{4})-(\d{2})-(\d{2}))", .fill = 'x', .tail = "2026-10-09", .found = true},
+        {.pattern = "xyzzy", .fill = 'x', .tail = "xyzzy", .found = true},
+        {.pattern = "^(?:a|ab)*$", .fill = 'a', .tail = "!", .found = false},
+        {
+            .pattern = R"((?<y>\d{4})-(?<m>\d{2})-(?<d>\d{2}))",
+            .fill = 'x',
+            .tail = "2026-10-09",
+            .found = true,
+        },
+    };
+    const js::validator validator;
+    const given_memory memory;
+    js::registry registry(memory.schema_alloc);
+    const js::compile_options options{.registry = &registry};
+    (void)validator.compile(boost::json::object(), options, memory.schema_alloc);
+    for (const pattern_case& c : cases) {
+        const boost::json::value source = boost::json::object{{"pattern", c.pattern}};
+        std::size_t before = global_allocations;
+        counting = true;
+        const auto schema = validator.compile(source, options, memory.schema_alloc);
+        counting = false;
+        const std::size_t by_compile = global_allocations - before;
+        // the program, most for the one that looks ahead twice
+        BOOST_TEST_LE(by_compile, 24U);
+        if (!BOOST_TEST(schema.has_value())) {
+            continue;
+        }
+        for (const std::size_t size : {std::size_t{1024}, std::size_t{102400}}) {
+            const boost::json::value subject(std::string(size - c.tail.size(), c.fill) +
+                                             std::string(c.tail));
+            before = global_allocations;
+            counting = true;
+            const bool valid =
+                schema->is_valid(subject, js::validate_options(), memory.validation_alloc);
+            counting = false;
+            const std::size_t by_search = global_allocations - before;
+            std::printf("%s: %zu global allocations to compile, %zu to search %zu bytes\n",
+                        c.pattern.c_str(), by_compile, by_search, size);
+            BOOST_TEST_EQ(valid, c.found);
+            BOOST_TEST_LE(by_search, std::size_t{BOOST_REGEX_MAX_BLOCKS});
+        }
+    }
+    BOOST_TEST_EQ(memory.validation.live, 0U);
+}
+
 }  // namespace
 
 int main() {
@@ -361,64 +577,9 @@ int main() {
     resolving_allocates_nothing();
     flag_frames_start_inline();
     content_allocates_nothing_globally();
-    const std::vector<sample> samples = read_samples();
-    const js::validator_for<js::draft2020_12> validator;
-    malloc_resource upstream;
-    webcpp::test::counting_resource schema_memory(&upstream);
-    webcpp::test::counting_resource validation_memory(&upstream);
-    const std::pmr::polymorphic_allocator<std::byte> schema_alloc(&schema_memory);
-    const std::pmr::polymorphic_allocator<std::byte> validation_alloc(&validation_memory);
-    std::size_t compiled = 0;
-    exception_measured regex;
-    // The meta-schema every compile checks its schema against, compiled before the count: its two
-    // patterns are the exception too, once for a registry.
-    js::registry registry(schema_alloc);
-    const js::compile_options options{.registry = &registry};
-    (void)validator.compile(boost::json::value(true), options, schema_alloc);
-    counting = true;
-    for (const sample& s : samples) {
-        const std::size_t before_compile = global_allocations;
-        const auto text = js::parse(s.schema, schema_alloc);
-        const auto schema = validator.compile(*text, options, schema_alloc);
-        const std::size_t by_compile = global_allocations - before_compile;
-        if (!schema) {
-            continue;  // a known failure until its track
-        }
-        ++compiled;
-        counting = false;  // the test's own
-        const std::size_t patterns = patterns_of(schema->ir());
-        counting = true;
-        const std::size_t before_validation = global_allocations;
-        for (const std::string& i : s.instances) {
-            const auto instance = js::parse(i, validation_alloc);
-            (void)schema->validate(instance->value, {.what = js::collect::errors_and_annotations},
-                                   validation_alloc);
-            (void)schema->is_valid(instance->value, js::validate_options(), validation_alloc);
-        }
-        const std::size_t by_validation = global_allocations - before_validation;
-        if (patterns != 0) {
-            ++regex.compiles;
-            // rounded up: a pattern's share of its schema's compile
-            const std::size_t per_pattern = (by_compile + patterns - 1) / patterns;
-            regex.most_per_pattern = std::max(regex.most_per_pattern, per_pattern);
-            regex.most_per_validation = std::max(regex.most_per_validation, by_validation);
-        } else if (!BOOST_TEST_EQ(by_compile + by_validation, 0U)) {
-            std::printf("global allocations: %zu compiling, %zu validating %s\n", by_compile,
-                        by_validation, s.schema.c_str());
-        }
+    patterns_on_long_subjects();
+    for (const dialect_samples& each : dialects) {
+        the_suite_of(each);
     }
-    counting = false;
-    std::printf(
-        "schemas with patterns: %zu compiled, at most %zu global allocations a pattern, "
-        "%zu a case's validations\n",
-        regex.compiles, regex.most_per_pattern, regex.most_per_validation);
-    // The stated exception's ceilings (Limits): a pattern's compile, the mean of a schema's
-    // measured over the suite, most for the two of the 2020-12 meta-schema, 9 and 18 allocations;
-    // and a search's backtracking stack, Boost's block cap.
-    BOOST_TEST(regex.compiles > 0);
-    BOOST_TEST(regex.most_per_pattern <= 14U);
-    BOOST_TEST(regex.most_per_validation <= std::size_t{BOOST_REGEX_MAX_BLOCKS});
-    BOOST_TEST(compiled > 300);
-    BOOST_TEST(schema_memory.allocations > 0);
     return boost::report_errors();
 }
