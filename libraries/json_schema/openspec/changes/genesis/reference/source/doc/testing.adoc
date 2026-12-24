@@ -69,4 +69,40 @@ compares the JSON Schema implementations of many languages. Its transcript is
 an example, checked on every target; `b2 libs/json_schema/bowtie//bowtie` runs
 Bowtie itself against the harness's container.
 
+[#json_schema-proofs]
+=== What proves each guarantee
+
+[cols="1,4",options="header"]
+|===
+| Guarantee | Proven by
+
+| <<json_schema-invariant-1,1>>
+| `threads`: eight threads that validate with one compiled schema at once, also
+  under ThreadSanitizer, in the lane `threads-tsan`
+
+| <<json_schema-invariant-2,2>>
+| the runner of each dialect, on every test of the suite; `suite-optimized`;
+  the lane `fuzz`, on what nobody wrote
+
+| <<json_schema-invariant-3,3>>
+| `allocation`: nested applicators up to the inline scratch without one
+  allocation, and every test of the suite without a global one but a
+  pattern's
+
+| <<json_schema-invariant-4,4>>
+| `hostile`, `equality`, `deep_copy`, `emitter` and `equivalent`, on values and
+  schemas tens of thousands of levels deep and more, in the stack each target
+  gives by default
+
+| <<json_schema-invariant-5,5>>
+| the lint, by `meta/include-boundaries.json`: no header may include a clock, a
+  file or a network
+
+| <<json_schema-invariant-6,6>>
+| `hostile`, and `regex_without_exceptions`
+
+| <<json_schema-invariant-7,7>>
+| `validate`, on an `anyOf` whose alternatives nest and fail
+|===
+
 The matrix of every lane is at https://webcpporg.github.io/report/.

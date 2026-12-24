@@ -30,19 +30,21 @@ lists every name the headers declare.
 
 include::introduction.adoc[]
 
+include::dialects.adoc[]
+
 include::compiling.adoc[]
 
 include::validating.adoc[]
 
-include::formats.adoc[]
-
-include::vocabularies.adoc[]
-
 include::output.adoc[]
+
+include::formats.adoc[]
 
 include::numbers.adoc[]
 
 include::references.adoc[]
+
+include::vocabularies.adoc[]
 
 include::emitting.adoc[]
 

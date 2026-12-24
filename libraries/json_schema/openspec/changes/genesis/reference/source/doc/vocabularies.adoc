@@ -45,6 +45,16 @@ keyword's value (<<json_schema-annotations>>); `false` by default
 An instance that does not satisfy it is an error of kind `error_kind::user`,
 whose `keyword()` is the name and whose `expected()` is the keyword's value.
 
+[source]
+----
+include::{examples}/json_schema_vocabulary.cpp[tag=vocabulary,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_vocabulary.expected[]
+----
+
 [#json_schema-active-vocabularies]
 === Where a vocabulary is active
 
@@ -53,7 +63,7 @@ where they are read:
 
 * `activation::always`, the default: in every resource, of any dialect;
 * `activation::when_declared`: only in a resource read by a custom
-  meta-schema (<<json_schema-dialects>>) whose `$vocabulary` lists the
+  meta-schema (<<json_schema-custom-meta-schemas>>) whose `$vocabulary` lists the
   vocabulary's `uri`, whether as `true` or as `false`.
 
 Elsewhere its keywords are unknown ones. A `$vocabulary` that requires the

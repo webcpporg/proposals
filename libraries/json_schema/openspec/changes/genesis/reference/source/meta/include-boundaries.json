@@ -4,6 +4,22 @@
             "headers": [
                 "include/webcpp/json_schema.hpp",
                 "include/webcpp/json_schema/*.hpp",
+                "include/webcpp/json_schema/*/*.hpp",
+                "include/webcpp/json_schema/detail/*/*.hpp"
+            ],
+            "must-not-include": [
+                "chrono", "ctime", "time.h", "sys/", "unistd.h",
+                "filesystem", "fstream", "iostream", "cstdio", "stdio.h",
+                "random", "thread", "emscripten", "wasi/",
+                "boost/asio", "boost/beast", "boost/chrono", "boost/cobalt", "boost/date_time",
+                "boost/filesystem", "boost/process", "boost/random"
+            ],
+            "why": "the library touches no network, no disk and no clock (guarantee 5), and starts no thread"
+        },
+        {
+            "headers": [
+                "include/webcpp/json_schema.hpp",
+                "include/webcpp/json_schema/*.hpp",
                 "include/webcpp/json_schema/detail/memory/*.hpp"
             ],
             "must-not-include": [

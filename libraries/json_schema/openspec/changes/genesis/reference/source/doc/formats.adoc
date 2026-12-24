@@ -84,6 +84,19 @@ The default set is code a program carries only when it uses it: about 350 KB
 natively and 490 KB on wasm32-wasip2, optimized. One whose every load and
 compile names its set, or none with `.formats = {}`, leaves it out.
 
+[source]
+----
+include::{examples}/json_schema_formats.cpp[tag=formats,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_formats.expected[]
+----
+
+The same date passes, then fails once `format` asserts; the last two lines are
+a format of the program's own, `even-length`.
+
 [#json_schema-content]
 == Content
 
@@ -109,6 +122,19 @@ keyword, and the next ones are not taken. The errors of the subschemas of
 member `a` of the document in the string `/payload`. That pointer finds
 nothing in the instance; `received()` has the value, for as long as the
 outcome lives.
+
+[source]
+----
+include::{examples}/json_schema_content.cpp[tag=content,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_content.expected[]
+----
+
+The first error is in the JSON that the string holds, and its location goes on
+from the string's own.
 
 Neither name is case sensitive (RFC 2045, sections 5.1 and 6.1): `BASE64` is
 `base64`, and `Application/JSON; charset=utf-8` is `application/json`. The
