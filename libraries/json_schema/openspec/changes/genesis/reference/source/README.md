@@ -9,6 +9,11 @@ validates any number of instances against it, from any number of threads,
 answering a boolean (`is_valid`) or a structured outcome (`validate`) that
 renders as the specification's output formats.
 
+It reads the drafts 4, 6 and 7, 2019-09, 2020-12 and the Schema Objects of
+OpenAPI 3.0, and writes a compiled schema in any of them. The page says which
+tests of the official JSON-Schema-Test-Suite each dialect passes, every one it
+does not and why, and how fast it is beside two other validators.
+
 Its names are in the namespace `webcpp::json_schema`. Every operation that
 can fail returns its error as a value, a `result` whose error names where the
 failure happened; the library works without exceptions. It allocates only
@@ -33,6 +38,10 @@ builds and runs the tests natively.
 the toolsets that `user-config.jam` registers against wasi-sdk, and
 `toolset=emscripten` for Emscripten, whose programs run under node. A b2
 project uses json_schema through `/webcpp/json_schema//json_schema`.
+
+[bowtie/README.md](bowtie/README.md) says how to run
+[Bowtie](https://bowtie.report) against the library, and
+[benchmark/README.md](benchmark/README.md) how to measure it again.
 
 ## Documentation
 

@@ -49,7 +49,7 @@ change is checked against.
   is proposed to the owner and applied in one change to every open branch.
   Appending a value to `keyword_kind`, `errc` or `error_kind` is not a change
   of the contract; reusing or reordering one is forbidden.
-- **The errors are fixed.** `errc`'s values 1 to 24 never change and are
+- **The errors are fixed.** `errc`'s values 1 to 26 never change and are
   never reused; a new error takes the next value. The category's name,
   `webcpp.json_schema`, and its identity, `0x6a736368656d6100`, never change
   either. `test/errors_test.cpp` pins them.
@@ -105,10 +105,18 @@ change is checked against.
   The corpus is made from the suite at each run and never committed.
 - **Bowtie's version.** `bowtie/README.md` alone pins it. The target
   `libs/json_schema/bowtie//bowtie` is no lane, since the CI has no Bowtie.
-- **The benchmark's machine.** The benchmark is run on demand on the owner's
-  machine, never in CI, whose machines are not stable enough to time. The
-  owner commits its results; the page's table and chart are generated from
-  them, never typed by hand.
+- **The benchmark.** `benchmark/README.md` alone pins the versions of what it
+  compares. jsonschema-benchmark has no licence, so `benchmark/run.py`
+  downloads it when it runs and nothing of it enters this repository. It runs
+  on demand on the owner's machine, never in CI, whose machines are not stable
+  enough to time, and with nothing else running. The owner commits its
+  results, `benchmark/results.json`.
+- **What the page generates.** `doc/benchmark.adoc` is
+  `benchmark/report.py`'s, from the results; `doc/known_failures.adoc` is
+  `doc/known_failures.py`'s, from the lists of known failures;
+  `doc/counts.py` counts the suite's tests when the page is built. The lane
+  `oracle` refuses a file that is not what its generator writes: run the
+  generator, never edit the file.
 
 ## Recording the known failures
 
