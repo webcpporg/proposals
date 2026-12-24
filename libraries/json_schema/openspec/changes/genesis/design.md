@@ -270,9 +270,12 @@ checks) informs this one; no code is copied or linked. It is only run, as a benc
 
 ### D8. Benchmark and compliance references
 
-The benchmark is sourcemeta's jsonschema-benchmark (37 schemas) against pinned Blaze and ajv,
-natively and under wasmtime, run on demand on the owner's machine (never in CI); `b2` writes
-`benchmark/results.json`, and the page's table and chart are generated from it, never typed.
+The benchmark is sourcemeta's jsonschema-benchmark (37 schemas) against pinned Blaze and ajv, run
+on demand on the owner's machine (never in CI). The three run in Linux containers, json_schema built
+there by Blaze's compiler with Blaze's options, and json_schema also natively and under wasmtime
+(owner, 2026-12-24). `b2` writes `benchmark/results.json`, and the page's tables and chart are
+generated from it, never typed. The benchmark has no licence, so it is downloaded when it is run and
+nothing of it is copied; only webcpp's results are published (owner, 2026-12-24).
 Bowtie is the compliance reference: a harness speaking IHOP over standard input and output.
 
 ### D9. One engine, compiled at runtime
@@ -670,4 +673,3 @@ Rollback: the change is a proposal; withdrawing it archives
 - PD20, and whether a schema under 2020-12's `format-assertion` vocabulary is to be refused for
   a format the set does not hold: that dialect asks for a failure (validation, 7.2.3), and
   this specification annotates, which the owner kept for now on 2026-12-23.
-- jsonschema-benchmark's missing licence, the benchmark's pins (its commit, Blaze, ajv).

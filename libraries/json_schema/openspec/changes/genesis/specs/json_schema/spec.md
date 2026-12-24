@@ -1280,7 +1280,7 @@ Tests SHALL prove: an instance nested 100,000 levels gives `depth_limit` without
 - **THEN** its output equals its `.expected`
 
 ### Requirement: Benchmark
-`b2 libs/json_schema/benchmark//benchmark`, never part of `test`, SHALL run sourcemeta's jsonschema-benchmark against pinned Blaze and ajv, natively and under wasmtime, on the owner's machine, writing `benchmark/results.json` (median timings per schema, machine, date, every version). The page's table and inline SVG chart MUST be generated from it, and CI fails when they differ from the committed file.
+`b2 libs/json_schema/benchmark//benchmark`, never part of `test`, SHALL run sourcemeta's jsonschema-benchmark against pinned Blaze and ajv, each in a Linux container and json_schema there with the compiler and the options Blaze is built with, and json_schema also natively and under wasmtime, on the owner's machine, writing `benchmark/results.json` (median timings per schema, machine, date, every version). The page's table and inline SVG chart MUST be generated from it, and CI fails when they differ from the committed file.
 
 #### Scenario: A hand-edited result table
 - **WHEN** `doc/benchmark.adoc` differs from what `report.py` writes from `results.json`

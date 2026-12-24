@@ -15005,6 +15005,24 @@ $G commit -m "json_schema: the benchmark's runner and micro-benchmark" -- $F
 
 ### Task E5.16: The benchmark's driver
 
+> **Done 2026-12-24,** after the owner agreed to the pins, to the benchmark's missing licence and to
+> a run of json_schema in Blaze's own conditions. It differs from the text below:
+> - `run.py` does not run the benchmark's own `make`. That builds Blaze from `gcc:latest` and
+>   a branch, neither of them pinned. `benchmark/Dockerfile`, webcpp's, builds the three programs at
+>   their pins, and nothing of the benchmark is copied: `run.py` clones it under `.local/`;
+> - json_schema runs three times over: in a container beside Blaze, by the same GCC with the
+>   options that Blaze is built with; on the machine itself; and under wasmtime;
+> - the three programs in containers take turns, schema by schema, so that a change in the machine's
+>   load reaches all of them, and then the two on the machine itself. Each time is the median of
+>   five runs, after one that does not count. In one round of the five programs, as it was written
+>   first, the first program after a change between the containers' virtual machine and the machine
+>   ran on processors that had not reached their speed: Blaze was 1.35 to 1.6 times slower than it
+>   is. The four times are the program's own;
+> - the benchmark's schemas are given without `format`, as its own runs do by its tool `dts`:
+>   `without_formats` writes what that tool writes, but for a key `"type: "` that the tool trims;
+> - the pins are read from `benchmark/README.md`, the one place that names them; there is no
+>   `--dry-run`, `--runs` and `--schemas` making a short run.
+
 After E5.15. Waits for the owner's decisions 2 and 3 (the benchmark's
 commit, Blaze's commit and ajv's version).
 
@@ -15177,6 +15195,17 @@ $G commit -m "json_schema: the benchmark's driver, cloning the community benchma
 ```
 
 ### Task E5.17: The benchmark's page, generated
+
+> **Done 2026-12-24.** It differs from the text below:
+> - `doc/performance.adoc` is written by hand and says what is measured and how to read it;
+>   `doc/benchmark.adoc`, which it includes, is `report.py`'s and holds every number;
+> - the chart has a mark a schema for each of the three programs that ran in containers, the
+>   comparison that is a fair one, as multiples of the fastest. The machine's own run and wasmtime's
+>   are in the tables, and their distance from the container's in a table of means;
+> - a mean is geometric, over the schemas that every program ran. A schema that a program refuses,
+>   or an instance of it, has no time there, and the page names it;
+> - the check that the page is what `report.py` writes is in the lane `oracle`, with the library's
+>   other generated files, not in a lane of its own.
 
 Steps 1 and 2 after E5.15; Steps 3 and 4 after E5.16 and the owner's run.
 
@@ -15395,6 +15424,16 @@ $G commit -m "json_schema: the benchmark's results, measured against Blaze and a
   by these commits. Expected: as E5.20's Step 3.
 
 ### Task E5.18: Conformance: the reasons closed, the counts, the known failures on the page
+
+> **Done 2026-12-24.** Step 1 was done by the tasks that closed each reason: no list names a task any
+> more. It differs from the text below:
+> - `doc/counts.py` reads the pinned suite and the lists when the page is built, and its totals are
+>   those that each dialect's runner prints; OpenAPI 3.0's cases, which no directory of the suite
+>   holds, are counted from what its runner runs;
+> - the known failures are two tables, by the `kind` of the failure, one row a schema: what a compile
+>   refuses, and what the emitter refuses. `doc/known_failures.py` writes them into
+>   `doc/known_failures.adoc`, and the lane `oracle` checks the file;
+> - `doc/conformance.adoc` lists seven deviations.
 
 After E5.17's Step 2 (the owner's run is not needed).
 
@@ -15636,6 +15675,16 @@ $G commit -m "json_schema: conformance counted from the suite, the known failure
 
 ### Task E5.19: The remaining sections and their examples
 
+> **Done 2026-12-24.** Most sections were written with the code they describe. It differs from the
+> text below:
+> - "Dialects" leaves "Compiling" and is a section of its own, `doc/dialects.adoc`;
+> - content has an example of its own, `json_schema_content`, whose error points into the document
+>   that the string holds;
+> - the vocabulary's example is a keyword of strings, `x-prefix`, that refuses a value of its own;
+> - the testing chapter, not the guarantees', names the test that proves each guarantee, as the
+>   specification asks. The fifth, no network, no disk and no clock, had no proof: a boundary in
+>   `meta/include-boundaries.json`, which the lint checks, is now it.
+
 After E5.18.
 
 **Files:**
@@ -15835,6 +15884,15 @@ $G commit -m "json_schema: the whole page, every section with its compiled examp
 ```
 
 ### Task E5.20: E5 complete: readiness, the superproject's files, the merge
+
+> **Done 2026-12-24.** It differs from the text below:
+> - the work is in this repository, in `source/`, and not in the worktrees that the text names, so
+>   there is no track to merge;
+> - the superproject's rows for json_schema say "a submodule at `libs/json_schema`", which is false
+>   until the library is published, so they go with task P. `STATUS.md` holds their text, and the
+>   organization's change `boost-regex-target` the packages of the lane `fuzz`;
+> - json_schema's own lanes are `oracle`, which checks every generated file, `regex-oracle`,
+>   `threads-tsan`, `threads-asan` and `fuzz`. Bowtie and the benchmark are targets run on demand.
 
 After E5.19 (and E5.17's Step 4 once the owner's run is in; the merge
 does not wait for it, and the performance section joins with a later
@@ -16120,28 +16178,27 @@ validation answers `errc::not_enough_memory`, 26, in place of throwing `std::bad
    - E2.2 and E5.0b are written for (a), with (b) named in each.
    - Decided: (a), for the meta-schemas on 2026-12-16 and for the OpenAPI
      schema on 2026-12-22.
-2. **jsonschema-benchmark has no licence** (no LICENSE at `724607b`).
+2. **jsonschema-benchmark has no licence** (no LICENSE at `724607b`, nor at the pin).
    - Recommended: clone it at run time into `.local/`, never into the
      repository, publish only our `results.json`, and ask sourcemeta to add
      a licence.
    - Alternative: the micro-benchmark alone.
-   - E5.15 to E5.17 are written for the recommended outcome; E5.16 waits.
+   - Decided on 2026-12-24: as recommended. Nobody has asked sourcemeta yet.
 3. **The benchmark's pins** (AGENTS chapter 6): the benchmark's commit,
    Blaze's commit (AGPL, run in its container, never linked) and ajv's
-   version. E5.16 waits.
-   - Proposed on 2026-12-23, what the benchmark's own published run of
+   version.
+   - Decided on 2026-12-24, what the benchmark's own published run of
      2026-12-19 used: the benchmark at
      `348577f6e509d8b60dd1c154f79ceb8b0279cad7`, Blaze at
      `dabee953e78598e3bfa326ee468ee3957cfa08a5` and ajv 8.17.1, which its
-     lock file holds, on the Node.js 26.13.1 of its image. The benchmark
-     has no licence at that commit either.
+     lock file holds, on the Node.js 26.13.1 of its image.
    - Its image of Blaze starts from `gcc:latest` and clones a branch, so
-     neither is pinned: E5.16 pins the image, `gcc:16.2.0` by its digest
+     neither is pinned: ours starts from `gcc:16.2.0`, by its digest
      `sha256:e2338072078aed0635b9e06de17d9fe2692adbd6d86515523e9f7cb635dc2e34`,
-     and checks the commit out, in the clone under `.local/`.
-   - Blaze is built there with `-march=native`, on Linux: proposed too that
-     json_schema also runs in a container of that image, built the same way,
-     beside its native and wasmtime runs.
+     and checks the commit out.
+   - Blaze is built with `-march=native`, on Linux: json_schema also runs in
+     a container of that image, built the same way, beside its native and
+     wasmtime runs.
 4. **Bowtie's pin**, and whether its lane stays local (PD9).
    - Decided on 2026-12-23: 2026.11.4, on demand and in no lane of the CI.
 5. **Amendment A2** (`format_entry::check_in`), and the reading of

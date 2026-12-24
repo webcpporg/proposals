@@ -1,7 +1,7 @@
 # webcpp::json_schema: where the implementation stopped, and how to resume
 
 Written 2026-10-12, when this proposal revived the library; rewritten 2026-12-09, updated
-2026-12-22. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
+2026-12-24. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
 `source/` is the library's tree at `65e0c9d`, 2026-12-19, with the review's fixes and the E3
 and E4 work since, which are committed in this repository only. The
 earlier snapshot (branch `e1` at `80c3b69`) and `source-wip/` (task E1.10 in progress) are in this repository's
@@ -66,7 +66,13 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E5.13 | done: `is_valid`'s blocks folded, fused and ordered cheapest first; mutation-checked (the plan's note says where the code differs) |
 | E5.14 | done: a `$ref` to a small target and an `unevaluated*` that reads one loop cost `is_valid` nothing more than what they stand for; the page "The plan" and its example; 6 million random instances have the verdict they had without the optimizations; mutation-checked (the plan's note says where the code differs) |
 | E5.15 | done: the benchmark's two programs, not measured (the plan's note says where the code differs) |
-| E5, P | the rest not started |
+| E5.16 | done: the driver, the containers at their pins, and the owner's agreement of 2026-12-24 (the plan's note says where the code differs) |
+| E5.17 | done: the page "Performance", its numbers written by `report.py` from the run of 2026-12-24 (the plan's note says where the code differs) |
+| E5.18 | done: the page "Conformance": the counts of each dialect, every known failure and seven deviations (the plan's note says where the code differs) |
+| E5.19 | done: every section of the page, "Dialects" of its own, four more examples, and the test that proves each guarantee (the plan's note says where the code differs) |
+| E5.20 | done: the README, `AGENTS.md`, every lane from scratch, and what the superproject needs at publication (the plan's note says where the code differs) |
+| E5.8b | not started: the comparison with Hyperjump and Corvus, when the owner says so |
+| P | not started |
 
 ## What was measured
 
@@ -303,6 +309,22 @@ header filter did not reach, and two differences in `AGENTS.md`; both are fixed.
 header has a headers-alone test. The one other finding was lexical's `walk_test.cpp`, whose
 split into a test of its own is in lexical's working tree.
 
+E5 but E5.8b, on 2026-12-24, from scratch over `source/` as at `3562abe2`: native 217, wasip2 215,
+wasip3 215, Emscripten 213, and GCC 15 214 with the 18 outputs of the examples; the lanes `oracle`,
+`regex-oracle`, `threads-tsan` and `threads-asan`, and `fuzz` on Linux; and Bowtie, over the suite
+of five dialects and its annotations, with no difference from the lists. The Mac was restarted
+before the end, so wasip3 and Emscripten ran whole after it. The lint is clean but for its own
+clang-tidy step, which needs a submodule that is not checked out here; clang-tidy over the
+translation units of the last tasks found nothing. The strict MrDocs build was not run again.
+
+The benchmark, on 2026-12-24 (`source/benchmark/results.json`, and the page "Performance"): in
+containers of one image, over 34 schemas and as a geometric mean of Blaze's times, json_schema
+validates in 7.8 times Blaze's, warm, and in 5.7 on the first pass, compiles a schema in 0.22 and
+parses the instances in 0.55; ajv validates in 8.5 and 30, and compiles in 20. Under wasmtime
+json_schema takes 1.8 times its native time. The first results were discarded: the driver ran
+Blaze first after each change between the containers' virtual machine and the machine, on
+processors that had not reached their speed, and so measured it 1.35 to 1.6 times slower.
+
 ## The freeze review
 
 Done on 2026-12-14 over the plan's 13 items, by a session that had not written the code. Every
@@ -343,7 +365,21 @@ These are not in `source/`:
 - **The superproject's parts**, in the organization's change `boost-regex-target`, its
   `reference/superproject.diff`: the Jamroot alias `/webcpp//boost_regex`; the submodule `third_party/libs/ecma262-regex-test-data` at `e3041c1`
   with its target in `third_party/Jamfile`, its row in `CODING-GUIDELINES.md`, chapter 10, and
-  its entry in `AGENTS.md`; the threads lanes in `tools/ci/matrix.py`.
+  its entry in `AGENTS.md`; the packages of the lanes `threads-tsan`, `threads-asan` and `fuzz` in
+  `tools/ci/matrix.py`.
+- **The superproject's rows for json_schema**, which name a submodule that is not there before
+  publication, so they are written with it (task P):
+  - `README.md`, the libraries' table: "| [json_schema](https://github.com/webcpporg/json_schema) |
+    A header-only JSON Schema validator: drafts 4 to 2020-12 and OpenAPI 3.0 compiled once into a
+    plan, errors and output formats, formats, references, vocabularies of a program's own, and an
+    emitter into every dialect, proven by the official JSON-Schema-Test-Suite; a library of webcpp's
+    own. | native, wasip2, wasip3, emscripten |";
+  - `AGENTS.md`, chapter 1's table: "| json_schema | a JSON Schema validator, drafts 4 to 2020-12
+    and OpenAPI 3.0, compiled once and shared by threads, with an emitter; depends on lexical,
+    Boost.JSON, Boost.Regex and Boost.URL; webcpp's own | native, wasip2, wasip3, emscripten; its
+    own lanes `oracle`, `regex-oracle`, `threads-tsan`, `threads-asan` and `fuzz` | a submodule at
+    `libs/json_schema`; its errors are values, and it allocates only through what it is given |",
+    and its name in the layout's list of `libs/<name>/`.
 
 ## How to resume
 
@@ -434,8 +470,8 @@ schemas applied to one value, which a failing `validate` pays the square of. Sti
   it).
 - Unknown formats under 2020-12's `format-assertion`, which annotate for now (owner, 2026-12-23).
   The rest of PD20, and PD21 whole, are agreed (owner, 2026-12-23).
-- The plan's "What the owner must decide": jsonschema-benchmark's missing licence (the
-  meta-schemas' is decided, BSD-3-Clause with `LICENSE-JSON-SCHEMA.txt`, 2026-12-16, and the
-  OpenAPI schema's, Apache-2.0 with `LICENSE-OPENAPI.txt`, 2026-12-22); the benchmark's pins (its
-  commit, Blaze, ajv).
+- The plan's "What the owner must decide": the versions of Hyperjump and Corvus, when E5.8b
+  starts. The licences of the meta-schemas and of the OpenAPI schema (2026-12-16, 2026-12-22),
+  Bowtie's version (2026-12-23), and the benchmark's missing licence and its pins (2026-12-24)
+  are decided.
 - PD1's split of the messages between E1 and E3 (reported as open in the plan).

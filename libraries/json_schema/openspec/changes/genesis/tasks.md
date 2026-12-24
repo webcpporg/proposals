@@ -86,11 +86,11 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [x] 5.13 The flag plan's optimizations (plan: Task E5.13)
 - [x] 5.14 Inlined references and the static `unevaluated*` filter (plan: Task E5.14)
 - [x] 5.15 The benchmark's programs (plan: Task E5.15)
-- [ ] 5.16 The benchmark's driver, after the owner's pins (plan: Task E5.16)
-- [ ] 5.17 The benchmark's page, generated (plan: Task E5.17)
-- [ ] 5.18 Conformance: the reasons closed, the counts, the known failures on the page (plan: Task E5.18)
-- [ ] 5.19 The remaining sections and their examples (plan: Task E5.19)
-- [ ] 5.20 E5 complete: readiness, the superproject's files, the merge (plan: Task E5.20)
+- [x] 5.16 The benchmark's driver, after the owner's pins (plan: Task E5.16)
+- [x] 5.17 The benchmark's page, generated (plan: Task E5.17)
+- [x] 5.18 Conformance: the reasons closed, the counts, the known failures on the page (plan: Task E5.18)
+- [x] 5.19 The remaining sections and their examples (plan: Task E5.19)
+- [x] 5.20 E5 complete: readiness, the superproject's files, the merge (plan: Task E5.20)
 
 ## 6. Publication
 
