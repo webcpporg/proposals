@@ -79,10 +79,17 @@ A `false` of `is_valid` does not say which it was; `validate` does. A
 `std::bad_alloc` that a format's check or a user keyword lets through is taken
 for the validation's own.
 
-webcpp builds for WASI with exceptions, as natively, and Emscripten's compiler
-needs `-fexceptions` or `-fwasm-exceptions`. A program without them, or whose
-instances come from others, bounds what it validates instead: the size of the
-text, `max_parse_depth` and `validate_options::max_depth`.
+On WebAssembly the allocator must be able to throw. webcpp builds for WASI with
+exceptions, as natively. Emscripten's compiler needs `-fwasm-exceptions` or
+`-fexceptions`; and its `malloc` ends the program itself when a memory of a
+fixed size is full, unless it is linked with `-sABORTING_MALLOC=0` or
+`-sALLOW_MEMORY_GROWTH`. An allocator over a buffer of the program's own, such as
+a `std::pmr::monotonic_buffer_resource` whose upstream is
+`std::pmr::null_memory_resource()`, throws on every target.
+
+A program without exceptions, or whose instances come from others, bounds what
+it validates: the size of the text, `max_parse_depth` and
+`validate_options::max_depth`.
 
 [#json_schema-allocation]
 === Allocation
