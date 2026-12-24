@@ -1,0 +1,1298 @@
+{
+  "date": "2026-12-24",
+  "runs": 5,
+  "machine": {
+    "cpu": "Apple M1 Pro",
+    "cores": 8,
+    "memory_gib": 16,
+    "os": "macOS 27.2.1",
+    "containers": {
+      "engine": "podman version 6.2.1",
+      "cores": 4,
+      "memory_gib": 6
+    }
+  },
+  "versions": {
+    "benchmark": "348577f6e509d8b60dd1c154f79ceb8b0279cad7",
+    "blaze": "dabee953e78598e3bfa326ee468ee3957cfa08a5",
+    "ajv": "8.17.1",
+    "node": "v26.13.1",
+    "json_schema": "proposals@928abe2d",
+    "json_schema-linux": "GNU C++ version 16.2.0, Boost 1.92.0",
+    "json_schema-native": "Clang version 21.0.0 (clang-2100.3.34.2), Boost 1.92.0",
+    "json_schema-wasip2": "Clang version 23.1.0-wasi-sdk (https://github.com/llvm/llvm-project 895aa2c896ada719451be2e3673c83da8ddf1141), Boost 1.92.0",
+    "wasmtime": "wasmtime 52.0.1 (f2806c6e8 2026-12-22)"
+  },
+  "micro": {
+    "json_schema-native": {
+      "compile": 363542,
+      "warm": 17792
+    },
+    "json_schema-wasip2": {
+      "compile": 710375,
+      "warm": 28708
+    }
+  },
+  "results": {
+    "ansible-meta": {
+      "documents": 218,
+      "times": {
+        "blaze": {
+          "cold": 136000,
+          "warm": 99084,
+          "compile": 7244641,
+          "parse": 656877
+        },
+        "ajv": {
+          "cold": 5899263,
+          "warm": 367417,
+          "compile": 65982141,
+          "parse": 652293
+        },
+        "json_schema-linux": {
+          "cold": 754002,
+          "warm": 696001,
+          "compile": 852127,
+          "parse": 363209
+        },
+        "json_schema-native": {
+          "cold": 747917,
+          "warm": 701584,
+          "compile": 746584,
+          "parse": 315417
+        },
+        "json_schema-wasip2": {
+          "cold": 1366333,
+          "warm": 1260250,
+          "compile": 1525166,
+          "parse": 448000
+        }
+      }
+    },
+    "aws-cdk": {
+      "documents": 326,
+      "times": {
+        "blaze": {
+          "cold": 37292,
+          "warm": 22250,
+          "compile": 343751,
+          "parse": 988210
+        },
+        "ajv": {
+          "cold": 656876,
+          "warm": 61875,
+          "compile": 23620008,
+          "parse": 803002
+        },
+        "json_schema-linux": {
+          "cold": 127500,
+          "warm": 116833,
+          "compile": 247251,
+          "parse": 609127
+        },
+        "json_schema-native": {
+          "cold": 116750,
+          "warm": 113166,
+          "compile": 234875,
+          "parse": 504583
+        },
+        "json_schema-wasip2": {
+          "cold": 197291,
+          "warm": 196209,
+          "compile": 523250,
+          "parse": 673542
+        }
+      }
+    },
+    "babelrc": {
+      "documents": 380,
+      "times": {
+        "blaze": {
+          "cold": 46750,
+          "warm": 29958,
+          "compile": 981003,
+          "parse": 726502
+        },
+        "ajv": {
+          "cold": 1384753,
+          "warm": 204708,
+          "compile": 31314317,
+          "parse": 602959
+        },
+        "json_schema-linux": {
+          "cold": 183376,
+          "warm": 174542,
+          "compile": 301959,
+          "parse": 325626
+        },
+        "json_schema-native": {
+          "cold": 177917,
+          "warm": 174250,
+          "compile": 285416,
+          "parse": 281292
+        },
+        "json_schema-wasip2": {
+          "cold": 304916,
+          "warm": 304292,
+          "compile": 580750,
+          "parse": 392333
+        }
+      }
+    },
+    "clang-format": {
+      "documents": 496,
+      "times": {
+        "blaze": {
+          "cold": 398834,
+          "warm": 298625,
+          "compile": 5027928,
+          "parse": 3743966
+        },
+        "ajv": {
+          "cold": 13626321,
+          "warm": 6896681,
+          "compile": 60301629,
+          "parse": 4845135
+        },
+        "json_schema-linux": {
+          "cold": 2804631,
+          "warm": 2587881,
+          "compile": 700085,
+          "parse": 2426922
+        },
+        "json_schema-native": {
+          "cold": 2439125,
+          "warm": 2402291,
+          "compile": 655000,
+          "parse": 1731291
+        },
+        "json_schema-wasip2": {
+          "cold": 5109125,
+          "warm": 5028584,
+          "compile": 1216208,
+          "parse": 2222834
+        }
+      }
+    },
+    "cmake-presets": {
+      "documents": 742,
+      "times": {
+        "blaze": {
+          "cold": 2254047,
+          "warm": 1967379,
+          "compile": 12025734,
+          "parse": 14420740
+        },
+        "ajv": {
+          "cold": 49911481,
+          "warm": 13800404,
+          "compile": 108297356,
+          "parse": 10898065
+        },
+        "json_schema-linux": {
+          "cold": 28320269,
+          "warm": 28063935,
+          "compile": 958418,
+          "parse": 7863600
+        },
+        "json_schema-native": {
+          "cold": 25626791,
+          "warm": 25494000,
+          "compile": 921875,
+          "parse": 5774375
+        },
+        "json_schema-wasip2": {
+          "cold": 51325083,
+          "warm": 51650917,
+          "compile": 1828083,
+          "parse": 8270167
+        }
+      }
+    },
+    "code-climate": {
+      "documents": 2462,
+      "times": {
+        "blaze": {
+          "cold": 182709,
+          "warm": 111208,
+          "compile": 755002,
+          "parse": 7495099
+        },
+        "ajv": null,
+        "json_schema-linux": {
+          "cold": 645918,
+          "warm": 605543,
+          "compile": 306668,
+          "parse": 3872092
+        },
+        "json_schema-native": {
+          "cold": 590250,
+          "warm": 584834,
+          "compile": 285667,
+          "parse": 2949959
+        },
+        "json_schema-wasip2": {
+          "cold": 1014708,
+          "warm": 1001750,
+          "compile": 609416,
+          "parse": 4495666
+        }
+      }
+    },
+    "cql2": {
+      "documents": 138,
+      "times": {
+        "blaze": {
+          "cold": 116625,
+          "warm": 75375,
+          "compile": 6304972,
+          "parse": 347001
+        },
+        "ajv": {
+          "cold": 13876029,
+          "warm": 1107585,
+          "compile": 91020153,
+          "parse": 204501
+        },
+        "json_schema-linux": {
+          "cold": 811252,
+          "warm": 782752,
+          "compile": 1171419,
+          "parse": 167875
+        },
+        "json_schema-native": {
+          "cold": 823917,
+          "warm": 814250,
+          "compile": 1031417,
+          "parse": 127875
+        },
+        "json_schema-wasip2": {
+          "cold": 1411416,
+          "warm": 1390875,
+          "compile": 2083916,
+          "parse": 224167
+        }
+      }
+    },
+    "cspell": {
+      "documents": 801,
+      "times": {
+        "blaze": {
+          "cold": 316084,
+          "warm": 228459,
+          "compile": 9409104,
+          "parse": 4884719
+        },
+        "ajv": {
+          "cold": 10986690,
+          "warm": 2984548,
+          "compile": 79480670,
+          "parse": 4566427
+        },
+        "json_schema-linux": {
+          "cold": 4075842,
+          "warm": 3930509,
+          "compile": 1233877,
+          "parse": 2540047
+        },
+        "json_schema-native": {
+          "cold": 3494459,
+          "warm": 3253542,
+          "compile": 1053917,
+          "parse": 1953625
+        },
+        "json_schema-wasip2": {
+          "cold": 7038125,
+          "warm": 7099458,
+          "compile": 2159291,
+          "parse": 3262875
+        }
+      }
+    },
+    "cypress": {
+      "documents": 601,
+      "times": {
+        "blaze": {
+          "cold": 68917,
+          "warm": 29750,
+          "compile": 1508962,
+          "parse": 925836
+        },
+        "ajv": {
+          "cold": 5286219,
+          "warm": 2307963,
+          "compile": 51533027,
+          "parse": 2247671
+        },
+        "json_schema-linux": {
+          "cold": 355126,
+          "warm": 319959,
+          "compile": 372751,
+          "parse": 506293
+        },
+        "json_schema-native": {
+          "cold": 358666,
+          "warm": 337833,
+          "compile": 352500,
+          "parse": 409500
+        },
+        "json_schema-wasip2": {
+          "cold": 553375,
+          "warm": 536709,
+          "compile": 762084,
+          "parse": 580959
+        }
+      }
+    },
+    "deno": {
+      "documents": 777,
+      "times": {
+        "blaze": {
+          "cold": 222584,
+          "warm": 152001,
+          "compile": 2679589,
+          "parse": 2181255
+        },
+        "ajv": {
+          "cold": 5026136,
+          "warm": 1160503,
+          "compile": 39640751,
+          "parse": 3102923
+        },
+        "json_schema-linux": {
+          "cold": 1170502,
+          "warm": 1122711,
+          "compile": 449210,
+          "parse": 1258753
+        },
+        "json_schema-native": {
+          "cold": 1052500,
+          "warm": 1009625,
+          "compile": 438583,
+          "parse": 1074958
+        },
+        "json_schema-wasip2": {
+          "cold": 2065834,
+          "warm": 1997917,
+          "compile": 911833,
+          "parse": 1347958
+        }
+      }
+    },
+    "dependabot": {
+      "documents": 528,
+      "times": {
+        "blaze": {
+          "cold": 149750,
+          "warm": 111542,
+          "compile": 1159419,
+          "parse": 2222005
+        },
+        "ajv": {
+          "cold": 2257213,
+          "warm": 533501,
+          "compile": 28299060,
+          "parse": 1907171
+        },
+        "json_schema-linux": {
+          "cold": 813210,
+          "warm": 770294,
+          "compile": 331584,
+          "parse": 1105044
+        },
+        "json_schema-native": {
+          "cold": 851500,
+          "warm": 844333,
+          "compile": 311417,
+          "parse": 851291
+        },
+        "json_schema-wasip2": {
+          "cold": 1639458,
+          "warm": 1622666,
+          "compile": 633916,
+          "parse": 1243500
+        }
+      }
+    },
+    "draft-04": {
+      "documents": 563,
+      "times": {
+        "blaze": {
+          "cold": 3592424,
+          "warm": 3275090,
+          "compile": 1402003,
+          "parse": 41261088
+        },
+        "ajv": {
+          "cold": 53540781,
+          "warm": 28979645,
+          "compile": 34593407,
+          "parse": 34000115
+        },
+        "json_schema-linux": {
+          "cold": 14134489,
+          "warm": 13768571,
+          "compile": 356709,
+          "parse": 26512515
+        },
+        "json_schema-native": {
+          "cold": 14684958,
+          "warm": 14475625,
+          "compile": 330666,
+          "parse": 19509792
+        },
+        "json_schema-wasip2": {
+          "cold": 25264417,
+          "warm": 25286541,
+          "compile": 661292,
+          "parse": 26691000
+        }
+      }
+    },
+    "fabric-mod": {
+      "documents": 871,
+      "times": {
+        "blaze": {
+          "cold": 384542,
+          "warm": 322209,
+          "compile": 2163380,
+          "parse": 4199384
+        },
+        "ajv": {
+          "cold": 8398351,
+          "warm": 1920338,
+          "compile": 39652960,
+          "parse": 4691927
+        },
+        "json_schema-linux": {
+          "cold": 1934796,
+          "warm": 1865254,
+          "compile": 423418,
+          "parse": 2417297
+        },
+        "json_schema-native": {
+          "cold": 1915208,
+          "warm": 1893750,
+          "compile": 420125,
+          "parse": 1905625
+        },
+        "json_schema-wasip2": {
+          "cold": 3334667,
+          "warm": 3347041,
+          "compile": 907834,
+          "parse": 2591375
+        }
+      }
+    },
+    "geojson": {
+      "documents": 500,
+      "times": {
+        "blaze": {
+          "cold": 6165347,
+          "warm": 6033680,
+          "compile": 6756640,
+          "parse": 270047703
+        },
+        "ajv": {
+          "cold": 206622150,
+          "warm": 15601200,
+          "compile": 78934794,
+          "parse": 161178053
+        },
+        "json_schema-linux": {
+          "cold": 91976697,
+          "warm": 92411614,
+          "compile": 557917,
+          "parse": 77647166
+        },
+        "json_schema-native": {
+          "cold": 86787042,
+          "warm": 85259917,
+          "compile": 530125,
+          "parse": 59301500
+        },
+        "json_schema-wasip2": {
+          "cold": 153667792,
+          "warm": 153429375,
+          "compile": 1072000,
+          "parse": 71116625
+        }
+      }
+    },
+    "gitpod-configuration": {
+      "documents": 639,
+      "times": {
+        "blaze": {
+          "cold": 127125,
+          "warm": 91126,
+          "compile": 2258839,
+          "parse": 1859712
+        },
+        "ajv": {
+          "cold": 3216257,
+          "warm": 521834,
+          "compile": 42366382,
+          "parse": 1545295
+        },
+        "json_schema-linux": {
+          "cold": 511792,
+          "warm": 459459,
+          "compile": 454251,
+          "parse": 1036211
+        },
+        "json_schema-native": {
+          "cold": 515500,
+          "warm": 495000,
+          "compile": 399041,
+          "parse": 843791
+        },
+        "json_schema-wasip2": {
+          "cold": 927958,
+          "warm": 886208,
+          "compile": 909833,
+          "parse": 1164959
+        }
+      }
+    },
+    "helm-chart-lock": {
+      "documents": 3884,
+      "times": {
+        "blaze": {
+          "cold": 254251,
+          "warm": 202459,
+          "compile": 470459,
+          "parse": 7470183
+        },
+        "ajv": {
+          "cold": 2450547,
+          "warm": 1159044,
+          "compile": 22822507,
+          "parse": 6030847
+        },
+        "json_schema-linux": {
+          "cold": 2228630,
+          "warm": 2153588,
+          "compile": 254792,
+          "parse": 4612718
+        },
+        "json_schema-native": {
+          "cold": 2362041,
+          "warm": 2383917,
+          "compile": 261833,
+          "parse": 3605292
+        },
+        "json_schema-wasip2": {
+          "cold": 4046458,
+          "warm": 4097583,
+          "compile": 514292,
+          "parse": 4838834
+        }
+      }
+    },
+    "importmap": {
+      "documents": 796,
+      "times": {
+        "blaze": {
+          "cold": 32417,
+          "warm": 24208,
+          "compile": 316167,
+          "parse": 2222879
+        },
+        "ajv": {
+          "cold": 937710,
+          "warm": 159333,
+          "compile": 22401256,
+          "parse": 3534758
+        },
+        "json_schema-linux": {
+          "cold": 340418,
+          "warm": 323375,
+          "compile": 241417,
+          "parse": 1471837
+        },
+        "json_schema-native": {
+          "cold": 335166,
+          "warm": 333541,
+          "compile": 233250,
+          "parse": 1236167
+        },
+        "json_schema-wasip2": {
+          "cold": 610584,
+          "warm": 614666,
+          "compile": 485459,
+          "parse": 1550250
+        }
+      }
+    },
+    "jasmine": {
+      "documents": 870,
+      "times": {
+        "blaze": {
+          "cold": 48167,
+          "warm": 37709,
+          "compile": 698418,
+          "parse": 1038252
+        },
+        "ajv": {
+          "cold": 1111794,
+          "warm": 186417,
+          "compile": 25600471,
+          "parse": 634334
+        },
+        "json_schema-linux": {
+          "cold": 486210,
+          "warm": 448584,
+          "compile": 283542,
+          "parse": 502459
+        },
+        "json_schema-native": {
+          "cold": 473250,
+          "warm": 468292,
+          "compile": 263959,
+          "parse": 416291
+        },
+        "json_schema-wasip2": {
+          "cold": 774166,
+          "warm": 779458,
+          "compile": 558375,
+          "parse": 594250
+        }
+      }
+    },
+    "jsconfig": {
+      "documents": 593,
+      "times": {
+        "blaze": {
+          "cold": 143334,
+          "warm": 93625,
+          "compile": 5440345,
+          "parse": 1156669
+        },
+        "ajv": {
+          "cold": 8791644,
+          "warm": 3694841,
+          "compile": 50205982,
+          "parse": 1324045
+        },
+        "json_schema-linux": {
+          "cold": 971877,
+          "warm": 900918,
+          "compile": 1212919,
+          "parse": 574293
+        },
+        "json_schema-native": {
+          "cold": 808083,
+          "warm": 774458,
+          "compile": 1156208,
+          "parse": 464917
+        },
+        "json_schema-wasip2": {
+          "cold": 1538666,
+          "warm": 1520292,
+          "compile": 2435875,
+          "parse": 670583
+        }
+      }
+    },
+    "jshintrc": {
+      "documents": 469,
+      "times": {
+        "blaze": {
+          "cold": 139709,
+          "warm": 103208,
+          "compile": 1402836,
+          "parse": 1729462
+        },
+        "ajv": {
+          "cold": 4428051,
+          "warm": 2980131,
+          "compile": 30684857,
+          "parse": 3907175
+        },
+        "json_schema-linux": {
+          "cold": 854877,
+          "warm": 791752,
+          "compile": 360626,
+          "parse": 1308337
+        },
+        "json_schema-native": {
+          "cold": 858583,
+          "warm": 833458,
+          "compile": 342209,
+          "parse": 929125
+        },
+        "json_schema-wasip2": {
+          "cold": 1234916,
+          "warm": 1224042,
+          "compile": 665125,
+          "parse": 1135333
+        }
+      }
+    },
+    "krakend": {
+      "documents": 295,
+      "times": {
+        "blaze": null,
+        "ajv": null,
+        "json_schema-linux": null,
+        "json_schema-native": null,
+        "json_schema-wasip2": null
+      }
+    },
+    "lazygit": {
+      "documents": 555,
+      "times": {
+        "blaze": {
+          "cold": 250542,
+          "warm": 166376,
+          "compile": 10116813,
+          "parse": 1688379
+        },
+        "ajv": {
+          "cold": 9488645,
+          "warm": 1994963,
+          "compile": 70295734,
+          "parse": 1631754
+        },
+        "json_schema-linux": {
+          "cold": 1132128,
+          "warm": 1034336,
+          "compile": 990753,
+          "parse": 831501
+        },
+        "json_schema-native": {
+          "cold": 1029042,
+          "warm": 972000,
+          "compile": 933584,
+          "parse": 683333
+        },
+        "json_schema-wasip2": {
+          "cold": 2038375,
+          "warm": 1932250,
+          "compile": 1855792,
+          "parse": 1006750
+        }
+      }
+    },
+    "lerna": {
+      "documents": 766,
+      "times": {
+        "blaze": {
+          "cold": 134750,
+          "warm": 79250,
+          "compile": 774460,
+          "parse": 1322169
+        },
+        "ajv": {
+          "cold": 1210794,
+          "warm": 369626,
+          "compile": 25601596,
+          "parse": 1392920
+        },
+        "json_schema-linux": {
+          "cold": 336918,
+          "warm": 310167,
+          "compile": 269917,
+          "parse": 612168
+        },
+        "json_schema-native": {
+          "cold": 347542,
+          "warm": 334000,
+          "compile": 267833,
+          "parse": 543833
+        },
+        "json_schema-wasip2": {
+          "cold": 547583,
+          "warm": 542875,
+          "compile": 552125,
+          "parse": 749083
+        }
+      }
+    },
+    "nest-cli": {
+      "documents": 534,
+      "times": {
+        "blaze": {
+          "cold": 94459,
+          "warm": 67208,
+          "compile": 2695297,
+          "parse": 1583379
+        },
+        "ajv": {
+          "cold": 3281715,
+          "warm": 467126,
+          "compile": 35542493,
+          "parse": 1358003
+        },
+        "json_schema-linux": {
+          "cold": 425376,
+          "warm": 400959,
+          "compile": 427209,
+          "parse": 879336
+        },
+        "json_schema-native": {
+          "cold": 455292,
+          "warm": 436542,
+          "compile": 416042,
+          "parse": 692541
+        },
+        "json_schema-wasip2": {
+          "cold": 794584,
+          "warm": 803292,
+          "compile": 790583,
+          "parse": 949584
+        }
+      }
+    },
+    "omnisharp": {
+      "documents": 461,
+      "times": {
+        "blaze": {
+          "cold": 100292,
+          "warm": 59042,
+          "compile": 2272838,
+          "parse": 1560212
+        },
+        "ajv": {
+          "cold": 2963590,
+          "warm": 1278211,
+          "compile": 33774905,
+          "parse": 1971087
+        },
+        "json_schema-linux": {
+          "cold": 527210,
+          "warm": 488334,
+          "compile": 397751,
+          "parse": 1004378
+        },
+        "json_schema-native": {
+          "cold": 534083,
+          "warm": 507875,
+          "compile": 389625,
+          "parse": 766625
+        },
+        "json_schema-wasip2": {
+          "cold": 1090750,
+          "warm": 1066792,
+          "compile": 727375,
+          "parse": 931667
+        }
+      }
+    },
+    "openapi": {
+      "documents": 507,
+      "times": {
+        "blaze": {
+          "cold": 14052489,
+          "warm": 14023238,
+          "compile": 11155815,
+          "parse": 198489800
+        },
+        "ajv": null,
+        "json_schema-linux": {
+          "cold": 110047986,
+          "warm": 110146110,
+          "compile": 1344461,
+          "parse": 121652843
+        },
+        "json_schema-native": {
+          "cold": 97272542,
+          "warm": 95569209,
+          "compile": 1344500,
+          "parse": 97708125
+        },
+        "json_schema-wasip2": {
+          "cold": 200861125,
+          "warm": 200473000,
+          "compile": 2374792,
+          "parse": 126614250
+        }
+      }
+    },
+    "pre-commit-hooks": {
+      "documents": 871,
+      "times": {
+        "blaze": {
+          "cold": 252833,
+          "warm": 200626,
+          "compile": 1110794,
+          "parse": 3383840
+        },
+        "ajv": {
+          "cold": 11454067,
+          "warm": 3491757,
+          "compile": 31866610,
+          "parse": 2748048
+        },
+        "json_schema-linux": {
+          "cold": 1106586,
+          "warm": 1084836,
+          "compile": 548709,
+          "parse": 1903462
+        },
+        "json_schema-native": {
+          "cold": 1157042,
+          "warm": 1164125,
+          "compile": 585416,
+          "parse": 1479959
+        },
+        "json_schema-wasip2": {
+          "cold": 1918500,
+          "warm": 1946542,
+          "compile": 1283500,
+          "parse": 2062917
+        }
+      }
+    },
+    "pulumi": {
+      "documents": 3792,
+      "times": {
+        "blaze": {
+          "cold": 471001,
+          "warm": 361459,
+          "compile": 1861546,
+          "parse": 7851142
+        },
+        "ajv": {
+          "cold": 10817315,
+          "warm": 2245088,
+          "compile": 40079669,
+          "parse": 9274353
+        },
+        "json_schema-linux": {
+          "cold": 1892004,
+          "warm": 1806796,
+          "compile": 387376,
+          "parse": 4589843
+        },
+        "json_schema-native": {
+          "cold": 1868458,
+          "warm": 1845250,
+          "compile": 368833,
+          "parse": 3472083
+        },
+        "json_schema-wasip2": {
+          "cold": 3091583,
+          "warm": 3010333,
+          "compile": 794625,
+          "parse": 4821500
+        }
+      }
+    },
+    "semantic-release": {
+      "documents": 556,
+      "times": {
+        "blaze": {
+          "cold": 68250,
+          "warm": 40959,
+          "compile": 816085,
+          "parse": 2354380
+        },
+        "ajv": {
+          "cold": 2815090,
+          "warm": 182542,
+          "compile": 33404155,
+          "parse": 1717712
+        },
+        "json_schema-linux": {
+          "cold": 429584,
+          "warm": 377835,
+          "compile": 315292,
+          "parse": 1215128
+        },
+        "json_schema-native": {
+          "cold": 399083,
+          "warm": 398416,
+          "compile": 288583,
+          "parse": 970959
+        },
+        "json_schema-wasip2": {
+          "cold": 737875,
+          "warm": 645834,
+          "compile": 658250,
+          "parse": 1389209
+        }
+      }
+    },
+    "stale": {
+      "documents": 460,
+      "times": {
+        "blaze": {
+          "cold": 51750,
+          "warm": 27834,
+          "compile": 736709,
+          "parse": 1050127
+        },
+        "ajv": {
+          "cold": 1045419,
+          "warm": 150042,
+          "compile": 32135652,
+          "parse": 710210
+        },
+        "json_schema-linux": {
+          "cold": 312001,
+          "warm": 308917,
+          "compile": 357834,
+          "parse": 702044
+        },
+        "json_schema-native": {
+          "cold": 317291,
+          "warm": 310416,
+          "compile": 282708,
+          "parse": 539667
+        },
+        "json_schema-wasip2": {
+          "cold": 544209,
+          "warm": 507208,
+          "compile": 640250,
+          "parse": 735125
+        }
+      }
+    },
+    "stylecop": {
+      "documents": 562,
+      "times": {
+        "blaze": {
+          "cold": 127917,
+          "warm": 91333,
+          "compile": 2089338,
+          "parse": 1766004
+        },
+        "ajv": {
+          "cold": 2792756,
+          "warm": 670376,
+          "compile": 33209988,
+          "parse": 1457045
+        },
+        "json_schema-linux": {
+          "cold": 664251,
+          "warm": 625376,
+          "compile": 405292,
+          "parse": 930044
+        },
+        "json_schema-native": {
+          "cold": 591709,
+          "warm": 573125,
+          "compile": 359792,
+          "parse": 779084
+        },
+        "json_schema-wasip2": {
+          "cold": 1330375,
+          "warm": 1263750,
+          "compile": 877333,
+          "parse": 1040167
+        }
+      }
+    },
+    "tmuxinator": {
+      "documents": 352,
+      "times": {
+        "blaze": {
+          "cold": 52708,
+          "warm": 44500,
+          "compile": 971960,
+          "parse": 1555128
+        },
+        "ajv": {
+          "cold": 2407463,
+          "warm": 309500,
+          "compile": 30824607,
+          "parse": 1346128
+        },
+        "json_schema-linux": {
+          "cold": 260959,
+          "warm": 244250,
+          "compile": 304668,
+          "parse": 846085
+        },
+        "json_schema-native": {
+          "cold": 253750,
+          "warm": 250334,
+          "compile": 285292,
+          "parse": 710500
+        },
+        "json_schema-wasip2": {
+          "cold": 421958,
+          "warm": 415125,
+          "compile": 660583,
+          "parse": 979791
+        }
+      }
+    },
+    "ui5": {
+      "documents": 746,
+      "times": {
+        "blaze": {
+          "cold": 348667,
+          "warm": 244043,
+          "compile": 24002927,
+          "parse": 3095340
+        },
+        "ajv": {
+          "cold": 29785313,
+          "warm": 726085,
+          "compile": 254186585,
+          "parse": 2064087
+        },
+        "json_schema-linux": {
+          "cold": 1765295,
+          "warm": 1699337,
+          "compile": 1465461,
+          "parse": 1739962
+        },
+        "json_schema-native": {
+          "cold": 1771083,
+          "warm": 1989125,
+          "compile": 1332250,
+          "parse": 1330833
+        },
+        "json_schema-wasip2": {
+          "cold": 3270792,
+          "warm": 3478167,
+          "compile": 3223333,
+          "parse": 2044250
+        }
+      }
+    },
+    "ui5-manifest": {
+      "documents": 506,
+      "times": {
+        "blaze": {
+          "cold": 1566712,
+          "warm": 1155419,
+          "compile": 123963764,
+          "parse": 9899195
+        },
+        "ajv": {
+          "cold": 44486554,
+          "warm": 7297890,
+          "compile": 342236874,
+          "parse": 8732566
+        },
+        "json_schema-linux": {
+          "cold": 7690521,
+          "warm": 7416479,
+          "compile": 5753974,
+          "parse": 5358932
+        },
+        "json_schema-native": {
+          "cold": 6919125,
+          "warm": 6659208,
+          "compile": 5729625,
+          "parse": 4080167
+        },
+        "json_schema-wasip2": {
+          "cold": 13837375,
+          "warm": 13462541,
+          "compile": 10572750,
+          "parse": 5407042
+        }
+      }
+    },
+    "unreal-engine-uproject": {
+      "documents": 751,
+      "times": {
+        "blaze": {
+          "cold": 314585,
+          "warm": 229168,
+          "compile": 1867588,
+          "parse": 2734341
+        },
+        "ajv": {
+          "cold": 18053301,
+          "warm": 9193859,
+          "compile": 39839153,
+          "parse": 1337088
+        },
+        "json_schema-linux": {
+          "cold": 2331548,
+          "warm": 2332506,
+          "compile": 452043,
+          "parse": 1407754
+        },
+        "json_schema-native": {
+          "cold": 2604666,
+          "warm": 2617375,
+          "compile": 413208,
+          "parse": 1042542
+        },
+        "json_schema-wasip2": {
+          "cold": 4850291,
+          "warm": 4788667,
+          "compile": 1015042,
+          "parse": 1521542
+        }
+      }
+    },
+    "vercel": {
+      "documents": 406,
+      "times": {
+        "blaze": {
+          "cold": 224834,
+          "warm": 184584,
+          "compile": 4750222,
+          "parse": 1854671
+        },
+        "ajv": {
+          "cold": 8162148,
+          "warm": 1290879,
+          "compile": 108779554,
+          "parse": 1407296
+        },
+        "json_schema-linux": {
+          "cold": 860961,
+          "warm": 725210,
+          "compile": 773669,
+          "parse": 1176253
+        },
+        "json_schema-native": {
+          "cold": 762833,
+          "warm": 705500,
+          "compile": 630709,
+          "parse": 775209
+        },
+        "json_schema-wasip2": {
+          "cold": 1245375,
+          "warm": 1218542,
+          "compile": 1319917,
+          "parse": 1063250
+        }
+      }
+    },
+    "yamllint": {
+      "documents": 517,
+      "times": {
+        "blaze": {
+          "cold": 13875,
+          "warm": 4125,
+          "compile": 302584,
+          "parse": 1719130
+        },
+        "ajv": {
+          "cold": 244500,
+          "warm": 24417,
+          "compile": 24647861,
+          "parse": 1311087
+        },
+        "json_schema-linux": {
+          "cold": 65751,
+          "warm": 55375,
+          "compile": 262375,
+          "parse": 909044
+        },
+        "json_schema-native": {
+          "cold": 51875,
+          "warm": 48041,
+          "compile": 249083,
+          "parse": 696333
+        },
+        "json_schema-wasip2": {
+          "cold": 95208,
+          "warm": 89833,
+          "compile": 595458,
+          "parse": 1061500
+        }
+      }
+    }
+  }
+}

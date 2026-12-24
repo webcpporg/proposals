@@ -52,6 +52,8 @@ include::limits.adoc[]
 
 include::errors.adoc[]
 
+include::performance.adoc[]
+
 include::testing.adoc[]
 
 include::guarantees.adoc[]

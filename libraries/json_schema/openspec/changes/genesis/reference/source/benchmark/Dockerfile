@@ -6,10 +6,11 @@
 
 # The three programs run.py times in containers, one stage each: the benchmark's own programs for
 # Blaze and ajv, and json_schema's runner, compiled by Blaze's compiler with the options for speed
-# that the benchmark and Blaze's own build give it. The context is the one run.py stages: blaze/ and ajv/ from the
-# clone of the benchmark, which no file of this repository copies, and json_schema/ from this
-# checkout. Every base image is pinned by the digest of its index; the benchmark's own files take
-# the newest compiler and the newest Blaze, which would measure something else each day.
+# that the benchmark and Blaze's own build give it. The context is the one run.py stages: blaze/
+# and ajv/ from the clone of the benchmark, which no file of this repository copies, and
+# json_schema/ from this checkout. Every base image is pinned by the digest of its index; the
+# benchmark's own files take the newest compiler and the newest Blaze, which would measure
+# something else each day.
 FROM docker.io/library/gcc:16.2.0@sha256:e2338072078aed0635b9e06de17d9fe2692adbd6d86515523e9f7cb635dc2e34 AS compiler
 
 FROM compiler AS blaze
