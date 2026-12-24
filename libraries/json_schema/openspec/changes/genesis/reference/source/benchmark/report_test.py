@@ -69,6 +69,10 @@ class PageTest(unittest.TestCase):
         self.assertIn('ajv has no time for `gone`', page)
         self.assertNotIn('json_schema has no time', page)
 
+    def test_only_a_commit_is_cut_short(self) -> None:
+        elsewhere = RESULTS | {'versions': RESULTS['versions'] | {'json_schema': 'fork@01234567'}}
+        self.assertIn('at `fork@01234567`', ' '.join(report.page(elsewhere).split()))
+
 
 class MeansTest(unittest.TestCase):
     def test_a_mean_is_geometric_over_the_schemas_that_all_have(self) -> None:
@@ -79,7 +83,6 @@ class MeansTest(unittest.TestCase):
         self.assertAlmostEqual(1, means['json_schema-linux'])
         self.assertAlmostEqual(1, means['json_schema-native'])
         self.assertAlmostEqual(3 ** 0.5, means['json_schema-wasip2'])
-
 
     def test_a_ratio_keeps_two_digits(self) -> None:
         self.assertEqual(['0.08', '0.21', '1', '1.3', '9.9', '10', '138', '1,200'], [

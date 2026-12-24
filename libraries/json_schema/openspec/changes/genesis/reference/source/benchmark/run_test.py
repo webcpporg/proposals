@@ -46,6 +46,20 @@ class FiguresTest(unittest.TestCase):
                 run.figures_of(text, run.TIMED)
 
 
+class TurnsTest(unittest.TestCase):
+    def test_each_side_takes_its_turns_alone_and_its_first_round_is_not_counted(self) -> None:
+        self.assertEqual(
+            [('a', False), ('b', False), ('a', True), ('b', True), ('a', True), ('b', True),
+             ('c', False), ('c', True), ('c', True)],
+            list(run.turns((('a', 'b'), ('c',)), 2)))
+
+    def test_every_program_is_on_one_side(self) -> None:
+        sides = [name for side in run.SIDES for name in side]
+        self.assertEqual(
+            ['ajv', 'blaze', 'json_schema-linux', 'json_schema-native', 'json_schema-wasip2'],
+            sorted(sides))
+
+
 class MediansTest(unittest.TestCase):
     def test_each_figure_has_a_median_of_its_own(self) -> None:
         samples = [{'warm': 1, 'cold': 9}, {'warm': 7, 'cold': 2}, {'warm': 3, 'cold': 5}]

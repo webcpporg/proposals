@@ -7,7 +7,7 @@ json_schema, and writes the times to `results.json`, from which `report.py` writ
 section, `doc/benchmark.adoc`. At the superproject's root:
 
 ```sh
-b2 libs/json_schema/benchmark//benchmark      # 20 minutes, and more to build it the first time
+b2 libs/json_schema/benchmark//benchmark      # 25 minutes, and more to build it the first time
 b2 libs/json_schema/test//update-generated    # the page's section
 ```
 
@@ -32,11 +32,18 @@ python3 libs/json_schema/benchmark/run.py --runs 1 --schemas yamllint ui5 --outp
 Only the first three compare like with like. Each schema has its `format` members taken out, as the
 benchmark does, so that no implementation gains by ignoring them. Every program parses the
 instances, compiles the schema, times one pass over them all (`cold`), makes up to 100 more or 10
-seconds of them, and times one last pass (`warm`). The programs take turns, so that a machine that
-slows down slows them all; what is kept is the median of the runs of each figure. An implementation
-that refuses a schema or one of its instances has no time for it: json_schema has none for
-`krakend`, a pattern of which is no ECMA-262 `Pattern` in `u` mode, as ajv says too. `micro` needs no file: it times
-the compilation of the 2020-12 meta-schema and its validation against itself.
+seconds of them, and times one last pass (`warm`). What is kept is the median of the runs of each
+figure; the log, on the standard error, has every run.
+
+The programs in the containers take turns, so that a machine that slows down slows them all, and
+then those on the machine itself. The two never alternate: the first program after a change from
+one to the other finds processors that have not reached their speed, and was measured up to three
+times slower, so the first round of each side does not count.
+
+An implementation that refuses a schema or one of its instances has no time for it: json_schema has
+none for `krakend`, a pattern of which is no ECMA-262 `Pattern` in `u` mode, as ajv says too.
+`micro` needs no file: it times the compilation of the 2020-12 meta-schema and its validation
+against itself.
 
 It needs Docker or Podman, wasmtime, and b2 with both toolsets configured.
 

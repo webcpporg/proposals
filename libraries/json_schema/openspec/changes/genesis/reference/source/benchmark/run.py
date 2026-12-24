@@ -32,6 +32,8 @@ HERE = pathlib.Path(__file__).resolve().parent
 REPOSITORY = 'https://github.com/sourcemeta-research/jsonschema-benchmark'
 TIMED = ('cold', 'warm', 'compile', 'parse')
 MICRO = ('compile', 'warm')
+# The programs that run in the containers' machine, and those that run on this one.
+SIDES = (('blaze', 'ajv', 'json_schema-linux'), ('json_schema-native', 'json_schema-wasip2'))
 Figures = typing.Dict[str, int]
 
 
@@ -73,6 +75,20 @@ def medians_of(samples: 'typing.Sequence[Figures | None]') -> 'Figures | None':
     if len(made) != len(samples):
         raise ValueError(f'{len(samples) - len(made)} of {len(samples)} runs failed')
     return {name: round(statistics.median(sample[name] for sample in made)) for name in made[0]}
+
+
+def turns(sides: 'typing.Iterable[tuple[str, ...]]',
+          runs: int) -> 'typing.Iterator[tuple[str, bool]]':
+    """The programs in the order that a schema's runs take, and whether each run counts.
+
+    The first program after a change of side runs on processors that have not reached their speed,
+    up to three times slower. So the programs of a side take their turns among themselves, and the
+    first round, which brings the processors there, does not count.
+    """
+    for side in sides:
+        for taken in range(runs + 1):
+            for name in side:
+                yield name, taken > 0
 
 
 def said(command: 'list[str]', cwd: 'pathlib.Path | None' = None) -> str:
@@ -201,13 +217,15 @@ def main() -> None:
     for schema in chosen:
         print(schema, file=sys.stderr, flush=True)
         samples = {name: [] for name in programs}
-        for _ in range(given.runs):
-            for name, (command, seen) in programs.items():
-                files = [f'{seen}/{schema}/schema-noformat.json',
-                         f'{seen}/{schema}/instances.jsonl']
-                # Blaze's program takes the directory, and finds both files in it.
-                arguments = [f'{seen}/{schema}'] if name == 'blaze' else files
-                samples[name].append(timed([*command, *arguments], TIMED))
+        for name, counts in turns(SIDES, given.runs):
+            command, seen = programs[name]
+            files = [f'{seen}/{schema}/schema-noformat.json', f'{seen}/{schema}/instances.jsonl']
+            # Blaze's program takes the directory, and finds both files in it.
+            arguments = [f'{seen}/{schema}'] if name == 'blaze' else files
+            sample = timed([*command, *arguments], TIMED)
+            print(' ', name, sample if counts else 'not counted', file=sys.stderr, flush=True)
+            if counts:
+                samples[name].append(sample)
         with open(schemas / schema / 'instances.jsonl', encoding='utf-8') as lines:
             documents = sum(1 for line in lines if line.strip())
         results[schema] = {'documents': documents, 'times': {
@@ -215,7 +233,7 @@ def main() -> None:
 
     alone = {'json_schema-native': [native['micro']],
              'json_schema-wasip2': ['wasmtime', 'run', wasm['micro']]}
-    micro = {name: medians_of([timed(command, MICRO) for _ in range(given.runs)])
+    micro = {name: medians_of([timed(command, MICRO) for _ in range(given.runs + 1)][1:])
              for name, command in alone.items()}
     lock = json.loads((clone / 'implementations' / 'ajv' / 'package-lock.json').read_text(
         encoding='utf-8'))

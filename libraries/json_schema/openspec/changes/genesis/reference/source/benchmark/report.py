@@ -167,6 +167,11 @@ def build_of(text: str) -> str:
     return f'{"GCC" if "GNU" in compiler else "Clang"} {version_in(compiler)} and {boost}'
 
 
+def commit_of(text: str) -> str:
+    """A commit as prose names it, by its first eight digits; anything else as it is."""
+    return text[:8] if re.fullmatch('[0-9a-f]{40}', text) else text
+
+
 def method(document: Results) -> str:
     """What was measured, where, and with which versions."""
     machine, versions = document['machine'], document['versions']
@@ -179,12 +184,13 @@ def method(document: Results) -> str:
         {machine['cores']} cores, {machine['memory_gib']} GiB, {machine['os']}) and in Linux
         containers on it ({engine} {version_in(containers['engine'])}, {containers['cores']} cores,
         {containers['memory_gib']} GiB), with the schemas and the instances of
-        jsonschema-benchmark at `{versions['benchmark'][:8]}`. Each time is the median of
-        {document['runs']} runs, in which the programs take turns:""",
-        f"* Blaze: at `{versions['blaze'][:8]}`, by {linux.split(' and ')[0]}, in a container.",
+        jsonschema-benchmark at `{commit_of(versions['benchmark'])}`. Each time is the median of
+        {document['runs']} runs, in which the programs of each place take turns:""",
+        f"""* Blaze: at `{commit_of(versions['blaze'])}`, by {linux.split(' and ')[0]}, in a
+        container.""",
         f"* ajv: {versions['ajv']}, on Node.js {version_in(versions['node'])}, in a container.",
-        f"""* json_schema, container: at `{versions['json_schema'][:8]}`, by {linux}, with the
-        options for speed that Blaze is built with, in a container.""",
+        f"""* json_schema, container: at `{commit_of(versions['json_schema'])}`, by {linux}, with
+        the options for speed that Blaze is built with, in a container.""",
         f'* json_schema, native: the same, by {native}, on the machine itself.',
         f"""* json_schema, wasip2: the same, by {wasip2} for wasm32-wasip2, on the machine itself
         under wasmtime {version_in(versions['wasmtime'])}."""]
