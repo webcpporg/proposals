@@ -9,11 +9,14 @@
 // `cold,warm,compile,parse`. `cold` is the first pass over every instance once the schema is
 // compiled, `warm` one after at most 100 passes or 10 seconds of them, `compile` the schema's
 // compilation, and `parse` the parsing of every instance from memory. An instance that is not
-// valid fails the program, as does a schema that is refused.
+// valid fails the program, as does a schema that is refused. `runner --version` prints the
+// compiler and the Boost that built it, for the page to name.
 
 #include <webcpp/json_schema.hpp>
 
+#include <boost/config.hpp>
 #include <boost/json/parse.hpp>
+#include <boost/version.hpp>
 
 #include <algorithm>
 #include <chrono>
@@ -23,6 +26,7 @@
 #include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -109,6 +113,11 @@ int measure(const char* schema_path, const char* instances_path) {
 
 int main(int argc, char** argv) {
     const std::vector<const char*> arguments(argv, argv + argc);
+    if (arguments.size() == 2 && arguments[1] == std::string_view("--version")) {
+        std::cout << BOOST_COMPILER << ", Boost " << BOOST_VERSION / 100000 << '.'
+                  << BOOST_VERSION / 100 % 1000 << '.' << BOOST_VERSION % 100 << '\n';
+        return 0;
+    }
     if (arguments.size() != 3) {
         return failed("usage: runner <schema.json> <instances.jsonl>");
     }

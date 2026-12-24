@@ -17,3 +17,25 @@ webcpp.targets native wasip2 wasip3 emscripten ;
 webcpp.link runner : implementation/runner.cpp ;
 webcpp.link micro : implementation/micro.cpp ;
 explicit runner micro ;
+
+# The scripts beside the programs: run.py, which builds and times every
+# program, ours and the two it is compared with, on demand, on a machine that
+# does nothing else meanwhile (README.md), and what the two scripts compute,
+# tested.
+import notfile ;
+path-constant HERE : . ;
+path-constant ROOT : ../../.. ;
+
+notfile benchmark : @run-benchmark : : : <dependency>scripts-test ;
+notfile scripts-test : @test-scripts ;
+explicit benchmark scripts-test ;
+
+actions run-benchmark
+{
+    python3 "$(HERE)/run.py" "$(ROOT)"
+}
+
+actions test-scripts
+{
+    python3 "$(HERE)/run_test.py" && python3 "$(HERE)/report_test.py"
+}
