@@ -16,12 +16,15 @@
 
 #include <webcpp/json_schema/detail/compiler/explain.hpp>
 #include <webcpp/json_schema/detail/compiler/plan.hpp>
+#include <webcpp/json_schema/detail/content/document_stack.hpp>
 #include <webcpp/json_schema/detail/memory/resource.hpp>
 #include <webcpp/json_schema/detail/vm/collecting_sink.hpp>
 #include <webcpp/json_schema/detail/vm/flag_sink.hpp>
 #include <webcpp/json_schema/detail/vm/machine.hpp>
 #include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
+#include <webcpp/json_schema/output/error.hpp>
+#include <webcpp/json_schema/output/message_hook.hpp>
 #include <webcpp/json_schema/output/outcome.hpp>
 #include <webcpp/json_schema/traits.hpp>
 #include <webcpp/json_schema/validator/options.hpp>
@@ -31,6 +34,8 @@
 #include <cstdint>
 #include <memory>
 #include <memory_resource>
+#include <new>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -49,6 +54,27 @@ struct schema_access {
     static basic_schema<Traits> make(std::shared_ptr<const compiled_schema<Traits>> compiled) {
         return basic_schema<Traits>(std::move(compiled));
     }
+};
+
+/**
+ What a validation allocates for its outcome: the state the outcome shares, and the documents its
+ errors point into, which are freed first, into the state's resource.
+
+ @tparam Traits The traits of the schema that validates.
+*/
+template <traits Traits>
+struct validation_state {
+    /** The state of a validation that collects `what`, in `allocator`, and no document. */
+    validation_state(const Traits::allocator_type& allocator,
+                     std::shared_ptr<const compiled_schema<Traits>> compiled,
+                     const std::optional<basic_message_hook<Traits>>& hook, collect what)
+        : outcome(allocator, std::move(compiled), hook, what), documents(outcome.resource.get()) {}
+
+    /** What the outcome shares between its copies. */
+    outcome_state<Traits> outcome;
+
+    /** The documents read from the instance's strings that the outcome's errors point into. */
+    document_stack documents;
 };
 
 }  // namespace detail
@@ -90,30 +116,29 @@ public:
      It fails closed: when it reaches a limit, a value nested deeper than `options.max_depth` or the
      step budget of a pattern's search, the instance is invalid, wherever in the schema that is,
      also where a failed subschema would make it valid. So it is when a user keyword answers an
-     error, which @ref validate gives.
+     error, and, with exceptions, when the storage runs out: @ref validate gives either as its
+     error.
 
      @param instance The instance.
      @param options The options; `is_valid` reads `max_depth`.
      @param allocator The allocator of the validation's scratch and of the patterns' searches.
      @return Whether the instance is valid, and was found so within the limits.
-     @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
+     @note When the allocator throws `std::bad_alloc`, the answer is `false`; without exceptions,
+     the program ends.
      @see "Validating", in the guide.
     */
     [[nodiscard]] bool is_valid(const boost::json::value& instance,
                                 const validate_options& options = validate_options(),
                                 allocator_type allocator = {}) const {
-        detail::resource_of<allocator_type> resource(allocator);
-        detail::flag_sink sink;
-        detail::machine<Traits, detail::flag_sink> evaluation(*compiled_, sink, allocator,
-                                                              resource.get(),
-                                                              {
-                                                                  .max_depth = options.max_depth,
-                                                                  .noted = nullptr,
-                                                                  .replayed = nullptr,
-                                                                  .names = {},
-                                                                  .report_limit = false,
-                                                              });
-        return evaluation.run(instance);
+#ifndef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
+        try {
+            return decide(instance, options, allocator);
+        } catch (const std::bad_alloc&) {
+            return false;
+        }
+#else
+        return decide(instance, options, allocator);
+#endif
     }
 
     /**
@@ -146,67 +171,24 @@ public:
      @param instance The instance; it must outlive the outcome, whose errors point into it.
      @param options The options: what to collect, the message hook and `max_depth`.
      @param allocator The allocator of the outcome and of the validation's scratch.
-     @return The outcome, which keeps the compiled schema alive; an error only for a user
-     keyword's own, its code, with the keyword's location in the schema and its name.
-     @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
+     @return The outcome, which keeps the compiled schema alive; or an error, a user keyword's own,
+     its code, with the keyword's location in the schema and its name, or
+     @ref errc::not_enough_memory, which names nothing, when the allocator threw `std::bad_alloc`.
+     @note Without exceptions, an allocator that has no more storage ends the program.
      @see "Validating", in the guide.
     */
     [[nodiscard]] result<outcome_type> validate(
         const boost::json::value& instance, const validate_options& options = validate_options(),
         allocator_type allocator = {}) const {
-        using state_type = detail::outcome_state<Traits>;
-        using rebound = std::allocator_traits<allocator_type>::template rebind_alloc<state_type>;
-        const auto state = std::allocate_shared<state_type>(
-            rebound(allocator), allocator, compiled_, options.messages, options.what);
-        std::pmr::memory_resource& resource = state->resource.get();
-        detail::alternative_bits noted{std::pmr::polymorphic_allocator<std::uint64_t>(&resource)};
-        bool limited = false;     // a limit was reached
-        bool limit_kept = false;  // and its error is in the record
-        {
-            detail::collecting_sink sink(state->events);
-            detail::machine<Traits, detail::collecting_sink> first(
-                *compiled_, sink, allocator, resource,
-                {
-                    .max_depth = options.max_depth,
-                    .noted = &noted,
-                    .replayed = nullptr,
-                    .names = state->events.storage(),
-                    .report_limit = false,
-                });
-            state->valid = first.run(instance);
-            state->steps = first.steps();
-            state->runs = 1;
-            if (const auto erred = first.user_error()) {
-                return *erred;
-            }
-            limited = first.limited();
-            limit_kept = first.limit_kept();
+#ifndef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
+        try {
+            return collect_outcome(instance, options, allocator);
+        } catch (const std::bad_alloc&) {
+            return detail::make_diagnostic(errc::not_enough_memory, {}, {});
         }
-        if (limited) {  // the verdict is is_valid's, which ends at the limits it reaches
-            state->valid = is_valid(instance, options, allocator);
-        }
-        // P4: once more, from the top, never nested
-        if (!state->valid && (detail::any_bit(noted) || (limited && !limit_kept))) {
-            state->events.reset();
-            detail::collecting_sink sink(state->events);
-            detail::machine<Traits, detail::collecting_sink> second(
-                *compiled_, sink, allocator, resource,
-                {
-                    .max_depth = options.max_depth,
-                    .noted = nullptr,
-                    .replayed = &noted,
-                    .names = state->events.storage(),
-                    .report_limit = limited,
-                });
-            (void)second.run(instance);
-            if (const auto erred = second.user_error()) {
-                return *erred;
-            }
-            state->steps += second.steps();
-            state->runs = 2;
-        }
-        state->events.finish();
-        return detail::outcome_access::make<Traits>(state);
+#else
+        return collect_outcome(instance, options, allocator);
+#endif
     }
 
     /**
@@ -257,6 +239,86 @@ private:
 
     explicit basic_schema(std::shared_ptr<const detail::compiled_schema<Traits>> compiled) noexcept
         : compiled_(std::move(compiled)) {}
+
+    /** What @ref is_valid answers, but that it throws what the allocator throws. */
+    [[nodiscard]] bool decide(const boost::json::value& instance, const validate_options& options,
+                              const allocator_type& allocator) const {
+        detail::resource_of<allocator_type> resource(allocator);
+        detail::flag_sink sink;
+        detail::machine<Traits, detail::flag_sink> evaluation(*compiled_, sink, allocator,
+                                                              resource.get(),
+                                                              {
+                                                                  .max_depth = options.max_depth,
+                                                                  .noted = nullptr,
+                                                                  .replayed = nullptr,
+                                                                  .names = {},
+                                                                  .report_limit = false,
+                                                              });
+        return evaluation.run(instance);
+    }
+
+    /** What @ref validate answers, but that it throws what the allocator throws. */
+    [[nodiscard]] result<outcome_type> collect_outcome(const boost::json::value& instance,
+                                                       const validate_options& options,
+                                                       const allocator_type& allocator) const {
+        using validation = detail::validation_state<Traits>;
+        using rebound = std::allocator_traits<allocator_type>::template rebind_alloc<validation>;
+        const auto whole = std::allocate_shared<validation>(
+            rebound(allocator), allocator, compiled_, options.messages, options.what);
+        const std::shared_ptr<detail::outcome_state<Traits>> state(whole, &whole->outcome);
+        std::pmr::memory_resource& resource = state->resource.get();
+        detail::alternative_bits noted{std::pmr::polymorphic_allocator<std::uint64_t>(&resource)};
+        bool limited = false;     // a limit was reached
+        bool limit_kept = false;  // and its error is in the record
+        {
+            detail::collecting_sink sink(state->events);
+            detail::machine<Traits, detail::collecting_sink> first(
+                *compiled_, sink, allocator, resource,
+                {
+                    .max_depth = options.max_depth,
+                    .noted = &noted,
+                    .replayed = nullptr,
+                    .names = state->events.storage(),
+                    .report_limit = false,
+                });
+            state->valid = first.run(instance);
+            state->steps = first.steps();
+            state->runs = 1;
+            if (const auto erred = first.user_error()) {
+                return *erred;
+            }
+            limited = first.limited();
+            limit_kept = first.limit_kept();
+            first.take_documents(whole->documents);
+        }
+        if (limited) {  // the verdict is is_valid's, which ends at the limits it reaches
+            state->valid = decide(instance, options, allocator);
+        }
+        // P4: once more, from the top, never nested
+        if (!state->valid && (detail::any_bit(noted) || (limited && !limit_kept))) {
+            state->events.reset();
+            whole->documents.clear();
+            detail::collecting_sink sink(state->events);
+            detail::machine<Traits, detail::collecting_sink> second(
+                *compiled_, sink, allocator, resource,
+                {
+                    .max_depth = options.max_depth,
+                    .noted = nullptr,
+                    .replayed = &noted,
+                    .names = state->events.storage(),
+                    .report_limit = limited,
+                });
+            (void)second.run(instance);
+            if (const auto erred = second.user_error()) {
+                return *erred;
+            }
+            second.take_documents(whole->documents);
+            state->steps += second.steps();
+            state->runs = 2;
+        }
+        state->events.finish();
+        return detail::outcome_access::make<Traits>(state);
+    }
 
     std::shared_ptr<const detail::compiled_schema<Traits>> compiled_;
 };

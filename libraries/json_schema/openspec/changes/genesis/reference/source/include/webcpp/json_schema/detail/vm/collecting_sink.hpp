@@ -21,6 +21,7 @@
 
 #include <boost/assert.hpp>
 
+#include <cstddef>
 #include <cstdint>
 #include <memory_resource>
 #include <span>
@@ -118,6 +119,9 @@ public:
 
     /** Records `a`, copied, in the open unit, unless the record collects errors alone. */
     void annotate(const annotation& a) { record_->add_annotation(a); }
+
+    /** How many errors the record holds, those that do not count too: each has its `received`. */
+    [[nodiscard]] std::size_t pointing_errors() const noexcept { return record_->here().errors; }
 
     /** Where the record ends now. */
     [[nodiscard]] mark checkpoint() const noexcept { return record_->here(); }

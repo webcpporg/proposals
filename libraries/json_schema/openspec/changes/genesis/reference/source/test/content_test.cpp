@@ -602,6 +602,139 @@ void its_memory() {
     std::pmr::set_default_resource(before);
 }
 
+// A JSON array of 100,000 bytes of text, whose items are strings but the last, `last`.
+std::string big(std::string_view last) {
+    std::string text = "[";
+    for (int i = 0; i < 100; ++i) {
+        text += '"' + std::string(1'000, 'x') + "\",";
+    }
+    return text.append(last) + ']';
+}
+
+// What an outcome of `instance` against `text` holds of its allocator, and what it took at most.
+struct memory_use {
+    std::size_t held = 0;
+    std::size_t peak = 0;
+};
+
+memory_use use_of(std::string_view text, const boost::json::value& instance, bool valid,
+                  js::collect what = js::collect::errors) {
+    const js::schema s = compiled(text);
+    webcpp::test::counting_resource memory;
+    memory_use use;
+    {
+        const std::pmr::polymorphic_allocator<std::byte> allocator(&memory);
+        const auto outcome = s.validate(instance, {.what = what}, allocator);
+        BOOST_TEST(outcome.has_value() && outcome->valid() == valid);
+        use = {.held = memory.live, .peak = memory.peak};
+    }
+    BOOST_TEST_EQ(memory.live, 0U);
+    return use;
+}
+
+constexpr std::string_view strings = R"({
+    "contentMediaType": "application/json",
+    "contentSchema": {"items": {"type": "string"}}
+})";
+
+// An outcome keeps a document for the errors that point into it, and no other.
+void kept_for_its_errors_alone() {
+    const std::string good = big(R"("")");
+    const std::string wrong = big("1");
+    const std::size_t one = good.size();
+    const std::size_t little = one / 4;
+    BOOST_TEST_LT(use_of(strings, boost::json::value(good), true).held, little);
+    BOOST_TEST_LT(use_of(strings, boost::json::value(good), true, js::collect::everything).held,
+                  one);  // the units it holds are of the record
+    BOOST_TEST_GT(use_of(strings, boost::json::value(wrong), false).held, one);
+    // One error alone, about the whole document.
+    const std::string_view object = R"({
+        "contentMediaType": "application/json",
+        "contentSchema": {"type": "object"}
+    })";
+    BOOST_TEST_GT(use_of(object, boost::json::value(good), false).held, one);
+
+    // Of a list, the wrong ones; and a valid one is freed before the next is read.
+    const std::string list = R"({"items": )" + std::string(strings) + '}';
+    const memory_use valid = use_of(list, boost::json::array{good, good, good, good, good}, true);
+    BOOST_TEST_LT(valid.held, little);
+    BOOST_TEST_LT(valid.peak, 3 * one);
+    const memory_use mixed = use_of(list, boost::json::array{good, wrong, good, wrong}, false);
+    BOOST_TEST_GT(mixed.held, 2 * one);
+    BOOST_TEST_LT(mixed.held, 3 * one);
+}
+
+// Nor for errors that do not count, unless the outcome was asked for everything.
+void freed_with_its_errors() {
+    const boost::json::value wrong(big("1"));
+    const std::size_t one = wrong.get_string().size();
+    const std::size_t little = one / 4;
+    const std::string dropped = R"({"anyOf": [)" + std::string(strings) + ", true]}";
+    BOOST_TEST_LT(use_of(dropped, wrong, true).held, little);
+    BOOST_TEST_GT(use_of(dropped, wrong, true, js::collect::everything).held, one);
+    BOOST_TEST_LT(use_of(R"({"not": )" + std::string(strings) + '}', wrong, true).held, little);
+
+    // A second run, which keeps the alternatives of the first: its documents alone.
+    const std::string again =
+        R"({"anyOf": [)" + std::string(strings) + ',' + std::string(strings) + "]}";
+    const memory_use twice = use_of(again, wrong, false);
+    BOOST_TEST_GT(twice.held, 2 * one);
+    BOOST_TEST_LT(twice.held, 3 * one);
+    // One the first run kept goes before the second begins.
+    const std::string beside =
+        R"({"allOf": [)" + std::string(strings) + R"(, {"anyOf": [false, false]}]})";
+    const memory_use once = use_of(beside, wrong, false);
+    BOOST_TEST_GT(once.held, one);
+    BOOST_TEST_LT(once.peak, 2 * one);
+}
+
+// Each error has its value, whichever documents went.
+void what_an_error_points_to() {
+    const js::schema s = compiled(R"({"items": {"anyOf": [
+        {
+            "contentMediaType": "application/json",
+            "contentSchema": {"items": {
+                "contentMediaType": "application/json",
+                "contentSchema": {"items": {"type": "string"}}
+            }}
+        },
+        {"type": "null"}
+    ]}})");
+    // each a list of documents, whose own last item is wrong
+    const boost::json::value instance{R"(["[\"a\"]", "[\"b\", 7]"])", R"(["[]"])", R"(["[8]"])"};
+    for (const js::collect what : {js::collect::errors, js::collect::everything}) {
+        const auto outcome = s.validate(instance, {.what = what});
+        webcpp::test::require(BOOST_TEST(outcome.has_value() && !outcome->valid()));
+        std::string received;
+        for (const js::error& e : outcome->errors()) {
+            if (e.kind() == js::error_kind::type &&
+                e.keyword_location().find("/0/") != std::string_view::npos) {
+                received += boost::json::serialize(e.received()) + ' ';
+            }
+        }
+        BOOST_TEST_EQ(received, "7 8 ");
+        // Those that do not count too, which the record has.
+        for (const js::error& e : outcome->state().events.recorded_errors()) {
+            BOOST_TEST(!boost::json::serialize(e.received()).empty());
+        }
+    }
+}
+
+// The first limit reached is told again at the end when its error was dropped: its document stays.
+void a_limit_dropped_with_its_document() {
+    const js::schema s = compiled(R"({"not": {
+        "contentMediaType": "application/json",
+        "contentSchema": {"items": {"items": true}}
+    }})");
+    const boost::json::value instance(R"([["a limit's value", 2]])");
+    const auto outcome = s.validate(instance, {.max_depth = 2});
+    webcpp::test::require(BOOST_TEST(outcome.has_value() && outcome->errors().size() == 1));
+    const js::error& e = outcome->errors()[0];
+    BOOST_TEST(e.kind() == js::error_kind::depth_limit);
+    BOOST_TEST_EQ(e.instance_location(), "/0/0");
+    BOOST_TEST_EQ(boost::json::serialize(e.received()), R"("a limit's value")");
+}
+
 // `is_valid` holds one document at a time, whether its schema was applied or it was refused.
 void one_document_at_a_time() {
     const js::schema s = compiled(R"({"items": {"anyOf": [
@@ -663,6 +796,10 @@ int main() {
     the_depth_of_a_document();
     cycles_through_a_document();
     its_memory();
+    kept_for_its_errors_alone();
+    freed_with_its_errors();
+    what_an_error_points_to();
+    a_limit_dropped_with_its_document();
     one_document_at_a_time();
     the_check_of_a_schema();
     return boost::report_errors();

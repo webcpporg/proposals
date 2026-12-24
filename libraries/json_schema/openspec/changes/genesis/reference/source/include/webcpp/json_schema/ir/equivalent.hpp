@@ -601,7 +601,8 @@ namespace webcpp::json_schema::ir {
     kinds `unknown` and `user`), their sources, the pointers, the URIs of references and the URIs
     of resources.
  5. In OpenAPI 3.0, where an array must have an `items`, an empty one beside a `type` of `array` is
-    as none: the emitter supplies it.
+    as none: the emitter supplies it. The two accept the same instances, but only the one that has
+    it annotates `items`.
 
  Dynamic references compare their form, name, bookended flag and initial target. A bookended
  reference also compares the target selected by the outermost dynamic anchor on each path.

@@ -168,8 +168,8 @@ webcpp.headers-alone json_schema : ../include
     json_schema/vocabulary/*.hpp ;
 webcpp.run options : options_test.cpp ;
 webcpp.run format : format_test.cpp ;
-# A resource exhausted by a long IRI throws, which a build without exceptions
-# has no way to see.
+# A resource exhausted by a long IRI ends the validation, which a build without
+# exceptions has no way to survive.
 webcpp.run format_throw : format_throw_test.cpp : <exception-handling>on ;
 webcpp.headers-alone json_schema : ../include : json_schema/detail/content/*.hpp ;
 webcpp.run base64 : base64_test.cpp ;
@@ -223,6 +223,9 @@ webcpp.run compile_throw : compile_throw_test.cpp : <exception-handling>on ;
 
 webcpp.headers-alone json_schema : ../include : json_schema/output/outcome.hpp ;
 webcpp.run validate : validate_test.cpp ;
+# Each allocation of a validation refused in turn is an error, which takes
+# exceptions: without them it ends the program.
+webcpp.run validate_throw : validate_throw_test.cpp : <exception-handling>on ;
 webcpp.run lifetime : lifetime_test.cpp ;
 # One compiled schema shared by threads. No WASI or emscripten target here
 # runs threads, so the test is native.

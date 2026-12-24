@@ -374,6 +374,14 @@ selected by the outermost binding on each path, including bindings from
 resources entered through transparent nodes. It walks iteratively on a stack
 of its scratch resource.
 
+Two schemas that are equivalent, compiled with the same options, accept the same
+instances. They need not be the same text, nor annotate the same: `{"type": "array"}` and
+`{"type": "array", "items": {}}` are equivalent in OpenAPI 3.0, and only the
+second annotates `items`. OpenAPI 3.0 asks for that `items`, but its official
+schema does not check it, and neither does a compile: both load, and `emit`
+writes the second. A program that asks whether a document was edited compares
+the documents, not their graphs. In every other dialect the two are different.
+
 A schema that the suite's custom meta-schema case describes does not round
 trip: its `minimum` was an annotation there, and the emitter's `$schema` names
 the standard dialect, so the emitter refuses it. The round trips' lists of known

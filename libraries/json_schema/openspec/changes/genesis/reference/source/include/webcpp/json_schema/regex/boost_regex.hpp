@@ -33,7 +33,6 @@
 #include <iterator>
 #include <memory>
 #include <memory_resource>
-#include <new>
 #include <stdexcept>
 #include <string_view>
 #include <vector>
@@ -335,7 +334,9 @@ struct boost_regex {
      @param text The text.
      @param allocator The validation's allocator.
      @return Found, not found, or a limit when the budget is spent; with exceptions, Boost's own
-     limits (`std::bad_alloc`, `error_stack`, `error_complexity`) are answered `limit` too.
+     limits (`error_stack`, `error_complexity`) are answered `limit` too.
+     @throws std::bad_alloc When the allocator or the global `operator new` throws it; without
+     exceptions, the program ends.
     */
     template <class Allocator, class ValidationAlloc>
     static match_result search(const compiled<Allocator>& re, std::string_view text,
@@ -359,8 +360,6 @@ struct boost_regex {
 #ifndef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
         try {
             found = boost::regex_search(first, last, m, re.program(), boost::match_default);
-        } catch (const std::bad_alloc&) {
-            return match_result::limit;
         } catch (const std::runtime_error&) {
             // boost::regex_error: error_stack or error_complexity, Boost's own caps.
             return match_result::limit;

@@ -42,14 +42,47 @@ fixed: a value is never reused, and a new error takes the next one.
 | `invalid_number` | the number cannot be represented exactly
 | `invalid_ir` | the IR breaks an invariant
 | `output_not_collected` | the output format needs more than was collected
+| `not_enough_memory` | the storage of a validation ran out, in a build with exceptions
 |===
 
-`validate` answers an error only for a user keyword's own
-(<<json_schema-vocabularies>>). An allocation that fails is not a value: it raises
-`std::bad_alloc`, and without exceptions it ends the program. A build
-without exceptions, `WEBCPP_NO_EXCEPTIONS` or
-`WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS`, has no `compile_or_throw`; every other
-call is the same in both.
+`validate` answers an error in two cases: a user keyword's own
+(<<json_schema-vocabularies>>), and `not_enough_memory`
+(<<json_schema-exhausted>>). A build without exceptions, `WEBCPP_NO_EXCEPTIONS`
+or `WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS`, has no `compile_or_throw`; every other
+call is the same in both, but where storage runs out.
+
+[#json_schema-exhausted]
+=== When storage runs out
+
+An allocator says that it has no more storage by throwing `std::bad_alloc`; it
+has no other way. A validation takes nothing from elsewhere in its place, and
+gives back what it took:
+
+[cols="2,2,2"]
+|===
+| Call | With exceptions | Without
+
+| `validate`
+| the error `errc::not_enough_memory`, and no outcome
+| the program ends
+
+| `is_valid`
+| `false`, as at any limit: the instance was not found valid
+| the program ends
+
+| `load`, `compile`, `emit`, `message`, `to_json`
+| `std::bad_alloc`
+| the program ends
+|===
+
+A `false` of `is_valid` does not say which it was; `validate` does. A
+`std::bad_alloc` that a format's check or a user keyword lets through is taken
+for the validation's own.
+
+webcpp builds for WASI with exceptions, as natively, and Emscripten's compiler
+needs `-fexceptions` or `-fwasm-exceptions`. A program without them, or whose
+instances come from others, bounds what it validates instead: the size of the
+text, `max_parse_depth` and `validate_options::max_depth`.
 
 [#json_schema-allocation]
 === Allocation

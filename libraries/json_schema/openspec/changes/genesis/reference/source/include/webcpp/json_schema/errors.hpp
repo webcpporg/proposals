@@ -33,7 +33,7 @@
 namespace webcpp::json_schema {
 
 /**
- Why a load, a compile, an emit or a rendering failed.
+ Why a load, a compile, a validation, an emit or a rendering failed.
 
  The values start at 1, so an `error_code` of value 0 is no error. An `errc`
  converts to an `error_code` and compares with one:
@@ -135,6 +135,12 @@ enum class errc : int {
      here reads; `what` is its name.
     */
     unsupported_encoding = 25,
+
+    /**
+     The storage of a validation ran out: its allocator threw `std::bad_alloc`. Only a build with
+     exceptions has it; without them the program ends.
+    */
+    not_enough_memory = 26,
 };
 
 namespace detail {
@@ -169,6 +175,7 @@ inline const char* message_of(int value) noexcept {
         case errc::duplicate_keyword: return "a keyword is under its old name and its new one";
         case errc::schema_analysis_limit: return "the schema scope analysis exhausted its budget";
         case errc::unsupported_encoding: return "the content's encoding is not one that is read";
+        case errc::not_enough_memory: return "the validation's storage ran out";
     }
     return "unknown webcpp.json_schema error";
 }

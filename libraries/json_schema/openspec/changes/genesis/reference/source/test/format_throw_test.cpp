@@ -17,7 +17,6 @@
 
 #include <cstddef>
 #include <memory_resource>
-#include <new>
 #include <string>
 
 namespace js = webcpp::json_schema;
@@ -34,6 +33,9 @@ int main() {
     const boost::json::value instance(iri);
     const std::pmr::polymorphic_allocator<std::byte> none(std::pmr::null_memory_resource());
     BOOST_TEST(schema->is_valid(boost::json::value("http://example.com/"), {}, none));
-    BOOST_TEST_THROWS((void)schema->is_valid(instance, {}, none), std::bad_alloc);
+    BOOST_TEST(schema->is_valid(instance));
+    BOOST_TEST(!schema->is_valid(instance, {}, none));
+    const auto outcome = schema->validate(instance, js::validate_options(), none);
+    BOOST_TEST(outcome.has_error() && outcome.error().code == js::errc::not_enough_memory);
     return boost::report_errors();
 }

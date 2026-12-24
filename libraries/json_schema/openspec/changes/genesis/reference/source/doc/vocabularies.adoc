@@ -111,4 +111,5 @@ The vocabularies and their keywords must outlive the call they are given to: a
 load, a compile or an emit. A schema keeps the `validate` of each keyword it
 uses, so that function must outlive every schema compiled with it, and threads
 that validate at once call it at once. What a function throws, the call that
-asked it throws.
+asked it throws, but a `std::bad_alloc` in a validation
+(<<json_schema-exhausted>>).

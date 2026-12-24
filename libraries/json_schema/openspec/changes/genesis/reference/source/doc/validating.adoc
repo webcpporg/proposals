@@ -9,7 +9,7 @@
 
 A compiled schema validates a `boost::json::value` two ways, which never
 disagree, but where a user keyword answers an error of its own
-(<<json_schema-vocabularies>>):
+(<<json_schema-vocabularies>>) or storage runs out (<<json_schema-exhausted>>):
 
 * `is_valid(instance)` answers the verdict and records nothing: a node stops
   at its first failing keyword, the cheapest first (<<json_schema-plan>>),

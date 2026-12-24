@@ -14,6 +14,8 @@
 
 #include <boost/core/lightweight_test.hpp>
 #include <boost/json/parse.hpp>
+#include <boost/json/serialize.hpp>
+#include <boost/json/value.hpp>
 
 #include <string>
 #include <string_view>
@@ -63,6 +65,36 @@ void annotations() {
     BOOST_TEST_EQ(verdict(R"({"type": "string", "note": 1})", R"("s")"), "refused");
 }
 
+// The annotations of `instance`, each keyword with its value.
+std::string annotated(const js::schema& s, std::string_view instance) {
+    const boost::json::value read = boost::json::parse(instance);
+    const auto outcome = s.validate(read, {.what = js::collect::errors_and_annotations});
+    test::require(BOOST_TEST(outcome.has_value() && outcome->valid()));
+    std::string text;
+    for (const js::annotation& a : outcome->annotations()) {
+        text += std::string(a.keyword()) + '=' + boost::json::serialize(a.value()) + ' ';
+    }
+    return text;
+}
+
+// The `items` that OpenAPI 3.0 asks of an array: a compile does not miss it, and with an empty one
+// the schema is equivalent, accepts the same, and annotates it.
+void an_array_without_items() {
+    const js::compile_options options{.default_dialect = js::dialect::openapi3_0};
+    const auto without = validator.compile(boost::json::parse(R"({"type": "array"})"), options);
+    const auto with =
+        validator.compile(boost::json::parse(R"({"type": "array", "items": {}})"), options);
+    test::require(BOOST_TEST(without.has_value() && with.has_value()));
+    BOOST_TEST(
+        js::ir::equivalent(without->ir(), without->ir().root(), with->ir(), with->ir().root()));
+    for (const std::string_view instance : {"[]", R"([1, "s"])", "{}", "null"}) {
+        const boost::json::value read = boost::json::parse(instance);
+        BOOST_TEST_EQ(without->is_valid(read), with->is_valid(read));
+    }
+    BOOST_TEST_EQ(annotated(*without, "[1]"), "");
+    BOOST_TEST_EQ(annotated(*with, "[1]"), "items=true ");
+}
+
 // An error in a schema of a whole document names the keyword by its place there.
 void errors_in_a_whole_document() {
     js::registry registry;
@@ -93,6 +125,7 @@ void errors_in_a_whole_document() {
 int main() {
     schema_objects();
     annotations();
+    an_array_without_items();
     errors_in_a_whole_document();
     return boost::report_errors();
 }

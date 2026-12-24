@@ -55,7 +55,8 @@ as the case foldings of their members. A search spends a step budget
 give) and ends as `match_result::limit` when it is spent. Its compiled
 program and its backtracking stack are Boost's own allocations, through the
 global `operator new`, within the block cap of `/webcpp//boost_regex`; with
-exceptions, the cap reached is a `limit`, and without them the backend is
+exceptions, the cap reached is a `limit`, memory that runs out before it is
+storage that ran out (<<json_schema-exhausted>>), and without them the backend is
 `unbounded`, since a repeat of backtracking alternatives reaches the cap on a
 long text before the budget.
 

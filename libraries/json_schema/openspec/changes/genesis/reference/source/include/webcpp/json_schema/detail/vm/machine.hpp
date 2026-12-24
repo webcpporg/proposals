@@ -18,6 +18,7 @@
 #include <webcpp/json_schema/detail/compiler/opcode.hpp>
 #include <webcpp/json_schema/detail/compiler/plan.hpp>
 #include <webcpp/json_schema/detail/content/base64.hpp>
+#include <webcpp/json_schema/detail/content/document_stack.hpp>
 #include <webcpp/json_schema/detail/content/read_json.hpp>
 #include <webcpp/json_schema/detail/json/equal.hpp>
 #include <webcpp/json_schema/detail/json/exact_values.hpp>
@@ -55,7 +56,6 @@
 #include <compare>
 #include <cstddef>
 #include <cstdint>
-#include <forward_list>
 #include <limits>
 #include <memory_resource>
 #include <new>
@@ -121,9 +121,8 @@ struct machine_options {
     const alternative_bits* replayed = nullptr;
 
     /**
-     With a recording sink, a storage that frees nothing and outlives what the sink records: what an
-     error may point into that is no value of the instance lives in it, the copy of a name
-     `propertyNames` failed on and each document a `contentSchema` was applied to.
+     With a recording sink, a storage that frees nothing and outlives what the sink records: the
+     copy of a name `propertyNames` failed on, which an error points to, lives in it.
     */
     boost::json::storage_ptr names{};
 
@@ -168,8 +167,9 @@ struct number_fault {
  `not` take back to where they began: so `unevaluatedProperties` and `unevaluatedItems` read the
  marks their own block left on their instance. A plan without them marks nothing.
 
- A `contentSchema` that asserts runs on the document read from its string, one level below it: with
- records the document lives where the records do, and without them only until its frame ends.
+ A `contentSchema` that asserts runs on the document read from its string, one level below it. The
+ document is freed as its frame ends, or later when an error points into it: as the error is
+ discarded, or with the machine, unless @ref take_documents took it.
 
  A run that reaches a limit, the depth of the instance or the steps of a pattern's search, cannot
  tell what is past it. Without records it ends there, the instance invalid. With records it goes on,
@@ -177,7 +177,8 @@ struct number_fault {
  `validate` takes the other run's.
 
  @tparam Traits The traits of the compiled schema.
- @tparam Sink The sink, an @ref evaluation_sink.
+ @tparam Sink The sink, an @ref evaluation_sink. One that records says, with `pointing_errors()`,
+ how many of the errors it holds point to the value they are about.
 */
 template <traits Traits, class Sink>
     requires evaluation_sink<Sink>
@@ -220,7 +221,7 @@ public:
           names_(std::pmr::polymorphic_allocator<std::string_view>(&resource)),
           name_kinds_(std::pmr::polymorphic_allocator<std::uint8_t>(&resource)),
           indices_(std::pmr::polymorphic_allocator<std::size_t>(&resource)),
-          documents_(&resource),
+          documents_(resource),
           instance_location_(&resource),
           keyword_location_(&resource),
           absolute_location_(&resource),
@@ -325,6 +326,16 @@ public:
             make_absolute(pointer_, resource_uri(at.node));
         }
         return make_diagnostic(user_fault_->code, pointer_, name);
+    }
+
+    /**
+     Takes the documents that the sink's errors point into, which must outlive them.
+
+     @param into A stack of the machine's resource, whose own documents are freed.
+    */
+    void take_documents(document_stack& into) noexcept {
+        into.clear();
+        into.swap(documents_);
     }
 
 private:
@@ -906,7 +917,7 @@ private:
     */
     next step_content(std::size_t top, const instruction& in, std::optional<bool> child) {
         if (child) {
-            drop_document();
+            documents_.close(pointing_errors());
             restore_name(top);
             return finish(top, *child ? next::advance : content_fails(top, content_conforms));
         }
@@ -939,9 +950,9 @@ private:
             content_passes(top, ir::keyword_kind::content_media_type);
             return next::advance;
         }
-        boost::json::value& document = new_document();
+        boost::json::value& document = documents_.open(pointing_errors());
         if (const auto failed = read_json(text, *resource_, document)) {
-            drop_document();
+            documents_.close(pointing_errors());
             return document_fails(top, failed);
         }
         content_passes(top, ir::keyword_kind::content_media_type);
@@ -956,25 +967,12 @@ private:
                                });
     }
 
-    /**
-     A null value for the document of a `contentSchema`: with records where they live, since an
-     error may point into it, and without them on `documents_`, until @ref drop_document.
-    */
-    boost::json::value& new_document() {
+    /** How many errors the sink holds that point to the value they are about. */
+    [[nodiscard]] std::size_t pointing_errors() const noexcept {
         if constexpr (Sink::records) {
-            BOOST_ASSERT(options_.names.is_deallocate_trivial());
-            void* const place =
-                options_.names->allocate(sizeof(boost::json::value), alignof(boost::json::value));
-            return *::new (place) boost::json::value(options_.names);
+            return sink_.pointing_errors();
         } else {
-            return documents_.emplace_front(*resource_).value;
-        }
-    }
-
-    /** Frees the last document, but one the records may point into. */
-    void drop_document() noexcept {
-        if constexpr (!Sink::records) {
-            documents_.pop_front();
+            return 0;
         }
     }
 
@@ -2013,6 +2011,7 @@ private:
         if constexpr (Sink::records) {
             sink_.discard(frames_[top].mark);
             kept_limits_ = frames_[top].mark_limits;
+            documents_.discard(pointing_errors());
         }
     }
 
@@ -2222,6 +2221,7 @@ private:
             const boost::json::value* const kept = record(top, k, kind, received, details);
             ++kept_limits_;
             if (options_.report_limit && !first_limit_) {
+                documents_.pin();  // `received` may be in it
                 first_limit_.emplace(limit_error{
                     .kind = kind,
                     .keyword = k,
@@ -2400,8 +2400,9 @@ private:
      annotation of `contains`.
     */
     inline_stack<std::size_t, 8> indices_;
-    /** Without records, the documents a `contentSchema` is being applied to, the inmost first. */
-    std::pmr::forward_list<decoded_document> documents_;
+    /** The documents a `contentSchema` is being applied to, and those the sink's errors point into.
+     */
+    document_stack documents_;
     /** A child past the depth limit, delivered as failed at the next step. */
     std::optional<bool> pending_;
     /** Whether the run reached a limit. */

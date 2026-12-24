@@ -21,7 +21,7 @@ namespace js = webcpp::json_schema;
 namespace {
 
 void values_are_fixed() {
-    constexpr std::array<js::errc, 25> all{
+    constexpr std::array<js::errc, 26> all{
         js::errc::not_a_schema,
         js::errc::invalid_keyword_value,
         js::errc::meta_schema_violation,
@@ -47,6 +47,7 @@ void values_are_fixed() {
         js::errc::duplicate_keyword,
         js::errc::schema_analysis_limit,
         js::errc::unsupported_encoding,
+        js::errc::not_enough_memory,
     };
     for (std::size_t i = 0; i < all.size(); ++i) {
         BOOST_TEST_EQ(static_cast<int>(all[i]), static_cast<int>(i) + 1);
@@ -73,7 +74,9 @@ void the_category_is_webcpp_json_schema() {
                   "the schema scope analysis exhausted its budget");
     BOOST_TEST_EQ(js::make_error_code(js::errc::unsupported_encoding).message(),
                   "the content's encoding is not one that is read");
-    BOOST_TEST_EQ(js::error_category().message(26), "unknown webcpp.json_schema error");
+    BOOST_TEST_EQ(js::make_error_code(js::errc::not_enough_memory).message(),
+                  "the validation's storage ran out");
+    BOOST_TEST_EQ(js::error_category().message(27), "unknown webcpp.json_schema error");
     std::array<char, 8> small{};
     BOOST_TEST_EQ(std::string(js::error_category().message(1, small.data(), small.size())),
                   "the value is not a schema");

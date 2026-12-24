@@ -14,6 +14,7 @@
 #include <webcpp/json_schema/detail/vm/sink.hpp>
 #include <webcpp/json_schema/output/error.hpp>
 
+#include <cstddef>
 #include <memory_resource>
 #include <string>
 
@@ -64,6 +65,9 @@ public:
 
     /** Drops the error unless the sink held it at `m` (P3). */
     void discard(mark m) noexcept { held_ = held_ && m; }
+
+    /** None: the error held is texts alone, and points to no value. */
+    [[nodiscard]] static constexpr std::size_t pointing_errors() noexcept { return 0; }
 
     /** Whether an error would be kept: none is held. */
     [[nodiscard]] bool wants_errors() const noexcept { return !held_; }

@@ -160,8 +160,8 @@ struct basic_compile_options {
      is invalid. As `format_assertion`, it is about the instances of the schema, not about the
      schema as a meta-schema's instance.
 
-     @note A document takes several times its text in memory, and those that `validate` applied a
-     `contentSchema` to live as long as its outcome.
+     @note A document takes several times its text in memory, and one that an error of an outcome
+     points into lives as long as the outcome.
     */
     bool content_assertion = false;
 
