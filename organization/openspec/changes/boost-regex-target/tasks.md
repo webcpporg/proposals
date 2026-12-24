@@ -16,7 +16,7 @@ Written in a local superproject worktree, not committed; `reference/superproject
 
 ## 3. The CI
 
-- [ ] 3.1 `tools/ci/matrix.py`'s `OWN_LANE_PACKAGES`: `('json_schema', 'threads-tsan', 'native')` and `('json_schema', 'threads-asan', 'native')` with `llvm-18` and `libclang-rt-18-dev`, and its comment; `tools/ci/matrix_test.py` updated
+- [ ] 3.1 `tools/ci/matrix.py`'s `OWN_LANE_PACKAGES`: `('json_schema', 'threads-tsan', 'native')`, `('json_schema', 'threads-asan', 'native')` and `('json_schema', 'fuzz', 'native')` with `llvm-18` and `libclang-rt-18-dev`, and its comment; `tools/ci/matrix_test.py` updated
 - [ ] 3.2 The lint job installs them (`lint-packages`), checked by its test
 
 ## 4. The rules and the specification

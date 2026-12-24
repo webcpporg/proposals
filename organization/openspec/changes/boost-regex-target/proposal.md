@@ -27,7 +27,8 @@ owner decided on 2026-12-06 that it is the organization's change, in a pull requ
 - **The sanitizer runtimes for the threads lanes**: json_schema declares two own lanes
   (`threads-tsan`, `threads-asan`) that run its threads test natively under ThreadSanitizer and
   AddressSanitizer with Clang 18; `tools/ci/matrix.py`'s `OWN_LANE_PACKAGES` gains their
-  packages (`llvm-18`, `libclang-rt-18-dev`), as for crypto's and codecs' sanitizer lanes.
+  packages (`llvm-18`, `libclang-rt-18-dev`), as for crypto's and codecs' sanitizer lanes, and
+  those of its lane `fuzz`, the same.
 - **The ECMA-262 regex test data**: the submodule `third_party/libs/ecma262-regex-test-data`
   (corvus-dotnet's corpus at `e3041c1`, shallow, MIT, its test262 files under BSD-3-Clause),
   V8's answers to the validity of patterns and to their matches, which json_schema's regex

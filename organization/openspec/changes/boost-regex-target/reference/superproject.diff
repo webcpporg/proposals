@@ -122,18 +122,25 @@ index 0000000..e3041c1
 @@ -0,0 +1 @@
 +Subproject commit e3041c18c5f5ce40c18af25023085c60befa16d8
 diff --git a/tools/ci/matrix.py b/tools/ci/matrix.py
-index 467c2a1..905953a 100755
+index 467c2a1..0721731 100755
 --- a/tools/ci/matrix.py
 +++ b/tools/ci/matrix.py
-@@ -201,14 +201,18 @@ CHROME_LANES = {('asio', 'browser'), ('asio', 'browser-workers'),
- # wasip2 crypto's runs dudect alone, which needs none. codecs' and crypto's fuzz lanes link
- # libFuzzer, AddressSanitizer and UndefinedBehaviorSanitizer, whose runtimes and sanitizer/ headers
- # (the malloc hooks their targets count the heap with) are libclang-rt-18-dev's, and their
+@@ -198,17 +198,22 @@ CHROME_LANES = {('asio', 'browser'), ('asio', 'browser-workers'),
+ # native programs under Valgrind's memcheck (valgrind, with valgrind/memcheck.h) and under
+ # MemorySanitizer, whose runtime and sanitizer/ headers are libclang-rt-18-dev's, and their
+ # drivers read MemorySanitizer's frames with llvm-symbolizer-18, which llvm-18 installs; on
+-# wasip2 crypto's runs dudect alone, which needs none. codecs' and crypto's fuzz lanes link
+-# libFuzzer, AddressSanitizer and UndefinedBehaviorSanitizer, whose runtimes and sanitizer/ headers
+-# (the malloc hooks their targets count the heap with) are libclang-rt-18-dev's, and their
 -# sanitizers symbolise their reports with llvm-symbolizer-18. The lint, which analyses those
-+# sanitizers symbolise their reports with llvm-symbolizer-18. json_schema's threads lanes run its
-+# threads test under ThreadSanitizer and under AddressSanitizer, whose runtimes are
-+# libclang-rt-18-dev's, symbolised with llvm-symbolizer-18. The lint, which analyses those
- # programs natively, installs every package of the table (lint-packages).
+-# programs natively, installs every package of the table (lint-packages).
++# wasip2 crypto's runs dudect alone, which needs none. codecs', crypto's and json_schema's fuzz
++# lanes link libFuzzer, AddressSanitizer and UndefinedBehaviorSanitizer, whose runtimes and
++# sanitizer/ headers (the malloc hooks the first two count the heap with) are libclang-rt-18-dev's,
++# and their sanitizers symbolise their reports with llvm-symbolizer-18. json_schema's threads lanes
++# run its threads test under ThreadSanitizer and under AddressSanitizer, whose runtimes are
++# libclang-rt-18-dev's, symbolised with llvm-symbolizer-18. The lint, which analyses those programs
++# natively, installs every package of the table (lint-packages).
  OWN_LANE_PACKAGES: dict[tuple[str, str, str], tuple[str, ...]] = {
      ('crypto', 'constant-time', 'native'): ('valgrind', 'llvm-18', 'libclang-rt-18-dev'),
      ('secure', 'constant-time', 'native'): ('valgrind', 'llvm-18', 'libclang-rt-18-dev'),
@@ -141,31 +148,37 @@ index 467c2a1..905953a 100755
      ('codecs', 'fuzz', 'native'): ('llvm-18', 'libclang-rt-18-dev'),
 -    ('crypto', 'fuzz', 'native'): ('llvm-18', 'libclang-rt-18-dev')}
 +    ('crypto', 'fuzz', 'native'): ('llvm-18', 'libclang-rt-18-dev'),
++    ('json_schema', 'fuzz', 'native'): ('llvm-18', 'libclang-rt-18-dev'),
 +    ('json_schema', 'threads-tsan', 'native'): ('llvm-18', 'libclang-rt-18-dev'),
 +    ('json_schema', 'threads-asan', 'native'): ('llvm-18', 'libclang-rt-18-dev')}
  
  # MSVC's lanes build 64-bit programs, embed their manifest with the linker and abbreviate b2's
  # paths against Windows's MAX_PATH, as xstate-cpp's green Windows jobs did. b2 abbreviates each
 diff --git a/tools/ci/matrix_test.py b/tools/ci/matrix_test.py
-index 6b5bb51..03cb686 100755
+index 6b5bb51..c033046 100755
 --- a/tools/ci/matrix_test.py
 +++ b/tools/ci/matrix_test.py
-@@ -1340,7 +1340,8 @@ def test_an_own_lane_installs_its_packages(root):
+@@ -1338,9 +1338,10 @@ def test_an_own_lane_installs_its_packages(root):
+     # its entry, by library, lane and target: crypto's, secure's and codecs' constant-time lanes
+     # natively have Valgrind, llvm-18 (llvm-symbolizer-18, which reads MemorySanitizer's frames) and
      # libclang-rt-18-dev (clang-18's MemorySanitizer runtime and its sanitizer/ headers);
-     # crypto's on wasip2, where it runs dudect alone, none; codecs' and crypto's fuzz lanes
-     # natively llvm-18 and libclang-rt-18-dev (libFuzzer's and the sanitizers' runtimes, and the
+-    # crypto's on wasip2, where it runs dudect alone, none; codecs' and crypto's fuzz lanes
+-    # natively llvm-18 and libclang-rt-18-dev (libFuzzer's and the sanitizers' runtimes, and the
 -    # sanitizer/ header of the malloc hooks), and no Valgrind; every other own lane none. The
-+    # sanitizer/ header of the malloc hooks), and no Valgrind; json_schema's threads lanes the same
-+    # (ThreadSanitizer's and AddressSanitizer's runtimes); every other own lane none. The
++    # crypto's on wasip2, where it runs dudect alone, none; codecs', crypto's and json_schema's
++    # fuzz lanes natively llvm-18 and libclang-rt-18-dev (libFuzzer's and the sanitizers' runtimes,
++    # and the sanitizer/ header of the malloc hooks), and no Valgrind; json_schema's threads lanes
++    # the same (ThreadSanitizer's and AddressSanitizer's runtimes); every other own lane none. The
      # own-lanes job installs them with apt on Linux, only where the list is not empty, before the
      # lane runs.
      packages = ('valgrind', 'llvm-18', 'libclang-rt-18-dev')
-@@ -1349,7 +1350,9 @@ def test_an_own_lane_installs_its_packages(root):
+@@ -1349,7 +1350,10 @@ def test_an_own_lane_installs_its_packages(root):
                                          ('secure', 'constant-time', 'native'): packages,
                                          ('codecs', 'constant-time', 'native'): packages,
                                          ('codecs', 'fuzz', 'native'): fuzz_packages,
 -                                        ('crypto', 'fuzz', 'native'): fuzz_packages}
 +                                        ('crypto', 'fuzz', 'native'): fuzz_packages,
++                                        ('json_schema', 'fuzz', 'native'): fuzz_packages,
 +                                        ('json_schema', 'threads-tsan', 'native'): fuzz_packages,
 +                                        ('json_schema', 'threads-asan', 'native'): fuzz_packages}
      boost_only(root)

@@ -69,14 +69,15 @@ if it passes, else `BOOST_REGEX_MAX_CACHE_BLOCKS=0`, which Boost supports and wh
 allocation per block instead of a reuse. The decision of the owner (2026-12-06) is that either is
 acceptable and that the test decides; the Jamroot records which one, with the test's reference.
 
-### D3. The threads lanes are json_schema's own lanes; the superproject installs their runtime
+### D3. The sanitizer lanes are json_schema's own lanes; the superproject installs their runtime
 
 The superproject already runs own lanes with sanitizers (crypto's and codecs' `fuzz`, the
 `constant-time` lanes): a library declares the lane with `webcpp.lane` in its `test/Jamfile`,
 and `tools/ci/matrix.py`'s `OWN_LANE_PACKAGES` names the packages the lane's job installs. The
 threads lanes follow it: json_schema declares `threads-tsan` and `threads-asan` (native, Clang
 18), and `OWN_LANE_PACKAGES` gains `('json_schema', 'threads-tsan', 'native')` and
-`('json_schema', 'threads-asan', 'native')` with `llvm-18` and `libclang-rt-18-dev`.
+`('json_schema', 'threads-asan', 'native')` with `llvm-18` and `libclang-rt-18-dev`. Its lane
+`fuzz`, added on 2026-12-23, has the entry that crypto's and codecs' have.
 
 Rejected: two new lanes in `LANES` for every library (a cost every library pays for one
 library's need); the threads test in an ordinary lane without sanitizers (a data race passes
