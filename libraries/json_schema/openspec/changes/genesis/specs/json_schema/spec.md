@@ -71,7 +71,7 @@ Every API that throws SHALL sit behind `#ifndef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
 - **THEN** each enumerator has the value listed, and no value is reused
 
 ### Requirement: Error codes after 15, and the category
-`errc` SHALL continue with `invalid_number` 16, `invalid_ir` 17, `unrepresentable` 18, `output_not_collected` 19, `vocabulary_conflict` 20, `unsupported_regex` 21, `dangerous_regex` 22, `duplicate_keyword` 23, `schema_analysis_limit` 24 and `unsupported_encoding` 25. A new error MUST take the next value. The category's name SHALL be `webcpp.json_schema` and its fixed identity `0x6a736368656d6100`, with `make_error_code` and the `is_error_code_enum` specialization.
+`errc` SHALL continue with `invalid_number` 16, `invalid_ir` 17, `unrepresentable` 18, `output_not_collected` 19, `vocabulary_conflict` 20, `unsupported_regex` 21, `dangerous_regex` 22, `duplicate_keyword` 23, `schema_analysis_limit` 24, `unsupported_encoding` 25 and `not_enough_memory` 26. A new error MUST take the next value. The category's name SHALL be `webcpp.json_schema` and its fixed identity `0x6a736368656d6100`, with `make_error_code` and the `is_error_code_enum` specialization.
 
 #### Scenario: The two regex error messages
 - **WHEN** a caller requests the category message for `unsupported_regex` or `dangerous_regex`
@@ -144,7 +144,7 @@ Every `pattern` and every `patternProperties` key SHALL be compiled once, at sch
 - **THEN** the compile fails with `unsupported_regex`, naming the keyword and the pattern
 
 ### Requirement: Runaway searches are errors
-A search SHALL spend a step budget, `compile_options::regex_step_budget` in steps per search, 0 meaning 10,000,000 plus 64 per byte of the text; there is no unlimited budget. A spent budget MUST answer `match_result::limit`, which the keyword reports as an error of kind `pattern_limit`; a search MUST NOT hang. A search of `boost_regex` ends with an answer, at the budget, or at Boost's block cap (`BOOST_REGEX_MAX_BLOCKS`, set by `/webcpp//boost_regex`), whichever comes first: a repeat of alternatives that may backtrack keeps about 100 bytes a code point and spends few steps, so on a long text the cap comes first, whatever its value. With exceptions, Boost's `bad_alloc` and `error_stack` MUST be caught and answered `limit`. Without them the cap ends the program, so `boost_regex` MUST NOT state a heap ceiling there and its patterns are dangerous, reason `unbounded`: a schema with a pattern compiles only where the caller accepts that reason. The page MUST state both limits, measured together on every target, and that a higher budget does not move the cap.
+A search SHALL spend a step budget, `compile_options::regex_step_budget` in steps per search, 0 meaning 10,000,000 plus 64 per byte of the text; there is no unlimited budget. A spent budget MUST answer `match_result::limit`, which the keyword reports as an error of kind `pattern_limit`; a search MUST NOT hang. A search of `boost_regex` ends with an answer, at the budget, or at Boost's block cap (`BOOST_REGEX_MAX_BLOCKS`, set by `/webcpp//boost_regex`), whichever comes first: a repeat of alternatives that may backtrack keeps about 100 bytes a code point and spends few steps, so on a long text the cap comes first, whatever its value. With exceptions, Boost's `error_stack` MUST be caught and answered `limit`, and a `std::bad_alloc` MUST go through, since memory that ran out is not a runaway search. Without them the cap ends the program, so `boost_regex` MUST NOT state a heap ceiling there and its patterns are dangerous, reason `unbounded`: a schema with a pattern compiles only where the caller accepts that reason. The page MUST state both limits, measured together on every target, and that a higher budget does not move the cap.
 
 #### Scenario: Catastrophic backtracking
 - **WHEN** `(a*)*b` is searched in 40 `a`, or `(x+x+)+y` in 30 `x`
@@ -279,21 +279,25 @@ A resource's dialect SHALL be its `$schema`, else the enclosing resource's, else
 - **THEN** every verdict and every outcome is identical to a single-threaded run
 
 ### Requirement: is_valid
-`basic_schema::is_valid(instance, options, allocator)` SHALL return `bool`, stop at the first failure (`allOf` at the first failing child, `anyOf` at the first passing one unless an `unevaluated*` consumer needs its annotations, `oneOf` at the second passing one), record nothing and build no message. A user keyword's own error, where it reaches one, MUST make it `false`, whatever applicator is around it.
+`basic_schema::is_valid(instance, options, allocator)` SHALL return `bool`, stop at the first failure (`allOf` at the first failing child, `anyOf` at the first passing one unless an `unevaluated*` consumer needs its annotations, `oneOf` at the second passing one), record nothing and build no message. A user keyword's own error, where it reaches one, MUST make it `false`, whatever applicator is around it, and so MUST, in a build with exceptions, storage that runs out.
 
 #### Scenario: A failing instance
 - **WHEN** `{"type": "object", "required": ["name"]}` checks `{"age": 3}` with `is_valid`
 - **THEN** it returns `false`, and no error or message is built
 
 ### Requirement: validate
-`basic_schema::validate(instance, options, allocator)` SHALL return `result<outcome>` collecting what `validate_options::what` asks (`errors`, `errors_and_annotations`, `everything`), evaluating failing branches in full so every error is reported. It MUST fail as a `result` only with a user keyword's own error, wherever in the schema that keyword is, with the error's code, the keyword's location and its name; a verdict is never an error.
+`basic_schema::validate(instance, options, allocator)` SHALL return `result<outcome>` collecting what `validate_options::what` asks (`errors`, `errors_and_annotations`, `everything`), evaluating failing branches in full so every error is reported. It MUST fail as a `result` in two cases alone: with a user keyword's own error, wherever in the schema that keyword is, with the error's code, the keyword's location and its name; and, in a build with exceptions, with `errc::not_enough_memory`, `where` and `what` empty, when an allocation of its allocator throws `std::bad_alloc`, whichever allocation that is, everything it took being given back. A verdict is never an error, and storage that ran out is never a verdict. Without exceptions it ends the program, which the page MUST say.
 
 #### Scenario: Every error is reported
 - **WHEN** `{"properties": {"a": {"type": "string"}, "b": {"minimum": 3}}}` validates `{"a": 1, "b": 1}`
 - **THEN** the outcome is invalid with two errors, at `/a` and `/b`
 
+#### Scenario: Storage that runs out
+- **WHEN** a build with exceptions validates with an allocator that refuses its n-th allocation, for each n up to as many as the validation makes
+- **THEN** each time `validate` fails with `not_enough_memory`, `is_valid` answers `false`, and nothing is left allocated
+
 ### Requirement: The two modes agree
-For every instance and schema to which `validate` gives an outcome, `is_valid` SHALL return the same verdict as `validate(...)->valid()`. Where `validate` fails with a user keyword's own error, `is_valid` is `false`, or `true` when its verdict was known before it reached that keyword. The suite runner MUST check this on every test of every runner.
+For every instance and schema to which `validate` gives an outcome, `is_valid` SHALL return the same verdict as `validate(...)->valid()`. Where `validate` fails with a user keyword's own error, `is_valid` is `false`, or `true` when its verdict was known before it reached that keyword; where storage runs out, `true` when it needed none that was refused. The suite runner MUST check this on every test of every runner.
 
 #### Scenario: Agreement over the suite
 - **WHEN** a suite runner validates a test
@@ -628,7 +632,7 @@ At the end of E1 the IR headers (`ir/ids.hpp`, `ir/number.hpp`, `ir/keyword.hpp`
 - **THEN** the merge stops before it fast-forwards
 
 ### Requirement: Structural equivalence of IRs
-`ir::equivalent(a, node, b, node)` SHALL compare two graphs structurally (kinds, payloads, constants by JSON equality, numbers by value, the reached graph including cycles), ignoring names, sources, pointers, resource URIs, `defs` and `ignored` keywords, and treating a lone `ref` (and an `all_of` of one) as transparent. In OpenAPI 3.0, whose arrays must have an `items`, an empty one beside a `type` of `array` SHALL compare as none, since the emitter supplies it.
+`ir::equivalent(a, node, b, node)` SHALL compare two graphs structurally (kinds, payloads, constants by JSON equality, numbers by value, the reached graph including cycles), ignoring names, sources, pointers, resource URIs, `defs` and `ignored` keywords, and treating a lone `ref` (and an `all_of` of one) as transparent. In OpenAPI 3.0, whose arrays must have an `items`, an empty one beside a `type` of `array` SHALL compare as none, since the emitter supplies it; the page MUST say that such schemas differ in their text and in their annotations.
 
 For a dynamic reference it SHALL compare the form, anchor name, bookended flag and initial target. For a bookended reference it SHALL also compare the target selected by the outermost binding on each path. Every resource entered on the path contributes its dynamic anchors, including resources of transparent nodes. A shadowed initial target is compared structurally.
 
@@ -638,7 +642,7 @@ For a dynamic reference it SHALL compare the form, anchor name, bookended flag a
 
 #### Scenario: The items of an array in OpenAPI 3.0
 - **WHEN** `{"type": "array"}` and `{"type": "array", "items": {}}` are compared
-- **THEN** they are equivalent as OpenAPI 3.0 schemas, and not as schemas of 2020-12, where `items` annotates
+- **THEN** they are equivalent as OpenAPI 3.0 schemas, which accept the same instances though only the second annotates `items`, and not as schemas of 2020-12
 
 #### Scenario: A scope changes a dynamic reference's target
 - **WHEN** the same bookended reference is reached through two callers and one of their resources changes the outermost binding to a different schema
@@ -929,7 +933,7 @@ An instance `int64_t` or `uint64_t` SHALL be compared exactly. An instance doubl
 - **THEN** the instance is valid
 
 ### Requirement: The format set
-`compile_options::formats` SHALL be a local, extensible span of `format_entry` (a name and a `noexcept` check over `std::string_view`, plus an optional `check_in` taking the validation's resource, called in place of `check` and free to throw what that resource throws); `default_formats()` MUST name webcpp::lexical's `is_*` functions for the 19 formats that drafts 4 to 2020-12 define, the same in every dialect, `regex` through `<webcpp/lexical/regex.hpp>`. The first entry of a name SHALL be the one used. The entries must outlive the compile, and their functions the schemas compiled with them.
+`compile_options::formats` SHALL be a local, extensible span of `format_entry` (a name and a `noexcept` check over `std::string_view`, plus an optional `check_in` taking the validation's resource, called in place of `check` and free to throw what that resource throws, which ends the validation as storage that ran out); `default_formats()` MUST name webcpp::lexical's `is_*` functions for the 19 formats that drafts 4 to 2020-12 define, the same in every dialect, `regex` through `<webcpp/lexical/regex.hpp>`. The first entry of a name SHALL be the one used. The entries must outlive the compile, and their functions the schemas compiled with them.
 
 #### Scenario: A user format
 - **WHEN** a set holding `{"name": "even", ...}` is passed with `format_assertion`, and `{"format": "even"}` validates `"3"`
@@ -959,7 +963,7 @@ A `format` SHALL assert when `format_payload::assertion` is set (by a meta-schem
 ### Requirement: Content keywords
 `contentEncoding`, `contentMediaType` and `contentSchema` SHALL annotate from 2019-09 on (and draft 7's pair). With `content_assertion` they SHALL assert on strings, one after the other: `contentEncoding` `base64` MUST be decoded (RFC 4648, section 4: padded, without a space), `contentMediaType` `application/json` parsed with Boost.JSON into the validation's allocator, and `contentSchema`, beside such a `contentMediaType`, applied to the document. A media type SHALL be recognised as `application/json` in any case (ASCII) and with any parameters, `charset` too: its first `;`, the blanks before it and what follows it are not looked at. It annotates as it is written. `base64` SHALL be recognised in any case too (RFC 2045, section 6.1). With `content_assertion` a compile MUST refuse a schema it reaches whose `contentEncoding` is another, with `errc::unsupported_encoding`, `where` the keyword and `what` its name. Beside another media type only `contentEncoding` asserts. `content_assertion` MUST NOT reach the check of a schema by its meta-schema.
 
-The first step that fails SHALL be an error of kind `content` at its keyword, `contentSchema`'s after those of its subschemas, and the next steps are not taken: a keyword that fails, or whose step is not taken, MUST NOT annotate, and one that passes does. A place inside the document is spelled after the string's own. An error's `received()` MUST live as long as the outcome.
+The first step that fails SHALL be an error of kind `content` at its keyword, `contentSchema`'s after those of its subschemas, and the next steps are not taken: a keyword that fails, or whose step is not taken, MUST NOT annotate, and one that passes does. A place inside the document is spelled after the string's own. An error's `received()` MUST live as long as the outcome. A document SHALL be freed once its schema was applied, or once the last error that points into it is discarded, and an outcome MUST keep no other.
 
 A document is one level below its string for `max_depth`, and a reference cycle through an applied `contentSchema` consumes the string. A document nested past `js::parse`'s 256 levels SHALL be an error of kind `depth_limit` at `contentMediaType`, to which "A limit reached rejects the instance" applies, and no option raises that bound.
 
@@ -986,6 +990,10 @@ A document is one level below its string for `max_depth`, and a reference cycle 
 #### Scenario: An error inside a document
 - **WHEN** `{"properties": {"p": {"contentMediaType": "application/json", "contentSchema": {"properties": {"a": {"type": "string"}}}}}}` validates `{"p": "{\"a\": 1}"}` with `content_assertion`
 - **THEN** the outcome holds an error of kind `type` at `/p/a`, and one of kind `content` at `/p` whose keyword is `contentSchema`
+
+#### Scenario: A valid document is not kept
+- **WHEN** a string that holds 100 KB of JSON is valid against its `contentSchema`, and another is not
+- **THEN** the outcome of the first holds none of the document, and that of the second holds it, `received()` pointing into it
 
 #### Scenario: A document too deep to parse
 - **WHEN** `{"not": {"contentMediaType": "application/json"}}` validates a string of 257 nested arrays with `content_assertion`

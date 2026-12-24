@@ -13920,8 +13920,9 @@ $G commit -m "json_schema: verdicts compared with Hyperjump and Corvus over gene
 > - `detail/content/asserted.hpp` says which of a node's keywords assert, for the compiler and for
 >   the search of cycles, which follows `contentSchema` as a call that consumes its string;
 >   `detail/content/read_json.hpp` reads the JSON;
-> - the documents live on a list of the machine only without records; with them they are in the
->   sink's storage, where a name of `propertyNames` that failed is, since the errors point there;
+> - the documents live on a stack of the machine, `detail/content/document_stack.hpp`, each freed
+>   when no error points into it; an outcome takes those that are left (owner, 2026-12-23, after
+>   batch 7; it kept them all before);
 > - a document inside a name may have names of its own, so the machine puts the outer one back;
 > - text nested too deep for the parser is a `depth_limit`, not of kind `content`;
 > - an encoding alone is checked where it is, without a copy;
@@ -16090,13 +16091,17 @@ specification of this change and not the dialect's: under 2020-12's `format-asse
 vocabulary a format the set does not hold annotates, where that dialect asks for a failure. The
 owner kept that for now on 2026-12-23.
 
-**PD21. User vocabularies (E5.6),** settled while writing them and not yet judged by the
-owner. `design.md` lists the rules. Two change what this plan had: the emitter is given the
+**PD21. User vocabularies (E5.6),** settled while writing them and agreed by the owner on
+2026-12-23. `design.md` lists the rules. Two change what this plan had: the emitter is given the
 vocabularies of the document's load, and the compiler refuses a document without them.
 
-**PD22. Content that asserts (E5.9),** settled while writing it and not yet judged by the owner.
-`design.md` lists the rules. Two change what this plan had: an outcome keeps the documents that a
-`contentSchema` was applied to, and one nested too deep to parse is a limit reached.
+**PD22. Content that asserts (E5.9),** settled while writing it; the owner has judged part of it,
+which `design.md` marks in the list of its rules. Two change what this plan had: an outcome keeps
+the documents that its errors point into, and one nested too deep to parse is a limit reached.
+
+**PD23. Storage that runs out,** settled after batch 7 on the owner's question (2026-12-23): a
+validation answers `errc::not_enough_memory`, 26, in place of throwing `std::bad_alloc`.
+`design.md` lists the rules.
 
 ## What the owner must decide
 

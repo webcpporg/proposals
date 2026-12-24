@@ -434,12 +434,14 @@ schemas applied to one value, which a failing `validate` pays the square of. Sti
   it).
 - Unknown formats under 2020-12's `format-assertion`, which annotate for now (owner, 2026-12-23).
   The rest of PD20, and PD21 whole, are agreed (owner, 2026-12-23).
-- PD22, how content asserts, in two points: an outcome keeps the documents it read, and JSON
-  nested past 256 levels is a limit reached that no option raises. Decided: the names of the media
-  type and of the encoding have no case, a media type's parameters are not read, and a compile
-  refuses an encoding it does not read (owner, 2026-12-23).
-- E5.11's rule that `ir::equivalent` forgives, in OpenAPI 3.0 only, an empty `items` beside a
-  `type` of `array`.
+- PD22, how content asserts, in one point: JSON nested past 256 levels is a limit reached that no
+  option raises. Decided: the names of the media type and of the encoding have no case, a media
+  type's parameters are not read, a compile refuses an encoding it does not read, and an outcome
+  keeps a document only while an error points into it (owner, 2026-12-23).
+- PD23, storage that runs out, in two points: a pattern's search that runs out of memory is
+  `not_enough_memory` and no longer `pattern_limit`, and a `std::bad_alloc` of a user's function
+  is taken for the validation's own. That `validate` answers an error is agreed (owner,
+  2026-12-23).
 - The plan's "What the owner must decide": jsonschema-benchmark's missing licence (the
   meta-schemas' is decided, BSD-3-Clause with `LICENSE-JSON-SCHEMA.txt`, 2026-12-16, and the
   OpenAPI schema's, Apache-2.0 with `LICENSE-OPENAPI.txt`, 2026-12-22); the benchmark's pins (its

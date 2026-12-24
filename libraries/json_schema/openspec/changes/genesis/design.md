@@ -172,8 +172,8 @@ header-only and unmodified.
   - its limits: steps; a heap ceiling of `BOOST_REGEX_MAX_BLOCKS` times 4 KiB per search, a
     search ending at the budget or at the cap, whichever comes first (measured together on every
     target, wasm32 included; see below), and per compile a ceiling bounded by lexical's length and
-    nesting; the stack of Boost's non-recursive matcher; with exceptions, `bad_alloc` and
-    `error_stack` caught and answered `limit`;
+    nesting; the stack of Boost's non-recursive matcher; with exceptions, `error_stack` caught
+    and answered `limit`, and `bad_alloc` let through (PD23);
   - the cap may come before the budget (owner, 2026-12-15): a repeat of alternatives that may
     backtrack, `^(?:a|ab)*$`, keeps about 100 bytes a code point and spends few steps, fewer
     than the budget grows by, so a long text reaches any finite cap first. With exceptions that
@@ -590,12 +590,23 @@ with a slice of the suite passing on every target.
     build on JSON are not recognised.
   - A place inside the document is spelled after the string's, `/payload/a`. That pointer finds
     nothing in the instance, and `received()` has the value.
-  - The outcome keeps every document that a `contentSchema` was applied to, since errors point
-    into it, where the plan had them freed as their frames return; `is_valid` frees them so.
+  - The outcome keeps a document only while an error points into it (owner, 2026-12-23), where
+    the plan had them all freed as their frames return. Copying what the errors point to was
+    measured and rejected: a wrong item 250 levels deep in 100 KB of JSON copies 29 MB. The
+    documents are beside the outcome's state, whose frozen header does not change.
   - JSON nested past the parser's 256 levels is a limit reached, `depth_limit`, and not a wrong
     content, so that `not` cannot make it valid. No option raises it.
   - base64 whose padding leaves bits that are not zero is accepted (RFC 4648, 3.5).
   - `content_assertion` does not reach the check of a schema by its meta-schema, as PD20's.
+- **PD23:** storage that runs out in a validation, in a build with exceptions (the owner has
+  judged only what is marked so).
+  - `validate` answers an error, `errc::not_enough_memory`, which names no place, and `is_valid`
+    `false`, as at a limit (owner, 2026-12-23). An allocator can only say it by throwing, so that a
+    build without exceptions ends.
+  - A `bad_alloc` of a user's function is the same: nothing tells whose it was.
+  - A search that runs out of memory was a `pattern_limit`, which blamed the pattern and could
+    leave an outcome; it is this error now.
+  - `load`, `compile`, `emit`, `message` and `to_json` still throw.
 
 ## Risks / Trade-offs
 
@@ -652,7 +663,7 @@ Rollback: the change is a proposal; withdrawing it archives
 - The owner's go to revive the library, and where its canonical local repository lives now.
 - Amendment A1 (numbers, the exact decimal of the shortest text), which E1.2 implements; and A2
   (`format_entry::check_in`), which E5.5 implements.
-- PD21 and PD22.
+- PD22 and PD23, in the points not marked as judged.
 - PD20, and whether a schema under 2020-12's `format-assertion` vocabulary is to be refused for
   a format the set does not hold: that dialect asks for a failure (validation, 7.2.3), and
   this specification annotates, which the owner kept for now on 2026-12-23.
