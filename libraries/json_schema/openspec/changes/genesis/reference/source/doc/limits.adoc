@@ -169,7 +169,7 @@ that the depth lets in and the stack does not hold ends the program. So the dept
 has a type, `js::content_depth`, and not a number:
 
 * `js::content_depth()`, the default, is 256 levels;
-* `js::content_depth{64}` is any depth up to 256. The compiler refuses more, and
+* `js::content_depth\{64}` is any depth up to 256. The compiler refuses more, and
   a number it does not know;
 * `js::content_depth::unchecked(n)` is any depth, also one known only as the
   program runs. The program answers for the stack.

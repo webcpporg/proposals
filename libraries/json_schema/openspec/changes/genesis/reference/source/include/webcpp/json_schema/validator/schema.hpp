@@ -207,7 +207,7 @@ public:
      @param allocator The allocator of the text and of the scratch.
      @return The text.
      @throws std::bad_alloc When the allocator throws it; without exceptions, the program ends.
-     @see "Compiling", in the guide.
+     @see "The plan", in the guide.
     */
     [[nodiscard]] basic_string<Traits> explain(allocator_type allocator = {}) const {
         detail::resource_of<allocator_type> resource(allocator);

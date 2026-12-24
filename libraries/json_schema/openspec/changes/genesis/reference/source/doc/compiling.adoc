@@ -170,7 +170,7 @@ Such a document is one whose `openapi` begins `3.0.`:
   refers to is looked up in the whole document;
 * a schema is checked when the first reference reaches it, and a fault is
   reported at its place, such as
-  `https://example.com/api.json#/components/schemas/Pet/maxLength`. Nothing
+  `\https://example.com/api.json#/components/schemas/Pet/maxLength`. Nothing
   else in the document is read, so a fault elsewhere refuses nothing;
 * a reference to the document itself is `errc::not_a_schema`, and a
   validator without OpenAPI 3.0 gives `errc::unknown_dialect`.
