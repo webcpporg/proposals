@@ -1,0 +1,88 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-conformance]
+== Conformance
+
+json_schema is held to the official
+https://github.com/json-schema-org/JSON-Schema-Test-Suite[JSON-Schema-Test-Suite],
+pinned at a commit, in every dialect and on every target. The table counts the
+suite's tests and, among them, those that pass:
+
+[cols="2,>2,>2,>2",options="header"]
+|===
+| Dialect | Required | Optional | Formats, asserting
+
+| 2020-12
+| {n-required-draft2020-12-passed} of {n-required-draft2020-12}
+| {n-optional-draft2020-12-passed} of {n-optional-draft2020-12}
+| {n-format-draft2020-12-passed} of {n-format-draft2020-12}
+
+| 2019-09
+| {n-required-draft2019-09-passed} of {n-required-draft2019-09}
+| {n-optional-draft2019-09-passed} of {n-optional-draft2019-09}
+| {n-format-draft2019-09-passed} of {n-format-draft2019-09}
+
+| Draft 7
+| {n-required-draft7-passed} of {n-required-draft7}
+| {n-optional-draft7-passed} of {n-optional-draft7}
+| {n-format-draft7-passed} of {n-format-draft7}
+
+| Draft 6
+| {n-required-draft6-passed} of {n-required-draft6}
+| {n-optional-draft6-passed} of {n-optional-draft6}
+| {n-format-draft6-passed} of {n-format-draft6}
+
+| Draft 4
+| {n-required-draft4-passed} of {n-required-draft4}
+| {n-optional-draft4-passed} of {n-optional-draft4}
+| {n-format-draft4-passed} of {n-format-draft4}
+|===
+
+OpenAPI 3.0 has no suite. It passes {n-openapi3-0-passed} tests of
+{n-openapi3-0}: draft 4's required ones whose schemas are Schema Objects, and
+json_schema's own.
+
+[#json_schema-known-failures]
+=== Known failures
+
+A test that does not pass is on a list, with its reason and the exact error it
+ends in. The test runners fail when a listed test passes, or fails in another
+way, and when any other test fails (<<json_schema-testing>>), so the counts
+above and the lists here are what the tests found, not a claim. No verdict is
+wrong: each entry is a schema refused.
+
+include::known_failures.adoc[]
+
+[#json_schema-departures]
+=== Where json_schema departs from a specification
+
+Each is a choice, made for the reason given:
+
+* **A limit reached rejects the instance.** An instance nested too deep, or a
+  search past its step budget, is an error though the instance may be valid:
+  what bounds the work of hostile input cannot also finish it
+  (<<json_schema-limit-reached>>).
+* **A number that the number type cannot hold refuses the schema,** rather than
+  be rounded: a rounded bound would change a verdict. `decimal128_t` holds
+  longer ones (<<json_schema-exact-numbers>>).
+* **A pattern is read in ECMA-262's `u` mode in every dialect.** The drafts up
+  to 7 name no mode, so a pattern such as `\&`, an escape that only the other
+  mode has, is `errc::invalid_regex`. A pattern that the regex backend does not
+  run as ECMA-262 says is refused too, never run with another meaning
+  (<<json_schema-regex>>).
+* **An unknown format annotates,** also under 2020-12's `format-assertion`
+  vocabulary, which asks for a failure: a schema with a format of its own stays
+  usable (<<json_schema-default-formats>>).
+* **`format: "regex"` refuses a pattern** longer than 65,536 bytes or with
+  groups nested more than 32 deep, so that the check is bounded
+  (<<json_schema-default-formats>>).
+* **2019-09 and 2020-12 read `definitions` and `dependencies`,** which they
+  renamed, because schemas in use still have them. `compatibility_keywords`
+  turns that off (<<json_schema-compatibility>>).
+* **In draft 4 a `double` past 64 bits is an `integer`,** even one written
+  `1e60`: the instance does not keep how a number was written
+  (<<json_schema-dialects-read>>).
