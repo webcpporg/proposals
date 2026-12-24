@@ -594,16 +594,20 @@ with a slice of the suite passing on every target.
     the plan had them all freed as their frames return. Copying what the errors point to was
     measured and rejected: a wrong item 250 levels deep in 100 KB of JSON copies 29 MB. The
     documents are beside the outcome's state, whose frozen header does not change.
-  - JSON nested past the parser's 256 levels is a limit reached, `depth_limit`, and not a wrong
-    content, so that `not` cannot make it valid. No option raises it.
+  - JSON nested past 256 levels is a limit reached, `depth_limit`, and not a wrong content, so that
+    `not` cannot make it valid. `validate_options::max_content_depth` sets another depth, of a type
+    of its own, `js::content_depth` (owner, 2026-12-23): a constant past 256 does not compile, and
+    `content_depth::unchecked` takes any. On WebAssembly the parser's recursion ends the program at
+    397 levels of a debug build's 64 KiB of stack, so that a plain number would hide the risk.
   - base64 whose padding leaves bits that are not zero is accepted (RFC 4648, 3.5).
   - `content_assertion` does not reach the check of a schema by its meta-schema, as PD20's.
-- **PD23:** storage that runs out in a validation, in a build with exceptions (the owner has
-  judged only what is marked so).
+- **PD23:** storage that runs out in a validation, in a build with exceptions (owner,
+  2026-12-23).
   - `validate` answers an error, `errc::not_enough_memory`, which names no place, and `is_valid`
-    `false`, as at a limit (owner, 2026-12-23). An allocator can only say it by throwing, so that a
-    build without exceptions ends.
-  - A `bad_alloc` of a user's function is the same: nothing tells whose it was.
+    `false`, as at a limit. An allocator can only say it by throwing, so that a build without
+    exceptions ends.
+  - A `bad_alloc` of a user's function is the same error: nothing tells whose memory it was, and
+    the guide says that it is not known.
   - A search that runs out of memory was a `pattern_limit`, which blamed the pattern and could
     leave an outcome; it is this error now.
   - `load`, `compile`, `emit`, `message` and `to_json` still throw.
@@ -663,7 +667,6 @@ Rollback: the change is a proposal; withdrawing it archives
 - The owner's go to revive the library, and where its canonical local repository lives now.
 - Amendment A1 (numbers, the exact decimal of the shortest text), which E1.2 implements; and A2
   (`format_entry::check_in`), which E5.5 implements.
-- PD22 and PD23, in the points not marked as judged.
 - PD20, and whether a schema under 2020-12's `format-assertion` vocabulary is to be refused for
   a format the set does not hold: that dialect asks for a failure (validation, 7.2.3), and
   this specification annotates, which the owner kept for now on 2026-12-23.

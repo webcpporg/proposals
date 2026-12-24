@@ -286,7 +286,7 @@ A resource's dialect SHALL be its `$schema`, else the enclosing resource's, else
 - **THEN** it returns `false`, and no error or message is built
 
 ### Requirement: validate
-`basic_schema::validate(instance, options, allocator)` SHALL return `result<outcome>` collecting what `validate_options::what` asks (`errors`, `errors_and_annotations`, `everything`), evaluating failing branches in full so every error is reported. It MUST fail as a `result` in two cases alone: with a user keyword's own error, wherever in the schema that keyword is, with the error's code, the keyword's location and its name; and, in a build with exceptions, with `errc::not_enough_memory`, `where` and `what` empty, when an allocation of its allocator throws `std::bad_alloc`, whichever allocation that is, everything it took being given back. A verdict is never an error, and storage that ran out is never a verdict. Without exceptions it ends the program, which the page MUST say.
+`basic_schema::validate(instance, options, allocator)` SHALL return `result<outcome>` collecting what `validate_options::what` asks (`errors`, `errors_and_annotations`, `everything`), evaluating failing branches in full so every error is reported. It MUST fail as a `result` in two cases alone: with a user keyword's own error, wherever in the schema that keyword is, with the error's code, the keyword's location and its name; and, in a build with exceptions, with `errc::not_enough_memory`, `where` and `what` empty, when an allocation of its allocator throws `std::bad_alloc`, whichever allocation that is, everything it took being given back. A `std::bad_alloc` of a user's function is the same error, and the page MUST say that the error does not tell whose memory ran out. A verdict is never an error, and storage that ran out is never a verdict. Without exceptions it ends the program, which the page MUST say.
 
 #### Scenario: Every error is reported
 - **WHEN** `{"properties": {"a": {"type": "string"}, "b": {"minimum": 3}}}` validates `{"a": 1, "b": 1}`
@@ -807,7 +807,7 @@ For arrays of at most 64 items, a `contains` that contributes coverage SHALL kee
 - **THEN** the item fails the integer check and the instance satisfies `not`
 
 ### Requirement: A limit reached rejects the instance
-A validation that reaches a limit, the instance depth or the nesting of a content that is parsed (`depth_limit`), or a limit of a pattern's search, its step budget or the backend's own cap (`pattern_limit`), SHALL find the instance invalid, wherever in the schema it reaches it: under `not`, in an alternative of `anyOf` or `oneOf`, in an `if`, or in an item `contains` counts. The limits reached are those `is_valid` meets in its evaluation order, which short-circuits; it MUST end at the first, and `validate` MUST give the same verdict, so an alternative after the one that decides `anyOf` rejects nothing. An instance accepted MUST be one that is valid without limits; a valid one MAY be rejected. An outcome so rejected MUST hold an error of the limit's kind, with the locations where it was reached, also when its branch's other records are discarded. The caller MAY raise `validate_options::max_depth` or `compile_options::regex_step_budget` and validate again; the page MUST say so, with the risk: a higher limit lets a hostile instance take as much more memory or time; and that neither option moves Boost's block cap.
+A validation that reaches a limit, the instance depth or the nesting of a content that is parsed (`depth_limit`), or a limit of a pattern's search, its step budget or the backend's own cap (`pattern_limit`), SHALL find the instance invalid, wherever in the schema it reaches it: under `not`, in an alternative of `anyOf` or `oneOf`, in an `if`, or in an item `contains` counts. The limits reached are those `is_valid` meets in its evaluation order, which short-circuits; it MUST end at the first, and `validate` MUST give the same verdict, so an alternative after the one that decides `anyOf` rejects nothing. An instance accepted MUST be one that is valid without limits; a valid one MAY be rejected. An outcome so rejected MUST hold an error of the limit's kind, with the locations where it was reached, also when its branch's other records are discarded. The caller MAY raise `validate_options::max_depth`, `validate_options::max_content_depth` or `compile_options::regex_step_budget` and validate again; the page MUST say so, with the risk: a higher limit lets a hostile instance take as much more memory or time; a deeper content more stack; and that no option moves Boost's block cap.
 
 #### Scenario: A limit in an alternative of oneOf
 - **WHEN** `{"oneOf":[{"type":"array"},{"items":{"type":"integer"}}]}` validates `[1]` with `max_depth = 0`
@@ -965,7 +965,7 @@ A `format` SHALL assert when `format_payload::assertion` is set (by a meta-schem
 
 The first step that fails SHALL be an error of kind `content` at its keyword, `contentSchema`'s after those of its subschemas, and the next steps are not taken: a keyword that fails, or whose step is not taken, MUST NOT annotate, and one that passes does. A place inside the document is spelled after the string's own. An error's `received()` MUST live as long as the outcome. A document SHALL be freed once its schema was applied, or once the last error that points into it is discarded, and an outcome MUST keep no other.
 
-A document is one level below its string for `max_depth`, and a reference cycle through an applied `contentSchema` consumes the string. A document nested past `js::parse`'s 256 levels SHALL be an error of kind `depth_limit` at `contentMediaType`, to which "A limit reached rejects the instance" applies, and no option raises that bound.
+A document is one level below its string for `max_depth`, and a reference cycle through an applied `contentSchema` consumes the string. A document nested past `validate_options::max_content_depth` SHALL be an error of kind `depth_limit` at `contentMediaType`, whose detail is that depth, to which "A limit reached rejects the instance" applies. The option is a `content_depth`, a type to which no number converts: 256 levels by default, as `js::parse` reads; built from a number, only from a constant of at most 256, more MUST NOT compile; and by `content_depth::unchecked`, which names the risk, from any. The page MUST say that a deeper text may end the program on a small stack, and how many levels were measured on WebAssembly.
 
 #### Scenario: Asserted JSON content
 - **WHEN** `{"contentMediaType": "application/json"}` validates `"{"` with `content_assertion`
@@ -986,6 +986,10 @@ A document is one level below its string for `max_depth`, and a reference cycle 
 #### Scenario: Another type of JSON content
 - **WHEN** `{"contentMediaType": "application/problem+json"}` validates `"{"` with `content_assertion`
 - **THEN** it is valid and annotated
+
+#### Scenario: A depth that no default stack holds
+- **WHEN** a program writes `js::content_depth{257}`
+- **THEN** it does not compile, and the compiler names `unchecked`; `js::content_depth::unchecked(300)` compiles, and content of 300 nested arrays is read and of 301 is a `depth_limit`
 
 #### Scenario: An error inside a document
 - **WHEN** `{"properties": {"p": {"contentMediaType": "application/json", "contentSchema": {"properties": {"a": {"type": "string"}}}}}}` validates `{"p": "{\"a\": 1}"}` with `content_assertion`

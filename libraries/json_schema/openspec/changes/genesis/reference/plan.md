@@ -13924,7 +13924,8 @@ $G commit -m "json_schema: verdicts compared with Hyperjump and Corvus over gene
 >   when no error points into it; an outcome takes those that are left (owner, 2026-12-23, after
 >   batch 7; it kept them all before);
 > - a document inside a name may have names of its own, so the machine puts the outer one back;
-> - text nested too deep for the parser is a `depth_limit`, not of kind `content`;
+> - text nested too deep for the parser is a `depth_limit`, not of kind `content`; the depth is
+>   `validate_options::max_content_depth`, a `js::content_depth` (owner, 2026-12-23, after batch 7);
 > - an encoding alone is checked where it is, without a copy;
 > - `application/json` is recognised in any case and with any parameters (owner, 2026-12-23,
 >   after batch 7), and `base64` in any case; a compile refuses any other encoding with
@@ -16128,6 +16129,19 @@ validation answers `errc::not_enough_memory`, 26, in place of throwing `std::bad
 3. **The benchmark's pins** (AGENTS chapter 6): the benchmark's commit,
    Blaze's commit (AGPL, run in its container, never linked) and ajv's
    version. E5.16 waits.
+   - Proposed on 2026-12-23, what the benchmark's own published run of
+     2026-12-19 used: the benchmark at
+     `348577f6e509d8b60dd1c154f79ceb8b0279cad7`, Blaze at
+     `dabee953e78598e3bfa326ee468ee3957cfa08a5` and ajv 8.17.1, which its
+     lock file holds, on the Node.js 26.13.1 of its image. The benchmark
+     has no licence at that commit either.
+   - Its image of Blaze starts from `gcc:latest` and clones a branch, so
+     neither is pinned: E5.16 pins the image, `gcc:16.2.0` by its digest
+     `sha256:e2338072078aed0635b9e06de17d9fe2692adbd6d86515523e9f7cb635dc2e34`,
+     and checks the commit out, in the clone under `.local/`.
+   - Blaze is built there with `-march=native`, on Linux: proposed too that
+     json_schema also runs in a container of that image, built the same way,
+     beside its native and wasmtime runs.
 4. **Bowtie's pin**, and whether its lane stays local (PD9).
    - Decided on 2026-12-23: 2026.11.4, on demand and in no lane of the CI.
 5. **Amendment A2** (`format_entry::check_in`), and the reading of
