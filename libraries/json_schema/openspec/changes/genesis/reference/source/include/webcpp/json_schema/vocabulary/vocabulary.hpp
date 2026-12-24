@@ -52,8 +52,8 @@ struct user_call {
  data, never a schema: the keyword is an assertion or an annotation, not an applicator. Its
  `validate` must outlive every schema compiled with it, and is called at once by threads that
  validate at once; the rest of it must outlive the load, the compile or the emit that is given it.
- What a function throws, the call that asked it throws; but a `std::bad_alloc` in a validation,
- which is an answer there, as any storage that ran out.
+ What a function throws, the call that asked it throws; but a `std::bad_alloc` in a validation ends
+ it as `errc::not_enough_memory`, whose memory it was the validation cannot tell.
 
  @tparam Traits The traits of the validator that reads it.
  @see "User vocabularies", in the guide.

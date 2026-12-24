@@ -120,7 +120,7 @@ public:
      error.
 
      @param instance The instance.
-     @param options The options; `is_valid` reads `max_depth`.
+     @param options The options; `is_valid` reads `max_depth` and `max_content_depth`.
      @param allocator The allocator of the validation's scratch and of the patterns' searches.
      @return Whether the instance is valid, and was found so within the limits.
      @note When the allocator throws `std::bad_alloc`, the answer is `false`; without exceptions,
@@ -173,7 +173,8 @@ public:
      @param allocator The allocator of the outcome and of the validation's scratch.
      @return The outcome, which keeps the compiled schema alive; or an error, a user keyword's own,
      its code, with the keyword's location in the schema and its name, or
-     @ref errc::not_enough_memory, which names nothing, when the allocator threw `std::bad_alloc`.
+     @ref errc::not_enough_memory, which names nothing, when the allocator threw `std::bad_alloc`,
+     or a format's check or a user keyword did: whose memory ran out is not known.
      @note Without exceptions, an allocator that has no more storage ends the program.
      @see "Validating", in the guide.
     */
@@ -245,15 +246,16 @@ private:
                               const allocator_type& allocator) const {
         detail::resource_of<allocator_type> resource(allocator);
         detail::flag_sink sink;
-        detail::machine<Traits, detail::flag_sink> evaluation(*compiled_, sink, allocator,
-                                                              resource.get(),
-                                                              {
-                                                                  .max_depth = options.max_depth,
-                                                                  .noted = nullptr,
-                                                                  .replayed = nullptr,
-                                                                  .names = {},
-                                                                  .report_limit = false,
-                                                              });
+        detail::machine<Traits, detail::flag_sink> evaluation(
+            *compiled_, sink, allocator, resource.get(),
+            {
+                .max_depth = options.max_depth,
+                .max_content_depth = options.max_content_depth.levels(),
+                .noted = nullptr,
+                .replayed = nullptr,
+                .names = {},
+                .report_limit = false,
+            });
         return evaluation.run(instance);
     }
 
@@ -276,6 +278,7 @@ private:
                 *compiled_, sink, allocator, resource,
                 {
                     .max_depth = options.max_depth,
+                    .max_content_depth = options.max_content_depth.levels(),
                     .noted = &noted,
                     .replayed = nullptr,
                     .names = state->events.storage(),
@@ -303,6 +306,7 @@ private:
                 *compiled_, sink, allocator, resource,
                 {
                     .max_depth = options.max_depth,
+                    .max_content_depth = options.max_content_depth.levels(),
                     .noted = nullptr,
                     .replayed = &noted,
                     .names = state->events.storage(),

@@ -167,6 +167,9 @@ webcpp.headers-alone json_schema : ../include
   : json_schema/validator/options.hpp json_schema/registry/*.hpp json_schema/formats/*.hpp
     json_schema/vocabulary/*.hpp ;
 webcpp.run options : options_test.cpp ;
+# A depth of content past what the default stacks hold is not built from a
+# number alone: the compiler names the function that says so.
+webcpp.compile-diagnostic content_depth_refused : content_depth_test.cpp ;
 webcpp.run format : format_test.cpp ;
 # A resource exhausted by a long IRI ends the validation, which a build without
 # exceptions has no way to survive.

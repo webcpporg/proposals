@@ -17,8 +17,8 @@ instance, but for one on which a user keyword answers an error of its own
 the inline scratch and the checks it calls need no allocation
 (<<json_schema-limits>>). Instance depth alone does not determine this.
 . [[json_schema-invariant-4]]No function recurses on the depth of a JSON
-value, a schema, the IR or an output, and parsing is bounded by
-`max_parse_depth`.
+value, a schema, the IR or an output, and parsing is bounded: by
+`max_parse_depth`, and in a content that asserts by `js::content_depth`.
 . [[json_schema-invariant-5]]The library touches no network, no disk and no
 clock.
 . [[json_schema-invariant-6]]A runaway or oversized pattern is an error,

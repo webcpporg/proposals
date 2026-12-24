@@ -75,7 +75,7 @@ void the_category_is_webcpp_json_schema() {
     BOOST_TEST_EQ(js::make_error_code(js::errc::unsupported_encoding).message(),
                   "the content's encoding is not one that is read");
     BOOST_TEST_EQ(js::make_error_code(js::errc::not_enough_memory).message(),
-                  "the validation's storage ran out");
+                  "memory ran out during a validation");
     BOOST_TEST_EQ(js::error_category().message(27), "unknown webcpp.json_schema error");
     std::array<char, 8> small{};
     BOOST_TEST_EQ(std::string(js::error_category().message(1, small.data(), small.size())),

@@ -64,6 +64,14 @@ static_assert(js::default_max_schema_depth == 2048 && js::default_max_depth == 5
 static_assert(std::is_same_v<std::underlying_type_t<js::unknown_keywords>, std::uint8_t>);
 static_assert(std::is_same_v<std::underlying_type_t<js::activation>, std::uint8_t>);
 
+// A depth of content is a type of its own, no number turns into one, and one above what the default
+// stacks hold is asked for by name (content_depth_test.cpp has the refusal).
+static_assert(js::content_depth().levels() == 256 && js::content_depth{256}.levels() == 256);
+static_assert(js::content_depth{0}.levels() == 0);
+static_assert(js::content_depth::unchecked(1'024).levels() == 1'024);
+static_assert(!std::is_convertible_v<std::size_t, js::content_depth>);
+static_assert(js::validate_options().max_content_depth.levels() == 256);
+
 // A registry made from an allocator that has no default has no default constructor.
 static_assert(std::default_initializable<js::registry>);
 static_assert(!std::default_initializable<js::basic_registry<recording_traits>>);

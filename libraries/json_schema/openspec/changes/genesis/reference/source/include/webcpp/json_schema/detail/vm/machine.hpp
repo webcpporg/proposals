@@ -114,6 +114,9 @@ struct machine_options {
     /** The deepest nesting of the instance a run descends into. */
     std::size_t max_depth = 0;
 
+    /** The deepest nesting of the JSON read from a string, on the parser's own recursion. */
+    std::size_t max_content_depth = max_parse_depth;
+
     /** On a first run of `validate`, the applicators whose failed alternatives count; else null. */
     alternative_bits* noted = nullptr;
 
@@ -944,14 +947,15 @@ private:
     next read_document(std::size_t top, const instruction& in, std::string_view text) {
         if (in.a == no_block) {
             decoded_document unused(*resource_);
-            if (const auto failed = read_json(text, *resource_, unused.value)) {
+            if (const auto failed =
+                    read_json(text, options_.max_content_depth, *resource_, unused.value)) {
                 return document_fails(top, failed);
             }
             content_passes(top, ir::keyword_kind::content_media_type);
             return next::advance;
         }
         boost::json::value& document = documents_.open(pointing_errors());
-        if (const auto failed = read_json(text, *resource_, document)) {
+        if (const auto failed = read_json(text, options_.max_content_depth, *resource_, document)) {
             documents_.close(pointing_errors());
             return document_fails(top, failed);
         }
@@ -988,7 +992,7 @@ private:
         frames_[top].failed_content = content_parses;
         limit_at(top, keyword_of(top, ir::keyword_kind::content_media_type),
                  error_kind::depth_limit, *frames_[top].instance,
-                 {.value = std::uint64_t{max_parse_depth}});
+                 {.value = std::uint64_t{options_.max_content_depth}});
         return stops(top) ? next::stop : next::advance;
     }
 

@@ -12,7 +12,8 @@ compiler, the machine, equality, copies and the reports each walk on a stack
 of their own, in the given allocator. Its limits are therefore limits of
 memory, each a default a program may change, but one: Boost.JSON's parser
 recurses once per level, so `js::parse` reads at most `max_parse_depth`
-levels.
+levels, and a content that asserts as many, unless a program that has the stack
+asks for more (<<json_schema-content-depth>>).
 
 The limits are measured, each by a program of `test/measure`, in a debug
 build (-O0) with each target's default stack:
@@ -26,6 +27,12 @@ build (-O0) with each target's default stack:
 | half the shallowest nesting that ran out of stack on any target: 557
 levels read on emscripten, 560 on wasip2 and wasip3, at least 16,384
 natively
+
+| `js::content_depth`, the deepest JSON a validation reads from a string
+| 256
+| 397 levels read on emscripten, 400 on wasip2 and wasip3 and at least 16,384
+natively, by `validate`, whose own frames take some of the stack: at 256 about
+16 KB of the 64 are left for the program
 
 | `default_max_schema_depth`, the deepest schema a compile reads
 | 2,048
@@ -130,6 +137,10 @@ A program that needs such instances raises the limit and validates again:
 | `validate_options::max_depth`, for one validation
 | memory, for each level of the instance that the schema descends into
 
+| `depth_limit` at `contentMediaType`
+| `validate_options::max_content_depth`, for one validation
+| stack, for each level of the JSON in the string (<<json_schema-content-depth>>)
+
 | `pattern_limit`
 | `compile_options::regex_step_budget`, and compile the schema again
 | time, for each search of each pattern
@@ -143,12 +154,55 @@ the rest.
 
 Two limits do not move with those options. `js::parse` reads at most
 `max_parse_depth` levels, so a `max_depth` above it serves only instances
-built in code or read by another parser; and so does a content that asserts
-(<<json_schema-content>>), where a document nested deeper is a `depth_limit`
-at `contentMediaType`. And a search may reach Boost.Regex's
+built in code or read by another parser. And a search may reach Boost.Regex's
 own block cap before its step budget, also a `pattern_limit`: a higher budget
 does not help there, only another pattern or a program built with a larger
 `BOOST_REGEX_MAX_BLOCKS` (<<json_schema-regex>>).
+
+[#json_schema-content-depth]
+=== How deep content is read
+
+A string whose content asserts (<<json_schema-content>>) is read by Boost.JSON's
+parser, which takes stack for each level. A text deeper than
+`validate_options::max_content_depth` is an error of kind `depth_limit`; a text
+that the depth lets in and the stack does not hold ends the program. So the depth
+has a type, `js::content_depth`, and not a number:
+
+* `js::content_depth()`, the default, is 256 levels;
+* `js::content_depth{64}` is any depth up to 256. The compiler refuses more, and
+  a number it does not know;
+* `js::content_depth::unchecked(n)` is any depth, also one known only as the
+  program runs. The program answers for the stack.
+
+These are the levels `validate` read, by `test/measure/content_depth_probe.cpp`,
+in a program that does nothing else:
+
+[cols="2,1,1"]
+|===
+| Build | wasip2, in wasmtime | Emscripten, in Node.js
+
+| -O0, the default stack of 64 KiB
+| 400
+| 397
+
+| optimized, the same stack
+| 3,619
+| 4,137
+
+| -O0, a stack of 1 MiB
+| 2,958
+| 1,262
+|===
+
+A stack is made larger with `-Wl,-z,stack-size=<bytes>` for WASI and
+`-sSTACK_SIZE=<bytes>` for Emscripten. There the JavaScript engine has a stack of
+its own, which that option does not move: it is what ended the last row and the
+optimized one, and a browser's may be smaller. Measure a program in the engines
+it runs in before it asks for more than 256.
+
+`max_depth`, 512 by default, still counts the levels that a `contentSchema`
+descends into, from those of the string: raise both for a schema that follows a
+deeper document.
 
 [#json_schema-deep-instances]
 === Building a deep instance

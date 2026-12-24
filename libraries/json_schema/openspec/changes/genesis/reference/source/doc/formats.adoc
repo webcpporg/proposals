@@ -76,8 +76,9 @@ and threads that validate at once call them at once.
 
 A check that needs memory also sets `check_in`, which a validation calls in
 place of `check`, with its own memory resource. It may throw what the resource
-throws: a `std::bad_alloc` ends the validation as storage that ran out does
-(<<json_schema-exhausted>>), and anything else the validation throws.
+throws: a `std::bad_alloc` ends the validation with `errc::not_enough_memory`,
+which does not say whose memory it was (<<json_schema-exhausted>>), and anything
+else the validation throws.
 
 The default set is code a program carries only when it uses it: about 350 KB
 natively and 490 KB on wasm32-wasip2, optimized. One whose every load and
@@ -124,8 +125,10 @@ As `format_assertion`, the option is about the instances of a schema: the
 meta-schema that checks the schema itself never reads content because of it.
 
 A document is one level below its string, which `max_depth` counts, and it is
-read as `js::parse` reads, at most `max_parse_depth` levels deep: past them it
-is a limit reached (<<json_schema-limit-reached>>), not a wrong content. It
+read as `js::parse` reads, at most 256 levels deep unless
+`validate_options::max_content_depth` says another depth
+(<<json_schema-content-depth>>): past them it is a limit reached
+(<<json_schema-limit-reached>>), not a wrong content. It
 lives in the validation's allocator, and is freed once its schema was applied,
 unless an error of the outcome points into it: that document lives as long as
 the outcome. A document takes several times its text in memory, so bound the

@@ -17,6 +17,7 @@
 #include <webcpp/json_schema/dialects/dialect.hpp>
 #include <webcpp/json_schema/formats/default_formats.hpp>
 #include <webcpp/json_schema/formats/format_set.hpp>
+#include <webcpp/json_schema/json/parse.hpp>
 #include <webcpp/json_schema/output/error.hpp>
 #include <webcpp/json_schema/output/message_hook.hpp>
 #include <webcpp/json_schema/registry/registry.hpp>
@@ -156,9 +157,9 @@ struct basic_compile_options {
      `Application/JSON` is `application/json`, with any parameters, which are not read. A compile
      refuses any other encoding, @ref errc::unsupported_encoding, since none of the three could be
      checked; beside any other media type `contentSchema` does not assert. JSON nested deeper than
-     256 levels is not read: a limit, an error of kind `error_kind::depth_limit`, and the instance
-     is invalid. As `format_assertion`, it is about the instances of the schema, not about the
-     schema as a meta-schema's instance.
+     `validate_options::max_content_depth`, 256 levels, is not read: a limit, an error of kind
+     `error_kind::depth_limit`, and the instance is invalid. As `format_assertion`, it is about the
+     instances of the schema, not about the schema as a meta-schema's instance.
 
      @note A document takes several times its text in memory, and one that an error of an outcome
      points into lives as long as the outcome.
@@ -246,6 +247,64 @@ struct basic_compile_options {
 /** The compile options of the default traits. */
 using compile_options = basic_compile_options<default_traits>;
 
+namespace detail {
+
+/** Not a constant: what the compiler names when a @ref content_depth is past 256 levels. */
+inline void a_content_depth_past_256_is_written_with_unchecked() noexcept {}
+
+}  // namespace detail
+
+/**
+ How deep the JSON of a string is read when it asserts (`compile_options::content_assertion`): 256
+ levels of arrays and objects, or what a program says.
+
+ Boost.JSON's parser recurses once a level, so a text nested past what the stack holds ends the
+ program, where a text past this depth is an error of kind `error_kind::depth_limit`. 256 fits the
+ 64 KiB of stack that the WebAssembly targets give by default. A deeper one is written with
+ @ref unchecked, by a program that gives each thread that validates the stack for it.
+
+ @see "Limits", in the guide.
+*/
+class content_depth {
+public:
+    /** 256 levels. */
+    constexpr content_depth() noexcept = default;
+
+    /**
+     A depth that every default stack holds, known as the program compiles.
+
+     @param levels The levels, at most 256: more do not compile.
+    */
+    explicit consteval content_depth(std::size_t levels) noexcept : levels_(levels) {
+        if (levels > detail::max_parse_depth) {
+            detail::a_content_depth_past_256_is_written_with_unchecked();
+        }
+    }
+
+    /**
+     Any depth, also one known only as the program runs, which nothing checks.
+
+     @param levels The levels. Past 256, a text nested as deep may end the program, unless its
+     stack holds that many: "Limits", in the guide, says how many were measured.
+     @return The depth.
+    */
+    [[nodiscard]] static constexpr content_depth unchecked(std::size_t levels) noexcept {
+        content_depth depth;
+        depth.levels_ = levels;
+        return depth;
+    }
+
+    /**
+     The levels.
+
+     @return How many arrays and objects may nest one in another.
+    */
+    [[nodiscard]] constexpr std::size_t levels() const noexcept { return levels_; }
+
+private:
+    std::size_t levels_ = detail::max_parse_depth;
+};
+
 /**
  How an instance is validated: how its messages are written, what is collected, and how deep it
  is read.
@@ -272,6 +331,13 @@ struct basic_validate_options {
      raise it for instances you trust.
     */
     std::size_t max_depth = default_max_depth;
+
+    /**
+     How deep the JSON of a string is read when it asserts; one nested deeper is an error of kind
+     `error_kind::depth_limit`, and the instance is invalid. `max_depth` counts the levels a
+     `contentSchema` descends into as well, from the string's own.
+    */
+    content_depth max_content_depth{};
 };
 
 /** The validate options of the default traits. */

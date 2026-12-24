@@ -40,8 +40,9 @@ struct format_entry {
 
     /**
      When set, called by a validation in place of `check`, with the validation's resource, for a
-     check that needs memory. A `std::bad_alloc` it lets through, as the resource's, ends the
-     validation as storage that ran out does; anything else it throws, the validation throws.
+     check that needs memory. A `std::bad_alloc` it lets through ends the validation as
+     `errc::not_enough_memory`, whether the resource threw it or memory of the check's own ran
+     out, which the validation cannot tell; anything else it throws, the validation throws.
     */
     std::optional<boost::compat::function_ref<bool(std::string_view, std::pmr::memory_resource&)>>
         check_in = std::nullopt;

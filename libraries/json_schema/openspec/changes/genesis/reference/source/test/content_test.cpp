@@ -518,6 +518,52 @@ void too_deep_to_read() {
     BOOST_TEST_EQ(std::get<std::uint64_t>(e.details().value), 256U);
 }
 
+// Whether content of `depth` arrays is valid with that bound; when it is not, the error says it.
+bool read_within(std::string_view schema, std::size_t depth, js::content_depth bound) {
+    const js::schema s = compiled(schema);
+    const boost::json::value instance(nested(depth));
+    const js::validate_options options{.max_content_depth = bound};
+    const bool holds = s.is_valid(instance, options);
+    const auto outcome = s.validate(instance, options);
+    webcpp::test::require(BOOST_TEST(outcome.has_value() && outcome->valid() == holds));
+    if (!holds) {
+        webcpp::test::require(BOOST_TEST(!outcome->errors().empty()));
+        const js::error& e = outcome->errors()[0];
+        BOOST_TEST(e.kind() == js::error_kind::depth_limit);
+        BOOST_TEST_EQ(std::get<std::uint64_t>(e.details().value), bound.levels());
+    }
+    return holds;
+}
+
+// `max_content_depth` lowers the bound, or raises it for a program that has the stack.
+void how_deep_it_is_read() {
+    constexpr std::string_view applied = R"({
+        "contentMediaType": "application/json",
+        "contentSchema": {"$ref": "#/$defs/any"},
+        "$defs": {"any": {"type": "array", "items": {"$ref": "#/$defs/any"}}}
+    })";
+    for (const std::string_view schema : {media_type, applied}) {
+        BOOST_TEST(read_within(schema, 3, js::content_depth{3}));
+        BOOST_TEST(!read_within(schema, 4, js::content_depth{3}));
+        BOOST_TEST(read_within(schema, 256, js::content_depth()));
+        BOOST_TEST(!read_within(schema, 257, js::content_depth()));
+        BOOST_TEST(read_within(schema, 300, js::content_depth::unchecked(300)));
+        BOOST_TEST(!read_within(schema, 301, js::content_depth::unchecked(300)));
+    }
+}
+
+// A scalar is no level; and what `not` drops is told again by a second run, as deep as the first.
+void the_edges_of_how_deep() {
+    const js::schema s = compiled(media_type);
+    BOOST_TEST(s.is_valid("1", {.max_content_depth = js::content_depth{0}}));
+    BOOST_TEST(!s.is_valid("[]", {.max_content_depth = js::content_depth{0}}));
+    const js::schema refused = compiled(R"({"not": {"contentMediaType": "application/json"}})");
+    const boost::json::value four(nested(4));
+    const auto outcome = refused.validate(four, {.max_content_depth = js::content_depth{3}});
+    webcpp::test::require(BOOST_TEST(outcome.has_value() && outcome->errors().size() == 1));
+    BOOST_TEST_EQ(std::get<std::uint64_t>(outcome->errors()[0].details().value), 3U);
+}
+
 // The document is a level below its string, and `max_depth` counts on through it.
 void the_depth_of_a_document() {
     const js::schema s = compiled(R"({
@@ -793,6 +839,8 @@ int main() {
     a_document_in_a_document();
     names_inside_a_name();
     too_deep_to_read();
+    how_deep_it_is_read();
+    the_edges_of_how_deep();
     the_depth_of_a_document();
     cycles_through_a_document();
     its_memory();

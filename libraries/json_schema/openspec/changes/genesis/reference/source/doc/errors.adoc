@@ -42,7 +42,7 @@ fixed: a value is never reused, and a new error takes the next one.
 | `invalid_number` | the number cannot be represented exactly
 | `invalid_ir` | the IR breaks an invariant
 | `output_not_collected` | the output format needs more than was collected
-| `not_enough_memory` | the storage of a validation ran out, in a build with exceptions
+| `not_enough_memory` | memory ran out during a validation, in a build with exceptions
 |===
 
 `validate` answers an error in two cases: a user keyword's own
@@ -75,9 +75,14 @@ gives back what it took:
 | the program ends
 |===
 
-A `false` of `is_valid` does not say which it was; `validate` does. A
-`std::bad_alloc` that a format's check or a user keyword lets through is taken
-for the validation's own.
+A `false` of `is_valid` does not say which it was; `validate` does.
+
+WARNING: `not_enough_memory` does not say whose memory ran out, for json_schema
+does not know. It sees a `std::bad_alloc`, and the allocator given to the
+validation throws the same one as a format's check or a user keyword that ran out
+of memory of its own. A user keyword that must be told apart catches it inside
+its function and answers an error of its own (<<json_schema-vocabularies>>); a
+format's check, which answers a `bool`, has to report it by other means.
 
 On WebAssembly the allocator must be able to throw. webcpp builds for WASI with
 exceptions, as natively. Emscripten's compiler needs `-fwasm-exceptions` or
@@ -88,8 +93,8 @@ a `std::pmr::monotonic_buffer_resource` whose upstream is
 `std::pmr::null_memory_resource()`, throws on every target.
 
 A program without exceptions, or whose instances come from others, bounds what
-it validates: the size of the text, `max_parse_depth` and
-`validate_options::max_depth`.
+it validates: the size of the text, `validate_options::max_depth` and
+`validate_options::max_content_depth`.
 
 [#json_schema-allocation]
 === Allocation
