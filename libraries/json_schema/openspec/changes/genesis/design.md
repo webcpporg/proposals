@@ -505,7 +505,8 @@ reason. A changed diagnostic, a stale entry, disagreement between validation mod
 report fails the run. The output runner checks reports even when the verdict differs from the
 suite's expectation. Also: unit tests per module, the annotation and output suites, the emitter round trip, an
 allocation-counting test, both exception modes, a 100,000-level hostile instance, libFuzzer
-targets (Linux clang lane), the Bowtie harness, and the benchmark.
+targets (Linux clang lane), the Bowtie harness, the verdicts compared with two other
+implementations (PD18), and the benchmark.
 
 ### D22. Sub-tracks and their order
 
@@ -546,6 +547,11 @@ with a slice of the suite passing on every target.
 - **PD16:** with `validate_schema`, the meta-schema check runs before the walk; `load()` never
   checks.
 - **PD17:** the URL policy links `/webcpp//boost_url`.
+- **PD18:** json_schema's verdicts are compared with Hyperjump's and Corvus's over generated
+  schemas (E5.8b; Corvus and the pins agreed by the owner, 2026-12-25). The test's list,
+  `test/differential/divergent.json`, holds only what a reference answers wrong: a mistake of
+  json_schema's fails the test until it is corrected. Nothing of either package is in the
+  repository, which npm installs in the own lane `differential`.
 - **PD19:** a reference into a whole OpenAPI 3.0 document, `#/components/schemas/Pet`, names the
   Schema Object there (owner, 2026-12-23). Only the schemas that references reach are read and
   checked, not the document around them. The document is one resource, whose root node has no

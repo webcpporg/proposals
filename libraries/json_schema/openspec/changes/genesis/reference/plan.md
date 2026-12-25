@@ -13734,6 +13734,27 @@ done
 
 ### Task E5.8b: Verdicts compared with Hyperjump and Corvus
 
+> **Done 2026-12-24,** after the whole of E5. It differs from the text below:
+>
+> - the test is `differential`, one program over the six dialects;
+> - `right` in `divergent.json` names whose verdict the specification gives, and json_schema's must
+>   be that one; `webcpp` is for an instance about which both references are wrong. A mistake of
+>   json_schema's is never listed: the test fails until it is corrected;
+> - the 40 patterns are `generate.py`'s own, simple ones, each with strings about it;
+> - instances go two levels down, and then the values of an `enum` or `const`, and a schema has at
+>   most two references that lead back: `validate` visits every branch to report every error, and
+>   some of the first schemas took minutes;
+> - left out too, because Hyperjump does not answer them: a reference to a schema with an `$id` of
+>   its own inside another document, and an anchored root that no reference names;
+> - every choice comes from `random()`, the one method whose sequence Python keeps, and the files
+>   are the same under Python 3.9 and 3.15;
+> - the page's section is generated, `doc/differential.py` to `doc/differential.adoc`, checked in
+>   the lane `oracle`;
+> - json_schema gave no wrong verdict. The ten entries of `divergent.json` are one mistake of
+>   Hyperjump's: in 2019-09 it takes the items that `contains` matched as evaluated for
+>   `unevaluatedItems`, which begins in 2020-12. 72 more seeds, 2.6 million verdicts, found
+>   nothing else.
+
 Runs after the merges of the parallel group, before E5.9 (slug
 `differential`), so that every dialect is whole and a disagreement is never
 an `E5:` reason. Added by the owner on 2026-12-19 (decision 6).
@@ -16204,9 +16225,9 @@ validation answers `errc::not_enough_memory`, 26, in place of throwing `std::bad
 5. **Amendment A2** (`format_entry::check_in`), and the reading of
    amendment A1, which the controller may settle as the ruling's intent.
 6. **E5.8b's references and pins.** Added on 2026-12-19 with Hyperjump as
-   the main reference. Open: whether Corvus is the second reference (young,
-   no OpenAPI 3.0) or Hyperjump stands alone, and the versions pinned when
-   E5.8b starts (1.18.2 and 0.1.2 on 2026-12-19). E5.8b waits for the pins.
+   the main reference.
+   - Decided on 2026-12-25: Corvus is the second reference, and the pins are
+     1.18.2 and 0.1.2.
 
 ## Review disposition
 

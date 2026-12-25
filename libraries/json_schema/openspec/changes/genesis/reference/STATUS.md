@@ -71,7 +71,7 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E5.18 | done: the page "Conformance": the counts of each dialect, every known failure and seven deviations (the plan's note says where the code differs) |
 | E5.19 | done: every section of the page, "Dialects" of its own, four more examples, and the test that proves each guarantee (the plan's note says where the code differs) |
 | E5.20 | done: the README, `AGENTS.md`, every lane from scratch, and what the superproject needs at publication (the plan's note says where the code differs) |
-| E5.8b | not started: the comparison with Hyperjump and Corvus, when the owner says so |
+| E5.8b | done: 36,000 verdicts over generated schemas of six dialects, compared with Hyperjump's and Corvus's on every target; none of json_schema's is wrong (the plan's note says where the code differs) |
 | P | not started |
 
 ## What was measured
@@ -317,6 +317,14 @@ before the end, so wasip3 and Emscripten ran whole after it. The lint is clean b
 clang-tidy step, which needs a submodule that is not checked out here; clang-tidy over the
 translation units of the last tasks found nothing. The strict MrDocs build was not run again.
 
+E5.8b, on 2026-12-24, from scratch: native 218, wasip2 216, wasip3 216, Emscripten 214 and GCC 15
+215, each one more than before, the test `differential`; the own lanes, with `differential` among
+them, `fuzz` and Bowtie, clean. The lint and clang-tidy as above.
+
+The strict MrDocs build, on 2026-12-25 with MrDocs 2026.11.10 on macOS, where the superproject
+pins 2026.9.29: it refused 14 Doc Comments, which are corrected, and passes. Only comments changed
+in the headers after the runs above.
+
 The benchmark, on 2026-12-24 (`source/benchmark/results.json`, and the page "Performance"): in
 containers of one image, over 34 schemas and as a geometric mean of Blaze's times, json_schema
 validates in 7.8 times Blaze's, warm, and in 5.7 on the first pass, compiles a schema in 0.22 and
@@ -360,6 +368,10 @@ These are not in `source/`:
   test/regex_conformance/oracle/v8.mjs test/regex_conformance/fuzz/cases
   test/regex_conformance/fuzz/expected` with Node 26.7.0 writes V8's answers. The spike's cases
   and the list of V8's deviations are in `source/`.
+- **The differential test's cases**, `test/differential/cases/` (six files, 6 MB), left out for
+  their size and generated: from `libs/json_schema`, `python3 test/differential/generate.py
+  test/differential/cases/<dialect>.json` writes each, the same on every run. The references'
+  verdicts, `test/differential/expected/`, and the list of divergences are in `source/`.
 - **webcpp::lexical** with its change `strategies`, groups 2 and 3, a local and unpublished
   branch when this was written (last commit `c4ab698`).
 - **The superproject's parts**, in the organization's change `boost-regex-target`, its
@@ -470,8 +482,10 @@ schemas applied to one value, which a failing `validate` pays the square of. Sti
   it).
 - Unknown formats under 2020-12's `format-assertion`, which annotate for now (owner, 2026-12-23).
   The rest of PD20, and PD21 whole, are agreed (owner, 2026-12-23).
-- The plan's "What the owner must decide": the versions of Hyperjump and Corvus, when E5.8b
-  starts. The licences of the meta-schemas and of the OpenAPI schema (2026-12-16, 2026-12-22),
-  Bowtie's version (2026-12-23), and the benchmark's missing licence and its pins (2026-12-24)
-  are decided.
+- The plan's "What the owner must decide" is decided: the licences of the meta-schemas and of the
+  OpenAPI schema (2026-12-16, 2026-12-22), Bowtie's version (2026-12-23), the benchmark's missing
+  licence and its pins (2026-12-24), and the pins of Hyperjump and Corvus (2026-12-25).
 - PD1's split of the messages between E1 and E3 (reported as open in the plan).
+- A limit of the work of a whole validation, agreed by the owner on 2026-12-25 and not built yet.
+  The page's "Hostile input" lists what has none: schemas applied twice at each step, a user's
+  meta-schema inside a compile, `uniqueItems`, and the searches of a pattern added up.
