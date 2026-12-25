@@ -137,10 +137,11 @@ enum class errc : int {
     unsupported_encoding = 25,
 
     /**
-     Memory ran out during a validation: something threw `std::bad_alloc`. It is not known whose
-     memory: the allocator given to the validation throws it, and so may a format's check or a user
-     keyword for memory of its own. Only a build with exceptions has it; without them the program
-     ends.
+     Memory ran out during a validation: something threw `std::bad_alloc`.
+
+     It is not known whose memory: the allocator given to the validation throws it, and so may a
+     format's check or a user keyword for memory of its own. Only a build with exceptions has it;
+     without them the program ends.
     */
     not_enough_memory = 26,
 };

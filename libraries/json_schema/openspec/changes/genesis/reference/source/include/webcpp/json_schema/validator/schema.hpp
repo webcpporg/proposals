@@ -197,9 +197,9 @@ public:
 
      A block is a line `block <n> <resource URI>#<pointer>`, one for each schema applied, in the
      order a breadth-first walk from the root reaches them; each of its instructions is a line with
-     its index, its name, its operands in words and, after ` ; `, the absolute location of its
-     keyword. After the blocks comes a line for each pattern that compiled though dangerous, its
-     reasons accepted.
+     its index, its name, its operands in words and, after a semicolon between spaces, the absolute
+     location of its keyword. After the blocks comes a line for each pattern that compiled though
+     dangerous, its reasons accepted.
 
      @note The text is for a person: the instructions, and what the compiler makes of a schema,
      change between versions.

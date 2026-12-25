@@ -81,8 +81,9 @@ struct basic_user_keyword {
     boost::compat::function_ref<boost::system::result<bool>(const user_call&)> validate;
 
     /**
-     The instance types the keyword applies to; values of other types pass untouched. A number
-     with no fraction is an `integer`, `9.0` too, as for `type` from draft 6 on.
+     The instance types the keyword applies to; values of other types pass untouched.
+
+     A number with no fraction is an `integer`, `9.0` too, as for `type` from draft 6 on.
     */
     ir::type_set applies_to = ir::type_set::all();
 
@@ -92,9 +93,10 @@ struct basic_user_keyword {
     /**
      Writes the keyword for a target dialect, in the storage given: an object, whose members the
      emitter writes in the keyword's place, as they are, after the node's other keywords; one
-     without members leaves the keyword out. The keyword has no form in the target
-     (@ref errc::unrepresentable) when it answers an error, or what is not an object, or a member
-     the node has already.
+     without members leaves the keyword out.
+
+     The keyword has no form in the target (@ref errc::unrepresentable) when it answers an error,
+     or what is not an object, or a member the node has already.
 
      Without it the emitter copies the keyword, when its name means nothing to the target.
     */

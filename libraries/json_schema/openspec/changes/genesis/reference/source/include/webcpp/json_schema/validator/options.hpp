@@ -220,8 +220,10 @@ struct basic_compile_options {
     bool validate_schema = true;
 
     /**
-     The user vocabularies whose keywords the compile reads, as active as each one says. An active
-     keyword whose name another active one has, or its dialect, is `errc::vocabulary_conflict`.
+     The user vocabularies whose keywords the compile reads, as active as each one says.
+
+     An active keyword whose name another active one has, or its dialect, is
+     `errc::vocabulary_conflict`.
     */
     std::span<const basic_vocabulary<Traits>> vocabularies = {};
 
@@ -334,8 +336,9 @@ struct basic_validate_options {
 
     /**
      How deep the JSON of a string is read when it asserts; one nested deeper is an error of kind
-     `error_kind::depth_limit`, and the instance is invalid. `max_depth` counts the levels a
-     `contentSchema` descends into as well, from the string's own.
+     `error_kind::depth_limit`, and the instance is invalid.
+
+     `max_depth` counts the levels a `contentSchema` descends into as well, from the string's own.
     */
     content_depth max_content_depth{};
 };

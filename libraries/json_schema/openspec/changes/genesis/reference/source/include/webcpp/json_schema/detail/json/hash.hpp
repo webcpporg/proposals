@@ -53,12 +53,25 @@ constexpr std::uint64_t followed_by(std::uint64_t sofar, std::uint64_t next) noe
 
 /** What a hash tells first of a value, so that an empty array and an empty object differ. */
 enum class hashed_kind : std::uint8_t {
+    /** The null. */
     null,
+
+    /** A boolean, then its value. */
     boolean,
+
+    /** A finite number, then the decimal it denotes. */
     number,
+
+    /** An infinity or a NaN, then which of the two, and its sign. */
     non_finite,
+
+    /** A string, then its text. */
     string,
+
+    /** An array, then its elements in their order. */
     array,
+
+    /** An object, then its members in any order. */
     object,
 };
 

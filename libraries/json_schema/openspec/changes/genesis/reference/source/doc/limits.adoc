@@ -85,7 +85,7 @@ registry that already holds the meta-schema, or without the check.
 [#json_schema-hostile]
 === Hostile input
 
-A hostile schema or instance is a value, never a crash, a hang or an abort:
+A hostile schema or instance is a value, never a crash or an abort:
 text nested past `max_parse_depth` is `boost::json::error::too_deep`; a
 schema nested past `max_schema_depth` is `errc::schema_too_deep`; an
 instance nested past `max_depth` is an error of kind `depth_limit`; two
@@ -106,6 +106,25 @@ When an instance fails at the end of a chain of _n_, `validate` records an
 error for each, whose location names every step before it, so time and memory
 grow as the square of _n_: some seconds for 25,000. `is_valid`, which records
 nothing, grows as _n_. Raise the limit only for schemas you trust.
+
+WARNING: The work of a whole validation has no limit yet, only its depth and
+each search of a pattern. Compile only schemas you trust, and bound the size of
+the instances you read.
+
+What can hold a thread for a long time, with the times of an optimized native
+build on an Apple M1 Pro:
+
+* a schema that applies another one twice, which applies another one twice,
+  and so on: each doubles the work. 22 definitions, 1,435 bytes, take
+  `is_valid` 0.3 s and `validate` 2.9 s on the instance `1`, and each further
+  one takes twice as long. `validate` also records every error it meets, so
+  its memory can grow the same way;
+* a compile that checks a schema against a meta-schema of the user's own,
+  which is a validation too;
+* `uniqueItems`, which compares each item with every other: 20,000 small
+  objects, 0.4 MB of text, take 10 s, and twice as many four times as long;
+* many strings under one slow `pattern`: the step budget is each search's, and
+  nothing adds them up.
 
 [#json_schema-limit-reached]
 === When a validation reaches a limit
@@ -146,9 +165,9 @@ A program that needs such instances raises the limit and validates again:
 | time, for each search of each pattern
 |===
 
-WARNING: The limits are what bounds the work a hostile instance can ask for.
-With a higher one, whoever sends the instance can make each validation take as
-much more memory or time. Raise them for instances and schemas you trust, to
+WARNING: The limits bound the memory that a deep instance takes and the time
+of each search. With a higher one, whoever sends the instance can make each
+validation take as much more memory or time. Raise them for instances and schemas you trust, to
 the value you need and not to the largest possible, and keep the defaults for
 the rest.
 
