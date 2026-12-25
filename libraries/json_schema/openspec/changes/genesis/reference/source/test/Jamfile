@@ -56,7 +56,8 @@ webcpp.run numbers_oracle : numbers_oracle_test.cpp
 webcpp.generated numbers_oracle : numbers/oracle.py : : numbers/oracle.txt ;
 webcpp.lane oracle : generated-numbers_oracle generated-regex_suite
     generated-regex_fuzz generated-meta_schemas generated-benchmark_report
-    generated-known_failures ;
+    generated-known_failures generated-differential
+    generated-differential_page ;
 
 webcpp.headers-alone json_schema : ../include : json_schema/detail/json/*.hpp ;
 # Values nested 10^6 levels deep need more memory than emscripten's fixed
@@ -296,6 +297,23 @@ round-trip-runner draft6 : draft6 ;
 round-trip-runner draft4 : draft4 ;
 round-trip-runner openapi3-0 : openapi3_0 ;
 
+# json_schema's verdicts against those of Hyperjump and Corvus over the schemas
+# that differential/generate.py writes: the cases, the references' verdicts,
+# which the own lane differential checks (differential/oracle), and the list of
+# what they disagree about, a directory a WASI program reaches as well.
+path-constant DIFFERENTIAL : differential ;
+.differential = [ regex.replace $(DIFFERENTIAL) "\\\\" "/" ] ;
+.differential-dialects = draft2020-12 draft2019-09 draft7 draft6 draft4 openapi3-0 ;
+webcpp.run differential : differential_test.cpp
+  : <define>"\"WEBCPP_TEST_JSON_SCHEMA_DIFFERENTIAL=\\\"$(.differential)\\\"\""
+    [ webcpp.data $(DIFFERENTIAL) ]
+    <dependency>differential/divergent.json
+    <dependency>differential/cases/$(.differential-dialects).json
+    <dependency>differential/expected/$(.differential-dialects).jsonl ;
+webcpp.generated differential : differential/generate.py :
+  : differential/cases/$(.differential-dialects).json ;
+build-project differential/oracle ;
+
 # Each dialect's required cases emitted into every other dialect.
 webcpp.run suite-cross-dialect : suite/suite_cross_dialect.cpp
   : <library>/webcpp/third_party//json-schema-test-suite ;
@@ -401,3 +419,10 @@ webcpp.generated known_failures : ../doc/known_failures.py
     known_failures/draft4-round-trip.json
     known_failures/openapi3-0-round-trip.json
   : ../doc/known_failures.adoc ;
+
+# What the page says of the differential test, from its cases, the references'
+# verdicts and pins, and the list of what they disagree about.
+webcpp.generated differential_page : ../doc/differential.py
+  : differential/oracle/package.json differential/divergent.json
+    differential/expected/$(.differential-dialects).jsonl
+  : ../doc/differential.adoc ;

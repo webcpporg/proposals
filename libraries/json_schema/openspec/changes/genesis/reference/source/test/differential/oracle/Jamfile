@@ -1,0 +1,18 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+# The differential test's oracle: Hyperjump and Corvus, two implementations of
+# JSON Schema in JavaScript, answer the cases of ../cases, which ../generate.py
+# writes, and their verdicts must be the committed ../expected, which the test
+# differential reads. Neither is copied here: package.json pins them, and npm
+# installs them. In the own lane differential.
+
+import webcpp ;
+
+webcpp.original node ;
+
+webcpp.cases verdicts : verdicts.mjs : ../cases : ../expected ;
+webcpp.lane differential : cases-verdicts ;

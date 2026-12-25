@@ -57,6 +57,33 @@ wrong: each entry is a schema refused.
 
 include::known_failures.adoc[]
 
+[#json_schema-differential]
+=== Compared with other implementations
+
+The suite asks about each keyword what its authors thought of. json_schema is
+also compared with two other implementations over schemas that nobody wrote. A
+script draws small schemas of each dialect, with instances near what they ask
+for; both implementations answer, in JavaScript, and json_schema's `is_valid`
+and `validate` must say the same, on every target:
+
+include::differential.adoc[]
+
+Neither is an authority. Where they disagree, or where json_schema disagrees
+with both, the specification decides: the instance is on the list above with
+the section that settles it, and any other difference fails the test.
+
+The script leaves out what the two are known to answer otherwise, or not to
+answer:
+
+* numbers that a `double` does not hold as they are written, a `multipleOf`
+  that is no integer, and integers written `1.0`. An exact oracle tests those;
+* every pattern but forty that all read alike. The regex backend has a test of
+  its own (<<json_schema-regex>>);
+* `format` and the content keywords, which annotate by default;
+* a reference to a schema with an `$id` of its own inside another document, and
+  an anchor of a dynamic reference on a root that no reference names: Hyperjump
+  does not answer those.
+
 [#json_schema-departures]
 === Where json_schema departs from a specification
 

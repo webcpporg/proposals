@@ -51,6 +51,10 @@ compiles every dialect's cases with the plan's optimizations and without
 suite's annotation tests run in the five dialects that they name, and its
 output tests in 2019-09 and 2020-12.
 
+`differential` compares json_schema's verdicts with those of two other
+implementations, over schemas that a script draws
+(<<json_schema-differential>>). The lane `differential` asks the two again.
+
 The other tests prove the rest of the page: the numbers against an exact
 oracle, the regex backend against V8 (<<json_schema-regex>>), what each call
 allocates, hostile input, and one compiled schema shared by threads. The
@@ -82,7 +86,7 @@ Bowtie itself against the harness's container.
 
 | <<json_schema-invariant-2,2>>
 | the runner of each dialect, on every test of the suite; `suite-optimized`;
-  the lane `fuzz`, on what nobody wrote
+  `differential` and the lane `fuzz`, on what nobody wrote
 
 | <<json_schema-invariant-3,3>>
 | `allocation`: nested applicators up to the inline scratch without one
