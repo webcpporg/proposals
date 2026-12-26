@@ -67,7 +67,7 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E5.14 | done: a `$ref` to a small target and an `unevaluated*` that reads one loop cost `is_valid` nothing more than what they stand for; the page "The plan" and its example; 6 million random instances have the verdict they had without the optimizations; mutation-checked (the plan's note says where the code differs) |
 | E5.15 | done: the benchmark's two programs, not measured (the plan's note says where the code differs) |
 | E5.16 | done: the driver, the containers at their pins, and the owner's agreement of 2026-12-24 (the plan's note says where the code differs) |
-| E5.17 | done: the page "Performance", its numbers written by `report.py` from the run of 2026-12-24 (the plan's note says where the code differs) |
+| E5.17 | done: the page "Performance", its numbers written by `report.py` from the run of 2026-12-26 (the plan's note says where the code differs) |
 | E5.18 | done: the page "Conformance": the counts of each dialect, every known failure and seven deviations (the plan's note says where the code differs) |
 | E5.19 | done: every section of the page, "Dialects" of its own, four more examples, and the test that proves each guarantee (the plan's note says where the code differs) |
 | E5.20 | done: the README, `AGENTS.md`, every lane from scratch, and what the superproject needs at publication (the plan's note says where the code differs) |
@@ -332,15 +332,32 @@ for its own clang-tidy step, as above; clang-tidy over the task's translation un
 MrDocs build found nothing. The probe `test/measure/work_budget_probe.cpp` gave the page's table of
 times and memory on native, wasip2 and Emscripten.
 
-The benchmark, on 2026-12-24 (`source/benchmark/results.json`, and the page "Performance"): in
-containers of one image, over 34 schemas and as a geometric mean of Blaze's times, json_schema
-validates in 7.8 times Blaze's, warm, and in 5.7 on the first pass, compiles a schema in 0.22 and
-parses the instances in 0.55; ajv validates in 8.5 and 30, and compiles in 20. Under wasmtime
-json_schema takes 1.8 times its native time. The first results were discarded: the driver ran
-Blaze first after each change between the containers' virtual machine and the machine, on
-processors that had not reached their speed, and so measured it 1.35 to 1.6 times slower. It was not
-run again after E5.21, which was measured against the source before it, natively: `is_valid` takes
-0.960 of its time over the 36 schemas, and `validate` 1.003.
+clang-tidy over the whole library, on 2026-12-26: the database of the superproject's own
+`compile_commands.py`, limited to json_schema, with the flags of `lint.sh`: 116 files in 243
+commands, every test, example, own lane and program of the benchmark, and an aggregate of every
+public header, each with exceptions and, where it builds so, without. It found two missing trailing
+commas in the example `json_schema_vocabulary`, which are corrected; the example prints the same on
+native, wasip2, Emscripten and GCC 15. The two fuzz programs, which only Linux builds, and
+`tools/make_pot.cpp`, which no lane builds, were analysed with a native command, and are clean. Left out, as the
+lint leaves them out, are the three tests that must not compile. The lint's own step still waits
+for a checkout with every submodule.
+
+The benchmark, on 2026-12-26 over `6f433224` (`source/benchmark/results.json`, and the page
+"Performance"): in containers of one image, over 34 schemas and as a geometric mean of Blaze's
+times, json_schema validates in 7.4 times Blaze's, warm, and in 5.6 on the first pass, compiles a
+schema in 0.22 and parses the instances in 0.54; ajv validates in 8.2 and 29, and compiles in 19.
+Under wasmtime json_schema takes 1.9 times its native time. On 2026-12-24, before E5.21, json_schema
+took 7.8 and 5.7 times Blaze's. It is the second run of the day. In the first, three of the five
+native compilations of `openapi` were disturbed, up to 14 times the least, so the whole run was
+discarded; its means agree with the second's (json_schema's warm time over Blaze's is 7.31 there and
+7.33 here, over the 36 schemas that both take). No median of the second is more than 1.5 times its
+least sample.
+
+The first results of all, on 2026-12-24, were discarded for another reason: the driver ran Blaze
+first after each change between the containers' virtual machine and the machine, on processors that
+had not reached their speed, and so measured it 1.35 to 1.6 times slower. E5.21 was also measured
+against the source before it, natively: `is_valid` takes 0.960 of its time over the 36 schemas, and
+`validate` 1.003.
 
 ## The freeze review
 
