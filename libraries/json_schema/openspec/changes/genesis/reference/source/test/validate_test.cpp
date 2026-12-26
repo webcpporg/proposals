@@ -107,7 +107,8 @@ void nested_failing_alternatives_run_the_plan_at_most_twice() {
     BOOST_TEST(!outcome->valid());
     BOOST_TEST_EQ(outcome->errors().size(), 65U);  // the type error, then each anyOf's own
     BOOST_TEST_EQ(outcome->state().runs, 2U);
-    BOOST_TEST(outcome->state().steps < std::uint64_t{4} * 65 * 3);  // linear, not 2^64
+    // The square of the depth, which the errors' locations take to write, and not 2^64.
+    BOOST_TEST(outcome->state().steps < std::uint64_t{16} * 65 * 65);
 }
 
 void a_depth_error_names_its_place() {

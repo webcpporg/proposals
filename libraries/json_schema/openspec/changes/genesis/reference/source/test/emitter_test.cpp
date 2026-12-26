@@ -1696,6 +1696,29 @@ void a_reference_beside_a_base_uri() {
                   R"("definitions":{"a":{}}})");
 }
 
+// OpenAPI 3.0 has no id, so a URI of a schema written in it is that of the options, and nothing the
+// output loses; the `$id` of another dialect is.
+void openapi_leaves_the_base_uri_out() {
+    const js::validator_for<js::openapi3_0> openapi;
+    const auto document =
+        openapi.load(boost::json::parse(R"({"type":"object","properties":{"a":{"$ref":"#"}}})"),
+                     {.base_uri = "http://x/root"});
+    if (BOOST_TEST(document.has_value())) {
+        const auto out = js::emit(*document, d::openapi3_0, bare);
+        const auto without = openapi.load(
+            boost::json::parse(R"({"type":"object","properties":{"a":{"$ref":"#"}}})"));
+        BOOST_TEST_EQ(text_of(out), text_of(js::emit(*without, d::openapi3_0, bare)));
+        BOOST_TEST(out.has_value());
+        // another target says it
+        BOOST_TEST(
+            text_of(js::emit(*document, d::draft2020_12, bare)).find(R"("$id":"http://x/root")") !=
+            std::string::npos);
+    }
+    const auto named = validator.load(boost::json::parse(R"({"$id":"http://x/root"})"));
+    const auto refused = js::emit(*named, d::openapi3_0, bare);
+    BOOST_TEST(refused.has_error() && refused.error().code == js::errc::unrepresentable);
+}
+
 // A subschema emitted alone keeps the URI of its resource when a document it embeds refers back
 // into that resource, whose schemas are now the output's.
 void a_subschema_referred_back_to() {
@@ -2885,6 +2908,7 @@ int main() {
     dropping_in_every_target();
     what_a_reference_would_hide();
     a_reference_beside_a_base_uri();
+    openapi_leaves_the_base_uri_out();
     a_subschema_referred_back_to();
     components_of_openapi();
     components_from_another_document();

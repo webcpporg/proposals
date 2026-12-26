@@ -89,6 +89,12 @@ change is checked against.
   does not recurse. Parsing bounds Boost.JSON's recursive parser with
   `parse_options::max_depth`, at a depth measured safe on every target, so
   text deeper than that is an error, a value.
+- **A budget of work.** Every run of the machine counts its steps and ends at
+  `work_budget`, so no schema and no instance holds a program. An instruction
+  whose time or whose record grows with the instance or the schema counts it
+  (`detail/vm/work.hpp`), or a hostile schema finds the one that does not:
+  `work_budget_test.cpp` has a case for each, and
+  `test/measure/work_budget_probe.cpp` measures the page's table.
 - **No exceptions in a header.** The headers compile without exceptions,
   which the lint checks by compiling every public header, and every test, a
   second time without them. A header raises only through

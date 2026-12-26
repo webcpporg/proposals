@@ -25,9 +25,12 @@ dialect gives it: a refusal names the keyword's JSON Pointer in `where`.
 A compile does more: before it reads the schema, it validates it against its
 dialect's meta-schema, and does the same for each document the schema reaches
 through the registry or the resolver. A schema the meta-schema refuses is
-`errc::meta_schema_violation`, `where` the first error's place in the schema
-and `what` the keyword of the meta-schema that refused it, empty when what
-refused it is a `false` there, as for a name the dialect does not have. Both
+`errc::meta_schema_violation`, `where` the place in the schema of the error
+that explains it and `what` the keyword of the meta-schema that refused it, empty
+when what refused it is a `false` there, as for a name the dialect does not have.
+That is the first error, but where a meta-schema has alternatives, as draft 7 has
+for `items`, a schema or an array of them: then it is the first one of the
+alternative that went deepest into the schema, the one most likely meant. Both
 the verdict and its diagnostic use the exact numbers preserved by `js::parse`,
 in the schema being checked and in the meta-schema's operands. If an assertion
 needs a number the selected type cannot represent, compilation returns
@@ -58,6 +61,8 @@ compile honours:
 * `regex_step_budget`, `regex_limits` and `accept_dangerous_regex`, which
   bound and judge every pattern (<<json_schema-regex>>);
 * `validate_schema`, whether a schema is checked against its meta-schema;
+* `work_budget`, the steps that check may take, and as many for reading the
+  patterns (<<json_schema-work>>);
 * `format_assertion` and `formats`, whether `format` asserts and by which
   checks (<<json_schema-formats>>);
 * `content_assertion`, whether the content keywords assert
@@ -112,8 +117,11 @@ written, since an error names each keyword and the path to it. The one
   applies other schemas, runs a pattern or calls a user keyword;
 * annotations, and what every instance passes, such as `true` in an `allOf` or
   an `anyOf` with an alternative that is `true`, are not there at all;
-* an `allOf` of one schema, and a `$ref` to a small one, give place to that
-  schema's instructions;
+* an `allOf` of small schemas, and a `$ref` to a small one, give place to the
+  instructions of those schemas;
+* the `properties` of a schema and of the ones it extends that way are one table,
+  so that each member is looked up once, except where an instance may fail and
+  still be valid; a name in two of them has the checks of both;
 * the names of `required` that `properties` lists too are counted while the
   members are read, except in a schema that an instance may fail and still be
   valid, such as an alternative of `oneOf`, which asks for them first;

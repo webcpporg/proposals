@@ -21,6 +21,7 @@
 #include <webcpp/json_schema/detail/dialects/draft7.hpp>
 #include <webcpp/json_schema/detail/dialects/openapi3_0.hpp>
 #include <webcpp/json_schema/detail/json/exact_handler.hpp>
+#include <webcpp/json_schema/detail/json/exact_values.hpp>
 #include <webcpp/json_schema/detail/loader/dialects.hpp>
 #include <webcpp/json_schema/detail/loader/meta_check.hpp>
 #include <webcpp/json_schema/detail/loader/resources.hpp>
@@ -37,6 +38,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -181,16 +183,16 @@ public:
     [[nodiscard]] result<schema_type> compile(const boost::json::value& schema,
                                               const compile_options& options = compile_options(),
                                               allocator_type allocator = {}) const {
-        auto loaded = walk(schema, nullptr, options, allocator, options.validate_schema);
-        if (!loaded) {
-            return loaded.error();
-        }
-        return compile_owned(std::move(*loaded), options, allocator);
+        return compile_read(schema, nullptr, options, allocator);
     }
 
     /**
      Compiles a schema read by @ref parse, whose numbers are read from their text: @ref load, then
      the compiler.
+
+     The numbers of `const` and `enum` are those of their text for an instance read by @ref parse
+     too, and their doubles for any other. A document loaded and then compiled has their doubles
+     alone.
 
      @param schema The schema, as @ref parse read it.
      @param options The options.
@@ -204,12 +206,7 @@ public:
     [[nodiscard]] result<schema_type> compile(const basic_parsed_json<Traits>& schema,
                                               const compile_options& options = compile_options(),
                                               allocator_type allocator = {}) const {
-        auto loaded =
-            walk(schema.value, &schema.exact_numbers, options, allocator, options.validate_schema);
-        if (!loaded) {
-            return loaded.error();
-        }
-        return compile_owned(std::move(*loaded), options, allocator);
+        return compile_read(schema.value, &schema.exact_numbers, options, allocator);
     }
 
     /**
@@ -237,7 +234,7 @@ public:
         if (const auto checked = document.check(); !checked) {
             return checked.error();
         }
-        return compile_checked(document_type(document, allocator), options, allocator);
+        return compile_checked(document_type(document, allocator), options, allocator, {});
     }
 
 #ifndef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
@@ -261,21 +258,28 @@ public:
 #endif
 
 private:
-    /** Compiles the document a load built, which it takes, after its check. */
-    [[nodiscard]] static result<schema_type> compile_owned(document_type&& document,
-                                                           const compile_options& options,
-                                                           allocator_type allocator) {
-        if (const auto checked = document.check(); !checked) {
+    /** Loads `schema`, with the exact numbers of `exact` when there are some, and compiles it. */
+    [[nodiscard]] static result<schema_type> compile_read(const boost::json::value& schema,
+                                                          const detail::exact_table<Traits>* exact,
+                                                          const compile_options& options,
+                                                          allocator_type allocator) {
+        detail::exact_values<Traits> numbers(allocator);
+        auto loaded = walk(schema, exact, options, allocator, options.validate_schema, &numbers);
+        if (!loaded) {
+            return loaded.error();
+        }
+        if (const auto checked = loaded->check(); !checked) {
             return checked.error();
         }
-        return compile_checked(std::move(document), options, allocator);
+        return compile_checked(std::move(*loaded), options, allocator, std::move(numbers));
     }
 
     /** The compiler over a checked document, which the schema then holds with its plan. */
-    [[nodiscard]] static result<schema_type> compile_checked(document_type&& document,
-                                                             const compile_options& options,
-                                                             allocator_type allocator) {
-        auto compiled = detail::compile_document<Traits>(std::move(document), options, allocator);
+    [[nodiscard]] static result<schema_type> compile_checked(
+        document_type&& document, const compile_options& options, allocator_type allocator,
+        std::optional<detail::exact_values<Traits>> numbers) {
+        auto compiled = detail::compile_document<Traits>(std::move(document), options, allocator,
+                                                         std::move(numbers));
         if (!compiled) {
             return compiled.error();
         }
@@ -284,25 +288,27 @@ private:
 
     /**
      Walks `schema`, with the exact numbers of `exact` when there are some, each document checked
-     against its meta-schema first when `checked`.
+     against its meta-schema first when `checked`; `operands`, when there is one, gets those of the
+     values the document copies.
     */
-    [[nodiscard]] static result<document_type> walk(const boost::json::value& schema,
-                                                    const detail::exact_table<Traits>* exact,
-                                                    const compile_options& options,
-                                                    allocator_type allocator, bool checked) {
+    [[nodiscard]] static result<document_type> walk(
+        const boost::json::value& schema, const detail::exact_table<Traits>* exact,
+        const compile_options& options, allocator_type allocator, bool checked,
+        detail::exact_values<Traits>* operands = nullptr) {
         const std::array<detail::dialect_keywords, sizeof...(Dialects)> tables{
             detail::tables_of<Dialects>()...,
         };
         detail::dialect_finder<Traits> finder(tables, options, allocator);
         if (!checked) {
-            return detail::walker<Traits>(finder, options, allocator).run(schema, exact);
+            return detail::walker<Traits>(finder, options, allocator, std::nullopt, operands)
+                .run(schema, exact);
         }
         detail::meta_checker<Traits> checker(finder, options, allocator);
         const auto check = [&](const detail::checked_schema<Traits>& value) {
             return checker.check(value);
         };
         return detail::walker<Traits>(finder, options, allocator,
-                                      detail::document_check<Traits>(check))
+                                      detail::document_check<Traits>(check), operands)
             .run(schema, exact);
     }
 };

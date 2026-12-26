@@ -22,7 +22,9 @@
 #include <webcpp/json_schema/detail/json/pointer.hpp>
 #include <webcpp/json_schema/detail/regex/both.hpp>
 #include <webcpp/json_schema/detail/regex/judge.hpp>
+#include <webcpp/json_schema/detail/regex/walk_work.hpp>
 #include <webcpp/json_schema/detail/user_keyword.hpp>
+#include <webcpp/json_schema/detail/vm/work.hpp>
 #include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/formats/format_set.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
@@ -126,6 +128,7 @@ public:
           allocator_(allocator),
           regex_step_budget_(options.regex_step_budget),
           regex_limits_(options.regex_limits),
+          walk_steps_left_(options.work_budget != 0 ? options.work_budget : default_work),
           accepted_dangers_(options.accept_dangerous_regex),
           format_assertion_(options.format_assertion),
           formats_(options.formats),
@@ -648,7 +651,8 @@ private:
             return;
         }
         const std::uint32_t check = next_index(plan_.formats, 1);
-        plan_.formats.push_back({.check = entry->check, .check_in = entry->check_in});
+        plan_.formats.push_back(
+            {.check = entry->check, .check_in = entry->check_in, .work = entry->work});
         lowered_format_ = check;
         emit_guarded(ir::type_set::string,
                      {.op = opcode::assert_format, .a = check, .location = locate(node, k)});
@@ -1096,8 +1100,9 @@ private:
      @return Its index in the plan's regexes; or, `where` the pointer of the pattern and `what` the
      pattern, then why in parentheses but for the first: @ref errc::invalid_regex for a pattern
      ECMA-262 refuses, @ref errc::unsupported_regex for one past the limits, one using a feature
-     the backend refuses or one its compile refuses, and @ref errc::dangerous_regex for one the
-     backend is not proven safe for, for a reason the options do not accept.
+     the backend refuses or one its compile refuses, @ref errc::dangerous_regex for one the
+     backend is not proven safe for, for a reason the options do not accept, and
+     @ref errc::work_limit for one that the options' `work_budget` leaves no steps to read.
     */
     result<std::uint32_t> regex_of(ir::node_id node, const ir::keyword& k, ir::string_id text,
                                    bool member) {
@@ -1105,6 +1110,11 @@ private:
             return found->second;
         }
         const std::string_view pattern = document_.string(text);
+        const std::uint64_t steps = regex::walk_work(pattern, regex_limits_.max_length);
+        if (steps > walk_steps_left_) {
+            return refuse(errc::work_limit, node, k, pattern, member, {});
+        }
+        walk_steps_left_ -= steps;
         if constexpr (regex::emits<regex_policy, allocator_type>) {
             // One walk feeds lexical's feature report and the backend's emitter.
             typename regex_policy::template emitter<allocator_type> written(pattern, allocator_);
@@ -1268,6 +1278,8 @@ private:
     std::size_t regex_step_budget_;
     /** The bounds every pattern is walked within. */
     json_schema::regex_limits regex_limits_;
+    /** The steps left for the walks of the patterns (walk_work.hpp). */
+    std::uint64_t walk_steps_left_;
     /** The reasons a dangerous pattern may have and still compile. */
     regex_danger accepted_dangers_;
     bool format_assertion_;

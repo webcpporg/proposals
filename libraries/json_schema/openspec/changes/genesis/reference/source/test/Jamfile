@@ -65,6 +65,7 @@ webcpp.headers-alone json_schema : ../include : json_schema/detail/json/*.hpp ;
 .deep = <toolset>emscripten:<linkflags>-sALLOW_MEMORY_GROWTH ;
 webcpp.run equality : equality_test.cpp : $(.deep) ;
 webcpp.run hash : hash_test.cpp ;
+webcpp.run unique_items : unique_items_test.cpp ;
 webcpp.run deep_copy : deep_copy_test.cpp : $(.deep) ;
 webcpp.run pointer : pointer_test.cpp : $(.deep) ;
 webcpp.run utf8 : utf8_test.cpp ;
@@ -146,6 +147,7 @@ build-project measure ;
 webcpp.headers-alone json_schema : ../include : json_schema/dialects/*.hpp json_schema/json/*.hpp ;
 webcpp.run dialect : dialect_test.cpp ;
 webcpp.run parse : parse_test.cpp ;
+webcpp.run exact_instance : exact_instance_test.cpp ;
 
 webcpp.headers-alone json_schema : ../include
   : json_schema/ir/ids.hpp json_schema/ir/keyword.hpp json_schema/ir/node.hpp json_schema/ir/document.hpp ;
@@ -333,6 +335,9 @@ webcpp.run suite_runner : suite/runner_test.cpp ;
 webcpp.run allocation : allocation_test.cpp
   : <library>/webcpp/third_party//json-schema-test-suite ;
 webcpp.run hostile : hostile_test.cpp : $(.deep) ;
+
+# The budget of a validation's work, and of a compile's meta-schema check.
+webcpp.run work_budget : work_budget_test.cpp : $(.deep) ;
 
 # The inputs that the own lane fuzz (fuzz/Jamfile) once failed on, replayed on
 # every lane. A WASI program reaches the directory through webcpp.data.

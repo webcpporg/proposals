@@ -141,8 +141,26 @@ struct serialised {
     template <class Allocator, class ValidationAlloc>
     static match_result search(const compiled<Allocator>& re, std::string_view text,
                                const ValidationAlloc& allocator) {
+        std::uint64_t taken = 0;
+        return search(re, text, allocator, taken);
+    }
+
+    /**
+     Searches `text` with `R`, under the lock, and says what the search cost.
+
+     @tparam Allocator The schema's allocator.
+     @tparam ValidationAlloc The validation's allocator.
+     @param re The pattern.
+     @param text The text, well-formed UTF-8.
+     @param allocator The validation's allocator.
+     @param taken The steps `R` says the search took, or the text's bytes when it does not say.
+     @return `R`'s answer.
+    */
+    template <class Allocator, class ValidationAlloc>
+    static match_result search(const compiled<Allocator>& re, std::string_view text,
+                               const ValidationAlloc& allocator, std::uint64_t& taken) {
         const std::scoped_lock hold(lock());
-        return R::search(re.inner(), text, allocator);
+        return detail::counted_search<R>(re.inner(), text, allocator, taken);
     }
 
 private:
@@ -311,8 +329,27 @@ struct pool {
     template <class Allocator, class ValidationAlloc>
     static match_result search(const compiled<Allocator>& re, std::string_view text,
                                const ValidationAlloc& allocator) {
+        std::uint64_t taken = 0;
+        return search(re, text, allocator, taken);
+    }
+
+    /**
+     Searches `text` as the search without `taken` does, and says what the search cost.
+
+     @tparam Allocator The schema's allocator.
+     @tparam ValidationAlloc The validation's allocator.
+     @param re The pattern.
+     @param text The text, well-formed UTF-8.
+     @param allocator The validation's allocator.
+     @param taken The steps `R` says the search took, or the text's bytes when it does not say.
+     @return `R`'s answer, or a limit when `R` refuses the copy compiled for this search.
+    */
+    template <class Allocator, class ValidationAlloc>
+    static match_result search(const compiled<Allocator>& re, std::string_view text,
+                               const ValidationAlloc& allocator, std::uint64_t& taken) {
         if (const std::optional<std::size_t> i = re.take()) {
-            const match_result answer = R::search(re.at(*i), text, allocator);
+            const match_result answer =
+                detail::counted_search<R>(re.at(*i), text, allocator, taken);
             re.give_back(*i);
             return answer;
         }
@@ -321,7 +358,7 @@ struct pool {
             // The text compiled at schema compile; a refusal now is the allocator's.
             return match_result::limit;
         }
-        return R::search(*own, text, allocator);
+        return detail::counted_search<R>(*own, text, allocator, taken);
     }
 };
 
@@ -437,11 +474,29 @@ struct per_thread_copy {
     template <class Allocator, class ValidationAlloc>
     static match_result search(const compiled<Allocator>& re, std::string_view text,
                                const ValidationAlloc& allocator) {
+        std::uint64_t taken = 0;
+        return search(re, text, allocator, taken);
+    }
+
+    /**
+     Searches `text` with the thread's copy, and says what the search cost.
+
+     @tparam Allocator The schema's allocator.
+     @tparam ValidationAlloc The validation's allocator.
+     @param re The pattern.
+     @param text The text, well-formed UTF-8.
+     @param allocator The validation's allocator.
+     @param taken The steps `R` says the search took, or the text's bytes when it does not say.
+     @return `R`'s answer, or a limit when `R` refuses the thread's copy.
+    */
+    template <class Allocator, class ValidationAlloc>
+    static match_result search(const compiled<Allocator>& re, std::string_view text,
+                               const ValidationAlloc& allocator, std::uint64_t& taken) {
         const copy* c = cached(re);
         if (c == nullptr) {
             return match_result::limit;
         }
-        return R::search(*c, text, allocator);
+        return detail::counted_search<R>(*c, text, allocator, taken);
     }
 
 private:

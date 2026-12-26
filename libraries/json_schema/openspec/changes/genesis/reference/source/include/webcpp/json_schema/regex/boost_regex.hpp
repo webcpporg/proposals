@@ -341,10 +341,43 @@ struct boost_regex {
     template <class Allocator, class ValidationAlloc>
     static match_result search(const compiled<Allocator>& re, std::string_view text,
                                const ValidationAlloc& allocator) {
-        using iterator = detail::regex::code_point_iterator;
+        std::uint64_t taken = 0;
+        return search(re, text, allocator, taken);
+    }
+
+    /**
+     Searches `text` as the search without `taken` does, and says what it cost, for the budget of a
+     validation.
+
+     @tparam Allocator The schema's allocator.
+     @tparam ValidationAlloc The validation's allocator.
+     @param re The pattern.
+     @param text The text.
+     @param allocator The validation's allocator.
+     @param taken The steps the search took, of its step budget's unit.
+     @return Found, not found, or a limit, as the search without `taken`.
+     @throws std::bad_alloc When the allocator or the global `operator new` throws it; without
+     exceptions, the program ends.
+    */
+    template <class Allocator, class ValidationAlloc>
+    static match_result search(const compiled<Allocator>& re, std::string_view text,
+                               const ValidationAlloc& allocator, std::uint64_t& taken) {
         detail::regex::step_budget budget{
             .left = detail::regex::steps_for(re.step_budget(), text.size()),
         };
+        const std::uint64_t whole = budget.left;
+        const match_result found = search_within(re, text, allocator, budget);
+        taken = budget.spent ? whole : whole - budget.left;
+        return found;
+    }
+
+private:
+    /** Searches `text`, taking the steps from `budget`. */
+    template <class Allocator, class ValidationAlloc>
+    static match_result search_within(const compiled<Allocator>& re, std::string_view text,
+                                      const ValidationAlloc& allocator,
+                                      detail::regex::step_budget& budget) {
+        using iterator = detail::regex::code_point_iterator;
         // The iterators are bounded by the text's size: no terminator is read.
         const char* const begin = std::to_address(text.begin());
         const iterator first(begin, &budget);

@@ -98,6 +98,11 @@ public:
     /** Records `e`, copied, in the open unit. */
     void fail(const error& e) { record_->add_error(e); }
 
+    /** Whether @ref leave writes the locations of a node: of one that failed, or of every one. */
+    [[nodiscard]] bool writes_node(bool valid) const noexcept {
+        return !valid || record_->collected() == collect::everything;
+    }
+
     /** Whether passing keyword results are needed for verbose output. */
     [[nodiscard]] bool wants_keyword_results() const noexcept {
         return record_->collected() == collect::everything;

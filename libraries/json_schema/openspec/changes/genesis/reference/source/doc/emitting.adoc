@@ -302,7 +302,8 @@ it, and are refused or dropped as `on_unrepresentable` says:
   beside an `anyOf`. One type and `null` is that type with `nullable`, and
   several alone are an `anyOf`;
 * `$id`, anchors and dynamic references: a component is found by its name
-  alone;
+  alone. The URI that `base_uri` gives a schema of OpenAPI 3.0 is no `$id` of
+  its own, and is left out;
 * `examples`, `$comment`, `contentEncoding`, `contentMediaType` and
   `contentSchema`, and an unknown keyword whose name does not begin `x-`.
 

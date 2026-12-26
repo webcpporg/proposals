@@ -23,7 +23,11 @@ value, a schema, the IR or an output, and parsing is bounded: by
 clock.
 . [[json_schema-invariant-6]]A runaway or oversized pattern is an error,
 never a hang or an abort.
-. [[json_schema-invariant-7]]`validate` runs the plan at most twice.
+. [[json_schema-invariant-7]]`validate` runs the plan at most twice, and asks
+`is_valid` once more when it reached a limit.
+. [[json_schema-invariant-8]]Every validation ends within its budget of work, and
+so does the check of a schema: hostile input is rejected, never waited for
+(<<json_schema-work>>).
 
 [#json_schema-licences]
 === Licences

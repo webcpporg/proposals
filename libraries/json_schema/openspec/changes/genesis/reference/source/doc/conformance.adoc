@@ -89,8 +89,9 @@ answer:
 
 Each is a choice, made for the reason given:
 
-* **A limit reached rejects the instance.** An instance nested too deep, or a
-  search past its step budget, is an error though the instance may be valid:
+* **A limit reached rejects the instance.** An instance nested too deep, a
+  search past its step budget, or a validation past its own, is an error though
+  the instance may be valid:
   what bounds the work of hostile input cannot also finish it
   (<<json_schema-limit-reached>>).
 * **A number that the number type cannot hold refuses the schema,** rather than

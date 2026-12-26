@@ -26,5 +26,9 @@ int main() {
     const auto from_lexeme = validator.compile(*js::parse(text));
     const auto instance = boost::json::parse("9007199254740993");
     std::cout << from_double->is_valid(instance) << ' ' << from_lexeme->is_valid(instance) << '\n';
+    const auto most = validator.compile(boost::json::parse(R"({"maximum": 9007199254740992})"));
+    const char* above = "9007199254740993.0";
+    std::cout << most->is_valid(boost::json::parse(above)) << ' '
+              << most->is_valid(*js::parse(above)) << '\n';
     // end::numbers[]
 }

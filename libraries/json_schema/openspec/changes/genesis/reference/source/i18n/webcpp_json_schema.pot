@@ -181,3 +181,7 @@ msgstr ""
 msgctxt "depth_limit"
 msgid "The value nests deeper than the limit of {count}."
 msgstr ""
+
+msgctxt "work_limit"
+msgid "The validation needs more work than its limit of {count} steps."
+msgstr ""

@@ -52,6 +52,12 @@ inline VM scratch space and global regex allocations.
 | 128
 | the smallest power of two at which the suite's searches of up to 64 bytes
 never spill
+
+| `work_budget`, the steps of a whole validation
+| 10,000,000, and 64 for each value of the instance
+| the hostile cases measured end within 0.2 s in `is_valid` and 0.7 s in
+`validate`, on native, wasip2 and emscripten, and real schemas and instances stay
+far below it (<<json_schema-work>>)
 |===
 
 A run of `is_valid` uses inline scratch. If it fills a buffer, the VM or
@@ -93,7 +99,8 @@ instances nested 100,000 levels compare without recursion; a cycle of
 references that consumes no part of the instance is `errc::reference_cycle`;
 a pattern too long or too deep is `errc::unsupported_regex`, and a search
 past its step budget an error of kind `pattern_limit`
-(<<json_schema-regex>>). The test `hostile_test.cpp` builds each case in
+(<<json_schema-regex>>); and a validation that asks for too much work is an
+error of kind `work_limit` (<<json_schema-work>>). The test `hostile_test.cpp` builds each case in
 code, on every target.
 
 `max_schema_depth` also bounds a chain of schemas applied to one value, each
@@ -103,35 +110,123 @@ The scope recheck spends at most `max_schema_analysis_steps` (1,048,576 by
 default) discovering reachable calls and their bindings. If it runs out,
 compilation returns `errc::schema_analysis_limit`.
 When an instance fails at the end of a chain of _n_, `validate` records an
-error for each, whose location names every step before it, so time and memory
-grow as the square of _n_: some seconds for 25,000. `is_valid`, which records
-nothing, grows as _n_. Raise the limit only for schemas you trust.
+error for each, whose location names every step before it, so its work grows as
+the square of _n_. That of `is_valid`, which records nothing, grows as _n_.
 
-WARNING: The work of a whole validation has no limit yet, only its depth and
-each search of a pattern. Compile only schemas you trust, and bound the size of
-the instances you read.
+What the limits do not bound is what you hand over: a text is parsed whole
+before any of them counts, and what a load and a compile take grows with the
+size of the schema. Bound the size of the texts that others send.
 
-What can hold a thread for a long time, with the times of an optimized native
-build on an Apple M1 Pro:
+[#json_schema-work]
+=== How much work a validation may do
 
-* a schema that applies another one twice, which applies another one twice,
-  and so on: each doubles the work. 22 definitions, 1,435 bytes, take
-  `is_valid` 0.3 s and `validate` 2.9 s on the instance `1`, and each further
-  one takes twice as long. `validate` also records every error it meets, so
-  its memory can grow the same way;
-* a compile that checks a schema against a meta-schema of the user's own,
-  which is a validation too;
-* `uniqueItems`, which compares each item with every other: 20,000 small
-  objects, 0.4 MB of text, take 10 s, and twice as many four times as long;
-* many strings under one slow `pattern`: the step budget is each search's, and
-  nothing adds them up.
+A few bytes of schema can ask for more work than any machine has: 60
+definitions, each of which applies the one before it twice, ask for 2^60^
+checks of the instance `1`. So a validation counts its steps, and ends at
+`validate_options::work_budget`: 10,000,000 by default, and 64 more for each
+value of the instance, so that a large one is not rejected for its size. There
+is no value for a validation without a budget.
+
+A step is what an instruction of the plan takes, on one value. What takes longer
+counts more: each 64 bytes of a text compared or measured, each 8 bytes a format
+or a content reads, each 16 steps of a pattern's search, each value that `enum`
+or `uniqueItems` hashes; and 32 for each error, annotation or passing keyword
+that `validate` keeps, with one more for every 16 bytes of its locations. A
+search counts when it ends, so a validation may pass its budget by one, which has
+a budget of its own.
+
+The most that five hostile cases take, each a few bytes of schema or 0.8 MB of
+instance: a schema that applies itself twice to every item of a nested array, 60
+definitions under `allOf` and under an `anyOf` that fails, 400 strings under a
+slow pattern, and `uniqueItems` of 20,000 objects:
+
+[cols="2,1,1,1,1"]
+|===
+| Call | native | wasip2 | Emscripten | Memory
+
+5+| *10,000,000 steps, the default*
+
+| `is_valid`
+| 0.09 s
+| 0.16 s
+| 0.18 s
+| 0.3 MB
+
+| `validate`, `collect::errors`
+| 0.42 s
+| 0.57 s
+| 0.51 s
+| 134 MB
+
+| `validate`, `collect::everything`
+| 0.52 s
+| 0.67 s
+| 0.52 s
+| 269 MB
+
+5+| *1,000,000 steps*
+
+| `is_valid`
+| 0.01 s
+| 0.02 s
+| 0.02 s
+| 0.3 MB
+
+| `validate`, `collect::errors`
+| 0.05 s
+| 0.07 s
+| 0.06 s
+| 17 MB
+
+| `validate`, `collect::everything`
+| 0.06 s
+| 0.07 s
+| 0.06 s
+| 34 MB
+|===
+
+An optimized build on an Apple M1 Pro, wasip2 in wasmtime and Emscripten in
+Node.js, by `test/measure/work_budget_probe.cpp`; the memory is the most that the
+validation's allocator held at once. `validate` takes longer than `is_valid`
+since it keeps what it finds and may run the plan again, each time with the whole
+budget: once more to say why an `anyOf` failed, and as `is_valid` for the verdict.
+
+A program that validates what others send chooses the budget by the memory it
+has: `validate` holds about 30 bytes for each step here, and 75 at the most that
+was measured, in a schema of `propertyNames` or `unevaluatedProperties` that
+collects everything.
+
+WARNING: On Emscripten a memory of a fixed size, 16 MB unless a program asks for
+more, is too small for the default budget: `validate` could fill it, and there
+`malloc` ends the program (<<json_schema-exhausted>>). Link with
+`-sALLOW_MEMORY_GROWTH`, or give each `validate` a budget of 100,000 steps, which
+took 2.3 MB at most in these cases. `is_valid` keeps no records, so its budget is
+one of time.
+
+An allocator bounds the memory itself: over a buffer of the program's own, a
+`validate` that asks for more is `errc::not_enough_memory`
+(<<json_schema-exhausted>>).
+
+Real schemas stay far below the default. Over 36 of them, from real programs, and
+29,000 instances of theirs, `is_valid` took at most 134,000 steps, and 6.2
+million for a document of 1.3 million values, whose budget is 94 million.
+`validate` stayed within the default for all but one, whose alternatives nest so
+that an instance of 91 values asks for 74 million steps to look at each of them:
+there the outcome holds the verdict of `is_valid`, and a program that wants more
+raises the budget. Collecting everything, the largest document passed it too.
+
+A compile has a budget too, `compile_options::work_budget`. The check of a schema
+against its meta-schema is a validation, and a meta-schema of the user's own may
+be hostile: past the budget, the compile is `errc::work_limit`, after 0.12 s at
+most in the case measured. Reading the patterns has as many steps of its own.
 
 [#json_schema-limit-reached]
 === When a validation reaches a limit
 
-A validation may reach two limits: the depth of the instance,
-`validate_options::max_depth`, and the steps of a pattern's search,
-`compile_options::regex_step_budget`. Past either it does not know whether
+A validation may reach three limits: the depth of the instance,
+`validate_options::max_depth`; the steps of a pattern's search,
+`compile_options::regex_step_budget`; and its own steps,
+`validate_options::work_budget`. Past any of them it does not know whether
 the instance matches, so it *rejects the instance*. It does so wherever in the
 schema the limit is, also under `not`, in an alternative of `oneOf` or in an
 `if`, where a subschema that only counted as failed could make an invalid
@@ -145,6 +240,12 @@ decided before the limit stands: `is_valid` stops at the first alternative
 that passes, so a limit in a later one is never reached, and `validate` gives
 the same verdict. An accepted instance is therefore always a valid one; which
 valid ones a limit rejects may depend on the order of the schema.
+
+A `work_limit` ends the whole validation, so its outcome is not a list of what is
+wrong: it has the verdict of `is_valid`, which needs fewer steps, and when that is
+invalid, one error of kind `work_limit` at the root in place of those collected
+until then. A valid instance whose annotations were asked for has no outcome
+then, but the error `errc::work_limit`: they are never missing in silence.
 
 A program that needs such instances raises the limit and validates again:
 
@@ -163,13 +264,20 @@ A program that needs such instances raises the limit and validates again:
 | `pattern_limit`
 | `compile_options::regex_step_budget`, and compile the schema again
 | time, for each search of each pattern
+
+| `work_limit`, and `errc::work_limit` from `validate`
+| `validate_options::work_budget`, for one validation
+| time, and memory for what `validate` keeps (<<json_schema-work>>)
+
+| `errc::work_limit` from `compile`
+| `compile_options::work_budget`, and compile the schema again
+| time, once
 |===
 
-WARNING: The limits bound the memory that a deep instance takes and the time
-of each search. With a higher one, whoever sends the instance can make each
-validation take as much more memory or time. Raise them for instances and schemas you trust, to
-the value you need and not to the largest possible, and keep the defaults for
-the rest.
+WARNING: With a higher limit, whoever sends the instance can make each
+validation take as much more memory or time. Raise one for instances and schemas
+you trust, to the value you need and not to the largest possible, and keep the
+defaults for the rest.
 
 Two limits do not move with those options. `js::parse` reads at most
 `max_parse_depth` levels, so a `max_depth` above it serves only instances

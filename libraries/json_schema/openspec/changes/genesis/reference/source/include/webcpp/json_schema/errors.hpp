@@ -144,6 +144,18 @@ enum class errc : int {
      without them the program ends.
     */
     not_enough_memory = 26,
+
+    /**
+     A compile needs more steps than `compile_options::work_budget`, or a validation more than
+     `validate_options::work_budget`.
+
+     A compile gives it for the check of the schema against its meta-schema, `where` the schema's
+     place and `what` the meta-schema's URI, or for reading a pattern, `where` its place and `what`
+     the pattern. A validation gives it, naming nothing, only for an instance found valid whose
+     annotations it could not collect: one it cannot find valid is invalid, for an error of kind
+     `error_kind::work_limit`.
+    */
+    work_limit = 27,
 };
 
 namespace detail {
@@ -179,6 +191,7 @@ inline const char* message_of(int value) noexcept {
         case errc::schema_analysis_limit: return "the schema scope analysis exhausted its budget";
         case errc::unsupported_encoding: return "the content's encoding is not one that is read";
         case errc::not_enough_memory: return "memory ran out during a validation";
+        case errc::work_limit: return "the budget of work was exhausted";
     }
     return "unknown webcpp.json_schema error";
 }

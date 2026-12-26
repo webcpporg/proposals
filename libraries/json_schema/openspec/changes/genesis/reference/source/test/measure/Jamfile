@@ -18,3 +18,5 @@ webcpp.link content-depth-probe : content_depth_probe.cpp ;
 webcpp.link schema-depth-probe : schema_depth_probe.cpp ;
 webcpp.link regex-probe : regex_probe.cpp ;
 webcpp.link meta-depth-probe : meta_depth_probe.cpp ;
+webcpp.link work-budget-probe : work_budget_probe.cpp
+  : <toolset>emscripten:<linkflags>-sALLOW_MEMORY_GROWTH ;

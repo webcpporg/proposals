@@ -57,7 +57,8 @@ template <traits Traits>
 using compiled_handle = std::shared_ptr<const compiled_schema<Traits>>;
 
 /**
- Compiles `document`, which @ref ir::basic_document::check accepts, and holds it with its plan.
+ Compiles `document`, which @ref ir::basic_document::check accepts, and holds it with its plan, and
+ with `numbers`, the exact numbers of its values, when there are some.
 
  @return The compiled schema, in `allocator`, or @ref compile_plan's refusal.
 */
@@ -66,6 +67,9 @@ result<compiled_handle<Traits>> compile_document(ir::basic_document<Traits>&& do
                                                  const basic_compile_options<Traits>& options,
                                                  const typename Traits::allocator_type& allocator,
                                                  std::optional<exact_values<Traits>> numbers = {}) {
+    if (numbers && numbers->empty()) {
+        numbers.reset();
+    }
     auto code = compile_plan(document, allocator, options);
     if (!code) {
         return code.error();
@@ -127,9 +131,10 @@ public:
      error's place in the document, after its URI and a `#` when there is one, and `what` its
      keyword;
      @ref errc::schema_too_deep in its place when it nests deeper than any schema a load with these
-     options reads; the own error of a user keyword a custom meta-schema has, at the keyword; or the
-     refusal of the meta-schema itself, which of a bundled one only the traits' regex backend can
-     give.
+     options reads; @ref errc::work_limit when the check needs more steps than the options'
+     `work_budget`, `where` the schema's place and `what` the meta-schema's URI; the own error of a
+     user keyword a custom meta-schema has, at the keyword; or the refusal of the meta-schema
+     itself, which of a bundled one only the traits' regex backend can give.
     */
     result<void> check(const checked_schema<Traits>& schema) {
         const auto* object = schema.value->if_object();
@@ -151,9 +156,13 @@ private:
         number_fault number{};
         /** The own error of a user keyword. */
         std::optional<diagnostic> user{};
+        /** The end of the budget of work. */
+        bool out_of_work = false;
 
         /** Whether something did. */
-        [[nodiscard]] bool happened() const noexcept { return number.value != nullptr || user; }
+        [[nodiscard]] bool happened() const noexcept {
+            return number.value != nullptr || user || out_of_work;
+        }
     };
 
     /**
@@ -188,9 +197,17 @@ private:
                                                  unsupported.keyword, resource.get());
         }
         auto where = basic_string<Traits>(schema.pointer, rebind<char>(allocator_));
-        where.append(sink.instance_location());
+        if (!ended.out_of_work) {
+            where.append(sink.instance_location());
+        }
         if (!schema.uri.empty()) {
             make_absolute(where, schema.uri);
+        }
+        if (ended.out_of_work) {
+            return make_diagnostic(errc::work_limit, where,
+                                   schema.read->custom.empty()
+                                       ? meta_schema_of(schema.read->dialect->id)
+                                       : std::string_view(schema.read->custom));
         }
         if (sink.kind() == error_kind::depth_limit) {
             return make_diagnostic(errc::schema_too_deep, where, "");
@@ -221,10 +238,15 @@ private:
                   bool& limited, interruption& ended) {
         flag_sink flags;
         machine<Traits, flag_sink> verdict(meta, flags, allocator_, resource,
-                                           {.max_depth = deepest()}, numbers);
+                                           {
+                                               .max_depth = deepest(),
+                                               .work_budget = options_.work_budget,
+                                               .exact = true,
+                                           },
+                                           numbers);
         const bool valid = verdict.run(document);
         limited = verdict.limited();
-        ended = {.number = verdict.unsupported_number(), .user = verdict.user_error()};
+        ended = what_ended(verdict);
         return valid;
     }
 
@@ -238,15 +260,19 @@ private:
         const bool limit_kept = run_first(meta, document, sink, resource,
                                           {
                                               .max_depth = deepest(),
+                                              .work_budget = options_.work_budget,
+                                              .exact = true,
                                               .noted = &noted,
                                               .names = names.storage(),
                                           },
                                           numbers, ended);
         if (!ended.happened() && (any_bit(noted) || (limited && !limit_kept))) {
-            sink.discard(false);
+            sink.make_room();
             (void)run_first(meta, document, sink, resource,
                             {
                                 .max_depth = deepest(),
+                                .work_budget = options_.work_budget,
+                                .exact = true,
                                 .replayed = &noted,
                                 .names = names.storage(),
                                 .report_limit = limited,
@@ -263,8 +289,18 @@ private:
                    interruption& ended) {
         machine<Traits, first_error_sink> run(meta, sink, allocator_, resource, options, numbers);
         (void)run.run(document);
-        ended = {.number = run.unsupported_number(), .user = run.user_error()};
+        ended = what_ended(run);
         return run.limit_kept();
+    }
+
+    /** What ended `run` without a verdict, when something did. */
+    template <class Machine>
+    static interruption what_ended(Machine& run) {
+        return {
+            .number = run.unsupported_number(),
+            .user = run.user_error(),
+            .out_of_work = run.out_of_work(),
+        };
     }
 
     /** The compiled meta-schema of `read`. */
@@ -360,16 +396,14 @@ private:
                                                   dialect_finder<Traits>& dialects,
                                                   const basic_compile_options<Traits>& options,
                                                   allocator_type allocator) {
-        std::optional<exact_values<Traits>> numbers(std::in_place, allocator);
-        walker<Traits> walk(dialects, options, allocator, std::nullopt, &*numbers);
+        exact_values<Traits> numbers(allocator);
+        walker<Traits> walk(dialects, options, allocator, std::nullopt, &numbers);
         auto document = walk.run(schema, exact);
         if (!document) {
             return document.error();
         }
-        if (numbers->empty()) {
-            numbers.reset();
-        }
-        return compile_document(std::move(*document), options, allocator, std::move(numbers));
+        return compile_document<Traits>(std::move(*document), options, allocator,
+                                        std::move(numbers));
     }
 
     /** A meta-schema compiled, or found in the registry. */

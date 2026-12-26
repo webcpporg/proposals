@@ -10,6 +10,7 @@
 #include <webcpp/json_schema/config.hpp>
 
 #include <webcpp/json_schema/detail/compiler/enum_table.hpp>
+#include <webcpp/json_schema/detail/compiler/loop_merger.hpp>
 #include <webcpp/json_schema/detail/compiler/name_table.hpp>
 #include <webcpp/json_schema/detail/compiler/opcode.hpp>
 #include <webcpp/json_schema/detail/compiler/plan.hpp>
@@ -26,11 +27,12 @@
 #include <memory>
 #include <memory_resource>
 #include <optional>
+#include <ranges>
 #include <span>
 
 namespace webcpp::json_schema::detail {
 
-/** The most instructions a block may hold for an `allOf` of it alone to give place to them. */
+/** The most instructions the members of an `allOf` may hold for it to give place to them. */
 inline constexpr std::uint32_t folded_block_size = 64;
 
 /** The most instructions a block may hold for a `$ref` to it to give place to them. */
@@ -49,18 +51,20 @@ inline constexpr std::uint32_t copied_table_size = 64;
 
  1. What only annotates is left out. A member of `allOf` that is `true` is left out, and an `allOf`
     without one, a `not` of `false`, and an `anyOf` that holds `true` and marks nothing. An `allOf`
-    of one member gives place to the member's instructions, and a `$ref` to its target's when they
-    are few; each does once, so a target that reaches itself ends too.
- 2. An `unevaluated*` is left out after a loop that evaluates every member or item; and one that
+    gives place to its members' instructions, and a `$ref` to its target's, when they are few; each
+    does once, so a target that reaches itself ends too.
+ 2. The property loops of one object that meet in a block then are made one (@ref loop_merger), but
+    where failing is an instance's way to be valid, as in an alternative of `oneOf`.
+ 3. An `unevaluated*` is left out after a loop that evaluates every member or item; and one that
     reads one loop alone is what that loop applies to the members or items it lists none for, as
     `additionalProperties` and `items` are. Neither leaves a mark to read. Every other reads marks,
     since only a run knows which branch passed.
- 3. The names of `required` that the node's `properties` lists too are counted by the property loop,
-    but where failing is an instance's way to be valid, as in an alternative of `oneOf`.
- 4. The cheapest checks come first: `type`, the constants, the bounds, the sizes, then the rest, in
+ 4. The names of `required` that the node's `properties` lists too are counted by the property loop,
+    but where the loops are not made one.
+ 5. The cheapest checks come first: `type`, the constants, the bounds, the sizes, then the rest, in
     the order they stand. An `unevaluated*` is the last of its block still, after the loops whose
     marks it reads.
- 5. Keywords of one type side by side have one guard, and that of the type `type` asks for is one
+ 6. Keywords of one type side by side have one guard, and that of the type `type` asks for is one
     check with it.
 
  A rewritten block is new instructions beside the old, and its namesake in the list of `validate`
@@ -88,6 +92,7 @@ public:
         : document_(document),
           plan_(compiled),
           resource_(allocator),
+          merger_(document, compiled, allocator),
           steps_(rebind<step>(allocator)),
           ordered_(rebind<step>(allocator)),
           written_(rebind<instruction>(allocator)),
@@ -131,13 +136,6 @@ private:
 
     // ---- the plan's tables
 
-    /** Whether `added` more entries fit in `t`: an optimization that does not fit is not made. */
-    template <class T>
-    [[nodiscard]] static bool fit(const table<T>& t, std::uint64_t added) noexcept {
-        const std::uint64_t most = std::min<std::uint64_t>(0xFFFF'FFFFU, t.max_size());
-        return added <= most && t.size() <= most - added;
-    }
-
     /** The `count` operands from `first` on. */
     [[nodiscard]] std::span<const std::uint32_t> operands(std::uint32_t first,
                                                           std::uint32_t count) const noexcept {
@@ -154,35 +152,56 @@ private:
     /** Makes the `assert_enum` `in` an `assert_enum_hash`. */
     void hash_enum(instruction& in) {
         const std::uint64_t words = enum_table_size(in.b);
-        if (!fit(plan_.operands, words)) {
+        if (!fits(plan_.operands, words)) {
             return;
         }
         const auto at = static_cast<std::uint32_t>(plan_.operands.size());
         plan_.operands.resize(at + static_cast<std::size_t>(words));
         const std::span<std::uint32_t> all(plan_.operands);
-        fill_enum_table(
+        const bool whole = fill_enum_table(
             all.subspan(at), in.a, all.subspan(in.a, in.b),
             [&](std::uint32_t id) -> const boost::json::value& {
                 return document_.value(ir::value_id{id});
             },
             resource_.get());
+        if (!whole) {
+            plan_.operands.resize(at);
+            return;
+        }
         in.op = opcode::assert_enum_hash;
         in.a = at;
     }
 
     // ---- the list of is_valid
 
-    /** Rewrites the block `index`, unless nothing in it changes. */
+    /** Rewrites the block `index`, and the blocks that merging its loops adds. */
     void rewrite(std::uint32_t index) {
-        steps_.clear();
-        for_each_step(plan_.blocks[index], [&](const step& s) { fold(index, s); });
+        read(index, plan_.blocks[index]);
+        const std::size_t blocks = plan_.flag_blocks.size();
+        merge_loops(index);
         fold_unevaluated(opcode::loop_unevaluated_properties, opcode::loop_properties);
         fold_unevaluated(opcode::loop_unevaluated_items, opcode::loop_items);
         count_required(index);
+        finish(index);
+        for (std::size_t i = blocks; i < plan_.flag_blocks.size(); ++i) {
+            const auto added = static_cast<std::uint32_t>(i);
+            read(added, plan_.flag_blocks[added]);
+            finish(added);
+        }
+    }
+
+    /** Reads the steps of `b`, for the block `index`, folded. */
+    void read(std::uint32_t index, block b) {
+        steps_.clear();
+        for_each_step(b, [&](const step& s) { fold(index, s); });
+    }
+
+    /** Writes the steps as the block `index`, unless it holds the same. */
+    void finish(std::uint32_t index) {
         order();
         write();
         block& b = plan_.flag_blocks[index];
-        if (std::ranges::equal(written_, code_of(b)) || !fit(plan_.code, written_.size())) {
+        if (std::ranges::equal(written_, code_of(b)) || !fits(plan_.code, written_.size())) {
             return;
         }
         b.first = static_cast<std::uint32_t>(plan_.code.size());
@@ -231,29 +250,19 @@ private:
         };
     }
 
-    /** Whether every instance passes the block `index`: nothing in it checks. */
-    [[nodiscard]] bool is_true(std::uint32_t index) const noexcept {
-        return code_of(plan_.flag_blocks[index]).front().op == opcode::ret;
-    }
-
-    /** Whether no instance passes the block `index`: the schema `false`. */
-    [[nodiscard]] bool is_false(std::uint32_t index) const noexcept {
-        return code_of(plan_.flag_blocks[index]).front().op == opcode::fail;
-    }
-
     /** Appends `s`, of the block `index`, to the steps, folded. */
     void fold(std::uint32_t index, step s) {
         switch (s.in.op) {
             case opcode::all_of: fold_all_of(index, s); return;
             case opcode::not_:
-                if (is_false(s.in.a)) {
+                if (fails_all(plan_, s.in.a)) {
                     return;
                 }
                 break;
             case opcode::any_of:
                 if ((s.in.flags & flag_bit) == 0 &&
                     std::ranges::any_of(operands(s.in.a, s.in.b),
-                                        [&](std::uint32_t b) { return is_true(b); })) {
+                                        [&](std::uint32_t b) { return passes_all(plan_, b); })) {
                     return;
                 }
                 break;
@@ -268,22 +277,29 @@ private:
         steps_.push_back(s);
     }
 
-    /** An `allOf` without its members that are `true`; or the steps of the only one left. */
+    /** An `allOf` without its members that are `true`; or the steps of those left. */
     void fold_all_of(std::uint32_t index, step s) {
         const auto members = operands(s.in.a, s.in.b);
-        const auto checks = [&](std::uint32_t b) { return !is_true(b); };
+        const auto checks = [&](std::uint32_t b) { return !passes_all(plan_, b); };
         const auto left = static_cast<std::uint32_t>(std::ranges::count_if(members, checks));
         if (left == 0) {
             return;
         }
-        if (left == 1) {
-            const std::uint32_t only = *std::ranges::find_if(members, checks);
-            if (takes_in(index, only, folded_block_size)) {
-                take_in(only);
-                return;
+        std::uint32_t room = folded_block_size;
+        const bool all = std::ranges::all_of(members, [&](std::uint32_t b) {
+            if (!checks(b)) {
+                return true;
             }
+            const bool taken = takes_in(index, b, room);
+            room -= taken ? plan_.flag_blocks[b].count : 0;
+            return taken;
+        });
+        if (all) {
+            std::ranges::for_each(members | std::views::filter(checks),
+                                  [&](std::uint32_t b) { take_in(b); });
+            return;
         }
-        if (left != s.in.b && fit(plan_.operands, left)) {
+        if (left != s.in.b && fits(plan_.operands, left)) {
             const auto first = static_cast<std::uint32_t>(plan_.operands.size());
             for (std::uint32_t i = 0; i < s.in.b; ++i) {
                 const std::uint32_t member = plan_.operands[s.in.a + i];
@@ -332,6 +348,39 @@ private:
     */
     static bool copies(const step& s, std::uint64_t words) noexcept {
         return s.own || words <= copied_table_size;
+    }
+
+    // ---- the property loops of one object, in one
+
+    /**
+     Makes one loop of the property loops of the block `index`, the first few of them.
+
+     Tip: not in a tentative block, where a loop that fails spares a run the next: the alternatives
+     of a `oneOf` that fail do so by a member of one loop, as a rule.
+    */
+    void merge_loops(std::uint32_t index) {
+        const auto first = std::ranges::find_if(steps_, [&](const step& s) { return merges(s); });
+        if (tentative_[index] || first == steps_.end()) {
+            return;
+        }
+        merger_.start(plan_.flag_blocks[index].node);
+        std::uint32_t merged = 1;
+        for (auto other = std::next(first); other != steps_.end() && merged < merged_loops;
+             ++other) {
+            if (merges(*other) && merger_.merge(first->in, other->in)) {
+                first->own = true;
+                other->in.op = opcode::ret;  // no step is one: left out below
+                ++merged;
+            }
+        }
+        std::erase_if(steps_, [](const step& s) { return s.in.op == opcode::ret; });
+    }
+
+    /** Whether `s` is a property loop whose tables the block may copy. */
+    [[nodiscard]] bool merges(const step& s) const noexcept {
+        return s.in.op == opcode::loop_properties &&
+               copies(s, name_table<Traits>::size_with_required(plan_.operands[s.in.a])) &&
+               copies(s, 2 + (2 * std::uint64_t{plan_.operands[s.in.b + 1]}));
     }
 
     // ---- unevaluated*, in the loop it reads
@@ -384,7 +433,7 @@ private:
             return true;
         }
         const std::uint64_t words = 2 + (2 * std::uint64_t{plan_.operands[loop.in.b + 1]});
-        if (!copies(loop, words) || !fit(plan_.operands, words)) {
+        if (!copies(loop, words) || !fits(plan_.operands, words)) {
             return false;
         }
         const auto at = static_cast<std::uint32_t>(plan_.operands.size());
@@ -493,12 +542,15 @@ private:
                          });
             }
         }
-        if (!listed || !fit(plan_.operands, words + asked)) {
+        if (!listed || !fits(plan_.operands, words + asked)) {
             return;
         }
         const auto at = static_cast<std::uint32_t>(plan_.operands.size());
         plan_.operands.resize(at + static_cast<std::size_t>(words), 0);
-        std::copy_n(plan_.operands.begin() + loop->in.a, name_table<Traits>::required_at(names),
+        // the loop of a member taken in and merged may ask for names already
+        const bool asks = (loop->in.flags & second_flag_bit) != 0;
+        std::copy_n(plan_.operands.begin() + loop->in.a,
+                    asks ? static_cast<std::size_t>(words) : name_table<Traits>::required_at(names),
                     plan_.operands.begin() + at);
         for (step& s : steps_) {
             if (is_movable(s)) {
@@ -654,6 +706,7 @@ private:
 
     /** Empties the blocks that no instruction names any more. */
     void empty_unreached() {
+        reached_.resize(plan_.flag_blocks.size(), false);
         const auto reach = reaches_into(reached_);
         reach(plan_.root_block);
         follow(reach, plan_.flag_blocks);
@@ -764,6 +817,8 @@ private:
     const ir::basic_document<Traits>& document_;
     plan<Traits>& plan_;
     resource_of<allocator_type> resource_;
+    /** What makes one loop of several. */
+    loop_merger<Traits> merger_;
     /** The steps of the block being rewritten. */
     table<step> steps_;
     /** The same, in their new order. */

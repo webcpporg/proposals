@@ -137,6 +137,10 @@ void booleans_and_arrays() {
                   test::refusal(js::errc::not_a_schema, "/not", ""));
     BOOST_TEST_EQ(test::refused(openapi, R"({"items": [{}]})"),
                   test::refusal(js::errc::not_a_schema, "/items", ""));
+    // a boolean there is no schema, so that no reference may name it
+    BOOST_TEST_EQ(test::refused(openapi, R"({"additionalProperties": false,
+                                             "not": {"$ref": "#/additionalProperties"}})"),
+                  test::refusal(js::errc::not_a_schema, "/additionalProperties", ""));
     const auto closed = test::loaded(openapi, R"({"additionalProperties": false})");
     const ir::node_id rest =
         std::get<ir::subschema>(test::find(closed, k::additional_properties)->data).schema;

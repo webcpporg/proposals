@@ -17,17 +17,21 @@ of every version are on webcpp's index page.
 
 // tag::unreleased[]
 * Added the library: a header-only JSON Schema validator for {cpp}20, every dialect from draft 4 to 2020-12 and OpenAPI 3.0.
+* Added a budget of work to every validation and compile, `work_budget`: past it a hostile schema
+  or instance is rejected, with `error_kind::work_limit` or `errc::work_limit`.
+* Added `is_valid` and `validate` of what `js::parse` read, which judge the numbers of the text.
 * Fixed the Boost regex backend accepting quantifiers beyond its supported range.
 * Fixed resource lookup for reserved escapes and dot segments in references and retrieval URIs,
   and the missing capacity error for overlong fragment-only references.
 * Fixed emitted reference targets, generated name collisions, dialect conversions, OpenAPI 3.0
-  emission and drop reports. Preserved boolean definitions and IR equivalence through singleton
-  `allOf` and dynamic scope.
-* Fixed cycle detection rejecting unused definitions and shadowed dynamic references.
-* Fixed meta-schema checks that rounded numbers or skipped independent errors.
+  emission with a `base_uri`, and drop reports. Preserved boolean definitions and IR equivalence
+  through singleton `allOf`.
+* Fixed cycle detection rejecting unused definitions and shadowed dynamic references, and a `$ref`
+  to a boolean accepted in draft 4 and OpenAPI 3.0.
+* Fixed meta-schema checks that rounded numbers, skipped independent errors or named a place under
+  another alternative.
 * Fixed unnecessary allocations for small `contains` match sets, and `emit` overflowing the stack
   on deep constants and allocating outside its resources. An `emitted` moves but is not copied.
-* Fixed invalid JSON reports caused by non-UTF-8 translations.
-* Fixed verbose reports reordering errors and annotations.
-* Fixed missing applicator groups and passing assertions in hierarchical reports.
+* Fixed reports that were invalid JSON after non-UTF-8 translations, reordered errors and
+  annotations, or lacked applicator groups and passing assertions.
 // end::unreleased[]

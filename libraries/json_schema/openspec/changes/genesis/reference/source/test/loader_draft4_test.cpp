@@ -57,6 +57,50 @@ void two_keywords_take_booleans() {
                   test::refusal(js::errc::not_a_schema, "/additionalProperties", ""));
 }
 
+// They are no schemas for that: a reference to one is refused, whichever of the two is met first,
+// and also where a `$ref` hides the keyword.
+void a_reference_to_a_boolean() {
+    for (const std::string_view text : {
+             R"({"properties": {"a": {"$ref": "#/definitions/x/additionalProperties"},
+                                "b": {"$ref": "#/definitions/x"}},
+                 "definitions": {"x": {"additionalProperties": false}}})",
+             R"({"properties": {"a": {"$ref": "#/definitions/x"},
+                                "b": {"$ref": "#/definitions/x/additionalProperties"}},
+                 "definitions": {"x": {"additionalProperties": false}}})",
+             R"({"properties": {"a": {"$ref": "#/definitions/x/additionalProperties"},
+                                "b": {"$ref": "#/definitions/x"}},
+                 "definitions": {"x": {"additionalProperties": false, "$ref": "#/definitions/y"},
+                                 "y": {}}})",
+             R"({"properties": {"a": {"$ref": "#/definitions/x"},
+                                "b": {"$ref": "#/definitions/x/additionalProperties"}},
+                 "definitions": {"x": {"additionalProperties": false, "$ref": "#/definitions/y"},
+                                 "y": {}}})",
+         }) {
+        BOOST_TEST_EQ(
+            test::refused(draft4, text),
+            test::refusal(js::errc::not_a_schema, "/definitions/x/additionalProperties", ""));
+    }
+    // what a `$ref` hides, whose schema a pointer reached first
+    constexpr std::string_view hidden = R"({
+        "properties": {"a": {"$ref": "#/definitions/p/properties/x"},
+                       "b": {"$ref": "#/definitions/p/properties/x/additionalItems"}},
+        "definitions": {"p": {"$ref": "#/definitions/y",
+                              "properties": {"x": {"additionalItems": false}}},
+                        "y": {}}
+    })";
+    BOOST_TEST_EQ(
+        test::refused(draft4, hidden),
+        test::refusal(js::errc::not_a_schema, "/definitions/p/properties/x/additionalItems", ""));
+    BOOST_TEST_EQ(
+        test::refused(draft4, R"({"additionalItems": true, "not": {"$ref": "#/additionalItems"}})"),
+        test::refusal(js::errc::not_a_schema, "/additionalItems", ""));
+    // `{"not": {}}` is the schema that says it
+    const auto written = test::loaded(
+        draft4,
+        R"({"additionalProperties": {"not": {}}, "not": {"$ref": "#/additionalProperties"}})");
+    BOOST_TEST_EQ(written.resources().size(), 1U);
+}
+
 // A bound with `"exclusiveMaximum": true` beside it is exclusive, in either order; the flag is
 // inert.
 void bounds_with_a_flag() {
@@ -132,6 +176,7 @@ int main() {
                                "http://json-schema.org/draft-03/schema#");
     booleans_are_no_schemas();
     two_keywords_take_booleans();
+    a_reference_to_a_boolean();
     bounds_with_a_flag();
     integers_as_written();
     lists_of_names();

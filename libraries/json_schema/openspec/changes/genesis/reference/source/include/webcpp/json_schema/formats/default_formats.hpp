@@ -14,6 +14,7 @@
 
 #include <webcpp/json_schema/config.hpp>
 
+#include <webcpp/json_schema/detail/regex/walk_work.hpp>
 #include <webcpp/json_schema/formats/format_set.hpp>
 
 #include <webcpp/lexical/date_time.hpp>
@@ -27,6 +28,7 @@
 #include <webcpp/lexical/uuid.hpp>
 
 #include <array>
+#include <cstdint>
 #include <memory_resource>
 #include <string_view>
 
@@ -69,6 +71,14 @@ inline bool is_iri_reference_format_in(std::string_view s, std::pmr::memory_reso
     return lexical::is_iri_reference(s, resource);
 }
 
+/**
+ The steps of `idn-hostname`, which looks each character up in the tables of IDNA, and of
+ `hostname`, which decodes the labels in Punycode and does the same.
+*/
+inline std::uint64_t idn_format_work(std::string_view s) noexcept {
+    return 1 + (std::uint64_t{2} * s.size());
+}
+
 }  // namespace detail
 
 /**
@@ -97,8 +107,16 @@ inline bool is_iri_reference_format_in(std::string_view s, std::pmr::memory_reso
         {.name = "duration", .check = lexical::is_duration},
         {.name = "email", .check = lexical::is_email},
         {.name = "idn-email", .check = lexical::is_idn_email},
-        {.name = "hostname", .check = lexical::is_hostname},
-        {.name = "idn-hostname", .check = lexical::is_idn_hostname},
+        {
+            .name = "hostname",
+            .check = lexical::is_hostname,
+            .work = detail::idn_format_work,
+        },
+        {
+            .name = "idn-hostname",
+            .check = lexical::is_idn_hostname,
+            .work = detail::idn_format_work,
+        },
         {.name = "ipv4", .check = lexical::is_ipv4},
         {.name = "ipv6", .check = lexical::is_ipv6},
         {.name = "uri", .check = lexical::is_uri},
@@ -113,7 +131,7 @@ inline bool is_iri_reference_format_in(std::string_view s, std::pmr::memory_reso
         {.name = "uri-template", .check = lexical::is_uri_template},
         {.name = "json-pointer", .check = lexical::is_json_pointer},
         {.name = "relative-json-pointer", .check = detail::is_relative_json_pointer_format},
-        {.name = "regex", .check = lexical::is_regex},
+        {.name = "regex", .check = lexical::is_regex, .work = detail::regex::format_work},
     });
     return entries;
 }

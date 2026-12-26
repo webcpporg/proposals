@@ -39,6 +39,13 @@ inline constexpr std::uint32_t hashed_enum_size = 9;
 */
 inline constexpr std::uint32_t enum_header = 4;
 
+/**
+ How many slots a table's values may pass over, for each of them, before each finds its own: several
+ times what the values of any schema do. Values chosen so that their hashes are close would make
+ each search as long as the `enum`, which is then compared with one by one instead.
+*/
+inline constexpr std::uint64_t passed_slots_per_value = 16;
+
 /** The words of the table of an `enum` of `count` values. */
 constexpr std::uint64_t enum_table_size(std::uint32_t count) noexcept {
     return enum_header + (2 * std::bit_ceil(2 * std::uint64_t{count}));
@@ -52,11 +59,13 @@ constexpr std::uint64_t enum_table_size(std::uint32_t count) noexcept {
  @param values The values' ids.
  @param value_of What gives the value an id names.
  @param scratch The resource of the scratch.
+ @return Whether the table is whole; not when its values' hashes are too close
+ (@ref passed_slots_per_value), and nothing may read it.
 */
 template <class ValueOf>
-void fill_enum_table(std::span<std::uint32_t> table, std::uint32_t first,
-                     std::span<const std::uint32_t> values, ValueOf value_of,
-                     std::pmr::memory_resource& scratch) {
+[[nodiscard]] bool fill_enum_table(std::span<std::uint32_t> table, std::uint32_t first,
+                                   std::span<const std::uint32_t> values, ValueOf value_of,
+                                   std::pmr::memory_resource& scratch) {
     const std::span<std::uint32_t> slots = table.subspan(enum_header);
     const std::size_t last = (slots.size() / 2) - 1;
     for (std::size_t i = 0; i <= last; ++i) {
@@ -64,6 +73,7 @@ void fill_enum_table(std::span<std::uint32_t> table, std::uint32_t first,
         slots[(2 * i) + 1] = static_cast<std::uint32_t>(ir::no_value);
     }
     std::uint64_t most = 0;
+    std::uint64_t left = passed_slots_per_value * values.size();
     for (const std::uint32_t id : values) {
         const auto h = hash(value_of(id), scratch);
         if (!h) {
@@ -77,6 +87,9 @@ void fill_enum_table(std::span<std::uint32_t> table, std::uint32_t first,
         std::size_t i = low & last;
         while (slots[(2 * i) + 1] != static_cast<std::uint32_t>(ir::no_value) &&
                (slots[2 * i] != low || !same(slots[(2 * i) + 1]))) {
+            if (left-- == 0) {
+                return false;
+            }
             i = (i + 1) & last;
         }
         slots[2 * i] = low;  // of a repeated value, the slot it has
@@ -86,6 +99,7 @@ void fill_enum_table(std::span<std::uint32_t> table, std::uint32_t first,
     table[1] = static_cast<std::uint32_t>(most & 0xFFFF'FFFFU);
     table[2] = static_cast<std::uint32_t>(most >> 32U);
     table[3] = static_cast<std::uint32_t>(last + 1);
+    return true;
 }
 
 /**
@@ -95,13 +109,14 @@ void fill_enum_table(std::span<std::uint32_t> table, std::uint32_t first,
  @param v The value.
  @param same What says whether `v` is the value an id names.
  @param scratch The resource of the scratch.
+ @param number_of The decimal that a number denotes, asked of each value of `v` (@ref hash).
  @return Whether it is.
 */
-template <class Same>
+template <class Same, class NumberOf>
 bool in_enum_table(std::span<const std::uint32_t> operands, const boost::json::value& v, Same same,
-                   std::pmr::memory_resource& scratch) {
+                   std::pmr::memory_resource& scratch, NumberOf number_of) {
     const std::uint64_t most = operands[1] | (std::uint64_t{operands[2]} << 32U);
-    const auto h = hash(v, scratch, static_cast<std::size_t>(most));
+    const auto h = hash(v, scratch, static_cast<std::size_t>(most), number_of);
     if (!h) {
         return false;  // heavier than every value of the enum
     }

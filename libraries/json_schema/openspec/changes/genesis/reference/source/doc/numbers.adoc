@@ -7,17 +7,20 @@
 [#json_schema-numbers]
 == Numbers
 
-Every comparison of numbers is exact: `minimum` and the other bounds,
-`multipleOf`, `const`, `enum` and `uniqueItems`.
+`minimum` and the other bounds, `multipleOf`, `const`, `enum` and `uniqueItems`
+compare the numbers they are given exactly, without a rounding of their own. Which
+numbers those are depends on who read the text: a `boost::json::value` holds a
+`double` for most numbers, which may already be another number than the one
+written. `js::parse` keeps the one written.
 
 [#json_schema-exact-numbers]
 === Exact numbers
 
 An instance's integer, `int64_t` or `uint64_t`, is compared as it is. An
-instance's double is read once as the decimal its shortest round-trip text
-denotes, which has at most 17 digits, and is never rounded: the double `1.1`
-is the decimal 1.1, not its binary value, so it is not greater than the
-schema's `1.1`, and `0.0075` is a multiple of `0.0001`.
+instance's double is read as the decimal its shortest round-trip text denotes,
+which has at most 17 digits: the double `1.1` is the decimal 1.1, not its binary
+value, so it is not greater than the schema's `1.1`, and `0.0075` is a multiple of
+`0.0001`.
 
 A schema's number is exact too. An integer that `int64_t` or `uint64_t` holds
 stays one; any other is the traits' number type, `decimal64_t` by default.
@@ -38,8 +41,60 @@ include::{examples}/json_schema_numbers.cpp[tag=numbers,indent=0]
 include::{examples}/json_schema_numbers.expected[]
 ----
 
-The first line is exactness: 0.07 is a multiple of 0.01, and 0.075 is not.
-The second is what `js::parse` is for: the double the first schema holds is
-9007199254740992, below the instance's integer, while the text the second
-keeps is 9007199254740993. A constant of `const` or `enum` is compared at the
-precision its `boost::json::value` holds, a double as its shortest text.
+The first line is exactness: 0.07 is a multiple of 0.01, and 0.075 is not. The
+second is a schema read by `js::parse`: the double the first schema holds is
+9007199254740992, below the instance's integer, while the text the second keeps is
+9007199254740993. The third is an instance read by it.
+
+[#json_schema-instance-numbers]
+=== The numbers of an instance
+
+`is_valid` and `validate` take an instance either way, and the numbers they judge
+are not the same:
+
+[cols="2,2,3"]
+|===
+| Instance | A number is | Which differs from the text
+
+| `*js::parse(text)`
+| the one written
+| never: one that `number_type` cannot hold is an error
+
+| `js::parse(text)\->value`, or `boost::json::parse` with
+`number_precision::precise`
+| the double nearest to it, or a 64-bit integer
+| past what a double holds, some 15 digits
+
+| `boost::json::parse(text)`, by default
+| a double close to it, or a 64-bit integer
+| there too, and by one or two units in the last place more, for about one in six
+numbers of 16 or 17 digits
+|===
+
+Boost.JSON reads fast by default, and does not always find the nearest double.
+Over 300,000 random numbers of each form, none of up to 15 digits with up to 10
+after the point differed. Of those with 16 or 17 digits 16% did, 26% with more,
+and 25% with an exponent of up to 300. `742.5e24` is one: Boost.JSON gives
+`7.424999999999999e26`, and the nearest double is `7.425e26`. Where a program
+checks such numbers, read them with `js::parse` or `number_precision::precise`.
+
+`JSON.parse`, in JavaScript, gives the nearest double. json_schema has no
+JavaScript interface: a {cpp} program built with Emscripten calls it. There
+`js::parse(text)\->value` holds the doubles that JavaScript has, all of a million
+compared, so a validation of it judges the numbers that a validator in JavaScript
+is given, but for the integers from 2^53^ to 2^64^, which stay whole here. A
+validation of `*js::parse(text)` judges the ones in the text, which is more exact
+than either.
+
+Of a document that `js::parse` read, a number that a keyword needs and
+`number_type` cannot hold is an error: `validate` answers `errc::invalid_number`
+with its place, and `is_valid` `false`. Nothing is rounded for the verdict. Two
+things still show the double: `received()`, whose value is the document's, and a
+number in a string whose content asserts (<<json_schema-content>>), which is read
+as a `boost::json::value`.
+
+A schema's constants, in `const` and `enum`, follow the instance. Compiled from
+what `js::parse` read, they are compared as written with an instance read the same
+way, and as doubles with a `boost::json::value`, where a number equals the constant
+of the same text when its reader found the nearest double. A schema that was loaded
+first and then compiled keeps their doubles alone.

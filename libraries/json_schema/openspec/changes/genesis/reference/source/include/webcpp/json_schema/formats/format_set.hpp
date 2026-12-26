@@ -16,6 +16,7 @@
 
 #include <boost/compat/function_ref.hpp>
 
+#include <cstdint>
 #include <memory_resource>
 #include <optional>
 #include <span>
@@ -48,6 +49,18 @@ struct format_entry {
     */
     std::optional<boost::compat::function_ref<bool(std::string_view, std::pmr::memory_resource&)>>
         check_in = std::nullopt;
+
+    /**
+     When set, the steps that the check of a string takes, for the budget of the validation
+     (`validate_options::work_budget`).
+
+     The validation ends before a check it has not the steps for. A step is about 20 nanoseconds.
+
+     Without it, a check counts one step, and one more for each 8 bytes: set it for one that takes
+     longer than a time in proportion to the text.
+    */
+    std::optional<boost::compat::function_ref<std::uint64_t(std::string_view) noexcept>> work =
+        std::nullopt;
 };
 
 /**

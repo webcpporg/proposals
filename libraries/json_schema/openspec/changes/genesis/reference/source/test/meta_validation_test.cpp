@@ -112,6 +112,62 @@ void the_first_error() {
     BOOST_TEST_EQ(answer(R"({"x-unknown": {"type": 3}})"), "compiled");
 }
 
+// Where the meta-schema gives several shapes to a keyword, the error is of the one the schema comes
+// closest to, the deepest of the shapes' first errors, and not of the first shape.
+void the_error_of_the_closest_alternative() {
+    const js::validator every;
+    const auto said = [&](js::dialect d, std::string_view schema) {
+        const auto compiled = every.compile(js::parse(schema)->value, {.default_dialect = d});
+        return compiled
+                   ? std::string("compiled")
+                   : std::string(compiled.error().where) + " " + std::string(compiled.error().what);
+    };
+    const auto draft7 = [&](std::string_view schema) { return said(js::dialect::draft7, schema); };
+    const auto draft4 = [&](std::string_view schema) { return said(js::dialect::draft4, schema); };
+    BOOST_TEST_EQ(draft7(R"({"items": [{"type": "string"}, {"type": "strin"}]})"),
+                  "/items/1/type enum");
+    BOOST_TEST_EQ(draft7(R"({"items": [{"items": [{}, {"items": [{"minLength": -1}]}]}]})"),
+                  "/items/0/items/1/items/0/minLength minimum");
+    BOOST_TEST_EQ(draft7(R"({"dependencies": {"a": ["b"], "c": {"type": "strin"}}})"),
+                  "/dependencies/c/type enum");
+    BOOST_TEST_EQ(draft7(R"({"dependencies": {"a": ["b", 1]}})"), "/dependencies/a/1 type");
+    BOOST_TEST_EQ(draft4(R"({"additionalProperties": {"type": "strin"}})"),
+                  "/additionalProperties/type enum");
+    BOOST_TEST_EQ(draft4(R"({"additionalItems": {"minLength": "a"}})"),
+                  "/additionalItems/minLength type");
+    // no shape is closer: the first
+    BOOST_TEST_EQ(draft7(R"({"items": 3})"), "/items type");
+    BOOST_TEST_EQ(draft7(R"({"type": "strin"})"), "/type enum");
+    // of one shape, and of keywords side by side, the first error, however deep the next
+    BOOST_TEST_EQ(draft7(R"({"items": [{"minLength": -1, "items": [{"type": "strin"}]}]})"),
+                  "/items/0/minLength minimum");
+    BOOST_TEST_EQ(draft7(R"({"minLength": -1, "items": [{"type": "strin"}]})"),
+                  "/minLength minimum");
+}
+
+// What an operand of `not`, a condition or an item tried says is no error, however deep.
+void what_does_not_count_is_not_closer() {
+    js::registry registry;
+    const auto meta = js::parse(R"({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$id": "urn:tried",
+        "properties": {"x": {"anyOf": [
+            {"type": "string"},
+            {
+                "not": {"properties": {"a": {"properties": {"b": {"type": "null"}}}}},
+                "if": {"properties": {"a": {"properties": {"b": {"type": "null"}}}}},
+                "contains": {"type": "null"},
+                "anyOf": [{"properties": {"a": {"type": "null"}}}, true],
+                "maxProperties": 0
+            }
+        ]}}
+    })");
+    BOOST_TEST(registry.add("urn:tried", *meta).has_value());
+    BOOST_TEST_EQ(
+        answer(R"({"$schema": "urn:tried", "x": {"a": {"b": 1}}})", {.registry = &registry}),
+        "violation /x type");
+}
+
 // A document a reference reaches is checked as the root is, at its URI; one nothing reaches is not.
 void documents_reached() {
     js::registry registry;
@@ -237,6 +293,8 @@ int main() {
     the_registry_keeps_compiled_meta_schemas();
     the_registry_outlives_the_compile();
     the_first_error();
+    the_error_of_the_closest_alternative();
+    what_does_not_count_is_not_closer();
     documents_reached();
     what_the_check_does_not_see();
     a_number_no_double_holds();

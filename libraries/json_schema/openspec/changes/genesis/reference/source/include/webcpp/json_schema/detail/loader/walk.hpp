@@ -195,8 +195,8 @@ public:
     /**
      A walker which finds its dialects in `dialects`, with `options`; each must outlive it, as what
      `check` refers to must. It checks every document but the bundled ones with `check`, when
-     there is one. When compiling a meta-schema, `operands` keeps the exact numbers of the values
-     the walk copies.
+     there is one. `operands`, when there is one, keeps the exact numbers of the values the walk
+     copies.
     */
     walker(dialect_finder<Traits>& dialects, const basic_compile_options<Traits>& options,
            allocator_type allocator, std::optional<document_check<Traits>> check = std::nullopt,
@@ -651,8 +651,8 @@ private:
      @return The node; or the refusal of a URI too long for the URL policy
      (@ref errc::invalid_uri), of one no document answers, of a fragment that is not a JSON Pointer
      or points at nothing (@ref errc::invalid_json_pointer), of a name no anchor has
-     (@ref errc::unresolvable_reference), or of a whole OpenAPI document (@ref errc::not_a_schema)
-     or of what the check refuses in one.
+     (@ref errc::unresolvable_reference), of a whole OpenAPI document or a boolean that is no
+     schema (@ref errc::not_a_schema), or of what the check refuses in an OpenAPI document.
     */
     result<ir::node_id> target_of(const open_reference& ref) {
         build_.enter(ref.resource);
@@ -712,30 +712,55 @@ private:
         return fetch_document(build_, options_, build_.doc.string(uri), where);
     }
 
+    /**
+     Refuses the node a pointer found when its value is a boolean and its dialect has no boolean
+     schemas, as @ref errc::not_a_schema at its place: a boolean that one of its keywords takes
+     beside a schema, such as `additionalProperties`, has a node, and is no schema for that.
+    */
+    result<void> check_schema(ir::node_id node) {
+        const ir::resource_id resource = build_.doc.at(node).resource;
+        if (!build_.value_of(node).is_bool() || rules_of(resource).boolean_schemas) {
+            return {};
+        }
+        build_.enter(resource);
+        return build_.refusal(errc::not_a_schema, build_.doc.at(node).pointer, "");
+    }
+
+    /** The node the JSON Pointer in `fragment_` finds in `resource`, for `ref`, as `written`. */
+    result<ir::node_id> node_pointed_at(const open_reference& ref, ir::resource_id resource,
+                                        std::string_view written) {
+        const std::string_view pointer = fragment_;
+        const std::size_t known = build_.doc.size();
+        std::optional<ir::node_id> node;
+        if (is_valid_utf8(pointer) && is_valid_pointer(pointer)) {
+            node = node_at_pointer(build_, resource, pointer);
+        }
+        if (!node) {
+            return build_.refusal(errc::invalid_json_pointer, ref.where, written);
+        }
+        if (build_.resources[resource].whole_document && build_.doc.size() != known) {
+            if (const auto r = check_reached(*node); !r) {
+                return r.error();
+            }
+        }
+        if (const auto r = check_schema(*node); !r) {
+            return r.error();
+        }
+        return *node;
+    }
+
     /** The node the fragment in `fragment_` names in `resource`, for `ref`, as `written`. */
     result<ir::node_id> node_named(const open_reference& ref, ir::resource_id resource,
                                    std::string_view written) {
         const std::string_view fragment = fragment_;
-        const bool whole_document = build_.resources[resource].whole_document;
         if (fragment.empty()) {
-            if (whole_document) {
+            if (build_.resources[resource].whole_document) {
                 return build_.refusal(errc::not_a_schema, ref.where, written);
             }
             return build_.resources[resource].root;
         }
         if (fragment.starts_with('/')) {
-            if (is_valid_utf8(fragment) && is_valid_pointer(fragment)) {
-                const std::size_t known = build_.doc.size();
-                if (const auto node = node_at_pointer(build_, resource, fragment)) {
-                    if (whole_document && build_.doc.size() != known) {
-                        if (const auto r = check_reached(*node); !r) {
-                            return r.error();
-                        }
-                    }
-                    return *node;
-                }
-            }
-            return build_.refusal(errc::invalid_json_pointer, ref.where, written);
+            return node_pointed_at(ref, resource, written);
         }
         if (is_anchor_name(fragment)) {
             const auto anchor =

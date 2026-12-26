@@ -118,6 +118,8 @@ void the_defaults_are_the_specifications() {
     const js::validate_options validate{.what = js::collect::everything};
     BOOST_TEST(!validate.messages);
     BOOST_TEST_EQ(validate.max_depth, js::default_max_depth);
+    BOOST_TEST_EQ(validate.work_budget, 0U);
+    BOOST_TEST_EQ(compile.work_budget, 0U);
     static_assert(
         std::is_same_v<js::basic_message_hook<js::default_traits>,
                        boost::compat::function_ref<void(const js::error&, std::pmr::string&)>>);

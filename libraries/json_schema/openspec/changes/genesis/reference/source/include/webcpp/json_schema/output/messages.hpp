@@ -51,11 +51,11 @@ struct message_template {
  A count is phrased so that no number needs a plural. No template holds a quote or a backslash,
  so the catalogue writes each as it stands.
 
- @return The 43 templates; `table[i].kind` is the kind of value `i + 1`.
+ @return The 44 templates; `table[i].kind` is the kind of value `i + 1`.
 */
 inline std::span<const message_template> message_table() noexcept {
     using k = error_kind;
-    static constexpr std::array<message_template, 43> table{
+    static constexpr std::array<message_template, 44> table{
         message_template{
             .kind = k::false_schema,
             .name = "false_schema",
@@ -270,6 +270,11 @@ inline std::span<const message_template> message_table() noexcept {
             .kind = k::depth_limit,
             .name = "depth_limit",
             .text = "The value nests deeper than the limit of {count}.",
+        },
+        message_template{
+            .kind = k::work_limit,
+            .name = "work_limit",
+            .text = "The validation needs more work than its limit of {count} steps.",
         },
     };
     return table;

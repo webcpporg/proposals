@@ -7,9 +7,10 @@
 [#json_schema-validating]
 == Validating
 
-A compiled schema validates a `boost::json::value` two ways, which never
-disagree, but where a user keyword answers an error of its own
-(<<json_schema-vocabularies>>) or storage runs out (<<json_schema-exhausted>>):
+A compiled schema validates a `boost::json::value`, or what `js::parse` read
+(<<json_schema-instance-numbers>>), two ways, which never disagree, but where a
+user keyword answers an error of its own (<<json_schema-vocabularies>>) or storage
+runs out (<<json_schema-exhausted>>):
 
 * `is_valid(instance)` answers the verdict and records nothing: a node stops
   at its first failing keyword, the cheapest first (<<json_schema-plan>>),
@@ -45,7 +46,8 @@ match `contains`. When the instance is invalid and an `anyOf` or a `oneOf`
 failed with no passing alternative, its failed alternatives are what explain
 it: `validate` then runs the plan once more from the top, keeping them, and
 never more than twice, however deep such applicators nest. (When it reached a
-limit, it also asks `is_valid`, whose verdict it gives.)
+limit, it also asks `is_valid`, whose verdict it gives.) What a validation may
+take in all is bounded (<<json_schema-work>>).
 
 The outcome keeps the compiled schema alive, so it outlives every handle on
 the schema, and its errors point into the instance, which must outlive it. A
@@ -89,8 +91,9 @@ program may want to see:
 Three options of a compile choose between the two as well:
 
 * `validate_schema`, on by default. Off, a compile is faster, and a mistake
-  that only the meta-schema knows of, such as an empty `enum` in draft 4, goes
-  unnoticed;
+  that only the meta-schema knows of goes unnoticed. An empty `enum`, which drafts
+  4 to 7 and OpenAPI 3.0 forbid, then accepts nothing, as it says; a value twice in
+  an `enum`, which drafts 4 to 7 forbid, changes nothing;
 * `format_assertion` and `content_assertion`, off by default, as the drafts have
   them. Off, a wrong `format` or content is not an error: it only annotates.
 

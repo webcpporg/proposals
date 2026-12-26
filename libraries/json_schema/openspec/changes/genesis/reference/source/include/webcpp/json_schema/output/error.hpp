@@ -171,6 +171,9 @@ enum class error_kind : std::uint16_t {
 
     /** The instance nests deeper than the validation's depth limit. */
     depth_limit = 43,
+
+    /** The validation needs more steps than its budget of work. */
+    work_limit = 44,
 };
 
 /**

@@ -20,6 +20,7 @@
 #include <webcpp/json_schema/traits.hpp>
 #include <webcpp/json_schema/vocabulary/vocabulary.hpp>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -138,6 +139,9 @@ struct format_check {
 
     /** When set, called in place of `check`, with the validation's resource. */
     decltype(format_entry::check_in) check_in{};
+
+    /** When set, the steps the check of a string takes. */
+    decltype(format_entry::work) work{};
 };
 
 /**
@@ -231,6 +235,25 @@ struct plan {
         return which == plan_list::record ? blocks : flag_blocks;
     }
 };
+
+/** Whether `added` more entries fit in `t`, a table of a plan. */
+template <class Table>
+[[nodiscard]] bool fits(const Table& t, std::uint64_t added) noexcept {
+    const std::uint64_t most = std::min<std::uint64_t>(0xFFFF'FFFFU, t.max_size());
+    return added <= most && t.size() <= most - added;
+}
+
+/** Whether every instance passes the block `index` of `is_valid`'s list: nothing in it checks. */
+template <traits Traits>
+[[nodiscard]] bool passes_all(const plan<Traits>& of, std::uint32_t index) noexcept {
+    return of.code[of.flag_blocks[index].first].op == opcode::ret;
+}
+
+/** Whether no instance passes the block `index` of `is_valid`'s list: the schema `false`. */
+template <traits Traits>
+[[nodiscard]] bool fails_all(const plan<Traits>& of, std::uint32_t index) noexcept {
+    return of.code[of.flag_blocks[index].first].op == opcode::fail;
+}
 
 }  // namespace webcpp::json_schema::detail
 

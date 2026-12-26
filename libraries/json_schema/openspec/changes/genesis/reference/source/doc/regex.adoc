@@ -13,7 +13,10 @@ pattern once, at compile, with lexical's walk, and hands it to a regex
 backend, a policy of the traits: `default_traits::regex_policy` is
 `boost_regex`, Boost.Regex 1.92, header-only and unmodified, over code
 points. Another library plugs in through the concept `regex_policy`, its
-correctness and its safety measured by the same test.
+correctness and its safety measured by the same test. A policy may say how many
+steps a search took, as a last argument of `search`, a `std::uint64_t&`; without
+it each byte of the text counts as one, in the validation's budget
+(<<json_schema-work>>).
 
 [#json_schema-regex-judged]
 === How a pattern is judged

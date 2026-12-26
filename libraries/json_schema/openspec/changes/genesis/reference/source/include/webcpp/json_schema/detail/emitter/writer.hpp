@@ -546,11 +546,15 @@ private:
     }
 
     // The resource's URI: under `id` or `$id`; OpenAPI 3.0 has none, and a resource embedded as
-    // a component loses it quietly.
+    // a component loses it quietly, as does a root written in OpenAPI 3.0, whose URI is that of the
+    // options it was loaded with.
     [[nodiscard]] result<void> write_id(std::string_view id) {
         const std::string_view key = forms_.id_name();
         if (key.empty()) {
-            return plan_.of(node_).resource_number != no_number ? result<void>() : refuse("$id");
+            const auto resource = static_cast<std::size_t>(doc_.at(node_).resource);
+            const bool given = doc_.resources()[resource].source_dialect == dialect::openapi3_0;
+            return given || plan_.of(node_).resource_number != no_number ? result<void>()
+                                                                         : refuse("$id");
         }
         obj_.emplace(key, boost::json::string(id, storage_));
         return {};

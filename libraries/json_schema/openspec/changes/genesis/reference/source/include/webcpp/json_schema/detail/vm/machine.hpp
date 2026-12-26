@@ -22,8 +22,10 @@
 #include <webcpp/json_schema/detail/content/read_json.hpp>
 #include <webcpp/json_schema/detail/json/equal.hpp>
 #include <webcpp/json_schema/detail/json/exact_values.hpp>
+#include <webcpp/json_schema/detail/json/hash.hpp>
 #include <webcpp/json_schema/detail/json/json_resource.hpp>
 #include <webcpp/json_schema/detail/json/pointer.hpp>
+#include <webcpp/json_schema/detail/json/unique.hpp>
 #include <webcpp/json_schema/detail/json/utf8.hpp>
 #include <webcpp/json_schema/detail/memory/inline_stack.hpp>
 #include <webcpp/json_schema/detail/numbers/arithmetic.hpp>
@@ -32,6 +34,7 @@
 #include <webcpp/json_schema/detail/numbers/multiple_of.hpp>
 #include <webcpp/json_schema/detail/vm/event.hpp>
 #include <webcpp/json_schema/detail/vm/sink.hpp>
+#include <webcpp/json_schema/detail/vm/work.hpp>
 #include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/ir/document.hpp>
 #include <webcpp/json_schema/ir/ids.hpp>
@@ -43,6 +46,7 @@
 #include <webcpp/json_schema/traits.hpp>
 
 #include <boost/assert.hpp>
+#include <boost/config.hpp>
 #include <boost/json/array.hpp>
 #include <boost/json/error.hpp>
 #include <boost/json/object.hpp>
@@ -82,7 +86,7 @@ struct compiled_schema {
     /** The plan compiled from it. */
     plan<Traits> code;
 
-    /** Exact numeric operands, kept only for meta-schemas that need them. */
+    /** The exact numbers of the values that hold others, when the schema was read with them. */
     std::optional<exact_values<Traits>> numbers{};
 
     /** The `expected` of an error of the schema `false`, which no keyword holds. */
@@ -116,6 +120,13 @@ struct machine_options {
 
     /** The deepest nesting of the JSON read from a string, on the parser's own recursion. */
     std::size_t max_content_depth = max_parse_depth;
+
+    /** The most steps of the run (work.hpp); 0 for the default, which the instance's size raises.
+     */
+    std::uint64_t work_budget = 0;
+
+    /** Whether the numbers are those of the texts read, the instance's and the schema's. */
+    bool exact = false;
 
     /** On a first run of `validate`, the applicators whose failed alternatives count; else null. */
     alternative_bits* noted = nullptr;
@@ -179,6 +190,10 @@ struct number_fault {
  the child past the limit failed, and @ref limited says that its verdict is not the one to keep:
  `validate` takes the other run's.
 
+ A run out of work ends wherever it is, with records too, and @ref out_of_work says so: what its
+ sink holds is then unfinished, for the caller to drop, and @ref conclude tells a sink of the root
+ alone.
+
  @tparam Traits The traits of the compiled schema.
  @tparam Sink The sink, an @ref evaluation_sink. One that records says, with `pointing_errors()`,
  how many of the errors it holds point to the value they are about.
@@ -199,7 +214,8 @@ public:
      @param resource The validation's resource, for the machine's stacks past their inline buffers,
      its scratch strings and the names `propertyNames` reads; it must outlive the machine.
      @param options The run's depth limit and its applicator bits.
-     @param instance_numbers The parsed numbers of the instance during a meta-schema check.
+     @param instance_numbers With `options.exact`, the numbers of the instance that its values do
+     not hold; null when they hold every one.
     */
     machine(const compiled_schema<Traits>& schema, Sink& sink, allocator_type allocator,
             std::pmr::memory_resource& resource, machine_options options,
@@ -212,6 +228,7 @@ public:
           allocator_(allocator),
           resource_(&resource),
           instance_numbers_(instance_numbers),
+          schema_numbers_(options.exact && schema.numbers ? &*schema.numbers : nullptr),
           name_arena_(name_buffer_.data(), name_buffer_.size(), &resource),
           name_json_(name_arena_),
           name_(boost::json::storage_ptr(&name_json_)),
@@ -225,6 +242,7 @@ public:
           name_kinds_(std::pmr::polymorphic_allocator<std::uint8_t>(&resource)),
           indices_(std::pmr::polymorphic_allocator<std::size_t>(&resource)),
           documents_(resource),
+          budget_(options_.work_budget != 0 ? options_.work_budget : default_work),
           instance_location_(&resource),
           keyword_location_(&resource),
           absolute_location_(&resource),
@@ -250,10 +268,14 @@ public:
      @throws std::bad_alloc When the resource throws it; without exceptions, the program ends.
     */
     bool run(const boost::json::value& instance) {
+        root_ = &instance;
         push_frame(plan_.root_block, instance, 0, 0, 0);
         std::optional<bool> returned;
         while (!frames_.empty()) {
             ++steps_;
+            if (spent()) {
+                return false;
+            }
             const std::size_t top = frames_.size() - 1;
             const block& b = blocks_[frames_[top].block];
             if (frames_[top].pc == b.first + b.count) {
@@ -286,18 +308,44 @@ public:
     }
 
     /**
-     How many steps the run took: an instruction run, or a frame popped.
+     Tells the sink, which holds nothing, of the root alone: the outcome of a run out of work, in
+     place of what that run recorded.
+
+     @param instance The instance.
+     @param valid The verdict: when it is not, the root has the one error of the budget.
+    */
+    void conclude(const boost::json::value& instance, bool valid) {
+        root_ = &instance;
+        push_frame(plan_.root_block, instance, 0, 0, 0);
+        if (!valid) {
+            weigh();
+            frames_[0].valid = false;
+            limit_at(0, nullptr, error_kind::work_limit, instance, {.value = budget_});
+        }
+        (void)pop_frame();
+    }
+
+    /**
+     How many steps the run took (work.hpp).
 
      @return The steps.
     */
     [[nodiscard]] std::uint64_t steps() const noexcept { return steps_; }
 
     /**
-     Whether the run reached a limit: the instance's depth, or the steps of a pattern's search.
+     Whether the run reached a limit: the instance's depth, the steps of a pattern's search, or its
+     own.
 
      @return Whether it did, in any branch.
     */
     [[nodiscard]] bool limited() const noexcept { return limited_; }
+
+    /**
+     Whether the run ended at its budget, wherever it was.
+
+     @return Whether it did.
+    */
+    [[nodiscard]] bool out_of_work() const noexcept { return out_of_work_; }
 
     /**
      Whether the sink still holds a limit's error.
@@ -306,7 +354,7 @@ public:
     */
     [[nodiscard]] bool limit_kept() const noexcept { return kept_limits_ != 0; }
 
-    /** The unsupported number reached during a meta-schema check, if any. */
+    /** The number that an assertion needed and the traits cannot represent, if any. */
     [[nodiscard]] number_fault unsupported_number() const noexcept { return number_fault_; }
 
     /**
@@ -375,6 +423,24 @@ private:
     /** The bit of a name's kind that says its member passed, kept for the keyword's annotation. */
     static constexpr std::uint8_t evaluated_bit = 4;
 
+    /** The marked members or items that count as a step. */
+    static constexpr std::size_t marks_a_step = 16;
+
+    /** The tokens of a node's two paths that count as a step, where the sink writes them. */
+    static constexpr std::size_t path_unit = 4;
+
+    /**
+     Whether the sink takes the error of an alternative in place of one it holds of another before
+     it, when it is about a deeper part of the instance (@ref takes_place).
+    */
+    static constexpr bool prefers_deeper = requires(Sink& s) { s.make_room(); };
+
+    /** The frames that count as a step, looked through. */
+    static constexpr std::size_t frames_a_step = 16;
+
+    /** The resources of the dynamic scope that count as a step, looked through. */
+    static constexpr std::size_t scope_unit = 16;
+
     /** The bits of one word of the set of what is evaluated, built on `indices_`. */
     static constexpr std::size_t word_bits = std::numeric_limits<std::size_t>::digits;
 
@@ -419,6 +485,10 @@ private:
         bool scoped = false;
         /** Whether it runs on a name `propertyNames` reads, or in a document inside one. */
         bool in_name = false;
+        /** With @ref prefers_deeper, whether its errors may be discarded, or the parent's are. */
+        bool tried = false;
+        /** Whether the next child's are, set just before it is pushed. */
+        bool tries = false;
         /** The step its content failed at, for the annotations of its content keywords. */
         content_step failed_content = content_holds;
         /** The waiting instruction's next child: a member, an item, an alternative. */
@@ -450,7 +520,7 @@ private:
 
     /** The first limit the run reached: its error, recorded again at the root. */
     struct limit_error {
-        /** `depth_limit` or `pattern_limit`. */
+        /** `depth_limit`, `pattern_limit` or `work_limit`. */
         error_kind kind = error_kind::depth_limit;
         /** The keyword that reached it, or null. */
         const ir::keyword* keyword = nullptr;
@@ -481,6 +551,41 @@ private:
         /** Whether it descends into the document a string holds, which has no token. */
         bool into_document = false;
     };
+
+    // ---- the work
+
+    /** Counts `n` steps more, which the next look at the budget sees. */
+    void work(std::uint64_t n) noexcept { steps_ += n; }
+
+    /** Counts a name looked for among an object's members, or a member's among a schema's names. */
+    void work_of_name(std::string_view name) noexcept { work(1 + text_work(name.size())); }
+
+    /** Whether the run is out of work: it ends as soon as the step that asked returns. */
+    [[nodiscard]] bool spent() {
+        if (steps_ <= budget_) [[likely]] {
+            return false;
+        }
+        return ends_here();
+    }
+
+    /** Adds the instance's weight, once, to a budget that the options do not name. */
+    void weigh() {
+        if (options_.work_budget == 0 && !weighed_) {
+            weighed_ = true;
+            budget_ += work_per_value * weight_of(*root_, *resource_);
+        }
+    }
+
+    /**
+     Past the budget, which grows only now by the instance's weight, since most never get here.
+     Never inlined: it is not in the way of the loops that ask @ref spent.
+    */
+    BOOST_NOINLINE bool ends_here() {
+        weigh();
+        out_of_work_ = steps_ > budget_;
+        limited_ = limited_ || out_of_work_;
+        return out_of_work_;
+    }
 
     // ---- the run's dispatch
 
@@ -642,6 +747,7 @@ private:
             case opcode::assert_minimum:
             case opcode::assert_exclusive_minimum: return number_fails(in, v);
             case opcode::assert_length: {
+                work(text_work(v.get_string().size()));
                 const std::uint64_t n = code_points(v.get_string());
                 return count_fails(in, n, error_kind::max_length, error_kind::min_length);
             }
@@ -699,12 +805,26 @@ private:
         return is_integer_value(v, integer_by_value);
     }
 
+    /** The exact number of `v`, of a parsed instance or operand, or null when `v` holds it. */
+    [[nodiscard]] const exact_value* exact_of(const boost::json::value& v) const noexcept {
+        const auto* exact = instance_numbers_ == nullptr ? nullptr : instance_numbers_->find(v);
+        return exact == nullptr && schema_numbers_ != nullptr ? schema_numbers_->find(v) : exact;
+    }
+
+    /** As @ref number_of, but one the traits cannot represent only sets `unsupported`. */
+    std::optional<decomposed> decimal_of(const boost::json::value& v,
+                                         bool& unsupported) const noexcept {
+        const exact_value* const exact = exact_of(v);
+        if (exact == nullptr) {
+            return decompose_value(v);
+        }
+        unsupported = unsupported || !exact->decimal;
+        return exact->decimal;
+    }
+
     /** Decomposes a number, using the exact value of a parsed instance or operand when present. */
     std::optional<decomposed> number_of(const boost::json::value& v) noexcept {
-        const auto* exact = instance_numbers_ == nullptr ? nullptr : instance_numbers_->find(v);
-        if (exact == nullptr && schema_.numbers) {
-            exact = schema_.numbers->find(v);
-        }
+        const exact_value* const exact = exact_of(v);
         if (exact == nullptr) {
             return decompose_value(v);
         }
@@ -714,14 +834,31 @@ private:
         return exact->decimal;
     }
 
+    /** Whether some number of the instance or of the schema is not the one its value holds. */
+    [[nodiscard]] bool has_exact_numbers() const noexcept {
+        return instance_numbers_ != nullptr || schema_numbers_ != nullptr;
+    }
+
+    /** Counts a value hashed, or a pair compared, by the one whose text the other's is read with.
+     */
+    void work_of_pair(const boost::json::value& left) noexcept {
+        const auto* const text = left.if_string();
+        work(1 + (text == nullptr ? 0 : text_work(text->size())));
+    }
+
     /** Compares values recursively in the JSON data model, with an iterative walk. */
     bool values_equal(const boost::json::value& a, const boost::json::value& b) {
-        if (instance_numbers_ == nullptr && !schema_.numbers) {
-            return equal(a, b, *resource_);
+        if (!has_exact_numbers()) {
+            return equal(a, b, *resource_,
+                         [this](const boost::json::value& left, const boost::json::value& right) {
+                             work_of_pair(left);
+                             return equal_numbers(left, right);
+                         });
         }
         return equal(a, b, *resource_,
                      [this](const boost::json::value& left,
                             const boost::json::value& right) -> std::optional<bool> {
+                         work_of_pair(left);
                          if (!left.is_number() || !right.is_number()) {
                              return left.is_number() != right.is_number() ? std::optional(false)
                                                                           : std::nullopt;
@@ -752,15 +889,17 @@ private:
     */
     bool in_hashed_enum(const instruction& in, const boost::json::value& v) {
         const auto table = std::span<const std::uint32_t>(plan_.operands).subspan(in.a);
-        if (instance_numbers_ != nullptr || schema_.numbers) {
+        if (has_exact_numbers()) {
             return in_enum(table[0], in.b, v);
         }
         return in_enum_table(
             table, v,
-            [&](std::uint32_t id) {
-                return equal(v, document_.value(ir::value_id{id}), *resource_);
-            },
-            *resource_);
+            [&](std::uint32_t id) { return values_equal(v, document_.value(ir::value_id{id})); },
+            *resource_,
+            [this](const boost::json::value& n) {
+                work_of_pair(n);
+                return decompose_value(n);
+            });
     }
 
     /**
@@ -811,9 +950,18 @@ private:
         return n >= count_of(in) ? std::nullopt : std::optional(minimum);
     }
 
-    /** `pattern`: a search in the validation's allocator; its limit is an error of its own. */
+    /** Searches `text` for the plan's regex `index`, in the validation's allocator. */
+    match_result search(std::uint32_t index, std::string_view text) {
+        std::uint64_t taken = 0;
+        const match_result found =
+            counted_search<regex_policy>(plan_.regexes[index], text, allocator_, taken);
+        work(taken / search_steps_per_step);
+        return found;
+    }
+
+    /** `pattern`: a search; its limit is an error of its own. */
     std::optional<error_kind> pattern_fails(const instruction& in, const boost::json::value& v) {
-        switch (regex_policy::search(plan_.regexes[in.a], v.get_string(), allocator_)) {
+        switch (search(in.a, v.get_string())) {
             case match_result::found: return std::nullopt;
             case match_result::not_found: return error_kind::pattern;
             case match_result::limit: return error_kind::pattern_limit;
@@ -824,22 +972,35 @@ private:
     /** Whether `s` passes the plan's format check `index`, in the validation's resource. */
     bool is_of_format(std::uint32_t index, std::string_view s) {
         const format_check& f = plan_.formats[index];
+        work(f.work ? (*f.work)(s) : 1 + (s.size() / checked_text_unit));
+        if (spent()) {
+            return true;  // the run ends, and with it a check of any length
+        }
         return f.check_in ? (*f.check_in)(s, *resource_) : f.check(s);
     }
 
-    /** The first two equal items, by JSON equality, or nothing. */
-    std::optional<std::pair<std::size_t, std::size_t>> unique_pair(const boost::json::array& a) {
-        for (std::size_t i = 0; i < a.size(); ++i) {
-            for (std::size_t j = i + 1; j < a.size(); ++j) {
-                if (values_equal(a[i], a[j])) {
-                    return std::pair(i, j);
-                }
-                if (number_fault_.value != nullptr) {
-                    return std::nullopt;
-                }
-            }
-        }
-        return std::nullopt;
+    /**
+     The first two equal items, by JSON equality, or nothing, also when the run is out of work or
+     needs a number that the traits cannot represent. Where one of those is, no hash is taken: only
+     a comparison says whether the number is needed.
+    */
+    std::optional<item_pair> unique_pair(const boost::json::array& a) {
+        const auto hash_of = [this](const boost::json::value& v) -> std::optional<std::uint64_t> {
+            bool unsupported = false;
+            const auto hashed = hash(v, *resource_, std::numeric_limits<std::size_t>::max(),
+                                     [&](const boost::json::value& n) {
+                                         work_of_pair(n);
+                                         return decimal_of(n, unsupported);
+                                     });
+            work(unique_item_work);
+            return unsupported ? std::nullopt : std::optional(hashed->bits);
+        };
+        return first_equal_items(
+            a, *resource_,
+            [this](const boost::json::value& x, const boost::json::value& y) {
+                return values_equal(x, y);
+            },
+            hash_of, [this] { return number_fault_.value != nullptr || spent(); });
     }
 
     /** Whether a name `required` lists is missing; with `keep`, each is pushed on `names_`. */
@@ -847,6 +1008,7 @@ private:
         bool missing = false;
         for (const std::uint32_t id : operands(in.a, in.b)) {
             const std::string_view name = document_.string(ir::string_id{id});
+            work_of_name(name);
             if (!o.contains(name)) {
                 missing = true;
                 if (!keep) {
@@ -862,11 +1024,13 @@ private:
     bool missing_dependencies(const instruction& in, const boost::json::object& o, bool keep) {
         bool missing = false;
         for (const ir::dependency& d : document_.dependencies({.first = in.a, .count = in.b})) {
+            work_of_name(document_.string(d.name));
             if (!o.contains(document_.string(d.name))) {
                 continue;
             }
             for (const ir::string_id id : document_.strings(d.strings)) {
                 const std::string_view name = document_.string(id);
+                work_of_name(name);
                 if (!o.contains(name)) {
                     missing = true;
                     if (!keep) {
@@ -925,6 +1089,7 @@ private:
             return finish(top, *child ? next::advance : content_fails(top, content_conforms));
         }
         const std::string_view text = frames_[top].instance->get_string();
+        work(1 + (text.size() / checked_text_unit));
         if ((in.flags & flag_bit) == 0) {
             return read_document(top, in, text);
         }
@@ -1085,6 +1250,9 @@ private:
                                        in.op == opcode::any_of ? f.count > 0 : f.count == 1);
         }
         checkpoint(top);
+        if constexpr (prefers_deeper) {
+            f.second = f.cursor == 0 ? f.mark.at : f.second;  // when its first alternative began
+        }
         const auto i = static_cast<std::uint32_t>(f.cursor++);
         return push_child(top, {
                                    .block = children[i],
@@ -1163,8 +1331,9 @@ private:
      The block a `dynamic_jump` finds: in the outermost resource of the scope that has a dynamic
      anchor of its name, else where the reference first resolves.
     */
-    [[nodiscard]] std::uint32_t dynamic_block(const instruction& in) const noexcept {
+    [[nodiscard]] std::uint32_t dynamic_block(const instruction& in) noexcept {
         const auto& targets = plan_.dynamic_targets;
+        work(scope_.size() / scope_unit);
         for (const ir::resource_id resource : scope_) {
             const dynamic_target wanted{.name = ir::string_id{in.a}, .resource = resource};
             const auto found = std::lower_bound(targets.begin(), targets.end(), wanted);
@@ -1270,6 +1439,10 @@ private:
             if (stops(top)) {  // a pattern's search reached its limit
                 return finish(top, next::stop);
             }
+            work_of_name(member.key());
+            if (spent()) {
+                return next::wait;  // the run ends
+            }
             // a member none matched is evaluated when additionalProperties applies to it
             if ((in.flags & flag_bit) != 0 && (f.matched || plan_.operands[in.b] != no_block)) {
                 mark_evaluated(top, f.cursor, f.cursor + 1);
@@ -1335,7 +1508,11 @@ private:
             ++f.count;
             const std::uint32_t pair = in.b + 2 + (2 * i);
             const ir::keyword* source = keyword_of(top, ir::keyword_kind::pattern_properties);
-            switch (regex_policy::search(plan_.regexes[plan_.operands[pair]], key, allocator_)) {
+            work(1);
+            if (spent()) {
+                return std::nullopt;
+            }
+            switch (search(plan_.operands[pair], key)) {
                 case match_result::not_found: continue;
                 case match_result::limit:
                     f.valid = false;
@@ -1520,6 +1697,7 @@ private:
         const boost::json::object& o = f.instance->get_object();
         while (f.cursor < in.b) {
             const std::uint64_t i = f.cursor++;
+            work_of_name(name_at(i));
             if (o.contains(name_at(i))) {
                 return push_child(
                     top,
@@ -1758,14 +1936,16 @@ private:
     void gather_evaluated(std::size_t top, std::size_t size) {
         const frame& f = frames_[top];
         indices_.resize(f.indices + ((size + word_bits - 1) / word_bits), 0);
-        for (std::size_t m = f.marks; m < marks_.size(); ++m) {
+        for (std::size_t m = f.marks; m < marks_.size() && !spent(); ++m) {
             const evaluated_mark& e = marks_[m];
             if (e.is_mask()) {
+                work(1);
                 for (std::uint64_t bits = e.end_or_mask; bits != 0; bits &= bits - 1) {
                     mark_index(f.indices, static_cast<std::size_t>(std::countr_zero(bits)));
                 }
             } else {
                 const auto end = std::min(static_cast<std::size_t>(e.end_or_mask), size);
+                work(1 + ((end - std::min(e.from, end)) / marks_a_step));
                 for (std::size_t i = e.from; i < end; ++i) {
                     mark_index(f.indices, i);
                 }
@@ -1982,6 +2162,7 @@ private:
     /** The keyword `k` of the top frame annotates `value`, which the sink copies. */
     void annotate_at(std::size_t top, const ir::keyword& k, const boost::json::value& value) {
         if constexpr (Sink::records) {
+            work(weight_of(value, *resource_));  // the sink copies it
             spell_location(top, &k);
             sink_.annotate(error_access::make_annotation({
                 .keyword = document_.string(k.name),
@@ -2007,6 +2188,7 @@ private:
         if constexpr (Sink::records) {
             frames_[top].mark = sink_.checkpoint();
             frames_[top].mark_limits = kept_limits_;
+            frames_[top].tries = !frames_[top].keep_failed;
         }
     }
 
@@ -2077,9 +2259,20 @@ private:
         return next::wait;
     }
 
+    /** Whether the errors of the child about to be pushed may be discarded, for its frame. */
+    bool takes_tries() noexcept {
+        if constexpr (prefers_deeper) {
+            return !frames_.empty() &&
+                   (std::exchange(frames_.back().tries, false) || frames_.back().tried);
+        } else {
+            return false;
+        }
+    }
+
     void push_frame(std::uint32_t block, const boost::json::value& instance, std::uint32_t depth,
                     std::uint32_t instance_size, std::uint32_t evaluation_size) {
         const bool in_name = &instance == &name_ || (!frames_.empty() && frames_.back().in_name);
+        const bool tried = takes_tries();
         frames_.push_back({
             .block = block,
             .pc = blocks_[block].first,
@@ -2090,6 +2283,7 @@ private:
             .marks = marks_.size(),
             .scoped = enter_scope(blocks_[block]),
             .in_name = in_name,
+            .tried = tried,
         });
         if constexpr (Sink::records) {
             sink_.enter(context_of(frames_.back()));
@@ -2115,6 +2309,7 @@ private:
         if (!scope_.empty() && scope_.back() == resource) {
             return false;  // the most common, however long the scope
         }
+        work(scope_.size() / scope_unit);
         if (std::ranges::find(scope_, resource) != scope_.end()) {
             return false;
         }
@@ -2133,6 +2328,11 @@ private:
             marks_.resize(f.marks);
         }
         if constexpr (Sink::records) {
+            if constexpr (requires { sink_.writes_node(valid); }) {
+                if (sink_.writes_node(valid)) {
+                    work((instance_path_.size() + evaluation_path_.size()) / path_unit);
+                }
+            }
             sink_.leave(context_of(f), valid);
         }
         instance_path_.resize(f.instance_path_size);
@@ -2153,6 +2353,7 @@ private:
         const ir::node_id node = blocks_[f.block].node;
         pointer_.clear();
         document_.write_pointer(document_.at(node).pointer, pointer_);
+        work(pointer_.size() / record_text_unit);
         return {
             .evaluation_path = {evaluation_path_.data(), evaluation_path_.size()},
             .instance_path = {instance_path_.data(), instance_path_.size()},
@@ -2207,11 +2408,35 @@ private:
                  const boost::json::value& received, const error_details& details) {
         frames_[top].valid = false;
         if constexpr (requires { sink_.wants_errors(); }) {
-            if (!sink_.wants_errors()) {
+            if (!sink_.wants_errors() && !takes_place(top)) {
                 return;
             }
         }
         record(top, k, kind, received, details);
+    }
+
+    /**
+     Whether an error of the top frame takes the place of the one the sink holds, which then has
+     none: it is about a deeper part of the instance, and the one held is of an alternative that
+     failed before, of an applicator whose failed alternatives count. An error that may be discarded
+     takes no place, since the one held would be lost with it.
+    */
+    bool takes_place(std::size_t top) {
+        if constexpr (prefers_deeper) {
+            if (frames_[top].tried || !sink_.is_deeper(instance_path_.size())) {
+                return false;
+            }
+            work(frames_.size() / frames_a_step);
+            const bool found = std::ranges::any_of(frames_, [&](const frame& f) {
+                return f.keep_failed && sink_.holds_since(f.second, f.mark.at);
+            });
+            if (found) {
+                sink_.make_room();
+            }
+            return found;
+        } else {
+            return false;
+        }
     }
 
     /**
@@ -2278,7 +2503,7 @@ private:
                 .instance_location = instance_location_,
                 .keyword_location = keyword_location_,
                 .absolute_keyword_location = absolute_location_,
-                .expected = expected_of(k),
+                .expected = kind == error_kind::work_limit ? &schema_.unwritten : expected_of(k),
                 .received = kept,
                 .details = details,
             }));
@@ -2306,6 +2531,9 @@ private:
         absolute_location_.assign(resource_uri(node));
         absolute_location_.push_back('#');
         append_fragment(absolute_location_, pointer_);
+        work(record_work +
+             ((instance_location_.size() + keyword_location_.size() + absolute_location_.size()) /
+              record_text_unit));
     }
 
     /** The `expected` of an error of the keyword `k`, or of the schema `false` when null. */
@@ -2376,8 +2604,10 @@ private:
     Sink& sink_;
     allocator_type allocator_;
     std::pmr::memory_resource* resource_;
-    /** The exact numbers of the instance, present only in a meta-schema check. */
+    /** The exact numbers of the instance, or null when its values hold every one. */
     const exact_values<Traits>* instance_numbers_;
+    /** The exact numbers of the schema's values, or null when none counts. */
+    const exact_values<Traits>* schema_numbers_;
     /**
      The name `propertyNames` runs its block on, one at a time: in an inline buffer of
      @ref name_inline_bytes, then in the validation's resource.
@@ -2411,6 +2641,12 @@ private:
     std::optional<bool> pending_;
     /** Whether the run reached a limit. */
     bool limited_ = false;
+    /** Whether it was its own budget, at which it ended. */
+    bool out_of_work_ = false;
+    /** Whether the instance's weight is in the budget. */
+    bool weighed_ = false;
+    /** The instance of the run. */
+    const boost::json::value* root_ = nullptr;
     /** The first unsupported number used during a meta-schema check. */
     number_fault number_fault_;
     /** What a user keyword answered in place of a verdict. */
@@ -2421,7 +2657,9 @@ private:
     std::optional<limit_error> first_limit_;
     /** The copy of `name_` the sink's records point to, or null until one needs it. */
     const boost::json::value* kept_name_ = nullptr;
+    /** The steps so far (work.hpp), and the most the run may take. */
     std::uint64_t steps_ = 0;
+    std::uint64_t budget_;
     std::uint64_t next_applicator_ = 0;
     std::pmr::string instance_location_;
     std::pmr::string keyword_location_;

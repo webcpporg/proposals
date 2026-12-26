@@ -68,7 +68,7 @@ std::string first_message(std::string_view schema, const char* instance) {
 
 void the_table_is_whole() {
     const auto table = js::detail::message_table();
-    BOOST_TEST_EQ(table.size(), 43U);
+    BOOST_TEST_EQ(table.size(), 44U);
     for (std::size_t i = 0; i < table.size(); ++i) {
         BOOST_TEST_EQ(static_cast<std::size_t>(table[i].kind), i + 1);  // error_kind order
         BOOST_TEST(table[i].text.ends_with('.'));

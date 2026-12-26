@@ -240,6 +240,10 @@ concept stated_as = std::same_as<std::remove_cvref_t<T>, Expected>;
  `R::limits`, `R::threading` and `R::features` state, as constant
  expressions, what json_schema judges the backend by.
 
+ `R::search(re, text, validation_allocator, taken)` is optional: the same search, which leaves the
+ steps it took in a `std::uint64_t`, for the budget of the whole validation. A search of a policy
+ without it counts a step a byte of the text, whatever it costs.
+
  @tparam R The policy.
  @tparam SchemaAlloc The schema's allocator.
  @tparam ValidationAlloc The validation's allocator.
@@ -280,6 +284,27 @@ namespace detail {
  A pattern with more groups spills into the validation's allocator, never globally (Limits).
 */
 inline constexpr std::size_t regex_inline_bytes = 128;
+
+/**
+ Searches `text` with `R`.
+
+ @tparam R The policy.
+ @param re The pattern.
+ @param text The text, well-formed UTF-8.
+ @param allocator The validation's allocator.
+ @param taken The steps `R` says the search took, or the text's bytes when it does not say.
+ @return `R`'s answer.
+*/
+template <class R, class Compiled, class ValidationAlloc>
+match_result counted_search(const Compiled& re, std::string_view text,
+                            const ValidationAlloc& allocator, std::uint64_t& taken) {
+    if constexpr (requires { R::search(re, text, allocator, taken); }) {
+        return R::search(re, text, allocator, taken);
+    } else {
+        taken = text.size();
+        return R::search(re, text, allocator);
+    }
+}
 
 }  // namespace detail
 

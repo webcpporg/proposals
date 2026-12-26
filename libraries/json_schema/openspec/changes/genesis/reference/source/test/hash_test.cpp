@@ -9,6 +9,7 @@
 
 #include "counting_resource.hpp"
 
+#include <webcpp/json_schema.hpp>
 #include <webcpp/json_schema/detail/compiler/enum_table.hpp>
 #include <webcpp/json_schema/detail/json/equal.hpp>
 #include <webcpp/json_schema/detail/json/hash.hpp>
@@ -27,6 +28,7 @@
 #include <iostream>
 #include <limits>
 #include <memory_resource>
+#include <numeric>
 #include <string>
 #include <string_view>
 #include <unordered_set>
@@ -141,12 +143,39 @@ void a_repeated_value_has_one_slot() {
     const auto value_of = [&](std::uint32_t id) -> const boost::json::value& {
         return values.at(id);
     };
-    js::detail::fill_enum_table(table, 0, ids, value_of, scratch);
+    BOOST_TEST(js::detail::fill_enum_table(table, 0, ids, value_of, scratch));
     std::size_t taken = 0;
     for (std::size_t i = js::detail::enum_header + 1; i < table.size(); i += 2) {
         taken += table[i] != static_cast<std::uint32_t>(js::ir::no_value) ? 1 : 0;
     }
     BOOST_TEST_EQ(taken, 2U);
+}
+
+// Values chosen for their hashes, all of which start at one slot: the table is given up, and the
+// `enum` compared one by one, since building it would take the square of the values.
+void values_that_collide_have_no_table() {
+    std::pmr::monotonic_buffer_resource scratch;
+    constexpr std::uint32_t count = 256;
+    constexpr std::uint64_t last = (2 * count) - 1;
+    boost::json::array colliding;
+    for (std::int64_t n = 0; colliding.size() < count; ++n) {
+        const auto hashed = js::detail::hash(boost::json::value(n), scratch);
+        if (hashed && (hashed->bits & last) == 0) {
+            colliding.push_back(n);
+        }
+    }
+    std::vector<std::uint32_t> ids(count);
+    std::iota(ids.begin(), ids.end(), 0U);
+    std::vector<std::uint32_t> table(static_cast<std::size_t>(js::detail::enum_table_size(count)));
+    BOOST_TEST(!js::detail::fill_enum_table(
+        table, 0, ids,
+        [&](std::uint32_t id) -> const boost::json::value& { return colliding.at(id); }, scratch));
+
+    const boost::json::value last_one = colliding.back();
+    const js::validator validator;
+    const auto schema = validator.compile({{"enum", colliding}});
+    BOOST_TEST(schema->is_valid(last_one));
+    BOOST_TEST(!schema->is_valid("a"));
 }
 
 // A value too deep for the C++ stack: the walk is iterative, and its scratch is the caller's.
@@ -215,6 +244,7 @@ int main() {
     few_collide();
     a_value_past_the_limit_has_none();
     a_repeated_value_has_one_slot();
+    values_that_collide_have_no_table();
     a_deep_value_is_walked();
     it_agrees_with_equality();
     return boost::report_errors();

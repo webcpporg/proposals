@@ -143,15 +143,17 @@ inline bool push_members(const boost::json::object& members, std::uint64_t place
 
 /**
  The hash of a value without its items or members, which it pushes; nothing when what it holds
- weighs more than `left`, from which it takes the text's bytes.
+ weighs more than `left`, from which it takes the text's bytes. `number_of` gives the decimal a
+ number denotes, and nothing for any other value.
 */
-inline std::optional<std::uint64_t> hash_one(const hash_step& s, std::size_t& left,
-                                             hash_stack& work) {
+template <class NumberOf>
+std::optional<std::uint64_t> hash_one(const hash_step& s, std::size_t& left, hash_stack& work,
+                                      NumberOf& number_of) {
     const auto at = [&](hashed_kind kind) {
         return followed_by(s.place, static_cast<std::uint64_t>(kind));
     };
     const boost::json::value& v = *s.value;
-    if (const auto number = decompose_value(v)) {
+    if (const auto number = number_of(v)) {
         return hash_number(at(hashed_kind::number), *number);
     }
     switch (v.kind()) {
@@ -196,12 +198,13 @@ inline std::optional<std::uint64_t> hash_one(const hash_step& s, std::size_t& le
  @param v The value.
  @param scratch The resource of the walk's stack, past its first 32 values.
  @param most The most that `v` may weigh.
+ @param number_of The decimal that a number denotes, and nothing for any other value.
  @return The hash, or nothing when `v` weighs more than `most`.
  @throws std::bad_alloc When the resource throws it; without exceptions, the program ends.
 */
-inline std::optional<value_hash> hash(const boost::json::value& v,
-                                      std::pmr::memory_resource& scratch,
-                                      std::size_t most = std::numeric_limits<std::size_t>::max()) {
+template <class NumberOf>
+std::optional<value_hash> hash(const boost::json::value& v, std::pmr::memory_resource& scratch,
+                               std::size_t most, NumberOf number_of) {
     hash_stack work{std::pmr::polymorphic_allocator<hash_step>(&scratch)};
     work.push_back({.value = &v, .place = 0});
     std::size_t left = most;
@@ -212,13 +215,20 @@ inline std::optional<value_hash> hash(const boost::json::value& v,
         if (!take(left, 1)) {
             return std::nullopt;
         }
-        const auto one = hash_one(s, left, work);
+        const auto one = hash_one(s, left, work, number_of);
         if (!one) {
             return std::nullopt;
         }
         bits += *one;
     }
     return value_hash{.bits = bits, .weight = most - left};
+}
+
+/** The hash of `v`, of the numbers its Boost.JSON values hold. */
+inline std::optional<value_hash> hash(const boost::json::value& v,
+                                      std::pmr::memory_resource& scratch,
+                                      std::size_t most = std::numeric_limits<std::size_t>::max()) {
+    return hash(v, scratch, most, [](const boost::json::value& n) { return decompose_value(n); });
 }
 
 }  // namespace webcpp::json_schema::detail

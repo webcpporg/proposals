@@ -301,6 +301,17 @@ void an_integer_is_a_number() {
     agrees(text, "[]", false);
 }
 
+/** `levels` nodes, each the only member of the allOf of the one before: `levels` + 2 instructions
+ when all are taken in, a bound of each, their guard and the end. */
+std::string chain(int levels) {
+    std::string text = R"({"minimum": 1})";
+    for (int i = 1; i < levels; ++i) {
+        text.insert(0, R"({"minimum": 1, "allOf": [)");
+        text += "]}";
+    }
+    return text;
+}
+
 void true_and_false_are_folded() {
     constexpr std::string_view all = R"({"allOf": [true, {"minimum": 1}]})";
     BOOST_TEST_EQ(plan(all, true),
@@ -311,8 +322,9 @@ void true_and_false_are_folded() {
     BOOST_TEST(has(plan(all, true, plan_list::record), "all_of"));
     agrees(all, "1", true);
     agrees(all, "0", false);
-    BOOST_TEST(
-        has(plan(R"({"allOf": [{"minimum": 1}, true, {"maximum": 3}]})", true), "all_of 1 3"));
+    // of two that each keep their frame, the one that is `true` is left out
+    BOOST_TEST(has(plan(R"({"allOf": [)" + chain(63) + ", true, " + chain(63) + "]}", true),
+                   "all_of 1 3"));
     constexpr std::string_view nothing = R"({"not": false, "minimum": 1})";
     BOOST_TEST(!has(plan(nothing, true), "not"));
     BOOST_TEST(has(plan(R"({"not": true})", true), "not"));
@@ -380,17 +392,6 @@ void what_an_only_member_reads_stays_its_own() {
     BOOST_TEST(!has(plan(stays, true), "all_of"));
     agrees(stays, R"({"a": {}})", true);
     agrees(stays, R"({"a": {"a": 1}})", false);
-}
-
-/** `levels` nodes, each the only member of the allOf of the one before: `levels` + 2 instructions
- when all are taken in, a bound of each, their guard and the end. */
-std::string chain(int levels) {
-    std::string text = R"({"minimum": 1})";
-    for (int i = 1; i < levels; ++i) {
-        text.insert(0, R"({"minimum": 1, "allOf": [)");
-        text += "]}";
-    }
-    return text;
 }
 
 // Of at most 64 instructions, so that a chain of allOf does not cost a plan of the square of it.
@@ -670,6 +671,248 @@ void a_target_that_reads_or_enters_keeps_its_frame() {
     agrees(enters, "[1]", false);
 }
 
+// ---- several members of an allOf, and the property loops of one object
+
+/** How many instructions named `op` `text` has. */
+std::size_t count(std::string_view text, std::string_view op) {
+    const std::string word = " " + std::string(op) + " ";
+    std::size_t found = 0;
+    for (std::size_t at = text.find(word); at != std::string_view::npos;
+         at = text.find(word, at + 1)) {
+        ++found;
+    }
+    return found;
+}
+
+// Every member of an allOf gives place to its instructions, when all do and there are few.
+void several_members_are_taken_in() {
+    constexpr std::string_view text = R"({
+        "allOf": [{"minimum": 1}, {"maximum": 3}, {"type": "integer"}]
+    })";
+    BOOST_TEST_EQ(plan(text, true),
+                  "block 0 urn:webcpp:root#\n"
+                  "  0 assert_type_and_guard integer 2 ; urn:webcpp:root#/allOf/2/type\n"
+                  "  1 assert_minimum 1 ; urn:webcpp:root#/allOf/0/minimum\n"
+                  "  2 assert_maximum 3 ; urn:webcpp:root#/allOf/1/maximum\n"
+                  "  3 ret\n");
+    agrees(text, "2", true);
+    agrees(text, "0", false);
+    agrees(text, "4", false);
+    agrees(text, "1.5", false);
+    const std::string few = R"({"allOf": [)" + chain(30) + ", " + chain(30) + "]}";
+    const std::string many = R"({"allOf": [)" + chain(31) + ", " + chain(32) + "]}";
+    BOOST_TEST(!has(plan(few, true), "all_of"));
+    BOOST_TEST(has(plan(many, true), "all_of"));
+    agrees(many, "1", true);
+    agrees(many, "0", false);
+}
+
+/** A base with a discriminator, and one that extends it. */
+constexpr std::string_view extended = R"({
+    "$defs": {"base": {
+        "type": "object", "required": ["kind"],
+        "properties": {"kind": {"type": "string"}, "id": {"type": "integer"}}
+    }},
+    "allOf": [{"$ref": "#/$defs/base"}],
+    "required": ["size"],
+    "properties": {"kind": {"const": "box"}, "size": {"minimum": 1}, "name": {"type": "string"}}
+})";
+
+// One loop looks each member up once, in the names of both; a name of both has the checks of both.
+void the_loops_of_a_schema_and_its_base_are_one() {
+    const std::string p = plan(extended, true);
+    BOOST_TEST_EQ(count(p, "loop_properties"), 1U);
+    BOOST_TEST(has(p, "loop_properties names 4 patterns 0 additional none required 2"));
+    BOOST_TEST(!has(p, "assert_required"));
+    BOOST_TEST_EQ(count(plan(extended, true, plan_list::record), "loop_properties"), 2U);
+    agrees(extended, R"({"kind": "box", "size": 2, "id": 1, "name": "n", "other": null})", true);
+    agrees(extended, R"({"size": 2, "kind": "box"})", true);
+    agrees(extended, R"({"kind": "bag", "size": 2})", false);
+    agrees(extended, R"({"kind": 1, "size": 2})", false);
+    agrees(extended, R"({"kind": "box", "size": 0})", false);
+    agrees(extended, R"({"kind": "box", "size": 2, "id": "x"})", false);
+    agrees(extended, R"({"kind": "box", "size": 2, "name": 1})", false);
+    agrees(extended, R"({"kind": "box"})", false);
+    agrees(extended, R"({"size": 2})", false);
+    agrees(extended, "[]", false);
+}
+
+// Each loop may ask for names of its own, whichever comes first.
+void the_required_names_of_both_loops() {
+    constexpr std::string_view text = R"({
+        "allOf": [{"properties": {"a": true, "c": true}},
+                  {"required": ["b", "c"], "properties": {"b": true, "c": true}}]
+    })";
+    BOOST_TEST(
+        has(plan(text, true), "loop_properties names 3 patterns 0 additional none required 2"));
+    agrees(text, R"({"b": 1, "c": 2})", true);
+    agrees(text, R"({"a": 1, "c": 2})", false);
+    agrees(text, R"({"a": 1, "b": 2})", false);
+}
+
+// A loop that marks what it evaluates for one that reads it elsewhere is merged all the same.
+void a_loop_that_marks_and_one_that_does_not() {
+    constexpr std::string_view text = R"({
+        "$defs": {"t": {"properties": {"a": {"type": "integer"}}}},
+        "properties": {
+            "p": {"properties": {"b": true}, "allOf": [{"$ref": "#/$defs/t"}]},
+            "q": {"anyOf": [{"$ref": "#/$defs/t"}, {"type": "object"}],
+                  "unevaluatedProperties": false}
+        }
+    })";
+    BOOST_TEST_EQ(count(plan(text, true), "loop_properties"), 3U);  // the root's, p's and t's
+    agrees(text, R"({"p": {"a": 1, "b": 2}, "q": {"a": 1}})", true);
+    agrees(text, R"({"p": {"a": "x"}})", false);
+    agrees(text, R"({"q": {"b": 1}})", false);
+}
+
+// The checks of a name of both are in a block of its own, unless one of the two has none.
+void a_name_of_both_loops() {
+    constexpr std::string_view text = R"({
+        "allOf": [{"properties": {"a": {"minimum": 1}, "b": true, "c": {"type": "string"}, "d": {}}},
+                  {"properties": {"a": {"maximum": 3}, "b": {"type": "null"}, "c": true, "d": true}}]
+    })";
+    const std::string p = plan(text, true);
+    BOOST_TEST_EQ(count(p, "loop_properties"), 1U);
+    BOOST_TEST(p.find("  1 assert_minimum 1 ; urn:webcpp:root#/allOf/0/properties/a/minimum\n"
+                      "  2 assert_maximum 3 ; urn:webcpp:root#/allOf/1/properties/a/maximum\n") !=
+               std::string::npos);
+    agrees(text, R"({"a": 2, "b": null, "c": "x", "d": 1})", true);
+    agrees(text, R"({"a": 0})", false);
+    agrees(text, R"({"a": 4})", false);
+    agrees(text, R"({"b": 1})", false);
+    agrees(text, R"({"c": 1})", false);
+    BOOST_TEST_NE(p.find("block 11 "), std::string::npos);  // the one added is for `a`
+    BOOST_TEST_EQ(p.find("block 12 "), std::string::npos);
+    // two long ones are jumped to, one after the other
+    const std::string both = R"({"allOf": [{"properties": {"a": )" + chain(20) +
+                             R"(}}, {"properties": {"a": )" + chain(21) + "}}]}";
+    BOOST_TEST_EQ(count(plan(both, true), "jump"), 2U);
+    agrees(both, R"({"a": 1})", true);
+    agrees(both, R"({"a": 0})", false);
+    // the same one twice is one
+    constexpr std::string_view same = R"({
+        "$defs": {"t": {"properties": {"a": {"minimum": 1}}}},
+        "allOf": [{"$ref": "#/$defs/t"}, {"$ref": "#/$defs/t"}]
+    })";
+    BOOST_TEST_EQ(count(plan(same, true), "assert_minimum"), 1U);
+    agrees(same, R"({"a": 0})", false);
+}
+
+// What one loop applies to the members it does not list, a name of the other alone has too.
+void what_a_loop_applies_to_the_others() {
+    constexpr std::string_view closed = R"({
+        "allOf": [{"properties": {"a": {"minimum": 1}, "b": true}, "additionalProperties": false},
+                  {"properties": {"a": {"maximum": 3}, "c": true}}]
+    })";
+    BOOST_TEST(has(plan(closed, true), "loop_properties names 3 patterns 0 additional 5"));
+    agrees(closed, R"({"a": 2, "b": 1})", true);
+    agrees(closed, R"({"a": 4})", false);
+    agrees(closed, R"({"c": 1})", false);
+    agrees(closed, R"({"d": 1})", false);
+    constexpr std::string_view typed = R"({
+        "allOf": [{"properties": {"a": true}, "additionalProperties": {"type": "integer"}},
+                  {"properties": {"b": {"minimum": 1}}, "additionalProperties": {"maximum": 3}}]
+    })";
+    BOOST_TEST_EQ(count(plan(typed, true), "loop_properties"), 1U);
+    agrees(typed, R"({"a": 2, "b": 5, "c": 3})", true);
+    agrees(typed, R"({"a": 4})", false);
+    agrees(typed, R"({"b": 0})", false);
+    agrees(typed, R"({"b": 1.5})", false);
+    agrees(typed, R"({"c": 4})", false);
+    agrees(typed, R"({"c": 1.5})", false);
+    agrees(typed, R"({"a": "x"})", true);  // a string has no maximum
+}
+
+// Only a run knows which names a pattern finds, so the members no other loop lists stay with
+// theirs.
+void patterns_of_both_loops() {
+    constexpr std::string_view text = R"({
+        "allOf": [{"properties": {"a": true}, "patternProperties": {"^x": {"type": "integer"}}},
+                  {"patternProperties": {"y$": {"minimum": 1}, "^x": {"maximum": 3}}}]
+    })";
+    BOOST_TEST(has(plan(text, true), "loop_properties names 1 patterns 3 additional none"));
+    agrees(text, R"({"x": 2, "xy": 3, "ay": 7, "z": "s"})", true);
+    agrees(text, R"({"x": "s"})", false);
+    agrees(text, R"({"x": 4})", false);
+    agrees(text, R"({"xy": 0})", false);
+    constexpr std::string_view rest = R"({
+        "allOf": [{"patternProperties": {"^x": true}, "additionalProperties": false},
+                  {"properties": {"xa": {"type": "integer"}, "b": true}}]
+    })";
+    BOOST_TEST_EQ(count(plan(rest, true), "loop_properties"), 2U);
+    agrees(rest, R"({"xa": 1, "xb": "s"})", true);
+    agrees(rest, R"({"xa": "s"})", false);
+    agrees(rest, R"({"b": 1})", false);
+}
+
+// One loop is all an unevaluated keyword reads then, so no mark is left.
+void what_a_base_evaluates_needs_no_marks() {
+    constexpr std::string_view text = R"({
+        "allOf": [{"properties": {"a": {"type": "integer"}}}, {"patternProperties": {"^x": true}}],
+        "properties": {"b": true}, "unevaluatedProperties": false
+    })";
+    const std::string p = plan(text, true);
+    BOOST_TEST(has(p, "loop_properties names 2 patterns 1 additional 4"));
+    BOOST_TEST(!has(p, "loop_unevaluated_properties"));
+    BOOST_TEST(!has(p, "marks"));
+    agrees(text, R"({"a": 1, "b": 2, "x1": 3})", true);
+    agrees(text, R"({"a": "x"})", false);
+    agrees(text, R"({"c": 1})", false);
+}
+
+/** `count` schemas in an allOf, each with a property of its own and one they share. */
+std::string many_loops(int count) {
+    std::string text;
+    for (int i = 0; i < count; ++i) {
+        text += (i == 0 ? "" : ", ") + (R"({"properties": {"p)" + std::to_string(i)) +
+                R"(": {"type": "integer"}, "all": {"minimum": )" + std::to_string(i) + "}}}";
+    }
+    return R"({"allOf": [)" + text + "]}";
+}
+
+// Of at most 8 loops one is made, with at most 8 names that need a block of their own: a few
+// references to long lists of names do not make a large plan.
+void many_loops_are_not_all_merged() {
+    BOOST_TEST_EQ(count(plan(many_loops(8), true), "loop_properties"), 1U);
+    BOOST_TEST_EQ(count(plan(many_loops(10), true), "loop_properties"), 3U);
+    for (const int loops : {8, 10}) {
+        const std::string text = many_loops(loops);
+        agrees(text, R"({"p0": 1, "p7": 2, "all": 9})", true);
+        agrees(text, R"({"p7": "x"})", false);
+        agrees(text, R"({"all": 6})", false);
+    }
+    const auto shared = [](int names) {
+        std::string first;
+        std::string second;
+        for (int i = 0; i < names; ++i) {
+            const std::string name = (i == 0 ? R"("n)" : R"(, "n)") + std::to_string(i) + R"(": )";
+            first += name + R"({"minimum": 1})";
+            second += name + R"({"maximum": 3})";
+        }
+        return R"({"allOf": [{"properties": {)" + first + R"(}}, {"properties": {)" + second +
+               "}}]}";
+    };
+    BOOST_TEST_EQ(count(plan(shared(8), true), "loop_properties"), 1U);
+    BOOST_TEST_EQ(count(plan(shared(9), true), "loop_properties"), 2U);
+    for (const int names : {8, 9}) {
+        agrees(shared(names), R"({"n0": 1, "n7": 3})", true);
+        agrees(shared(names), R"({"n0": 0})", false);
+        agrees(shared(names), R"({"n7": 4})", false);
+    }
+}
+
+// The alternatives of a oneOf that fail do so by one member, as a rule, which the first loop finds.
+void the_loops_of_an_alternative_stay() {
+    constexpr std::string_view text = R"({"oneOf": [
+        {"properties": {"kind": {"const": "a"}}, "allOf": [{"properties": {"n": {"minimum": 1}}}]},
+        {"properties": {"kind": {"const": "b"}}, "allOf": [{"properties": {"n": {"minimum": 5}}}]}
+    ]})";
+    BOOST_TEST_EQ(count(plan(text, true), "loop_properties"), 4U);
+    agrees(text, R"({"n": 1, "kind": "a"})", true);
+    agrees(text, R"({"n": 1, "kind": "b"})", false);
+}
+
 // What is left of one loop is that loop's own additional or items block.
 void an_unevaluated_keyword_of_one_loop() {
     constexpr std::string_view members = R"({
@@ -802,12 +1045,12 @@ void what_only_a_run_knows_is_marked() {
     agrees(below, R"({"a": 1, "b": 2})", true);
     agrees(below, R"({"a": 1, "c": 2})", false);
     constexpr std::string_view two = R"({
-        "allOf": [{"properties": {"a": true}}], "properties": {"b": true},
-        "unevaluatedProperties": false
+        "allOf": [{"prefixItems": [{"type": "integer"}]}], "prefixItems": [true, true],
+        "unevaluatedItems": false
     })";
-    BOOST_TEST(has(plan(two, true), "loop_unevaluated_properties"));
-    agrees(two, R"({"a": 1, "b": 2})", true);
-    agrees(two, R"({"a": 1, "c": 2})", false);
+    BOOST_TEST(has(plan(two, true), "loop_unevaluated_items"));
+    agrees(two, R"([1, 2])", true);
+    agrees(two, R"([1, 2, 3])", false);
     constexpr std::string_view matches = R"({
         "prefixItems": [true], "contains": {"type": "string"}, "unevaluatedItems": false
     })";
@@ -882,6 +1125,16 @@ int main() {
     a_long_target_is_jumped_to();
     a_target_that_reaches_itself();
     a_target_that_reads_or_enters_keeps_its_frame();
+    several_members_are_taken_in();
+    the_loops_of_a_schema_and_its_base_are_one();
+    the_required_names_of_both_loops();
+    a_loop_that_marks_and_one_that_does_not();
+    a_name_of_both_loops();
+    what_a_loop_applies_to_the_others();
+    patterns_of_both_loops();
+    what_a_base_evaluates_needs_no_marks();
+    many_loops_are_not_all_merged();
+    the_loops_of_an_alternative_stay();
     an_unevaluated_keyword_of_one_loop();
     a_long_table_is_not_copied();
     many_shared_alternatives_are_not_searched();

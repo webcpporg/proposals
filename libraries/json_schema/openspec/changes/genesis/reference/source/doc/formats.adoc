@@ -80,6 +80,11 @@ throws: a `std::bad_alloc` ends the validation with `errc::not_enough_memory`,
 which does not say whose memory it was (<<json_schema-exhausted>>), and anything
 else the validation throws.
 
+A check whose time grows faster than its text, or that does much for a short one,
+also sets `work`, a function that says how many steps it takes for a text, so
+that the validation's budget counts it (<<json_schema-work>>). Without it a check
+counts one step, and one more for each 8 bytes.
+
 The default set is code a program carries only when it uses it: about 350 KB
 natively and 490 KB on wasm32-wasip2, optimized. One whose every load and
 compile names its set, or none with `.formats = {}`, leaves it out.

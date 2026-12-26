@@ -181,6 +181,16 @@ struct basic_compile_options {
     std::size_t regex_step_budget = 0;
 
     /**
+     The most steps the check of a schema against its meta-schema takes, as
+     `validate_options::work_budget` counts them; 0 for its default.
+
+     Reading the patterns has as many of its own, 10,000,000 by default. Past either the compile is
+     refused, @ref errc::work_limit. It is about the compile: a validation with the schema has the
+     budget of its own options.
+    */
+    std::uint64_t work_budget = 0;
+
+    /**
      The bounds of every pattern, given to lexical's walk: a longer or deeper pattern is
      `errc::unsupported_regex`.
 
@@ -341,6 +351,24 @@ struct basic_validate_options {
      `max_depth` counts the levels a `contentSchema` descends into as well, from the string's own.
     */
     content_depth max_content_depth{};
+
+    /**
+     The most steps a validation takes; 0 for the default, 10,000,000 and 64 more for each value of
+     the instance.
+
+     Past it the instance is invalid, with one error of kind `error_kind::work_limit` at the root.
+     The default takes `is_valid` less than 0.2 seconds of a computer of 2021 and `validate` less
+     than 0.7, in the hostile cases measured, and `validate` may keep some 30 bytes for each step:
+     the guide has the table. A search of a pattern counts when it ends, so a validation may pass
+     its budget by one.
+
+     A schema of a few hundred bytes can ask for more work than any machine has, so there is no
+     value for a validation without a budget. A higher one lets a validation that needs more finish,
+     and lets a hostile schema or instance take as much longer: raise it for those you trust.
+
+     @see "Limits", in the guide.
+    */
+    std::uint64_t work_budget = 0;
 };
 
 /** The validate options of the default traits. */
