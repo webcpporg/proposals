@@ -1,11 +1,11 @@
 {
-  "date": "2026-12-24",
+  "date": "2026-12-26",
   "runs": 5,
   "machine": {
     "cpu": "Apple M1 Pro",
     "cores": 8,
     "memory_gib": 16,
-    "os": "macOS 27.2.1",
+    "os": "macOS 27.3.1",
     "containers": {
       "engine": "podman version 6.2.1",
       "cores": 4,
@@ -17,7 +17,7 @@
     "blaze": "dabee953e78598e3bfa326ee468ee3957cfa08a5",
     "ajv": "8.17.1",
     "node": "v26.13.1",
-    "json_schema": "proposals@928abe2d",
+    "json_schema": "proposals@6f433224",
     "json_schema-linux": "GNU C++ version 16.2.0, Boost 1.92.0",
     "json_schema-native": "Clang version 21.0.0 (clang-2100.3.34.2), Boost 1.92.0",
     "json_schema-wasip2": "Clang version 23.1.0-wasi-sdk (https://github.com/llvm/llvm-project 895aa2c896ada719451be2e3673c83da8ddf1141), Boost 1.92.0",
@@ -25,12 +25,12 @@
   },
   "micro": {
     "json_schema-native": {
-      "compile": 363542,
-      "warm": 17792
+      "compile": 348750,
+      "warm": 14666
     },
     "json_schema-wasip2": {
-      "compile": 710375,
-      "warm": 28708
+      "compile": 694209,
+      "warm": 25458
     }
   },
   "results": {
@@ -38,34 +38,34 @@
       "documents": 218,
       "times": {
         "blaze": {
-          "cold": 136000,
-          "warm": 99084,
-          "compile": 7244641,
-          "parse": 656877
+          "cold": 133875,
+          "warm": 96833,
+          "compile": 7269842,
+          "parse": 658668
         },
         "ajv": {
-          "cold": 5899263,
-          "warm": 367417,
-          "compile": 65982141,
-          "parse": 652293
+          "cold": 5865173,
+          "warm": 360250,
+          "compile": 63172952,
+          "parse": 610084
         },
         "json_schema-linux": {
-          "cold": 754002,
-          "warm": 696001,
-          "compile": 852127,
-          "parse": 363209
+          "cold": 745209,
+          "warm": 674585,
+          "compile": 795376,
+          "parse": 356876
         },
         "json_schema-native": {
-          "cold": 747917,
-          "warm": 701584,
-          "compile": 746584,
-          "parse": 315417
+          "cold": 724208,
+          "warm": 697792,
+          "compile": 730750,
+          "parse": 310625
         },
         "json_schema-wasip2": {
-          "cold": 1366333,
-          "warm": 1260250,
-          "compile": 1525166,
-          "parse": 448000
+          "cold": 1324833,
+          "warm": 1286708,
+          "compile": 1384417,
+          "parse": 413458
         }
       }
     },
@@ -73,34 +73,34 @@
       "documents": 326,
       "times": {
         "blaze": {
-          "cold": 37292,
-          "warm": 22250,
-          "compile": 343751,
-          "parse": 988210
+          "cold": 38208,
+          "warm": 22667,
+          "compile": 353459,
+          "parse": 1026293
         },
         "ajv": {
-          "cold": 656876,
-          "warm": 61875,
-          "compile": 23620008,
-          "parse": 803002
+          "cold": 618167,
+          "warm": 62958,
+          "compile": 22483444,
+          "parse": 756209
         },
         "json_schema-linux": {
-          "cold": 127500,
-          "warm": 116833,
-          "compile": 247251,
-          "parse": 609127
+          "cold": 129376,
+          "warm": 114834,
+          "compile": 255417,
+          "parse": 617001
         },
         "json_schema-native": {
-          "cold": 116750,
-          "warm": 113166,
-          "compile": 234875,
-          "parse": 504583
+          "cold": 118959,
+          "warm": 113458,
+          "compile": 239417,
+          "parse": 501000
         },
         "json_schema-wasip2": {
-          "cold": 197291,
-          "warm": 196209,
-          "compile": 523250,
-          "parse": 673542
+          "cold": 210458,
+          "warm": 203209,
+          "compile": 478459,
+          "parse": 663041
         }
       }
     },
@@ -108,34 +108,34 @@
       "documents": 380,
       "times": {
         "blaze": {
-          "cold": 46750,
-          "warm": 29958,
-          "compile": 981003,
-          "parse": 726502
+          "cold": 49042,
+          "warm": 30500,
+          "compile": 1016960,
+          "parse": 746709
         },
         "ajv": {
-          "cold": 1384753,
-          "warm": 204708,
-          "compile": 31314317,
-          "parse": 602959
+          "cold": 1370501,
+          "warm": 202125,
+          "compile": 29605744,
+          "parse": 568709
         },
         "json_schema-linux": {
-          "cold": 183376,
-          "warm": 174542,
-          "compile": 301959,
-          "parse": 325626
+          "cold": 148458,
+          "warm": 139792,
+          "compile": 312375,
+          "parse": 332876
         },
         "json_schema-native": {
-          "cold": 177917,
-          "warm": 174250,
-          "compile": 285416,
-          "parse": 281292
+          "cold": 148333,
+          "warm": 143167,
+          "compile": 293917,
+          "parse": 282917
         },
         "json_schema-wasip2": {
-          "cold": 304916,
-          "warm": 304292,
-          "compile": 580750,
-          "parse": 392333
+          "cold": 271041,
+          "warm": 265917,
+          "compile": 564584,
+          "parse": 398333
         }
       }
     },
@@ -143,34 +143,34 @@
       "documents": 496,
       "times": {
         "blaze": {
-          "cold": 398834,
-          "warm": 298625,
-          "compile": 5027928,
-          "parse": 3743966
+          "cold": 409292,
+          "warm": 309959,
+          "compile": 5170173,
+          "parse": 3859713
         },
         "ajv": {
-          "cold": 13626321,
-          "warm": 6896681,
-          "compile": 60301629,
-          "parse": 4845135
+          "cold": 14683185,
+          "warm": 6592299,
+          "compile": 55267151,
+          "parse": 4154546
         },
         "json_schema-linux": {
-          "cold": 2804631,
-          "warm": 2587881,
-          "compile": 700085,
-          "parse": 2426922
+          "cold": 2823004,
+          "warm": 2604295,
+          "compile": 706751,
+          "parse": 2339211
         },
         "json_schema-native": {
-          "cold": 2439125,
-          "warm": 2402291,
-          "compile": 655000,
-          "parse": 1731291
+          "cold": 2440292,
+          "warm": 2394166,
+          "compile": 645916,
+          "parse": 1719375
         },
         "json_schema-wasip2": {
-          "cold": 5109125,
-          "warm": 5028584,
-          "compile": 1216208,
-          "parse": 2222834
+          "cold": 5199709,
+          "warm": 5140250,
+          "compile": 1196167,
+          "parse": 2198791
         }
       }
     },
@@ -178,34 +178,34 @@
       "documents": 742,
       "times": {
         "blaze": {
-          "cold": 2254047,
-          "warm": 1967379,
-          "compile": 12025734,
-          "parse": 14420740
+          "cold": 2073002,
+          "warm": 1877419,
+          "compile": 12081431,
+          "parse": 14350725
         },
         "ajv": {
-          "cold": 49911481,
-          "warm": 13800404,
-          "compile": 108297356,
-          "parse": 10898065
+          "cold": 49011185,
+          "warm": 13075641,
+          "compile": 103493627,
+          "parse": 10737430
         },
         "json_schema-linux": {
-          "cold": 28320269,
-          "warm": 28063935,
-          "compile": 958418,
-          "parse": 7863600
+          "cold": 27892409,
+          "warm": 27852576,
+          "compile": 966292,
+          "parse": 7526801
         },
         "json_schema-native": {
-          "cold": 25626791,
-          "warm": 25494000,
-          "compile": 921875,
-          "parse": 5774375
+          "cold": 24408042,
+          "warm": 24336667,
+          "compile": 924042,
+          "parse": 5846042
         },
         "json_schema-wasip2": {
-          "cold": 51325083,
-          "warm": 51650917,
-          "compile": 1828083,
-          "parse": 8270167
+          "cold": 50841250,
+          "warm": 50907334,
+          "compile": 1740833,
+          "parse": 8044083
         }
       }
     },
@@ -213,29 +213,29 @@
       "documents": 2462,
       "times": {
         "blaze": {
-          "cold": 182709,
-          "warm": 111208,
-          "compile": 755002,
-          "parse": 7495099
+          "cold": 194750,
+          "warm": 102917,
+          "compile": 803834,
+          "parse": 7648467
         },
         "ajv": null,
         "json_schema-linux": {
-          "cold": 645918,
-          "warm": 605543,
-          "compile": 306668,
-          "parse": 3872092
+          "cold": 637334,
+          "warm": 585125,
+          "compile": 298751,
+          "parse": 3901713
         },
         "json_schema-native": {
-          "cold": 590250,
-          "warm": 584834,
-          "compile": 285667,
-          "parse": 2949959
+          "cold": 590292,
+          "warm": 574583,
+          "compile": 293167,
+          "parse": 2867750
         },
         "json_schema-wasip2": {
-          "cold": 1014708,
-          "warm": 1001750,
-          "compile": 609416,
-          "parse": 4495666
+          "cold": 1024542,
+          "warm": 1015167,
+          "compile": 556416,
+          "parse": 4127625
         }
       }
     },
@@ -243,34 +243,34 @@
       "documents": 138,
       "times": {
         "blaze": {
-          "cold": 116625,
+          "cold": 116583,
           "warm": 75375,
-          "compile": 6304972,
-          "parse": 347001
+          "compile": 6300091,
+          "parse": 332251
         },
         "ajv": {
-          "cold": 13876029,
-          "warm": 1107585,
-          "compile": 91020153,
-          "parse": 204501
+          "cold": 11492222,
+          "warm": 837918,
+          "compile": 75929259,
+          "parse": 189792
         },
         "json_schema-linux": {
-          "cold": 811252,
-          "warm": 782752,
-          "compile": 1171419,
-          "parse": 167875
+          "cold": 824168,
+          "warm": 750667,
+          "compile": 1015251,
+          "parse": 174292
         },
         "json_schema-native": {
-          "cold": 823917,
-          "warm": 814250,
-          "compile": 1031417,
-          "parse": 127875
+          "cold": 789167,
+          "warm": 771125,
+          "compile": 938375,
+          "parse": 119084
         },
         "json_schema-wasip2": {
-          "cold": 1411416,
-          "warm": 1390875,
-          "compile": 2083916,
-          "parse": 224167
+          "cold": 1407500,
+          "warm": 1388916,
+          "compile": 1745459,
+          "parse": 185666
         }
       }
     },
@@ -278,34 +278,34 @@
       "documents": 801,
       "times": {
         "blaze": {
-          "cold": 316084,
-          "warm": 228459,
-          "compile": 9409104,
-          "parse": 4884719
+          "cold": 296875,
+          "warm": 223417,
+          "compile": 8393302,
+          "parse": 4565339
         },
         "ajv": {
-          "cold": 10986690,
-          "warm": 2984548,
-          "compile": 79480670,
-          "parse": 4566427
+          "cold": 9829096,
+          "warm": 2871254,
+          "compile": 66451748,
+          "parse": 3957255
         },
         "json_schema-linux": {
-          "cold": 4075842,
-          "warm": 3930509,
-          "compile": 1233877,
-          "parse": 2540047
+          "cold": 3961588,
+          "warm": 3906713,
+          "compile": 1112209,
+          "parse": 2349378
         },
         "json_schema-native": {
-          "cold": 3494459,
-          "warm": 3253542,
-          "compile": 1053917,
-          "parse": 1953625
+          "cold": 3160667,
+          "warm": 3117583,
+          "compile": 1038458,
+          "parse": 1902000
         },
         "json_schema-wasip2": {
-          "cold": 7038125,
-          "warm": 7099458,
-          "compile": 2159291,
-          "parse": 3262875
+          "cold": 6955667,
+          "warm": 6902125,
+          "compile": 1952542,
+          "parse": 3078500
         }
       }
     },
@@ -313,34 +313,34 @@
       "documents": 601,
       "times": {
         "blaze": {
-          "cold": 68917,
-          "warm": 29750,
-          "compile": 1508962,
-          "parse": 925836
+          "cold": 67209,
+          "warm": 30166,
+          "compile": 1432501,
+          "parse": 918585
         },
         "ajv": {
-          "cold": 5286219,
-          "warm": 2307963,
-          "compile": 51533027,
-          "parse": 2247671
+          "cold": 4728630,
+          "warm": 2155044,
+          "compile": 43201261,
+          "parse": 1855294
         },
         "json_schema-linux": {
-          "cold": 355126,
-          "warm": 319959,
-          "compile": 372751,
-          "parse": 506293
+          "cold": 339959,
+          "warm": 291042,
+          "compile": 376501,
+          "parse": 480834
         },
         "json_schema-native": {
-          "cold": 358666,
-          "warm": 337833,
-          "compile": 352500,
-          "parse": 409500
+          "cold": 326792,
+          "warm": 307917,
+          "compile": 350375,
+          "parse": 392250
         },
         "json_schema-wasip2": {
-          "cold": 553375,
-          "warm": 536709,
-          "compile": 762084,
-          "parse": 580959
+          "cold": 516417,
+          "warm": 497833,
+          "compile": 655375,
+          "parse": 531834
         }
       }
     },
@@ -348,34 +348,34 @@
       "documents": 777,
       "times": {
         "blaze": {
-          "cold": 222584,
-          "warm": 152001,
-          "compile": 2679589,
-          "parse": 2181255
+          "cold": 218708,
+          "warm": 145083,
+          "compile": 2655462,
+          "parse": 2130877
         },
         "ajv": {
-          "cold": 5026136,
-          "warm": 1160503,
-          "compile": 39640751,
-          "parse": 3102923
+          "cold": 3745255,
+          "warm": 1123543,
+          "compile": 34351209,
+          "parse": 2633295
         },
         "json_schema-linux": {
-          "cold": 1170502,
-          "warm": 1122711,
-          "compile": 449210,
-          "parse": 1258753
+          "cold": 1165002,
+          "warm": 1063293,
+          "compile": 445833,
+          "parse": 1259960
         },
         "json_schema-native": {
-          "cold": 1052500,
-          "warm": 1009625,
-          "compile": 438583,
-          "parse": 1074958
+          "cold": 1022916,
+          "warm": 989333,
+          "compile": 429625,
+          "parse": 1015500
         },
         "json_schema-wasip2": {
-          "cold": 2065834,
-          "warm": 1997917,
-          "compile": 911833,
-          "parse": 1347958
+          "cold": 2038750,
+          "warm": 1981166,
+          "compile": 851917,
+          "parse": 1321041
         }
       }
     },
@@ -383,34 +383,34 @@
       "documents": 528,
       "times": {
         "blaze": {
-          "cold": 149750,
-          "warm": 111542,
-          "compile": 1159419,
-          "parse": 2222005
+          "cold": 149791,
+          "warm": 109125,
+          "compile": 1138001,
+          "parse": 2170753
         },
         "ajv": {
-          "cold": 2257213,
-          "warm": 533501,
-          "compile": 28299060,
-          "parse": 1907171
+          "cold": 2168545,
+          "warm": 504251,
+          "compile": 26390533,
+          "parse": 1686544
         },
         "json_schema-linux": {
-          "cold": 813210,
-          "warm": 770294,
-          "compile": 331584,
-          "parse": 1105044
+          "cold": 814626,
+          "warm": 761126,
+          "compile": 331751,
+          "parse": 1116126
         },
         "json_schema-native": {
-          "cold": 851500,
-          "warm": 844333,
-          "compile": 311417,
-          "parse": 851291
+          "cold": 842709,
+          "warm": 827416,
+          "compile": 312000,
+          "parse": 839042
         },
         "json_schema-wasip2": {
-          "cold": 1639458,
-          "warm": 1622666,
-          "compile": 633916,
-          "parse": 1243500
+          "cold": 1624000,
+          "warm": 1610583,
+          "compile": 582833,
+          "parse": 1175916
         }
       }
     },
@@ -418,34 +418,34 @@
       "documents": 563,
       "times": {
         "blaze": {
-          "cold": 3592424,
-          "warm": 3275090,
-          "compile": 1402003,
-          "parse": 41261088
+          "cold": 3263879,
+          "warm": 2863129,
+          "compile": 1288210,
+          "parse": 38057255
         },
         "ajv": {
-          "cold": 53540781,
-          "warm": 28979645,
-          "compile": 34593407,
-          "parse": 34000115
+          "cold": 48807935,
+          "warm": 27547784,
+          "compile": 30627621,
+          "parse": 30824746
         },
         "json_schema-linux": {
-          "cold": 14134489,
-          "warm": 13768571,
-          "compile": 356709,
-          "parse": 26512515
+          "cold": 13276308,
+          "warm": 13158058,
+          "compile": 329459,
+          "parse": 25000864
         },
         "json_schema-native": {
-          "cold": 14684958,
-          "warm": 14475625,
-          "compile": 330666,
-          "parse": 19509792
+          "cold": 14099833,
+          "warm": 13866459,
+          "compile": 334000,
+          "parse": 19040500
         },
         "json_schema-wasip2": {
-          "cold": 25264417,
-          "warm": 25286541,
-          "compile": 661292,
-          "parse": 26691000
+          "cold": 24164667,
+          "warm": 23994125,
+          "compile": 642041,
+          "parse": 26028792
         }
       }
     },
@@ -453,34 +453,34 @@
       "documents": 871,
       "times": {
         "blaze": {
-          "cold": 384542,
-          "warm": 322209,
-          "compile": 2163380,
-          "parse": 4199384
+          "cold": 387501,
+          "warm": 328084,
+          "compile": 2130045,
+          "parse": 4195839
         },
         "ajv": {
-          "cold": 8398351,
-          "warm": 1920338,
-          "compile": 39652960,
-          "parse": 4691927
+          "cold": 8314052,
+          "warm": 1832502,
+          "compile": 36996212,
+          "parse": 4337380
         },
         "json_schema-linux": {
-          "cold": 1934796,
-          "warm": 1865254,
-          "compile": 423418,
-          "parse": 2417297
+          "cold": 1972711,
+          "warm": 1855835,
+          "compile": 427667,
+          "parse": 2418253
         },
         "json_schema-native": {
-          "cold": 1915208,
-          "warm": 1893750,
-          "compile": 420125,
-          "parse": 1905625
+          "cold": 1893625,
+          "warm": 1871667,
+          "compile": 418792,
+          "parse": 1879750
         },
         "json_schema-wasip2": {
-          "cold": 3334667,
-          "warm": 3347041,
-          "compile": 907834,
-          "parse": 2591375
+          "cold": 3424750,
+          "warm": 3375542,
+          "compile": 855625,
+          "parse": 2550583
         }
       }
     },
@@ -488,34 +488,34 @@
       "documents": 500,
       "times": {
         "blaze": {
-          "cold": 6165347,
-          "warm": 6033680,
-          "compile": 6756640,
-          "parse": 270047703
+          "cold": 5796299,
+          "warm": 5703632,
+          "compile": 6630591,
+          "parse": 266905578
         },
         "ajv": {
-          "cold": 206622150,
-          "warm": 15601200,
-          "compile": 78934794,
-          "parse": 161178053
+          "cold": 206135753,
+          "warm": 15057477,
+          "compile": 78417137,
+          "parse": 148133640
         },
         "json_schema-linux": {
-          "cold": 91976697,
-          "warm": 92411614,
-          "compile": 557917,
-          "parse": 77647166
+          "cold": 87289398,
+          "warm": 88124733,
+          "compile": 540543,
+          "parse": 73190548
         },
         "json_schema-native": {
-          "cold": 86787042,
-          "warm": 85259917,
-          "compile": 530125,
-          "parse": 59301500
+          "cold": 83833875,
+          "warm": 83394000,
+          "compile": 525417,
+          "parse": 57197584
         },
         "json_schema-wasip2": {
-          "cold": 153667792,
-          "warm": 153429375,
-          "compile": 1072000,
-          "parse": 71116625
+          "cold": 159789917,
+          "warm": 159476709,
+          "compile": 1055208,
+          "parse": 69445958
         }
       }
     },
@@ -523,34 +523,34 @@
       "documents": 639,
       "times": {
         "blaze": {
-          "cold": 127125,
-          "warm": 91126,
-          "compile": 2258839,
-          "parse": 1859712
+          "cold": 123333,
+          "warm": 88583,
+          "compile": 1971335,
+          "parse": 1924877
         },
         "ajv": {
-          "cold": 3216257,
-          "warm": 521834,
-          "compile": 42366382,
-          "parse": 1545295
+          "cold": 3086628,
+          "warm": 502334,
+          "compile": 35711585,
+          "parse": 1404460
         },
         "json_schema-linux": {
-          "cold": 511792,
-          "warm": 459459,
-          "compile": 454251,
-          "parse": 1036211
+          "cold": 506417,
+          "warm": 452625,
+          "compile": 411959,
+          "parse": 1022960
         },
         "json_schema-native": {
-          "cold": 515500,
-          "warm": 495000,
-          "compile": 399041,
-          "parse": 843791
+          "cold": 513209,
+          "warm": 491667,
+          "compile": 392666,
+          "parse": 850000
         },
         "json_schema-wasip2": {
-          "cold": 927958,
-          "warm": 886208,
-          "compile": 909833,
-          "parse": 1164959
+          "cold": 952250,
+          "warm": 911583,
+          "compile": 803917,
+          "parse": 1105917
         }
       }
     },
@@ -558,34 +558,34 @@
       "documents": 3884,
       "times": {
         "blaze": {
-          "cold": 254251,
-          "warm": 202459,
-          "compile": 470459,
-          "parse": 7470183
+          "cold": 248542,
+          "warm": 195292,
+          "compile": 454168,
+          "parse": 7534343
         },
         "ajv": {
-          "cold": 2450547,
-          "warm": 1159044,
-          "compile": 22822507,
-          "parse": 6030847
+          "cold": 2339837,
+          "warm": 1127293,
+          "compile": 21919319,
+          "parse": 5565340
         },
         "json_schema-linux": {
-          "cold": 2228630,
-          "warm": 2153588,
-          "compile": 254792,
-          "parse": 4612718
+          "cold": 2252044,
+          "warm": 2161794,
+          "compile": 262501,
+          "parse": 4741881
         },
         "json_schema-native": {
-          "cold": 2362041,
-          "warm": 2383917,
-          "compile": 261833,
-          "parse": 3605292
+          "cold": 2372541,
+          "warm": 2365542,
+          "compile": 260916,
+          "parse": 3551334
         },
         "json_schema-wasip2": {
-          "cold": 4046458,
-          "warm": 4097583,
-          "compile": 514292,
-          "parse": 4838834
+          "cold": 4288500,
+          "warm": 4289333,
+          "compile": 496166,
+          "parse": 4799083
         }
       }
     },
@@ -593,34 +593,34 @@
       "documents": 796,
       "times": {
         "blaze": {
-          "cold": 32417,
-          "warm": 24208,
-          "compile": 316167,
-          "parse": 2222879
+          "cold": 32333,
+          "warm": 24041,
+          "compile": 294834,
+          "parse": 2229169
         },
         "ajv": {
-          "cold": 937710,
-          "warm": 159333,
-          "compile": 22401256,
-          "parse": 3534758
+          "cold": 922626,
+          "warm": 156875,
+          "compile": 21508818,
+          "parse": 3457921
         },
         "json_schema-linux": {
-          "cold": 340418,
-          "warm": 323375,
-          "compile": 241417,
-          "parse": 1471837
+          "cold": 359167,
+          "warm": 332251,
+          "compile": 249751,
+          "parse": 1534419
         },
         "json_schema-native": {
-          "cold": 335166,
-          "warm": 333541,
-          "compile": 233250,
-          "parse": 1236167
+          "cold": 347625,
+          "warm": 342167,
+          "compile": 235583,
+          "parse": 1217417
         },
         "json_schema-wasip2": {
-          "cold": 610584,
-          "warm": 614666,
-          "compile": 485459,
-          "parse": 1550250
+          "cold": 651458,
+          "warm": 644958,
+          "compile": 459292,
+          "parse": 1524625
         }
       }
     },
@@ -628,34 +628,34 @@
       "documents": 870,
       "times": {
         "blaze": {
-          "cold": 48167,
-          "warm": 37709,
-          "compile": 698418,
-          "parse": 1038252
+          "cold": 49458,
+          "warm": 38959,
+          "compile": 727751,
+          "parse": 1020627
         },
         "ajv": {
-          "cold": 1111794,
-          "warm": 186417,
-          "compile": 25600471,
-          "parse": 634334
+          "cold": 1093793,
+          "warm": 189167,
+          "compile": 24915988,
+          "parse": 670376
         },
         "json_schema-linux": {
-          "cold": 486210,
-          "warm": 448584,
-          "compile": 283542,
-          "parse": 502459
+          "cold": 325167,
+          "warm": 299875,
+          "compile": 296500,
+          "parse": 506084
         },
         "json_schema-native": {
-          "cold": 473250,
-          "warm": 468292,
-          "compile": 263959,
-          "parse": 416291
+          "cold": 321292,
+          "warm": 315625,
+          "compile": 270209,
+          "parse": 406667
         },
         "json_schema-wasip2": {
-          "cold": 774166,
-          "warm": 779458,
-          "compile": 558375,
-          "parse": 594250
+          "cold": 580958,
+          "warm": 567167,
+          "compile": 514334,
+          "parse": 576667
         }
       }
     },
@@ -663,34 +663,34 @@
       "documents": 593,
       "times": {
         "blaze": {
-          "cold": 143334,
-          "warm": 93625,
-          "compile": 5440345,
-          "parse": 1156669
+          "cold": 147501,
+          "warm": 92083,
+          "compile": 5463299,
+          "parse": 1196626
         },
         "ajv": {
-          "cold": 8791644,
-          "warm": 3694841,
-          "compile": 50205982,
-          "parse": 1324045
+          "cold": 8563011,
+          "warm": 3546504,
+          "compile": 47829017,
+          "parse": 1314252
         },
         "json_schema-linux": {
-          "cold": 971877,
-          "warm": 900918,
-          "compile": 1212919,
-          "parse": 574293
+          "cold": 813751,
+          "warm": 701834,
+          "compile": 1234626,
+          "parse": 578293
         },
         "json_schema-native": {
-          "cold": 808083,
-          "warm": 774458,
-          "compile": 1156208,
-          "parse": 464917
+          "cold": 617333,
+          "warm": 584209,
+          "compile": 1153666,
+          "parse": 461833
         },
         "json_schema-wasip2": {
-          "cold": 1538666,
-          "warm": 1520292,
-          "compile": 2435875,
-          "parse": 670583
+          "cold": 1277625,
+          "warm": 1226333,
+          "compile": 2397166,
+          "parse": 665000
         }
       }
     },
@@ -698,34 +698,34 @@
       "documents": 469,
       "times": {
         "blaze": {
-          "cold": 139709,
-          "warm": 103208,
-          "compile": 1402836,
-          "parse": 1729462
+          "cold": 142042,
+          "warm": 98291,
+          "compile": 1388418,
+          "parse": 1759211
         },
         "ajv": {
-          "cold": 4428051,
-          "warm": 2980131,
-          "compile": 30684857,
-          "parse": 3907175
+          "cold": 4303255,
+          "warm": 2913212,
+          "compile": 29568828,
+          "parse": 3834963
         },
         "json_schema-linux": {
-          "cold": 854877,
-          "warm": 791752,
-          "compile": 360626,
-          "parse": 1308337
+          "cold": 871293,
+          "warm": 793668,
+          "compile": 365376,
+          "parse": 1287959
         },
         "json_schema-native": {
-          "cold": 858583,
-          "warm": 833458,
-          "compile": 342209,
-          "parse": 929125
+          "cold": 856625,
+          "warm": 829042,
+          "compile": 342250,
+          "parse": 915334
         },
         "json_schema-wasip2": {
-          "cold": 1234916,
-          "warm": 1224042,
-          "compile": 665125,
-          "parse": 1135333
+          "cold": 1286250,
+          "warm": 1257250,
+          "compile": 653333,
+          "parse": 1128416
         }
       }
     },
@@ -743,34 +743,34 @@
       "documents": 555,
       "times": {
         "blaze": {
-          "cold": 250542,
-          "warm": 166376,
-          "compile": 10116813,
-          "parse": 1688379
+          "cold": 242208,
+          "warm": 160792,
+          "compile": 9994762,
+          "parse": 1690210
         },
         "ajv": {
-          "cold": 9488645,
-          "warm": 1994963,
-          "compile": 70295734,
-          "parse": 1631754
+          "cold": 9370887,
+          "warm": 1953878,
+          "compile": 68631459,
+          "parse": 1633627
         },
         "json_schema-linux": {
-          "cold": 1132128,
-          "warm": 1034336,
-          "compile": 990753,
-          "parse": 831501
+          "cold": 1156376,
+          "warm": 1010418,
+          "compile": 1030710,
+          "parse": 870918
         },
         "json_schema-native": {
-          "cold": 1029042,
-          "warm": 972000,
-          "compile": 933584,
-          "parse": 683333
+          "cold": 1014208,
+          "warm": 954709,
+          "compile": 925125,
+          "parse": 681292
         },
         "json_schema-wasip2": {
-          "cold": 2038375,
-          "warm": 1932250,
-          "compile": 1855792,
-          "parse": 1006750
+          "cold": 1992916,
+          "warm": 1928083,
+          "compile": 1738625,
+          "parse": 937584
         }
       }
     },
@@ -778,34 +778,34 @@
       "documents": 766,
       "times": {
         "blaze": {
-          "cold": 134750,
-          "warm": 79250,
-          "compile": 774460,
-          "parse": 1322169
+          "cold": 133833,
+          "warm": 78334,
+          "compile": 755542,
+          "parse": 1346168
         },
         "ajv": {
-          "cold": 1210794,
-          "warm": 369626,
-          "compile": 25601596,
-          "parse": 1392920
+          "cold": 1200251,
+          "warm": 363376,
+          "compile": 25050781,
+          "parse": 1276877
         },
         "json_schema-linux": {
-          "cold": 336918,
-          "warm": 310167,
-          "compile": 269917,
-          "parse": 612168
+          "cold": 342792,
+          "warm": 306917,
+          "compile": 290917,
+          "parse": 650959
         },
         "json_schema-native": {
-          "cold": 347542,
-          "warm": 334000,
-          "compile": 267833,
-          "parse": 543833
+          "cold": 345458,
+          "warm": 330458,
+          "compile": 269250,
+          "parse": 529000
         },
         "json_schema-wasip2": {
-          "cold": 547583,
-          "warm": 542875,
-          "compile": 552125,
-          "parse": 749083
+          "cold": 583000,
+          "warm": 567417,
+          "compile": 529125,
+          "parse": 736292
         }
       }
     },
@@ -813,34 +813,34 @@
       "documents": 534,
       "times": {
         "blaze": {
-          "cold": 94459,
-          "warm": 67208,
-          "compile": 2695297,
-          "parse": 1583379
+          "cold": 93792,
+          "warm": 67917,
+          "compile": 2704629,
+          "parse": 1613127
         },
         "ajv": {
-          "cold": 3281715,
-          "warm": 467126,
-          "compile": 35542493,
-          "parse": 1358003
+          "cold": 3117879,
+          "warm": 453375,
+          "compile": 35461918,
+          "parse": 1364210
         },
         "json_schema-linux": {
-          "cold": 425376,
-          "warm": 400959,
-          "compile": 427209,
-          "parse": 879336
+          "cold": 440834,
+          "warm": 413959,
+          "compile": 439500,
+          "parse": 891001
         },
         "json_schema-native": {
-          "cold": 455292,
-          "warm": 436542,
-          "compile": 416042,
-          "parse": 692541
+          "cold": 455084,
+          "warm": 437541,
+          "compile": 428084,
+          "parse": 695416
         },
         "json_schema-wasip2": {
-          "cold": 794584,
-          "warm": 803292,
-          "compile": 790583,
-          "parse": 949584
+          "cold": 884375,
+          "warm": 853875,
+          "compile": 852500,
+          "parse": 990292
         }
       }
     },
@@ -848,34 +848,34 @@
       "documents": 461,
       "times": {
         "blaze": {
-          "cold": 100292,
-          "warm": 59042,
-          "compile": 2272838,
-          "parse": 1560212
+          "cold": 95875,
+          "warm": 60958,
+          "compile": 2270128,
+          "parse": 1590293
         },
         "ajv": {
-          "cold": 2963590,
-          "warm": 1278211,
-          "compile": 33774905,
-          "parse": 1971087
+          "cold": 2935712,
+          "warm": 1270627,
+          "compile": 33236332,
+          "parse": 1944252
         },
         "json_schema-linux": {
-          "cold": 527210,
-          "warm": 488334,
-          "compile": 397751,
-          "parse": 1004378
+          "cold": 565376,
+          "warm": 489042,
+          "compile": 404625,
+          "parse": 1026126
         },
         "json_schema-native": {
-          "cold": 534083,
-          "warm": 507875,
-          "compile": 389625,
-          "parse": 766625
+          "cold": 543083,
+          "warm": 507208,
+          "compile": 382459,
+          "parse": 756208
         },
         "json_schema-wasip2": {
-          "cold": 1090750,
-          "warm": 1066792,
-          "compile": 727375,
-          "parse": 931667
+          "cold": 1120541,
+          "warm": 1095750,
+          "compile": 708375,
+          "parse": 926209
         }
       }
     },
@@ -883,29 +883,29 @@
       "documents": 507,
       "times": {
         "blaze": {
-          "cold": 14052489,
-          "warm": 14023238,
-          "compile": 11155815,
-          "parse": 198489800
+          "cold": 13586725,
+          "warm": 13332267,
+          "compile": 10641888,
+          "parse": 185960478
         },
         "ajv": null,
         "json_schema-linux": {
-          "cold": 110047986,
-          "warm": 110146110,
-          "compile": 1344461,
-          "parse": 121652843
+          "cold": 99200372,
+          "warm": 99007663,
+          "compile": 1239169,
+          "parse": 116756726
         },
         "json_schema-native": {
-          "cold": 97272542,
-          "warm": 95569209,
-          "compile": 1344500,
-          "parse": 97708125
+          "cold": 85077625,
+          "warm": 83699334,
+          "compile": 1244083,
+          "parse": 95196083
         },
         "json_schema-wasip2": {
-          "cold": 200861125,
-          "warm": 200473000,
-          "compile": 2374792,
-          "parse": 126614250
+          "cold": 182174792,
+          "warm": 181288292,
+          "compile": 2304333,
+          "parse": 123893625
         }
       }
     },
@@ -913,34 +913,34 @@
       "documents": 871,
       "times": {
         "blaze": {
-          "cold": 252833,
-          "warm": 200626,
-          "compile": 1110794,
-          "parse": 3383840
+          "cold": 256917,
+          "warm": 195750,
+          "compile": 1098126,
+          "parse": 3321213
         },
         "ajv": {
-          "cold": 11454067,
-          "warm": 3491757,
-          "compile": 31866610,
-          "parse": 2748048
+          "cold": 11201389,
+          "warm": 3382712,
+          "compile": 30328246,
+          "parse": 2596212
         },
         "json_schema-linux": {
-          "cold": 1106586,
-          "warm": 1084836,
-          "compile": 548709,
-          "parse": 1903462
+          "cold": 1150835,
+          "warm": 1062376,
+          "compile": 351834,
+          "parse": 1821835
         },
         "json_schema-native": {
-          "cold": 1157042,
-          "warm": 1164125,
-          "compile": 585416,
-          "parse": 1479959
+          "cold": 1167375,
+          "warm": 1152375,
+          "compile": 338583,
+          "parse": 1431416
         },
         "json_schema-wasip2": {
-          "cold": 1918500,
-          "warm": 1946542,
-          "compile": 1283500,
-          "parse": 2062917
+          "cold": 2000875,
+          "warm": 1991041,
+          "compile": 635833,
+          "parse": 1968167
         }
       }
     },
@@ -948,34 +948,34 @@
       "documents": 3792,
       "times": {
         "blaze": {
-          "cold": 471001,
-          "warm": 361459,
-          "compile": 1861546,
-          "parse": 7851142
+          "cold": 429209,
+          "warm": 344709,
+          "compile": 1675418,
+          "parse": 7531259
         },
         "ajv": {
-          "cold": 10817315,
-          "warm": 2245088,
-          "compile": 40079669,
-          "parse": 9274353
+          "cold": 8554135,
+          "warm": 2105503,
+          "compile": 31528497,
+          "parse": 7764926
         },
         "json_schema-linux": {
-          "cold": 1892004,
-          "warm": 1806796,
-          "compile": 387376,
-          "parse": 4589843
+          "cold": 1819586,
+          "warm": 1727627,
+          "compile": 355792,
+          "parse": 4133672
         },
         "json_schema-native": {
-          "cold": 1868458,
-          "warm": 1845250,
-          "compile": 368833,
-          "parse": 3472083
+          "cold": 1780375,
+          "warm": 1753209,
+          "compile": 350334,
+          "parse": 3284917
         },
         "json_schema-wasip2": {
-          "cold": 3091583,
-          "warm": 3010333,
-          "compile": 794625,
-          "parse": 4821500
+          "cold": 3062417,
+          "warm": 3054667,
+          "compile": 651417,
+          "parse": 4474292
         }
       }
     },
@@ -983,34 +983,34 @@
       "documents": 556,
       "times": {
         "blaze": {
-          "cold": 68250,
-          "warm": 40959,
-          "compile": 816085,
-          "parse": 2354380
+          "cold": 63541,
+          "warm": 42333,
+          "compile": 770668,
+          "parse": 2392420
         },
         "ajv": {
-          "cold": 2815090,
-          "warm": 182542,
-          "compile": 33404155,
-          "parse": 1717712
+          "cold": 2111128,
+          "warm": 173583,
+          "compile": 25581115,
+          "parse": 1473085
         },
         "json_schema-linux": {
-          "cold": 429584,
-          "warm": 377835,
-          "compile": 315292,
-          "parse": 1215128
+          "cold": 407001,
+          "warm": 373292,
+          "compile": 291792,
+          "parse": 1182793
         },
         "json_schema-native": {
-          "cold": 399083,
-          "warm": 398416,
-          "compile": 288583,
-          "parse": 970959
+          "cold": 389084,
+          "warm": 377583,
+          "compile": 269834,
+          "parse": 929042
         },
         "json_schema-wasip2": {
-          "cold": 737875,
-          "warm": 645834,
-          "compile": 658250,
-          "parse": 1389209
+          "cold": 675125,
+          "warm": 667958,
+          "compile": 510417,
+          "parse": 1250666
         }
       }
     },
@@ -1018,34 +1018,34 @@
       "documents": 460,
       "times": {
         "blaze": {
-          "cold": 51750,
-          "warm": 27834,
-          "compile": 736709,
-          "parse": 1050127
+          "cold": 45083,
+          "warm": 28750,
+          "compile": 681626,
+          "parse": 905251
         },
         "ajv": {
-          "cold": 1045419,
-          "warm": 150042,
-          "compile": 32135652,
-          "parse": 710210
+          "cold": 987001,
+          "warm": 139334,
+          "compile": 26049449,
+          "parse": 623376
         },
         "json_schema-linux": {
-          "cold": 312001,
-          "warm": 308917,
-          "compile": 357834,
-          "parse": 702044
+          "cold": 256292,
+          "warm": 230625,
+          "compile": 297542,
+          "parse": 592792
         },
         "json_schema-native": {
-          "cold": 317291,
-          "warm": 310416,
-          "compile": 282708,
-          "parse": 539667
+          "cold": 258208,
+          "warm": 247958,
+          "compile": 282084,
+          "parse": 507792
         },
         "json_schema-wasip2": {
-          "cold": 544209,
-          "warm": 507208,
-          "compile": 640250,
-          "parse": 735125
+          "cold": 455167,
+          "warm": 444958,
+          "compile": 522459,
+          "parse": 662833
         }
       }
     },
@@ -1053,34 +1053,34 @@
       "documents": 562,
       "times": {
         "blaze": {
-          "cold": 127917,
-          "warm": 91333,
-          "compile": 2089338,
-          "parse": 1766004
+          "cold": 126292,
+          "warm": 87000,
+          "compile": 1989544,
+          "parse": 1645669
         },
         "ajv": {
-          "cold": 2792756,
-          "warm": 670376,
-          "compile": 33209988,
-          "parse": 1457045
+          "cold": 2594503,
+          "warm": 621584,
+          "compile": 29922828,
+          "parse": 1542127
         },
         "json_schema-linux": {
-          "cold": 664251,
-          "warm": 625376,
-          "compile": 405292,
-          "parse": 930044
+          "cold": 651251,
+          "warm": 598792,
+          "compile": 369500,
+          "parse": 921584
         },
         "json_schema-native": {
-          "cold": 591709,
-          "warm": 573125,
-          "compile": 359792,
-          "parse": 779084
+          "cold": 587125,
+          "warm": 563416,
+          "compile": 352459,
+          "parse": 754208
         },
         "json_schema-wasip2": {
-          "cold": 1330375,
-          "warm": 1263750,
-          "compile": 877333,
-          "parse": 1040167
+          "cold": 1314833,
+          "warm": 1276375,
+          "compile": 743125,
+          "parse": 960583
         }
       }
     },
@@ -1088,34 +1088,34 @@
       "documents": 352,
       "times": {
         "blaze": {
-          "cold": 52708,
-          "warm": 44500,
-          "compile": 971960,
-          "parse": 1555128
+          "cold": 54167,
+          "warm": 44166,
+          "compile": 976043,
+          "parse": 1542127
         },
         "ajv": {
-          "cold": 2407463,
-          "warm": 309500,
-          "compile": 30824607,
-          "parse": 1346128
+          "cold": 2105836,
+          "warm": 296959,
+          "compile": 27188117,
+          "parse": 1297501
         },
         "json_schema-linux": {
-          "cold": 260959,
-          "warm": 244250,
-          "compile": 304668,
-          "parse": 846085
+          "cold": 261042,
+          "warm": 238709,
+          "compile": 298417,
+          "parse": 812585
         },
         "json_schema-native": {
-          "cold": 253750,
-          "warm": 250334,
-          "compile": 285292,
-          "parse": 710500
+          "cold": 254375,
+          "warm": 248833,
+          "compile": 275333,
+          "parse": 687791
         },
         "json_schema-wasip2": {
-          "cold": 421958,
-          "warm": 415125,
-          "compile": 660583,
-          "parse": 979791
+          "cold": 430500,
+          "warm": 421833,
+          "compile": 536542,
+          "parse": 913208
         }
       }
     },
@@ -1123,34 +1123,34 @@
       "documents": 746,
       "times": {
         "blaze": {
-          "cold": 348667,
-          "warm": 244043,
-          "compile": 24002927,
-          "parse": 3095340
+          "cold": 306668,
+          "warm": 239958,
+          "compile": 22298361,
+          "parse": 2952545
         },
         "ajv": {
-          "cold": 29785313,
-          "warm": 726085,
-          "compile": 254186585,
-          "parse": 2064087
+          "cold": 23927862,
+          "warm": 638709,
+          "compile": 209280674,
+          "parse": 1785252
         },
         "json_schema-linux": {
-          "cold": 1765295,
-          "warm": 1699337,
-          "compile": 1465461,
-          "parse": 1739962
+          "cold": 1739419,
+          "warm": 1599043,
+          "compile": 1353710,
+          "parse": 1582502
         },
         "json_schema-native": {
-          "cold": 1771083,
-          "warm": 1989125,
-          "compile": 1332250,
-          "parse": 1330833
+          "cold": 1714333,
+          "warm": 1673250,
+          "compile": 1282292,
+          "parse": 1206750
         },
         "json_schema-wasip2": {
-          "cold": 3270792,
-          "warm": 3478167,
-          "compile": 3223333,
-          "parse": 2044250
+          "cold": 3100500,
+          "warm": 3039292,
+          "compile": 2458291,
+          "parse": 1678125
         }
       }
     },
@@ -1158,34 +1158,34 @@
       "documents": 506,
       "times": {
         "blaze": {
-          "cold": 1566712,
-          "warm": 1155419,
-          "compile": 123963764,
-          "parse": 9899195
+          "cold": 1386501,
+          "warm": 1089960,
+          "compile": 107508382,
+          "parse": 9818387
         },
         "ajv": {
-          "cold": 44486554,
-          "warm": 7297890,
-          "compile": 342236874,
-          "parse": 8732566
+          "cold": 36737586,
+          "warm": 6014757,
+          "compile": 277736466,
+          "parse": 7981718
         },
         "json_schema-linux": {
-          "cold": 7690521,
-          "warm": 7416479,
-          "compile": 5753974,
-          "parse": 5358932
+          "cold": 7130051,
+          "warm": 6983259,
+          "compile": 5473131,
+          "parse": 5319798
         },
         "json_schema-native": {
-          "cold": 6919125,
-          "warm": 6659208,
-          "compile": 5729625,
-          "parse": 4080167
+          "cold": 6417084,
+          "warm": 6286958,
+          "compile": 5325875,
+          "parse": 3825667
         },
         "json_schema-wasip2": {
-          "cold": 13837375,
-          "warm": 13462541,
-          "compile": 10572750,
-          "parse": 5407042
+          "cold": 12917958,
+          "warm": 12797000,
+          "compile": 10026375,
+          "parse": 5113708
         }
       }
     },
@@ -1193,34 +1193,34 @@
       "documents": 751,
       "times": {
         "blaze": {
-          "cold": 314585,
-          "warm": 229168,
-          "compile": 1867588,
-          "parse": 2734341
+          "cold": 317417,
+          "warm": 226834,
+          "compile": 1749502,
+          "parse": 2594878
         },
         "ajv": {
-          "cold": 18053301,
-          "warm": 9193859,
-          "compile": 39839153,
-          "parse": 1337088
+          "cold": 16475937,
+          "warm": 8632594,
+          "compile": 32095456,
+          "parse": 1291918
         },
         "json_schema-linux": {
-          "cold": 2331548,
-          "warm": 2332506,
-          "compile": 452043,
-          "parse": 1407754
+          "cold": 1322793,
+          "warm": 1193293,
+          "compile": 426959,
+          "parse": 1358585
         },
         "json_schema-native": {
-          "cold": 2604666,
-          "warm": 2617375,
-          "compile": 413208,
-          "parse": 1042542
+          "cold": 1232833,
+          "warm": 1177292,
+          "compile": 421750,
+          "parse": 1008041
         },
         "json_schema-wasip2": {
-          "cold": 4850291,
-          "warm": 4788667,
-          "compile": 1015042,
-          "parse": 1521542
+          "cold": 2415666,
+          "warm": 2333542,
+          "compile": 847250,
+          "parse": 1417167
         }
       }
     },
@@ -1228,34 +1228,34 @@
       "documents": 406,
       "times": {
         "blaze": {
-          "cold": 224834,
-          "warm": 184584,
-          "compile": 4750222,
-          "parse": 1854671
+          "cold": 221083,
+          "warm": 158625,
+          "compile": 4355130,
+          "parse": 1757544
         },
         "ajv": {
-          "cold": 8162148,
-          "warm": 1290879,
-          "compile": 108779554,
-          "parse": 1407296
+          "cold": 6712633,
+          "warm": 1075376,
+          "compile": 60226782,
+          "parse": 1017168
         },
         "json_schema-linux": {
-          "cold": 860961,
-          "warm": 725210,
-          "compile": 773669,
-          "parse": 1176253
+          "cold": 778668,
+          "warm": 716460,
+          "compile": 651376,
+          "parse": 934960
         },
         "json_schema-native": {
-          "cold": 762833,
-          "warm": 705500,
-          "compile": 630709,
-          "parse": 775209
+          "cold": 725375,
+          "warm": 693208,
+          "compile": 603167,
+          "parse": 717125
         },
         "json_schema-wasip2": {
-          "cold": 1245375,
-          "warm": 1218542,
-          "compile": 1319917,
-          "parse": 1063250
+          "cold": 1253375,
+          "warm": 1203583,
+          "compile": 1168583,
+          "parse": 962375
         }
       }
     },
@@ -1263,34 +1263,34 @@
       "documents": 517,
       "times": {
         "blaze": {
-          "cold": 13875,
-          "warm": 4125,
-          "compile": 302584,
-          "parse": 1719130
+          "cold": 9750,
+          "warm": 3875,
+          "compile": 274584,
+          "parse": 1643752
         },
         "ajv": {
-          "cold": 244500,
-          "warm": 24417,
-          "compile": 24647861,
-          "parse": 1311087
+          "cold": 193167,
+          "warm": 23583,
+          "compile": 21331776,
+          "parse": 1249544
         },
         "json_schema-linux": {
-          "cold": 65751,
-          "warm": 55375,
-          "compile": 262375,
-          "parse": 909044
+          "cold": 61459,
+          "warm": 56958,
+          "compile": 265209,
+          "parse": 838168
         },
         "json_schema-native": {
-          "cold": 51875,
-          "warm": 48041,
-          "compile": 249083,
-          "parse": 696333
+          "cold": 50667,
+          "warm": 48709,
+          "compile": 241000,
+          "parse": 642625
         },
         "json_schema-wasip2": {
-          "cold": 95208,
-          "warm": 89833,
-          "compile": 595458,
-          "parse": 1061500
+          "cold": 93083,
+          "warm": 91250,
+          "compile": 472917,
+          "parse": 896375
         }
       }
     }

@@ -35,16 +35,20 @@ boost::system::result<bool> has_prefix(const js::user_call& call) {
 }  // namespace
 
 int main() {
-    const std::array keywords{js::basic_user_keyword<js::default_traits>{
-        .name = "x-prefix",
-        .check = is_text,
-        .validate = has_prefix,
-        .applies_to = js::ir::type_set{js::ir::type_set::string},
-    }};
-    const std::array vocabularies{js::basic_vocabulary<js::default_traits>{
-        .uri = "https://example.com/prefix",
-        .keywords = keywords,
-    }};
+    const std::array keywords{
+        js::basic_user_keyword<js::default_traits>{
+            .name = "x-prefix",
+            .check = is_text,
+            .validate = has_prefix,
+            .applies_to = js::ir::type_set{js::ir::type_set::string},
+        },
+    };
+    const std::array vocabularies{
+        js::basic_vocabulary<js::default_traits>{
+            .uri = "https://example.com/prefix",
+            .keywords = keywords,
+        },
+    };
     const js::validator validator;
     const auto schema = validator.compile(boost::json::parse(R"({"x-prefix": "SKU-"})"),
                                           {.vocabularies = vocabularies});
