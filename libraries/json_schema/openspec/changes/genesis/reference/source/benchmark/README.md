@@ -61,6 +61,12 @@ The base images are pinned in the `Dockerfile`. The benchmark itself builds the 
 the newest compiler, and its Makefile needs tools that not every machine has, so `run.py` builds
 and times its programs without that Makefile.
 
-The benchmark has no licence, and Blaze's is the AGPL: `run.py` clones the first into
-`.local/jsonschema-benchmark`, and the container fetches the second. No file of either is copied
-into this repository, and none is linked with json_schema. `results.json` holds measurements alone.
+## Licence
+
+What this directory holds, `results.json` included, is webcpp's own work, under the
+[Boost Software License, Version 1.0](../LICENSE_1_0.txt), as the rest of json_schema is.
+
+jsonschema-benchmark is not webcpp's, and has no licence, and Blaze's is the AGPL: `run.py` clones
+the first into `.local/jsonschema-benchmark`, and the container fetches the second. No file of
+either is copied into this repository, and none is linked with json_schema. `results.json` holds
+measurements alone.
