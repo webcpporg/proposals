@@ -1,7 +1,7 @@
 # webcpp::json_schema: where the implementation stopped, and how to resume
 
 Written 2026-10-12, when this proposal revived the library; rewritten 2026-12-09, updated
-2026-12-24. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
+2026-12-25. `plan.md` is the plan, every task with its code; `../tasks.md` is the checklist;
 `source/` is the library's tree at `65e0c9d`, 2026-12-19, with the review's fixes and the E3
 and E4 work since, which are committed in this repository only. The
 earlier snapshot (branch `e1` at `80c3b69`) and `source-wip/` (task E1.10 in progress) are in this repository's
@@ -72,6 +72,7 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | E5.19 | done: every section of the page, "Dialects" of its own, four more examples, and the test that proves each guarantee (the plan's note says where the code differs) |
 | E5.20 | done: the README, `AGENTS.md`, every lane from scratch, and what the superproject needs at publication (the plan's note says where the code differs) |
 | E5.8b | done: 36,000 verdicts over generated schemas of six dialects, compared with Hyperjump's and Corvus's on every target; none of json_schema's is wrong (the plan's note says where the code differs) |
+| E5.21 | done: a budget of work for every validation and compile, `uniqueItems` by hashes, instances judged by the numbers `js::parse` read, the exact place of a meta-schema's refusal, a `$ref` to a boolean refused in draft 4 and OpenAPI 3.0, a `base_uri` emitted into OpenAPI 3.0, and one property loop for a schema and its base; mutation-checked |
 | P | not started |
 
 ## What was measured
@@ -325,13 +326,21 @@ The strict MrDocs build, on 2026-12-25 with MrDocs 2026.11.10 on macOS, where th
 pins 2026.9.29: it refused 14 Doc Comments, which are corrected, and passes. Only comments changed
 in the headers after the runs above.
 
+E5.21, on 2026-12-25, from scratch: native 226, wasip2 224, wasip3 224, Emscripten 222 and GCC 15 223
+with the 18 outputs of the examples; the own lanes, `fuzz` and Bowtie, clean. The lint is clean but
+for its own clang-tidy step, as above; clang-tidy over the task's translation units and the strict
+MrDocs build found nothing. The probe `test/measure/work_budget_probe.cpp` gave the page's table of
+times and memory on native, wasip2 and Emscripten.
+
 The benchmark, on 2026-12-24 (`source/benchmark/results.json`, and the page "Performance"): in
 containers of one image, over 34 schemas and as a geometric mean of Blaze's times, json_schema
 validates in 7.8 times Blaze's, warm, and in 5.7 on the first pass, compiles a schema in 0.22 and
 parses the instances in 0.55; ajv validates in 8.5 and 30, and compiles in 20. Under wasmtime
 json_schema takes 1.8 times its native time. The first results were discarded: the driver ran
 Blaze first after each change between the containers' virtual machine and the machine, on
-processors that had not reached their speed, and so measured it 1.35 to 1.6 times slower.
+processors that had not reached their speed, and so measured it 1.35 to 1.6 times slower. It was not
+run again after E5.21, which was measured against the source before it, natively: `is_valid` takes
+0.960 of its time over the 36 schemas, and `validate` 1.003.
 
 ## The freeze review
 
@@ -465,7 +474,8 @@ Only a build from scratch (`-a`) counts as evidence. A test reading the suite ge
 - **The plan is dated** where it names SRELL or webcpp::regex (E3.4, E5.8, E5.10, E5.20) and in
   E1.4, whose code is superseded by `source/`.
 - **lexical, not json_schema:** its `is_regex` checks duplicate group names in quadratic time
-  (`(?<a>x)|` 8192 times takes 1.9 s natively).
+  (`(?<a>x)|` 8192 times takes 1.9 s natively). Since E5.21 the budget of work counts it, in a
+  compile and in the format `regex`.
 - **Not carried:** the work ledgers and measurement programs of the sessions that built E1.
 - **GCC 15** needs more than 2 GiB of memory; a local VM of 6 GiB builds every test, `-j3`.
 
@@ -478,14 +488,14 @@ schemas applied to one value, which a failing `validate` pays the square of. Sti
 
 - The owner's go to revive json_schema, and where its canonical repository lives for good (it is
   a local directory beside the superproject's checkout, easy to move).
-- Amendment A1 (numbers; E1.2 implements it) and A2 (`format_entry::check_in`; E5.5 implements
-  it).
+- An option that accepts a `$ref` to `true` or `false` in draft 4 and OpenAPI 3.0, as other libraries
+  may. It is refused and documented (owner, 2026-12-25); the owner would like a way later.
 - Unknown formats under 2020-12's `format-assertion`, which annotate for now (owner, 2026-12-23).
   The rest of PD20, and PD21 whole, are agreed (owner, 2026-12-23).
 - The plan's "What the owner must decide" is decided: the licences of the meta-schemas and of the
   OpenAPI schema (2026-12-16, 2026-12-22), Bowtie's version (2026-12-23), the benchmark's missing
   licence and its pins (2026-12-24), and the pins of Hyperjump and Corvus (2026-12-25).
-- PD1's split of the messages between E1 and E3 (reported as open in the plan).
-- A limit of the work of a whole validation, agreed by the owner on 2026-12-25 and not built yet.
-  The page's "Hostile input" lists what has none: schemas applied twice at each step, a user's
-  meta-schema inside a compile, `uniqueItems`, and the searches of a pattern added up.
+- Agreed by the owner on 2026-12-25, and no longer pending: the amendments A1 and A2, PD1's split of
+  the messages between E1 and E3, and a limit of the work of a whole validation (E5.21).
+- PD24's rules, settled while building that limit: the default, what a step is, and what is left of
+  an outcome at the limit.

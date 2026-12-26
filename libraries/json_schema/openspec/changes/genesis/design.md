@@ -306,6 +306,10 @@ invalid instance pass where a failure helps: `not`, `oneOf`, `if`, `maxContains`
 - **Alternative:** a third verdict, undecided, through every applicator. It rejects less, and
   needs a rule for each keyword, present and future; not worth it for instances at a limit.
 
+**The work of a validation has a limit too** (owner, 2026-12-25). A schema of 3 KB can ask for
+2^60 checks of one number, and neither the depth nor a pattern's budget sees it. So the machine
+counts its steps, one counter for a whole run, and ends at `work_budget` (PD24).
+
 ### D10. `format` follows each dialect, with an option to assert
 
 `format` is an annotation in drafts 4 to 2020-12 by default (and an assertion in v1); an option
@@ -353,6 +357,10 @@ whose double does not reproduce its text). An instance integer is compared exact
 double is read once as the exact decimal its shortest round-trip text denotes and compared
 exactly, never rounded to `Number` (amendment A1). `multipleOf` is exact on coefficients and
 exponents by modular arithmetic in 128 bits, never `fmod`.
+
+A double cannot say which number the text had, so an instance may also be given as `js::parse`
+returned it, and is then judged by the numbers of its text (amendment A1, agreed by the owner on
+2026-12-25; PD25).
 
 - **Why:** required suite tests fail otherwise: rounding to `decimal64_t` accepts 2^64 under
   `maximum: 18446744073709551615`; a double's binary value makes `1.1` exceed
@@ -415,8 +423,9 @@ branch takes its marks back; a schema without `unevaluated*` pays nothing. The p
 lists of its blocks over one pool of instructions (PD10), one for `validate` and one for
 `is_valid`. In both a large `enum` is a hash table. The other optimizations (fused type checks,
 `required` with `properties`, cheap checks first, folded boolean subschemas, inlined small
-`$ref` targets, an `unevaluated*` that reads one loop as that loop's own rest) rewrite the
-blocks of `is_valid`'s list alone, so they never change a recorded error. `schema->explain()`
+`$ref` targets, the property loops of a schema and its base made one, an `unevaluated*` that reads
+one loop as that loop's own rest) rewrite the blocks of `is_valid`'s list alone, so they never
+change a recorded error. `schema->explain()`
 prints that list with each instruction's schema location.
 
 ### D17. Output types and the frozen contract
@@ -620,6 +629,57 @@ with a slice of the suite passing on every target.
   - A search that runs out of memory was a `pattern_limit`, which blamed the pattern and could
     leave an outcome; it is this error now.
   - `load`, `compile`, `emit`, `message` and `to_json` still throw.
+- **PD24:** the budget of work (owner, 2026-12-25: everything is limited, so that hostile input can
+  be handled; the values and the rules below are the implementation's, from what was measured).
+  - The default is 10,000,000 steps and 64 for each value of the instance. A step takes 2 to 90 ns.
+    The worst hostile case takes `is_valid` 0.09 s natively, 0.16 on wasip2 and 0.18 on Emscripten,
+    and `validate` 0.52, 0.67 and 0.52 s and 269 MB. Over 36 real schemas and 28,996 of their
+    instances `is_valid` never took more than 134,000 steps, but for a document of 1.3 million
+    values, 6.2 million; `validate` passed the default for one, whose alternatives nest.
+  - The instance is weighed only when a run has spent the 10,000,000, so that a small one pays
+    nothing for it.
+  - The budget is each run's, and `validate` makes at most three. One budget for the three would
+    make a verdict depend on what was collected.
+  - A run out of work drops its record: a part of the errors would read as all of them. The outcome
+    has the one error `work_limit`, at the root. A valid instance whose annotations are lost is an
+    error, `errc::work_limit`, never an outcome without them.
+  - A pattern's search counts when it ends, since Boost.Regex cannot be asked to share a counter,
+    so a run may pass its budget by one search. A policy that does not say its steps counts one of
+    its steps for each byte. A user keyword counts one step, whatever it does.
+  - A format's check says its steps before it runs (`format_entry::work`, optional), and counts by
+    its text's length without that: `regex` and the two of IDNA take longer.
+  - A compile has two budgets of the same size: its check against a meta-schema, and the reading of
+    its patterns, where names in a pattern are looked for in quadratic time.
+  - There is no value for "no limit", as for a pattern's budget.
+  - `uniqueItems` compares only the items whose hashes are equal, past eight items; it compared
+    every pair, 10 s for 20,000 objects, and takes 2 ms. Hashes made equal on purpose cost every
+    pair again, which the budget bounds. An `enum` whose values were chosen to collide is compared
+    one by one, not looked up.
+  - What it costs: `is_valid` takes 1 to 3% longer, `validate` nothing that could be measured.
+- **PD25:** an instance read by `js::parse` (amendment A1; owner, 2026-12-25).
+  - `is_valid` and `validate` take the `basic_parsed_json` itself, by a constrained template, so
+    that a value written in braces is still a `boost::json::value`.
+  - A number that an assertion needs and the traits cannot hold is `errc::invalid_number`, as in a
+    schema; `is_valid` answers `false`. One that no assertion needs is nobody's business.
+  - The exact constants of a schema count only for an instance read that way. For a
+    `boost::json::value` they stay doubles, so that a number equals the constant of the same text.
+  - The page has what was measured, over 300,000 random numbers of each form: Boost.JSON's default
+    parse misses the nearest double for none of up to 15 digits, 16% of those with 16 or 17 digits
+    and 25% of those with large exponents. `js::parse(text)->value` gave the doubles of
+    JavaScript's `JSON.parse` for each of a million.
+- **PD26:** four smaller decisions (owner, 2026-12-25).
+  - A `$ref` to `true` or `false` is refused in draft 4 and OpenAPI 3.0 whatever the order the
+    schema is read in; it was accepted when a keyword had read that boolean first. Other libraries
+    may accept it. **To come back to:** the owner would like an option that accepts it.
+  - The place of a meta-schema's refusal is the first error of the alternative that failed deepest
+    in the schema. It was the first alternative's, which often names the keyword and not the fault.
+  - An OpenAPI 3.0 schema loaded with a `base_uri` is emitted into OpenAPI 3.0 without it. It was
+    unrepresentable. The IR does not say that a URI came from the options, so a root of another
+    dialect is still refused there.
+  - The property loops of a schema and the ones it extends are made one for `is_valid`, but in the
+    alternatives of an applicator, where it was measured to gain nothing. Over the 36 schemas no
+    verdict changed, six take from 58% to 9% less time, and with the budget's cost `is_valid` takes
+    4% less on average.
 
 ## Risks / Trade-offs
 
@@ -674,8 +734,8 @@ Rollback: the change is a proposal; withdrawing it archives
 ## Open Questions
 
 - The owner's go to revive the library, and where its canonical local repository lives now.
-- Amendment A1 (numbers, the exact decimal of the shortest text), which E1.2 implements; and A2
-  (`format_entry::check_in`), which E5.5 implements.
-- PD20, and whether a schema under 2020-12's `format-assertion` vocabulary is to be refused for
+- Whether an option accepts a `$ref` to a boolean in draft 4 and OpenAPI 3.0 (PD26), which the owner
+  wants looked at later.
+- Whether a schema under 2020-12's `format-assertion` vocabulary is to be refused for
   a format the set does not hold: that dialect asks for a failure (validation, 7.2.3), and
   this specification annotates, which the owner kept for now on 2026-12-23.

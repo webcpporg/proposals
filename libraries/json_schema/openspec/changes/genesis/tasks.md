@@ -91,6 +91,7 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [x] 5.18 Conformance: the reasons closed, the counts, the known failures on the page (plan: Task E5.18)
 - [x] 5.19 The remaining sections and their examples (plan: Task E5.19)
 - [x] 5.20 E5 complete: readiness, the superproject's files, the merge (plan: Task E5.20)
+- [x] 5.21 A budget of work, exact instances, and the rest of the owner's list of 2026-12-25 (plan: Task E5.21)
 
 ## 6. Publication
 

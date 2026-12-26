@@ -71,7 +71,7 @@ Every API that throws SHALL sit behind `#ifndef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
 - **THEN** each enumerator has the value listed, and no value is reused
 
 ### Requirement: Error codes after 15, and the category
-`errc` SHALL continue with `invalid_number` 16, `invalid_ir` 17, `unrepresentable` 18, `output_not_collected` 19, `vocabulary_conflict` 20, `unsupported_regex` 21, `dangerous_regex` 22, `duplicate_keyword` 23, `schema_analysis_limit` 24, `unsupported_encoding` 25 and `not_enough_memory` 26. A new error MUST take the next value. The category's name SHALL be `webcpp.json_schema` and its fixed identity `0x6a736368656d6100`, with `make_error_code` and the `is_error_code_enum` specialization.
+`errc` SHALL continue with `invalid_number` 16, `invalid_ir` 17, `unrepresentable` 18, `output_not_collected` 19, `vocabulary_conflict` 20, `unsupported_regex` 21, `dangerous_regex` 22, `duplicate_keyword` 23, `schema_analysis_limit` 24, `unsupported_encoding` 25, `not_enough_memory` 26 and `work_limit` 27. A new error MUST take the next value. The category's name SHALL be `webcpp.json_schema` and its fixed identity `0x6a736368656d6100`, with `make_error_code` and the `is_error_code_enum` specialization.
 
 #### Scenario: The two regex error messages
 - **WHEN** a caller requests the category message for `unsupported_regex` or `dangerous_regex`
@@ -104,6 +104,8 @@ Every operation that can fail SHALL return `result<T>`, `boost::system::result<T
 
 ### Requirement: The regex policy concept
 A regex policy `R` SHALL provide `R::compile(text, schema_allocator, step_budget)` returning `result<R::compiled<SchemaAlloc>>` and `R::search(re, text, validation_allocator)` returning `match_result` (`found`, `not_found`, `limit`), and SHALL state, as `constexpr` members, what json_schema judges it by: `limits` (whether it proves a time limit, a heap ceiling and a native stack depth, each enforced inside the engine and ending as `limit` in the build at hand, with or without exceptions), `threading` (`shared`, `per_call`, `per_thread_copy`, `pool` or `serialised`, and whether the threads test proves it), and `features`, its committed table giving each of lexical's features (`lexical::ecma262::feature`) the status `verified`, `wrong`, `not_measured` or `refused`, with the Unicode version of its property features. The pattern is ECMA-262 in `u` mode, unanchored, over UTF-8, already judged valid by lexical's walk; the searched text MUST be well-formed UTF-8. json_schema SHALL provide wrappers that give a policy the `per_thread_copy`, `pool` and `serialised` strategies, a copy being made by compiling the text again.
+
+A policy MAY provide `R::search(re, text, validation_allocator, taken)`, the same search, which leaves in the `std::uint64_t` `taken` the steps it took, for "The work of a validation is bounded". A search of a policy without it SHALL count one of its steps for each byte of the text. The wrappers and `boost_regex` MUST provide it.
 
 #### Scenario: The default policy models the concept
 - **WHEN** `regex_policy<boost_regex, alloc, alloc>` is asked with the default allocator, and with a non-polymorphic validation allocator
@@ -265,7 +267,7 @@ A resource's dialect SHALL be its `$schema`, else the enclosing resource's, else
 - **THEN** the compiled schema stays valid after the temporary is destroyed
 
 ### Requirement: Compile options
-`basic_compile_options` SHALL hold, with designated initializers: `registry` (null), `resolver` (none), `base_uri` (empty, meaning `urn:webcpp:root`), `default_dialect` (none), `format_assertion` (false), `formats` (`default_formats()`), `content_assertion` (false), `regex_step_budget` (0), `regex_limits` (65,536 bytes, nesting 32), `accept_dangerous_regex` (none), `unknown` (`dialect_default`), `compatibility_keywords` (true), `validate_schema` (true), `vocabularies` (empty), `max_schema_depth` (measured default) and `max_schema_analysis_steps` (1,048,576).
+`basic_compile_options` SHALL hold, with designated initializers: `registry` (null), `resolver` (none), `base_uri` (empty, meaning `urn:webcpp:root`), `default_dialect` (none), `format_assertion` (false), `formats` (`default_formats()`), `content_assertion` (false), `regex_step_budget` (0), `work_budget` (0, meaning 10,000,000), `regex_limits` (65,536 bytes, nesting 32), `accept_dangerous_regex` (none), `unknown` (`dialect_default`), `compatibility_keywords` (true), `validate_schema` (true), `vocabularies` (empty), `max_schema_depth` (measured default) and `max_schema_analysis_steps` (1,048,576).
 
 #### Scenario: Default options
 - **WHEN** a schema is compiled with `compile_options()`
@@ -279,14 +281,14 @@ A resource's dialect SHALL be its `$schema`, else the enclosing resource's, else
 - **THEN** every verdict and every outcome is identical to a single-threaded run
 
 ### Requirement: is_valid
-`basic_schema::is_valid(instance, options, allocator)` SHALL return `bool`, stop at the first failure (`allOf` at the first failing child, `anyOf` at the first passing one unless an `unevaluated*` consumer needs its annotations, `oneOf` at the second passing one), record nothing and build no message. A user keyword's own error, where it reaches one, MUST make it `false`, whatever applicator is around it, and so MUST, in a build with exceptions, storage that runs out.
+`basic_schema::is_valid(instance, options, allocator)` SHALL return `bool`, stop at the first failure (`allOf` at the first failing child, `anyOf` at the first passing one unless an `unevaluated*` consumer needs its annotations, `oneOf` at the second passing one), record nothing and build no message. A user keyword's own error, where it reaches one, MUST make it `false`, whatever applicator is around it, and so MUST, in a build with exceptions, storage that runs out. Both `is_valid` and `validate` SHALL also take what `parse` returned, as "Instance numbers compare exactly" says.
 
 #### Scenario: A failing instance
 - **WHEN** `{"type": "object", "required": ["name"]}` checks `{"age": 3}` with `is_valid`
 - **THEN** it returns `false`, and no error or message is built
 
 ### Requirement: validate
-`basic_schema::validate(instance, options, allocator)` SHALL return `result<outcome>` collecting what `validate_options::what` asks (`errors`, `errors_and_annotations`, `everything`), evaluating failing branches in full so every error is reported. It MUST fail as a `result` in two cases alone: with a user keyword's own error, wherever in the schema that keyword is, with the error's code, the keyword's location and its name; and, in a build with exceptions, with `errc::not_enough_memory`, `where` and `what` empty, when an allocation of its allocator throws `std::bad_alloc`, whichever allocation that is, everything it took being given back. A `std::bad_alloc` of a user's function is the same error, and the page MUST say that the error does not tell whose memory ran out. A verdict is never an error, and storage that ran out is never a verdict. Without exceptions it ends the program, which the page MUST say.
+`basic_schema::validate(instance, options, allocator)` SHALL return `result<outcome>` collecting what `validate_options::what` asks (`errors`, `errors_and_annotations`, `everything`), evaluating failing branches in full so every error is reported. It MUST fail as a `result` in four cases alone: with a user keyword's own error, wherever in the schema that keyword is, with the error's code, the keyword's location and its name; with `errc::invalid_number`, for an instance that `parse` returned and an assertion that needs a number the traits cannot represent, wherever in the schema it is, `where` the number's place and `what` the keyword; with `errc::work_limit`, `where` and `what` empty, for a valid instance whose annotations were asked for and lost at the budget of work; and, in a build with exceptions, with `errc::not_enough_memory`, `where` and `what` empty, when an allocation of its allocator throws `std::bad_alloc`, whichever allocation that is, everything it took being given back. A `std::bad_alloc` of a user's function is the same error, and the page MUST say that the error does not tell whose memory ran out. A verdict is never an error, and storage that ran out is never a verdict. Without exceptions it ends the program, which the page MUST say.
 
 #### Scenario: Every error is reported
 - **WHEN** `{"properties": {"a": {"type": "string"}, "b": {"minimum": 3}}}` validates `{"a": 1, "b": 1}`
@@ -297,7 +299,7 @@ A resource's dialect SHALL be its `$schema`, else the enclosing resource's, else
 - **THEN** each time `validate` fails with `not_enough_memory`, `is_valid` answers `false`, and nothing is left allocated
 
 ### Requirement: The two modes agree
-For every instance and schema to which `validate` gives an outcome, `is_valid` SHALL return the same verdict as `validate(...)->valid()`. Where `validate` fails with a user keyword's own error, `is_valid` is `false`, or `true` when its verdict was known before it reached that keyword; where storage runs out, `true` when it needed none that was refused. The suite runner MUST check this on every test of every runner.
+For every instance and schema to which `validate` gives an outcome, `is_valid` SHALL return the same verdict as `validate(...)->valid()`. Where `validate` fails with a user keyword's own error, `is_valid` is `false`, or `true` when its verdict was known before it reached that keyword; where storage runs out, `true` when it needed none that was refused; where a number cannot be represented, `false`, or `true` when its verdict was known before it needed that number; and where the annotations were lost at the budget of work, `true`. The suite runner MUST check this on every test of every runner.
 
 #### Scenario: Agreement over the suite
 - **WHEN** a suite runner validates a test
@@ -325,7 +327,7 @@ For every instance and schema to which `validate` gives an outcome, `is_valid` S
 - **THEN** the error's kind is `pattern_limit` (13), not `pattern` (12)
 
 ### Requirement: Error kinds from 21
-`error_kind` SHALL continue: `max_properties` 21, `min_properties` 22, `required` 23, `dependent_required` 24, `properties` 25, `pattern_properties` 26, `additional_properties` 27, `property_names` 28, `dependent_schemas` 29, `prefix_items` 30, `items` 31, `unevaluated_items` 32, `unevaluated_properties` 33, `all_of` 34, `any_of` 35, `one_of` 36, `not_schema` 37, `if_then_else` 38, `reference` 39, `content` 40, `schema` 41 (reserved), `user` 42, `depth_limit` 43.
+`error_kind` SHALL continue: `max_properties` 21, `min_properties` 22, `required` 23, `dependent_required` 24, `properties` 25, `pattern_properties` 26, `additional_properties` 27, `property_names` 28, `dependent_schemas` 29, `prefix_items` 30, `items` 31, `unevaluated_items` 32, `unevaluated_properties` 33, `all_of` 34, `any_of` 35, `one_of` 36, `not_schema` 37, `if_then_else` 38, `reference` 39, `content` 40, `schema` 41 (reserved), `user` 42, `depth_limit` 43, `work_limit` 44.
 
 #### Scenario: The reserved kind is never raised
 - **WHEN** the whole suite is validated
@@ -523,7 +525,7 @@ The official meta-schemas of 2020-12 and its vocabularies, 2019-09 and its vocab
 - **THEN** the answer is the text of draft 7's meta-schema, as json-schema.org serves it
 
 ### Requirement: Meta-schema validation at compile
-With `validate_schema` (the default), `compile` SHALL validate the schema, and each document it reaches through the registry or the resolver, against its root's meta-schema, the bundled one of its dialect or the custom one its `$schema` names, before walking it. A violation MUST be `errc::meta_schema_violation` with `where` the first error's instance location in the schema, after the document's URI and a `#` when it is not the schema's own, and `what` its keyword, empty when a `false` of the meta-schema refused it. A bundled meta-schema SHALL be compiled once for a compile, or once for a registry, with the default options whatever the compile's are. A custom one SHALL be compiled once for each compile, with that compile's options but `unknown`, which is about the schema and not about what checks it. No registry keeps a compiled custom meta-schema. No meta-schema is checked against its own, so that one compile runs inside another and never more, and a bundled document is never checked. The check MUST descend as deep as a schema within `max_schema_depth` may, a deeper one being `errc::schema_too_deep`. `load`, and `compile` of an IR document, never check. With it off, the loader refuses shapes the meta-schema would refuse with `errc::invalid_keyword_value`; in draft 4 and OpenAPI 3.0 these include a count written with a fraction (`2.0`) and an empty `required`.
+With `validate_schema` (the default), `compile` SHALL validate the schema, and each document it reaches through the registry or the resolver, against its root's meta-schema, the bundled one of its dialect or the custom one its `$schema` names, before walking it. A violation MUST be `errc::meta_schema_violation` with `where` the instance location, in the schema, of the first error, after the document's URI and a `#` when it is not the schema's own, and `what` its keyword, empty when a `false` of the meta-schema refused it. Where every alternative of an `anyOf` or a `oneOf` failed, the error SHALL be the first one of the alternative whose is about the deepest part of the schema, the earliest of those equally deep, since the schema comes closest to that alternative. A bundled meta-schema SHALL be compiled once for a compile, or once for a registry, with the default options whatever the compile's are. A custom one SHALL be compiled once for each compile, with that compile's options but `unknown`, which is about the schema and not about what checks it. No registry keeps a compiled custom meta-schema. No meta-schema is checked against its own, so that one compile runs inside another and never more, and a bundled document is never checked. The check MUST descend as deep as a schema within `max_schema_depth` may, a deeper one being `errc::schema_too_deep`. `load`, and `compile` of an IR document, never check. With it off, the loader refuses shapes the meta-schema would refuse with `errc::invalid_keyword_value`; in draft 4 and OpenAPI 3.0 these include a count written with a fraction (`2.0`) and an empty `required`.
 
 An OpenAPI 3.0 schema SHALL be checked against the Schema Object's definition in the bundled schema of OpenAPI 3.0, `#/definitions/Schema`, which needs no other dialect in the validator's set though it is written in draft 4. A root that is a Reference Object SHALL be left to the load, since that definition allows no `$ref`.
 
@@ -536,6 +538,10 @@ Both the verdict and the diagnostic runs SHALL use the exact numbers preserved b
 #### Scenario: A name OpenAPI 3.0 does not have
 - **WHEN** `{"const": 1}` is compiled with `default_dialect` `openapi3_0`
 - **THEN** the error is `meta_schema_violation` with `where` `/const` and an empty `what`
+
+#### Scenario: The closest alternative
+- **WHEN** `{"items": [{"type": "strin"}]}` is compiled as draft 7, whose `items` is a schema or an array of schemas
+- **THEN** the compile fails with `meta_schema_violation`, `where` `/items/0/type`, and not `/items`, which is no schema
 
 #### Scenario: A document of the registry
 - **WHEN** a schema refers to `http://a/bad`, which the registry holds as `{"items": {"minItems": -1}}`
@@ -658,6 +664,8 @@ For a dynamic reference it SHALL compare the form, anchor name, bookended flag a
 ### Requirement: Boolean schemas
 A boolean schema SHALL be an `always_valid` or `never_valid` node in drafts 6, 7, 2019-09 and 2020-12, and MUST be `errc::not_a_schema` in draft 4 and OpenAPI 3.0, as is a value that is neither object nor boolean where a schema must be. The value of `additionalProperties` in those two, and of `additionalItems` in draft 4, SHALL be a boolean or a schema, as their meta-schemas say, the boolean being such a node.
 
+In those two a `$ref` whose pointer finds a boolean MUST be `errc::not_a_schema`, `where` the boolean's place, also where a keyword such as `additionalProperties` takes that boolean, and whatever the order in which the schema is read. The page MUST say so, that other libraries may accept it, and that `{"not": {}}` and `{}` are how the two are written there.
+
 #### Scenario: false in draft 4
 - **WHEN** a draft 4 schema holds `{"not": false}`
 - **THEN** the load fails with `not_a_schema`
@@ -665,6 +673,10 @@ A boolean schema SHALL be an `always_valid` or `never_valid` node in drafts 6, 7
 #### Scenario: additionalProperties false in draft 4
 - **WHEN** draft 4's `{"properties": {"a": {}}, "additionalProperties": false}` validates `{"b": 1}`
 - **THEN** the instance is invalid
+
+#### Scenario: A reference to a boolean in OpenAPI 3.0
+- **WHEN** an OpenAPI 3.0 schema holds `"$ref": "#/properties/a/additionalProperties"`, and that value is `false`
+- **THEN** the load fails with `not_a_schema` at `/properties/a/additionalProperties`
 
 ### Requirement: Normalizing items
 In drafts 4, 6, 7 and 2019-09, an array `items` SHALL load as `prefix_items` named `items`, a schema `items` as `items`, and `additionalItems` beside an array `items` as `items` named `additionalItems`; `additionalItems` beside a schema `items`, or alone, MUST load as `ignored`. An empty array is `errc::invalid_keyword_value`, as each of their meta-schemas has it. In 2020-12, `prefixItems` and `items` load as themselves.
@@ -807,7 +819,7 @@ For arrays of at most 64 items, a `contains` that contributes coverage SHALL kee
 - **THEN** the item fails the integer check and the instance satisfies `not`
 
 ### Requirement: A limit reached rejects the instance
-A validation that reaches a limit, the instance depth or the nesting of a content that is parsed (`depth_limit`), or a limit of a pattern's search, its step budget or the backend's own cap (`pattern_limit`), SHALL find the instance invalid, wherever in the schema it reaches it: under `not`, in an alternative of `anyOf` or `oneOf`, in an `if`, or in an item `contains` counts. The limits reached are those `is_valid` meets in its evaluation order, which short-circuits; it MUST end at the first, and `validate` MUST give the same verdict, so an alternative after the one that decides `anyOf` rejects nothing. An instance accepted MUST be one that is valid without limits; a valid one MAY be rejected. An outcome so rejected MUST hold an error of the limit's kind, with the locations where it was reached, also when its branch's other records are discarded. The caller MAY raise `validate_options::max_depth`, `validate_options::max_content_depth` or `compile_options::regex_step_budget` and validate again; the page MUST say so, with the risk: a higher limit lets a hostile instance take as much more memory or time; a deeper content more stack; and that no option moves Boost's block cap.
+A validation that reaches a limit, the instance depth or the nesting of a content that is parsed (`depth_limit`), a limit of a pattern's search, its step budget or the backend's own cap (`pattern_limit`), or its budget of work (`work_limit`), SHALL find the instance invalid, wherever in the schema it reaches it: under `not`, in an alternative of `anyOf` or `oneOf`, in an `if`, or in an item `contains` counts. The limits reached are those `is_valid` meets in its evaluation order, which short-circuits; it MUST end at the first, and `validate` MUST give the same verdict, so an alternative after the one that decides `anyOf` rejects nothing. An instance accepted MUST be one that is valid without limits; a valid one MAY be rejected. An outcome so rejected MUST hold an error of the limit's kind, with the locations where it was reached, also when its branch's other records are discarded; the budget of work's is at the root. The caller MAY raise `validate_options::max_depth`, `validate_options::max_content_depth`, `validate_options::work_budget` or `compile_options::regex_step_budget` and validate again; the page MUST say so, with the risk: a higher limit lets a hostile instance take as much more memory or time; a deeper content more stack; and that no option moves Boost's block cap.
 
 #### Scenario: A limit in an alternative of oneOf
 - **WHEN** `{"oneOf":[{"type":"array"},{"items":{"type":"integer"}}]}` validates `[1]` with `max_depth = 0`
@@ -829,14 +841,41 @@ A validation that reaches a limit, the instance depth or the nesting of a conten
 - **WHEN** `{"anyOf":[{"type":"array"},{"items":{"type":"integer"}}]}` validates `[1]` with `max_depth = 0`
 - **THEN** `is_valid` and `validate` both accept it
 
-### Requirement: Optimizations change no verdict
-In both lists an `enum` of nine values or more SHALL be a hash table consistent with JSON equality: the hash of a number is of the decimal it denotes, that of an object is the same in any order of its members, and a value found by its hash is still compared. Where a meta-schema check compares exact numbers, which the hash does not see, each value MUST be compared instead. The hash of an instance MUST stop once it weighs more than every value of the `enum`, so that a large instance costs no more than comparing it did.
+### Requirement: The work of a validation is bounded
+Every run of the plan SHALL count its steps and end at `validate_options::work_budget`, 0 meaning 10,000,000 and 64 more for each value of the instance; there is no value for a run without a budget. A step is an instruction run or a frame popped, and what takes longer or keeps memory MUST count more, in proportion: the bytes of a text compared, measured or checked, the values an `enum`, a `const` or a `uniqueItems` hashes or compares, the marks an `unevaluated*` reads, the resources of a dynamic scope searched, the steps of a pattern's search, and each record with its locations. A search counts when it ends, so a run MAY pass its budget by one search, which has a budget of its own. A format's check SHALL be asked its steps first (`format_entry::work`), and the run end before one it has not the steps for. A user keyword's function counts one step, whatever it does, which the page MUST say.
 
-The compiler's other optimizations (fused type checks, `required` fused with `properties`, cheap checks first, folded boolean subschemas, inlined small `$ref` targets, a static `unevaluated*` filter) SHALL apply to the flag list alone, and leave the record list, which `validate` runs, as it was lowered. They MAY change which limits `is_valid` reaches, hence whether a valid instance is rejected at one, and which user keywords it asks before its verdict is known; never accept an invalid one. The suite is the oracle.
+At its budget a run SHALL end wherever it is. The instance is then invalid for `is_valid`. `validate` SHALL take `is_valid`'s verdict and drop what it had recorded: an invalid instance has one error, of kind `work_limit` at the root, whose detail is the budget, with what the instance's values add; a valid one has none, and is `errc::work_limit` when annotations were asked for. `validate` runs at most three times, each with the whole budget.
+
+`compile_options::work_budget`, 0 meaning 10,000,000, SHALL bound in the same way the check of each document against its meta-schema, and, by a count of its own, the reading of the schema's patterns. Past either the compile MUST be `errc::work_limit`, with the schema's place and the meta-schema's URI, or the pattern's place and the pattern.
+
+The page MUST give the time and the memory measured at the default budget on native, wasip2 and Emscripten, say how to choose another, and warn that on Emscripten a memory of a fixed size is too small for the default.
+
+#### Scenario: Schemas applied twice at each step
+- **WHEN** a schema of 61 definitions, the first of which asks for an array and each other of which applies the one before it twice in an `allOf`, checks `[1, 2, 3]` with the default options
+- **THEN** `is_valid` answers `false`, and `validate` an outcome with one error of kind `work_limit` at the root, whose detail is 10,000,256: the default and what the four values add
+
+#### Scenario: A large instance under the default
+- **WHEN** a schema `{"items": {"type": "integer"}}` checks an array of a million integers with the default options
+- **THEN** it is valid, since the budget grows with the instance
+
+#### Scenario: Annotations lost at the budget
+- **WHEN** an instance is valid within the budget for `is_valid`, and `validate` with `collect::errors_and_annotations` needs more
+- **THEN** `validate` fails with `errc::work_limit`, and never answers a valid outcome without its annotations
+
+#### Scenario: A hostile meta-schema
+- **WHEN** a schema names a custom meta-schema of 61 definitions, the first of which asks for an object and each other of which applies the one before it twice
+- **THEN** the compile fails with `errc::work_limit`, `what` the meta-schema's URI
+
+### Requirement: Optimizations change no verdict
+In both lists an `enum` of nine values or more SHALL be a hash table consistent with JSON equality: the hash of a number is of the decimal it denotes, that of an object is the same in any order of its members, and a value found by its hash is still compared. Where exact numbers are compared ("Instance numbers compare exactly", or a meta-schema check), which the hash does not see, each value MUST be compared instead, and so MUST those of an `enum` whose hashes are too close for the table, as only values chosen for it are. The hash of an instance MUST stop once it weighs more than every value of the `enum`, so that a large instance costs no more than comparing it did.
+
+The compiler's other optimizations (fused type checks, `required` fused with `properties`, cheap checks first, folded boolean subschemas, the members of an `allOf` taken in, inlined small `$ref` targets, one property loop for a schema and its base, a static `unevaluated*` filter) SHALL apply to the flag list alone, and leave the record list, which `validate` runs, as it was lowered. They MAY change which limits `is_valid` reaches, hence whether a valid instance is rejected at one, and which user keywords it asks before its verdict is known; never accept an invalid one. The suite is the oracle.
 
 In the flag list, annotations and what every instance passes SHALL be left out: a `true` in an `allOf`, a `not` of `false`, and an `anyOf` that holds `true` unless an `unevaluated*` reads what its alternatives evaluate. The names of `required` that the node's `properties` lists too SHALL be counted by its loop, except in a node reached through `anyOf`, `oneOf`, `not`, `if` or `contains`, where failing is a way for the instance to be valid and the names are asked for first. The checks of a block SHALL run in the order of what they cost: `type`; `const` and `enum`; the bounds and `multipleOf`; the lengths, the counts, `required` and `dependentRequired`; then the rest, in the order they were lowered.
 
-A `$ref` SHALL give place to the instructions of its target when they are at most eight, hold no `unevaluated*`, and enter no resource into the dynamic scope that the block does not; each does so once, so a target may reach itself. An `unevaluated*` SHALL be left out after a loop that evaluates every member or item, and one that reads a single loop, with no other keyword that may evaluate, SHALL become the block this loop applies to what it lists no other for. Neither then leaves a mark. Every other reads marks. `validate`'s list MUST keep both as they are written, since a unit of a report and an error name the reference and the `unevaluated*`.
+An `allOf` SHALL give place to the instructions of its members when they are at most 64 together, and a `$ref` to those of its target when they are at most eight; when they hold no `unevaluated*`, and enter no resource into the dynamic scope that the block does not. Each does so once, so a target may reach itself. An `unevaluated*` SHALL be left out after a loop that evaluates every member or item, and one that reads a single loop, with no other keyword that may evaluate, SHALL become the block this loop applies to what it lists no other for. Neither then leaves a mark. Every other reads marks. `validate`'s list MUST keep both as they are written, since a unit of a report and an error name the reference and the `unevaluated*`.
+
+The property loops of one object that then meet in a block SHALL be made one, at most eight of them, which applies to each member what each loop did: to a name that several list, each one's schema; to one that some list, theirs and what the others apply to the members they do not list. Loops of which one has patterns are made one only when none applies anything to the members it does not list. This MUST NOT be done in a node reached through `anyOf`, `oneOf`, `not`, `if` or `contains`, where a loop that fails spares the others.
 
 What the optimizations add to a plan, and the time they take, SHALL be linear in the plan as it was lowered, however many nodes refer to one schema: a list of more than 64 words that a block took in is neither copied nor read for it.
 
@@ -851,6 +890,10 @@ What the optimizations add to a plan, and the time they take, SHALL be linear in
 #### Scenario: Boolean subschemas folded
 - **WHEN** `{"allOf": [true, {"minimum": 1}]}` is compiled
 - **THEN** the flag list's root block holds the guard and `assert_minimum` alone, and the record list's holds `all_of`
+
+#### Scenario: A schema and its base
+- **WHEN** `{"allOf": [{"$ref": "#/$defs/base"}], "properties": {"b": true}, "required": ["b"], "$defs": {"base": {"properties": {"a": {"type": "string"}}, "required": ["a"]}}}` is compiled
+- **THEN** the flag list's root block holds one property loop, which counts `a` and `b`, and the record list's holds the `allOf` and its own loop
 
 #### Scenario: Required names in an alternative
 - **WHEN** `{"properties": {"k": true}, "required": ["k"]}` is compiled as a schema, and as the alternative of a `oneOf`
@@ -914,9 +957,21 @@ Every `bound` SHALL be exact: an integer that fits stays `int64_t` or `uint64_t`
 ### Requirement: Instance numbers compare exactly
 An instance `int64_t` or `uint64_t` SHALL be compared exactly. An instance double MUST be read once as the decimal its shortest round-trip text denotes (at most 17 digits, in a 128-bit coefficient) and compared exactly with the schema's number, never rounded to `Number`. Integer-to-decimal comparisons run on the decomposition.
 
+An instance that `parse` returned SHALL be judged by the numbers of its text: of each number that its double does not hold, the exact one, in every assertion and in equality. The schema's constants MUST then be the exact ones too, when the schema was compiled from what `parse` returned, and are doubles for a `boost::json::value`. A number that the traits cannot represent, and that an assertion needs, MUST be `errc::invalid_number` from `validate` and `false` from `is_valid`; one that no assertion needs changes nothing. `received()` stays the document's value.
+
+The page MUST say what each way to read an instance gives: that `boost::json::parse`'s default does not always find the nearest double, with the share measured; that `parse(...)->value` holds the doubles that JavaScript's `JSON.parse` gives; and that `parse` itself keeps the text's numbers.
+
 #### Scenario: Edges of the representations
 - **WHEN** the double 2^64 checks `maximum: 18446744073709551615`, and `1.1` checks `exclusiveMinimum: 1.1`
 - **THEN** both are invalid
+
+#### Scenario: A number between two doubles
+- **WHEN** `{"maximum": 9007199254740992}` checks `9007199254740992.5`, read by `parse`, and then the `value` of what `parse` returned
+- **THEN** the first is invalid, and the second, whose double is 9007199254740992, is valid
+
+#### Scenario: A number that the traits cannot hold
+- **WHEN** `{"items": {"minimum": 0}}` checks `[1e400]`, read by `parse`, under the default traits
+- **THEN** `validate` fails with `invalid_number`, `where` `/0` and `what` `minimum`, and `is_valid` answers `false`
 
 ### Requirement: multipleOf without floating point
 `multipleOf` SHALL be `x % y == 0` for two integers; otherwise, with `x = cx * 10^ex` and `y = cy * 10^ey`, it MUST be decided exactly by modular arithmetic in 128 bits (a mulmod by doubling past them for `decimal128_t`), never by `fmod`.
@@ -928,12 +983,18 @@ An instance `int64_t` or `uint64_t` SHALL be compared exactly. An instance doubl
 ### Requirement: Equality and string length
 `const`, `enum` and `uniqueItems` SHALL compare numbers by mathematical value across kinds (`1` equals `1.0`), objects ignoring member order, arrays in order, strings by bytes. String length MUST count code points, the bytes outside `0x80` to `0xBF`.
 
+Past eight items `uniqueItems` SHALL compare only those whose hashes are equal, so that an array of different items costs its reading and a sort, and not every pair. The pair it names MUST be the one whose first index is the smallest, then whose second is, as if every pair had been compared in order.
+
+#### Scenario: Twenty thousand different items
+- **WHEN** `{"uniqueItems": true}` checks an array of 20,000 different objects with the default options
+- **THEN** it is valid, within the budget of work
+
 #### Scenario: A non-BMP character
 - **WHEN** `{"maxLength": 1}` validates a string holding one emoji of four UTF-8 bytes
 - **THEN** the instance is valid
 
 ### Requirement: The format set
-`compile_options::formats` SHALL be a local, extensible span of `format_entry` (a name and a `noexcept` check over `std::string_view`, plus an optional `check_in` taking the validation's resource, called in place of `check` and free to throw what that resource throws, which ends the validation as storage that ran out); `default_formats()` MUST name webcpp::lexical's `is_*` functions for the 19 formats that drafts 4 to 2020-12 define, the same in every dialect, `regex` through `<webcpp/lexical/regex.hpp>`. The first entry of a name SHALL be the one used. The entries must outlive the compile, and their functions the schemas compiled with them.
+`compile_options::formats` SHALL be a local, extensible span of `format_entry` (a name and a `noexcept` check over `std::string_view`, plus an optional `check_in` taking the validation's resource, called in place of `check` and free to throw what that resource throws, which ends the validation as storage that ran out, and an optional `noexcept` `work` giving the steps that the check of a string takes, without which it counts one and one more for each eight bytes); `default_formats()` MUST name webcpp::lexical's `is_*` functions for the 19 formats that drafts 4 to 2020-12 define, the same in every dialect, `regex` through `<webcpp/lexical/regex.hpp>`, with a `work` for `hostname`, `idn-hostname` and `regex`, whose checks take longer. The first entry of a name SHALL be the one used. The entries must outlive the compile, and their functions the schemas compiled with them.
 
 #### Scenario: A user format
 - **WHEN** a set holding `{"name": "even", ...}` is passed with `format_assertion`, and `{"format": "even"}` validates `"3"`
@@ -1038,9 +1099,15 @@ A name that the dialect of a resource reads there, or that another user keyword 
 ### Requirement: The emitter writes each dialect's forms
 `js::emit(document, [root,] dialect, options)` SHALL write the target's forms: `$defs` or `definitions` (OpenAPI 3.0: `emitted::components`), `prefixItems` or array `items` with `additionalItems`, numeric or draft 4's boolean `exclusiveMaximum`, `$dynamicRef` or `$recursiveRef`, split dependents or `dependencies`, `const` or a one-value `enum`, boolean nodes or `{}`/`{"not": {}}`, `nullable` for OpenAPI 3.0. In draft 4 and OpenAPI 3.0 a boolean node SHALL be written as a boolean where the dialect reads one, in `additionalProperties` and draft 4's `additionalItems`.
 
+OpenAPI 3.0 has no `$id`. The URI of a root that was read as OpenAPI 3.0, which only `compile_options::base_uri` can give it, SHALL be left out there without a refusal; the `$id` of a root of another dialect is unrepresentable.
+
 #### Scenario: A boolean definition with a resource identifier
 - **WHEN** a registered resource whose schema is `false` is emitted in a dialect with boolean schemas
 - **THEN** its embedded definition keeps its `$id` and has `"allOf": [false]`, so the schema reloads without the registry and is equivalent
+
+#### Scenario: An OpenAPI 3.0 schema loaded with a base URI
+- **WHEN** an OpenAPI 3.0 schema is loaded with `base_uri` `https://a.example/pet` and emitted into OpenAPI 3.0
+- **THEN** it is written without the URI, and nothing is refused or reported as dropped
 
 #### Scenario: 2020-12 emitted as draft 7
 - **WHEN** `{"prefixItems": [{}], "items": false}` is emitted as draft 7
@@ -1259,7 +1326,7 @@ The tests SHALL include `ir_test`, a `loader_<dialect>_test` per normalization r
 - **THEN** each `errc` a load or compile can return is produced once with its expected `where`
 
 ### Requirement: Hostile input
-Tests SHALL prove: an instance nested 100,000 levels gives `depth_limit` without stack overflow on every target; a schema nested 100,000 levels gives `schema_too_deep`; a chain of 100,000 in-place `$ref`s gives `schema_too_deep`, and compiles and validates with `max_schema_depth` raised to it; catastrophic patterns give `pattern_limit`; an in-place reference cycle gives `reference_cycle`.
+Tests SHALL prove: an instance nested 100,000 levels gives `depth_limit` without stack overflow on every target; a schema nested 100,000 levels gives `schema_too_deep`; a chain of 100,000 in-place `$ref`s gives `schema_too_deep`, and compiles and validates with `max_schema_depth` raised to it; catastrophic patterns give `pattern_limit`; an in-place reference cycle gives `reference_cycle`; schemas that apply others twice at each step, slow patterns over many strings, `uniqueItems` over hashes made equal, and a user's meta-schema that is any of these end at the budget of work.
 
 #### Scenario: The deep instance on Emscripten
 - **WHEN** the hostile test runs on Emscripten
@@ -1301,7 +1368,7 @@ The conformance chapter SHALL give a table per dialect (required, optional and f
 - **THEN** the page's counts and its list of reasons change with it, with no run at doc time
 
 ### Requirement: Guarantees stated
-The page SHALL state numbered guarantees: a compiled schema is immutable and may be shared between threads; `is_valid` and `validate` agree; `is_valid` allocates nothing on the common path; no function recurses on its input's depth; the library touches no network, disk or clock; a runaway pattern is an error, never a hang or an abort. Each MUST be proven by a named test.
+The page SHALL state numbered guarantees: a compiled schema is immutable and may be shared between threads; `is_valid` and `validate` agree; `is_valid` allocates nothing on the common path; no function recurses on its input's depth; the library touches no network, disk or clock; a runaway pattern is an error, never a hang or an abort; every validation, and every check of a schema, ends within its budget of work. Each MUST be proven by a named test.
 
 #### Scenario: A guarantee without its test
 - **WHEN** a guarantee is listed on the page

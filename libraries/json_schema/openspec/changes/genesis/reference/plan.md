@@ -15977,6 +15977,62 @@ merge_track 5
   `main`, and no frozen file changed since `contract-1` unless the ledger
   approved it.
 
+### Task E5.21: A budget of work, exact instances, and the rest of the owner's list
+
+> **Added by the owner on 2026-12-25 and done the same day,** after E5.20 and E5.8b. E5.8b had shown
+> what no limit bounded, and the owner answered what E5 had left open. `../design.md` has the
+> rules, PD24 to PD26. There was no text to differ from; what follows says what was built.
+
+**Files** (under the library):
+- Create: `detail/vm/work.hpp`, the default budget, what each thing costs in steps, and
+  `weight_of`; `detail/json/unique.hpp`, the first two equal items by their hashes;
+  `detail/regex/walk_work.hpp`, what reading a pattern costs; `detail/compiler/loop_merger.hpp`;
+  `test/work_budget_test.cpp`, `test/unique_items_test.cpp`, `test/exact_instance_test.cpp`;
+  `test/measure/work_budget_probe.cpp`, which measures the page's table on three targets.
+- Modify: `detail/vm/machine.hpp` and the two sinks, `detail/loader/{meta_check,walk}.hpp`,
+  `detail/compiler/{compile,enum_table,optimize,plan}.hpp`, `detail/emitter/writer.hpp`,
+  `detail/json/hash.hpp`, `errors.hpp`, `output/{error,messages}.hpp`,
+  `formats/{format_set,default_formats}.hpp`, `regex/{boost_regex,regex_policy,wrappers}.hpp`,
+  `validator/{options,schema,validator}.hpp`, their tests, the catalogue and twelve files of the
+  page. The one frozen file touched is `output/error.hpp`, by a value appended.
+
+**Interfaces:**
+- `validate_options::work_budget` and `compile_options::work_budget`, `std::uint64_t`, 0 for the
+  default; `error_kind::work_limit` 44 and `errc::work_limit` 27.
+- `basic_schema::is_valid` and `validate` over a `basic_parsed_json<Traits>`.
+- `format_entry::work`, optional: the steps of a check, by its text.
+- `R::search(re, text, allocator, taken)`, optional in a regex policy: the search that says its
+  steps.
+
+**The seven parts,** each with the test that failed first:
+1. **The budget.** Every run counts its steps and ends at its budget: `work_budget`. The test runs
+   one schema at each budget from 1 to 999 and asks that `is_valid` and `validate` agree, that what
+   one budget accepts every larger one does, and that annotations are whole or an error.
+2. **`uniqueItems`** by hashes past eight items: `unique_items`, against a comparison of every pair
+   over random arrays, and with hashes made equal on purpose.
+3. **Instances with the numbers of their text:** `exact_instance`.
+4. **The place of a meta-schema's refusal:** `meta_validation`. `first_error_sink` lets an error
+   take the place of the one it holds when that one is of an alternative that failed before, and the
+   new one is about a deeper part of the schema.
+5. **A `$ref` to a boolean** in draft 4 and OpenAPI 3.0: `loader_draft4`, `loader_openapi3_0`.
+6. **A `base_uri` emitted into OpenAPI 3.0:** `emitter`.
+7. **One property loop for a schema and its base:** `explain`. Kept only because it met both of the
+   owner's conditions: `suite-optimized` finds the same verdicts in every suite, and the benchmark's
+   schemas run faster.
+
+**Measured** on an Apple M1 Pro, optimized builds, over the benchmark's 36 schemas, in turns with
+the source before the task:
+- `is_valid` takes 0.960 of its time as a geometric mean, `validate` 1.003. The schemas with a base
+  to merge gain most (0.42, 0.69, 0.79, 0.83, 0.85, 0.91); those that gain nothing pay 1 to 3% for
+  the budget.
+- The page's section "How much work a validation may do" has the times and the memory at the
+  default budget, and at a tenth of it.
+- The plan of a hostile schema stays linear: at most 35 bytes for each byte of the schema.
+
+**Checked by mutation:** 17 changes to the new code, of which the tests find 15, three only since a
+test was added or sharpened for them. One is a constant factor of a cost, and one showed a condition
+that nothing needed, which was removed.
+
 ### Task P: Publication (controller, with the owner's go)
 
 After E5.20, and after the controller has integrated the infra track into
@@ -16034,8 +16090,9 @@ The spec is never edited. Two items below are proposed amendments (A1,
 A2); the rest settle what the spec leaves open or what a ruling asked the
 plan to choose. Each names where it applies.
 
-**A1. Numbers: the exact decimal of the shortest text (proposed amendment,
-open).**
+**A1. Numbers: the exact decimal of the shortest text (proposed amendment;
+agreed by the owner on 2026-12-25, who also asked that an instance read by
+`js::parse` be judged by the numbers of its text, which E5.21 builds).**
 - The ruling asks every instance-to-schema comparison, and `multipleOf`, to
   be exact: integers exactly, "a double by its exact binary value", the
   instance never rounded to `decimal64_t`. Spec 12 says an instance double
@@ -16058,12 +16115,13 @@ open).**
   the decimal its shortest round-trip representation denotes, which is
   exact, and compared exactly with the schema's number; it is never rounded
   to `Number`."
-- Open: the controller confirms the reading of the ruling, or the owner
-  amends spec 12. E1.2 is written for this wording; under "exact binary
+- Settled on 2026-12-25, as above. Until then: the controller confirms the
+  reading of the ruling, or the owner amends spec 12. E1.2 is written for this wording; under "exact binary
   value", E1.2's tests for `1.1` and `0.0075` flip and the suite's two cases
   become permanent known failures.
 
-**A2. `format_entry::check_in` (proposed amendment).** Spec 10 asks the
+**A2. `format_entry::check_in` (proposed amendment; agreed by the owner on
+2026-12-25).** Spec 10 asks the
 default set to call `is_iri`, `is_iri_reference` and `is_regex` with the
 validation's resource; spec 4.9's `format_entry` cannot carry it. E5.5
 appends an optional `check_in` member (PD6). It changes an approved public
@@ -16075,8 +16133,8 @@ type by addition only.
 E1 also defines the message hook's interface (`message_hook.hpp`, frozen).
 E3 does the rest of the messages: the `.pot` catalogue, the Boost.Locale
 header that implements the hook, the output suite's proof, and a golden per
-kind. The ruling says "E3 implements the messages"; this split is reported
-as open item 3.
+kind. The ruling says "E3 implements the messages"; this split is agreed by
+the owner (2026-12-25).
 
 **PD2. An unknown keyword's kind carries its meaning (E2.7).** In 2019-09
 and 2020-12 it is `unknown` (it annotates); in drafts 4 to 7 it is
@@ -16165,8 +16223,8 @@ there. Only the schemas that references reach are read and checked, so a
 fault elsewhere in the document refuses nothing. A document of OpenAPI 3.1,
 whose schemas are not 3.0's, is refused as before.
 
-**PD20. How a `format` asserts (E5.5),** settled while writing it and not yet judged by
-the owner. `design.md` lists the rules. The one place where the code follows the
+**PD20. How a `format` asserts (E5.5),** settled while writing it and agreed by the owner on
+2026-12-23. `design.md` lists the rules. The one place where the code follows the
 specification of this change and not the dialect's: under 2020-12's `format-assertion`
 vocabulary a format the set does not hold annotates, where that dialect asks for a failure. The
 owner kept that for now on 2026-12-23.
@@ -16182,6 +16240,17 @@ the documents that its errors point into, and one nested too deep to parse is a 
 **PD23. Storage that runs out,** settled after batch 7 on the owner's question (2026-12-23): a
 validation answers `errc::not_enough_memory`, 26, in place of throwing `std::bad_alloc`.
 `design.md` lists the rules.
+
+**PD24. The budget of work (E5.21).** The owner asked on 2026-12-25 that everything have a limit;
+the default, what a step is, and what is left at the limit were settled while writing it.
+`design.md` lists the rules and the numbers behind them.
+
+**PD25. An instance read by `js::parse` (E5.21)** is judged by the numbers of its text: amendment
+A1, as the owner agreed to it on 2026-12-25.
+
+**PD26. Four smaller decisions of the owner (E5.21),** of 2026-12-25: a `$ref` to a boolean in draft
+4 and OpenAPI 3.0, the place of a meta-schema's refusal, a `base_uri` emitted into OpenAPI 3.0, and
+the property loops of a schema and its base.
 
 ## What the owner must decide
 
@@ -16224,6 +16293,8 @@ validation answers `errc::not_enough_memory`, 26, in place of throwing `std::bad
    - Decided on 2026-12-23: 2026.11.4, on demand and in no lane of the CI.
 5. **Amendment A2** (`format_entry::check_in`), and the reading of
    amendment A1, which the controller may settle as the ruling's intent.
+   - Decided on 2026-12-25: both agreed, and A1 with exact instances through
+     `js::parse` (E5.21).
 6. **E5.8b's references and pins.** Added on 2026-12-19 with Hyperjump as
    the main reference.
    - Decided on 2026-12-25: Corvus is the second reference, and the pins are
@@ -16240,7 +16311,7 @@ its equivalent; "Otherwise" is a stated other fix.
 | E1 C1 canonical repository under `libs/` | Fixed: `~/dev/webcpp-repos/json_schema`, the `absent` check, `track_worktree`, Task P |
 | E1 C2 S3 required on `main` | Fixed: `SUPERPROJECT_BASE=infra/shared`, `superproject_worktree` from the local mirror, Task 0 Step 1 |
 | E1 C3 deep input through Boost.JSON's recursion | Fixed: the deep-input rule; E1.3 arena and iterative `deep_copy`; E1.6 clamped `max_depth`; E1.7 views; E1.15 measured bound and `hostile_test` with the reproductions |
-| E1 C4 instance doubles rounded to `decimal64_t` | Otherwise: exact decimals of the shortest text (E1.2), amendment A1, open |
+| E1 C4 instance doubles rounded to `decimal64_t` | Otherwise: exact decimals of the shortest text (E1.2), amendment A1, agreed 2026-12-25 |
 | E1 I1 S5 is `webcpp.data`, S2's target unused | Fixed: E1.14's `suite-runner` and the shared items table |
 | E1 I2 nothing builds `boost_locale` | Otherwise: S4b in the infra plan, consumed by E3.2 |
 | E1 I3 no headers-alone glob for `detail/`, `output/` | Fixed: one call per header directory, in each task (shared-file rule) |
@@ -16339,5 +16410,5 @@ its equivalent; "Otherwise" is a stated other fix.
 
 Counts: 99 findings (E1: 4 Critical, 19 Important, 22 Minor; E2: 3
 Critical, 27 Important, 24 Minor). 93 fixed as proposed, 6 fixed otherwise
-(E1 C4, E1 I2, E2 C3, E2 I19, E2 I21, E2 I22), none declined. One stays
-open: E1 C4's amendment A1.
+(E1 C4, E1 I2, E2 C3, E2 I19, E2 I21, E2 I22), none declined. None is open
+since amendment A1 was agreed (2026-12-25).
