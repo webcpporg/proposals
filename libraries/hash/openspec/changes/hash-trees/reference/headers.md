@@ -77,11 +77,10 @@ branch coverage.
 
 From `libs/hash`, use Clang 23 and the gcov JSON directory from the matching
 checkout. The cloud compiler needed explicit Linux target and sysroot flags
-because its default is WebAssembly. The coverage inputs are GCC 14.2.0
-`-O0 --coverage` builds of trees, trees_profiles, trees_sparse, trees_forest,
-trees_mssmt, trees_mls, trees_fold and trees_frontier. Run the programs and
-then run `gcov -b -j *.gcno` in their coverage directory. Set REF to this
-reference directory and COV to the directory with the compressed JSON.
+because its default is WebAssembly. The public API check uses all eleven offline tree test
+programs built with GCC 14.2.0 at `-O0 --coverage`. Set REF to this
+reference directory and COV to the directory containing just the eleven
+trees*.gcov.json.gz files from the procedure below.
 The supplied output path may point to a temporary file.
 
 ```sh
@@ -99,3 +98,68 @@ missing positive or negative concept assertion, missing coverage input,
 or an unconfirmed public callable overload in strict mode. It checks the
 source of assertions. The B2 reports provide separate evidence that they
 compiled.
+
+## Coverage with the external profiles
+
+The [GCC report](coverage.csv) adds the profiles, Utreexo and sparse
+drivers to the eleven programs above. The MLS vector driver runs the same
+instrumented executable as the regular MLS test. The declaration audit
+in symbols.csv keeps only the eleven registered B2 test program names.
+All four external drivers completed. Counts are in STATUS.md and the
+protocol reports. Checks of external implementations contribute no
+third-party code to the tree header totals.
+
+Run from libs/hash in Bash. Use a new empty output directory. Set BOOST
+to the Boost include directory, BEARSSL to the absolute path of the
+native static archive built by the trees_backends test with exceptions
+enabled, and REF to this directory. Follow test/interop/README.md for
+the local fixtures. The MS-SMT and Utreexo directories can be separate
+from DATA. All fixture reads are offline.
+
+```bash
+set -eu
+out=$(mktemp -d)
+flags=(-std=c++23 -O0 --coverage -Wall -Wextra -Werror
+       -Iinclude -I../config/include -I../secure/include -isystem "$BOOST")
+for source in test/trees*_test.cpp
+do
+    name=$(basename "$source" _test.cpp)
+    extra=()
+    if [[ "$name" = trees_backends ]]; then
+        extra=(-DWEBCPP_HASH_HAS_BEARSSL=1 -isystem ../../third_party/libs/bearssl/inc "$BEARSSL")
+    fi
+    g++ "${flags[@]}" "$source" "${extra[@]}" -o "$out/$name"
+    "$out/$name"
+done
+python3 test/trees_mls_vectors.py "$out/trees_mls" "$DATA/mls"
+for name in profiles utreexo mssmt
+do
+    g++ "${flags[@]}" "test/interop/$name.cpp" -o "$out/$name"
+done
+python3 test/interop/profiles.py "$DATA/bitcoin" "$DATA/bep" "$DATA/ct" \
+    "$DATA/lt" "$DATA/ana" > "$out/input"
+"$out/profiles" < "$out/input"
+python3 test/interop/utreexo.py "$out/utreexo" "$UTR/rustreexo/test_values" "$UTR/pytreexo/tests"
+python3 test/interop/mssmt.py "$out/mssmt" "$MSM"
+(cd "$out" && gcov -b -j *.gcno)
+python3 "$REF/coverage.py" "$out" > "$out/coverage.csv"
+COV="$out/unit"
+mkdir "$COV"
+cp "$out"/trees*.gcov.json.gz "$COV/"
+```
+
+The measured totals were 1,330 of 1,344 lines, 627 of 644 generated
+functions and 3,034 of 5,220 GCC branch arcs. The 98.96% line result
+exceeds 95%. The 58.12% raw branch result leaves the 90% reachable
+branch goal unproven. All arcs remain in the denominator. GCC marked
+1,022 as throw arcs, two of which were taken. Another 1,166 missed
+arcs have no throw flag. Each distinct specialization can add its own
+arcs even when the public declaration has already been exercised.
+
+The uncovered lines include an incompatible forest update, a failed
+recompute coordinate, read and write errors during snapshot copying,
+and checks for inconsistent peak occupancy or a missing sparse slot
+value. The latter two protect internal invariants. The ordinary public
+operations do not expose setters for corrupting those invariants.
+GCC also attributed misses to closing braces in consistency.hpp and
+range constructors in topology.hpp. These are retained in the report.

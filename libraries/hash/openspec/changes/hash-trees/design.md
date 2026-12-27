@@ -121,3 +121,9 @@ preserving leaf commitments. It costs O(subtree size + height). GEN-022
 requires widening validated indices before direction shifts. The aligned
 range sender and receiver both require the complete padded extent (BT2-018).
 GEN-046 compares segmented hashes on Hash2 and BearSSL under the same tag.
+
+GEN-018 and GEN-048 require validate_hashes to stop on the first failed
+read, including failure to retrieve the parent. A caller may use a
+stateful external store that cannot service another request after an
+error. This rule preserves the original error and bounds work after a
+failed lookup.

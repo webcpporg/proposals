@@ -2,21 +2,21 @@ header,kind,qualified_name,declaration_line,measured_test_targets
 trees/concepts.hpp,type,position,21,
 trees/concepts.hpp,field,position::height,23,
 trees/concepts.hpp,field,position::offset,25,
-trees/concepts.hpp,call,position::operator==,29,trees trees_profiles
+trees/concepts.hpp,call,position::operator==,29,trees trees_allocation trees_profiles
 trees/concepts.hpp,alias,commitment_t,35,
 trees/concepts.hpp,concept,binary_parent_hasher,41,
 trees/concepts.hpp,concept,leaf_hasher,53,
 trees/concepts.hpp,concept,ordered_policy,63,
 trees/concepts.hpp,concept,append_only_policy,75,
 trees/cache.hpp,type,basic_hash_cache,32,
-trees/cache.hpp,call,basic_hash_cache::find,60,trees
-trees/cache.hpp,call,basic_hash_cache::insert_or_assign,74,trees
-trees/cache.hpp,call,basic_hash_cache::invalidate,95,trees
-trees/cache.hpp,call,basic_hash_cache::erase,105,trees
+trees/cache.hpp,call,basic_hash_cache::find,60,trees trees_allocation
+trees/cache.hpp,call,basic_hash_cache::insert_or_assign,74,trees trees_allocation
+trees/cache.hpp,call,basic_hash_cache::invalidate,95,trees trees_allocation
+trees/cache.hpp,call,basic_hash_cache::erase,105,trees trees_allocation
 trees/cache.hpp,call,basic_hash_cache::clear,114,trees
 trees/cache.hpp,call,basic_hash_cache::size,123,trees
-trees/cache.hpp,call,basic_hash_cache::empty,127,trees
-trees/topology.hpp,call,storage_size,28,trees
+trees/cache.hpp,call,basic_hash_cache::empty,127,trees trees_allocation
+trees/topology.hpp,call,storage_size,28,trees trees_allocation
 trees/topology.hpp,type,path_step,36,
 trees/topology.hpp,field,path_step::ancestor,38,
 trees/topology.hpp,field,path_step::sibling,40,
@@ -24,13 +24,13 @@ trees/topology.hpp,type,layout,43,
 trees/topology.hpp,enumerator,layout::breadth_first,45,
 trees/topology.hpp,enumerator,layout::inorder,47,
 trees/topology.hpp,type,topology,146,
-trees/topology.hpp,call,topology::topology,152,trees trees_mls trees_profiles
-trees/topology.hpp,call,topology::leaf_count,157,trees trees_profiles
-trees/topology.hpp,call,topology::height,161,trees trees_mls trees_profiles
-trees/topology.hpp,call,topology::root,167,trees trees_profiles
-trees/topology.hpp,call,topology::contains,172,trees trees_mls trees_profiles
+trees/topology.hpp,call,topology::topology,152,trees trees_allocation trees_mls trees_profiles
+trees/topology.hpp,call,topology::leaf_count,157,trees trees_allocation trees_profiles
+trees/topology.hpp,call,topology::height,161,trees trees_allocation trees_mls trees_profiles
+trees/topology.hpp,call,topology::root,167,trees trees_allocation trees_profiles
+trees/topology.hpp,call,topology::contains,172,trees trees_allocation trees_mls trees_profiles
 trees/topology.hpp,call,topology::in_order,180,trees trees_mls
-trees/topology.hpp,call,topology::index,190,trees trees_profiles
+trees/topology.hpp,call,topology::index,190,trees trees_allocation trees_profiles
 trees/topology.hpp,call,topology::subtree,202,trees
 trees/topology.hpp,call,topology::preorder,208,trees
 trees/topology.hpp,call,topology::inorder,212,trees
@@ -41,8 +41,8 @@ trees/topology.hpp,call,topology::levels,233,trees
 trees/topology.hpp,call,topology::breadth_first,241,trees
 trees/topology.hpp,call,topology::internal_nodes,255,trees
 trees/topology.hpp,call,topology::children,263,trees trees_mls
-trees/topology.hpp,call,topology::path_steps,276,trees trees_mls trees_profiles
-trees/topology.hpp,call,topology::ancestors,294,trees trees_mls trees_profiles
+trees/topology.hpp,call,topology::path_steps,276,trees trees_allocation trees_mls trees_profiles
+trees/topology.hpp,call,topology::ancestors,294,trees trees_allocation trees_mls trees_profiles
 trees/topology.hpp,call,topology::siblings,302,trees
 trees/topology.hpp,call,validate_shape,311,trees
 trees/proof.hpp,type,proof_node,37,
@@ -52,19 +52,19 @@ trees/proof.hpp,call,proof_node::operator==,45,trees
 trees/proof.hpp,alias,proof_view,50,
 trees/proof.hpp,alias,multiproof_view,54,
 trees/proof.hpp,type,basic_proof,62,
-trees/proof.hpp,call,basic_proof::view,69,trees trees_profiles
+trees/proof.hpp,call,basic_proof::view,69,trees trees_allocation trees_profiles
 trees/proof.hpp,deleted,basic_proof::view,72,
-trees/proof.hpp,call,basic_proof::begin,76,trees
+trees/proof.hpp,call,basic_proof::begin,76,trees trees_profiles
 trees/proof.hpp,deleted,basic_proof::begin,79,
 trees/proof.hpp,call,basic_proof::end,83,trees
 trees/proof.hpp,deleted,basic_proof::end,86,
-trees/proof.hpp,call,basic_proof::size,90,trees
+trees/proof.hpp,call,basic_proof::size,90,trees trees_profiles
 trees/proof.hpp,call,basic_proof::capacity,94,trees
-trees/proof.hpp,call,basic_proof::clear,97,trees trees_profiles
-trees/proof.hpp,call,basic_proof::push,102,trees trees_profiles
+trees/proof.hpp,call,basic_proof::clear,97,trees trees_allocation trees_profiles
+trees/proof.hpp,call,basic_proof::push,102,trees trees_allocation trees_profiles
 trees/proof.hpp,call,make_inclusion_proof,209,trees
-trees/proof.hpp,call,make_inclusion_proof,236,trees trees_profiles
-trees/proof.hpp,call,verify_inclusion,256,trees trees_profiles
+trees/proof.hpp,call,make_inclusion_proof,236,trees trees_allocation trees_profiles
+trees/proof.hpp,call,verify_inclusion,256,trees trees_allocation trees_profiles
 trees/proof.hpp,call,make_multiproof,309,trees
 trees/proof.hpp,call,verify_multiproof,358,trees
 trees/proof.hpp,call,normalize_proof,437,trees
@@ -81,11 +81,11 @@ trees/fold.hpp,constant,fold_frame::max_arity,65,
 trees/fold.hpp,field,fold_frame::node_position,68,
 trees/fold.hpp,field,fold_frame::child_values,71,
 trees/fold.hpp,field,fold_frame::child_count,74,
-trees/fold.hpp,call,fold_hashes,166,trees_fold trees_mls
+trees/fold.hpp,call,fold_hashes,166,trees_allocation trees_fold trees_mls
 trees/forest.hpp,type,forest_position,35,
 trees/forest.hpp,field,forest_position::height,37,
 trees/forest.hpp,field,forest_position::offset,39,
-trees/forest.hpp,call,forest_position::operator<=>,46,trees_forest
+trees/forest.hpp,call,forest_position::operator<=>,46,trees_allocation trees_forest
 trees/forest.hpp,type,forest_node,54,
 trees/forest.hpp,field,forest_node::location,56,
 trees/forest.hpp,field,forest_node::value,58,
@@ -113,63 +113,63 @@ trees/forest.hpp,field,forest_update::removed,124,
 trees/forest.hpp,field,forest_update::added,126,
 trees/forest.hpp,field,forest_update::destroyed,128,
 trees/forest.hpp,call,forest_requirements,447,trees_forest
-trees/forest.hpp,call,make_forest_proof,480,trees_forest
-trees/forest.hpp,call,verify_forest_proof,526,trees_forest
-trees/forest.hpp,call,update_forest,567,trees_forest
-trees/forest.hpp,call,update_forest_proof,633,trees_forest
+trees/forest.hpp,call,make_forest_proof,480,trees_allocation trees_forest
+trees/forest.hpp,call,verify_forest_proof,526,trees_allocation trees_forest
+trees/forest.hpp,call,update_forest,567,trees_allocation trees_forest
+trees/forest.hpp,call,update_forest_proof,633,trees_allocation trees_forest
 trees/frontier.hpp,type,basic_frontier,37,
-trees/frontier.hpp,call,basic_frontier::size,45,trees trees_frontier trees_profiles
-trees/frontier.hpp,call,basic_frontier::empty,49,trees trees_frontier trees_profiles
-trees/frontier.hpp,call,basic_frontier::capacity,53,trees trees_forest trees_frontier trees_profiles
-trees/frontier.hpp,call,basic_frontier::peak,64,trees trees_forest
+trees/frontier.hpp,call,basic_frontier::size,45,trees trees_allocation trees_frontier trees_profiles
+trees/frontier.hpp,call,basic_frontier::empty,49,trees trees_allocation trees_frontier trees_profiles
+trees/frontier.hpp,call,basic_frontier::capacity,53,trees trees_allocation trees_forest trees_frontier trees_profiles
+trees/frontier.hpp,call,basic_frontier::peak,64,trees trees_forest trees_profiles
 trees/frontier.hpp,deleted,basic_frontier::peak,70,
 trees/frontier.hpp,call,basic_frontier::roots,74,trees
 trees/frontier.hpp,deleted,basic_frontier::roots,82,
-trees/frontier.hpp,call,basic_frontier::clear,85,trees trees_frontier trees_profiles
-trees/frontier.hpp,call,basic_frontier::append,101,trees trees_forest trees_frontier trees_profiles
-trees/frontier.hpp,call,basic_frontier::root,139,trees trees_frontier trees_profiles
-trees/frontier.hpp,call,validate_frontier,170,trees
-trees/frontier.hpp,call,append_range,195,trees trees_frontier trees_profiles
-trees/frontier.hpp,call,compute_roots,227,trees trees_frontier trees_profiles
-trees/frontier.hpp,call,compute_root,249,trees trees_frontier trees_profiles
+trees/frontier.hpp,call,basic_frontier::clear,85,trees trees_allocation trees_frontier trees_profiles
+trees/frontier.hpp,call,basic_frontier::append,101,trees trees_allocation trees_forest trees_frontier trees_profiles
+trees/frontier.hpp,call,basic_frontier::root,139,trees trees_allocation trees_frontier trees_profiles
+trees/frontier.hpp,call,validate_frontier,170,trees trees_profiles
+trees/frontier.hpp,call,append_range,195,trees trees_allocation trees_frontier trees_profiles
+trees/frontier.hpp,call,compute_roots,227,trees trees_allocation trees_frontier trees_profiles
+trees/frontier.hpp,call,compute_root,249,trees trees_allocation trees_frontier trees_profiles
 trees/frontier.hpp,call,compute_root,276,trees
 trees/hash_tree.hpp,type,node_slot,33,
 trees/hash_tree.hpp,field,node_slot::value,35,
 trees/hash_tree.hpp,field,node_slot::dirty,37,
 trees/hash_tree.hpp,type,hash_tree_view,45,
 trees/hash_tree.hpp,alias,hash_tree_view::commitment_type,53,
-trees/hash_tree.hpp,call,hash_tree_view::hash_tree_view,60,trees trees_profiles
-trees/hash_tree.hpp,call,hash_tree_view::shape,70,trees trees_profiles
+trees/hash_tree.hpp,call,hash_tree_view::hash_tree_view,60,trees trees_allocation trees_profiles
+trees/hash_tree.hpp,call,hash_tree_view::shape,70,trees trees_allocation trees_profiles
 trees/hash_tree.hpp,call,hash_tree_view::leaf_count,74,trees trees_profiles
-trees/hash_tree.hpp,call,hash_tree_view::valid,78,trees trees_profiles
-trees/hash_tree.hpp,call,hash_tree_view::contains,87,trees trees_profiles
-trees/hash_tree.hpp,call,hash_tree_view::at,95,trees trees_profiles
-trees/hash_tree.hpp,call,hash_tree_view::root,108,trees
-trees/hash_tree.hpp,call,hash_tree_view::nodes,112,trees
+trees/hash_tree.hpp,call,hash_tree_view::valid,78,trees trees_allocation trees_profiles
+trees/hash_tree.hpp,call,hash_tree_view::contains,87,trees trees_allocation trees_profiles
+trees/hash_tree.hpp,call,hash_tree_view::at,95,trees trees_allocation trees_profiles
+trees/hash_tree.hpp,call,hash_tree_view::root,108,trees trees_allocation
+trees/hash_tree.hpp,call,hash_tree_view::nodes,112,trees trees_allocation
 trees/hash_tree.hpp,call,hash_tree_view::leaves,116,trees
 trees/hash_tree.hpp,type,basic_hash_tree,132,
 trees/hash_tree.hpp,alias,basic_hash_tree::commitment_type,140,
-trees/hash_tree.hpp,call,basic_hash_tree::basic_hash_tree,147,trees trees_profiles
-trees/hash_tree.hpp,call,basic_hash_tree::view,157,trees trees_profiles
+trees/hash_tree.hpp,call,basic_hash_tree::basic_hash_tree,147,trees trees_allocation trees_profiles
+trees/hash_tree.hpp,call,basic_hash_tree::view,157,trees trees_allocation trees_profiles
 trees/hash_tree.hpp,deleted,basic_hash_tree::view,162,
-trees/hash_tree.hpp,call,basic_hash_tree::size,166,trees
-trees/hash_tree.hpp,call,basic_hash_tree::empty,173,trees
+trees/hash_tree.hpp,call,basic_hash_tree::size,166,trees trees_allocation
+trees/hash_tree.hpp,call,basic_hash_tree::empty,173,trees trees_allocation
 trees/hash_tree.hpp,call,basic_hash_tree::capacity,177,trees
-trees/hash_tree.hpp,call,basic_hash_tree::root,181,trees
+trees/hash_tree.hpp,call,basic_hash_tree::root,181,trees trees_allocation
 trees/hash_tree.hpp,call,basic_hash_tree::leaves,185,trees
 trees/hash_tree.hpp,deleted,basic_hash_tree::leaves,188,
-trees/hash_tree.hpp,call,basic_hash_tree::nodes,192,trees
+trees/hash_tree.hpp,call,basic_hash_tree::nodes,192,trees trees_allocation
 trees/hash_tree.hpp,deleted,basic_hash_tree::nodes,195,
 trees/hash_tree.hpp,call,basic_hash_tree::dirty_nodes,199,trees
 trees/hash_tree.hpp,deleted,basic_hash_tree::dirty_nodes,204,
 trees/hash_tree.hpp,call,basic_hash_tree::clear,207,trees
-trees/hash_tree.hpp,call,basic_hash_tree::invalidate_path,215,trees trees_profiles
+trees/hash_tree.hpp,call,basic_hash_tree::invalidate_path,215,trees trees_allocation trees_profiles
 trees/hash_tree.hpp,call,basic_hash_tree::prune,229,trees
 trees/hash_tree.hpp,call,basic_hash_tree::invalidate_subtree,247,trees
-trees/hash_tree.hpp,call,basic_hash_tree::replace,264,trees trees_profiles
-trees/hash_tree.hpp,call,basic_hash_tree::recompute,285,trees trees_profiles
-trees/hash_tree.hpp,call,update_leaf,330,trees trees_profiles
-trees/hash_tree.hpp,call,recompute_dirty,350,trees trees_profiles
+trees/hash_tree.hpp,call,basic_hash_tree::replace,264,trees trees_allocation trees_profiles
+trees/hash_tree.hpp,call,basic_hash_tree::recompute,285,trees trees_allocation trees_profiles
+trees/hash_tree.hpp,call,update_leaf,330,trees trees_allocation trees_profiles
+trees/hash_tree.hpp,call,recompute_dirty,350,trees trees_allocation trees_profiles
 trees/hash_tree.hpp,call,recompute_path,362,trees
 trees/hash_tree.hpp,call,validate_hashes,379,trees
 trees/hash_tree.hpp,call,equal_subtrees,428,trees
@@ -177,7 +177,7 @@ trees/hash_tree.hpp,call,compare_roots,451,trees
 trees/hash_tree.hpp,call,diff,464,trees
 trees/hash_tree.hpp,call,find_first_difference,497,trees
 trees/hash_tree.hpp,call,copy_changed_nodes,520,trees
-trees/policies.hpp,call,hash_pieces,31,trees_forest trees_frontier trees_mls trees_mssmt trees_profiles
+trees/policies.hpp,call,hash_pieces,31,trees_allocation trees_backends trees_forest trees_frontier trees_mls trees_mssmt trees_profiles
 trees/sparse.hpp,concept,sparse_policy,41,
 trees/sparse.hpp,type,sparse_node,61,
 trees/sparse.hpp,field,sparse_node::value,63,
@@ -199,8 +199,8 @@ trees/sparse.hpp,call,basic_sparse_tree::replace,207,trees_mssmt trees_sparse
 trees/sparse.hpp,call,make_update_proof,363,trees_mssmt trees_sparse
 trees/sparse.hpp,call,make_inclusion_proof,383,trees_mssmt trees_sparse
 trees/sparse.hpp,call,make_non_inclusion_proof,407,trees_mssmt trees_sparse
-trees/sparse.hpp,call,verify_inclusion,433,trees_mssmt trees_sparse
+trees/sparse.hpp,call,verify_inclusion,433,trees trees_mssmt trees_sparse
 trees/sparse.hpp,call,verify_non_inclusion,465,trees_mssmt trees_sparse
 trees/sparse.hpp,call,verify_update,497,trees_mssmt trees_sparse
-trees/sparse.hpp,call,compress_proof,528,trees_mssmt trees_sparse
-trees/sparse.hpp,call,expand_proof,570,trees_mssmt trees_sparse
+trees/sparse.hpp,call,compress_proof,528,trees trees_mssmt trees_sparse
+trees/sparse.hpp,call,expand_proof,570,trees trees_mssmt trees_sparse

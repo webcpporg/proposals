@@ -119,3 +119,43 @@ for the ten rerun targets in one lane.
 | wasip2 | 73cb6e4c94d3e48afdb76936d0542c3c79b3a0c7cd0fdab951ecbf8f9c315bc3 |
 | wasip3 | 9e9103cb771893ea3b156e8ed55b5e36a1b254052be00e4256e17df8dd844538 |
 | emscripten | 1fc410944d20f9633b2b13c895285ed9fff849513bde96ec095af77bec628ec7 |
+
+## External store failure and coverage review
+
+Hash candidate ff1d1e5663763f17687e3aa97545b435fd14824e.
+
+GEN-018 and GEN-048. The storage_failures test in trees_test.cpp uses
+an external reader that fails the first lookup. GCC 14.2, C++23, Boost
+1.93.0, -Wall -Wextra -Werror, test target trees. The first run returned
+1 and reported two reads where one was expected. After checking the
+parent result before requesting the left child, the test passed. A
+failed read now returns its error immediately. No additional read is
+issued against a failed store.
+
+The review also exercises a failed replacement, a failed frontier root
+query followed by a retry, empty and extended consistency proofs,
+range combination failures, missing proof nodes and updates to retained
+forest proofs. The native trees and trees_forest tests passed with
+AddressSanitizer, UndefinedBehaviorSanitizer and leak detection enabled.
+The [updated surface and coverage audit](headers.md) includes external
+profiles, the full native offline set and a breakdown of remaining gaps.
+
+Fresh B2 builds with -a reran trees and trees_forest with exceptions
+enabled and disabled. All four tests passed in each configuration.
+The combined official report showed 16 passes. The other tests in
+runs.csv refer to the earlier checkpoint, as recorded above.
+
+| Lane | SHA-256 of the focused hash.html |
+| --- | --- |
+| native | 3f8b9966573b9dcbaab756f614041ad0fb8d790ffa0be760e2af5bcb00212810 |
+| wasip2 | 720d941af0ddbed82c21e844e49d8b1003f1034da17fba4456bdb7b7460945c1 |
+| wasip3 | f5003ea31d957e3240d9463a3bf8fa15a319954bb8f0046cedc2d71aff5e073c |
+| emscripten | d0b1e04caeb0ac7eb70d2a7fea6b4b82297e4461ff18aa900d4be284cf88b491 |
+
+WASIp2 and WASIp3 each passed all 105 C suite targets in local release
+builds. See [own lanes](own-lanes.md). GEN-049 remains open for native
+and Emscripten C suites and the full library regression. The library
+documentation target rebuilt the API reference and guide, checked the
+rendered output and verified the generated tables. The rendered guide
+includes the first-read failure rule. This run did not build the aggregate
+site.

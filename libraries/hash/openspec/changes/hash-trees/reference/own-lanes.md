@@ -14,8 +14,8 @@ describe the actual toolchains only.
 | Lane | Planned targets | Passed | Failed | Verdict |
 | --- | ---: | ---: | ---: | --- |
 | native.hash.c-suites | 106 | - | - | blocked, awaiting final XML |
-| wasip2.hash.c-suites | 105 | - | - | fail, Wasmtime interrupted XKCP before final XML |
-| wasip3.hash.c-suites | 105 | - | - | not_run |
+| wasip2.hash.c-suites | 105 | 105 | 0 | pass, local release build |
+| wasip3.hash.c-suites | 105 | 105 | 0 | pass, local release build |
 | emscripten.hash.c-suites | 106 | - | - | not_run |
 
 The first attempt specified just the directory. B2 returned zero and
@@ -86,3 +86,19 @@ passes to any suite.
 b2 -a -n --dump-tests --build-dir=bin/hash-native-dry \
     --user-config=.local/user-config.jam toolset=gcc libs/hash/test libs/hash/example
 ```
+
+
+## Release reruns
+
+The Linux x86-64 host ran the WASI C suites with Wasmtime 50.0.1.
+Use the commands above with variant=release and an explicit timeout
+of 2400 seconds in WEBCPP_WASIP2_TEST_TIMEOUT and
+WEBCPP_WASIP3_TEST_TIMEOUT. Builds used -a, -j2, separate output
+directories and fresh XML. Each pass includes 101 sodium cases, one
+expected failure, two BLAKE3 cases and the full XKCP target. These
+results are separate from the ordinary hash tests and tree family runs.
+
+| Local lane | SHA-256 of the per-lane hash.html |
+| --- | --- |
+| wasip2 | 1ad341b39a8e6fc28ebcc567d8e9c2900818442605a80e1c821aacb6035c82b5 |
+| wasip3 | 25ec0d24bbb0bc076d8edc411a1d3ea82e090158654c6a9ef9f4b07f2f1f7bde |
