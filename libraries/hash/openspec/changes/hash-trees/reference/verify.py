@@ -75,6 +75,7 @@ for path in (root / 'test').glob('trees*_test.cpp'):
 if args.reports:
     records = []
     for directory in args.reports:
+        start = len(records)
         page = (directory / 'hash.html').read_bytes()
         digest = sha256(page).hexdigest()
         for line in page.decode().splitlines():
@@ -91,26 +92,49 @@ if args.reports:
                 if match:
                     result, lane = match.groups()
                     records.append([lane, name, kind, result, digest])
-    require(records, 'empty report')
-    with (here / 'runs.csv').open('w') as f:
-        writer = csv.writer(f, lineterminator='\n')
-        writer.writerow(['lane', 'target', 'action', 'status', 'hash_html_sha256'])
-        writer.writerows(sorted(records))
+        require(len(records) > start, f'empty report {directory}')
+    columns = ['lane', 'target', 'action', 'status', 'hash_html_sha256']
+    runs = [dict(zip(columns, row, strict=True)) for row in sorted(records)]
+else:
+    runs = read('runs.csv')
 
-runs = read('runs.csv')
 seen = {row['lane'] for row in runs}
 require(seen and seen <= lanes, 'unknown or empty lane set')
 for lane in sorted(seen):
     group = [row for row in runs if row['lane'] == lane]
     exact((row['target'] for row in group), targets.keys(), lane)
+    hashes = {row['hash_html_sha256'] for row in group}
+    require(len(hashes) == 1 and re.fullmatch('[0-9a-f]{64}', next(iter(hashes))),
+            f'{lane} missing or inconsistent report digest')
     for row in group:
         require(row['action'] == targets[row['target']] and row['status'] == 'pass',
                 f'{lane} failed or skipped {row}')
     print(lane, dict(Counter(row['action'] for row in group)))
 symbols = read('symbols.csv')
+categories = {
+    'type': 'public_types', 'concept': 'concepts', 'alias': 'associated_types',
+    'deleted': 'deleted_overloads', 'call': 'public_functions',
+    'field': 'data_members_and_enumerators', 'constant': 'data_members_and_enumerators',
+    'enumerator': 'data_members_and_enumerators',
+}
+matrix = read('headers.csv')
+expected_names = {(row['header'], column, name) for row in matrix
+                  for column in set(categories.values()) for name in row[column].split()}
+actual_names = {(row['header'], categories.get(row['kind']), row['qualified_name'])
+                for row in symbols}
+require(expected_names == actual_names,
+        f'symbol matrix: missing {expected_names - actual_names}, extra {actual_names - expected_names}')
+declarations = {(row['header'], row['qualified_name'], row['declaration_line']) for row in symbols}
+require(len(declarations) == len(symbols), 'symbol matrix: duplicate declaration')
+calls = Counter(row['header'] for row in symbols if row['kind'] == 'call')
+for row in matrix:
+    require(calls[row['header']] == int(row['callable_overloads']),
+            f'unaccounted overload in {row["header"]}')
 for symbol in symbols:
     if symbol['kind'] == 'call':
-        require(symbol['measured_test_targets'], f'unaccounted symbol {symbol}')
+        tests = symbol['measured_test_targets'].split()
+        require(tests and all(targets.get(name) == 'run' for name in tests),
+                f'unaccounted symbol {symbol}')
 for inventory in here.glob('*-sources.csv'):
     for row in read(inventory.name):
         count = row['applicable_cases']
@@ -138,3 +162,8 @@ print(len(trace), 'scenarios', dict(Counter(row['status'] for row in trace)))
 if args.strict:
     require(seen == lanes, f'missing lanes {lanes - seen}')
     require(all(row['status'] == 'pass' for row in trace), 'unclosed scenarios')
+if args.reports:
+    with (here / 'runs.csv').open('w') as f:
+        writer = csv.DictWriter(f, fieldnames=columns, lineterminator='\n')
+        writer.writeheader()
+        writer.writerows(runs)

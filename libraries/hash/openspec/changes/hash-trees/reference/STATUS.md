@@ -77,3 +77,45 @@ rows, truncated subproofs, failed parent calls, invalid snapshots and
 in-place proof normalization. Direct borrows from temporary frontiers,
 proofs and slot owners are rejected. Traversal for multiproof generation
 and diff copies the bounded geometry. A foreign topology uses fold_hashes.
+
+## Recovery checkpoint
+
+GitHub confirmed the hash-trees branches at webcpporg/hash
+ff6edd4dc0f6edc45a14921a2f21b99455c0b04a and webcpporg/proposals
+1c061dc66868f8dba48ae60d1f9610544bf1fe1c. No submodule pins changed.
+
+The four fresh B2 reports in runs.csv refer to hash ff6edd4. Each has
+12 header compiles, 22 test executions and 19 checked example outputs.
+The combined official reporter passed native GCC, WASIp2, WASIp3 and
+Emscripten under Node. These 212 results cover the tree family. GEN-049
+remains blocked on the wider library and upstream C runs in own-lanes.md.
+The separate Clang run is in clang.md. The four native interop drivers
+were built and run again from the saved hash commit in both exception
+modes. Counts agreed with the profile, MLS, forest and sparse reports.
+
+Hash b4a1fd8f78779ace16388425caac7b06e58d06bf strengthens projection, copy, move, output
+progress, selective failure, proof and padding assertions. The initial
+GEN-050 negative control found that verify.py accepted a missing symbol.
+The revised check compares the per-header inventory with symbols.csv.
+Run python3 verify_test.py PATH_TO_HASH from this directory. The test
+rejects missing and duplicate scenario, header, target and symbol rows,
+a failing result and an empty report. Fixture and test associations still
+require source review. Green executables alone cannot prove each assertion.
+
+After the checkpoint, the strengthened trees, trees_profiles,
+trees_allocation, trees_forest and trees_concepts tests passed in both
+exception modes in each of the four B2 lanes. The combined report
+confirmed 40 successful reruns of these ten targets. The updated
+umbrella consumer also passed in both GCC modes with a legacy SHA-256
+known answer. These checks do not add any new acceptance IDs.
+
+For the five strengthened test programs, use the following supplementary
+reports alongside runs.csv. Each digest covers the official hash.html
+for the ten rerun targets in one lane.
+
+| Lane | SHA-256 |
+| --- | --- |
+| native | 04121148e7087a70f048a325cd78f432e10fd979dd9961b2d8a9528383718586 |
+| wasip2 | 73cb6e4c94d3e48afdb76936d0542c3c79b3a0c7cd0fdab951ecbf8f9c315bc3 |
+| wasip3 | 9e9103cb771893ea3b156e8ed55b5e36a1b254052be00e4256e17df8dd844538 |
+| emscripten | 1fc410944d20f9633b2b13c895285ed9fff849513bde96ec095af77bec628ec7 |

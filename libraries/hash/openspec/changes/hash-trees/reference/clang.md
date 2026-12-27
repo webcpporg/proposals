@@ -27,11 +27,15 @@ The separate downloaded vector suites have their own reports.
 | test/trees_frontier_test.cpp | pass | pass |
 | test/trees_mls_test.cpp | pass | pass |
 | test/trees_mssmt_test.cpp | pass | pass |
-| test/trees_profiles_test.cpp | pass | not_run |
-| test/trees_sparse_test.cpp | not_run | not_run |
-| test/trees_test.cpp | not_run | not_run |
+| test/trees_profiles_test.cpp | pass | pass |
+| test/trees_sparse_test.cpp | pass | pass |
+| test/trees_test.cpp | pass | pass |
 
-17 of 22 combinations compiled, linked, ran and reported zero Boost.Core errors.
+All 22 combinations reported zero Boost.Core errors on the recovery run
+for hash ff6edd4. Five were rebuilt from the saved commit, including the
+two main tests, both frontier tests and the allocation test with exceptions.
+The other 17 executables predated the interruption and were run again.
+The table refers to that commit, before the follow-up assertions.
 
 ## Reproduction
 
