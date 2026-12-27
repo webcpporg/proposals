@@ -171,12 +171,12 @@ trees/hash_tree.hpp,call,basic_hash_tree::recompute,285,trees trees_allocation t
 trees/hash_tree.hpp,call,update_leaf,330,trees trees_allocation trees_profiles
 trees/hash_tree.hpp,call,recompute_dirty,350,trees trees_allocation trees_profiles
 trees/hash_tree.hpp,call,recompute_path,362,trees
-trees/hash_tree.hpp,call,validate_hashes,379,trees
-trees/hash_tree.hpp,call,equal_subtrees,428,trees
-trees/hash_tree.hpp,call,compare_roots,451,trees
-trees/hash_tree.hpp,call,diff,464,trees
-trees/hash_tree.hpp,call,find_first_difference,497,trees
-trees/hash_tree.hpp,call,copy_changed_nodes,520,trees
+trees/hash_tree.hpp,call,validate_hashes,381,trees
+trees/hash_tree.hpp,call,equal_subtrees,436,trees
+trees/hash_tree.hpp,call,compare_roots,459,trees
+trees/hash_tree.hpp,call,diff,472,trees
+trees/hash_tree.hpp,call,find_first_difference,505,trees
+trees/hash_tree.hpp,call,copy_changed_nodes,528,trees
 trees/policies.hpp,call,hash_pieces,31,trees_allocation trees_backends trees_forest trees_frontier trees_mls trees_mssmt trees_profiles
 trees/sparse.hpp,concept,sparse_policy,41,
 trees/sparse.hpp,type,sparse_node,61,

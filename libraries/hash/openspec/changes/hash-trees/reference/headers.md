@@ -148,16 +148,17 @@ mkdir "$COV"
 cp "$out"/trees*.gcov.json.gz "$COV/"
 ```
 
-The measured totals were 1,330 of 1,344 lines, 627 of 644 generated
-functions and 3,034 of 5,220 GCC branch arcs. The 98.96% line result
-exceeds 95%. The 58.12% raw branch result leaves the 90% reachable
+The measured totals were 1,334 of 1,349 lines, 629 of 646 generated
+functions and 3,068 of 5,302 GCC branch arcs. The 98.89% line result
+exceeds 95%. The 57.86% raw branch result leaves the 90% reachable
 branch goal unproven. All arcs remain in the denominator. GCC marked
-1,022 as throw arcs, two of which were taken. Another 1,166 missed
+1,045 as throw arcs, two of which were taken. Another 1,191 missed
 arcs have no throw flag. Each distinct specialization can add its own
 arcs even when the public declaration has already been exercised.
 
 The uncovered lines include an incompatible forest update, a failed
-recompute coordinate, read and write errors during snapshot copying,
+recompute coordinate, a failed read of a non-root parent during
+validation, read and write errors during snapshot copying,
 and checks for inconsistent peak occupancy or a missing sparse slot
 value. The latter two protect internal invariants. The ordinary public
 operations do not expose setters for corrupting those invariants.

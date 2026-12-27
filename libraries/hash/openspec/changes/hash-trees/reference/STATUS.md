@@ -159,3 +159,34 @@ documentation target rebuilt the API reference and guide, checked the
 rendered output and verified the generated tables. The rendered guide
 includes the first-read failure rule. This run did not build the aggregate
 site.
+
+## Advertised roots in external views
+
+GEN-018 and GEN-048. The external_roots regression in trees_test.cpp
+checks an index separate from the slots for one and four leaves. Before
+the fix, the trees target accepted both stale roots, skipped a missing
+singleton slot and failed two positional read counts. The executable
+returned 5 with GCC 14.2 and the first-test flags above. After the fix,
+a stale index gives false, an unavailable slot gives its read error and
+each successful traversal reads the root coordinate once in addition
+to the independent index. The test passed with exceptions enabled and
+disabled. AddressSanitizer and UndefinedBehaviorSanitizer passed with
+leak detection enabled outside the ptrace sandbox. Project lint rules,
+clang-format and the complete guide source check passed.
+
+Hash candidate 39c0616a1729aca440de4a0afe6eabf4fa9b0f5c. Fresh B2 builds
+with -a passed trees and trees_no_exceptions in all four local lanes.
+The official combined report accepted all eight runs. The guide and
+API reference rebuilt successfully, including the rendered page check
+and generated table comparison. The updated [coverage audit](headers.md)
+includes eleven fresh native programs, the MLS corpus and the Bitcoin,
+BitTorrent, log, forest and sparse drivers. The public declaration check
+confirmed 121 callable overloads across 205 declarations. The branch
+coverage goal remains open.
+
+| Lane | SHA-256 of the two-target hash.html |
+| --- | --- |
+| native | 79e8889f589dc81c70147c497c4e2eb5f23aaf58321de8eb6e7687da287506a7 |
+| wasip2 | 803cfbb72495351d87e72f349e4cbf65635019db0602cc315d7cd9f4557447c0 |
+| wasip3 | 612d3393cffb5bf208f2242225e2ee317786db3e7847ef238d1382316118a0f5 |
+| emscripten | 71819b946d2070969207b504fc3431895f8eecc3dc589e48d72e2a3d366f140f |

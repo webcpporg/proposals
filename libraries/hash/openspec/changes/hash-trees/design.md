@@ -127,3 +127,11 @@ read, including failure to retrieve the parent. A caller may use a
 stateful external store that cannot service another request after an
 error. This rule preserves the original error and bounds work after a
 failed lookup.
+
+For GEN-018 and GEN-048 a view may expose its root through a separate
+index. Given clean slots and a readable advertised root, when the two
+commitments disagree, validate_hashes SHALL return a successful false
+result. This includes the single leaf case. If the slot at the root
+coordinate is unavailable, validation SHALL propagate the read error.
+During one traversal only one positional read of this slot is needed.
+The independent root accessor is called after the parent checks.
