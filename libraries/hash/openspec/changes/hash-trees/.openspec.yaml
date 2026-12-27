@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-27
+webcpp:
+  library: hash
+  title: "hash: ordered commitments, paths and proofs over caller storage"
+  kind: wrapper
+  port_of: null
+  status: draft
+  release: null
+  implementation: https://github.com/webcpporg/hash
+  decided: null

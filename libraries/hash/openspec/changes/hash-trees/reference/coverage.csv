@@ -1,0 +1,37 @@
+header,metric,executed,total,percent,uncovered_lines
+cache.hpp,lines,41,41,100.0,
+concepts.hpp,lines,3,3,100.0,
+consistency.hpp,lines,93,96,96.88,127 130 183
+fold.hpp,lines,48,48,100.0,
+forest.hpp,lines,265,287,92.33,140 166 223 295 299 390 395 425 426 427 428 431 432 433 434 437 580 645 650 676 679 697
+frontier.hpp,lines,80,83,96.39,109 154 173
+hash_tree.hpp,lines,181,194,93.3,97 267 288 297 306 338 381 393 402 439 478 527 531
+policies.hpp,lines,12,12,100.0,
+proof.hpp,lines,237,243,97.53,314 327 500 580 584 595
+sparse.hpp,lines,217,218,99.54,265
+topology.hpp,lines,110,113,97.35,264 265 277
+ALL,lines,1287,1338,96.19,
+cache.hpp,functions,11,11,100.0,
+concepts.hpp,functions,1,1,100.0,
+consistency.hpp,functions,11,11,100.0,
+fold.hpp,functions,14,14,100.0,
+forest.hpp,functions,40,40,100.0,
+frontier.hpp,functions,91,91,100.0,
+hash_tree.hpp,functions,89,89,100.0,
+policies.hpp,functions,3,5,60.0,
+proof.hpp,functions,131,144,90.97,
+sparse.hpp,functions,45,45,100.0,
+topology.hpp,functions,36,36,100.0,
+ALL,functions,472,487,96.92,
+cache.hpp,branches,40,52,76.92,
+concepts.hpp,branches,4,4,100.0,
+consistency.hpp,branches,122,194,62.89,
+fold.hpp,branches,145,298,48.66,
+forest.hpp,branches,360,544,66.18,
+frontier.hpp,branches,264,434,60.83,
+hash_tree.hpp,branches,414,730,56.71,
+policies.hpp,branches,23,60,38.33,
+proof.hpp,branches,530,1114,47.58,
+sparse.hpp,branches,299,418,71.53,
+topology.hpp,branches,66,96,68.75,
+ALL,branches,2267,3944,57.48,

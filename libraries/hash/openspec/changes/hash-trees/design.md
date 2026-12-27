@@ -1,0 +1,123 @@
+## Context
+
+The wrapper already computes unkeyed digests. Ordered parents are generally
+neither associative nor commutative. Reduction order and the treatment of
+missing children affect interoperability.
+
+| Capability | Bitcoin | BEP 52 | MLS | Utreexo | MS-SMT |
+|---|---|---|---|---|---|
+| Parent input | ordered, twice | ordered | position payload | ordered | hashes and sums |
+| Leaves | txids | short final block | indexed optional | supplied | keyed value and sum |
+| Missing child | duplicate | pad by height | hash blank position | promote | pad by height |
+| Root state | hash and mutation | optional per file | tree hash | multiple peaks | hash and sum |
+| Witness | transaction branch | aligned ranges | internal paths | batch | presence or absence |
+| Change | rebuild or path | piece | dirty ancestors | delete then append | replace path |
+
+## Goals / Non-Goals
+
+Use one config-first, header-only family, including hash/trees.hpp in hash.hpp.
+Protocol encoding, authentication of roots, thread scheduling, I/O, key
+management and allocation belong to callers. No backend, pin or ABI change.
+
+## Decisions
+
+### Vocabulary, concepts and associated types
+
+Height zero denotes leaves. A position contains height and horizontal
+offset. A virtual child has no stored value. An MLS blank has a real position.
+A zero digest may be occupied. A missing slot has no commitment. A dirty one
+needs a new value. A pruned subtree retains a trusted digest.
+
+Use standard input_iterator, sentinel_for, ranges, identity and invoke,
+never require contiguous input for streaming. binary_parent_hasher<P,Pos>
+requires parent(Pos,left,right) returning result<C>. leaf_hasher<P,Pos,R>
+requires leaf(Pos,R) with the same result. ordered_policy<P> adds
+unpaired(parent_position,left) and empty_root() returning result<C>. These
+operations cost one policy call. A binary combiner qualifies for forests
+without knowing finalization, a pure digest function does not. A pointwise
+leaf policy alone cannot reduce. C is commitment_t<P>, the policy's
+commitment_type. Equality includes metadata. Copies of values need no
+default constructor. node storage uses optional, iterators use standard
+traits. The policy, position and storage need no shared base class.
+
+### Public interface and contracts
+
+* hash_pieces<Digest,Size,Backend>(byte_pieces) streams bytes into a fixed
+  array. Pairing and domain separation belong to policy functions.
+* basic_frontier<C,Levels> owns one optional peak per bit. append(value,policy)
+  stages a carry before publication. append_range retains successful prefixes.
+  peak(height), roots(), root(policy), size(), capacity(), empty(), clear()
+  inspect or reset. compute_root(first,last,policy,frontier,projection) and
+  its range overload reuse the supplied workspace. compute_roots preserves the
+  peaks. No iterator escapes. Peak discovery takes logarithmic time, each
+  insertion amortized constant parent calls, each query logarithmic time.
+* topology(leaves) represents a perfect binary envelope with breadth or
+  in-order indexing. Traverse leaves, levels, nodes, children, subtree,
+  internal nodes, preorder, inorder, postorder and paired path_steps.
+  A path costs O(height), DFS visits each position once. Views borrow data.
+* basic_hash_tree<C,Storage> owns its supplied array or borrows a span.
+  hash_tree_view is read-only. size counts materialized slots. Lookup,
+  replace, invalidate and recompute operate on positions. A dirty path hides
+  the old root until recomputation succeeds. A bounded basic_hash_cache
+  keys entries by caller identity (including shape, policy and generation).
+  Different contexts never share hits. Commits require exclusive access.
+  Dirty siblings share recomputation. diff and find_first_difference skip
+  equal commitments under compatible contexts. Equality authenticates
+  neither geometry nor payload independently. Validate shapes and hashes.
+* basic_proof stores bounded positioned witnesses. proof_view and
+  multiproof_view borrow. make_inclusion_proof emits real siblings in
+  bottom-up order. verify_inclusion consumes the exact canonical sequence,
+  deriving implicit children. make_multiproof and verify_multiproof use
+  unique targets and canonical shared helpers. Merge and extract by
+  position, reject conflicts. make_range_proof and verify_range_proof
+  bind aligned power-of-two subtrees at a base level. make_consistency_proof
+  and verify_consistency use prefix log semantics only for opt-in policies.
+  A zero prefix uses the empty log root. Equal extents need identical roots.
+  Proof generation from available nodes and verification cost O(height)
+  for one target. A bounded unsorted target list can require quadratic work.
+* The additional [fold](reference/mls-design.md), [forest](reference/utr-design.md)
+  and [sparse](reference/msm-design.md) contracts define external positions,
+  their concepts, workspace, storage and proof operations.
+
+### Errors and costs
+
+All fallible computations return nodiscard boost::system::result. A malformed
+position, shape, conflicting proof or profile gives invalid_parameters.
+An exhausted destination gives invalid_output_size. Arithmetic overflow gives
+input_too_long. Backend errors pass through unchanged. A valid mismatch gives
+false. The nine existing codes stay fixed. Buffers must be disjoint except
+where explicitly documented. Failed scratch writes may remain. No caller
+may publish such a buffer. No algorithm allocates. Callback and external
+storage costs are additional. All sizes count elements unless stated otherwise.
+
+### Alternatives, risks and migration
+
+A universal proof encoding would lose profile information. A virtual tree
+base would tie topology to storage. A hidden cache would couple independent
+contexts. Existing code needs no migration. The principal risks are stale
+caller identities, incorrect byte order and confusing an unavailable witness
+with absence. Use tests with independent expected values and explicit errors.
+
+## Verification
+
+Run offline C++ cases with exceptions on and off, optional checksum-pinned
+full corpora, differential and allocation tests, then B2 reports, sanitizers,
+release throughput runs and documentation checks. Embed compiled examples.
+Track unexecuted cases separately in reference/STATUS.md.
+
+## Open Questions
+
+The owner decides release scope, final public names and long-term corpus hosting.
+
+### Additional contracts from review
+
+GEN-010 forbids borrowing roots or slot ranges from temporary owners.
+GEN-041 uses basic_hash_tree::prune(position) returning result<void>.
+A clean subtree root remains usable as a commitment while its descendants
+are discarded in O(subtree size). Reject a missing or dirty root before any
+writes. To restore the branch the caller has to supply the missing values.
+invalidate_subtree(position) marks its internal nodes and ancestors dirty,
+preserving leaf commitments. It costs O(subtree size + height). GEN-022
+requires widening validated indices before direction shifts. The aligned
+range sender and receiver both require the complete padded extent (BT2-018).
+GEN-046 compares segmented hashes on Hash2 and BearSSL under the same tag.
