@@ -842,7 +842,7 @@ A validation that reaches a limit, the instance depth or the nesting of a conten
 - **THEN** `is_valid` and `validate` both accept it
 
 ### Requirement: The work of a validation is bounded
-Every run of the plan SHALL count its steps and end at `validate_options::work_budget`, 0 meaning 10,000,000 and 64 more for each value of the instance; there is no value for a run without a budget. A step is an instruction run or a frame popped, and what takes longer or keeps memory MUST count more, in proportion: the bytes of a text compared, measured or checked, the values an `enum`, a `const` or a `uniqueItems` hashes or compares, the marks an `unevaluated*` reads, the resources of a dynamic scope searched, the steps of a pattern's search, and each record with its locations. A search counts when it ends, so a run MAY pass its budget by one search, which has a budget of its own. A format's check SHALL be asked its steps first (`format_entry::work`), and the run end before one it has not the steps for. A user keyword's function counts one step, whatever it does, which the page MUST say.
+Every run of the plan SHALL count its steps and end at `validate_options::work_budget`, 0 meaning 10,000,000 and 64 more for each value of the instance; there is no value for a run without a budget. A step is an instruction run or a frame popped, and what takes longer or keeps memory MUST count more, in proportion: the bytes of a text compared, measured or checked, the values an `enum`, a `const` or a `uniqueItems` hashes or compares, the marks an `unevaluated*` reads, the resources of a dynamic scope searched, the steps of a pattern's search, and each record with its locations. A search counts when it ends, so a run MAY pass its budget by one search, which has a budget of its own. A format's check SHALL be asked its steps first (`format_entry::work`), and the run end before one it has not the steps for. A user keyword SHALL be asked its steps in the same way when it says them (`basic_user_keyword::work`); without that its function counts one step, whatever it does, which the page MUST say. However many steps such a function answers, the run's count MUST NOT wrap.
 
 At its budget a run SHALL end wherever it is. The instance is then invalid for `is_valid`. `validate` SHALL take `is_valid`'s verdict and drop what it had recorded: an invalid instance has one error, of kind `work_limit` at the root, whose detail is the budget, with what the instance's values add; a valid one has none, and is `errc::work_limit` when annotations were asked for. `validate` runs at most three times, each with the whole budget.
 
@@ -857,6 +857,10 @@ The page MUST give the time and the memory measured at the default budget on nat
 #### Scenario: A large instance under the default
 - **WHEN** a schema `{"items": {"type": "integer"}}` checks an array of a million integers with the default options
 - **THEN** it is valid, since the budget grows with the instance
+
+#### Scenario: A user keyword that says its steps
+- **WHEN** a user keyword's `work` answers 3,000 for a string, and the string is validated with `work_budget` 2,000
+- **THEN** the instance is invalid with one error of kind `work_limit`, and the keyword's `validate` is not called
 
 #### Scenario: Annotations lost at the budget
 - **WHEN** an instance is valid within the budget for `is_valid`, and `validate` with `collect::errors_and_annotations` needs more
@@ -1065,11 +1069,11 @@ A document is one level below its string for `max_depth`, and a reference cycle 
 - **THEN** the instance is invalid with an error of kind `depth_limit`
 
 ### Requirement: User vocabularies
-A program SHALL register vocabularies in `compile_options::vocabularies`: a URI, keywords (`name`, `check` at load, `validate`, `applies_to` types, `annotates`, optional `write`) and an activation, `always` or `when_declared` (only where the meta-schema lists its URI, with either value). A `$vocabulary` that requires the URI of a registered vocabulary is understood, whatever that one's activation. A user keyword MUST load as `keyword_kind::user` and compile to `call_user`, its value data, never a subschema.
+A program SHALL register vocabularies in `compile_options::vocabularies`: a URI, keywords (`name`, `check` at load, `validate`, an optional `noexcept` `work` giving the steps that `validate` takes for a call, `applies_to` types, `annotates`, optional `write`) and an activation, `always` or `when_declared` (only where the meta-schema lists its URI, with either value). A `$vocabulary` that requires the URI of a registered vocabulary is understood, whatever that one's activation. A user keyword MUST load as `keyword_kind::user` and compile to `call_user`, its value data, never a subschema.
 
 `validate` SHALL be asked once for each value the plan applies the keyword to, and only for one of a type in `applies_to`, where a number with no fraction is an `integer`; a value of another type passes and is not annotated. With `annotates`, a value of those types that passes MUST be annotated with the keyword's value. What a dialect does with every keyword it SHALL do with these: one beside a `$ref` is ignored up to draft 7. A user keyword active in a custom meta-schema checks the schemas that use it.
 
-The vocabularies and their keywords must outlive the call they are given to, and the `validate` of a keyword every schema compiled with it. A document names a user keyword by its place in the vocabularies of its load: compiling it with others, or with none, MUST be `errc::unknown_vocabulary` at the keyword, and a user keyword without a value `errc::invalid_ir`.
+The vocabularies and their keywords must outlive the call they are given to, and the `validate` and `work` of a keyword every schema compiled with it. A document names a user keyword by its place in the vocabularies of its load: compiling it with others, or with none, MUST be `errc::unknown_vocabulary` at the keyword, and a user keyword without a value `errc::invalid_ir`.
 
 #### Scenario: A keyword of a user vocabulary
 - **WHEN** a vocabulary declares `even` validating integers and `{"even": true}` validates `3`

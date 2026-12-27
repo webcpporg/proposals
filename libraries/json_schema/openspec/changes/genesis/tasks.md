@@ -10,7 +10,7 @@ steps, code and expected output. Group 0 is new with this proposal; its detail i
 - [x] 0.2 `config.hpp` includes `<webcpp/config.hpp>` and defines `WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS` when `WEBCPP_HAS_EXCEPTIONS` is not defined; its Doc Comment says what `WEBCPP_NO_EXCEPTIONS` does, as `libs/idna`'s does
 - [x] 0.3 `build.jam` adds `<library>/webcpp/config//config` to the alias, as `libs/document` and `libs/idna` do
 - [x] 0.4 `test/Jamfile` builds `config_test.cpp` three times: `config`, `config_all_off` (with `WEBCPP_NO_EXCEPTIONS`) and `config_developer_defined`; the test checks each case
-- [ ] 0.5 Add `doc/changelog.adoc` with the "New Libraries" line; check `meta/libraries.json`'s maintainer against the superproject's `CODING-GUIDELINES.md`, chapter 2
+- [x] 0.5 Add `doc/changelog.adoc` with the "New Libraries" line; check `meta/libraries.json`'s maintainer against the superproject's `CODING-GUIDELINES.md`, chapter 2
 - [x] 0.6 Update the plan's shell functions to the superproject of today: `SUPERPROJECT_BASE=main`, no srell submodule in `superproject_worktree`, the implementer's own commit identity (`CODING-GUIDELINES.md`, chapter 2)
 - [x] 0.7 Re-read the superproject's `CODING-GUIDELINES.md` and `AGENTS.md` against the snapshot (lint rules, `webcpp.jam` rules, headers-alone, Doc Comments) and fix what differs; run the lint
 - [x] 0.8 Verify: every snapshot test green on the five lanes from scratch once task 1.4b is done (STATUS.md, "What to verify first")

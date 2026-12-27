@@ -630,7 +630,8 @@ with a slice of the suite passing on every target.
     leave an outcome; it is this error now.
   - `load`, `compile`, `emit`, `message` and `to_json` still throw.
 - **PD24:** the budget of work (owner, 2026-12-25: everything is limited, so that hostile input can
-  be handled; the values and the rules below are the implementation's, from what was measured).
+  be handled; the values and the rules below are the implementation's, from what was measured, and
+  agreed by the owner, 2026-12-27).
   - The default is 10,000,000 steps and 64 for each value of the instance. A step takes 2 to 90 ns.
     The worst hostile case takes `is_valid` 0.09 s natively, 0.16 on wasip2 and 0.18 on Emscripten,
     and `validate` 0.52, 0.67 and 0.52 s and 269 MB. Over 36 real schemas and 28,996 of their
@@ -645,9 +646,12 @@ with a slice of the suite passing on every target.
     error, `errc::work_limit`, never an outcome without them.
   - A pattern's search counts when it ends, since Boost.Regex cannot be asked to share a counter,
     so a run may pass its budget by one search. A policy that does not say its steps counts one of
-    its steps for each byte. A user keyword counts one step, whatever it does.
+    its steps for each byte. A user keyword says its steps before it runs
+    (`basic_user_keyword::work`, optional; owner, 2026-12-27), and counts one without that,
+    whatever it does.
   - A format's check says its steps before it runs (`format_entry::work`, optional), and counts by
-    its text's length without that: `regex` and the two of IDNA take longer.
+    its text's length without that: `regex` and the two of IDNA take longer. What a function of the
+    program's says is cut to 2^62 steps, so that no answer wraps the count and lifts the budget.
   - A compile has two budgets of the same size: its check against a meta-schema, and the reading of
     its patterns, where names in a pattern are looked for in quadratic time.
   - There is no value for "no limit", as for a pattern's budget.

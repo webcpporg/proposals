@@ -25,7 +25,7 @@ is merged; `e3` and `e4` have not taken it yet. Nothing was pushed or published.
 | Task | State |
 | --- | --- |
 | E1.1 to E1.3, E1.5 to E1.9 | done (2026-10) |
-| Group 0 | done but 0.5's maintainer check |
+| Group 0 | done; the maintainer of 0.5 is the one of every webcpp library (owner, 2026-12-27) |
 | E1.4a to E1.4c | done: the policy, the Boost backend, the conformance and threads tests |
 | E1.10 to E1.15 | done: compiler, machine, `validate`, output, suite runner, measured limits |
 | E1.16 | done, the strict MrDocs build included since 2026-12-22 |
@@ -514,5 +514,5 @@ schemas applied to one value, which a failing `validate` pays the square of. Sti
   licence and its pins (2026-12-24), and the pins of Hyperjump and Corvus (2026-12-25).
 - Agreed by the owner on 2026-12-25, and no longer pending: the amendments A1 and A2, PD1's split of
   the messages between E1 and E3, and a limit of the work of a whole validation (E5.21).
-- PD24's rules, settled while building that limit: the default, what a step is, and what is left of
-  an outcome at the limit.
+- Agreed by the owner on 2026-12-27: PD24's rules (the default, what a step is, and what is left of
+  an outcome at the limit), with a `work` for user keywords, as formats have.
