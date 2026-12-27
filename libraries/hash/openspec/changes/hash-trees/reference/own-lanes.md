@@ -13,10 +13,10 @@ describe the actual toolchains only.
 
 | Lane | Planned targets | Passed | Failed | Verdict |
 | --- | ---: | ---: | ---: | --- |
-| native.hash.c-suites | 106 | - | - | blocked, awaiting final XML |
+| native.hash.c-suites | 106 | 105 | 1 | fail, sodium_misuse |
 | wasip2.hash.c-suites | 105 | 105 | 0 | pass, local release build |
 | wasip3.hash.c-suites | 105 | 105 | 0 | pass, local release build |
-| emscripten.hash.c-suites | 106 | - | - | not_run |
+| emscripten.hash.c-suites | 106 | 106 | 0 | pass, local release build |
 
 The first attempt specified just the directory. B2 returned zero and
 the official report correctly rejected each empty lane. The explicit
@@ -94,7 +94,7 @@ The Linux x86-64 host ran the WASI C suites with Wasmtime 50.0.1.
 Use the commands above with variant=release and an explicit timeout
 of 2400 seconds in WEBCPP_WASIP2_TEST_TIMEOUT and
 WEBCPP_WASIP3_TEST_TIMEOUT. Builds used -a, -j2, separate output
-directories and fresh XML. Each pass includes 101 sodium cases, one
+directories and fresh XML. Each WASI run includes 101 sodium cases, one
 expected failure, two BLAKE3 cases and the full XKCP target. These
 results are separate from the ordinary hash tests and tree family runs.
 
@@ -102,3 +102,43 @@ results are separate from the ordinary hash tests and tree family runs.
 | --- | --- |
 | wasip2 | 1ad341b39a8e6fc28ebcc567d8e9c2900818442605a80e1c821aacb6035c82b5 |
 | wasip3 | 25ec0d24bbb0bc076d8edc411a1d3ea82e090158654c6a9ef9f4b07f2f1f7bde |
+| native | 1e654d815f64a8fed7b9a1effcde437f970e2baf92cae60b980e2170eca86052 |
+| emscripten | cd0ed73617e2105ef9877ff7cc54ec40569a5adef940c7d53cb8cefa46aa88ba |
+
+The native and Emscripten runs resumed after an interruption before XML
+generation. The fresh reports include Botan in both configurations.
+Emscripten 6.0.11 used the configured Node launcher. Across all four
+XML files, the executed target names and actions match the Jamfile,
+including the sodium list. Each target built once per applicable lane.
+The combined report failed with one failed run and 421 passing results.
+These counts include four successful run-fail controls.
+
+### Native signal handling
+
+The host was Debian 13 with glibc 2.41 and GCC 14.2.0. The native command
+above with variant=release returned zero from B2. The official XML
+report correctly failed the lane. Only sodium_misuse failed at run time
+with exit status 134. The control sodium_writes_nothing passed as an
+expected failure. Running the native executable outside the sandbox
+reproduced status 134. The default debug configuration also failed.
+
+Run the isolated debug check from the superproject.
+
+```sh
+b2 -a -j2 --user-config=.local/user-config.jam toolset=gcc --dump-tests \
+    --build-dir=bin/c-debug-misuse --out-xml=bin/native-misuse-debug.xml \
+    libs/hash/test/c_suites//sodium_misuse
+python3 tools/report/report.py --lane native.hash.c-suites=bin/native-misuse-debug.xml \
+    --out bin/native-misuse-debug-report
+```
+
+The isolated report's hash.html had SHA-256
+2f5d852b86ac05bbce19bda19608fe3d3ce2e715286c96287cbd67573fa2c5e1.
+The upstream test at libsodium 77e1ce5d6dee871c49ef211222ba18ef0c486bda
+uses successive SIGABRT handlers on native Linux. A separate C program
+linked only to libc handled a single abort and exited successfully.
+With a second abort inside the first handler, the first handler ran
+and the process terminated with SIGABRT before the second handler
+could exit normally. This reproduces the signal behavior independently
+of any tree code. It does not establish a verdict on the Ubuntu CI host.
+No configuration, test, dependency or pin was changed to bypass the failure.

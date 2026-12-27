@@ -190,3 +190,13 @@ coverage goal remains open.
 | wasip2 | 803cfbb72495351d87e72f349e4cbf65635019db0602cc315d7cd9f4557447c0 |
 | wasip3 | 612d3393cffb5bf208f2242225e2ee317786db3e7847ef238d1382316118a0f5 |
 | emscripten | 71819b946d2070969207b504fc3431895f8eecc3dc589e48d72e2a3d366f140f |
+
+## Completed upstream C runs
+
+The native and Emscripten release builds now have complete reports.
+The [four C lanes](own-lanes.md) ran all 422 expected targets. Emscripten
+passed 106, WASIp2 and WASIp3 passed 105 each, and native GCC passed
+105 of 106. The official report caught the native sodium_misuse failure
+despite a zero B2 exit status. A focused debug run repeated this failure.
+GEN-049 stays blocked on that result and the broader library regression.
+These counts are independent of the C++ tree family.
