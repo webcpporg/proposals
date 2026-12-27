@@ -304,7 +304,7 @@ private:
 
     using regex_policy = Traits::regex_policy;
 
-    using user_check = decltype(basic_user_keyword<Traits>::validate);
+    using user_check = detail::user_check<Traits>;
 
     /** The fused instructions lowered in the current node, each where its first keyword stands. */
     struct groups {
@@ -704,7 +704,7 @@ private:
                                    where_, name);
         }
         const std::uint32_t check = next_index(plan_.user_checks, 1);
-        plan_.user_checks.push_back(user->validate);
+        plan_.user_checks.push_back({.validate = user->validate, .work = user->work});
         emit({
             .op = opcode::call_user,
             .flags = user->annotates ? std::uint8_t{flag_bit | second_flag_bit} : flag_bit,

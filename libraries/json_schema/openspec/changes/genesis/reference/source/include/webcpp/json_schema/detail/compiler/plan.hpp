@@ -144,6 +144,16 @@ struct format_check {
     decltype(format_entry::work) work{};
 };
 
+/** The functions of a user keyword that a validation calls. */
+template <traits Traits>
+struct user_check {
+    /** Decides an instance. */
+    decltype(basic_user_keyword<Traits>::validate) validate;
+
+    /** When set, the steps `validate` takes for a call. */
+    decltype(basic_user_keyword<Traits>::work) work{};
+};
+
 /**
  A pattern that compiled although it is dangerous, for a reason the compile options accepted:
  `explain` lists it with its reasons.
@@ -216,7 +226,7 @@ struct plan {
     table<format_check> formats;
 
     /** The functions of the user keywords, one per keyword compiled to a call. */
-    table<decltype(basic_user_keyword<Traits>::validate)> user_checks;
+    table<user_check<Traits>> user_checks;
 
     /** The patterns that compiled though dangerous, their reasons accepted; in compile order. */
     table<accepted_regex> accepted_regexes;

@@ -50,10 +50,10 @@ struct user_call {
 
  It loads as `ir::keyword_kind::user` and fails with errors of kind `error_kind::user`. Its value is
  data, never a schema: the keyword is an assertion or an annotation, not an applicator. Its
- `validate` must outlive every schema compiled with it, and is called at once by threads that
- validate at once; the rest of it must outlive the load, the compile or the emit that is given it.
- What a function throws, the call that asked it throws; but a `std::bad_alloc` in a validation ends
- it as `errc::not_enough_memory`, whose memory it was the validation cannot tell.
+ `validate` and `work` must outlive every schema compiled with it, and are called at once by threads
+ that validate at once; the rest of it must outlive the load, the compile or the emit that is given
+ it. What a function throws, the call that asked it throws; but a `std::bad_alloc` in a validation
+ ends it as `errc::not_enough_memory`, whose memory it was the validation cannot tell.
 
  @tparam Traits The traits of the validator that reads it.
  @see "User vocabularies", in the guide.
@@ -79,6 +79,19 @@ struct basic_user_keyword {
      `is_valid` answers `false`.
     */
     boost::compat::function_ref<boost::system::result<bool>(const user_call&)> validate;
+
+    /**
+     When set, the steps that `validate` takes for a call, for the budget of the validation
+     (`validate_options::work_budget`).
+
+     The validation ends before a `validate` it has not the steps for. A step is about 20
+     nanoseconds.
+
+     Without it, a call counts one step, whatever it does: set it for a `validate` that takes
+     longer, or whose time grows with the instance.
+    */
+    std::optional<boost::compat::function_ref<std::uint64_t(const user_call&) noexcept>> work =
+        std::nullopt;
 
     /**
      The instance types the keyword applies to; values of other types pass untouched.

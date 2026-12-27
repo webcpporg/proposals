@@ -44,6 +44,7 @@
 #include <webcpp/json_schema/output/error.hpp>
 #include <webcpp/json_schema/regex/regex_policy.hpp>
 #include <webcpp/json_schema/traits.hpp>
+#include <webcpp/json_schema/vocabulary/vocabulary.hpp>
 
 #include <boost/assert.hpp>
 #include <boost/config.hpp>
@@ -557,6 +558,9 @@ private:
     /** Counts `n` steps more, which the next look at the budget sees. */
     void work(std::uint64_t n) noexcept { steps_ += n; }
 
+    /** Counts the steps that a function of the program's says it takes. */
+    void work_said(std::uint64_t n) noexcept { work(std::min(n, most_said_work)); }
+
     /** Counts a name looked for among an object's members, or a member's among a schema's names. */
     void work_of_name(std::string_view name) noexcept { work(1 + text_work(name.size())); }
 
@@ -700,7 +704,15 @@ private:
             return next::advance;
         }
         const boost::json::value& value = document_.value(k.source);
-        const auto holds = plan_.user_checks[in.a]({.value = value, .instance = v});
+        const user_call call{.value = value, .instance = v};
+        const user_check<Traits>& user = plan_.user_checks[in.a];
+        if (user.work) {
+            work_said((*user.work)(call));
+            if (spent()) {
+                return next::advance;  // the run ends, and with it a call of any length
+            }
+        }
+        const auto holds = user.validate(call);
         if (!holds) {
             user_fault_.emplace(user_fault{.code = holds.error(), .location = in.location});
             return next::fault;
@@ -972,7 +984,7 @@ private:
     /** Whether `s` passes the plan's format check `index`, in the validation's resource. */
     bool is_of_format(std::uint32_t index, std::string_view s) {
         const format_check& f = plan_.formats[index];
-        work(f.work ? (*f.work)(s) : 1 + (s.size() / checked_text_unit));
+        work_said(f.work ? (*f.work)(s) : 1 + (s.size() / checked_text_unit));
         if (spent()) {
             return true;  // the run ends, and with it a check of any length
         }

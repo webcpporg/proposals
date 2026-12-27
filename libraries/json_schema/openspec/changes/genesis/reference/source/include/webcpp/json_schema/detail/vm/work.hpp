@@ -56,6 +56,12 @@ inline constexpr std::uint64_t unique_item_work = 3;
 /** The steps of a regex backend that count as one of the machine's. */
 inline constexpr std::uint64_t search_steps_per_step = 16;
 
+/**
+ The most steps that a function of the program's counts at once, whatever it says: more than any
+ budget in use, and so few that the count of a run cannot pass its type's limit and start again.
+*/
+inline constexpr std::uint64_t most_said_work = std::uint64_t{1} << 62U;
+
 /** The steps that reading a text of `bytes` counts, none for a short one. */
 constexpr std::uint64_t text_work(std::size_t bytes) noexcept {
     return bytes / text_unit;

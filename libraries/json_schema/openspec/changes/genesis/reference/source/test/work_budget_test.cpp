@@ -14,11 +14,13 @@
 #include <boost/json/array.hpp>
 #include <boost/json/parse.hpp>
 #include <boost/json/value.hpp>
+#include <boost/system/result.hpp>
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iostream>
+#include <limits>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -221,6 +223,88 @@ void a_format_counts_what_it_says() {
     BOOST_TEST(!regex->is_valid(boost::json::string(named_groups(5000))));
 }
 
+/** A user keyword that says it is long is not asked without the steps for it, nor weighed for a
+    value of another type. */
+void a_user_keyword_counts_what_it_says() {
+    static int calls = 0;
+    calls = 0;
+    const auto check = [](const boost::json::value&) { return boost::system::result<void>(); };
+    const auto validate = [](const js::user_call&) -> boost::system::result<bool> {
+        ++calls;
+        return true;
+    };
+    const auto work = [](const js::user_call& call) noexcept {
+        const boost::json::string* const text = call.instance.if_string();
+        const std::int64_t* const each = call.value.if_int64();
+        return text != nullptr && each != nullptr ? static_cast<std::uint64_t>(*each) * text->size()
+                                                  : std::numeric_limits<std::uint64_t>::max();
+    };
+    const auto keywords = std::to_array<js::basic_user_keyword<js::default_traits>>({
+        {
+            .name = "slow",
+            .check = check,
+            .validate = validate,
+            .work = work,
+            .applies_to = js::ir::type_set{js::ir::type_set::string},
+        },
+        {.name = "silent", .check = check, .validate = validate},
+    });
+    const auto vocabularies = std::to_array<js::basic_vocabulary<js::default_traits>>(
+        {{.uri = "https://example.com/slow", .keywords = keywords}});
+    const js::compile_options options{.vocabularies = vocabularies};
+    const auto slow = validator.compile(boost::json::parse(R"({"slow": 1000})"), options);
+    BOOST_TEST(slow->is_valid("abc", {.work_budget = 4'000}));
+    BOOST_TEST_EQ(calls, 1);
+    BOOST_TEST(!slow->is_valid("abc", {.work_budget = 2'000}));
+    is_the_limit(*slow->validate("abc", {.work_budget = 2'000}), 2'000);
+    BOOST_TEST_EQ(calls, 1);
+    BOOST_TEST(slow->is_valid(7, {.work_budget = 2'000}));
+    BOOST_TEST_EQ(calls, 1);
+
+    const auto silent = validator.compile(boost::json::parse(R"({"silent": 1000})"), options);
+    BOOST_TEST(silent->is_valid("abc", {.work_budget = 10}));
+    BOOST_TEST_EQ(calls, 2);
+}
+
+/** The most steps a function can say end the validation: the count never starts again from 0. */
+void the_most_steps_do_not_wrap() {
+    static int calls = 0;
+    calls = 0;
+    constexpr std::uint64_t most = std::numeric_limits<std::uint64_t>::max();
+    const auto schema = boost::json::parse(R"({"items": {"format": "endless", "endless": true}})");
+    const boost::json::value instance = {"a", "b", "c"};
+
+    const auto passes = [](std::string_view) noexcept {
+        ++calls;
+        return true;
+    };
+    const auto of_text = [](std::string_view) noexcept { return most; };
+    const auto formats =
+        std::to_array<js::format_entry>({{.name = "endless", .check = passes, .work = of_text}});
+    const auto format = validator.compile(schema, {.format_assertion = true, .formats = formats});
+
+    const auto check = [](const boost::json::value&) { return boost::system::result<void>(); };
+    const auto validate = [](const js::user_call&) -> boost::system::result<bool> {
+        ++calls;
+        return true;
+    };
+    const auto of_call = [](const js::user_call&) noexcept { return most; };
+    const auto keywords = std::to_array<js::basic_user_keyword<js::default_traits>>(
+        {{.name = "endless", .check = check, .validate = validate, .work = of_call}});
+    const auto vocabularies = std::to_array<js::basic_vocabulary<js::default_traits>>(
+        {{.uri = "https://example.com/endless", .keywords = keywords}});
+    const auto keyword = validator.compile(schema, {.vocabularies = vocabularies});
+
+    for (const auto* const compiled : {&format, &keyword}) {
+        if (!BOOST_TEST(compiled->has_value())) {
+            continue;
+        }
+        BOOST_TEST(!(*compiled)->is_valid(instance, {.work_budget = 1'000}));
+        is_the_limit(*(*compiled)->validate(instance, {.work_budget = 1'000}), 1'000);
+    }
+    BOOST_TEST_EQ(calls, 0);
+}
+
 /** As the format, a schema's patterns are not read past a budget. */
 void a_pattern_counts_its_names() {
     const auto compile = [](int groups) {
@@ -327,6 +411,8 @@ int main() {
     a_compile_takes_the_budget_of_its_options();
     what_one_instruction_does_counts();
     a_format_counts_what_it_says();
+    a_user_keyword_counts_what_it_says();
+    the_most_steps_do_not_wrap();
     a_pattern_counts_its_names();
     both_modes_agree_at_every_budget();
     every_format_writes_the_limit();

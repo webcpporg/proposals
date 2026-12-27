@@ -55,6 +55,13 @@ value nested deeper than `validate_options::max_depth` is an error of kind
 `depth_limit` at that place, and makes the instance invalid wherever in the
 schema it is (<<json_schema-limit-reached>>).
 
+WARNING: `validate` answers a `result`, and an error in it does not say that the
+instance is invalid: there is no outcome. With `collect::errors_and_annotations`
+or `collect::everything`, a valid instance whose annotations need more than the
+budget of work is the error `errc::work_limit`, since an outcome without them
+would mislead. Ask `is_valid` when only the verdict matters, and see
+<<json_schema-errors>> for the other cases.
+
 [#json_schema-speed]
 === Speed, or every check
 

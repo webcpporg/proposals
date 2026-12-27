@@ -30,6 +30,10 @@ as `errc::invalid_keyword_value` at the keyword
 | given a `js::user_call`, the keyword's `value` and the `instance`, answers
 whether the instance satisfies the keyword
 
+| `work`
+| how many steps `validate` takes for a call, for the validation's budget
+(<<json_schema-keyword-work>>); one by default
+
 | `applies_to`
 | the types of instance it is asked about, all by default; any other passes. A
 number with no fraction is an `integer`, `9.0` too
@@ -95,6 +99,17 @@ that holds `true`.
 In a custom meta-schema a user keyword checks the schemas that use it, and its
 own error refuses the schema that is being checked.
 
+[#json_schema-keyword-work]
+=== One that takes long
+
+The library cannot see what a `validate` does, so a call of it counts one step
+of the validation's budget (<<json_schema-work>>), whatever it does: at the
+default budget, hostile input could have one of a millisecond called for hours.
+A keyword whose `validate` takes longer than a step, about 20 nanoseconds, or
+whose time grows with the instance, also sets `work`, a `noexcept` function of
+the same `js::user_call` that says how many steps the call takes. The validation
+asks it first, and ends as `work_limit` before a call it has not the steps for.
+
 [#json_schema-emitting-vocabularies]
 === Writing one
 
@@ -118,9 +133,15 @@ and is refused or dropped as `on_unrepresentable` says.
 === Lifetimes and threads
 
 The vocabularies and their keywords must outlive the call they are given to: a
-load, a compile or an emit. A schema keeps the `validate` of each keyword it
-uses, so that function must outlive every schema compiled with it, and threads
-that validate at once call it at once. What a function throws, the call that
+load, a compile or an emit. A schema keeps the `validate` and the `work` of each
+keyword it uses, so those functions must outlive every schema compiled with it,
+and threads that validate at once call them at once. What a function throws, the call that
 asked it throws, but a `std::bad_alloc` in a validation: that is
 `errc::not_enough_memory`, which does not say whose memory it was
 (<<json_schema-exhausted>>).
+
+WARNING: A keyword refers to its functions and does not copy them. A lambda
+written in place, as in `+.validate = [&table](const js::user_call& call) { ... }+`,
+is destroyed at the end of that statement, and the schema then calls what is no
+longer there. Name the lambda in a variable that outlives the schema, or use a
+function, as the example above does.

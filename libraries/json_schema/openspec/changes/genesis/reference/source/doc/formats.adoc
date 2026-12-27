@@ -74,6 +74,12 @@ own entries first and copies the default ones after them. The entries must
 outlive the compile alone, but the functions every schema compiled with them,
 and threads that validate at once call them at once.
 
+WARNING: An entry refers to its functions and does not copy them. A lambda
+written in place, as in `+.check = [&names](std::string_view text) noexcept { ... }+`,
+is destroyed at the end of that statement, and the schema then calls what is no
+longer there. Name the lambda in a variable that outlives the schema, or use a
+function, as the example below does.
+
 A check that needs memory also sets `check_in`, which a validation calls in
 place of `check`, with its own memory resource. It may throw what the resource
 throws: a `std::bad_alloc` ends the validation with `errc::not_enough_memory`,
