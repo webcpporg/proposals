@@ -9,6 +9,7 @@
 
 #include <webcpp/json_schema/config.hpp>
 
+#include <webcpp/json_schema/detail/json/reads.hpp>
 #include <webcpp/json_schema/detail/memory/inline_stack.hpp>
 #include <webcpp/json_schema/detail/numbers/arithmetic.hpp>
 #include <webcpp/json_schema/detail/numbers/decompose.hpp>
@@ -113,11 +114,13 @@ inline bool take(std::size_t& left, std::size_t n) noexcept {
 }
 
 /** Pushes the items of `items`, each at its index in what is at `place`. */
-inline bool push_items(const boost::json::array& items, std::uint64_t place, std::size_t left,
-                       hash_stack& work) {
+template <class Reads>
+bool push_items(const boost::json::array& items, std::uint64_t place, std::size_t left,
+                hash_stack& work, Reads& reads) {
     if (items.size() > left) {
         return false;  // each weighs one at least
     }
+    reads.items(items.size());
     std::uint64_t i = 0;
     for (const boost::json::value& item : items) {
         work.push_back({.value = &item, .place = followed_by(place, i++)});
@@ -126,8 +129,9 @@ inline bool push_items(const boost::json::array& items, std::uint64_t place, std
 }
 
 /** Pushes the members of `members`, each at its name in what is at `place`. */
-inline bool push_members(const boost::json::object& members, std::uint64_t place, std::size_t& left,
-                         hash_stack& work) {
+template <class Reads>
+bool push_members(const boost::json::object& members, std::uint64_t place, std::size_t& left,
+                  hash_stack& work, Reads& reads) {
     if (members.size() > left) {
         return false;
     }
@@ -136,6 +140,7 @@ inline bool push_members(const boost::json::object& members, std::uint64_t place
         if (!take(left, name.size())) {
             return false;
         }
+        reads.name(name);
         work.push_back({.value = &member.value(), .place = followed_by(place, hash_text(name))});
     }
     return true;
@@ -146,13 +151,14 @@ inline bool push_members(const boost::json::object& members, std::uint64_t place
  weighs more than `left`, from which it takes the text's bytes. `number_of` gives the decimal a
  number denotes, and nothing for any other value.
 */
-template <class NumberOf>
+template <class NumberOf, class Reads>
 std::optional<std::uint64_t> hash_one(const hash_step& s, std::size_t& left, hash_stack& work,
-                                      NumberOf& number_of) {
+                                      NumberOf& number_of, Reads& reads) {
     const auto at = [&](hashed_kind kind) {
         return followed_by(s.place, static_cast<std::uint64_t>(kind));
     };
     const boost::json::value& v = *s.value;
+    reads.value(v);
     if (const auto number = number_of(v)) {
         return hash_number(at(hashed_kind::number), *number);
     }
@@ -168,13 +174,13 @@ std::optional<std::uint64_t> hash_one(const hash_step& s, std::size_t& left, has
         }
         case boost::json::kind::array: {
             const std::uint64_t place = at(hashed_kind::array);
-            return push_items(v.get_array(), place, left, work) ? std::optional(place)
-                                                                : std::nullopt;
+            return push_items(v.get_array(), place, left, work, reads) ? std::optional(place)
+                                                                       : std::nullopt;
         }
         case boost::json::kind::object: {
             const std::uint64_t place = at(hashed_kind::object);
-            return push_members(v.get_object(), place, left, work) ? std::optional(place)
-                                                                   : std::nullopt;
+            return push_members(v.get_object(), place, left, work, reads) ? std::optional(place)
+                                                                          : std::nullopt;
         }
         case boost::json::kind::double_: {  // an infinity or a NaN: every other was decomposed
             const double d = v.get_double();
@@ -199,12 +205,13 @@ std::optional<std::uint64_t> hash_one(const hash_step& s, std::size_t& left, has
  @param scratch The resource of the walk's stack, past its first 32 values.
  @param most The most that `v` may weigh.
  @param number_of The decimal that a number denotes, and nothing for any other value.
+ @param reads What is told of each value, name and array read (reads.hpp).
  @return The hash, or nothing when `v` weighs more than `most`.
  @throws std::bad_alloc When the resource throws it; without exceptions, the program ends.
 */
-template <class NumberOf>
+template <class NumberOf, class Reads = uncounted_reads>
 std::optional<value_hash> hash(const boost::json::value& v, std::pmr::memory_resource& scratch,
-                               std::size_t most, NumberOf number_of) {
+                               std::size_t most, NumberOf number_of, Reads reads = {}) {
     hash_stack work{std::pmr::polymorphic_allocator<hash_step>(&scratch)};
     work.push_back({.value = &v, .place = 0});
     std::size_t left = most;
@@ -215,7 +222,7 @@ std::optional<value_hash> hash(const boost::json::value& v, std::pmr::memory_res
         if (!take(left, 1)) {
             return std::nullopt;
         }
-        const auto one = hash_one(s, left, work, number_of);
+        const auto one = hash_one(s, left, work, number_of, reads);
         if (!one) {
             return std::nullopt;
         }

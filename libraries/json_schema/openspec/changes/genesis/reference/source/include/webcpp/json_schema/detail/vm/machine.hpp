@@ -564,6 +564,24 @@ private:
     /** Counts a name looked for among an object's members, or a member's among a schema's names. */
     void work_of_name(std::string_view name) noexcept { work(1 + text_work(name.size())); }
 
+    /** Counts what a comparison or a hash reads, as it reads it (reads.hpp). */
+    struct counted_reads {
+        /** The run that counts it. */
+        machine* run;
+
+        /** A value, and the text of a string. */
+        void value(const boost::json::value& v) const noexcept {
+            const auto* const text = v.if_string();
+            run->work(1 + (text == nullptr ? 0 : text_work(text->size())));
+        }
+
+        /** A name looked for or hashed: its value counts apart, when it is read. */
+        void name(std::string_view name) const noexcept { run->work_of_name(name); }
+
+        /** Items kept, each of which counts again when it is read. */
+        void items(std::size_t n) const noexcept { run->work(n / items_a_step); }
+    };
+
     /** Whether the run is out of work: it ends as soon as the step that asked returns. */
     [[nodiscard]] bool spent() {
         if (steps_ <= budget_) [[likely]] {
@@ -851,40 +869,30 @@ private:
         return instance_numbers_ != nullptr || schema_numbers_ != nullptr;
     }
 
-    /** Counts a value hashed, or a pair compared, by the one whose text the other's is read with.
-     */
-    void work_of_pair(const boost::json::value& left) noexcept {
-        const auto* const text = left.if_string();
-        work(1 + (text == nullptr ? 0 : text_work(text->size())));
-    }
-
     /** Compares values recursively in the JSON data model, with an iterative walk. */
     bool values_equal(const boost::json::value& a, const boost::json::value& b) {
         if (!has_exact_numbers()) {
-            return equal(a, b, *resource_,
-                         [this](const boost::json::value& left, const boost::json::value& right) {
-                             work_of_pair(left);
-                             return equal_numbers(left, right);
-                         });
+            return equal(a, b, *resource_, equal_numbers, counted_reads{this});
         }
-        return equal(a, b, *resource_,
-                     [this](const boost::json::value& left,
-                            const boost::json::value& right) -> std::optional<bool> {
-                         work_of_pair(left);
-                         if (!left.is_number() || !right.is_number()) {
-                             return left.is_number() != right.is_number() ? std::optional(false)
-                                                                          : std::nullopt;
-                         }
-                         const auto l = number_of(left);
-                         const auto r = number_of(right);
-                         if (number_fault_.value != nullptr) {
-                             return false;
-                         }
-                         if (l || r) {
-                             return l && r && compare(*l, *r) == 0;
-                         }
-                         return std::nullopt;
-                     });
+        return equal(
+            a, b, *resource_,
+            [this](const boost::json::value& left,
+                   const boost::json::value& right) -> std::optional<bool> {
+                if (!left.is_number() || !right.is_number()) {
+                    return left.is_number() != right.is_number() ? std::optional(false)
+                                                                 : std::nullopt;
+                }
+                const auto l = number_of(left);
+                const auto r = number_of(right);
+                if (number_fault_.value != nullptr) {
+                    return false;
+                }
+                if (l || r) {
+                    return l && r && compare(*l, *r) == 0;
+                }
+                return std::nullopt;
+            },
+            counted_reads{this});
     }
 
     /** Whether `v` is one of the `count` values whose ids begin at `first` in the operands. */
@@ -907,11 +915,7 @@ private:
         return in_enum_table(
             table, v,
             [&](std::uint32_t id) { return values_equal(v, document_.value(ir::value_id{id})); },
-            *resource_,
-            [this](const boost::json::value& n) {
-                work_of_pair(n);
-                return decompose_value(n);
-            });
+            *resource_, counted_reads{this});
     }
 
     /**
@@ -1013,11 +1017,10 @@ private:
     std::optional<item_pair> unique_pair(const boost::json::array& a) {
         const auto hash_of = [this](const boost::json::value& v) -> std::optional<std::uint64_t> {
             bool unsupported = false;
-            const auto hashed = hash(v, *resource_, std::numeric_limits<std::size_t>::max(),
-                                     [&](const boost::json::value& n) {
-                                         work_of_pair(n);
-                                         return decimal_of(n, unsupported);
-                                     });
+            const auto hashed = hash(
+                v, *resource_, std::numeric_limits<std::size_t>::max(),
+                [&](const boost::json::value& n) { return decimal_of(n, unsupported); },
+                counted_reads{this});
             work(unique_item_work);
             return unsupported ? std::nullopt : std::optional(hashed->bits);
         };
@@ -1465,7 +1468,6 @@ private:
             if (stops(top)) {  // a pattern's search reached its limit
                 return finish(top, next::stop);
             }
-            work_of_name(member.key());
             if (spent()) {
                 return next::wait;  // the run ends
             }
@@ -1511,6 +1513,7 @@ private:
         const auto descend = path_token{.name = key, .index = 0, .is_index = false};
         if (f.count == 0) {
             f.count = 1;
+            work_of_name(key);  // before its block, whose failure may end the loop
             const name_table<Traits> names = names_of(in);
             if (const auto place = names.find(key)) {
                 if constexpr (!Sink::records) {
@@ -1689,6 +1692,7 @@ private:
      over for each, so a short name allocates nothing.
     */
     void set_name(std::string_view key) {
+        work(text_work(key.size()));
         kept_name_ = nullptr;
         name_.emplace_null();
         name_arena_.release();
@@ -2533,6 +2537,7 @@ private:
         if constexpr (Sink::records) {
             const boost::json::value* const kept = &received == &name_ ? keep_name() : &received;
             spell_location(top, k);
+            work_of_names(details);
             sink_.fail(error_access::make_error({
                 .kind = kind,
                 .keyword = k == nullptr ? std::string_view{} : document_.string(k->name),
@@ -2546,6 +2551,16 @@ private:
             return kept;
         } else {
             return &received;
+        }
+    }
+
+    /** Counts the names an error lists, which the sink copies. */
+    void work_of_names(const error_details& details) noexcept {
+        if (const auto* const names =
+                std::get_if<std::span<const std::string_view>>(&details.value)) {
+            for (const std::string_view name : *names) {
+                work(1 + (name.size() / record_text_unit));
+            }
         }
     }
 

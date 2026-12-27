@@ -861,7 +861,7 @@ A string of an instance, or a member's name, may be any bytes: a program builds 
 - **THEN** it is valid
 
 ### Requirement: The work of a validation is bounded
-Every run of the plan SHALL count its steps and end at `validate_options::work_budget`, 0 meaning 10,000,000 and 64 more for each value of the instance; there is no value for a run without a budget. A step is an instruction run or a frame popped, and what takes longer or keeps memory MUST count more, in proportion: the bytes of a text compared, measured or checked, the values an `enum`, a `const` or a `uniqueItems` hashes or compares, the marks an `unevaluated*` reads, the resources of a dynamic scope searched, the steps of a pattern's search, and each record with its locations. A search counts when it ends, so a run MAY pass its budget by one search, which has a budget of its own. A format's check SHALL be asked its steps first (`format_entry::work`), and the run end before one it has not the steps for. A user keyword SHALL be asked its steps in the same way when it says them (`basic_user_keyword::work`); without that its function counts one step, whatever it does, which the page MUST say. However many steps such a function answers, the run's count MUST NOT wrap.
+Every run of the plan SHALL count its steps and end at `validate_options::work_budget`, 0 meaning 10,000,000 and 64 more for each value of the instance; there is no value for a run without a budget. A step is an instruction run or a frame popped, and what takes longer or keeps memory MUST count more, in proportion: the bytes of a text compared, measured or checked, those of a member's name looked for, hashed or copied, the values an `enum`, a `const` or a `uniqueItems` hashes or compares, with the names it looks for and the items it keeps before it finds a difference, the marks an `unevaluated*` reads, the resources of a dynamic scope searched, the steps of a pattern's search, and each record with its locations. A search counts when it ends, so a run MAY pass its budget by one search, which has a budget of its own. A format's check SHALL be asked its steps first (`format_entry::work`), and the run end before one it has not the steps for. A user keyword SHALL be asked its steps in the same way when it says them (`basic_user_keyword::work`); without that its function counts one step, whatever it does, which the page MUST say. However many steps such a function answers, the run's count MUST NOT wrap.
 
 At its budget a run SHALL end wherever it is. The instance is then invalid for `is_valid`. `validate` SHALL take `is_valid`'s verdict and drop what it had recorded: an invalid instance has one error, of kind `work_limit` at the root, whose detail is the budget, with what the instance's values add; a valid one has none, and is `errc::work_limit` when annotations were asked for. `validate` runs at most three times, each with the whole budget.
 
@@ -876,6 +876,10 @@ The page MUST give the time and the memory measured at the default budget on nat
 #### Scenario: A large instance under the default
 - **WHEN** a schema `{"items": {"type": "integer"}}` checks an array of a million integers with the default options
 - **THEN** it is valid, since the budget grows with the instance
+
+#### Scenario: Long names compared
+- **WHEN** `{"uniqueItems": true}` checks nine objects, each of one member whose name has 20,000 bytes, with `work_budget` 2,000
+- **THEN** the instance is invalid with one error of kind `work_limit`, and with the default budget it is valid
 
 #### Scenario: A user keyword that says its steps
 - **WHEN** a user keyword's `work` answers 3,000 for a string, and the string is validated with `work_budget` 2,000

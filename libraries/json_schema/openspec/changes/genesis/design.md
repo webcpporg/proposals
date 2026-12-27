@@ -632,9 +632,11 @@ with a slice of the suite passing on every target.
 - **PD24:** the budget of work (owner, 2026-12-25: everything is limited, so that hostile input can
   be handled; the values and the rules below are the implementation's, from what was measured, and
   agreed by the owner, 2026-12-27).
-  - The default is 10,000,000 steps and 64 for each value of the instance. A step takes 2 to 90 ns.
-    The worst hostile case takes `is_valid` 0.09 s natively, 0.16 on wasip2 and 0.18 on Emscripten,
-    and `validate` 0.52, 0.67 and 0.52 s and 269 MB. Over 36 real schemas and 28,996 of their
+  - The default is 10,000,000 steps and 64 for each value of the instance. A step takes 2 to 90 ns,
+    but for a name looked for in a large object, 80 to 220 ns natively, by what the caches hold.
+    Of five hostile cases the worst takes `is_valid` 0.09 s natively, 0.16 on wasip2 and 0.18 on
+    Emscripten, and `validate` 0.52, 0.67 and 0.52 s and 269 MB; one of 100,000 members compared
+    takes `is_valid` 2.2, 0.7 and 0.6 s. Over 36 real schemas and 28,996 of their
     instances `is_valid` never took more than 134,000 steps, but for a document of 1.3 million
     values, 6.2 million; `validate` passed the default for one, whose alternatives nest.
   - The instance is weighed only when a run has spent the 10,000,000, so that a small one pays
@@ -654,6 +656,10 @@ with a slice of the suite passing on every target.
     program's says is cut to 2^62 steps, so that no answer wraps the count and lifts the budget.
   - A compile has two budgets of the same size: its check against a meta-schema, and the reading of
     its patterns, where names in a pattern are looked for in quadratic time.
+  - The names of members count as texts do, wherever they are looked for, hashed or copied, and a
+    comparison or a hash counts what it reads as it reads it, so one that ends at its first
+    difference has counted all it did before. Names were left out (found in review, 2026-12-27):
+    nine objects with names of 100,000 bytes took `is_valid` 12 s at the default, and take 0.04 s.
   - There is no value for "no limit", as for a pattern's budget.
   - `uniqueItems` compares only the items whose hashes are equal, past eight items; it compared
     every pair, 10 s for 20,000 objects, and takes 2 ms. Hashes made equal on purpose cost every

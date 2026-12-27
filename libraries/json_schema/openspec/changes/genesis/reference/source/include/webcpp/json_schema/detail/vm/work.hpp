@@ -50,6 +50,9 @@ inline constexpr std::size_t record_text_unit = 16;
 /** The bytes a format's check, or a content's decoding and parsing, reads in one step. */
 inline constexpr std::size_t checked_text_unit = 8;
 
+/** The items of an array that are kept, to be compared or hashed after, in one step. */
+inline constexpr std::size_t items_a_step = 8;
+
 /** The steps of an item of `uniqueItems` beside its hash: its part of a sort. */
 inline constexpr std::uint64_t unique_item_work = 3;
 

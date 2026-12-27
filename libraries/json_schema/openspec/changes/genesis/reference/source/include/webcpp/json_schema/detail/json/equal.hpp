@@ -13,6 +13,7 @@
 
 #include <webcpp/json_schema/config.hpp>
 
+#include <webcpp/json_schema/detail/json/reads.hpp>
 #include <webcpp/json_schema/detail/memory/inline_stack.hpp>
 #include <webcpp/json_schema/detail/numbers/compare.hpp>
 #include <webcpp/json_schema/detail/numbers/decompose.hpp>
@@ -39,11 +40,13 @@ struct value_pair {
 using pair_stack = inline_stack<value_pair, 32>;
 
 /** Whether two arrays may be equal, pushing the pairs of their elements when they may. */
-inline bool equal_arrays(const boost::json::array& l, const boost::json::array& r,
-                         pair_stack& work) {
+template <class Reads>
+bool equal_arrays(const boost::json::array& l, const boost::json::array& r, pair_stack& work,
+                  Reads& reads) {
     if (l.size() != r.size()) {
         return false;
     }
+    reads.items(l.size());
     for (std::size_t i = 0; i < l.size(); ++i) {
         work.push_back({.left = &l[i], .right = &r[i]});
     }
@@ -56,12 +59,14 @@ inline bool equal_arrays(const boost::json::array& l, const boost::json::array& 
  Tip: a Boost.JSON object's keys are unique, so objects of one size whose every key of one is a
  key of the other have the same keys.
 */
-inline bool equal_objects(const boost::json::object& l, const boost::json::object& r,
-                          pair_stack& work) {
+template <class Reads>
+bool equal_objects(const boost::json::object& l, const boost::json::object& r, pair_stack& work,
+                   Reads& reads) {
     if (l.size() != r.size()) {
         return false;
     }
     for (const auto& member : l) {
+        reads.name(member.key());
         const auto* other = r.if_contains(member.key());
         if (other == nullptr) {
             return false;
@@ -93,8 +98,10 @@ inline std::optional<bool> equal_numbers(const boost::json::value& a, const boos
 }
 
 /** One pair: true when it is equal so far, having pushed the pairs of its children. */
-template <class EqualNumbers>
-bool equal_step(const value_pair& p, pair_stack& work, EqualNumbers& compare_numbers) {
+template <class EqualNumbers, class Reads>
+bool equal_step(const value_pair& p, pair_stack& work, EqualNumbers& compare_numbers,
+                Reads& reads) {
+    reads.value(*p.left);
     if (const auto equal = compare_numbers(*p.left, *p.right)) {
         return *equal;
     }
@@ -107,9 +114,9 @@ bool equal_step(const value_pair& p, pair_stack& work, EqualNumbers& compare_num
             return same_non_finite(p.left->get_double(), p.right->get_double());
         case boost::json::kind::string: return p.left->get_string() == p.right->get_string();
         case boost::json::kind::array:
-            return equal_arrays(p.left->get_array(), p.right->get_array(), work);
+            return equal_arrays(p.left->get_array(), p.right->get_array(), work, reads);
         case boost::json::kind::object:
-            return equal_objects(p.left->get_object(), p.right->get_object(), work);
+            return equal_objects(p.left->get_object(), p.right->get_object(), work, reads);
         default: return true;  // null; every int64 and uint64 was decomposed above
     }
 }
@@ -124,16 +131,18 @@ bool equal_step(const value_pair& p, pair_stack& work, EqualNumbers& compare_num
  An allocation `scratch` cannot make raises what `scratch` raises, `std::bad_alloc` for a
  `std::pmr` resource, as in `deep_copy`: it is not a verdict, and json_schema reports no
  allocation failure as a value; built without exceptions, it ends the program.
+
+ `reads` is told what the walk reads of `a`, with which it reads as much of `b` (reads.hpp).
 */
-template <class EqualNumbers>
+template <class EqualNumbers, class Reads = uncounted_reads>
 bool equal(const boost::json::value& a, const boost::json::value& b,
-           std::pmr::memory_resource& scratch, EqualNumbers compare_numbers) {
+           std::pmr::memory_resource& scratch, EqualNumbers compare_numbers, Reads reads = {}) {
     pair_stack work{std::pmr::polymorphic_allocator<value_pair>(&scratch)};
     work.push_back({.left = &a, .right = &b});
     while (!work.empty()) {
         const value_pair p = work.back();
         work.pop_back();
-        if (!equal_step(p, work, compare_numbers)) {
+        if (!equal_step(p, work, compare_numbers, reads)) {
             return false;
         }
     }

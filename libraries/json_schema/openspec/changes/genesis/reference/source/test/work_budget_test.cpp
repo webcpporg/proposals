@@ -12,6 +12,7 @@
 
 #include <boost/core/lightweight_test.hpp>
 #include <boost/json/array.hpp>
+#include <boost/json/object.hpp>
 #include <boost/json/parse.hpp>
 #include <boost/json/value.hpp>
 #include <boost/system/result.hpp>
@@ -184,6 +185,83 @@ void what_one_instruction_does_counts() {
         }
         BOOST_TEST(schema.validate(r.instance, enough)->valid());
     }
+}
+
+/** The object of one member, `name`. */
+boost::json::object named(std::string_view name) {
+    boost::json::object o;
+    o[name] = 1;
+    return o;
+}
+
+/**
+ What a comparison, a hash or a copy reads counts wherever it is read: the bytes of members' names,
+ which may be most of an instance, and what comparing two large values looks at before it finds
+ where they differ.
+*/
+void names_and_what_is_compared_count() {
+    const std::string name(200'000, 'k');
+    boost::json::array one_of_nine = {1, 2, 3, 4, 5, 6, 7, 8, named(name)};
+    boost::json::array zeros(30'000, 0);
+    boost::json::array and_one = zeros;
+    and_one.back() = 1;
+    boost::json::object members;
+    for (int i = 0; i < 3000; ++i) {
+        members["k" + std::to_string(i)] = i;
+    }
+    boost::json::object with_x = members;
+    with_x["x"] = 1;
+    boost::json::object with_y = members;
+    with_y["y"] = 1;
+    boost::json::array objects;
+    for (int i = 0; i < 9; ++i) {
+        objects.push_back(named(std::string(20'000, 'k') + std::to_string(i)));
+    }
+
+    struct row {
+        std::string_view what;
+        boost::json::value schema;
+        boost::json::value instance;
+    };
+
+    const auto rows = std::to_array<row>({
+        {"a name in a const", {{"const", named(name)}}, named(name)},
+        {"a name in two items", {{"uniqueItems", true}}, {named(name), named(name + "k"), 1}},
+        {"names in nine items, hashed", {{"uniqueItems", true}}, objects},
+        {"a name in a hashed enum", {{"enum", one_of_nine}}, named(name)},
+        {"a name read by propertyNames", {{"propertyNames", {{"type", "string"}}}}, named(name)},
+        {
+            "a name whose schema fails",
+            {{"not", {{"properties", {{name, false}}}}}},
+            named(name),
+        },
+        {"items before the one that differs", {{"not", {{"const", and_one}}}}, zeros},
+        {"names before the one that is missing", {{"not", {{"const", with_x}}}}, with_y},
+    });
+    for (const row& r : rows) {
+        const auto schema = validator.compile(r.schema);
+        BOOST_TEST(schema.has_value());
+        bool counted = BOOST_TEST(!schema->is_valid(r.instance, {.work_budget = 2'000}));
+        const auto outcome = schema->validate(r.instance, {.work_budget = 2'000});
+        counted = BOOST_TEST_EQ(outcome->errors().size(), 1U) && counted;
+        counted = counted && BOOST_TEST(outcome->errors()[0].kind() == js::error_kind::work_limit);
+        if (!counted || !BOOST_TEST(schema->is_valid(r.instance))) {
+            std::cerr << "  " << r.what << '\n';
+        }
+    }
+}
+
+/** The names an error lists are copied into the outcome, and count as the rest of a record does. */
+void the_names_of_an_error_count() {
+    const std::string name(200'000, 'k');
+    const auto steps = [](const boost::json::value& schema) {
+        const auto outcome = validator.compile(schema)->validate(boost::json::object());
+        BOOST_TEST_EQ(outcome->errors().size(), 1U);
+        return outcome->state().steps;
+    };
+    const std::uint64_t looked_for = 2 * (name.size() / 64);  // to know, and to say which
+    BOOST_TEST_GT(steps({{"required", {name}}}), looked_for + (name.size() / 16));
+    BOOST_TEST_LT(steps({{"required", {"k"}}}), 200U);
 }
 
 /** The pattern of `n` groups, each with a name: its reader looks each one up among all before it.
@@ -413,6 +491,8 @@ int main() {
     a_meta_schema_that_doubles_ends_the_compile();
     a_compile_takes_the_budget_of_its_options();
     what_one_instruction_does_counts();
+    names_and_what_is_compared_count();
+    the_names_of_an_error_count();
     a_format_counts_what_it_says();
     a_user_keyword_counts_what_it_says();
     the_most_steps_do_not_wrap();

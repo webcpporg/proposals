@@ -12,6 +12,7 @@
 #include <boost/json/array.hpp>
 #include <boost/json/object.hpp>
 #include <boost/json/parse.hpp>
+#include <boost/json/serialize.hpp>
 #include <boost/json/value.hpp>
 
 #include <algorithm>
@@ -159,5 +160,15 @@ int main(int argc, char** argv) {
     }
     run("uniqueItems of 20,000 objects", boost::json::parse(R"({"uniqueItems": true})"), objects,
         budget);
+    boost::json::object members;
+    for (int i = 0; i < 100000; ++i) {
+        members["k" + std::to_string(i)] = i;
+    }
+    boost::json::object other = members;
+    members["x"] = 1;
+    other["y"] = 1;
+    const boost::json::object is_not = {{"not", {{"const", members}}}};
+    run("60 definitions over an object of 100,000 members that differs from a const in its last",
+        boost::json::parse(doubling(60, boost::json::serialize(is_not), "allOf")), other, budget);
     check_a_schema(budget);
 }
