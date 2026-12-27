@@ -462,6 +462,25 @@ void an_endless_chain() {
     BOOST_TEST_EQ(asked, 10U);
 }
 
+// At the depth limit, 21 here, a `contains` that passes though its items are too deep leaves the
+// error after it as it is anywhere else: the deeper one, of `maxItems`, and not its `allOf`.
+void an_error_after_a_limit() {
+    js::registry registry;
+    (void)registry.add("urn:m", *js::parse(meta("urn:m", core_and_applicator, R"(,
+        "properties": {"x": {"anyOf": [{"type": "string"}, {"$ref": "#/$defs/n"}]}},
+        "$defs": {"n": {"contains": true, "minContains": 0, "allOf": [{"maxItems": 1}],
+                        "items": {"$ref": "#/$defs/n"}}})")));
+    std::string where = "/x";
+    std::string nested = "1, 1";
+    for (int i = 0; i < 21; ++i) {
+        nested.insert(0, "[").append("]");
+        where += i == 0 ? "" : "/0";
+    }
+    BOOST_TEST_EQ(answer(R"({"$schema": "urn:m", "x": )" + nested + "}",
+                         {.registry = &registry, .max_schema_depth = 9}),
+                  "violation " + where + " maxItems");
+}
+
 // A document without `$schema` is read as the schema around it, or the one that refers to it.
 void what_is_inherited() {
     js::registry registry;
@@ -517,6 +536,7 @@ int main() {
     chains_of_meta_schemas();
     the_resolver();
     an_endless_chain();
+    an_error_after_a_limit();
     what_is_inherited();
     memory();
     return boost::report_errors();

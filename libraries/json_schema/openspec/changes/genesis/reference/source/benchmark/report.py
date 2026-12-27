@@ -199,16 +199,16 @@ def method(document: Results) -> str:
 
 def refusals(results: Results) -> str:
     """The schemas for which a program has no time, a sentence an implementation."""
-    refused: 'dict[str, list[str]]' = {}
+    refused: 'dict[str, set[str]]' = {}
     for program, title in PROGRAMS.items():
-        names = [f'`{name}`' for name, result in sorted(results.items())
-                 if result['times'][program] is None]
-        if names:
-            refused.setdefault(title.split(',')[0], names)
+        without = {f'`{name}`' for name, result in results.items()
+                   if result['times'][program] is None}
+        if without:
+            refused.setdefault(title.split(',')[0], set()).update(without)
     return paragraph(' '.join(
         f'{title} has no time for {" and ".join([", ".join(names[:-1]), names[-1]][-len(names):])}'
         f', where it refuses the schema or one of the instances.'
-        for title, names in refused.items()))
+        for title, names in ((title, sorted(names)) for title, names in refused.items())))
 
 
 def alone(document: Results) -> str:

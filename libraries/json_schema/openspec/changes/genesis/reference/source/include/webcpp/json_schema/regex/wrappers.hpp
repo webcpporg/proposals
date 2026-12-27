@@ -347,11 +347,8 @@ struct pool {
     template <class Allocator, class ValidationAlloc>
     static match_result search(const compiled<Allocator>& re, std::string_view text,
                                const ValidationAlloc& allocator, std::uint64_t& taken) {
-        if (const std::optional<std::size_t> i = re.take()) {
-            const match_result answer =
-                detail::counted_search<R>(re.at(*i), text, allocator, taken);
-            re.give_back(*i);
-            return answer;
+        if (const loan<Allocator> lent(re); lent.index) {
+            return detail::counted_search<R>(re.at(*lent.index), text, allocator, taken);
         }
         auto own = R::compile(re.text(), allocator, re.step_budget());
         if (!own) {
@@ -360,6 +357,25 @@ struct pool {
         }
         return detail::counted_search<R>(*own, text, allocator, taken);
     }
+
+private:
+    /** A copy borrowed for one search, given back when the search ends, by a throw too. */
+    template <class Allocator>
+    struct loan {
+        explicit loan(const compiled<Allocator>& from) : re(from), index(from.take()) {}
+
+        loan(const loan&) = delete;
+        loan& operator=(const loan&) = delete;
+
+        ~loan() {
+            if (index) {
+                re.give_back(*index);
+            }
+        }
+
+        const compiled<Allocator>& re;
+        const std::optional<std::size_t> index;
+    };
 };
 
 /**

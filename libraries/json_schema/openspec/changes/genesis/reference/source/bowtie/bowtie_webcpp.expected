@@ -9,4 +9,6 @@
 {"seq":6,"results":[{"valid":false}]}
 {"ok":true}
 {"seq":7,"results":[{"valid":true}]}
+{"ok":true}
+{"seq":8,"results":[{"errored":true,"context":{"message":"the budget of work was exhausted"}},{"valid":true,"annotations":[]}]}
 {"ok":false}

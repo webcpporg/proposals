@@ -21,7 +21,8 @@ importlib.machinery.SourceFileLoader(
     'report', str(pathlib.Path(__file__).resolve().parent / 'report.py')).exec_module(report)
 
 
-def taken(blaze: 'int | None', ajv: 'int | None', linux: int, native: int, wasip2: int) -> dict:
+def taken(blaze: 'int | None', ajv: 'int | None', linux: 'int | None', native: 'int | None',
+          wasip2: 'int | None') -> dict:
     """One schema's times: each figure of a program is the nanoseconds given for it."""
     given = {'blaze': blaze, 'ajv': ajv, 'json_schema-linux': linux,
              'json_schema-native': native, 'json_schema-wasip2': wasip2}
@@ -68,6 +69,11 @@ class PageTest(unittest.TestCase):
         self.assertIn('Blaze has no time for `gone`', page)
         self.assertIn('ajv has no time for `gone`', page)
         self.assertNotIn('json_schema has no time', page)
+
+    def test_what_any_program_of_an_implementation_refuses_is_named(self) -> None:
+        refusing = {'b': taken(1, 1, None, 1, 1), 'a': taken(1, 1, 1, 1, None)}
+        said = ' '.join(report.refusals(refusing).split())
+        self.assertIn('json_schema has no time for `a` and `b`', said)
 
     def test_only_a_commit_is_cut_short(self) -> None:
         elsewhere = RESULTS | {'versions': RESULTS['versions'] | {'json_schema': 'fork@01234567'}}

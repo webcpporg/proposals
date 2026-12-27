@@ -41,6 +41,11 @@ void the_bodies_reach_the_library() {
     BOOST_TEST(
         fuzz::validate_one("2{\"contains\": {\"pattern\": \"^a\"}}\0"
                            "[\"b\", 1]"sv));
+    // Valid by the first branch, and the others have more annotations than the budget is for.
+    BOOST_TEST(
+        fuzz::validate_one("0{\"anyOf\": [true, {\"items\": {\"$ref\": \"#\"}}, "
+                           "{\"items\": {\"$ref\": \"#\"}}]}\0"
+                           "[[[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]]]"sv));
     BOOST_TEST(!fuzz::validate_one("0{\"minimum\": 1}"sv));
     BOOST_TEST(
         !fuzz::validate_one("0{\"minimum\": \"1\"}\0"

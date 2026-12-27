@@ -49,7 +49,9 @@ std::vector<std::string> lines_of(const char* path) {
     std::istringstream in(text_of(path));
     std::vector<std::string> lines;
     for (std::string line; std::getline(in, line);) {
-        lines.push_back(std::move(line));
+        if (line.find_first_not_of(" \t\r") != std::string::npos) {  // run.py counts no blank line
+            lines.push_back(std::move(line));
+        }
     }
     return lines;
 }

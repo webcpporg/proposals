@@ -220,6 +220,56 @@ void what_a_user_keyword_asks() {
     BOOST_TEST(outcome.has_error() && outcome.error().code == js::errc::not_enough_memory);
 }
 
+// Compiles of the policy below, and whether its searches run out of memory.
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the policy's counter.
+std::size_t compiles = 0;
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): the policy's switch.
+bool exhausted = false;
+
+// A policy that finds every pattern, or throws as one whose memory runs out.
+struct exhaustible {
+    static constexpr js::regex_engine_limits limits{};
+    static constexpr js::regex_thread_safety threading{};
+    static constexpr js::feature_table features{};
+
+    template <class Allocator>
+    struct compiled {};
+
+    template <class Allocator>
+    static boost::system::result<compiled<Allocator>> compile(std::string_view /*text*/,
+                                                              const Allocator& /*allocator*/,
+                                                              std::size_t /*step_budget*/) {
+        ++compiles;
+        return compiled<Allocator>{};
+    }
+
+    template <class Allocator, class ValidationAlloc>
+    static js::match_result search(const compiled<Allocator>& /*re*/, std::string_view /*text*/,
+                                   const ValidationAlloc& /*allocator*/) {
+        if (exhausted) {
+            throw std::bad_alloc();
+        }
+        return js::match_result::found;
+    }
+};
+
+static_assert(js::regex_policy<exhaustible, allocator, allocator>);
+
+// A search that throws gives its copy back: the next one finds a free copy and compiles none.
+void what_a_pool_lent() {
+    using policy = js::pool<exhaustible, 2>;
+    const auto re = policy::compile("a", allocator(), 0);
+    webcpp::test::require(BOOST_TEST(re.has_value()));
+    BOOST_TEST_EQ(compiles, 2U);
+    exhausted = true;
+    for (int i = 0; i < 2; ++i) {
+        BOOST_TEST_THROWS((void)policy::search(*re, "a", allocator()), std::bad_alloc);
+    }
+    exhausted = false;
+    BOOST_TEST(policy::search(*re, "a", allocator()) == js::match_result::found);
+    BOOST_TEST_EQ(compiles, 2U);
+}
+
 }  // namespace
 
 int main() {
@@ -229,5 +279,6 @@ int main() {
     what_is_searched();
     what_is_scratch();
     what_a_user_keyword_asks();
+    what_a_pool_lent();
     return boost::report_errors();
 }

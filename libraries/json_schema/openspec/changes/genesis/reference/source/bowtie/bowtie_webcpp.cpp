@@ -42,16 +42,31 @@ boost::json::object implementation() {
     };
 }
 
-// The answer to a case the library refused, saying what it refused, and where.
-boost::json::object errored(const boost::json::value& seq, const js::diagnostic& refused) {
+// What the library refused, and where, when it says; the answer to a test it has no verdict for.
+boost::json::object errored(const js::diagnostic& refused) {
     std::string message = refused.code.message();
-    message.append(": ").append(std::string_view(refused.what));
-    message.append(", at ").append(std::string_view(refused.where));
-    return {{"seq", seq}, {"errored", true}, {"context", {{"message", message}}}};
+    if (!refused.what.empty()) {
+        message.append(": ").append(std::string_view(refused.what));
+    }
+    if (!refused.where.empty()) {
+        message.append(", at ").append(std::string_view(refused.where));
+    }
+    return {{"errored", true}, {"context", {{"message", message}}}};
+}
+
+// The answer to a case the library refused.
+boost::json::object errored(const boost::json::value& seq, const js::diagnostic& refused) {
+    boost::json::object answer{{"seq", seq}};
+    const boost::json::object said = errored(refused);
+    answer.insert(said.begin(), said.end());
+    return answer;
 }
 
 boost::json::object annotated(const js::schema& schema, const boost::json::value& instance) {
     const auto outcome = schema.validate(instance, {.what = js::collect::errors_and_annotations});
+    if (!outcome) {
+        return errored(outcome.error());
+    }
     boost::json::array annotations;
     for (const js::annotation& a : outcome->annotations()) {
         annotations.push_back({

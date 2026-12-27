@@ -26,6 +26,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
 #include <iostream>
 #include <memory_resource>
@@ -142,14 +143,22 @@ inline bool validate_one(std::string_view input) {
     if (!compiled) {
         return false;
     }
-    const bool valid = compiled->is_valid(instance->value);
+    // A small budget keeps a hostile input fast, and lets the fuzzer reach what runs out of it.
+    constexpr std::uint64_t budget = 100'000;
+    const bool valid = compiled->is_valid(instance->value, {.work_budget = budget});
     for (const js::collect what : {
              js::collect::errors,
              js::collect::errors_and_annotations,
              js::collect::everything,
          }) {
-        const auto outcome = compiled->validate(instance->value, {.what = what});
-        promise(outcome.has_value(), "a validation has an outcome");
+        const auto outcome =
+            compiled->validate(instance->value, {.what = what, .work_budget = budget});
+        if (outcome.has_error()) {
+            // The one error it may be: the annotations of a valid instance, past the budget.
+            promise(valid && what != js::collect::errors, "a validation has an outcome");
+            promise(outcome.error().code == js::errc::work_limit, "only the work ran out");
+            continue;
+        }
         promise(outcome->valid() == valid, "is_valid and validate agree");
         promise(valid || !outcome->errors().empty(), "an invalid instance has an error");
         if (what == js::collect::everything) {

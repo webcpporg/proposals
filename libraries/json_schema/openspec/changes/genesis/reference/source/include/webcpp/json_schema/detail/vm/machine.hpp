@@ -2240,6 +2240,7 @@ private:
             limit_at(top, c.source, error_kind::depth_limit, *c.instance,
                      {.value = std::uint64_t{options_.max_depth}});
             instance_path_.resize(instance_size);
+            frames_[top].tries = false;  // the child it was set for is not pushed
             pending_ = false;
             return next::wait;
         }

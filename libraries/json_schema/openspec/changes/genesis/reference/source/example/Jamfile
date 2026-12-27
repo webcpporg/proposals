@@ -31,5 +31,8 @@ webcpp.example json_schema_content.cpp ;
 webcpp.example json_schema_vocabulary.cpp ;
 
 # Bowtie's harness (../bowtie/README.md), a program over standard input and
-# output: its transcript, .input, is answered as .expected says.
-webcpp.example ../bowtie/bowtie_webcpp.cpp ;
+# output: its transcript, .input, is answered as .expected says. A validation
+# that spends the default budget of work needs more memory than emscripten's
+# fixed 16 MiB.
+webcpp.example ../bowtie/bowtie_webcpp.cpp
+  : <toolset>emscripten:<linkflags>-sALLOW_MEMORY_GROWTH ;
