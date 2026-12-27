@@ -68,7 +68,7 @@ std::string first_message(std::string_view schema, const char* instance) {
 
 void the_table_is_whole() {
     const auto table = js::detail::message_table();
-    BOOST_TEST_EQ(table.size(), 44U);
+    BOOST_TEST_EQ(table.size(), 45U);
     for (std::size_t i = 0; i < table.size(); ++i) {
         BOOST_TEST_EQ(static_cast<std::size_t>(table[i].kind), i + 1);  // error_kind order
         BOOST_TEST(table[i].text.ends_with('.'));
@@ -353,6 +353,15 @@ void a_golden_for_the_depth_limit() {
     BOOST_TEST_EQ(std::string(limited->message(limited->errors()[0])),
                   "The value nests deeper than the limit of 1.");
 }
+
+// What a pattern is not given: the message does not repeat the text, which is not UTF-8.
+void a_golden_for_a_text_that_is_not_utf8() {
+    const auto schema = validator.compile(boost::json::parse(R"({"pattern": "a"})"));
+    const boost::json::value instance("a\xF0");
+    const auto outcome = schema->validate(instance);
+    BOOST_TEST_EQ(std::string(outcome->message(outcome->errors()[0])),
+                  "The value holds text that is not UTF-8, which no pattern can search.");
+}
 }  // namespace
 
 int main() {
@@ -365,5 +374,6 @@ int main() {
     a_golden_per_kind_first();
     a_golden_per_kind_own();
     a_golden_for_the_depth_limit();
+    a_golden_for_a_text_that_is_not_utf8();
     return boost::report_errors();
 }

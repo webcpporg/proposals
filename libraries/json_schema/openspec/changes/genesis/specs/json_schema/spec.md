@@ -103,7 +103,7 @@ Every operation that can fail SHALL return `result<T>`, `boost::system::result<T
 - **THEN** it does not model `traits`, since `number_traits<double>` is not specialized
 
 ### Requirement: The regex policy concept
-A regex policy `R` SHALL provide `R::compile(text, schema_allocator, step_budget)` returning `result<R::compiled<SchemaAlloc>>` and `R::search(re, text, validation_allocator)` returning `match_result` (`found`, `not_found`, `limit`), and SHALL state, as `constexpr` members, what json_schema judges it by: `limits` (whether it proves a time limit, a heap ceiling and a native stack depth, each enforced inside the engine and ending as `limit` in the build at hand, with or without exceptions), `threading` (`shared`, `per_call`, `per_thread_copy`, `pool` or `serialised`, and whether the threads test proves it), and `features`, its committed table giving each of lexical's features (`lexical::ecma262::feature`) the status `verified`, `wrong`, `not_measured` or `refused`, with the Unicode version of its property features. The pattern is ECMA-262 in `u` mode, unanchored, over UTF-8, already judged valid by lexical's walk; the searched text MUST be well-formed UTF-8. json_schema SHALL provide wrappers that give a policy the `per_thread_copy`, `pool` and `serialised` strategies, a copy being made by compiling the text again.
+A regex policy `R` SHALL provide `R::compile(text, schema_allocator, step_budget)` returning `result<R::compiled<SchemaAlloc>>` and `R::search(re, text, validation_allocator)` returning `match_result` (`found`, `not_found`, `limit`), and SHALL state, as `constexpr` members, what json_schema judges it by: `limits` (whether it proves a time limit, a heap ceiling and a native stack depth, each enforced inside the engine and ending as `limit` in the build at hand, with or without exceptions), `threading` (`shared`, `per_call`, `per_thread_copy`, `pool` or `serialised`, and whether the threads test proves it), and `features`, its committed table giving each of lexical's features (`lexical::ecma262::feature`) the status `verified`, `wrong`, `not_measured` or `refused`, with the Unicode version of its property features. The pattern is ECMA-262 in `u` mode, unanchored, over UTF-8, already judged valid by lexical's walk; the searched text is well-formed UTF-8, which json_schema MUST make sure of before each search, as "A text that is not UTF-8" says. json_schema SHALL provide wrappers that give a policy the `per_thread_copy`, `pool` and `serialised` strategies, a copy being made by compiling the text again.
 
 A policy MAY provide `R::search(re, text, validation_allocator, taken)`, the same search, which leaves in the `std::uint64_t` `taken` the steps it took, for "The work of a validation is bounded". A search of a policy without it SHALL count one of its steps for each byte of the text. The wrappers and `boost_regex` MUST provide it.
 
@@ -327,7 +327,7 @@ For every instance and schema to which `validate` gives an outcome, `is_valid` S
 - **THEN** the error's kind is `pattern_limit` (13), not `pattern` (12)
 
 ### Requirement: Error kinds from 21
-`error_kind` SHALL continue: `max_properties` 21, `min_properties` 22, `required` 23, `dependent_required` 24, `properties` 25, `pattern_properties` 26, `additional_properties` 27, `property_names` 28, `dependent_schemas` 29, `prefix_items` 30, `items` 31, `unevaluated_items` 32, `unevaluated_properties` 33, `all_of` 34, `any_of` 35, `one_of` 36, `not_schema` 37, `if_then_else` 38, `reference` 39, `content` 40, `schema` 41 (reserved), `user` 42, `depth_limit` 43, `work_limit` 44.
+`error_kind` SHALL continue: `max_properties` 21, `min_properties` 22, `required` 23, `dependent_required` 24, `properties` 25, `pattern_properties` 26, `additional_properties` 27, `property_names` 28, `dependent_schemas` 29, `prefix_items` 30, `items` 31, `unevaluated_items` 32, `unevaluated_properties` 33, `all_of` 34, `any_of` 35, `one_of` 36, `not_schema` 37, `if_then_else` 38, `reference` 39, `content` 40, `schema` 41 (reserved), `user` 42, `depth_limit` 43, `work_limit` 44, `invalid_utf8` 45.
 
 #### Scenario: The reserved kind is never raised
 - **WHEN** the whole suite is validated
@@ -840,6 +840,25 @@ A validation that reaches a limit, the instance depth or the nesting of a conten
 #### Scenario: Decided before the limit
 - **WHEN** `{"anyOf":[{"type":"array"},{"items":{"type":"integer"}}]}` validates `[1]` with `max_depth = 0`
 - **THEN** `is_valid` and `validate` both accept it
+
+### Requirement: A text that is not UTF-8
+A string of an instance, or a member's name, may be any bytes: a program builds it, or a parser is told to let it through. A pattern MUST NOT be given one that is not well-formed UTF-8. Where a `pattern` or a `patternProperties` would search such a text, the instance SHALL be invalid, wherever in the schema that is and by the rules of "A limit reached rejects the instance", with an error of kind `invalid_utf8` at the keyword; no option accepts it. A text that no pattern asks for changes nothing. The bytes checked SHALL count as work. The page MUST say so.
+
+#### Scenario: A sequence cut at the end of a string
+- **WHEN** `{"pattern": "b$"}` validates a string of 63 `a` and the byte `0xF0`
+- **THEN** it is invalid with an error of kind `invalid_utf8`, and no byte past the string's end is read
+
+#### Scenario: Under negation
+- **WHEN** `{"not": {"pattern": "b$"}}` validates the same string
+- **THEN** `is_valid` returns false, and the outcome holds an error of kind `invalid_utf8` at `/not/pattern`
+
+#### Scenario: A name that patterns read
+- **WHEN** `{"patternProperties": {"b$": true}}` validates an object with a member of that name
+- **THEN** it is invalid with an error of kind `invalid_utf8` at `/patternProperties`
+
+#### Scenario: No pattern asks for it
+- **WHEN** `{"maxLength": 64}` validates the same string
+- **THEN** it is valid
 
 ### Requirement: The work of a validation is bounded
 Every run of the plan SHALL count its steps and end at `validate_options::work_budget`, 0 meaning 10,000,000 and 64 more for each value of the instance; there is no value for a run without a budget. A step is an instruction run or a frame popped, and what takes longer or keeps memory MUST count more, in proportion: the bytes of a text compared, measured or checked, the values an `enum`, a `const` or a `uniqueItems` hashes or compares, the marks an `unevaluated*` reads, the resources of a dynamic scope searched, the steps of a pattern's search, and each record with its locations. A search counts when it ends, so a run MAY pass its budget by one search, which has a budget of its own. A format's check SHALL be asked its steps first (`format_entry::work`), and the run end before one it has not the steps for. A user keyword SHALL be asked its steps in the same way when it says them (`basic_user_keyword::work`); without that its function counts one step, whatever it does, which the page MUST say. However many steps such a function answers, the run's count MUST NOT wrap.

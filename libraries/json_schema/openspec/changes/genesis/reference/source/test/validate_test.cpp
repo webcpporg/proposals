@@ -5,13 +5,16 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 // validate: the errors with their places and details, the two modes agreeing, the plan run at
-// most twice (sink.hpp, P4), a depth error's place, and the depth limit inside `not`.
+// most twice (sink.hpp, P4), a depth error's place, the depth limit inside `not`, and a text that
+// is not UTF-8.
 
 #include <webcpp/json_schema/validator/validator.hpp>
 
 #include <boost/core/lightweight_test.hpp>
+#include <boost/json/array.hpp>
 #include <boost/json/parse.hpp>
 #include <boost/json/parse_options.hpp>
+#include <boost/json/value.hpp>
 
 #include <array>
 #include <cstddef>
@@ -355,6 +358,88 @@ void a_raised_limit_judges_the_document() {
     BOOST_TEST(validator.compile(pattern)->validate(text)->valid());
 }
 
+// A string or a name that is not UTF-8, which a program may build and a parser may be told to let
+// through, is never given to a pattern: it could read past the text's end. It rejects the instance
+// wherever a pattern asks for it, as a limit does, and nowhere else.
+void a_text_that_is_not_utf8_rejects_the_document() {
+    const std::string cut = std::string(63, 'a') + "\xF0";
+    const boost::json::value text(cut);
+    boost::json::value name;
+    name.emplace_object()[cut] = 1;
+    const boost::json::value list(boost::json::array{text});
+
+    struct entry {
+        std::string_view schema;
+        const boost::json::value& instance;
+        std::string_view place;  // the keyword location of the error; empty for a valid instance
+    };
+
+    const auto cases = std::to_array<entry>({
+        {R"({"pattern": "b$"})", text, "/pattern"},
+        {R"({"pattern": "a"})", text, "/pattern"},
+        {R"({"not": {"pattern": "b$"}})", text, "/not/pattern"},
+        {R"({"anyOf": [{"pattern": "b$"}, {"type": "string"}]})", text, "/anyOf/0/pattern"},
+        {R"({"oneOf": [true, {"pattern": "b$"}]})", text, "/oneOf/1/pattern"},
+        {R"({"if": {"pattern": "b$"}, "then": false})", text, "/if/pattern"},
+        {R"({"contains": {"pattern": "b$"}, "minContains": 0, "maxContains": 0})", list,
+         "/contains/pattern"},
+        {R"({"propertyNames": {"pattern": "a"}})", name, "/propertyNames/pattern"},
+        {R"({"patternProperties": {"b$": false, "a": true}})", name, "/patternProperties"},
+        {R"({"not": {"patternProperties": {"b$": true}}})", name, "/not/patternProperties"},
+        {R"({"patternProperties": {"b$": true}, "additionalProperties": false,
+             "unevaluatedProperties": false})",
+         name, "/patternProperties"},
+        // where no pattern asks for the text, or only one that is_valid does not reach
+        {R"({"anyOf": [{"type": "string"}, {"pattern": "b$"}]})", text, ""},
+        {R"({"contains": {"pattern": "b$"}, "minContains": 0})", list, ""},
+        {R"({"maxLength": 64, "type": "string"})", text, ""},
+        {R"({"pattern": "b$"})", name, ""},
+        {R"({"additionalProperties": true, "propertyNames": {"maxLength": 64}})", name, ""},
+    });
+    for (const entry& c : cases) {
+        const auto schema = validator.compile(boost::json::parse(c.schema));
+        const bool valid = c.place.empty();
+        bool as_expected = BOOST_TEST_EQ(schema->is_valid(c.instance), valid);
+        for (const auto what : {js::collect::errors, js::collect::everything}) {
+            const auto outcome = schema->validate(c.instance, {.what = what});
+            as_expected = BOOST_TEST_EQ(outcome->valid(), valid) && as_expected;
+            std::size_t found = 0;
+            for (const js::error& e : outcome->errors()) {
+                if (e.kind() == js::error_kind::invalid_utf8) {
+                    ++found;
+                    BOOST_TEST_EQ(e.keyword_location(), c.place);
+                }
+                BOOST_TEST(e.kind() != js::error_kind::pattern_limit);
+                BOOST_TEST(e.kind() != js::error_kind::additional_properties);
+                BOOST_TEST(e.kind() != js::error_kind::unevaluated_properties);
+            }
+            as_expected = BOOST_TEST_EQ(found, valid ? 0U : 1U) && as_expected;
+        }
+        if (!as_expected) {
+            BOOST_TEST_EQ(c.schema, "");  // names the case
+        }
+    }
+}
+
+// Every way for a text not to be UTF-8, at its end, its start and alone, where a lookbehind steps
+// back over its first bytes; and one that is.
+void every_text_that_is_not_utf8_is_refused() {
+    const auto schema =
+        validator.compile(boost::json::parse(R"({"not": {"pattern": "(?<=x)b$"}})"));
+    for (const std::string_view bad : {"\xF0", "\xF0\x9F", "\xF0\x9F\x90", "\xE2\x82", "\xC3",
+                                       "\x80", "\xBF\xBF", "\xFF", "\xC0\xAF", "\xED\xA0\x80"}) {
+        for (const std::string& text :
+             {std::string(bad), std::string(40, 'a').append(bad), std::string(bad) + "b"}) {
+            const boost::json::value instance(text);
+            BOOST_TEST(!schema->is_valid(instance));
+            const auto outcome = schema->validate(instance);
+            BOOST_TEST(!outcome->valid());
+            BOOST_TEST(outcome->errors()[0].kind() == js::error_kind::invalid_utf8);
+        }
+    }
+    BOOST_TEST(schema->is_valid(boost::json::value("\xF0\x9F\x90\xB2")));
+}
+
 }  // namespace
 
 int main() {
@@ -365,6 +450,8 @@ int main() {
     a_depth_error_names_its_place();
     a_limit_rejects_the_document();
     a_raised_limit_judges_the_document();
+    a_text_that_is_not_utf8_rejects_the_document();
+    every_text_that_is_not_utf8_is_refused();
     reordered_members_keep_their_error_places();
     return boost::report_errors();
 }

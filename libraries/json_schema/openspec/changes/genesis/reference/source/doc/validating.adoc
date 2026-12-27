@@ -53,7 +53,8 @@ The outcome keeps the compiled schema alive, so it outlives every handle on
 the schema, and its errors point into the instance, which must outlive it. A
 value nested deeper than `validate_options::max_depth` is an error of kind
 `depth_limit` at that place, and makes the instance invalid wherever in the
-schema it is (<<json_schema-limit-reached>>).
+schema it is (<<json_schema-limit-reached>>); so does a string that is not UTF-8
+where a pattern reads it (<<json_schema-not-utf8>>).
 
 WARNING: `validate` answers a `result`, and an error in it does not say that the
 instance is invalid: there is no outcome. With `collect::errors_and_annotations`

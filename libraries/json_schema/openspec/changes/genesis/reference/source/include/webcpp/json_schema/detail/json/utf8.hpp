@@ -15,6 +15,8 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
+#include <cstring>
 #include <optional>
 #include <string_view>
 
@@ -59,6 +61,22 @@ inline std::optional<utf8_lead> lead_of(unsigned char c) noexcept {
 }
 
 /**
+ A place of `s` up to which all is ASCII from `i` on, less than a word before the first byte that is
+ not, or the end: most of a text is ASCII, and is read here a word at a time.
+*/
+inline std::size_t past_ascii(std::string_view s, std::size_t i) noexcept {
+    std::uint64_t word = 0;
+    while (s.size() - i >= sizeof word) {
+        std::memcpy(&word, s.data() + i, sizeof word);
+        if ((word & 0x8080808080808080U) != 0) {
+            break;
+        }
+        i += sizeof word;
+    }
+    return i;
+}
+
+/**
  Whether `s` is UTF-8 (RFC 3629): every sequence whole, in its shortest form, and a scalar value,
  neither a surrogate nor past U+10FFFF.
 */
@@ -67,7 +85,7 @@ inline bool is_valid_utf8(std::string_view s) noexcept {
     while (i < s.size()) {
         const auto c = static_cast<unsigned char>(s[i]);
         if (c < 0x80) {
-            ++i;
+            i = past_ascii(s, i + 1);
             continue;
         }
         const auto lead = lead_of(c);

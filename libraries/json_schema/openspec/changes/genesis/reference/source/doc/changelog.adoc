@@ -20,6 +20,8 @@ of every version are on webcpp's index page.
 * Added a budget of work to every validation and compile, `work_budget`: past it a hostile schema
   or instance is rejected, with `error_kind::work_limit` or `errc::work_limit`.
 * Added `is_valid` and `validate` of what `js::parse` read, which judge the numbers of the text.
+* Fixed a pattern reading past the end of a string or name that is not UTF-8: it is not searched,
+  and the instance is rejected with `error_kind::invalid_utf8`.
 * Fixed the Boost regex backend accepting quantifiers beyond its supported range.
 * Fixed resource lookup for reserved escapes and dot segments in references and retrieval URIs,
   and the missing capacity error for overlong fragment-only references.

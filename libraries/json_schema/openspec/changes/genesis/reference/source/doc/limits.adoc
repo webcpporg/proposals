@@ -100,8 +100,9 @@ references that consumes no part of the instance is `errc::reference_cycle`;
 a pattern too long or too deep is `errc::unsupported_regex`, and a search
 past its step budget an error of kind `pattern_limit`
 (<<json_schema-regex>>); and a validation that asks for too much work is an
-error of kind `work_limit` (<<json_schema-work>>). The test `hostile_test.cpp` builds each case in
-code, on every target.
+error of kind `work_limit` (<<json_schema-work>>); a string that is not UTF-8 is
+never given to a pattern (<<json_schema-not-utf8>>). The test
+`hostile_test.cpp` builds each case in code, on every target.
 
 `max_schema_depth` also bounds a chain of schemas applied to one value, each
 from the one before it through `$ref`, `$dynamicRef`, `allOf` or another
@@ -129,11 +130,11 @@ is no value for a validation without a budget.
 
 A step is what an instruction of the plan takes, on one value. What takes longer
 counts more: each 64 bytes of a text compared or measured, each 8 bytes a format
-or a content reads, each 16 steps of a pattern's search, each value that `enum`
-or `uniqueItems` hashes; and 32 for each error, annotation or passing keyword
-that `validate` keeps, with one more for every 16 bytes of its locations. A
-search counts when it ends, so a validation may pass its budget by one, which has
-a budget of its own.
+or a content reads, or that are checked before a pattern searches them, each 16
+steps of a pattern's search, each value that `enum` or `uniqueItems` hashes; and
+32 for each error, annotation or passing keyword that `validate` keeps, with one
+more for every 16 bytes of its locations. A search counts when it ends, so a
+validation may pass its budget by one, which has a budget of its own.
 
 The most that five hostile cases take, each a few bytes of schema or 0.8 MB of
 instance: a schema that applies itself twice to every item of a nested array, 60
@@ -285,6 +286,22 @@ built in code or read by another parser. And a search may reach Boost.Regex's
 own block cap before its step budget, also a `pattern_limit`: a higher budget
 does not help there, only another pattern or a program built with a larger
 `BOOST_REGEX_MAX_BLOCKS` (<<json_schema-regex>>).
+
+[#json_schema-not-utf8]
+=== Text that is not UTF-8
+
+Boost.JSON's parser and `js::parse` refuse a text that is not UTF-8 by default,
+but a string that a program builds from bytes it received, or one read with the
+option `allow_invalid_utf8`, may hold any bytes. A pattern is never given one: where a
+`pattern` or a `patternProperties` would search such a string or name, the
+instance is rejected, with an error of kind `invalid_utf8`, wherever in the
+schema that is, also under `not`, as at a limit
+(<<json_schema-limit-reached>>). There is no option to raise.
+
+A string that no pattern asks for is not checked, and the other keywords judge
+its bytes: `const`, `enum` and `uniqueItems` compare them, and `minLength` and
+`maxLength` count those that do not continue a sequence. A program that must
+refuse such text everywhere checks it before it validates.
 
 [#json_schema-content-depth]
 === How deep content is read

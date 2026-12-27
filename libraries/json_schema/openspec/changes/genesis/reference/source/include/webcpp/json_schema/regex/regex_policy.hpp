@@ -237,6 +237,8 @@ concept stated_as = std::same_as<std::remove_cvref_t<T>, Expected>;
  allocator, and `R::search(re, text, validation_allocator)` searches well-formed UTF-8, its state
  in the validation's allocator.
 
+ A validation searches no other text: it checks that each one is UTF-8 first.
+
  `R::limits`, `R::threading` and `R::features` state, as constant
  expressions, what json_schema judges the backend by.
 

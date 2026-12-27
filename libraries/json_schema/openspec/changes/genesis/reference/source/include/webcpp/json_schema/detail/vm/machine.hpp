@@ -334,8 +334,8 @@ public:
     [[nodiscard]] std::uint64_t steps() const noexcept { return steps_; }
 
     /**
-     Whether the run reached a limit: the instance's depth, the steps of a pattern's search, or its
-     own.
+     Whether the run reached a limit: the instance's depth, the steps of a pattern's search, a text
+     that no pattern can search, or its own steps.
 
      @return Whether it did, in any branch.
     */
@@ -521,7 +521,7 @@ private:
 
     /** The first limit the run reached: its error, recorded again at the root. */
     struct limit_error {
-        /** `depth_limit`, `pattern_limit` or `work_limit`. */
+        /** `depth_limit`, `pattern_limit`, `invalid_utf8` or `work_limit`. */
         error_kind kind = error_kind::depth_limit;
         /** The keyword that reached it, or null. */
         const ir::keyword* keyword = nullptr;
@@ -668,7 +668,7 @@ private:
             }
             return next::advance;
         }
-        if (*failed == error_kind::pattern_limit) {
+        if (*failed == error_kind::pattern_limit || *failed == error_kind::invalid_utf8) {
             frames_[top].valid = false;
             limit_at(top, keyword_of(in.location), *failed, v, {});
             return stops(top) ? next::stop : next::advance;
@@ -962,7 +962,17 @@ private:
         return n >= count_of(in) ? std::nullopt : std::optional(minimum);
     }
 
-    /** Searches `text` for the plan's regex `index`, in the validation's allocator. */
+    /**
+     Whether a pattern may search `text`: a policy is given UTF-8 alone, and what decodes it may
+     read past the end of a text cut inside a sequence. Every search asks first; the text of a value
+     that a program built, or that a parser told to allow it read, may be any bytes.
+    */
+    bool searchable(std::string_view text) noexcept {
+        work(text.size() / checked_text_unit);
+        return is_valid_utf8(text);
+    }
+
+    /** Searches `text`, once @ref searchable, for the plan's regex `index`. */
     match_result search(std::uint32_t index, std::string_view text) {
         std::uint64_t taken = 0;
         const match_result found =
@@ -971,9 +981,13 @@ private:
         return found;
     }
 
-    /** `pattern`: a search; its limit is an error of its own. */
+    /** `pattern`: a search; its limit is an error of its own, and so is a text it cannot search. */
     std::optional<error_kind> pattern_fails(const instruction& in, const boost::json::value& v) {
-        switch (search(in.a, v.get_string())) {
+        const std::string_view text = v.get_string();
+        if (!searchable(text)) {
+            return error_kind::invalid_utf8;
+        }
+        switch (search(in.a, text)) {
             case match_result::found: return std::nullopt;
             case match_result::not_found: return error_kind::pattern;
             case match_result::limit: return error_kind::pattern_limit;
@@ -1514,6 +1528,15 @@ private:
                     .at = descend,
                 };
             }
+        }
+        if (f.count == 1 && patterns != 0 && !searchable(key)) {
+            // No target is known for it: none runs, and no unevaluatedProperties sees it either.
+            f.count = patterns + 2;
+            f.matched = true;
+            f.valid = false;
+            limit_at(top, keyword_of(top, ir::keyword_kind::pattern_properties),
+                     error_kind::invalid_utf8, *f.instance, {});
+            return std::nullopt;
         }
         while (f.count <= patterns) {
             const std::uint32_t i = static_cast<std::uint32_t>(f.count) - 1;

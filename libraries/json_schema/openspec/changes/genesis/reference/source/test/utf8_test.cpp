@@ -206,6 +206,20 @@ void every_four_byte_lead() {
     }
 }
 
+// Texts longer than the ASCII bytes read at once, with a sequence, whole or not, at every place.
+void every_place_in_a_long_text() {
+    const std::array<std::string, 7> sequences{
+        "\xC3\xA9", "\xF0\x9F\x90\xB2", "\xF0\x9F\x90", "\xE2\x82", "\xC3", "\x80", "\xFF",
+    };
+    for (std::size_t before = 0; before < 26; ++before) {
+        for (std::size_t after = 0; after < 26; ++after) {
+            for (const std::string& s : sequences) {
+                agrees(std::string(before, 'a') + s + std::string(after, 'b'));
+            }
+        }
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -213,5 +227,6 @@ int main() {
     every_number_encoded();
     every_short_string();
     every_four_byte_lead();
+    every_place_in_a_long_text();
     return boost::report_errors();
 }

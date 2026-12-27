@@ -660,6 +660,11 @@ with a slice of the suite passing on every target.
     pair again, which the budget bounds. An `enum` whose values were chosen to collide is compared
     one by one, not looked up.
   - What it costs: `is_valid` takes 1 to 3% longer, `validate` nothing that could be measured.
+  - **To review by the owner:** a text that is not UTF-8 (2026-12-27). A pattern searched it and read
+    past its end. It now rejects the instance as a limit does, `error_kind::invalid_utf8` 45, also
+    under `not`, where a keyword that only failed would accept it. Every search checks first, so
+    that no policy is given such a text; only a string or a name that a pattern asks for is
+    checked. Each 8 bytes count a step, as a format's do.
 - **PD25:** an instance read by `js::parse` (amendment A1; owner, 2026-12-25).
   - `is_valid` and `validate` take the `basic_parsed_json` itself, by a constrained template, so
     that a value written in braces is still a `boost::json::value`.

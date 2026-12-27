@@ -185,3 +185,7 @@ msgstr ""
 msgctxt "work_limit"
 msgid "The validation needs more work than its limit of {count} steps."
 msgstr ""
+
+msgctxt "invalid_utf8"
+msgid "The value holds text that is not UTF-8, which no pattern can search."
+msgstr ""

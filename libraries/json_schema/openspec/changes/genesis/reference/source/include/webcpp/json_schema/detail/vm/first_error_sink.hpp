@@ -83,7 +83,7 @@ public:
     */
     [[nodiscard]] bool is_deeper(std::size_t depth) const noexcept {
         return depth > depth_ && kind_ != error_kind::depth_limit &&
-               kind_ != error_kind::pattern_limit;
+               kind_ != error_kind::pattern_limit && kind_ != error_kind::invalid_utf8;
     }
 
     /** Whether the error held came after the mark at `first`, and before the one at `last`. */

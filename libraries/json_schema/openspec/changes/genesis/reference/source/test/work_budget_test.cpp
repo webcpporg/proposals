@@ -154,6 +154,7 @@ void what_one_instruction_does_counts() {
         members.emplace("k" + std::to_string(i), i);
     }
     const boost::json::array texts(20, boost::json::string(200, 'a'));
+    const boost::json::array long_texts(20, boost::json::string(2000, 'a'));
     const js::validate_options little{.work_budget = 2'000};
     const js::validate_options enough{.work_budget = 100'000'000};
 
@@ -165,6 +166,8 @@ void what_one_instruction_does_counts() {
     const auto rows = std::to_array<row>({
         {.schema = R"({"uniqueItems": true})", .instance = numbers},
         {.schema = R"({"items": {"not": {"pattern": "a*a*a*b"}}})", .instance = texts},
+        // a search that ends at once, of a text that is read whole to see that it is UTF-8
+        {.schema = R"({"items": {"pattern": "a"}})", .instance = long_texts},
         {.schema = R"({"patternProperties": {"x$": false}})", .instance = members},
         {
             .schema = R"({"unevaluatedProperties": false, "properties": {"a": true},

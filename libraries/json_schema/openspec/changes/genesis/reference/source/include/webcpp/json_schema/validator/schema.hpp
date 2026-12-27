@@ -118,9 +118,10 @@ public:
 
      It fails closed: when it reaches a limit, a value nested deeper than `options.max_depth`, the
      step budget of a pattern's search or its own budget of work, the instance is invalid, wherever
-     in the schema that is, also where a failed subschema would make it valid. So it is when a user
-     keyword answers an error, and, with exceptions, when the storage runs out: @ref validate gives
-     either as its error.
+     in the schema that is, also where a failed subschema would make it valid. So it is where a
+     pattern would search a string or a name that is not UTF-8, which it is never given. So it is
+     too when a user keyword answers an error, and, with exceptions, when the storage runs out:
+     @ref validate gives either of these two as its error.
 
      @param instance The instance.
      @param options The options; `is_valid` reads `max_depth`, `max_content_depth` and
@@ -179,6 +180,9 @@ public:
      not that the instance is wrong, and a higher limit, where an option sets it, may accept it.
      Only a branch @ref is_valid does not reach, such as an alternative after one that passed, may
      meet a limit and leave the instance valid, without that branch's annotations.
+
+     A string or a member's name that is not UTF-8 is never given to a pattern: where one would
+     search it, it rejects the instance in the same way, with an error of kind `invalid_utf8`.
 
      A run that needs more steps than `options.work_budget` ends, and what it collected is dropped.
      The verdict is then @ref is_valid's with the same options, whose own run is shorter: an
