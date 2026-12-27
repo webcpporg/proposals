@@ -77,10 +77,14 @@ void parse_keeps_what_a_double_loses() {
     if (BOOST_TEST(exact != nullptr)) {
         BOOST_TEST(exact->representable);
         BOOST_TEST(exact->value == dec("9007199254740993"));
+        BOOST_TEST(!exact->integer_literal);
     }
     BOOST_TEST(parsed->exact_numbers.find("/b") == nullptr);
     const auto* huge = parsed->exact_numbers.find("/c");  // the double is infinite
-    BOOST_TEST(huge != nullptr && !huge->representable);
+    BOOST_TEST(huge != nullptr && !huge->representable && !huge->integer_literal);
+    const auto past_64_bits = js::parse("18446744073709551616");
+    const auto* whole = past_64_bits->exact_numbers.find("");
+    BOOST_TEST(whole != nullptr && !whole->representable && whole->integer_literal);
     auto wide_parsed = js::parse<wide_traits>("[12345678901234567890123.5]");
     const auto* big = wide_parsed->exact_numbers.find("/0");
     BOOST_TEST(big != nullptr &&

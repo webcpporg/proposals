@@ -542,6 +542,10 @@ with a slice of the suite passing on every target.
 - **PD5:** `error_kind::schema` (41) is reserved; no keyword raises it.
 - **PD7:** draft 4's `integer`: an integral double at most -2^63 or at least 2^64, what an integer
   literal past 64 bits is read as, counts as an integer (`1e60`, the one stated deviation).
+  - Of a number that `js::parse` kept, the text decides: it keeps whether a fraction or an exponent
+    was written, so `18446744073709551616.5` is none (found in review, 2026-12-27; it was one, in
+    an instance and in a count). `1e60` stays one there too, since its double says the same number
+    and it is not kept.
 - **PD8:** `time` admits leap seconds in `default_formats()`.
 - **PD9:** the Bowtie lane is local until the CI installs Docker and Bowtie.
 - **PD10:** two plans: `validate` runs a record plan, `is_valid` a flag plan with every

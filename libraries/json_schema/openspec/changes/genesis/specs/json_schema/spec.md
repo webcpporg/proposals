@@ -713,7 +713,7 @@ In drafts 4, 6, 7 and OpenAPI 3.0 a `$ref` SHALL make every sibling keyword `ign
 - **THEN** the instance is valid
 
 ### Requirement: Integers and contains per dialect
-`type` with `integer` SHALL set `integer_by_value` false in draft 4 (`1.0` is not an integer) and true elsewhere; a `type` without `integer` SHALL set it true in every dialect. In draft 4 a `double` without a fraction SHALL be an integer when it is at most -2^63 or at least 2^64, since Boost.JSON reads an integer literal that no 64 bits hold as such a `double`. `contains` SHALL set `annotates_items` true only in 2020-12. `minContains` and `maxContains` MUST load in 2019-09 and 2020-12.
+`type` with `integer` SHALL set `integer_by_value` false in draft 4 (`1.0` is not an integer) and true elsewhere; a `type` without `integer` SHALL set it true in every dialect. In draft 4 a `double` without a fraction SHALL be an integer when it is at most -2^63 or at least 2^64, since Boost.JSON reads an integer literal that no 64 bits hold as such a `double`. Where `parse` read the text and kept its exact number, the text MUST decide instead, in an instance, in a schema's check against its meta-schema and in a count: it is an integer when written with neither a fraction nor an exponent, whether the traits can represent it or not. `contains` SHALL set `annotates_items` true only in 2020-12. `minContains` and `maxContains` MUST load in 2019-09 and 2020-12.
 
 #### Scenario: 1.0 as an integer
 - **WHEN** `{"type": "integer"}` validates `1.0` in draft 7 and in draft 4
@@ -722,6 +722,10 @@ In drafts 4, 6, 7 and OpenAPI 3.0 a `$ref` SHALL make every sibling keyword `ign
 #### Scenario: An integer past 64 bits in draft 4
 - **WHEN** draft 4's `{"type": "integer"}` validates `12345678910111213141516171819202122232425262728293031`
 - **THEN** the instance is valid
+
+#### Scenario: A fraction past 64 bits in draft 4
+- **WHEN** draft 4's `{"type": "integer"}` validates what `parse` read from `18446744073709551616.5`, and from `18446744073709551616`
+- **THEN** the first is invalid and the second valid, with the default traits too, which can represent neither
 
 ### Requirement: OpenAPI 3.0's Schema Object
 In OpenAPI 3.0, `nullable: true` beside `type` SHALL add `null` to the type set and keep the keyword as `ignored`; `nullable` without `type` is `ignored`; `discriminator`, `example`, `xml` and `externalDocs` MUST load as annotations. OpenAPI 3.0 is chosen only by `default_dialect` or by standing first in the list. It has no resources and no anchors: `$schema`, `id` and `$id` inside a schema are unknown names.

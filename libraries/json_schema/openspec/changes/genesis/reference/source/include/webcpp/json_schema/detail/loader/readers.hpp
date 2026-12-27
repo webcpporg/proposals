@@ -725,20 +725,34 @@ private:
     }
 
     /**
-     The exact `Number` the text at `at` was read as, when the table of exact numbers holds one
-     for it that still counts: the double there is the one it was recorded with.
+     What the table of exact numbers holds for the text at `at`, or null when it has nothing that
+     still counts: the double there must be `d`, the one it was recorded with.
+    */
+    [[nodiscard]] const exact_table<Traits>::entry* exact_entry(double d, ir::pointer_id at) {
+        const loading_resource<Traits>& resource = resources[current_];
+        if (!has_exact(resource)) {
+            return nullptr;
+        }
+        const auto* const entry = resource.exact->entry_at(exact_node(resource, at));
+        return entry == nullptr || entry->read_as != d ? nullptr : entry;
+    }
+
+    /** Whether the double `d` at `at` was written as an integer, as draft 4 asks. */
+    [[nodiscard]] bool written_as_integer(double d, ir::pointer_id at) {
+        const auto* const entry = exact_entry(d, at);
+        return entry == nullptr ? is_integer_value(d, false) : entry->integer_literal;
+    }
+
+    /**
+     The exact `Number` the text at `at` was read as, when there is an @ref exact_entry for it.
 
      @return Nothing when no entry counts; an entry whose text no `Number` holds is
      `errc::invalid_number`.
     */
     [[nodiscard]] result<std::optional<number_type>> exact_number(const keyword_rule& rule,
                                                                   double d, ir::pointer_id at) {
-        const loading_resource<Traits>& resource = resources[current_];
-        if (!has_exact(resource)) {
-            return std::optional<number_type>{};
-        }
-        const auto* entry = resource.exact->entry_at(exact_node(resource, at));
-        if (entry == nullptr || entry->read_as != d) {
+        const auto* const entry = exact_entry(d, at);
+        if (entry == nullptr) {
             return std::optional<number_type>{};
         }
         if (!entry->representable) {
@@ -812,7 +826,7 @@ private:
             return ir::payload(ir::count{.value = *u});
         }
         const auto* d = v.if_double();
-        if (d == nullptr || (rule.read == reader::literal_count && !is_integer_value(v, false))) {
+        if (d == nullptr || (rule.read == reader::literal_count && !written_as_integer(*d, at))) {
             return invalid(rule, at);
         }
         const auto exact = exact_number(rule, *d, at);

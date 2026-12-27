@@ -77,7 +77,8 @@ What a dialect does not have, its schemas do not either:
 * `integer` in draft 4 is a number written as one, so `1.0` is none; every
   other dialect takes it for one. An integer past 64 bits reaches
   json_schema as a `double`, so a `double` past them is taken for one too,
-  even written `1e60`.
+  even written `1e60`. Of a text that `js::parse` read, `18446744073709551616.5`
+  is none: it keeps how a number was written when its double is another number.
 * Both refuse an empty `required`, and a count written `2.0`.
 
 [#json_schema-boolean-targets]

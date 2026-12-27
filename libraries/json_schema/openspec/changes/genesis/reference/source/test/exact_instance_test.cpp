@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <iostream>
 #include <memory_resource>
+#include <string>
 #include <string_view>
 
 namespace js = webcpp::json_schema;
@@ -169,6 +170,62 @@ void the_text_is_judged_and_not_the_double() {
                              });
 }
 
+/** Draft 4 asks how a number is written: the text says it where a double past 64 bits cannot, and
+    whatever number the type can hold. */
+void an_integer_of_draft_4_is_one_by_its_text() {
+    const std::string schema =
+        R"({"$schema": "http://json-schema.org/draft-04/schema#", "type": "integer"})";
+    const std::string past_a_double = "1" + std::string(400, '0');  // an infinity
+    const auto rows = std::to_array<row>({
+        {.schema = schema, .instance = "18446744073709551616", .exact = true, .rounded = true},
+        {.schema = schema, .instance = "-9223372036854775809", .exact = true, .rounded = true},
+        {.schema = schema, .instance = "18446744073709551616.5", .exact = false, .rounded = true},
+        {.schema = schema, .instance = "-9223372036854775808.5", .exact = false, .rounded = true},
+        {.schema = schema, .instance = "18446744073709551616.0", .exact = false, .rounded = true},
+        {.schema = schema,
+         .instance = "12345678901234567890123E2",
+         .exact = false,
+         .rounded = true},
+        {
+            .schema = schema,
+            .instance = "12345678910111213141516171819202122232425262728293031",
+            .exact = true,
+            .rounded = true,
+        },
+        {.schema = schema, .instance = past_a_double, .exact = true, .rounded = false},
+        {.schema = schema, .instance = "1e400", .exact = false, .rounded = false},
+        {.schema = schema, .instance = "9007199254740993.0", .exact = false, .rounded = false},
+        {.schema = schema, .instance = "1.0", .exact = false, .rounded = false},
+        // its double says the same number, so the text is not kept: the deviation of the page
+        {.schema = schema, .instance = "1e60", .exact = true, .rounded = true},
+    });
+    for (const row& r : rows) {
+        check<js::default_traits>(validator, r);
+        check<wide_traits>(wide, r);
+    }
+}
+
+/** A count of draft 4's is an integer too: its meta-schema and the loader ask the same. Its
+    meta-schema asks for a minimum besides, whose check needs a number the type can hold. */
+template <class Traits, class Validator>
+void a_count_of_draft_4_is_one_by_its_text(const Validator& with, js::errc of_the_check,
+                                           std::string_view keyword) {
+    for (const std::string_view count : {"18446744073709551616.0", "18446744073709551616.5"}) {
+        const auto schema = js::parse<Traits>(
+            R"({"$schema": "http://json-schema.org/draft-04/schema#", "maxLength": )" +
+            std::string(count) + "}");
+        const auto checked = with.compile(*schema);
+        if (BOOST_TEST(checked.has_error())) {
+            const js::diagnostic why = checked.error();
+            BOOST_TEST(why.code == of_the_check);
+            BOOST_TEST_EQ(std::string_view(why.where), "/maxLength");
+            BOOST_TEST_EQ(std::string_view(why.what), keyword);
+        }
+        const auto loaded = with.compile(*schema, {.validate_schema = false});
+        BOOST_TEST(loaded.has_error() && loaded.error().code == js::errc::invalid_keyword_value);
+    }
+}
+
 /** An enum of nine values or more is hashed, but where a number is not the one its value holds. */
 void a_long_enum_and_many_items_are_exact_too() {
     const auto schema = js::parse(R"({"enum": [1, 2, 3, 4, 5, 6, 7, 8, 9, 9007199254740993.0]})");
@@ -231,6 +288,11 @@ void the_options_are_the_same() {
 
 int main() {
     the_text_is_judged_and_not_the_double();
+    an_integer_of_draft_4_is_one_by_its_text();
+    a_count_of_draft_4_is_one_by_its_text<js::default_traits>(validator, js::errc::invalid_number,
+                                                              "minimum");
+    a_count_of_draft_4_is_one_by_its_text<wide_traits>(wide, js::errc::meta_schema_violation,
+                                                       "type");
     a_long_enum_and_many_items_are_exact_too();
     a_number_too_long_is_an_error();
     the_outcome_points_into_the_document();

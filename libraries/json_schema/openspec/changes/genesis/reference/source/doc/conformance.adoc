@@ -112,5 +112,6 @@ Each is a choice, made for the reason given:
   renamed, because schemas in use still have them. `compatibility_keywords`
   turns that off (<<json_schema-compatibility>>).
 * **In draft 4 a `double` past 64 bits is an `integer`,** even one written
-  `1e60`: the instance does not keep how a number was written
+  `1e60`: the instance does not keep how a number was written, but where
+  `js::parse` read it and its double is another number
   (<<json_schema-dialects-read>>).

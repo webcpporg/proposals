@@ -141,6 +141,8 @@ public:
         number_type value;
         /** Whether the `Number` holds the lexeme; false when it is out of its range. */
         bool representable;
+        /** Whether the lexeme has neither a fraction nor an exponent: draft 4's `integer`. */
+        bool integer_literal;
         /** The double the value holds there: the entry counts only while it matches. */
         double read_as;
     };
@@ -536,6 +538,7 @@ private:
         const typename exact_table<Traits>::entry recorded{
             .value = exact ? *exact : number_type{},
             .representable = exact.has_value(),
+            .integer_literal = lexeme_.find_first_of(".eE") == std::pmr::string::npos,
             .read_as = d,
         };
         table_->insert(node_of_current(true), recorded);

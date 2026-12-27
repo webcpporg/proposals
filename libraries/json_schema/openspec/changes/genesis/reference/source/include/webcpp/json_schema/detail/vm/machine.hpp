@@ -821,10 +821,16 @@ private:
         }
     }
 
-    /** Whether a number is integral, with the draft 4 representation rule when requested. */
+    /**
+     Whether a number is integral, or for draft 4, which is not `integer_by_value`, written as an
+     integer: its text says so whatever number the traits hold.
+    */
     bool holds_integer(const boost::json::value& v, bool integer_by_value) noexcept {
-        if (integer_by_value && instance_numbers_ != nullptr) {
+        if (instance_numbers_ != nullptr) {
             if (const auto* exact = instance_numbers_->find(v)) {
+                if (!integer_by_value) {
+                    return exact->integer_literal;
+                }
                 if (!exact->decimal) {
                     number_fault_ = {.value = &v, .source = exact};
                     return false;

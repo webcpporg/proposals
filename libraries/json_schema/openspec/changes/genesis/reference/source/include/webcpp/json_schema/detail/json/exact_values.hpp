@@ -36,6 +36,8 @@ namespace webcpp::json_schema::detail {
 struct exact_value {
     /** Its supported decomposition, or nothing when the traits cannot represent it. */
     std::optional<decomposed> decimal;
+    /** Whether its text has neither a fraction nor an exponent: draft 4's `integer`. */
+    bool integer_literal;
     /** The source document's value, for finding an unsupported number's location. */
     const boost::json::value* root;
     /** The source document's retrieval URI, or empty for the schema being checked. */
@@ -98,9 +100,11 @@ public:
             const auto* number = parsed.entry_at(current.parsed_node);
             const auto* real = current.value->if_double();
             if (number != nullptr && real != nullptr && number->read_as == *real) {
-                by_address_.try_emplace(
-                    current.value,
-                    exact_value{.decimal = decompose(*number), .root = &root, .uri = uri});
+                by_address_.try_emplace(current.value,
+                                        exact_value{.decimal = decompose(*number),
+                                                    .integer_literal = number->integer_literal,
+                                                    .root = &root,
+                                                    .uri = uri});
             }
             parsed.for_each_child(current.parsed_node, [&](std::string_view token, std::size_t id) {
                 if (const auto* child = child_at(*current.value, token, key)) {
