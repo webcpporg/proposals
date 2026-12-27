@@ -84,7 +84,7 @@ GitHub confirmed the hash-trees branches at webcpporg/hash
 ff6edd4dc0f6edc45a14921a2f21b99455c0b04a and webcpporg/proposals
 1c061dc66868f8dba48ae60d1f9610544bf1fe1c. No submodule pins changed.
 
-The four fresh B2 reports in runs.csv refer to hash ff6edd4. Each has
+The first four B2 reports referred to hash ff6edd4. Each had
 12 header compiles, 22 test executions and 19 checked example outputs.
 The combined official reporter passed native GCC, WASIp2, WASIp3 and
 Emscripten under Node. These 212 results cover the tree family. GEN-049
@@ -142,8 +142,8 @@ profiles, the full native offline set and a breakdown of remaining gaps.
 
 Fresh B2 builds with -a reran trees and trees_forest with exceptions
 enabled and disabled. All four tests passed in each configuration.
-The combined official report showed 16 passes. The other tests in
-runs.csv refer to the earlier checkpoint, as recorded above.
+The combined official report showed 16 passes. The remaining tests at
+that time were from the earlier checkpoint, as recorded above.
 
 | Lane | SHA-256 of the focused hash.html |
 | --- | --- |
@@ -200,3 +200,60 @@ passed 106, WASIp2 and WASIp3 passed 105 each, and native GCC passed
 despite a zero B2 exit status. A focused debug run repeated this failure.
 GEN-049 stays blocked on that result and the broader library regression.
 These counts are independent of the C++ tree family.
+
+## Library regression and cache lifetime
+
+The full native regression at 39c0616 passed all 401 expected targets.
+See [own lanes](own-lanes.md) for the exact command, report digest and
+documentation build limits. The native C test failure is independent.
+
+GEN-010, GEN-021, GEN-026, GEN-030 and GEN-034. The next candidate was
+checked separately while the regression ran against unchanged sources.
+The cache_borrows and read_only_carry cases in trees_test.cpp returned
+ten failed assertions before the fix. GCC 14.2 used the C++23 flags
+under First tests. The test accepted temporary owners, observed the
+wrong address with an overloaded address-of operator, miscounted entries
+after a throwing move and lost a peak when an overloaded parent failed.
+The two temporary checks now use static assertions. A move failure leaves
+the failed slot free. Other slots remain readable. A failed carry leaves
+the original peak available for retry. All checks passed in GCC with
+exceptions, and applicable checks passed without exceptions and RTTI.
+The same executable passed address, undefined behavior and leak checks.
+
+GEN-018 and GEN-048 now exercise a failed read at every lookup during
+four-leaf validation. GEN-043 and GEN-044 check incorrect anchors for
+prefixes up to nine leaves. Prefix proof verification and multiproof
+verification now share a witness reader. Tests of the initial behavior
+passed before the refactoring. All eleven offline programs and the full
+native interop drivers passed with coverage instrumentation. See
+[headers](headers.md) for coverage, isolated compilation, ODR checks and
+the four deliberately altered test builds. The branch goal remains open.
+
+The aggregate trees.hpp check with clang-tidy 23.1.0 and the repository
+configuration first reported five diagnostics, including a cognitive
+complexity of 40 in verify_consistency. The aggregate check subsequently
+passed. This is narrower than running every individual test translation
+unit. Separate diagnostic runs on trees_test and trees_profiles_test
+reported additional findings, including bounded recursion, optional
+access and test style. Full clang-tidy compliance remains unverified.
+
+Hash candidate d11ab102d661bcd26b6da8b98bad7f96055d58c2. The refreshed
+[runs table](runs.csv) covers this commit. Four fresh builds used -a
+with the twelve isolated headers, eleven tests in both exception modes
+and nineteen examples. Every lane passed 53 of 53. Both the combined
+WebCPP report and the per-lane target check passed. The guide and API
+reference for hash rebuilt successfully. The full native library result
+above belongs to the preceding commit. GEN-049 remains open due to the
+native upstream C failure and outstanding full library configurations.
+
+The checks in runs.csv have the same names and verdicts as before.
+The HTML summary is deterministic. The following SHA-256 digests
+identify the new local B2 XML inputs, which include build details.
+
+| Scope | XML digest |
+| --- | --- |
+| native trees | 303abb4775159d69bd71353b083ea32bdf28b42d15bd578b4e02cc11271b044b |
+| wasip2 trees | ce259fb5e5769c618a69e8aea49ea6a857ff93a01cd03381ec3987809f2d270f |
+| wasip3 trees | 088203ee35c62a797c420b4b73d913f6315b21c10b18530b7ad52b1072d8e25e |
+| emscripten trees | a166aa35dd9cbe6be43806b69d7c628e22dd0285b35b90e7f839061de7b7aa97 |
+| Native library at 39c0616 | c395e7e027e95410264bbdb768be8392ef4456de6ddb9be810619e9d9f5bc552 |

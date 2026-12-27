@@ -135,3 +135,22 @@ result. This includes the single leaf case. If the slot at the root
 coordinate is unavailable, validation SHALL propagate the read error.
 During one traversal only one positional read of this slot is needed.
 The independent root accessor is called after the parent checks.
+
+## Cache and frontier lifetime review
+
+GEN-010, GEN-021 and GEN-030. A cache lookup borrows a value only from
+a live lvalue cache. The returned pointer SHALL address the stored
+commitment itself, including for types with an overloaded address-of
+operator. If construction in a new or existing slot throws, the cache
+SHALL leave that slot free, with the count reflecting the remaining
+entries. Callers needing to retain a previous entry across a throwing
+move should stage that change separately.
+
+GEN-026 and GEN-034. A frontier lends read-only children to the parent
+operation. A failed carry MUST preserve the previous peaks and count.
+An overload accepting mutable operands cannot change a stored peak.
+
+GEN-043 and GEN-044. A left sibling extends both log roots. A right
+sibling extends only the newer root. A shared reader checks whether
+multiproofs and consistency proofs contain the requested witness before
+advancing the iterator. Each verifier checks for trailing nodes.

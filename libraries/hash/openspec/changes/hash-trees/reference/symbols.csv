@@ -8,14 +8,15 @@ trees/concepts.hpp,concept,binary_parent_hasher,41,
 trees/concepts.hpp,concept,leaf_hasher,53,
 trees/concepts.hpp,concept,ordered_policy,63,
 trees/concepts.hpp,concept,append_only_policy,75,
-trees/cache.hpp,type,basic_hash_cache,32,
-trees/cache.hpp,call,basic_hash_cache::find,60,trees trees_allocation
-trees/cache.hpp,call,basic_hash_cache::insert_or_assign,74,trees trees_allocation
-trees/cache.hpp,call,basic_hash_cache::invalidate,95,trees trees_allocation
-trees/cache.hpp,call,basic_hash_cache::erase,105,trees trees_allocation
-trees/cache.hpp,call,basic_hash_cache::clear,114,trees
-trees/cache.hpp,call,basic_hash_cache::size,123,trees
-trees/cache.hpp,call,basic_hash_cache::empty,127,trees trees_allocation
+trees/cache.hpp,type,basic_hash_cache,33,
+trees/cache.hpp,call,basic_hash_cache::find,61,trees trees_allocation
+trees/cache.hpp,deleted,basic_hash_cache::find,75,
+trees/cache.hpp,call,basic_hash_cache::insert_or_assign,85,trees trees_allocation
+trees/cache.hpp,call,basic_hash_cache::invalidate,108,trees trees_allocation
+trees/cache.hpp,call,basic_hash_cache::erase,120,trees trees_allocation
+trees/cache.hpp,call,basic_hash_cache::clear,129,trees
+trees/cache.hpp,call,basic_hash_cache::size,138,trees
+trees/cache.hpp,call,basic_hash_cache::empty,142,trees trees_allocation
 trees/topology.hpp,call,storage_size,28,trees trees_allocation
 trees/topology.hpp,type,path_step,36,
 trees/topology.hpp,field,path_step::ancestor,38,
@@ -23,28 +24,28 @@ trees/topology.hpp,field,path_step::sibling,40,
 trees/topology.hpp,type,layout,43,
 trees/topology.hpp,enumerator,layout::breadth_first,45,
 trees/topology.hpp,enumerator,layout::inorder,47,
-trees/topology.hpp,type,topology,146,
-trees/topology.hpp,call,topology::topology,152,trees trees_allocation trees_mls trees_profiles
-trees/topology.hpp,call,topology::leaf_count,157,trees trees_allocation trees_profiles
-trees/topology.hpp,call,topology::height,161,trees trees_allocation trees_mls trees_profiles
-trees/topology.hpp,call,topology::root,167,trees trees_allocation trees_profiles
-trees/topology.hpp,call,topology::contains,172,trees trees_allocation trees_mls trees_profiles
-trees/topology.hpp,call,topology::in_order,180,trees trees_mls
-trees/topology.hpp,call,topology::index,190,trees trees_allocation trees_profiles
-trees/topology.hpp,call,topology::subtree,202,trees
-trees/topology.hpp,call,topology::preorder,208,trees
-trees/topology.hpp,call,topology::inorder,212,trees
-trees/topology.hpp,call,topology::postorder,216,trees
-trees/topology.hpp,call,topology::level,221,trees
-trees/topology.hpp,call,topology::leaves,229,trees
-trees/topology.hpp,call,topology::levels,233,trees
-trees/topology.hpp,call,topology::breadth_first,241,trees
-trees/topology.hpp,call,topology::internal_nodes,255,trees
-trees/topology.hpp,call,topology::children,263,trees trees_mls
-trees/topology.hpp,call,topology::path_steps,276,trees trees_allocation trees_mls trees_profiles
-trees/topology.hpp,call,topology::ancestors,294,trees trees_allocation trees_mls trees_profiles
-trees/topology.hpp,call,topology::siblings,302,trees
-trees/topology.hpp,call,validate_shape,311,trees
+trees/topology.hpp,type,topology,148,
+trees/topology.hpp,call,topology::topology,154,trees trees_allocation trees_mls trees_profiles
+trees/topology.hpp,call,topology::leaf_count,159,trees trees_allocation trees_profiles
+trees/topology.hpp,call,topology::height,163,trees trees_allocation trees_mls trees_profiles
+trees/topology.hpp,call,topology::root,169,trees trees_allocation trees_profiles
+trees/topology.hpp,call,topology::contains,174,trees trees_allocation trees_mls trees_profiles
+trees/topology.hpp,call,topology::in_order,182,trees trees_mls
+trees/topology.hpp,call,topology::index,192,trees trees_allocation trees_profiles
+trees/topology.hpp,call,topology::subtree,204,trees
+trees/topology.hpp,call,topology::preorder,210,trees
+trees/topology.hpp,call,topology::inorder,214,trees
+trees/topology.hpp,call,topology::postorder,218,trees
+trees/topology.hpp,call,topology::level,223,trees
+trees/topology.hpp,call,topology::leaves,231,trees
+trees/topology.hpp,call,topology::levels,235,trees
+trees/topology.hpp,call,topology::breadth_first,243,trees
+trees/topology.hpp,call,topology::internal_nodes,257,trees
+trees/topology.hpp,call,topology::children,265,trees trees_mls
+trees/topology.hpp,call,topology::path_steps,278,trees trees_allocation trees_mls trees_profiles
+trees/topology.hpp,call,topology::ancestors,296,trees trees_allocation trees_mls trees_profiles
+trees/topology.hpp,call,topology::siblings,304,trees
+trees/topology.hpp,call,validate_shape,313,trees
 trees/proof.hpp,type,proof_node,37,
 trees/proof.hpp,field,proof_node::location,39,
 trees/proof.hpp,field,proof_node::value,41,
@@ -62,18 +63,18 @@ trees/proof.hpp,call,basic_proof::size,90,trees trees_profiles
 trees/proof.hpp,call,basic_proof::capacity,94,trees
 trees/proof.hpp,call,basic_proof::clear,97,trees trees_allocation trees_profiles
 trees/proof.hpp,call,basic_proof::push,102,trees trees_allocation trees_profiles
-trees/proof.hpp,call,make_inclusion_proof,209,trees
-trees/proof.hpp,call,make_inclusion_proof,236,trees trees_allocation trees_profiles
-trees/proof.hpp,call,verify_inclusion,256,trees trees_allocation trees_profiles
-trees/proof.hpp,call,make_multiproof,309,trees
-trees/proof.hpp,call,verify_multiproof,358,trees
-trees/proof.hpp,call,normalize_proof,437,trees
-trees/proof.hpp,call,merge_proofs,460,trees
-trees/proof.hpp,call,extract_proof,484,trees
-trees/proof.hpp,call,make_range_proof,533,trees trees_profiles
-trees/proof.hpp,call,verify_range_proof,564,trees trees_profiles
-trees/consistency.hpp,call,make_consistency_proof,35,trees
-trees/consistency.hpp,call,verify_consistency,112,trees
+trees/proof.hpp,call,make_inclusion_proof,220,trees
+trees/proof.hpp,call,make_inclusion_proof,247,trees trees_allocation trees_profiles
+trees/proof.hpp,call,verify_inclusion,267,trees trees_allocation trees_profiles
+trees/proof.hpp,call,make_multiproof,320,trees
+trees/proof.hpp,call,verify_multiproof,369,trees
+trees/proof.hpp,call,normalize_proof,442,trees
+trees/proof.hpp,call,merge_proofs,465,trees
+trees/proof.hpp,call,extract_proof,489,trees
+trees/proof.hpp,call,make_range_proof,538,trees trees_profiles
+trees/proof.hpp,call,verify_range_proof,571,trees trees_profiles
+trees/consistency.hpp,call,make_consistency_proof,36,trees
+trees/consistency.hpp,call,verify_consistency,138,trees
 trees/fold.hpp,concept,tree_child_lookup,42,
 trees/fold.hpp,type,fold_frame,60,
 trees/fold.hpp,alias,fold_frame::commitment_type,62,

@@ -142,3 +142,51 @@ and the process terminated with SIGABRT before the second handler
 could exit normally. This reproduces the signal behavior independently
 of any tree code. It does not establish a verdict on the Ubuntu CI host.
 No configuration, test, dependency or pin was changed to bypass the failure.
+
+## Full native regression
+
+Hash commit 39c0616a1729aca440de4a0afe6eabf4fa9b0f5c, Debian 13 x86-64,
+GCC 14.2.0, Boost 1.93.0. The dry run above serves as a manifest. The
+actual invocation used a fresh directory and the default debug variant.
+The build ran from the configured superproject with four workers.
+
+```sh
+b2 -j4 -a --user-config=.local/user-config.jam --dump-tests \
+    --build-dir=bin/hash-native-full-39c0616 --out-xml=bin/hash-native-full.xml \
+    toolset=gcc libs/hash/test libs/hash/example
+python3 tools/report/report.py --lane native=bin/hash-native-full.xml \
+    --out bin/hash-native-full-report
+```
+
+B2 updated 8,477 targets. Both B2 and the official reporter returned
+zero. An independent check matched the 327 planned test names and 74
+example output names to the XML rows from tools/report/lanes.py with a
+nonempty verdict. Every row had exactly one build. All 401 passed with
+no missing names, unexpected names or failures outside these targets.
+The hash.html report had SHA-256
+6fd77cbae4f48c735c968ae89c4f0b73a5af8c0d004e1d54986f740bc372ad87.
+
+| Action | Passed |
+| --- | ---: |
+| Run | 255 |
+| Compile | 56 |
+| Expected link failure | 10 |
+| Same program comparison | 6 |
+| Checked example output | 74 |
+
+The expected link failures check that the caller cannot omit a required
+provider or silently use the wrong one. The XML includes declarations
+for other toolsets. The planned set excludes those declarations and
+the explicit C suites. The five categories count targets, not assertions.
+
+## Aggregate documentation
+
+The hash page and its API reference passed the rendered check. The
+superproject build with `b2 -a doc` did not finish successfully. The
+first pass lacked CMake for libdatachannel. With CMake 3.31.6 on PATH,
+the static provider built successfully. The installed MrDocs 2026.9.29
+reported ambiguous deduction of std::pair in Emscripten libc++ at
+__algorithm/unwrap_range.h:65 for Asio, Beast, WebRTC and Trystero.
+The superproject specifies a separately built MrDocs for Emscripten
+references in tools/ci/mrdocs-emscripten. That generator was unavailable.
+No failed generator invocation was retried with a different generator.

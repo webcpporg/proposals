@@ -35,16 +35,15 @@ No cryptographic primitive changes. Command
 
 | Behavior changed | Test | Assertion rejecting the variant |
 | --- | --- | --- |
-| Carry with reversed operands | trees_test.cpp, properties | `*work.root(p) == expected` |
+| Carry with reversed operands | trees_test.cpp, read_only_carry | `peaks.root(policy) == 219U` |
 | Keep invalidated cache entry readable | trees_test.cpp, changes | !cache.find(1, {0, 0}) |
 | Ignore one extra proof sibling | trees_forest_test.cpp, validation | !trees::verify_forest_proof(state, targets, proof, pending, policy) |
 | Increase compressed length by one | trees_sparse_test.cpp, packing | trees::compress_proof(nodes, packed, bits, profile) == 1U |
 
 All three baselines passed and all four variants were rejected on execution.
-The observed exit codes in table order were 129, 1, 1 and 1.
-A repeat after the final header refactoring yielded the same results.
-The failing assertions in this last run appeared at lines 293 and 199
-of trees_test.cpp, 115 of trees_forest_test.cpp and 243 of trees_sparse_test.cpp.
+The latest run returned 132, 1, 1 and 1 in table order. The first
+diagnostics appeared at lines 690 and 268 of trees_test.cpp, 124 of
+trees_forest_test.cpp and 243 of trees_sparse_test.cpp.
 
 ## Public surface and native execution
 
@@ -59,7 +58,7 @@ implicit members and private members.
 | Declaration | Count | Evidence |
 | --- | ---: | --- |
 | Callable overloads, including explicit constructors and operators | 121 | 121 have at least one executed instantiation in GCC coverage |
-| Explicitly deleted overloads | 11 | Separate from executable APIs |
+| Explicitly deleted overloads | 12 | Separate from executable APIs |
 | Public class, struct and enum declarations | 21 | Header matrix |
 | Concepts | 6 | Positive and negative compile assertions |
 | Type aliases | 8 | Header matrix |
@@ -148,19 +147,18 @@ mkdir "$COV"
 cp "$out"/trees*.gcov.json.gz "$COV/"
 ```
 
-The measured totals were 1,334 of 1,349 lines, 629 of 646 generated
-functions and 3,068 of 5,302 GCC branch arcs. The 98.89% line result
-exceeds 95%. The 57.86% raw branch result leaves the 90% reachable
+The measured totals were 1,341 of 1,356 lines, 643 of 660 generated
+functions and 3,159 of 5,400 GCC branch arcs. The 98.89% line result
+exceeds 95%. The 58.50% raw branch result leaves the 90% reachable
 branch goal unproven. All arcs remain in the denominator. GCC marked
-1,045 as throw arcs, two of which were taken. Another 1,191 missed
+1,055 as throw arcs, two of which were taken. Another 1,188 missed
 arcs have no throw flag. Each distinct specialization can add its own
 arcs even when the public declaration has already been exercised.
 
 The uncovered lines include an incompatible forest update, a failed
-recompute coordinate, a failed read of a non-root parent during
-validation, read and write errors during snapshot copying,
+recompute coordinate, read and write errors during snapshot copying,
 and checks for inconsistent peak occupancy or a missing sparse slot
 value. The latter two protect internal invariants. The ordinary public
 operations do not expose setters for corrupting those invariants.
 GCC also attributed misses to closing braces in consistency.hpp and
-range constructors in topology.hpp. These are retained in the report.
+proof.hpp and to range constructors in topology.hpp. These are retained in the report.
