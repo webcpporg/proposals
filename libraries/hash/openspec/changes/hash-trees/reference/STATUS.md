@@ -369,3 +369,56 @@ GEN-049 remains open until this regression is resolved.
 | --- | --- |
 | WASIp2 | 07005bb6e64c1b62a989f08323d565491d840d165641a8bf25686b4d0c0a833d |
 | Emscripten on Node | d64fadb48b50ab3eb130be580aaca478c7a68e92a448385af52905afdb57e25e |
+
+## Forest regression at dc8b301
+
+Hash dc8b301a79f617aecca642d7e42512aa7a270507 corrected the test fixture
+for UTR-018 and UTR-019. Each transition owns 63 peak slots. Copies of
+three damaged transitions and the range initializer crowded the default
+WebAssembly debug stack. Both builds trapped inside a hash operation
+called from rejection. Using a single scratch transition and restoring
+it between cases kept the decreasing count, stale history, stray peak
+and incomplete trace checks. No compiler flags, stack limits, provider
+code or production headers changed.
+
+In all four objects (WASIp2 and Emscripten, exceptions on and off)
+llvm-objdump -C -d on trees_forest_test.o showed the stack adjustment at
+the start of rejection falling from 37,008 to 22,064 bytes. This is one
+function's frame in a debug build. The four targeted reruns passed.
+GCC and Clang repeated the external vectors and reproduced the preceding
+coverage totals. The fourteen isolated profiles agreed with the combined
+LLVM counts. GCC's declaration audit again found 206 public declarations
+and all 121 callable overloads exercised. All 22 native test executions
+passed under UBSan and 20 also used ASan and leak detection, with the
+same allocator exceptions described in [headers.md](headers.md).
+
+The supplemental Chromium 156.0.8078.79 run passed all 22 test variants
+and 19 example comparisons using the fresh Emscripten objects.
+The linked.json SHA-256 was
+9d2c076dc7f7971843d5bb24813086f0bf0bcb1b48431f491726adde9476ff33.
+The chromium.json SHA-256 was
+8453531bd031886bdc9a978a1641664f650a4fe870a5fbca2b741ae6c93a282e.
+
+All 212 focused targets passed on this revision. Each lane passed
+12 header compilations, 22 runs and 19 example comparisons. Every
+scheduled execution and output matched its plan in verify_lane.py.
+The combined hash.html SHA-256 was
+b449623b7491c3d4a2afc4e049e24cf788f4e9ec2ff1499c659fa794abbe68c4.
+
+| Configuration | SHA-256 of the local B2 XML |
+| --- | --- |
+| Native GCC | c49083bc48a1c95e489c9a86c5cf9717f212a246a5e6947461a9b7eaabedfe6b |
+| WASIp2 | 0b407d128ece567107a785f4ce9e3d7b944846da4d95e0f43b0502463fc54af5 |
+| WASIp3 | 15a901a439e3958dace8de5d1255b09ab10cfe21751be8ccb4de5e5f09a084f7 |
+| Emscripten on Node | c83907fc6a9964879836aa9aa498026e1036fc7eaea17e03357ab8eb58a36b3c |
+
+GEN-049 now has local evidence for all four configurations, including
+the empty-plan negative control and the [422 C cases](own-lanes.md#native-ubuntu-recheck).
+The [full library run](own-lanes.md#four-full-configurations-at-d11ab10)
+of 1,516 targets remains at d11ab10. The reproducible Debian libc failure
+is outside the planned Ubuntu native C configuration. The 150 scenario
+rows report the individual exercises in the matrix, not full support on
+every platform. Lint and aggregate documentation still need work.
+A separate maximum-depth probe with a 512-byte synthetic commitment
+also exposed excessive stack use in make_multiproof on WASIp2. It lies
+outside these 212 targets and needs its own regression.
