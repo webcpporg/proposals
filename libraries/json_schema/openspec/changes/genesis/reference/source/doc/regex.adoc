@@ -124,6 +124,35 @@ of `per_thread_copy` keeps 8 copies unless the program says another number: a
 schema with more patterns compiles one for nearly every search, so give it as
 many as the schemas have patterns, `per_thread_copy<R, 64>`.
 
+[#json_schema-regex-choosing]
+=== Choosing a policy
+
+The policy is a member of the traits, and a validator of those traits uses it for
+every pattern:
+
+[source]
+----
+include::{examples}/json_schema_regex.cpp[tag=traits,indent=0]
+----
+
+No wrapper's strategy counts as proven until the threads test of the program that
+uses it proves it, so a compile refuses every pattern, as `unsynchronised`, until the
+options accept that reason:
+
+[source]
+----
+include::{examples}/json_schema_regex.cpp[tag=regex,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_regex.expected[]
+----
+
+The last pattern is a valid one that Boost.Regex cannot run as ECMA-262 says, a
+backreference inside a lookbehind: no option accepts it. `js::validator`, whose
+policy is `boost_regex` alone, needs no option for the first.
+
 [#json_schema-regex-conformance]
 === The conformance test
 

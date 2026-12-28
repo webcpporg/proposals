@@ -9,42 +9,70 @@
 
 json_schema is held to the official
 https://github.com/json-schema-org/JSON-Schema-Test-Suite[JSON-Schema-Test-Suite],
-pinned at a commit, in every dialect and on every target. The table counts the
-suite's tests and, among them, those that pass:
+pinned at a commit, in every dialect and on every target. The table links the
+specification of each dialect, and counts the suite's tests and, among them,
+those that pass:
 
-[cols="2,>2,>2,>2",options="header"]
+[cols="2,3,>2,>2,>2",options="header"]
 |===
-| Dialect | Required | Optional | Formats, asserting
+| Dialect | Specification | Required | Optional | Formats, asserting
 
 | 2020-12
+| https://json-schema.org/draft/2020-12/json-schema-core[Core],
+https://json-schema.org/draft/2020-12/json-schema-validation[Validation]
 | {n-required-draft2020-12-passed} of {n-required-draft2020-12}
 | {n-optional-draft2020-12-passed} of {n-optional-draft2020-12}
 | {n-format-draft2020-12-passed} of {n-format-draft2020-12}
 
 | 2019-09
+| https://json-schema.org/draft/2019-09/json-schema-core[Core],
+https://json-schema.org/draft/2019-09/json-schema-validation[Validation]
 | {n-required-draft2019-09-passed} of {n-required-draft2019-09}
 | {n-optional-draft2019-09-passed} of {n-optional-draft2019-09}
 | {n-format-draft2019-09-passed} of {n-format-draft2019-09}
 
 | Draft 7
+| https://json-schema.org/draft-07/json-schema-core[Core],
+https://json-schema.org/draft-07/json-schema-validation[Validation]
 | {n-required-draft7-passed} of {n-required-draft7}
 | {n-optional-draft7-passed} of {n-optional-draft7}
 | {n-format-draft7-passed} of {n-format-draft7}
 
 | Draft 6
+| https://json-schema.org/draft-06/json-schema-core[Core],
+https://json-schema.org/draft-06/json-schema-validation[Validation]
 | {n-required-draft6-passed} of {n-required-draft6}
 | {n-optional-draft6-passed} of {n-optional-draft6}
 | {n-format-draft6-passed} of {n-format-draft6}
 
 | Draft 4
+| https://json-schema.org/draft-04/json-schema-core[Core],
+https://json-schema.org/draft-04/json-schema-validation[Validation]
 | {n-required-draft4-passed} of {n-required-draft4}
 | {n-optional-draft4-passed} of {n-optional-draft4}
 | {n-format-draft4-passed} of {n-format-draft4}
+
+| OpenAPI 3.0
+| https://spec.openapis.org/oas/v3.0.4.html#schema-object[Schema Object]
+3+| {n-openapi3-0-passed} of {n-openapi3-0}, from no official suite
 |===
 
-OpenAPI 3.0 has no suite. It passes {n-openapi3-0-passed} tests of
-{n-openapi3-0}: draft 4's required ones whose schemas are Schema Objects, and
-json_schema's own.
+* **Required** tests are what every implementation of the dialect must pass:
+  each keyword, the references, `unevaluatedProperties` and the like, and
+  `$vocabulary` where the dialect has it.
+* **Optional** tests are what a specification leaves open, or few
+  implementations do: numbers past 64 bits, the syntax of ECMA-262 in a
+  `pattern`, characters past U+FFFF in one, references between dialects, and
+  `dependencies` where it was renamed, among others.
+* **Formats, asserting** are the suite's optional tests of `format`, run with
+  `format_assertion` on (<<json_schema-formats>>).
+* **OpenAPI 3.0** has no suite. Its tests are draft 4's required ones whose
+  schemas are Schema Objects, and json_schema's own.
+
+Where a count is short of its total, the tests that fail are the
+<<json_schema-known-failures,known failures>>. What json_schema does not have
+at all, and so no count shows, is in <<json_schema-not-supported>>; what it
+does otherwise than a specification says, in <<json_schema-departures>>.
 
 [#json_schema-known-failures]
 === Known failures
@@ -55,7 +83,74 @@ way, and when any other test fails (<<json_schema-testing>>), so the counts
 above and the lists here are what the tests found, not a claim. No verdict is
 wrong: each entry is a schema refused.
 
-include::known_failures.adoc[]
+include::known_failures.adoc[tag=refused]
+
+`minimum integer comparison` is the schema
+`{"minimum": -18446744073709551615}`, whose test asks whether
+`-18446744073709551600` is valid. The bound has 20 digits: it is below what a
+64-bit integer holds, and the default number type, `decimal64_t`, holds 16. The
+compile answers `errc::invalid_number` at `/minimum` rather than round the bound.
+`18446744073709551615`, without the sign, is an unsigned 64-bit integer, so the
+suite's test of that `maximum` passes. A program that needs such bounds gives its
+validator traits whose `number_type` is `decimal128_t`, which holds 34 digits and
+answers the test as the suite does (<<json_schema-exact-numbers>>).
+
+[#json_schema-emitter-failures]
+=== What the emitter refuses
+
+These schemas compile and give every verdict of the suite. What fails is
+writing them back as a schema (<<json_schema-emitting>>): the emitter answers
+an error when the schema it would write means something else. The counts above
+do not include them.
+
+include::known_failures.adoc[tag=emitter]
+
+[#json_schema-not-supported]
+=== What is not supported
+
+[cols="2,3,3",options="header"]
+|===
+| Not supported | What happens | Instead
+
+| Draft 3 and before, and v1, the version after 2020-12 that is not published.
+The suite has tests of draft 3 and v1, which do not run here
+| `errc::unknown_dialect` at `/$schema`
+| Write the schema in a dialect of the table
+
+| OpenAPI 3.1's dialect, as one built in
+| `errc::unknown_dialect` at `/$schema`
+| It is 2020-12 with a vocabulary of annotations: put its meta-schemas,
+`\https://spec.openapis.org/oas/3.1/dialect/base` and
+`\https://spec.openapis.org/oas/3.1/meta/base`, in the `registry`
+(<<json_schema-custom-meta-schemas>>)
+
+| Fetching a reference from the network or a file
+| `errc::unresolvable_reference`
+| Give the document in the `registry`, or answer it in the `resolver`
+(<<json_schema-references>>)
+
+| Filling an instance with each `default`
+| `default` is an annotation: no validation changes an instance
+| Read the annotations (<<json_schema-annotations>>)
+
+| Formats that no draft defines, OpenAPI's `int32` and `password` among them
+| They annotate, and check nothing
+| Give the program's own (<<json_schema-own-formats>>)
+
+| A `contentEncoding` other than `base64`, with `content_assertion`
+| `errc::unsupported_encoding`
+| Leave the option off: the content keywords annotate
+(<<json_schema-content>>)
+
+| A `contentMediaType` other than `application/json`, with `content_assertion`
+| It annotates, and `contentSchema` is not applied
+| Check the content in the program
+
+| Some valid patterns, such as a backreference inside a lookbehind
+| `errc::unsupported_regex`, with the reason
+| Write the pattern another way, or use another regex backend
+(<<json_schema-regex-judged>>)
+|===
 
 [#json_schema-differential]
 === Compared with other implementations

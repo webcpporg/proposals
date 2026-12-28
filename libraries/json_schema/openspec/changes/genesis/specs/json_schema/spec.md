@@ -1420,7 +1420,7 @@ Every public symbol SHALL have a Doc Comment, the MrDocs reference built strictl
 - **THEN** `b2 libs/json_schema/example` fails
 
 ### Requirement: Conformance on the page
-The conformance chapter SHALL give a table per dialect (required, optional and format tests, passed and known failures) computed by `doc/counts.py` from the pinned suite and the known-failure lists (passed is total minus listed, since the lists never lie), and every known failure with its reason; it MUST hold every deviation from the specification with its reason.
+The conformance chapter SHALL give a table per dialect (required, optional and format tests, passed and known failures) computed by `doc/counts.py` from the pinned suite and the known-failure lists (passed is total minus listed, since the lists never lie), and every known failure with its reason; it MUST hold every deviation from the specification with its reason. The table SHALL link each dialect's specification, the schemas that only the emitter refuses SHALL stand apart from the tests that fail, and the chapter MUST list what json_schema does not support, with what happens and what to do instead.
 
 #### Scenario: A new known failure
 - **WHEN** an entry is added to a known-failure list

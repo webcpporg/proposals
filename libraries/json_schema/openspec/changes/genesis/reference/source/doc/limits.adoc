@@ -260,6 +260,23 @@ invalid, one error of kind `work_limit` at the root in place of those collected
 until then. A valid instance whose annotations were asked for has no outcome
 then, but the error `errc::work_limit`: they are never missing in silence.
 
+The kind of the error tells an instance that could not be judged from a wrong
+one. Here the first budget is far too small for eight items, so that the same
+instance is rejected and then accepted:
+
+[source]
+----
+include::{examples}/json_schema_limits.cpp[tag=limits,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_limits.expected[]
+----
+
+The last instance is wrong within the same budget, so no limit would accept it.
+Where `is_valid` is `false`, `validate` says which of the two it was.
+
 A program that needs such instances raises the limit and validates again:
 
 [cols="1,2,2"]

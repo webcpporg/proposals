@@ -63,6 +63,11 @@ def table(title: str, kind: str, paths: 'list[pathlib.Path]') -> str:
     return '\n'.join([*lines, '|==='])
 
 
+def tagged(name: str, text: str) -> str:
+    """A text as a region that the page includes by name."""
+    return f'// tag::{name}[]\n{text}\n// end::{name}[]'
+
+
 def main() -> None:
     """Reads the lists and writes the section."""
     if len(sys.argv) < 3:
@@ -77,8 +82,10 @@ def main() -> None:
     verdicts = [path for path in lists if path not in round_trips]
     text = '\n\n'.join([
         NOTICE.rstrip('\n'),
-        table('Schemas that json_schema refuses, whose tests fail', 'compile_refusal', verdicts),
-        table('Schemas that the emitter refuses to write back', 'emit_refusal', round_trips)])
+        tagged('refused', table('Schemas that json_schema refuses, whose tests fail',
+                                'compile_refusal', verdicts)),
+        tagged('emitter', table('Schemas that the emitter refuses to write back',
+                                'emit_refusal', round_trips))])
     output.write_bytes((text + '\n').encode('utf-8'))
 
 
