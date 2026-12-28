@@ -83,3 +83,65 @@ This includes the new empty_pieces regression and 256 comparisons
 between Hash2 with an empty segment and BearSSL over the same bytes
 without the segment. The GCC sanitizer runs are recorded in
 [the header report](headers.md#empty-segments-under-sanitizers).
+
+## Source coverage at 1593487
+
+The Clang 24 native run with exceptions used the eleven programs plus
+the same three external driver executables and inputs as the GCC
+[coverage run](headers.md#coverage-with-the-external-profiles). All
+fourteen executables ran successfully, including the MLS vectors.
+This is an additional measurement. The GCC report remains separate.
+
+| llvm-cov category | Covered | Total | Percent |
+| --- | ---: | ---: | ---: |
+| Functions | 190 | 192 | 98.96 |
+| Instantiations | 642 | 661 | 97.13 |
+| Lines | 2019 | 2109 | 95.73 |
+| Regions | 1219 | 1290 | 94.50 |
+| Branches | 717 | 815 | 87.98 |
+
+The source branch count is below 90%. These are LLVM source mappings.
+The public declaration audit and GCC control flow arcs use different
+units. llvm-cov also warned of 153 mappings with mismatched data. Its
+-dump option identified zero as the requested function hash in all
+153 cases. The 43 distinct matching tree names are all present in
+the export. Merging without -sparse gave identical totals with 157
+warnings.
+
+To check the warning, a second run used an individual raw profile
+per executable, including its own external cases. Merging and
+exporting each executable with only its matching profile gave
+fourteen exports without warnings. In both sets of exports, keep the
+functions whose first filename is under include/webcpp/hash/trees/.
+Sum counts by header and mangled name. For each region add its source
+coordinates, file indices and kind to the key. For each branch also
+keep the true and false directions separate. The independent sums
+matched the combined export exactly for all 661 functions and
+instantiations, 7,639 region keys and 3,156 branch direction keys.
+No keys were missing in either direction. These are intermediate
+counts before llvm-cov groups template instantiations in its report.
+
+The SDK did not ship a native profiling archive. Its Emscripten runtime
+source produced version 10 raw profiles that llvm-profdata rejected.
+A minimal native smoke test passed with version 11 from the matching
+LLVM compiler-rt revision f718ebe873411a562ef6e5c27da36d75b7aaec98.
+Only the external build directory contained this runtime. Use the
+Linux compiler-rt profile archive matching the compiler. Compile each
+source with the Clang flags above and -O0 -fprofile-instr-generate
+-fcoverage-mapping. Link each object with the native Clang flags,
+the matching backend archive where applicable, -Wl,-u,__llvm_profile_runtime
+and the profiling archive. Set LLVM_PROFILE_FILE to an absolute path
+ending in /%m.profraw in an empty directory before running the programs.
+
+From libs/hash, put the matching LLVM tools on PATH. Set RAW to that
+directory and PROGRAMS to the fourteen executables as a Bash array.
+
+```bash
+llvm-profdata merge -sparse "$RAW"/*.profraw -o "$RAW/trees.profdata"
+objects=()
+for binary in "${PROGRAMS[@]}"; do
+    objects+=(-object "$binary")
+done
+llvm-cov report "${objects[@]:1}" -instr-profile="$RAW/trees.profdata" \
+    -show-instantiation-summary -sources "$PWD"/include/webcpp/hash/trees/*.hpp
+```

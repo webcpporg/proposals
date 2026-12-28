@@ -317,3 +317,29 @@ the separate GCC coverage build. All 121 callable overloads ran.
 The hash guide and reference build passed, including the rendered
 output and table checks. The four full configurations and runs.csv
 above describe the previous revision.
+
+## Regression after the empty segment correction
+
+At hash 1593487538738b23c9e8fa1416be825a8e9af143, the four fresh focused
+B2 runs passed all 212 targets. Each configuration passed 12 isolated
+headers, 11 programs in each of two exception modes and 19 example
+output comparisons. Each verify_lane.py check matched the dry run
+and confirmed the test executions. The official combined report passed.
+Its 53 HTML rows hold four result cells each. An initial scratch count
+used grep -c and counted rows. Counting the 212 individual cells by
+lane and checking their target names in verify.py confirmed the result.
+The [runs table](runs.csv) did not change when regenerated.
+
+| Configuration | SHA-256 of the local B2 XML |
+| --- | --- |
+| Native GCC | 58f8cf703f4fb44ff31ae759c57ea7ae112fefae37a9d48be2d6ebb811b13f6b |
+| WASIp2 | ccd1fbe965134fcb3b6986ff757195f88b9a091a356beb844fddc17a93637683 |
+| WASIp3 | 9f74c9bf9db078db3ad7eb8b10579d83af7432f1db2ae901a64cd375249c80b8 |
+| Emscripten on Node | 20f9d82d5def438efcafd375ef640725a4e2f5bed836475009180bf0228a4feb |
+
+The combined hash.html had SHA-256
+b449623b7491c3d4a2afc4e049e24cf788f4e9ec2ff1499c659fa794abbe68c4.
+The [supplemental Chromium check](own-lanes.md#chromium-at-1593487)
+passed all 41 programs. The WebCPP hash lint rules and formatting
+checks passed. The clang-tidy diagnostics described in headers.md
+and the independent native C failure remain open.

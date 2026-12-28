@@ -325,3 +325,50 @@ python3 tools/report/report.py --lane native="$out/native.xml" \
     --lane wasip2="$out/wasip2.xml" --lane wasip3="$out/wasip3.xml" \
     --lane emscripten="$out/emscripten.xml" --out "$out/four"
 ```
+
+## Chromium at 1593487
+
+Hash commit 1593487538738b23c9e8fa1416be825a8e9af143 passed an additional
+browser check. The official Emscripten launcher for hash runs Node.js.
+The [supplemental driver](verify_chromium.py) follows the in-memory
+Playwright approach in libs/data_formats/test/browser. It reads the two
+hash Jamfiles and relinks the debug objects as browser modules with the
+same exception modes, throw support and BearSSL archives. Node-specific
+filesystem options stay out of the browser link. No sources are recompiled.
+
+| Host | With exceptions | Without exceptions | Examples with checked output |
+| --- | ---: | ---: | ---: |
+| Chromium 156.0.8078.79 on Linux x86-64 | 11/11 | 11/11 | 19/19 |
+
+All 41 runs returned zero from main and reported one successful exit.
+Each test printed the Boost.Core success marker. All 19 examples matched
+their expected output. There were no page errors, unexpected requests
+or aborts. Each program ran in a fresh browser context with all resources
+served from memory and service workers blocked. These are supplemental
+executions of the same programs, separate from B2 totals. Firefox was
+unavailable. No Firefox verdict is implied.
+
+Use Python 3.12 with Playwright 1.62.0, Emscripten 6.0.11 and Chromium.
+From the superproject root, set REF to this reference directory, BIN to
+the webcpp/bin subdirectory of the completed Emscripten debug build and
+OUTPUT to a dedicated writable output directory. EMXX and CHROME can
+select the em++ and Chromium executables by absolute path.
+
+```sh
+python3 -B "$REF/verify_chromium.py" check "$BIN" "$OUTPUT"
+python3 -B "$REF/verify_chromium.py" relink "$BIN" "$OUTPUT"
+python3 -B "$REF/verify_chromium.py" run "$BIN" "$OUTPUT"
+```
+
+The initial Chromium launch failed when the sandbox denied setsockopt.
+Only the run step needed repeating on a host permitting Chromium startup.
+The driver rejected a missing object directory and a simulated change
+to the expected output after linking. It also checks the input and
+module digests before starting a browser. The generated reports stay
+in OUTPUT. Their paths and times are specific to the local run.
+
+| Artifact | SHA-256 |
+| --- | --- |
+| verify_chromium.py | 2fcf913b29e71ca8a526304773bcfbe93f058e87ebc6c2aa4426060b10938e68 |
+| linked.json | c6ad0e45248f5b7f579127a5b38d913afdbb59a34307266dd87d890b42e927f0 |
+| chromium.json | b1bb0e508c5941dd574c2b2fe4dd75dc5ce1c54d2720c5f06d9eef91d32528ff |
