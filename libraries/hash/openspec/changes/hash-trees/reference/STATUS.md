@@ -257,3 +257,18 @@ identify the new local B2 XML inputs, which include build details.
 | wasip3 trees | 088203ee35c62a797c420b4b73d913f6315b21c10b18530b7ad52b1072d8e25e |
 | emscripten trees | a166aa35dd9cbe6be43806b69d7c628e22dd0285b35b90e7f839061de7b7aa97 |
 | Native library at 39c0616 | c395e7e027e95410264bbdb768be8392ef4456de6ddb9be810619e9d9f5bc552 |
+
+## Full WebAssembly results at d11ab10
+
+The [full library checks](own-lanes.md#full-webassembly-regression)
+passed all 385 planned WASIp2, 386 WASIp3 and 344 Emscripten targets.
+The combined WebCPP report passed. The independent plan check matched
+each output path and confirmed the execution actions. The Emscripten
+results cover Node.js. The separate native C suite still blocks GEN-049.
+
+For GEN-049 and GEN-050, verify_lane_test.py first exposed two gaps
+in the initial path and verdict check. test_no_runtime_evidence accepted
+a missing execution and test_negative accepted a failure at the wrong
+step. Both failed with ValueError not raised. The verifier now checks
+the actions in each XML build. All seven verifier tests and the three
+full XML audits passed. See the reproduction commands in own-lanes.md.

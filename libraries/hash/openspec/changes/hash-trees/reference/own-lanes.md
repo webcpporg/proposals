@@ -190,3 +190,75 @@ __algorithm/unwrap_range.h:65 for Asio, Beast, WebRTC and Trystero.
 The superproject specifies a separately built MrDocs for Emscripten
 references in tools/ci/mrdocs-emscripten. That generator was unavailable.
 No failed generator invocation was retried with a different generator.
+
+## Full WebAssembly regression
+
+The three full library runs used hash d11ab102d661bcd26b6da8b98bad7f96055d58c2
+and webcpp d35ce63d8a9aa7797c204a83a7289ce2a5862759 on Debian 13 x86-64.
+The WASI SDK compiler was Clang 23.1.0 with Wasmtime 50.0.1. Emscripten
+6.0.11 used the configured Node.js 24.22.3 launcher. This run gives
+no browser verdict. The native run above used a different hash commit.
+
+| Verified B2 action | WASIp2 | WASIp3 | Emscripten |
+| --- | ---: | ---: | ---: |
+| Test program run | 203 | 203 | 208 |
+| Compile | 50 | 51 | 52 |
+| Compile diagnostic | 54 | 54 | 0 |
+| Expected compile failure | 0 | 0 | 1 |
+| Expected link failure | 8 | 8 | 10 |
+| Same program comparison | 5 | 5 | 5 |
+| Checked example output | 65 | 65 | 68 |
+| Total passed | 385 | 386 | 344 |
+
+The three B2 builds, three individual reports and combined report returned
+zero. For each lane the set of output paths in the XML matched the dry run.
+There were no extra, missing, repeated, skipped or failed planned outputs.
+Every run and example had one successful execution. The negative checks
+failed at the expected step. Across the three lanes there were 1,115
+target results, including 614 test program executions and 198 example
+comparisons. The full results include the tree tests, the examples and
+the trees_check benchmark correctness target. Do not add the 53 focused
+checks per lane again. The explicit upstream C suites are separate.
+
+### Reproduction and audit
+
+Use Bash in the configured superproject. Set REF to this proposal's
+reference directory. The optional timeout increases the WASI launch limit
+on a shared machine. Keep the build paths identical in each pair of
+invocations. The dry run lists scheduled outputs, including negative
+tests. An unselected declaration alone does not schedule an output.
+
+```bash
+set -eu
+export PYTHONPATH="$PWD/tools/report"
+export WEBCPP_WASIP2_TEST_TIMEOUT=2400 WEBCPP_WASIP3_TEST_TIMEOUT=2400
+export EMCC_CORES=1 BINARYEN_CORES=1
+python3 -B "$REF/verify_lane_test.py"
+out=bin/hash-regression
+mkdir -p "$out"
+check_hash_lane() {
+    local name=$1
+    shift
+    local args=(-a -j2 --user-config=.local/user-config.jam --dump-tests
+                --build-dir="$out/$name" "$@" libs/hash/test libs/hash/example)
+    b2 -n "${args[@]}" > "$out/$name-plan.log" 2>&1
+    b2 --out-xml="$out/$name.xml" "${args[@]}"
+    python3 tools/report/report.py --lane "$name=$out/$name.xml" --out "$out/$name-report"
+    python3 -B "$REF/verify_lane.py" "$name" "$out/$name-plan.log" "$out/$name.xml"
+}
+check_hash_lane wasip2 toolset=clang-wasip2 testing.launcher=tools/boost/asio-wasip2/run.sh
+check_hash_lane wasip3 toolset=clang-wasip3 testing.launcher=tools/boost/asio-wasip3/run.sh
+check_hash_lane emscripten toolset=emscripten
+python3 tools/report/report.py --lane wasip2="$out/wasip2.xml" \
+    --lane wasip3="$out/wasip3.xml" --lane emscripten="$out/emscripten.xml" --out "$out/all"
+```
+
+These SHA-256 digests identify the local reports. XML includes paths
+and timing data that can vary between builds.
+
+| Lane | XML | hash.html |
+| --- | --- | --- |
+| WASIp2 | 9b0cfc226ef807fe33732b0d152d562c0920c4e70386ded96f196ec2274c8ec8 | 12477668ca788afef8aac1ea2e600c5b0122f0fa6e79c497d5722623069dc51a |
+| WASIp3 | b0d1ad5bca9ab8ebf9f12b49e943674ab737fd5f88d351780a558a4755acb11a | 3f1f5737c7b6db4c808068e26ada428f7eb01777c1531db78737d54dfd872c2e |
+| Emscripten | 13e38f035e70fe66a243990c2a8061deb152ac2372afb9b667329b8d1184432c | dbef0ff756bac543b76098cefa1dbfd854dbebe884a1917c1d7bf85bfa93f312 |
+| Combined | Three inputs above | 0a62f7e8120247fbea08dc7a919f6d05071eb41696494ec96187689bf1fb15d7 |

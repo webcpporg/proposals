@@ -154,3 +154,16 @@ GEN-043 and GEN-044. A left sibling extends both log roots. A right
 sibling extends only the newer root. A shared reader checks whether
 multiproofs and consistency proofs contain the requested witness before
 advancing the iterator. Each verifier checks for trailing nodes.
+
+## Full lane evidence (GEN-049 and GEN-050)
+
+The official reporter judges every built target. A passing partial run can
+still omit a planned target. For a full library run, verify_lane.py takes
+a lane name, the matching dry-run log and the XML. Both B2 invocations
+use the same build directory and flags except for dry run and XML output.
+The verifier SHALL reject empty or repeated targets, a changed set of
+output paths, a failed verdict, more than one build per target, or a
+missing execution for a run or checked example. It SHALL check the failed
+step of a negative test. A target declared but inactive in this toolset
+has no verdict and is excluded. The check supplements the official
+report, which remains mandatory. It reads only local evidence.

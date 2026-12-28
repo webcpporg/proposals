@@ -146,7 +146,10 @@ exact((row['scenario_id'] for row in trace), expected, 'traceability')
 for row in trace:
     key = row['scenario_id']
     require(row['expected_result'] == dict(scenarios)[key], f'stale scenario {key}')
-    path = here / 'verify.py' if row['test_file'] == 'verify.py' else root / row['test_file']
+    local = row['test_file'] in ('verify.py', 'verify_lane_test.py')
+    path = (here if local else root) / row['test_file']
+    if local:
+        require((here / row['fixture']).is_file(), f'missing test {key} fixture')
     require(path.is_file() and row['test_name'] in path.read_text(), f'missing test {key}')
     require(row['header'] in headers, f'unknown header {key}')
     require(row['status'] in ('pass', 'fail', 'blocked', 'not_run'), f'bad status {key}')

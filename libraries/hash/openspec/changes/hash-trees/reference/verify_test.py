@@ -29,6 +29,12 @@ with TemporaryDirectory() as tmp:
     root = Path(tmp)
     ref = shutil.copytree(source, root / 'hash-trees') / 'reference'
     check(ref, None)
+    for filename in ['verify_lane.py', 'verify_lane_test.py']:
+        path = ref / filename
+        moved = path.rename(root / filename)
+        check(ref, 'missing test GEN-049')
+        moved.rename(path)
+    print('Rejected missing lane audit and tests')
     for filename, label in [('traceability.csv', 'traceability'), ('headers.csv', 'header matrix'),
                             ('runs.csv', 'emscripten'), ('symbols.csv', 'symbol matrix')]:
         path = ref / filename
