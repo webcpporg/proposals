@@ -114,13 +114,16 @@ public:
         }
     }
 
-    /** Names an unsupported value in its own document, without keeping paths for successful runs.
-     */
-    static diagnostic refusal(const exact_value& source, const boost::json::value& bad,
-                              std::string_view keyword, std::pmr::memory_resource& scratch) {
-        auto where = pointer_to(*source.root, bad, scratch);
-        if (!source.uri.empty()) {
-            make_absolute(where, source.uri);
+    /**
+     Names an unsupported value in its own document `root`, retrieved by `uri`, without keeping
+     paths for successful runs.
+    */
+    static diagnostic refusal(const boost::json::value& root, std::string_view uri,
+                              const boost::json::value& bad, std::string_view keyword,
+                              std::pmr::memory_resource& scratch) {
+        auto where = pointer_to(root, bad, scratch);
+        if (!uri.empty()) {
+            make_absolute(where, uri);
         }
         return make_diagnostic(errc::invalid_number, where, keyword);
     }

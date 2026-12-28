@@ -990,6 +990,8 @@ An instance `int64_t` or `uint64_t` SHALL be compared exactly. An instance doubl
 
 An instance that `parse` returned SHALL be judged by the numbers of its text: of each number that its double does not hold, the exact one, in every assertion and in equality. The schema's constants MUST then be the exact ones too, when the schema was compiled from what `parse` returned, and are doubles for a `boost::json::value`. A number that the traits cannot represent, and that an assertion needs, MUST be `errc::invalid_number` from `validate` and `false` from `is_valid`; one that no assertion needs changes nothing. `received()` stays the document's value.
 
+An infinity or a NaN in a `boost::json::value` says no number: Boost.JSON reads a number past every double as an infinity. An instance's MUST be `errc::invalid_number` from `validate`, and `false` from `is_valid`, where a bound, `multipleOf`, `type` with `integer` or a comparison with another number needs it, whatever applicator is around, so that `not` does not accept it; `where` MUST be its place, or that of the string whose content holds it. It is a `number` for `type`, and one that no assertion needs changes nothing. `validate` runs branches that `is_valid` does not, so it MAY answer the error where `is_valid` has a verdict without the number. A constant of the schema that is one equals no finite number. The check of a schema against its meta-schema MUST do the same.
+
 The page MUST say what each way to read an instance gives: that `boost::json::parse`'s default does not always find the nearest double, with the share measured; that `parse(...)->value` holds the doubles that JavaScript's `JSON.parse` gives; and that `parse` itself keeps the text's numbers.
 
 #### Scenario: Edges of the representations
@@ -1003,6 +1005,14 @@ The page MUST say what each way to read an instance gives: that `boost::json::pa
 #### Scenario: A number that the traits cannot hold
 - **WHEN** `{"items": {"minimum": 0}}` checks `[1e400]`, read by `parse`, under the default traits
 - **THEN** `validate` fails with `invalid_number`, `where` `/0` and `what` `minimum`, and `is_valid` answers `false`
+
+#### Scenario: An infinity under not
+- **WHEN** `{"items": {"not": {"minimum": 0}}}` checks `[1e400]`, read by `boost::json::parse`
+- **THEN** `validate` fails with `invalid_number`, `where` `/0` and `what` `minimum`, and `is_valid` answers `false`
+
+#### Scenario: An infinity whose number is not needed
+- **WHEN** `{"type": "number"}` and `{"not": {"type": "string"}}` check `1e400`, read by `boost::json::parse`
+- **THEN** both are valid
 
 ### Requirement: multipleOf without floating point
 `multipleOf` SHALL be `x % y == 0` for two integers; otherwise, with `x = cx * 10^ex` and `y = cy * 10^ey`, it MUST be decided exactly by modular arithmetic in 128 bits (a mulmod by doubling past them for `decimal128_t`), never by `fmod`.

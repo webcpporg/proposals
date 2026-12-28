@@ -25,6 +25,8 @@ of every version are on webcpp's index page.
 * Fixed the budget of work leaving out the names of members, and what a comparison read before it
   found a difference, so that a small instance could take far longer than its budget.
 * Fixed draft 4 taking `18446744073709551616.5`, read by `js::parse`, for an `integer`.
+* Fixed an infinity, which Boost.JSON reads `1e400` as, being accepted under `not`: an assertion
+  that needs its number is `errc::invalid_number`, as for a number that `js::parse` read.
 * Fixed the Boost regex backend accepting quantifiers beyond its supported range.
 * Fixed resource lookup for reserved escapes and dot segments in references and retrieval URIs,
   and the missing capacity error for overlong fragment-only references.

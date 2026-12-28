@@ -680,6 +680,13 @@ with a slice of the suite passing on every target.
     that a value written in braces is still a `boost::json::value`.
   - A number that an assertion needs and the traits cannot hold is `errc::invalid_number`, as in a
     schema; `is_valid` answers `false`. One that no assertion needs is nobody's business.
+  - So is an infinity or a NaN of a `boost::json::value` (owner, 2026-12-27; found in review), which
+    is what Boost.JSON makes of `1e400`: every numeric assertion failed on it, and so `not` accepted
+    it. Both ways to read it now say the same with the default traits. A constant that is one
+    equals no finite number, and is refused nowhere.
+  - `is_valid` may have a verdict where `validate` answers the error, since it does not run every
+    branch: `{"anyOf": [true, {"minimum": 0}]}` needs no number. It never accepts for a number that
+    it needed.
   - The exact constants of a schema count only for an instance read that way. For a
     `boost::json::value` they stay doubles, so that a number equals the constant of the same text.
   - The page has what was measured, over 300,000 random numbers of each form: Boost.JSON's default

@@ -88,7 +88,11 @@ than either.
 
 Of a document that `js::parse` read, a number that a keyword needs and
 `number_type` cannot hold is an error: `validate` answers `errc::invalid_number`
-with its place, and `is_valid` `false`. Nothing is rounded for the verdict. Two
+with its place, and `is_valid` `false`. Nothing is rounded for the verdict. The same
+goes for an infinity in a `boost::json::value`, which is what Boost.JSON makes of
+`1e400`, and for a NaN: neither says a number. One that no keyword needs changes
+nothing, so `1e400` is a `number`; and `validate`, which runs branches that `is_valid`
+skips, may answer the error where `is_valid` has a verdict without it. Two
 things still show the double: `received()`, whose value is the document's, and a
 number in a string whose content asserts (<<json_schema-content>>), which is read
 as a `boost::json::value`.

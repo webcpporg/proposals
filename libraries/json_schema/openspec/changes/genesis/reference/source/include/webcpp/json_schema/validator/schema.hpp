@@ -120,8 +120,9 @@ public:
      step budget of a pattern's search or its own budget of work, the instance is invalid, wherever
      in the schema that is, also where a failed subschema would make it valid. So it is where a
      pattern would search a string or a name that is not UTF-8, which it is never given. So it is
-     too when a user keyword answers an error, and, with exceptions, when the storage runs out:
-     @ref validate gives either of these two as its error.
+     too when a user keyword answers an error, when an assertion needs the number of an infinity or
+     a NaN, and, with exceptions, when the storage runs out: @ref validate gives each of these three
+     as its error.
 
      @param instance The instance.
      @param options The options; `is_valid` reads `max_depth`, `max_content_depth` and
@@ -191,7 +192,8 @@ public:
      Each run has the whole budget.
 
      A user keyword that answers an error ends the validation, wherever in the schema it is, also in
-     a branch that @ref is_valid does not reach.
+     a branch that @ref is_valid does not reach. So does an assertion that needs the number of an
+     infinity, which is what Boost.JSON makes of a number past every double, or of a NaN.
 
      With `options.what` past `collect::errors`, the outcome holds the annotations of the keywords
      of every node that passed, with its parents: the values of the meta-data, `format`, content
@@ -203,6 +205,8 @@ public:
      @param allocator The allocator of the outcome and of the validation's scratch.
      @return The outcome, which keeps the compiled schema alive; or an error, a user keyword's own,
      its code, with the keyword's location in the schema and its name,
+     @ref errc::invalid_number, with the place in the instance of an infinity or a NaN, or of the
+     string whose content holds it, and the keyword that needed its number,
      @ref errc::work_limit, which names nothing, for annotations the budget did not suffice for, or
      @ref errc::not_enough_memory, which names nothing, when the allocator threw `std::bad_alloc`,
      or a format's check or a user keyword did: whose memory ran out is not known.
@@ -218,8 +222,8 @@ public:
     /**
      Validates `instance`, read by @ref parse, its numbers those that its text writes.
 
-     It is as the other overload, but for an error of its own: a number that an assertion needs, and
-     that the traits' number type cannot hold, ends the validation, wherever in the schema it is.
+     It is as the other overload, but for the numbers: one that an assertion needs, and that the
+     traits' number type cannot hold, ends the validation, wherever in the schema it is.
      The errors' `received()` is the document's value, whose double may denote another number than
      the one judged.
 
@@ -420,8 +424,10 @@ private:
         end.out_of_work = run.out_of_work();
         end.erred = run.user_error();
         if (const auto bad = run.unsupported_number(); bad.value != nullptr) {
-            end.erred =
-                exact_numbers::refusal(*bad.source, *bad.value, bad.keyword, state.resource.get());
+            const bool kept = bad.source != nullptr;  // by js::parse, else it is the instance's
+            end.erred = exact_numbers::refusal(kept ? *bad.source->root : instance,
+                                               kept ? bad.source->uri : std::string_view{},
+                                               *bad.value, bad.keyword, state.resource.get());
         }
         run.take_documents(whole.documents);
         state.steps += run.steps();

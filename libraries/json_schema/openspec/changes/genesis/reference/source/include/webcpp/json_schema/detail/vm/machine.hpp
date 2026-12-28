@@ -58,6 +58,7 @@
 #include <algorithm>
 #include <array>
 #include <bit>
+#include <cmath>
 #include <compare>
 #include <cstddef>
 #include <cstdint>
@@ -148,11 +149,17 @@ struct machine_options {
     bool report_limit = false;
 };
 
-/** An exact-number assertion that could not be evaluated, regardless of its applicators. */
+/**
+ An assertion of a number that could not be evaluated, regardless of its applicators: one the traits
+ cannot represent, or an infinity or a NaN, which say no number.
+*/
 struct number_fault {
-    /** The unsupported number, in the instance or a meta-schema operand. */
+    /**
+     The unsupported number, in the instance or a meta-schema operand; of one in a content that
+     asserts, the instance's string that holds it.
+    */
     const boost::json::value* value = nullptr;
-    /** Its source for the diagnostic. */
+    /** Its source for the diagnostic; null when the value itself is no number, of the instance. */
     const exact_value* source = nullptr;
     /** The keyword that needed the number. */
     std::string_view keyword{};
@@ -297,6 +304,7 @@ public:
                 case next::fault: return false;
             }
             if (number_fault_.value != nullptr) {
+                place_fault();
                 return false;
             }
             if constexpr (!Sink::records) {
@@ -838,6 +846,10 @@ private:
                 return normalize(*exact->decimal).exponent >= 0;
             }
         }
+        if (is_non_finite(v)) {  // which number it was, or how it was written, nothing says
+            number_fault_ = {.value = &v, .source = nullptr};
+            return false;
+        }
         return is_integer_value(v, integer_by_value);
     }
 
@@ -847,22 +859,38 @@ private:
         return exact == nullptr && schema_numbers_ != nullptr ? schema_numbers_->find(v) : exact;
     }
 
-    /** As @ref number_of, but one the traits cannot represent only sets `unsupported`. */
+    /** Whether `v` is an infinity, as Boost.JSON reads a number past every double, or a NaN. */
+    static bool is_non_finite(const boost::json::value& v) noexcept {
+        const auto* const d = v.if_double();
+        return d != nullptr && !std::isfinite(*d);
+    }
+
+    /** As @ref number_of, but one that says no number it can only sets `unsupported`. */
     std::optional<decomposed> decimal_of(const boost::json::value& v,
                                          bool& unsupported) const noexcept {
         const exact_value* const exact = exact_of(v);
         if (exact == nullptr) {
+            unsupported = unsupported || is_non_finite(v);
             return decompose_value(v);
         }
         unsupported = unsupported || !exact->decimal;
         return exact->decimal;
     }
 
-    /** Decomposes a number, using the exact value of a parsed instance or operand when present. */
-    std::optional<decomposed> number_of(const boost::json::value& v) noexcept {
+    /**
+     Decomposes a number, using the exact value of a parsed instance or operand when present.
+
+     An infinity or a NaN `of_instance` is a fault as one the traits cannot represent is. A
+     schema's is only a number that no finite one equals.
+    */
+    std::optional<decomposed> number_of(const boost::json::value& v, bool of_instance) noexcept {
         const exact_value* const exact = exact_of(v);
         if (exact == nullptr) {
-            return decompose_value(v);
+            const std::optional<decomposed> finite = decompose_value(v);
+            if (!finite && of_instance && number_fault_.value == nullptr) {
+                number_fault_ = {.value = &v, .source = nullptr};
+            }
+            return finite;
         }
         if (!exact->decimal && number_fault_.value == nullptr) {
             number_fault_ = {.value = &v, .source = exact};
@@ -875,21 +903,35 @@ private:
         return instance_numbers_ != nullptr || schema_numbers_ != nullptr;
     }
 
-    /** Compares values recursively in the JSON data model, with an iterative walk. */
-    bool values_equal(const boost::json::value& a, const boost::json::value& b) {
-        if (!has_exact_numbers()) {
-            return equal(a, b, *resource_, equal_numbers, counted_reads{this});
+    /**
+     The value a fault is placed at: a number in a content has no place in the instance, and its
+     string has, which the first content that a frame waits for is of.
+    */
+    void place_fault() noexcept {
+        for (std::size_t i = 0; i + 1 < frames_.size(); ++i) {
+            if (plan_.code[frames_[i].pc].op == opcode::assert_content) {
+                number_fault_.value = frames_[i].instance;
+                return;
+            }
         }
+    }
+
+    /**
+     Compares values recursively in the JSON data model, with an iterative walk: `a` of the
+     instance, and `b` too when `both_of_instance`, else of the schema.
+    */
+    bool values_equal(const boost::json::value& a, const boost::json::value& b,
+                      bool both_of_instance = false) {
         return equal(
             a, b, *resource_,
-            [this](const boost::json::value& left,
-                   const boost::json::value& right) -> std::optional<bool> {
+            [this, both_of_instance](const boost::json::value& left,
+                                     const boost::json::value& right) -> std::optional<bool> {
                 if (!left.is_number() || !right.is_number()) {
                     return left.is_number() != right.is_number() ? std::optional(false)
                                                                  : std::nullopt;
                 }
-                const auto l = number_of(left);
-                const auto r = number_of(right);
+                const auto l = number_of(left, true);
+                const auto r = number_of(right, both_of_instance);
                 if (number_fault_.value != nullptr) {
                     return false;
                 }
@@ -911,26 +953,31 @@ private:
 
     /**
      As @ref in_enum, by the hash of `v`. The hashes are of the numbers the values hold, so where a
-     meta-schema check compares exact ones each value is compared instead.
+     meta-schema check compares exact ones each value is compared instead, and so it is where `v`
+     holds an infinity or a NaN: only a comparison says whether its number is needed.
     */
     bool in_hashed_enum(const instruction& in, const boost::json::value& v) {
         const auto table = std::span<const std::uint32_t>(plan_.operands).subspan(in.a);
         if (has_exact_numbers()) {
             return in_enum(table[0], in.b, v);
         }
-        return in_enum_table(
+        bool unsupported = false;
+        const bool found = in_enum_table(
             table, v,
-            [&](std::uint32_t id) { return values_equal(v, document_.value(ir::value_id{id})); },
-            *resource_, counted_reads{this});
+            [&](std::uint32_t id) {
+                return !unsupported && values_equal(v, document_.value(ir::value_id{id}));
+            },
+            *resource_, [&](const boost::json::value& n) { return decimal_of(n, unsupported); },
+            counted_reads{this});
+        return unsupported ? in_enum(table[0], in.b, v) : found;
     }
 
     /**
-     `multipleOf` and the four bounds, exactly. A value with no decomposition, a non-finite double
-     built in code, fails every one.
+     `multipleOf` and the four bounds, exactly. A number with no decomposition is the run's fault.
     */
     std::optional<error_kind> number_fails(const instruction& in, const boost::json::value& v) {
         const error_kind kind = number_kind(in.op);
-        const std::optional<decomposed> x = number_of(v);
+        const std::optional<decomposed> x = number_of(v, true);
         if (!x) {
             return kind;
         }
@@ -1017,8 +1064,8 @@ private:
 
     /**
      The first two equal items, by JSON equality, or nothing, also when the run is out of work or
-     needs a number that the traits cannot represent. Where one of those is, no hash is taken: only
-     a comparison says whether the number is needed.
+     needs a number that the traits cannot represent, or that is not finite. Where one of those is,
+     no hash is taken: only a comparison says whether the number is needed.
     */
     std::optional<item_pair> unique_pair(const boost::json::array& a) {
         const auto hash_of = [this](const boost::json::value& v) -> std::optional<std::uint64_t> {
@@ -1033,7 +1080,7 @@ private:
         return first_equal_items(
             a, *resource_,
             [this](const boost::json::value& x, const boost::json::value& y) {
-                return values_equal(x, y);
+                return values_equal(x, y, true);
             },
             hash_of, [this] { return number_fault_.value != nullptr || spent(); });
     }

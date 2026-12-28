@@ -175,7 +175,6 @@ void the_text_is_judged_and_not_the_double() {
 void an_integer_of_draft_4_is_one_by_its_text() {
     const std::string schema =
         R"({"$schema": "http://json-schema.org/draft-04/schema#", "type": "integer"})";
-    const std::string past_a_double = "1" + std::string(400, '0');  // an infinity
     const auto rows = std::to_array<row>({
         {.schema = schema, .instance = "18446744073709551616", .exact = true, .rounded = true},
         {.schema = schema, .instance = "-9223372036854775809", .exact = true, .rounded = true},
@@ -192,8 +191,6 @@ void an_integer_of_draft_4_is_one_by_its_text() {
             .exact = true,
             .rounded = true,
         },
-        {.schema = schema, .instance = past_a_double, .exact = true, .rounded = false},
-        {.schema = schema, .instance = "1e400", .exact = false, .rounded = false},
         {.schema = schema, .instance = "9007199254740993.0", .exact = false, .rounded = false},
         {.schema = schema, .instance = "1.0", .exact = false, .rounded = false},
         // its double says the same number, so the text is not kept: the deviation of the page
@@ -203,6 +200,10 @@ void an_integer_of_draft_4_is_one_by_its_text() {
         check<js::default_traits>(validator, r);
         check<wide_traits>(wide, r);
     }
+    // an infinity, of which only the text says how it was written (non_finite_test.cpp)
+    const auto compiled = validator.compile(boost::json::parse(schema));
+    BOOST_TEST(compiled->is_valid(*js::parse("1" + std::string(400, '0'))));
+    BOOST_TEST(!compiled->validate(*js::parse("1e400"))->valid());
 }
 
 /** A count of draft 4's is an integer too: its meta-schema and the loader ask the same. Its

@@ -193,8 +193,11 @@ private:
             return in_meta_schema(*ended.user, schema.read->custom);
         }
         if (const number_fault& unsupported = ended.number; unsupported.value != nullptr) {
-            return exact_values<Traits>::refusal(*unsupported.source, *unsupported.value,
-                                                 unsupported.keyword, resource.get());
+            const exact_value* const kept = unsupported.source;  // else it is the schema's
+            return exact_values<Traits>::refusal(kept != nullptr ? *kept->root : *schema.document,
+                                                 kept != nullptr ? kept->uri : schema.uri,
+                                                 *unsupported.value, unsupported.keyword,
+                                                 resource.get());
         }
         auto where = basic_string<Traits>(schema.pointer, rebind<char>(allocator_));
         if (!ended.out_of_work) {

@@ -148,6 +148,7 @@ webcpp.headers-alone json_schema : ../include : json_schema/dialects/*.hpp json_
 webcpp.run dialect : dialect_test.cpp ;
 webcpp.run parse : parse_test.cpp ;
 webcpp.run exact_instance : exact_instance_test.cpp ;
+webcpp.run non_finite : non_finite_test.cpp ;
 
 webcpp.headers-alone json_schema : ../include
   : json_schema/ir/ids.hpp json_schema/ir/keyword.hpp json_schema/ir/node.hpp json_schema/ir/document.hpp ;

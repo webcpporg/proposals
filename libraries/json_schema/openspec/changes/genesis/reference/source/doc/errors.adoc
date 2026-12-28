@@ -50,8 +50,9 @@ fixed: a value is never reused, and a new error takes the next one.
 (<<json_schema-vocabularies>>); `not_enough_memory`
 (<<json_schema-exhausted>>); `work_limit`, when the annotations of a valid
 instance were asked for and its budget did not suffice
-(<<json_schema-limit-reached>>); and `invalid_number`, for an instance that
-`js::parse` read (<<json_schema-instance-numbers>>). A build without exceptions, `WEBCPP_NO_EXCEPTIONS`
+(<<json_schema-limit-reached>>); and `invalid_number`, for a number that an
+assertion needs and nothing holds: an infinity, or one that `js::parse` read
+(<<json_schema-instance-numbers>>). A build without exceptions, `WEBCPP_NO_EXCEPTIONS`
 or `WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS`, has no `compile_or_throw`; every other
 call is the same in both, but where storage runs out.
 

@@ -12,7 +12,6 @@
 #include <webcpp/json_schema/detail/json/equal.hpp>
 #include <webcpp/json_schema/detail/json/hash.hpp>
 #include <webcpp/json_schema/detail/json/reads.hpp>
-#include <webcpp/json_schema/detail/numbers/decompose.hpp>
 #include <webcpp/json_schema/ir/ids.hpp>
 
 #include <boost/json/value.hpp>
@@ -111,16 +110,15 @@ template <class ValueOf>
  @param v The value.
  @param same What says whether `v` is the value an id names.
  @param scratch The resource of the scratch.
+ @param number_of The decimal that a number denotes, asked of each value of `v` (@ref hash).
  @param reads What is told of what the hash of `v` reads (reads.hpp).
  @return Whether it is.
 */
-template <class Same, class Reads>
+template <class Same, class NumberOf, class Reads>
 bool in_enum_table(std::span<const std::uint32_t> operands, const boost::json::value& v, Same same,
-                   std::pmr::memory_resource& scratch, Reads reads) {
+                   std::pmr::memory_resource& scratch, NumberOf number_of, Reads reads) {
     const std::uint64_t most = operands[1] | (std::uint64_t{operands[2]} << 32U);
-    const auto h = hash(
-        v, scratch, static_cast<std::size_t>(most),
-        [](const boost::json::value& n) { return decompose_value(n); }, reads);
+    const auto h = hash(v, scratch, static_cast<std::size_t>(most), number_of, reads);
     if (!h) {
         return false;  // heavier than every value of the enum
     }
