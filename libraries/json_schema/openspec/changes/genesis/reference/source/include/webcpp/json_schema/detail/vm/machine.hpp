@@ -250,7 +250,8 @@ public:
           name_kinds_(std::pmr::polymorphic_allocator<std::uint8_t>(&resource)),
           indices_(std::pmr::polymorphic_allocator<std::size_t>(&resource)),
           documents_(resource),
-          budget_(options_.work_budget != 0 ? options_.work_budget : default_work),
+          budget_(options_.work_budget != 0 ? std::min(options_.work_budget, most_work_budget)
+                                            : default_work),
           instance_location_(&resource),
           keyword_location_(&resource),
           absolute_location_(&resource),
@@ -566,8 +567,15 @@ private:
     /** Counts `n` steps more, which the next look at the budget sees. */
     void work(std::uint64_t n) noexcept { steps_ += n; }
 
-    /** Counts the steps that a function of the program's says it takes. */
-    void work_said(std::uint64_t n) noexcept { work(std::min(n, most_said_work)); }
+    /**
+     Counts the steps that a function of the program's says it takes; none once the budget is spent,
+     since the run ends, and several may be asked before it does.
+    */
+    void work_said(std::uint64_t n) noexcept {
+        if (steps_ <= budget_) {
+            work(std::min(n, most_said_work));
+        }
+    }
 
     /** Counts a name looked for among an object's members, or a member's among a schema's names. */
     void work_of_name(std::string_view name) noexcept { work(1 + text_work(name.size())); }
@@ -1034,7 +1042,7 @@ private:
         std::uint64_t taken = 0;
         const match_result found =
             counted_search<regex_policy>(plan_.regexes[index], text, allocator_, taken);
-        work(taken / regex_steps_per_step);
+        work_said(taken / regex_steps_per_step);
         return found;
     }
 

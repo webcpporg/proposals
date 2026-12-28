@@ -368,7 +368,8 @@ struct basic_validate_options {
 
      A schema of a few hundred bytes can ask for more work than any machine has, so there is no
      value for a validation without a budget. A higher one lets a validation that needs more finish,
-     and lets a hostile schema or instance take as much longer: raise it for those you trust.
+     and lets a hostile schema or instance take as much longer: raise it for those you trust. One
+     past 2^63 counts as 2^63.
 
      @see "Limits", in the guide.
     */

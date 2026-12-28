@@ -17,6 +17,7 @@
 #include <boost/json/value.hpp>
 #include <boost/system/result.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -385,6 +386,18 @@ void the_most_steps_do_not_wrap() {
         is_the_limit(*(*compiled)->validate(instance, {.work_budget = 1'000}), 1'000);
     }
     BOOST_TEST_EQ(calls, 0);
+
+    // Eight answers are more than any budget, the largest too, which counts as 2^63.
+    const boost::json::value eight = {"a", "b", "c", "d", "e", "f", "g", "h"};
+    for (const std::uint64_t budget : {std::uint64_t{1} << 62U, std::uint64_t{1} << 63U, most}) {
+        for (const auto* const compiled : {&format, &keyword}) {
+            calls = 0;
+            BOOST_TEST(!(*compiled)->is_valid(eight, {.work_budget = budget}));
+            BOOST_TEST_LT(calls, 4);
+            is_the_limit(*(*compiled)->validate(eight, {.work_budget = budget}),
+                         std::min(budget, std::uint64_t{1} << 63U));
+        }
+    }
 }
 
 /** As the format, a schema's patterns are not read past a budget. */
