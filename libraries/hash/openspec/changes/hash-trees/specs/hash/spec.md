@@ -236,8 +236,8 @@ together. The following identifiers bind the tests to these requirements.
 - **THEN** exclude by constraints
 
 #### Scenario: GEN-046 Two digest engines
-- **GIVEN** two digest engines
-- **WHEN** hash identical inputs
+- **GIVEN** two digest engines and a stream containing empty pieces
+- **WHEN** hash identical bytes including a zero-length piece after a partial block
 - **THEN** outputs agree
 
 #### Scenario: GEN-047 A fixed seed

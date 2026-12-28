@@ -292,3 +292,36 @@ and timing data that can vary between builds.
 | WASIp3 | b0d1ad5bca9ab8ebf9f12b49e943674ab737fd5f88d351780a558a4755acb11a | 3f1f5737c7b6db4c808068e26ada428f7eb01777c1531db78737d54dfd872c2e |
 | Emscripten | 13e38f035e70fe66a243990c2a8061deb152ac2372afb9b667329b8d1184432c | dbef0ff756bac543b76098cefa1dbfd854dbebe884a1917c1d7bf85bfa93f312 |
 | Combined | Three inputs above | 0a62f7e8120247fbea08dc7a919f6d05071eb41696494ec96187689bf1fb15d7 |
+
+## Four full configurations at d11ab10
+
+A fresh full native build used the same hash commit as the WebAssembly
+runs above. The four input files thus all describe
+d11ab102d661bcd26b6da8b98bad7f96055d58c2, before the empty-piece fix.
+The native rows again comprise 255 runs, 56 compilations, 10 expected
+link failures, six program comparisons and 74 checked examples.
+Both the official report and the native plan audit passed. Each
+scheduled output appeared exactly once. Of the 1,516 passing targets,
+869 ran test programs and 272 checked example output. The remaining
+375 checked compilation, diagnostics, linking or binary comparisons.
+These counts exclude the consumer harness and separate C suites.
+
+| Report | Passed | SHA-256 of hash.html |
+| --- | ---: | --- |
+| Native GCC 14.2.0 | 401 | 6fd77cbae4f48c735c968ae89c4f0b73a5af8c0d004e1d54986f740bc372ad87 |
+| Native, WASIp2, WASIp3 and Emscripten | 1516 | fe607ec31142987a5bf1174b02e29f26f2ee97fed534bed31c5c6eb4f2fa6d3c |
+
+The native XML had SHA-256
+36df497df804ac5452bd8c9b93e3ff7ac63f7386e9fc57855df8677efa580214.
+The HTML is identical to the previous native report because the test
+names and verdicts did not change. The XML records the fresh build.
+
+Continue the reproduction above. The local native run used four workers
+instead of two.
+
+```bash
+check_hash_lane native toolset=gcc
+python3 tools/report/report.py --lane native="$out/native.xml" \
+    --lane wasip2="$out/wasip2.xml" --lane wasip3="$out/wasip3.xml" \
+    --lane emscripten="$out/emscripten.xml" --out "$out/four"
+```

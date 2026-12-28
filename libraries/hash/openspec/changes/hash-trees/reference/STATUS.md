@@ -279,3 +279,41 @@ The [complete consumer run](own-lanes.md#complete-consumer-run-at-d11ab10)
 passed all 122 cases across the four toolsets. This includes 29 checked
 program executions and 93 expected build failures. The native upstream
 C test failure under GEN-049 remains a separate issue.
+
+## Four full configurations at d11ab10
+
+The [full native rerun and combined report](own-lanes.md#four-full-configurations-at-d11ab10)
+passed all 1,516 planned targets at the same hash revision. Native
+contributed 401, WASIp2 385, WASIp3 386 and Emscripten with Node 344.
+The separate native sodium_misuse failure still blocks GEN-049.
+The acceptance inventory contains 149 passing scenarios and one blocked
+scenario. The 1,516 checks measure build and execution coverage separately.
+
+## GEN-046 and MLS-007 at 1593487
+
+UBSan stopped the native trees_mls test at a zero-length copy from
+a null pointer when hashing a blank leaf. An empty span followed an
+already buffered header. Hash commit
+1593487538738b23c9e8fa1416be825a8e9af143 reuses hash's nonnull helper
+for each piece. A tuple digest still receives one update per element.
+No Boost source or backend changed.
+
+Before the fix, build test/trees_frontier_test.cpp with the flags from
+First tests and run it. The new empty_pieces case failed two assertions.
+The checking engine rejected the null source and recorded zero of five
+updates. Adding -g1 -O0 -fno-sanitize-recover=all -fsanitize=undefined
+also reproduced the null argument at boost/hash2/detail/memcpy.hpp:32.
+After the fix both tests passed. A separate native XKCP TupleHash128
+check distinguished zero, one and two empty pieces and confirmed that
+a zero-length span with storage and a default empty span agree.
+
+[Clang](clang.md#empty-segment-regression) passed all 22 executions.
+The [GCC sanitizer runs](headers.md#empty-segments-under-sanitizers)
+also passed. Each mode checked the ten MLS math trees, all 98 validation
+trees with 3,178 hashes and 3,178 resolutions, 219 SHA-256 blank leaves,
+five operations, seven mls-rs roots and seven modifications, plus one
+mls_stuff update. The profile, Utreexo and MS-SMT drivers passed in
+the separate GCC coverage build. All 121 callable overloads ran.
+The hash guide and reference build passed, including the rendered
+output and table checks. The four full configurations and runs.csv
+above describe the previous revision.

@@ -74,3 +74,12 @@ for source in test/trees*_test.cpp; do
   done
 done
 ```
+
+## Empty segment regression
+
+The same native Clang procedure at hash
+1593487538738b23c9e8fa1416be825a8e9af143 passed all 22 executions.
+This includes the new empty_pieces regression and 256 comparisons
+between Hash2 with an empty segment and BearSSL over the same bytes
+without the segment. The GCC sanitizer runs are recorded in
+[the header report](headers.md#empty-segments-under-sanitizers).

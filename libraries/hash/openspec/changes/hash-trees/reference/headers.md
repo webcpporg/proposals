@@ -147,13 +147,16 @@ mkdir "$COV"
 cp "$out"/trees*.gcov.json.gz "$COV/"
 ```
 
-The measured totals were 1,341 of 1,356 lines, 643 of 660 generated
-functions and 3,159 of 5,400 GCC branch arcs. The 98.89% line result
+The measured totals were 1,343 of 1,358 lines, 644 of 661 generated
+functions and 3,166 of 5,412 GCC branch arcs. The 98.90% line result
 exceeds 95%. The 58.50% raw branch result leaves the 90% reachable
-branch goal unproven. All arcs remain in the denominator. GCC marked
-1,055 as throw arcs, two of which were taken. Another 1,188 missed
-arcs have no throw flag. Each distinct specialization can add its own
-arcs even when the public declaration has already been exercised.
+branch goal unproven. All arcs remain in the denominator. The script
+groups arcs by header, line, specialization and branch index. Of the
+2,246 missed groups, 1,055 always have the GCC throw flag, 1,190
+never have it and one has differing flags across builds. Three more
+groups with differing flags have a hit. The mixed groups occur at
+hash_tree.hpp line 301 and proof.hpp line 192. Each specialization can
+add its own arcs even when the public declaration has already run.
 
 The uncovered lines include an incompatible forest update, a failed
 recompute coordinate, read and write errors during snapshot copying,
@@ -162,3 +165,34 @@ value. The latter two protect internal invariants. The ordinary public
 operations do not expose setters for corrupting those invariants.
 GCC also attributed misses to closing braces in consistency.hpp and
 proof.hpp and to range constructors in topology.hpp. These are retained in the report.
+
+## Empty segments under sanitizers
+
+At hash 1593487538738b23c9e8fa1416be825a8e9af143, all eleven test
+sources above passed in both modes with GCC 14.2.0 and UBSan. Twenty
+of the 22 executions also used ASan with leak detection. The allocation
+counter replaces the allocator and ran under UBSan alone. For the
+sparse tests the existing WEBCPP_TEST_SPARSE_SANITIZER switch disabled
+allocation interposition in both ASan builds. The normal builds still
+checked allocations. BearSSL was the existing uninstrumented archive
+for the matching mode.
+
+Use the native include flags above. Replace --coverage with -g1
+-fno-omit-frame-pointer -fno-sanitize-recover=all -no-pie and
+-fsanitize=address,undefined. For trees_allocation use
+-fsanitize=undefined alone. For trees_sparse also define
+WEBCPP_TEST_SPARSE_SANITIZER. The second mode adds -fno-exceptions
+-fno-rtti and links ../../tools/throw_exception.cpp compiled with UBSan.
+Run the programs and the MLS vector driver in both modes with
+ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 and
+UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 on a host that
+permits LeakSanitizer to inspect threads.
+
+The Clang 23 format check passed on the three changed C++ files.
+The project clang-tidy configuration passed a translation unit
+including trees.hpp alone. Direct analysis of both changed tests
+still reports possible exception escape through Boost.System's
+result access in main, despite the preceding result checks. It also
+reports two optional accesses in basic_frontier::root where the
+corresponding count bit implies an occupied peak. These four
+diagnostics remain open. No checks were disabled.

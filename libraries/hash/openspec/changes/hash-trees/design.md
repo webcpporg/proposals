@@ -44,6 +44,10 @@ traits. The policy, position and storage need no shared base class.
 
 * hash_pieces<Digest,Size,Backend>(byte_pieces) streams bytes into a fixed
   array. Pairing and domain separation belong to policy functions.
+  GEN-046 and MLS-007 require one update per piece, including empty
+  spans. The data pointer passed to the engine must be non-null even
+  at length zero. Stream digests see no additional bytes. TupleHash
+  preserves an empty element, and an empty list makes no update call.
 * basic_frontier<C,Levels> owns one optional peak per bit. append(value,policy)
   stages a carry before publication. append_range retains successful prefixes.
   peak(height), roots(), root(policy), size(), capacity(), empty(), clear()

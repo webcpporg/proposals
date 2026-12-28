@@ -178,7 +178,7 @@ trees/hash_tree.hpp,call,compare_roots,459,trees
 trees/hash_tree.hpp,call,diff,472,trees
 trees/hash_tree.hpp,call,find_first_difference,505,trees
 trees/hash_tree.hpp,call,copy_changed_nodes,528,trees
-trees/policies.hpp,call,hash_pieces,31,trees_allocation trees_backends trees_forest trees_frontier trees_mls trees_mssmt trees_profiles
+trees/policies.hpp,call,hash_pieces,36,trees_allocation trees_backends trees_forest trees_frontier trees_mls trees_mssmt trees_profiles
 trees/sparse.hpp,concept,sparse_policy,41,
 trees/sparse.hpp,type,sparse_node,61,
 trees/sparse.hpp,field,sparse_node::value,63,
