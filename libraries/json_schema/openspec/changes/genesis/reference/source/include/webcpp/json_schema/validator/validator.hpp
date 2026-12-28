@@ -34,6 +34,7 @@
 #include <webcpp/json_schema/validator/options.hpp>
 #include <webcpp/json_schema/validator/schema.hpp>
 
+#include <boost/assert/source_location.hpp>
 #include <boost/json/value.hpp>
 
 #include <array>
@@ -253,7 +254,11 @@ public:
     [[nodiscard]] schema_type compile_or_throw(const boost::json::value& schema,
                                                const compile_options& options = compile_options(),
                                                allocator_type allocator = {}) const {
-        return compile(schema, options, allocator).value();
+        auto compiled = compile(schema, options, allocator);
+        if (!compiled) {
+            throw_exception_from_error(compiled.error(), BOOST_CURRENT_LOCATION);
+        }
+        return *std::move(compiled);
     }
 #endif
 

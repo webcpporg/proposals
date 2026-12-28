@@ -39,6 +39,7 @@ of every version are on webcpp's index page.
 * Fixed the count of a validation's steps starting again from 0 when a budget near the largest let a
   function of the program's say as many.
 * Fixed the error of `patternProperties` naming a member once for each pattern whose schema it fails.
+* Fixed an exception of the program's allocator being taken for the limit of a pattern's search.
 * Fixed the Boost regex backend accepting quantifiers beyond its supported range.
 * Fixed resource lookup for reserved escapes and dot segments in references and retrieval URIs,
   and the missing capacity error for overlong fragment-only references.

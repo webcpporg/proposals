@@ -73,9 +73,9 @@ struct basic_user_keyword {
     /**
      Decides an instance: true when it satisfies the keyword.
 
-     A validation asks it once for each value of a type in `applies_to` it applies the keyword to;
-     @ref basic_schema::validate may run twice. An error is an operational failure: it ends the
-     validation, `validate` returns it as its result's error, with the keyword's location, and
+     A run asks it once for each value of a type in `applies_to` it applies the keyword to, and
+     @ref basic_schema::validate may take three runs. An error is an operational failure: it ends
+     the validation, `validate` returns it as its result's error, with the keyword's location, and
      `is_valid` answers `false`.
     */
     boost::compat::function_ref<boost::system::result<bool>(const user_call&)> validate;

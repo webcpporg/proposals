@@ -416,6 +416,24 @@ void it_is_asked_once() {
     BOOST_TEST_EQ(asked, 3);
 }
 
+// At a depth limit, and with alternatives that failed, `validate` runs three times, and never more.
+void it_is_asked_three_times_at_most() {
+    int asked = 0;
+    auto count = [&asked](const js::user_call& /*call*/) -> boost::system::result<bool> {
+        ++asked;
+        return true;
+    };
+    const std::array counted{keyword{.name = "counted", .check = anything, .validate = count}};
+    const std::array v{vocabulary{.uri = "urn:counted", .keywords = counted}};
+    const js::schema s = compiled(R"({
+        "counted": true, "anyOf": [{"type": "string"}], "not": {"items": {"items": true}}
+    })",
+                                  {.vocabularies = v});
+    const auto outcome = s.validate(boost::json::parse("[[1]]"), {.max_depth = 1});
+    BOOST_TEST(outcome.has_value() && !outcome->valid());
+    BOOST_TEST_EQ(asked, 3);
+}
+
 std::string meta(std::string_view uri, std::string_view vocabularies,
                  std::string_view dialect = "https://json-schema.org/draft/2020-12/schema") {
     return R"({"$schema": ")" + std::string(dialect) + R"(", "$id": ")" + std::string(uri) +
@@ -906,6 +924,7 @@ int main() {
     a_value_it_refuses();
     what_it_annotates();
     it_is_asked_once();
+    it_is_asked_three_times_at_most();
     active_only_where_declared();
     names_that_are_taken();
     names_that_are_free_where_the_other_is_off();

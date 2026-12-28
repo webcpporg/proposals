@@ -136,3 +136,7 @@ compile checks its schema against, holds two patterns: 27 global allocations
 for each compile, or for the first one given a registry. A custom meta-schema
 that refers to it costs them in every compile, since no registry keeps it. A
 schema without a pattern allocates nothing globally itself.
+
+The regex policy `per_thread_copy` adds an exception of its own: each thread keeps
+its copies of the patterns on the program's heap, whatever its policy, up to the
+number of its `Slots`, and gives them back when the thread ends.

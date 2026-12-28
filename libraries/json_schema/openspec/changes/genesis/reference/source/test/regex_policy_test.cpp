@@ -427,6 +427,14 @@ void a_refused_feature_and_the_limits_are_unsupported() {
     BOOST_TEST(by_backend.what.starts_with("refuse ("));
 }
 
+void a_text_is_compiled_once() {
+    compiles = 0;
+    const auto r = compile_with<partly_verified>(
+        R"({"pattern": "ab", "items": {"pattern": "ab"}, "patternProperties": {"ab": true}})");
+    BOOST_TEST(r.code == std::nullopt);
+    BOOST_TEST_EQ(compiles, 1U);
+}
+
 void each_reason_is_accepted_apart() {
     const std::string schema = R"({"pattern": "(?<=ab?)c"})";
     const auto unverified = compile_with<partly_verified>(schema);
@@ -499,6 +507,7 @@ int main() {
     a_copy_a_search_compiles_counts();
     invalid_comes_before_any_backend();
     a_refused_feature_and_the_limits_are_unsupported();
+    a_text_is_compiled_once();
     each_reason_is_accepted_apart();
     a_dangerous_note_is_one_line();
     explain_notes_the_clamp_once();

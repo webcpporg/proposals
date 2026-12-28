@@ -81,6 +81,19 @@ void different_items_are_not_compared_with_each_other() {
     BOOST_TEST_LT(found.compared, 100U);  // not the 1,999,000 pairs
 }
 
+/** Every pair of them would be 199,990,000 comparisons, far past the default budget. */
+void many_different_items_are_within_the_budget() {
+    boost::json::array items;
+    for (int i = 0; i < 20'000; ++i) {
+        items.push_back(boost::json::value{{"id", i}, {"name", "one"}});
+    }
+    const js::validator validator;
+    const auto schema = validator.compile(boost::json::parse(R"({"uniqueItems": true})"));
+    const boost::json::value instance(std::move(items));
+    BOOST_TEST(schema->is_valid(instance));
+    BOOST_TEST(schema->validate(instance)->valid());
+}
+
 void the_first_pair_is_the_one_every_pair_gives() {
     const auto texts = std::to_array<std::string_view>({
         "[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 2.0, 1.0]",
@@ -149,6 +162,7 @@ void the_error_names_the_first_pair() {
 
 int main() {
     different_items_are_not_compared_with_each_other();
+    many_different_items_are_within_the_budget();
     the_first_pair_is_the_one_every_pair_gives();
     random_arrays_agree_with_every_pair();
     a_search_told_to_stop_finds_nothing();

@@ -6,15 +6,19 @@
 
 // Hostile input as values, never a crash (spec 16.5, the deep-input ruling, the reviewer's
 // reproductions): text nested deeper than the parser's bound, a schema nested past the compile's,
-// instances nested 100,000 levels, and runaway or deeply nested patterns. Every deep value is
+// instances nested 100,000 levels, runaway or deeply nested patterns, and items chosen for their
+// hashes. Every deep value is
 // built in code, never parsed from text deeper than the bound.
 
 #include <webcpp/json_schema.hpp>
+#include <webcpp/json_schema/detail/json/hash.hpp>
 
 #include <boost/core/lightweight_test.hpp>
 #include <boost/json.hpp>
 
 #include <cstddef>
+#include <cstdint>
+#include <memory_resource>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -192,6 +196,89 @@ void many_ways_to_one_schema() {
     BOOST_TEST(ways.has_value());
 }
 
+// The hash of an array is the sum of its parts', each a step that can be undone: what `spread` and
+// `followed_by` (hash.hpp) make, back to what they were given.
+constexpr std::uint64_t inverse_of(std::uint64_t odd) noexcept {
+    std::uint64_t x = odd;  // right in 3 bits, then in twice as many each time
+    for (int i = 0; i < 5; ++i) {
+        x *= 2 - (odd * x);
+    }
+    return x;
+}
+
+constexpr std::uint64_t unshifted(std::uint64_t x, unsigned by) noexcept {
+    std::uint64_t out = x;
+    for (unsigned done = by; done < 64; done += by) {
+        out = x ^ (out >> by);
+    }
+    return out;
+}
+
+constexpr std::uint64_t gathered(std::uint64_t x) noexcept {
+    x = unshifted(x, 31) * inverse_of(0x94D0'49BB'1331'11EBU);
+    x = unshifted(x, 27) * inverse_of(0xBF58'476D'1CE4'E5B9U);
+    return unshifted(x, 30);
+}
+
+static_assert(gathered(js::detail::spread(20261228)) == 20261228);
+
+constexpr std::uint64_t golden = 0x9E37'79B9'7F4A'7C15U;
+
+/** What `next` followed, when it made `hash`. */
+constexpr std::uint64_t before(std::uint64_t hash, std::uint64_t next) noexcept {
+    return gathered(hash) - golden - js::detail::spread(next);
+}
+
+/** `count` arrays of two integers, each different, whose hashes are all one. */
+boost::json::array arrays_of_one_hash(std::size_t count) {
+    namespace d = js::detail;
+    std::pmr::monotonic_buffer_resource scratch;
+    const std::uint64_t place =
+        d::followed_by(0, static_cast<std::uint64_t>(d::hashed_kind::array));
+    const std::uint64_t second = d::followed_by(d::followed_by(place, 1),
+                                                static_cast<std::uint64_t>(d::hashed_kind::number));
+    boost::json::array out;
+    for (std::uint64_t first = 1; out.size() < count; ++first) {
+        // The hash of [first, 0], whose second item is taken off, and its place, leaves the
+        // first's.
+        const std::uint64_t zero = d::hash_number(second, *d::decompose_value(0));
+        const boost::json::value with_zero = {first, 0};
+        const std::uint64_t others = d::hash(with_zero, scratch)->bits - zero;
+        // The second item must add up to 1: undo its sign, its exponent and its high word.
+        const std::uint64_t low = before(before(before(1 - others, 0), 0), 0);
+        const std::uint64_t item = gathered(gathered(low) - second - golden);
+        if (item % 10 != 0) {  // else its decimal has an exponent
+            out.push_back({first, item});
+        }
+    }
+    return out;
+}
+
+void hashes_made_equal_end_at_the_budget() {
+    std::pmr::monotonic_buffer_resource scratch;
+    boost::json::array items = arrays_of_one_hash(2'000);
+    for (const boost::json::value& item : items) {
+        if (!BOOST_TEST_EQ(js::detail::hash(item, scratch)->bits, 1U)) {
+            return;  // the hash changed, and what undoes it must
+        }
+    }
+    const auto schema = validator.compile(boost::json::parse(R"({"uniqueItems": true})"));
+    const boost::json::value few(boost::json::array(items.begin(), items.begin() + 100));
+    const boost::json::value many(std::move(items));
+    BOOST_TEST(schema->is_valid(few));  // each compared with each other, and none equal
+    BOOST_TEST(!schema->is_valid(many, {.work_budget = 1'000'000}));
+    const auto outcome = schema->validate(many, {.work_budget = 1'000'000});
+    if (BOOST_TEST_EQ(outcome->errors().size(), 1U)) {
+        BOOST_TEST(outcome->errors()[0].kind() == js::error_kind::work_limit);
+    }
+    // As many others, whose hashes nobody chose, take far less.
+    boost::json::array others;
+    for (int i = 0; i < 2'000; ++i) {
+        others.push_back({i, i});
+    }
+    BOOST_TEST(schema->is_valid(boost::json::value(std::move(others)), {.work_budget = 1'000'000}));
+}
+
 }  // namespace
 
 int main() {
@@ -204,5 +291,6 @@ int main() {
     many_dynamic_references_and_anchors();
     a_long_cycle_is_a_value();
     many_ways_to_one_schema();
+    hashes_made_equal_end_at_the_budget();
     return boost::report_errors();
 }

@@ -13,8 +13,12 @@
 #include <boost/json/value.hpp>
 #include <boost/system/result.hpp>
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <string>
+#include <string_view>
+#include <utility>
 
 namespace js = webcpp::json_schema;
 
@@ -33,6 +37,61 @@ std::string plan(std::string_view schema, const js::compile_options& options = {
     std::pmr::monotonic_buffer_resource scratch;
     return std::string(
         js::detail::explain(*document, *compiled, js::detail::plan_list::record, scratch));
+}
+
+// An opcode's number is fixed: one added takes a number of its own, and none is used again.
+void the_numbers_of_the_opcodes() {
+    constexpr auto first = std::to_array<std::string_view>({
+        "ret",
+        "type_guard",
+        "fail",
+        "assert_type",
+        "assert_const",
+        "assert_enum",
+        "assert_multiple_of",
+        "assert_maximum",
+        "assert_exclusive_maximum",
+        "assert_minimum",
+        "assert_exclusive_minimum",
+        "assert_length",
+        "assert_pattern",
+        "assert_item_count",
+        "assert_unique",
+        "assert_property_count",
+        "assert_required",
+        "assert_dependent_required",
+        "all_of",
+        "any_of",
+        "one_of",
+        "not",
+        "if_then_else",
+        "loop_properties",
+        "loop_property_names",
+        "loop_dependent_schemas",
+        "loop_items",
+        "loop_contains",
+        "jump",
+        "dynamic_jump",
+    });
+    constexpr auto later = std::to_array<std::pair<unsigned, std::string_view>>({
+        {32, "annotate"},
+        {34, "loop_unevaluated_properties"},
+        {35, "loop_unevaluated_items"},
+        {36, "assert_format"},
+        {37, "call_user"},
+        {38, "assert_content"},
+        {39, "assert_enum_hash"},
+        {40, "assert_type_and_guard"},
+    });
+    std::array<std::string_view, 256> names{};
+    names.fill("unknown");
+    std::ranges::copy(first, names.begin());
+    for (const auto& [number, name] : later) {
+        names.at(number) = name;
+    }
+    for (std::size_t n = 0; n < names.size(); ++n) {
+        BOOST_TEST_EQ(js::detail::opcode_name(static_cast<js::detail::opcode>(n)), names.at(n));
+    }
 }
 
 void assertions_are_guarded_by_type() {
@@ -647,6 +706,7 @@ void unevaluated_marks_its_scope() {
 }  // namespace
 
 int main() {
+    the_numbers_of_the_opcodes();
     assertions_are_guarded_by_type();
     blocks_follow_a_breadth_first_walk();
     a_reference_is_a_jump();

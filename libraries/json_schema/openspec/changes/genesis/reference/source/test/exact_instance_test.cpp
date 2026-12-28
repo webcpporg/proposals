@@ -285,6 +285,18 @@ void the_options_are_the_same() {
     BOOST_TEST(schema->validate({{"a", 1}})->valid());
 }
 
+// The specification's own number: its double is that of 0.1.
+void a_bound_past_the_precision_of_a_double() {
+    const auto text = js::parse<wide_traits>(R"({"minimum": 0.10000000000000000001})");
+    const auto exact = wide.compile(*text);
+    const auto rounded = wide.compile(text->value);
+    if (BOOST_TEST(exact.has_value() && rounded.has_value())) {
+        BOOST_TEST(!exact->is_valid(*js::parse<wide_traits>("0.1")));
+        BOOST_TEST(exact->is_valid(*js::parse<wide_traits>("0.10000000000000000001")));
+        BOOST_TEST(rounded->is_valid(*js::parse<wide_traits>("0.1")));
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -295,6 +307,7 @@ int main() {
     a_count_of_draft_4_is_one_by_its_text<wide_traits>(wide, js::errc::meta_schema_violation,
                                                        "type");
     a_long_enum_and_many_items_are_exact_too();
+    a_bound_past_the_precision_of_a_double();
     a_number_too_long_is_an_error();
     the_outcome_points_into_the_document();
     the_options_are_the_same();

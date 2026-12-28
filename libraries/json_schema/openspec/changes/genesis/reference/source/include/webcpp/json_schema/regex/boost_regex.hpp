@@ -34,7 +34,6 @@
 #include <iterator>
 #include <memory>
 #include <memory_resource>
-#include <stdexcept>
 #include <string_view>
 #include <vector>
 
@@ -429,8 +428,8 @@ private:
 #ifndef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
         try {
             found = boost::regex_search(first, last, m, re.program(), boost::match_default);
-        } catch (const std::runtime_error&) {
-            // boost::regex_error: error_stack or error_complexity, Boost's own caps.
+        } catch (const boost::regex_error&) {
+            // error_stack or error_complexity, Boost's own caps; the rest is the allocator's.
             return match_result::limit;
         }
 #else

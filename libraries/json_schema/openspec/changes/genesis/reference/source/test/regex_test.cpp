@@ -31,6 +31,7 @@
 #include <iostream>
 #include <memory_resource>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -419,6 +420,35 @@ void any_validation_allocator_holds_the_search() {
     BOOST_TEST_EQ(validation.allocations, before);
 }
 
+#ifndef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
+/** A resource of the program's that fails in its own way. */
+class failing_resource final : public std::pmr::memory_resource {
+    void* do_allocate(std::size_t /*bytes*/, std::size_t /*alignment*/) override {
+        throw std::runtime_error("the program's");
+    }
+
+    void do_deallocate(void* /*p*/, std::size_t /*bytes*/, std::size_t /*alignment*/) override {}
+
+    [[nodiscard]] bool do_is_equal(const std::pmr::memory_resource& other) const noexcept override {
+        return this == &other;
+    }
+};
+#endif
+
+// Only Boost's own caps are a limit: what the program's allocator raises is the program's.
+void what_an_allocator_raises_goes_through() {
+#ifndef WEBCPP_JSON_SCHEMA_NO_EXCEPTIONS
+    std::string groups;  // more results than fit inline
+    for (int i = 0; i < 20; ++i) {
+        groups += "(a)";
+    }
+    const auto re = js::boost_regex::compile(groups + "\\1", alloc{}, 0);
+    failing_resource memory;
+    BOOST_TEST_THROWS((void)js::boost_regex::search(*re, std::string(21, 'a'), alloc(&memory)),
+                      std::runtime_error);
+#endif
+}
+
 /** `a` inside `depth` groups. */
 std::string nested(std::size_t depth) {
     std::string pattern;
@@ -621,6 +651,7 @@ int main() {
     the_traits_are_lexical_s_classes();
     storage_goes_where_it_is_told();
     any_validation_allocator_holds_the_search();
+    what_an_allocator_raises_goes_through();
     the_limits_are_the_options<js::boost_regex>();
     the_limits_are_the_options<js::serialised<js::boost_regex>>();
     the_limits_are_the_options<js::pool<js::boost_regex, 2>>();

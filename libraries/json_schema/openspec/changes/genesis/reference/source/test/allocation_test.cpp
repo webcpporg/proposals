@@ -571,6 +571,36 @@ void patterns_on_long_subjects() {
     BOOST_TEST_EQ(memory.validation.live, 0U);
 }
 
+struct copying_traits : js::default_traits {
+    using regex_policy = js::per_thread_copy<js::boost_regex>;
+};
+
+// The stated exception of `per_thread_copy`: a thread's copy of a pattern is on the program's heap,
+// made by its first search of the pattern and kept for the next.
+void a_thread_s_copies_are_the_program_s() {
+    const js::basic_validator<copying_traits, js::draft2020_12> validator;
+    const given_memory memory;
+    const auto schema = validator.compile(
+        boost::json::parse(R"({"pattern": "^[a-z]+$"})"),
+        {.accept_dangerous_regex = js::regex_danger::unsynchronised}, memory.schema_alloc);
+    if (!BOOST_TEST(schema.has_value())) {
+        return;
+    }
+    const boost::json::value subject = "abc";
+    std::array<std::size_t, 2> by_search{};
+    for (std::size_t& count : by_search) {
+        const std::size_t before = global_allocations;
+        counting = true;
+        const bool valid = schema->is_valid(subject, js::basic_validate_options<copying_traits>(),
+                                            memory.validation_alloc);
+        counting = false;
+        count = global_allocations - before;
+        BOOST_TEST(valid);
+    }
+    BOOST_TEST_GT(by_search[0], by_search[1]);
+    BOOST_TEST_LE(by_search[0], by_search[1] + 24U);  // a pattern's compile
+}
+
 }  // namespace
 
 int main() {
@@ -579,6 +609,7 @@ int main() {
     flag_frames_start_inline();
     content_allocates_nothing_globally();
     patterns_on_long_subjects();
+    a_thread_s_copies_are_the_program_s();
     for (const dialect_samples& each : dialects) {
         the_suite_of(each);
     }
