@@ -237,6 +237,10 @@ concept stated_as = std::same_as<std::remove_cvref_t<T>, Expected>;
  allocator, and `R::search(re, text, validation_allocator)` searches well-formed UTF-8, its state
  in the validation's allocator.
 
+ `compile` never applies the defaults of @ref regex_limits: the options' limits, which the caller
+ may raise and `compile` is not told, have judged the pattern before. It may refuse a pattern its
+ engine cannot run.
+
  A validation searches no other text: it checks that each one is UTF-8 first.
 
  `R::limits`, `R::threading` and `R::features` state, as constant

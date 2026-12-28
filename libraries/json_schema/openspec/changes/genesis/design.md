@@ -152,7 +152,9 @@ header-only and unmodified.
 - **The limits of a pattern:** `compile_options::regex_limits` (`max_length`, `max_nesting`)
   are passed to lexical's walk; a nesting above lexical's ceiling of 64 is clamped, and the user
   is told: the message of a pattern that reaches the ceiling says it was clamped, and `explain`
-  notes once that the requested nesting was clamped to 64.
+  notes once that the requested nesting was clamped to 64. That walk alone judges them: a policy's
+  `compile` is not told the options' limits, so it never applies the default ones: a wrapper,
+  which compiles the text again, would refuse what the options allow.
 - **The step budget:** always passed; `compile_options::regex_step_budget` in steps per search,
   0 meaning 10,000,000 plus 64 per byte of the text; there is no unlimited budget. A spent
   budget is `match_result::limit`, an error of kind `pattern_limit`, never an abort or a hang.

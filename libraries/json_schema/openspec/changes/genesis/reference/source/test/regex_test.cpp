@@ -8,10 +8,11 @@
 // what its emitter writes; its refusals, as values and in order (invalid before unsupported); a
 // runaway search a limit; the traits against lexical's classes; the emitter's text in the
 // schema's allocator and the search in the validation's, a short text inline, and a validation's
-// allocator that is not polymorphic.
+// allocator that is not polymorphic; the limits a caller raises, which hold under a wrapper too.
 
 #include <webcpp/json_schema/detail/compiler/compile.hpp>
 #include <webcpp/json_schema/regex/boost_regex.hpp>
+#include <webcpp/json_schema/regex/wrappers.hpp>
 #include <webcpp/json_schema/validator/validator.hpp>
 
 #include <webcpp/lexical/regex/classes.hpp>
@@ -414,6 +415,80 @@ void any_validation_allocator_holds_the_search() {
     BOOST_TEST_EQ(validation.allocations, before);
 }
 
+/** `a` inside `depth` groups. */
+std::string nested(std::size_t depth) {
+    std::string pattern;
+    for (std::size_t i = 0; i < depth; ++i) {
+        pattern += "(?:";
+    }
+    return pattern + "a" + std::string(depth, ')');
+}
+
+template <class Policy>
+struct traits_of : js::default_traits {
+    using regex_policy = Policy;
+};
+
+/** Why `Policy` refuses `pattern` within `limits`, its code first; empty when it compiles. */
+template <class Policy>
+std::string refusal_within(js::regex_limits limits, const std::string& pattern) {
+    static const js::basic_validator<traits_of<Policy>, js::draft2020_12> with_policy;
+    boost::json::object schema;
+    schema["pattern"] = pattern;
+    const auto document = with_policy.load(schema);
+    if (!BOOST_TEST(document.has_value())) {
+        return "not loaded";
+    }
+    js::basic_compile_options<traits_of<Policy>> options;
+    options.regex_limits = limits;
+    options.accept_dangerous_regex = js::regex_danger::unbounded | js::regex_danger::unsynchronised;
+    const auto compiled = js::detail::compile_plan(*document, {}, options);
+    if (compiled) {
+        return {};
+    }
+    const std::string what(compiled.error().what);
+    return std::to_string(compiled.error().code.value()) + " " + what.substr(what.rfind('('));
+}
+
+// lexical's walk judges the length and the nesting once, with the options' limits: a policy that
+// is given the text, as every wrapper gives it, never judges them again with limits of its own.
+template <class Policy>
+void the_limits_are_the_options() {
+    constexpr js::regex_limits raised{.max_length = 100'000, .max_nesting = 64};
+    const std::string long_one = "^" + std::string(70'000, 'a') + "$";
+    BOOST_TEST_EQ(refusal_within<Policy>(raised, long_one), "");
+    BOOST_TEST_EQ(refusal_within<Policy>(raised, nested(33)), "");
+    BOOST_TEST_EQ(refusal_within<Policy>(raised, nested(64)), "");
+    // The default limits, and the ceiling, still refuse, in the words of the limits.
+    BOOST_TEST_EQ(refusal_within<Policy>({}, long_one),
+                  "21 (longer than regex_limits.max_length, 65536 bytes)");
+    BOOST_TEST_EQ(refusal_within<Policy>({}, nested(33)),
+                  "21 (nested past regex_limits.max_nesting, 32)");
+    BOOST_TEST_EQ(refusal_within<Policy>(raised, nested(65)),
+                  "21 (nested past regex_limits.max_nesting, 64)");
+}
+
+// A wrapper that compiles the text again for a search takes what the schema's compile took.
+void a_copy_made_by_a_search_takes_the_pattern() {
+    const std::string text(70'000, 'a');
+    for (const std::string& pattern : {"^" + text + "$", "^" + nested(64)}) {
+        using pool = js::pool<js::boost_regex, 1>;
+        const auto pooled = pool::compile(pattern, alloc{}, 0);
+        if (BOOST_TEST(pooled.has_value())) {
+            const auto busy = pooled->take();  // so the search compiles its own
+            BOOST_TEST(busy.has_value());
+            BOOST_TEST(pool::search(*pooled, text, alloc{}) == js::match_result::found);
+            BOOST_TEST(pool::search(*pooled, "b", alloc{}) == js::match_result::not_found);
+        }
+        using per_thread = js::per_thread_copy<js::boost_regex>;
+        const auto copied = per_thread::compile(pattern, alloc{}, 0);
+        if (BOOST_TEST(copied.has_value())) {
+            BOOST_TEST(per_thread::search(*copied, text, alloc{}) == js::match_result::found);
+            BOOST_TEST(per_thread::search(*copied, "b", alloc{}) == js::match_result::not_found);
+        }
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -428,5 +503,10 @@ int main() {
     the_traits_are_lexical_s_classes();
     storage_goes_where_it_is_told();
     any_validation_allocator_holds_the_search();
+    the_limits_are_the_options<js::boost_regex>();
+    the_limits_are_the_options<js::serialised<js::boost_regex>>();
+    the_limits_are_the_options<js::pool<js::boost_regex, 2>>();
+    the_limits_are_the_options<js::per_thread_copy<js::boost_regex>>();
+    a_copy_made_by_a_search_takes_the_pattern();
     return boost::report_errors();
 }

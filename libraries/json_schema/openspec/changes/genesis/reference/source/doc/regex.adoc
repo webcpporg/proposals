@@ -28,7 +28,8 @@ decides:
   `errc::invalid_regex`, whatever the backend. One longer than
   `compile_options::regex_limits.max_length`, or nested deeper than its
   `max_nesting` (32 by default, clamped to lexical's ceiling of 64, which the
-  refusal and `explain` say), is `errc::unsupported_regex`.
+  refusal and `explain` say), is `errc::unsupported_regex`. These limits are
+  judged here alone, so a raised one holds for every backend and wrapper.
 . The backend: a valid pattern it cannot run as ECMA-262 does is
   `errc::unsupported_regex`, with the reason. Boost's are a lookbehind of
   variable width past its leftmost quantifier, alternatives of different

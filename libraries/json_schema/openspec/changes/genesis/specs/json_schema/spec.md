@@ -172,7 +172,7 @@ A runnable pattern SHALL be dangerous for one of three reasons: `unverified` (it
 - **THEN** the compile fails with `dangerous_regex`, reason `unverified`
 
 ### Requirement: The regex limits and the clamp
-`compile_options::regex_limits` SHALL hold `max_length` (65,536) and `max_nesting` (32) and be given to lexical's walk for every pattern. `regex_limits::nesting_ceiling` SHALL name lexical's ceiling of the nesting. The caller MAY raise `max_length` for a schema with longer patterns. A `max_nesting` above lexical's ceiling of 64 is clamped by lexical; json_schema MUST tell the user: a pattern that reaches the ceiling fails with `unsupported_regex` and a message naming the ceiling, the nesting asked and that it was clamped, and `explain` MUST note once that the requested nesting was clamped to 64.
+`compile_options::regex_limits` SHALL hold `max_length` (65,536) and `max_nesting` (32) and be given to lexical's walk for every pattern. `regex_limits::nesting_ceiling` SHALL name lexical's ceiling of the nesting. The caller MAY raise `max_length` for a schema with longer patterns. A `max_nesting` above lexical's ceiling of 64 is clamped by lexical; json_schema MUST tell the user: a pattern that reaches the ceiling fails with `unsupported_regex` and a message naming the ceiling, the nesting asked and that it was clamped, and `explain` MUST note once that the requested nesting was clamped to 64. These limits SHALL be judged once, before the backend: `R::compile` is not given them and MUST NOT judge a pattern by the defaults of `regex_limits` or of lexical, though it MAY refuse one its engine cannot run, and `boost_regex` MUST compile the same patterns under a wrapper as without one.
 
 #### Scenario: A clamped nesting
 - **WHEN** `regex_limits.max_nesting` is 100 and a pattern nests groups 70 deep
@@ -181,6 +181,10 @@ A runnable pattern SHALL be dangerous for one of three reasons: `unverified` (it
 #### Scenario: A clamp that no pattern reaches
 - **WHEN** `regex_limits.max_nesting` is 100 and every pattern nests less than 64 deep
 - **THEN** the schema compiles, and `explain` notes once that the nesting was clamped to 64
+
+#### Scenario: Raised limits under a wrapper
+- **WHEN** `regex_limits` holds a `max_length` of 100,000 and a `max_nesting` of 64, and a schema's pattern has 70,002 bytes or nests groups 64 deep
+- **THEN** it compiles with `boost_regex` and with its `serialised`, `pool` and `per_thread_copy`, and a copy compiled again for a search is not refused
 
 ### Requirement: The conformance test of a regex backend
 json_schema SHALL ship a conformance test any backend's author runs: every regex-dependent test of the JSON-Schema-Test-Suite (never sampled), a corpus tagged by lexical's features (the suite's patterns, a fuzz with V8's answers committed, the cases of the spike's section 2.6), reported per draft, for required and for required plus optional tests, per target, as fail % = (failed + errors) / (total - skipped), wrong answers and refusals apart. It MUST produce the backend's feature table, which is committed and checked against the measured result; a backend fails the test over 10% of refusals, and any wrong answer marks its feature `wrong`. The default backend MUST pass at 100% but a committed list of `unsupported_regex` refusals, on every target, and its report MUST be on the page. Nothing of the test runs in a user's program.

@@ -299,7 +299,8 @@ struct boost_regex {
     }
 
     /**
-     Compiles `text`, which lexical's walk judges valid, through the emitter.
+     Compiles `text`, which lexical's walk judges valid, through the emitter: of any length, its
+     groups nested up to lexical's ceiling, since the caller's limits judged it before.
 
      @tparam Allocator The schema's allocator: the emitter's text and its scratch.
      @param text The pattern.
@@ -316,8 +317,13 @@ struct boost_regex {
         std::vector<lexical::ecma262::group_facts, facts_allocator> scratch(
             lexical::ecma262::capturing_groups(text), facts_allocator(allocator));
         emitter<Allocator> written(text, allocator);
+        // The caller's limits have judged the pattern: the widest lexical has, never its defaults.
+        const lexical::ecma262::limits widest{
+            .max_length = text.size(),
+            .max_nesting = lexical::ecma262::limits::nesting_ceiling,
+        };
         const lexical::ecma262::walk_result walked =
-            lexical::ecma262::walk(text, written, scratch, lexical::ecma262::limits{});
+            lexical::ecma262::walk(text, written, scratch, widest);
         if (walked.verdict != lexical::ecma262::verdict::valid) {
             return make_error_code(detail::regex::boost_refusal::boost_refused);
         }
