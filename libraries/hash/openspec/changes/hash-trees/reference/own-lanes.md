@@ -63,13 +63,43 @@ python3 tools/test/hash_jamfiles_test.py app b3 canary_blake3_missing canary_bla
 The selected fixtures cover a legacy Hash2 consumer, a BLAKE3 consumer
 and the missing and mismatched BLAKE3 link checks. The full harness
 contains 18 native, 16 WASIp2, 16 WASIp3 and 72 Emscripten cases.
-The other cases have no reliable verdict here.
+The first run covered only the four named cases on each target.
 
 - native: 4 cases in 113 s
 - wasip2: 4 cases in 89 s
 - wasip3: 4 cases in 101 s
 - emscripten: 4 cases in 107 s
 - hash_jamfiles_test: ok
+
+### Complete consumer run at d11ab10
+
+From webcpp d35ce63d8a9aa7797c204a83a7289ce2a5862759 with hash
+d11ab102d661bcd26b6da8b98bad7f96055d58c2, the unfiltered command was
+`python3 -u tools/test/hash_jamfiles_test.py`. The Emscripten tools
+used EMCC_CORES=1 and BINARYEN_CORES=1. The harness selected all
+applicable cases from 75 fixture directories. It builds each consumer
+with its own Jamfile. A positive case must run with the expected output.
+A negative case must fail to build and meet its diagnostic expectations.
+
+| Target | Programs checked | Expected build failures | Passed | Seconds |
+| --- | ---: | ---: | ---: | ---: |
+| Native | 8 | 10 | 18 | 251 |
+| WASIp2 | 7 | 9 | 16 | 162 |
+| WASIp3 | 7 | 9 | 16 | 164 |
+| Emscripten | 7 | 65 | 72 | 405 |
+| Total | 29 | 93 | 122 | 982 |
+
+The Python process returned 0 and printed `hash_jamfiles_test: ok`.
+The captured log had SHA-256
+12530a3e0c814b7cd59ee2f7bcca7b6c8cb03f6f038565d291d592fb44d4a3cb.
+The four counts matched the fixture outcomes. No cases were deferred.
+These 122 results include the previously selected cases.
+
+The enclosing login shell returned 1 after saving the Python status.
+An isolated `set -e; exit 0` reproduced that status in the login shell
+with no build. An ERR trap identified the console cleanup command in
+the logout script. The same check returned 0 in a non-login shell.
+No test or shell configuration was changed.
 
 ## Native regression plan
 

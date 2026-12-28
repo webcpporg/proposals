@@ -272,3 +272,10 @@ a missing execution and test_negative accepted a failure at the wrong
 step. Both failed with ValueError not raised. The verifier now checks
 the actions in each XML build. All seven verifier tests and the three
 full XML audits passed. See the reproduction commands in own-lanes.md.
+
+## Consumer integration at d11ab10
+
+The [complete consumer run](own-lanes.md#complete-consumer-run-at-d11ab10)
+passed all 122 cases across the four toolsets. This includes 29 checked
+program executions and 93 expected build failures. The native upstream
+C test failure under GEN-049 remains a separate issue.
