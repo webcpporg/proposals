@@ -36,14 +36,14 @@ No cryptographic primitive changes. Command
 | Behavior changed | Test | Assertion rejecting the variant |
 | --- | --- | --- |
 | Carry with reversed operands | trees_test.cpp, read_only_carry | `peaks.root(policy) == 219U` |
-| Keep invalidated cache entry readable | trees_test.cpp, changes | !cache.find(1, {0, 0}) |
+| Keep invalidated cache entry readable | trees_test.cpp, cache_reservations | !store.find(1, {}) |
 | Ignore one extra proof sibling | trees_forest_test.cpp, validation | !trees::verify_forest_proof(state, targets, proof, pending, policy) |
 | Increase compressed length by one | trees_sparse_test.cpp, packing | trees::compress_proof(nodes, packed, bits, profile) == 1U |
 
 All three baselines passed and all four variants were rejected on execution.
-The latest run returned 132, 1, 1 and 1 in table order. The first
-diagnostics appeared at lines 690 and 268 of trees_test.cpp, 124 of
-trees_forest_test.cpp and 243 of trees_sparse_test.cpp.
+The latest run returned 133, 2, 1 and 1 in table order. The first
+diagnostics appeared at lines 870 and 1206 of trees_test.cpp, 130 of
+trees_forest_test.cpp and 245 of trees_sparse_test.cpp.
 
 ## Public surface and native execution
 
@@ -147,24 +147,25 @@ mkdir "$COV"
 cp "$out"/trees*.gcov.json.gz "$COV/"
 ```
 
-The measured totals were 1,354 of 1,365 lines, 667 of 681 generated
-functions and 3,299 of 5,560 GCC branch arcs. The 99.19% line result
-exceeds 95%. The 59.33% raw branch result is below 90%. The LLVM
-source branch measurement is [reported separately](clang.md). All arcs remain in the denominator. The script
-groups arcs by header, line, specialization and branch index. Of the
-2,261 missed groups, 1,121 always have the GCC throw flag, 1,139
-never have it and one has differing flags across builds. Five more
-groups with differing flags have a hit. The mixed groups occur at
-hash_tree.hpp line 301 and proof.hpp line 192. Each specialization can
-add its own arcs even when the public declaration has already run.
+The measured totals were 1,384 of 1,403 lines, 804 of 837 generated
+functions and 3,945 of 6,688 GCC branch arcs. The 98.65% line result
+exceeds 95%. The 58.99% raw arc result is below 90%. The LLVM
+source branch measurement is [reported separately](clang.md). All arcs
+remain in the denominator, including exceptional exits. Count each arc
+by header, source line, specialization and branch index. Among the 2,743
+arcs without a hit, GCC marked 1,222 as throw arcs and 1,521 as other
+arcs. No arc changed classification between programs.
 
-The snapshot read and write failures, rejected recompute coordinates
-and incompatible forest transitions now have direct tests. Uncovered
-checks for inconsistent peak occupancy and a missing sparse slot value
-protect internal invariants. The ordinary public
-operations do not expose setters for corrupting those invariants.
-GCC also attributed misses to closing braces in consistency.hpp and
-proof.hpp and to range constructors in topology.hpp. These are retained in the report.
+The missed lines include defenses against inconsistent peaks, a missing
+left proof slot and a missing sparse value. Those conditions would require
+an internally inconsistent state. The dense recompute cursor checks
+children on entry, so a stable store cannot lose a checked slot before
+the parent combines it. A failure in the iterator overload after a
+partial append is not independently covered in this measurement. The
+range path checks the same loop and failure, including the caller-owned
+span case. GCC also attributes misses to expressions split over multiple
+lines, closing braces and range constructors. See the exact retained
+line numbers in [coverage.csv](coverage.csv).
 
 ## Empty segments under sanitizers
 
@@ -196,3 +197,33 @@ result access in main, despite the preceding result checks. It also
 reports two optional accesses in basic_frontier::root where the
 corresponding count bit implies an occupied peak. These four
 diagnostics remain open. No checks were disabled.
+
+## Supplemental iterator failure check
+
+A separate GCC 14.2 C++23 consumer exercised the uncovered return at
+frontier.hpp line 307 outside the profiled group. An istream_iterator
+over unsigned values 1, 2, 3, 4 and a default sentinel fed a two-slot
+frontier. The leaf callback failed at 3 with backend_failure. With
+parent(a,b) equal to 31a + b, both the normal program and the build
+with -fno-exceptions -fno-rtti observed that error, size two, root 33
+and an unread 4 in the stream. This manual check does not add a B2
+target or change the coverage denominator.
+
+## Rendered API check at 0205413
+
+Run the normal documentation build first. From the superproject root,
+set REF to this reference directory and run the optional rendered check
+with the path to the freshly generated HTML.
+
+```sh
+python3 "$REF/verify.py" libs/hash --strict --rendered libs/hash/doc/html/index.html
+python3 "$REF/verify_test.py" libs/hash
+```
+
+The check reads HTML attributes, compares local links with actual IDs
+and counts declarations under the webcpp-hash-trees prefix. Constructors
+and overloaded operators use the current MrDocs spellings. Every overload
+family also has one group anchor. The pinned generator added 14 such
+groups to the 206 individual declarations. A future change of generator
+may require updating this mapping. This complements the project's
+rendered checks. The negative controls use separate copies.

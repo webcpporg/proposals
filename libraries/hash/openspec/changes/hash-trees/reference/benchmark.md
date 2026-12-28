@@ -36,8 +36,8 @@ observable. Median wall-clock time uses steady_clock. At up to 10,000
 leaves the nearest-rank p95 is sample 20 of 21 sorted times. Larger cases
 use five samples and leave p95 blank. Measurements ran in a shared Linux
 x86-64 KVM guest reporting Intel Xeon Platinum 8573C, five vCPUs and a
-four-core CPU quota, concurrently with unrelated builds. Scheduling noise
-is visible in the raw times. Sub-microsecond timings include clock and
+four-core CPU quota. The four targets ran one at a time. Scheduling noise
+remains visible in the raw times. Sub-microsecond timings include clock and
 validation overhead. Repeat on an idle host before ranking variants.
 
 ## Reproduction
@@ -82,7 +82,11 @@ The other scenarios use SHA-256.
 - Workspace peak records reserved algorithm buffers from sizeof, in bytes.
   This excludes local variables, compiler-generated stack frames, inlined
   hash state and test inputs. Proof generation includes its output buffer
-  capacity. MS-SMT codec workspace budgets a temporary path and a bitmap.
+  capacity. Multiproof verification reserves one optional 32-byte digest
+  for each value bit of `size_t` in the iterative reduction. On these builds
+  the array takes 2,112 bytes on x86-64 and 1,056 bytes on wasm32. This
+  reports reserved capacity, even on short paths where few slots are live.
+  MS-SMT codec workspace budgets a temporary path and a bitmap.
   Storage bytes count the caller's backing slots or snapshot and any cached
   empty table. Proof bytes are the occupied in-memory witness bytes for
   dense proofs or canonical encoded bytes for the sparse adapter.
@@ -94,8 +98,7 @@ The other scenarios use SHA-256.
   excluded. Peak RSS is the OS high-water mark across the two runs using
   resource.getrusage(RUSAGE_CHILDREN), including runtime and caller buffers.
   It is distinct from WASM linear memory and algorithm workspace.
-- File hashes identify these measurement binaries on this host. Subsequent
-  formatting and lint edits are outside the measured behavior. The binaries
+- File hashes identify these measurement binaries on this host. The binaries
   themselves stay out of the proposal.
 
 ## WebAssembly memory
@@ -122,149 +125,154 @@ in their times here cannot be attributed to algorithmic work alone. Streaming
 eliminates the 32,000,000-byte temporary row at one million leaves. At 100,000
 leaves one edit and a pair of adjacent edits each recompute 17 parents, while
 two distant edits also reconstruct the right edge's padding. Reading a
-materialized root hashes nothing. The stripped GCC executable was 150,248
+materialized root hashes nothing. The stripped GCC executable was 154,240
 bytes. The RSS column is in KiB.
 
 | Target | Binary bytes | Peak RSS | SHA-256 |
 |---|---:|---:|---|
-| native | 172152 | 35972 | 53d12d212e617b117c02cba54b3a4ded9324ceeef9afa093249449d34b27e211 |
-| wasip2 | 553373 | 52260 | f479282e025a11a06eb268a1e8c19f314476604745395a809ca0e881c08c57a3 |
-| wasip3 | 575793 | 58776 | d0cc6aa3596f52ef9726ada757c987b0e2ef85a9c79243046ae4cdbe9dfecc86 |
-| emscripten | 253868 | 72684 | c73f93341cdacab9fe0e53cece1c6c18324b6bb25f2dc0375e87ca7994c117fb |
+| native | 175504 | 36008 | 76a540d59a91aef9b87cc0ae77f51aa232b215feafc7170f6b4bcf9531459af1 |
+| wasip2 | 559570 | 51512 | 22c2e61966d1894f9fa04d330491704a50c7791a025f91205930f8869b2b67fc |
+| wasip3 | 581961 | 50780 | 764eccbff37ea28924d75c09f6111831043ee37d54002a2b2da8edc7a6e7aa1b |
+| emscripten | 255634 | 72600 | 5c908dcba03af2095396a8004463302c7844843ac4ae8e0f54ad3028a0036d02 |
 
 | Target | Profile | Operation | Leaves | Median ns | Workspace B | Storage B | Proof B |
 |---|---|---|---:|---:|---:|---:|---:|
-| native | BEP52 | block | 1 | 84102 | 0 | 0 | 0 |
-| native | BEP52 | pair | 2 | 760 | 0 | 0 | 0 |
-| native | MS-SMT-V1 | compress | 2 | 844 | 10272 | 10280 | 74 |
-| native | MS-SMT-V1 | expand | 2 | 2014 | 10272 | 10280 | 74 |
-| native | MS-SMT-V1 | insert | 2 | 220192 | 10240 | 43112 | 0 |
-| native | MS-SMT-V1 | replace | 2 | 226454 | 10240 | 43112 | 0 |
-| native | MS-SMT-V1 | remove | 2 | 5467 | 10240 | 43112 | 0 |
-| native | MLS | reduce | 4 | 4353 | 288 | 0 | 0 |
-| native | Utreexo | delete_insert | 15 | 2225 | 584 | 2088 | 0 |
-| native | BEP52 | reference | 100000 | 681868106 | 3200000 | 0 | 0 |
-| native | BEP52 | compute_root | 100000 | 499461494 | 704 | 0 | 0 |
-| native | BEP52 | frontier | 100000 | 577597429 | 704 | 0 | 0 |
-| native | BEP52 | materialize | 100000 | 601614966 | 0 | 8912862 | 0 |
-| native | BEP52 | cold_cache | 100000 | 656631501 | 0 | 8912862 | 0 |
-| native | BEP52 | hot_cache | 100000 | 40 | 0 | 8912862 | 0 |
-| native | BEP52 | lookup | 100000 | 51 | 0 | 8912862 | 0 |
-| native | BEP52 | make_inclusion | 100000 | 406 | 2024 | 8912862 | 816 |
-| native | BEP52 | verify_inclusion | 100000 | 13282 | 0 | 0 | 816 |
-| native | BEP52 | make_multi | 100000 | 610 | 2024 | 8912862 | 1200 |
-| native | BEP52 | verify_multi | 100000 | 73361 | 0 | 0 | 1200 |
-| native | BEP52 | one_leaf | 100000 | 14728 | 0 | 8912862 | 0 |
-| native | BEP52 | adjacent | 100000 | 14640 | 0 | 8912862 | 0 |
-| native | BEP52 | dispersed | 100000 | 93639 | 0 | 8912862 | 0 |
-| native | BEP52 | equal | 100000 | 45 | 0 | 17825724 | 0 |
-| native | BEP52 | different | 100000 | 675 | 0 | 17825724 | 0 |
-| native | BEP52 | reference | 1000000 | 4298998949 | 32000000 | 0 | 0 |
-| native | BEP52 | compute_root | 1000000 | 6441520924 | 704 | 0 | 0 |
-| native | BEP52 | frontier | 1000000 | 4265846326 | 704 | 0 | 0 |
-| wasip2 | BEP52 | block | 1 | 75558 | 0 | 0 | 0 |
-| wasip2 | BEP52 | pair | 2 | 1077 | 0 | 0 | 0 |
-| wasip2 | MS-SMT-V1 | compress | 2 | 1729 | 10272 | 10280 | 74 |
-| wasip2 | MS-SMT-V1 | expand | 2 | 2626 | 10272 | 10280 | 74 |
-| wasip2 | MS-SMT-V1 | insert | 2 | 259764 | 10240 | 39008 | 0 |
-| wasip2 | MS-SMT-V1 | replace | 2 | 264000 | 10240 | 39008 | 0 |
-| wasip2 | MS-SMT-V1 | remove | 2 | 9686 | 10240 | 39008 | 0 |
-| wasip2 | MLS | reduce | 4 | 4747 | 240 | 0 | 0 |
-| wasip2 | Utreexo | delete_insert | 15 | 2878 | 552 | 2088 | 0 |
-| wasip2 | BEP52 | reference | 100000 | 594531079 | 3200000 | 0 | 0 |
-| wasip2 | BEP52 | compute_root | 100000 | 584218663 | 700 | 0 | 0 |
-| wasip2 | BEP52 | frontier | 100000 | 542442406 | 700 | 0 | 0 |
-| wasip2 | BEP52 | materialize | 100000 | 800662257 | 0 | 8912862 | 0 |
-| wasip2 | BEP52 | cold_cache | 100000 | 1027779671 | 0 | 8912862 | 0 |
-| wasip2 | BEP52 | hot_cache | 100000 | 251 | 0 | 8912862 | 0 |
-| wasip2 | BEP52 | lookup | 100000 | 221 | 0 | 8912862 | 0 |
-| wasip2 | BEP52 | make_inclusion | 100000 | 485 | 1684 | 8912862 | 680 |
-| wasip2 | BEP52 | verify_inclusion | 100000 | 15353 | 0 | 0 | 680 |
-| wasip2 | BEP52 | make_multi | 100000 | 1366 | 1684 | 8912862 | 1000 |
-| wasip2 | BEP52 | verify_multi | 100000 | 99163 | 0 | 0 | 1000 |
-| wasip2 | BEP52 | one_leaf | 100000 | 15408 | 0 | 8912862 | 0 |
-| wasip2 | BEP52 | adjacent | 100000 | 24436 | 0 | 8912862 | 0 |
-| wasip2 | BEP52 | dispersed | 100000 | 117272 | 0 | 8912862 | 0 |
-| wasip2 | BEP52 | equal | 100000 | 216 | 0 | 17825724 | 0 |
-| wasip2 | BEP52 | different | 100000 | 1091 | 0 | 17825724 | 0 |
-| wasip2 | BEP52 | reference | 1000000 | 6462683329 | 32000000 | 0 | 0 |
-| wasip2 | BEP52 | compute_root | 1000000 | 2225675861 | 700 | 0 | 0 |
-| wasip2 | BEP52 | frontier | 1000000 | 2425274430 | 700 | 0 | 0 |
-| wasip3 | BEP52 | block | 1 | 90334 | 0 | 0 | 0 |
-| wasip3 | BEP52 | pair | 2 | 1328 | 0 | 0 | 0 |
-| wasip3 | MS-SMT-V1 | compress | 2 | 1935 | 10272 | 10280 | 74 |
-| wasip3 | MS-SMT-V1 | expand | 2 | 2815 | 10272 | 10280 | 74 |
-| wasip3 | MS-SMT-V1 | insert | 2 | 285782 | 10240 | 39008 | 0 |
-| wasip3 | MS-SMT-V1 | replace | 2 | 294711 | 10240 | 39008 | 0 |
-| wasip3 | MS-SMT-V1 | remove | 2 | 9363 | 10240 | 39008 | 0 |
-| wasip3 | MLS | reduce | 4 | 5085 | 240 | 0 | 0 |
-| wasip3 | Utreexo | delete_insert | 15 | 3004 | 552 | 2088 | 0 |
-| wasip3 | BEP52 | reference | 100000 | 466490147 | 3200000 | 0 | 0 |
-| wasip3 | BEP52 | compute_root | 100000 | 380622440 | 700 | 0 | 0 |
-| wasip3 | BEP52 | frontier | 100000 | 400292676 | 700 | 0 | 0 |
-| wasip3 | BEP52 | materialize | 100000 | 392914129 | 0 | 8912862 | 0 |
-| wasip3 | BEP52 | cold_cache | 100000 | 402539861 | 0 | 8912862 | 0 |
-| wasip3 | BEP52 | hot_cache | 100000 | 238 | 0 | 8912862 | 0 |
-| wasip3 | BEP52 | lookup | 100000 | 195 | 0 | 8912862 | 0 |
-| wasip3 | BEP52 | make_inclusion | 100000 | 433 | 1684 | 8912862 | 680 |
-| wasip3 | BEP52 | verify_inclusion | 100000 | 15873 | 0 | 0 | 680 |
-| wasip3 | BEP52 | make_multi | 100000 | 1554 | 1684 | 8912862 | 1000 |
-| wasip3 | BEP52 | verify_multi | 100000 | 89170 | 0 | 0 | 1000 |
-| wasip3 | BEP52 | one_leaf | 100000 | 15952 | 0 | 8912862 | 0 |
-| wasip3 | BEP52 | adjacent | 100000 | 16054 | 0 | 8912862 | 0 |
-| wasip3 | BEP52 | dispersed | 100000 | 96838 | 0 | 8912862 | 0 |
-| wasip3 | BEP52 | equal | 100000 | 208 | 0 | 17825724 | 0 |
-| wasip3 | BEP52 | different | 100000 | 967 | 0 | 17825724 | 0 |
-| wasip3 | BEP52 | reference | 1000000 | 6416460158 | 32000000 | 0 | 0 |
-| wasip3 | BEP52 | compute_root | 1000000 | 3054203089 | 700 | 0 | 0 |
-| wasip3 | BEP52 | frontier | 1000000 | 2606383483 | 700 | 0 | 0 |
-| emscripten | BEP52 | block | 1 | 56502 | 0 | 0 | 0 |
-| emscripten | BEP52 | pair | 2 | 1110 | 0 | 0 | 0 |
-| emscripten | MS-SMT-V1 | compress | 2 | 1714 | 10272 | 10280 | 74 |
-| emscripten | MS-SMT-V1 | expand | 2 | 2478 | 10272 | 10280 | 74 |
-| emscripten | MS-SMT-V1 | insert | 2 | 150683 | 10240 | 39008 | 0 |
-| emscripten | MS-SMT-V1 | replace | 2 | 147660 | 10240 | 39008 | 0 |
-| emscripten | MS-SMT-V1 | remove | 2 | 6510 | 10240 | 39008 | 0 |
-| emscripten | MLS | reduce | 4 | 3388 | 240 | 0 | 0 |
-| emscripten | Utreexo | delete_insert | 15 | 10041 | 552 | 2088 | 0 |
-| emscripten | BEP52 | reference | 100000 | 225827813 | 3200000 | 0 | 0 |
-| emscripten | BEP52 | compute_root | 100000 | 269974730 | 700 | 0 | 0 |
-| emscripten | BEP52 | frontier | 100000 | 184802015 | 700 | 0 | 0 |
-| emscripten | BEP52 | materialize | 100000 | 220484217 | 0 | 8912862 | 0 |
-| emscripten | BEP52 | cold_cache | 100000 | 133113288 | 0 | 8912862 | 0 |
-| emscripten | BEP52 | hot_cache | 100000 | 233 | 0 | 8912862 | 0 |
-| emscripten | BEP52 | lookup | 100000 | 183 | 0 | 8912862 | 0 |
-| emscripten | BEP52 | make_inclusion | 100000 | 423 | 1684 | 8912862 | 680 |
-| emscripten | BEP52 | verify_inclusion | 100000 | 9553 | 0 | 0 | 680 |
-| emscripten | BEP52 | make_multi | 100000 | 1885 | 1684 | 8912862 | 1000 |
-| emscripten | BEP52 | verify_multi | 100000 | 55978 | 0 | 0 | 1000 |
-| emscripten | BEP52 | one_leaf | 100000 | 9950 | 0 | 8912862 | 0 |
-| emscripten | BEP52 | adjacent | 100000 | 10012 | 0 | 8912862 | 0 |
-| emscripten | BEP52 | dispersed | 100000 | 56138 | 0 | 8912862 | 0 |
-| emscripten | BEP52 | equal | 100000 | 242 | 0 | 17825724 | 0 |
-| emscripten | BEP52 | different | 100000 | 1240 | 0 | 17825724 | 0 |
-| emscripten | BEP52 | reference | 1000000 | 4329609372 | 32000000 | 0 | 0 |
-| emscripten | BEP52 | compute_root | 1000000 | 4682674323 | 700 | 0 | 0 |
-| emscripten | BEP52 | frontier | 1000000 | 3902298057 | 700 | 0 | 0 |
+| native | BEP52 | block | 1 | 50448 | 0 | 0 | 0 |
+| native | BEP52 | pair | 2 | 494 | 0 | 0 | 0 |
+| native | MS-SMT-V1 | compress | 2 | 578 | 10272 | 10280 | 74 |
+| native | MS-SMT-V1 | expand | 2 | 1021 | 10272 | 10280 | 74 |
+| native | MS-SMT-V1 | insert | 2 | 121374 | 10240 | 43112 | 0 |
+| native | MS-SMT-V1 | replace | 2 | 121565 | 10240 | 43112 | 0 |
+| native | MS-SMT-V1 | remove | 2 | 4020 | 10240 | 43112 | 0 |
+| native | MLS | reduce | 4 | 2515 | 288 | 0 | 0 |
+| native | Utreexo | delete_insert | 15 | 1505 | 584 | 2088 | 0 |
+| native | BEP52 | reference | 100000 | 48942172 | 3200000 | 0 | 0 |
+| native | BEP52 | compute_root | 100000 | 47398699 | 704 | 0 | 0 |
+| native | BEP52 | frontier | 100000 | 55672009 | 704 | 0 | 0 |
+| native | BEP52 | materialize | 100000 | 53780585 | 0 | 8912862 | 0 |
+| native | BEP52 | cold_cache | 100000 | 51599814 | 0 | 8912862 | 0 |
+| native | BEP52 | hot_cache | 100000 | 38 | 0 | 8912862 | 0 |
+| native | BEP52 | lookup | 100000 | 32 | 0 | 8912862 | 0 |
+| native | BEP52 | make_inclusion | 100000 | 342 | 2024 | 8912862 | 816 |
+| native | BEP52 | verify_inclusion | 100000 | 7752 | 0 | 0 | 816 |
+| native | BEP52 | make_multi | 100000 | 304 | 2024 | 8912862 | 1200 |
+| native | BEP52 | verify_multi | 100000 | 44740 | 2112 | 0 | 1200 |
+| native | BEP52 | one_leaf | 100000 | 7896 | 0 | 8912862 | 0 |
+| native | BEP52 | adjacent | 100000 | 8089 | 0 | 8912862 | 0 |
+| native | BEP52 | dispersed | 100000 | 45972 | 0 | 8912862 | 0 |
+| native | BEP52 | equal | 100000 | 36 | 0 | 17825724 | 0 |
+| native | BEP52 | different | 100000 | 398 | 0 | 17825724 | 0 |
+| native | BEP52 | reference | 1000000 | 488364624 | 32000000 | 0 | 0 |
+| native | BEP52 | compute_root | 1000000 | 497303340 | 704 | 0 | 0 |
+| native | BEP52 | frontier | 1000000 | 484083716 | 704 | 0 | 0 |
+| wasip2 | BEP52 | block | 1 | 55487 | 0 | 0 | 0 |
+| wasip2 | BEP52 | pair | 2 | 700 | 0 | 0 | 0 |
+| wasip2 | MS-SMT-V1 | compress | 2 | 1164 | 10272 | 10280 | 74 |
+| wasip2 | MS-SMT-V1 | expand | 2 | 1730 | 10272 | 10280 | 74 |
+| wasip2 | MS-SMT-V1 | insert | 2 | 156076 | 10240 | 39008 | 0 |
+| wasip2 | MS-SMT-V1 | replace | 2 | 158917 | 10240 | 39008 | 0 |
+| wasip2 | MS-SMT-V1 | remove | 2 | 5405 | 10240 | 39008 | 0 |
+| wasip2 | MLS | reduce | 4 | 3553 | 240 | 0 | 0 |
+| wasip2 | Utreexo | delete_insert | 15 | 1978 | 552 | 2088 | 0 |
+| wasip2 | BEP52 | reference | 100000 | 69469016 | 3200000 | 0 | 0 |
+| wasip2 | BEP52 | compute_root | 100000 | 59008521 | 700 | 0 | 0 |
+| wasip2 | BEP52 | frontier | 100000 | 59369352 | 700 | 0 | 0 |
+| wasip2 | BEP52 | materialize | 100000 | 69060950 | 0 | 8912862 | 0 |
+| wasip2 | BEP52 | cold_cache | 100000 | 64792690 | 0 | 8912862 | 0 |
+| wasip2 | BEP52 | hot_cache | 100000 | 186 | 0 | 8912862 | 0 |
+| wasip2 | BEP52 | lookup | 100000 | 142 | 0 | 8912862 | 0 |
+| wasip2 | BEP52 | make_inclusion | 100000 | 295 | 1684 | 8912862 | 680 |
+| wasip2 | BEP52 | verify_inclusion | 100000 | 14391 | 0 | 0 | 680 |
+| wasip2 | BEP52 | make_multi | 100000 | 531 | 1684 | 8912862 | 1000 |
+| wasip2 | BEP52 | verify_multi | 100000 | 75054 | 1056 | 0 | 1000 |
+| wasip2 | BEP52 | one_leaf | 100000 | 15513 | 0 | 8912862 | 0 |
+| wasip2 | BEP52 | adjacent | 100000 | 10315 | 0 | 8912862 | 0 |
+| wasip2 | BEP52 | dispersed | 100000 | 58589 | 0 | 8912862 | 0 |
+| wasip2 | BEP52 | equal | 100000 | 166 | 0 | 17825724 | 0 |
+| wasip2 | BEP52 | different | 100000 | 650 | 0 | 17825724 | 0 |
+| wasip2 | BEP52 | reference | 1000000 | 745671553 | 32000000 | 0 | 0 |
+| wasip2 | BEP52 | compute_root | 1000000 | 640568207 | 700 | 0 | 0 |
+| wasip2 | BEP52 | frontier | 1000000 | 601811998 | 700 | 0 | 0 |
+| wasip3 | BEP52 | block | 1 | 55783 | 0 | 0 | 0 |
+| wasip3 | BEP52 | pair | 2 | 701 | 0 | 0 | 0 |
+| wasip3 | MS-SMT-V1 | compress | 2 | 1151 | 10272 | 10280 | 74 |
+| wasip3 | MS-SMT-V1 | expand | 2 | 1647 | 10272 | 10280 | 74 |
+| wasip3 | MS-SMT-V1 | insert | 2 | 155603 | 10240 | 39008 | 0 |
+| wasip3 | MS-SMT-V1 | replace | 2 | 155269 | 10240 | 39008 | 0 |
+| wasip3 | MS-SMT-V1 | remove | 2 | 5292 | 10240 | 39008 | 0 |
+| wasip3 | MLS | reduce | 4 | 3481 | 240 | 0 | 0 |
+| wasip3 | Utreexo | delete_insert | 15 | 2019 | 552 | 2088 | 0 |
+| wasip3 | BEP52 | reference | 100000 | 59363394 | 3200000 | 0 | 0 |
+| wasip3 | BEP52 | compute_root | 100000 | 61001211 | 700 | 0 | 0 |
+| wasip3 | BEP52 | frontier | 100000 | 59570269 | 700 | 0 | 0 |
+| wasip3 | BEP52 | materialize | 100000 | 69724846 | 0 | 8912862 | 0 |
+| wasip3 | BEP52 | cold_cache | 100000 | 64968593 | 0 | 8912862 | 0 |
+| wasip3 | BEP52 | hot_cache | 100000 | 173 | 0 | 8912862 | 0 |
+| wasip3 | BEP52 | lookup | 100000 | 129 | 0 | 8912862 | 0 |
+| wasip3 | BEP52 | make_inclusion | 100000 | 284 | 1684 | 8912862 | 680 |
+| wasip3 | BEP52 | verify_inclusion | 100000 | 9876 | 0 | 0 | 680 |
+| wasip3 | BEP52 | make_multi | 100000 | 568 | 1684 | 8912862 | 1000 |
+| wasip3 | BEP52 | verify_multi | 100000 | 57660 | 1056 | 0 | 1000 |
+| wasip3 | BEP52 | one_leaf | 100000 | 10434 | 0 | 8912862 | 0 |
+| wasip3 | BEP52 | adjacent | 100000 | 10321 | 0 | 8912862 | 0 |
+| wasip3 | BEP52 | dispersed | 100000 | 60559 | 0 | 8912862 | 0 |
+| wasip3 | BEP52 | equal | 100000 | 174 | 0 | 17825724 | 0 |
+| wasip3 | BEP52 | different | 100000 | 504 | 0 | 17825724 | 0 |
+| wasip3 | BEP52 | reference | 1000000 | 607001045 | 32000000 | 0 | 0 |
+| wasip3 | BEP52 | compute_root | 1000000 | 599472727 | 700 | 0 | 0 |
+| wasip3 | BEP52 | frontier | 1000000 | 627889378 | 700 | 0 | 0 |
+| emscripten | BEP52 | block | 1 | 378364 | 0 | 0 | 0 |
+| emscripten | BEP52 | pair | 2 | 1129 | 0 | 0 | 0 |
+| emscripten | MS-SMT-V1 | compress | 2 | 1690 | 10272 | 10280 | 74 |
+| emscripten | MS-SMT-V1 | expand | 2 | 2336 | 10272 | 10280 | 74 |
+| emscripten | MS-SMT-V1 | insert | 2 | 175533 | 10240 | 39008 | 0 |
+| emscripten | MS-SMT-V1 | replace | 2 | 153894 | 10240 | 39008 | 0 |
+| emscripten | MS-SMT-V1 | remove | 2 | 6259 | 10240 | 39008 | 0 |
+| emscripten | MLS | reduce | 4 | 3621 | 240 | 0 | 0 |
+| emscripten | Utreexo | delete_insert | 15 | 10454 | 552 | 2088 | 0 |
+| emscripten | BEP52 | reference | 100000 | 59107639 | 3200000 | 0 | 0 |
+| emscripten | BEP52 | compute_root | 100000 | 58672370 | 700 | 0 | 0 |
+| emscripten | BEP52 | frontier | 100000 | 64043111 | 700 | 0 | 0 |
+| emscripten | BEP52 | materialize | 100000 | 68879814 | 0 | 8912862 | 0 |
+| emscripten | BEP52 | cold_cache | 100000 | 64730699 | 0 | 8912862 | 0 |
+| emscripten | BEP52 | hot_cache | 100000 | 256 | 0 | 8912862 | 0 |
+| emscripten | BEP52 | lookup | 100000 | 194 | 0 | 8912862 | 0 |
+| emscripten | BEP52 | make_inclusion | 100000 | 392 | 1684 | 8912862 | 680 |
+| emscripten | BEP52 | verify_inclusion | 100000 | 9872 | 0 | 0 | 680 |
+| emscripten | BEP52 | make_multi | 100000 | 1287 | 1684 | 8912862 | 1000 |
+| emscripten | BEP52 | verify_multi | 100000 | 56914 | 1056 | 0 | 1000 |
+| emscripten | BEP52 | one_leaf | 100000 | 10113 | 0 | 8912862 | 0 |
+| emscripten | BEP52 | adjacent | 100000 | 10472 | 0 | 8912862 | 0 |
+| emscripten | BEP52 | dispersed | 100000 | 57384 | 0 | 8912862 | 0 |
+| emscripten | BEP52 | equal | 100000 | 294 | 0 | 17825724 | 0 |
+| emscripten | BEP52 | different | 100000 | 926 | 0 | 17825724 | 0 |
+| emscripten | BEP52 | reference | 1000000 | 652424539 | 32000000 | 0 | 0 |
+| emscripten | BEP52 | compute_root | 1000000 | 586569667 | 700 | 0 | 0 |
+| emscripten | BEP52 | frontier | 1000000 | 592383395 | 700 | 0 | 0 |
 
 ## Cost of inclusion
 
-An additional Linux test compiled and linked an empty main that includes
-`webcpp/hash.hpp`. The first build selected a scratch copy of the original
-umbrella from hash d60c59290343f03a9e92106db244e843efccd6e2. The second used the
-candidate. A third built and ran `example/trees_quick_start.cpp`, comparing
-the complete output to `trees_quick_start.expected`. This was one observation
-per input with GCC 14.2.0, `-std=c++23 -O3 -DNDEBUG -Wall -Wextra -Werror`,
-the public include paths for hash, config and secure, and Boost as a system
-include directory. Times include the link. CPU seconds sum child user and
-system time for that invocation. GNU strip wrote a separate copy.
+A Linux x86-64 consumer compiled an empty main with `webcpp/hash.hpp`.
+For the original include path a scratch directory supplied that header
+from d60c59290343f03a9e92106db244e843efccd6e2. No other pre-existing
+public header changed. The second build used the umbrella at 0205413.
+The third built and ran `example/trees_quick_start.cpp` and checked the
+complete output against `trees_quick_start.expected`. Each run used GCC
+14.2.0, `-std=c++23 -O3 -DNDEBUG -Wall -Wextra -Werror`, public include
+paths for hash, config and secure, and Boost as a system include.
+Times include the link. CPU seconds sum child user and system time.
+GNU strip 2.44 wrote separate copies.
+
+Three rounds rotated the starting input. Each cell reports the three
+observations in order and their median in parentheses. Sizes were
+constant across rounds.
 
 | Translation unit | Wall seconds | CPU seconds | Executable bytes | Stripped bytes |
-|---|---:|---:|---:|---:|
-| Original umbrella | 9.650 | 4.333 | 19016 | 14696 |
-| Candidate umbrella | 15.512 | 4.531 | 19016 | 14696 |
-| Two-leaf example | 17.185 | 5.143 | 59696 | 51720 |
+|---|---|---|---:|---:|
+| Original umbrella | 2.231, 1.474, 1.515 (1.515) | 2.224, 1.472, 1.507 (1.507) | 19016 | 14696 |
+| Candidate umbrella | 2.163, 1.915, 1.770 (1.915) | 2.145, 1.903, 1.768 (1.903) | 19016 | 14696 |
+| Two-leaf example | 2.509, 2.596, 2.291 (2.509) | 2.506, 2.587, 2.288 (2.506) | 59752 | 51720 |
 
-The empty consumer's file size was unchanged. Build contention and the
-single observation per input preclude a reliable estimate of the change
-in compile time.
+The empty consumer retained the same executable size. The median wall
+time rose from 1.515 to 1.915 seconds. Three samples in a shared guest
+give only a local indication of the cost of including the umbrella.

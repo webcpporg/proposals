@@ -238,3 +238,120 @@ GEN-007 through GEN-009. Both streaming entry points consume one cursor
 through a shared loop. The iterator overload advances its local copy
 and borrows the sentinel by const reference for the duration of the
 call. A projection is applied before increment, including on proxies.
+
+## Policy overload resolution
+
+GEN-004, GEN-026, GEN-036 and GEN-038. Given an accepted policy with a
+second overload that rejects writable children, every binary reduction
+SHALL supply the same const lvalue position and children required by
+binary_parent_hasher. This includes sparse heights and forest positions.
+The leaf position is read-only. Given a policy that accepts an lvalue
+position for unpaired, the caller SHALL lend a private copy and retain
+its own cursor. When the policy changes the copy, later witnesses and
+the computed root must still use the original geometry. This requires
+constant space independent of depth and no copy of either child.
+
+GEN-004, GEN-041 and MSM-003. The same rule applies to sparse levels.
+A conforming bit or empty_at function can accept a size_t lvalue. Give
+it an independent ordinal, even when the level is computed from a key
+depth or denotes the empty leaf. If the callback increments its local
+ordinal after reading it, lookup, replacement, deletion and compressed
+proof processing SHALL still visit each required level exactly once.
+
+## Audit integrity
+
+GEN-050. The four versioned source inventories cover 771 rows at the
+revisions in this draft. Removing a group, repeating a suite identifier,
+blanking a test name or reporting success with an unknown target SHALL
+fail the audit. Check the case counts and require evidence for applicable
+rows and a reason for each excluded group. Validate every requirement
+identifier against its scenario. Match named external targets to their
+drivers and verify the test names against the checked-out source. The
+report check can reject inconsistencies. Independent program runs remain
+necessary to authenticate the recorded outcomes.
+
+GEN-007 and GEN-020. A foreign workspace may own only a span and count.
+Both compute_root overloads clear that workspace before reading, call
+its append for each projected value and call root only on success.
+For a two-slot workspace, a third leaf must fail without publishing a
+partial root. The next call must work on the same storage.
+
+## Architecture review
+
+The twenty questions below refer to the interfaces in `webcpp::hash::trees`.
+Examples are in `example/` and tests in `test/` of webcpporg/hash. A test
+name identifies a source to inspect or run. Execution history is separate.
+The guide in `doc/trees.adoc` describes the contracts and storage costs.
+
+| # | Question | Answer and contract | Example | Test |
+| --- | --- | --- | --- | --- |
+| 1 | Root without a library container? | Yes. `fold_hashes` takes caller-owned frames in a standard array. `compute_root` accepts an external workspace with `clear`, `append` and `root`. Its usual workspace is a `basic_frontier`. | `trees_custom_topology.cpp` | `trees_fold_test.cpp` → `ordered_fold`, `trees_test.cpp` → `external_workspace` |
+| 2 | External containers? | Yes. `compute_root` reads an input range. `basic_hash_tree` can borrow a span of slots, and `hash_tree_view` borrows them for reading. | `trees_stl_range.cpp`, `trees_materialized.cpp` | `trees_test.cpp` → `external_layout`, `properties` |
+| 3 | External topology? | Yes. `tree_child_lookup` enumerates ordered children. `fold_hashes` accepts a combiner and a sink. Reserve one `fold_frame` per active level and bound the arity. | `trees_custom_topology.cpp` | `trees_fold_test.cpp` → `ordered_fold`, `bounded_fold` |
+| 4 | Single-pass input? | Yes. `append_range` and both `compute_root` overloads project and append each element before advancing. | `trees_streaming.cpp` | `trees_test.cpp` → `stream`, `iterator_copies` |
+| 5 | Heterogeneous sentinels? | Yes. `compute_root` accepts a distinct sentinel type. Stream views exercise a distinct end marker. `make_inclusion_proof` also accepts a bounded output cursor. | `trees_streaming.cpp` | `trees_test.cpp` → `stream`, `proof_output` |
+| 6 | Standard projections? | Yes. `compute_root` uses `std::invoke` for member pointers and callables, including projections on proxy references. | `trees_projection.cpp` | `trees_test.cpp` → `projections` |
+| 7 | Commitments with metadata? | Yes. `commitment_t` can carry a hash and a checked sum. The policy defines the preimage, and equality must include all authenticated fields. | `trees_mssmt.cpp` | `trees_mssmt_test.cpp` → `vectors`, `bounds` |
+| 8 | Multiple roots? | Yes. `compute_roots` leaves peaks in the workspace. `basic_frontier::roots` visits occupied heights in descending order. After removals, `forest_snapshot` also records historical slots. | `trees_utreexo.cpp` | `trees_forest_test.cpp` → `prefixes`, `vacant_peak` |
+| 9 | Non-integral positions? | Yes. `fold_hashes` uses the caller's position type. The dense binary layout uses its own `position`. | `trees_custom_topology.cpp` uses an enum | `trees_fold_test.cpp` → `ordered_fold` uses `address` |
+| 10 | Position-dependent blanks? | Yes. The fold combiner sees the logical position even for a blank. The MLS adapter includes each leaf index in its preimage. | `trees_mls.cpp` | `trees_mls_test.cpp` → `blanks`, `proposal_case` |
+| 11 | Height-dependent empties? | Yes. An ordered policy can derive padding from the unpaired parent's height and base layer. A `sparse_policy` supplies `empty_at(height)`. | `trees_bittorrent_v2.cpp`, `trees_mssmt.cpp` | `trees_profiles_test.cpp` → `torrent_padding`, `torrent_layer`. `trees_mssmt_test.cpp` → `canonical` |
+| 12 | Recompute one path? | Yes. With clean siblings, `update_leaf` and `recompute_path` combine one parent per level. `recompute_dirty` shares ancestors across edits. An incomplete update hides the root. | `trees_incremental_update.cpp` | `trees_test.cpp` → `changed_paths`, `property_update` |
+| 13 | Verify independently of storage? | Yes. `verify_inclusion` takes a trusted commitment, leaf commitment, index, extent, proof range and policy. The example clears the tree first. | `trees_inclusion_proof.cpp` | `trees_test.cpp` → `proofs`, `verification_errors` |
+| 14 | No internal allocation? | Yes for fixed storage and non-allocating providers, commitments and callbacks. The caller budgets scratch, proof output and stack space. | `trees_no_allocation.cpp` | `trees_allocation_test.cpp` → `streaming`, `folding`, `cache_storage`, `forest_storage`, `dense_proofs` |
+| 15 | Without exceptions? | Yes. Fallible calls such as `compute_root` return `boost::system::result`. The `hash-run` rule builds a second program with exception handling off. | `trees_errors.cpp` | `trees_test.cpp` → `policy_failures`, `verification_errors`. See `test/Jamfile`. |
+| 16 | WASM32? | Yes for the recorded builds below. A 32-bit platform has narrower extents and smaller stack budgets. `storage_size` checks the extent. | `trees_wasm.cpp` | `trees_test.cpp` → `limits`, `invalid_geometry`, `deep_tree::maximum_depth` |
+| 17 | Replace the digest backend? | Yes. `hash_pieces<Digest, Size, Backend>` defaults to `default_backend<Digest>`. The caller must enable and link the selected incremental engine. | `trees_quick_start.cpp` uses the default | `trees_backends_test.cpp` compares Hash2 and BearSSL for 256 SHA-256 inputs |
+| 18 | Independent of webcpp::crypto? | Yes. The umbrella `webcpp/hash/trees.hpp` and its components include only hash headers directly within WebCPP. | `trees_wasm.cpp` | `interop/headers.py` → `collect`, `check_headers` |
+| 19 | Independent of protocols? | Yes. The public headers export topology, policy contracts and algorithms. The protocol encodings live in examples and test adapters. | `trees_custom_topology.cpp` | `trees_test.cpp` → `stream` uses an arithmetic policy. `trees_fold_test.cpp` uses an external combiner. |
+| 20 | Sixth consumer without changing existing algorithms? | Yes. A transparency log opts into `append_only_policy` and can use `make_consistency_proof`, `verify_consistency` and `verify_inclusion`. | `test/interop/profiles.cpp` supplies the executable log adapter | `trees_test.cpp` → `consistency`, `consistency_errors`. `interop/profiles.cpp` → `read_log` |
+
+### Limits of the evidence
+
+* The external_workspace test uses an array and span to accept two leaves,
+  rejecting a third before finalization. The standalone example without a
+  library container uses the fold path.
+  Dense slots require a contiguous layout. Sparse keys, forest positions
+  and external node handles use distinct interfaces.
+* A frontier retains peaks only. Proof generation requires accessible
+  siblings. Cache context identifiers must distinguish incompatible policy,
+  shape and snapshot generations. The caller authenticates the trusted root.
+* The focused run recorded in [STATUS.md](reference/STATUS.md) at hash 0205413 covered native
+  GCC, WASIp2, WASIp3 and Emscripten on Node. Each had 12 header compilations,
+  22 test runs and 19 example comparisons. The maximum-depth case
+  exercises the default WebAssembly stack budget on this revision.
+  Multiproof reduction reserves one optional commitment per bit of
+  `size_t`. Consumers with large values must budget that stack space.
+
+### Source inventory
+
+Across `profile-sources.csv`, `mls-sources.csv`, `utr-sources.csv` and
+`msm-sources.csv`, zero rows with a positive `applicable_cases` count lack
+a recorded `pass`. The table counts source records. One record can cover
+many vectors and two sources can exercise overlapping inputs.
+
+| Profile | Records | Recorded pass | Recorded not_run | Applicable cases recorded |
+| --- | ---: | ---: | ---: | ---: |
+| Bitcoin | 13 | 3 | 10 | 17 |
+| BitTorrent v2 | 21 | 12 | 9 | 20 |
+| MLS | 20 | 6 | 14 | 128 |
+| Utreexo | 5 | 5 | 0 | 78 |
+| MS-SMT | 19 | 8 | 11 | 1,019 |
+| Certificate Transparency | 693 | 196 | 497 | 196 |
+| Total | 771 | 230 | 541 | 1,458 |
+
+All 541 unexecuted records have zero applicable cases in this inventory.
+The 489 compact subtree proofs in CT-S212 through CT-S700 require a
+different range representation. The source comparisons BTC-S701 through
+BTC-S710, BT2-S711 through BT2-S719 and CT-S720 through CT-S727 include
+embedded upstream tests or incompatible pairing rules. Fourteen MLS
+records overlap Working Group cases. Ten MS-SMT records duplicate the
+Go data and MSM-S19 uses incompatible sum encoding and empty roots.
+MLS-S19 separately contributes one case after excluding four duplicates.
+The inventory does not establish coverage of every external implementation.
+
+GEN-001 and GEN-050. The optional rendered check SHALL map the declaration
+inventory to the anchors in the generated hash guide. An overload family
+has one group anchor in addition to its individual declarations. A missing
+overload, missing guide section, duplicate anchor or unresolved local target
+must fail even if all the executable examples passed.

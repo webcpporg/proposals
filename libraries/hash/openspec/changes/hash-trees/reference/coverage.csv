@@ -1,37 +1,37 @@
 header,metric,executed,total,percent,uncovered_lines
 cache.hpp,lines,46,46,100.0,
-concepts.hpp,lines,3,3,100.0,
-consistency.hpp,lines,96,101,95.05,113 121 170 184 193
+concepts.hpp,lines,7,7,100.0,
+consistency.hpp,lines,88,95,92.63,95 101 102 110 159 173 182
 fold.hpp,lines,48,48,100.0,
 forest.hpp,lines,287,287,100.0,
-frontier.hpp,lines,82,83,98.8,173
-hash_tree.hpp,lines,207,207,100.0,
+frontier.hpp,lines,93,97,95.88,146 159 184 307
+hash_tree.hpp,lines,218,220,99.09,284 292
 policies.hpp,lines,14,14,100.0,
-proof.hpp,lines,244,245,99.59,162
-sparse.hpp,lines,217,218,99.54,265
-topology.hpp,lines,110,113,97.35,266 267 279
-ALL,lines,1354,1365,99.19,
+proof.hpp,lines,251,253,99.21,162 330
+sparse.hpp,lines,221,222,99.55,281
+topology.hpp,lines,111,114,97.37,265 266 278
+ALL,lines,1384,1403,98.65,
 cache.hpp,functions,27,27,100.0,
-concepts.hpp,functions,1,1,100.0,
-consistency.hpp,functions,14,15,93.33,
+concepts.hpp,functions,22,28,78.57,
+consistency.hpp,functions,22,24,91.67,
 fold.hpp,functions,19,19,100.0,
-forest.hpp,functions,45,45,100.0,
-frontier.hpp,functions,141,142,99.3,
-hash_tree.hpp,functions,158,159,99.37,
+forest.hpp,functions,55,58,94.83,
+frontier.hpp,functions,185,191,96.86,
+hash_tree.hpp,functions,169,170,99.41,
 policies.hpp,functions,7,7,100.0,
-proof.hpp,functions,168,179,93.85,
-sparse.hpp,functions,50,50,100.0,
-topology.hpp,functions,37,37,100.0,
-ALL,functions,667,681,97.94,
+proof.hpp,functions,204,219,93.15,
+sparse.hpp,functions,56,56,100.0,
+topology.hpp,functions,38,38,100.0,
+ALL,functions,804,837,96.06,
 cache.hpp,branches,126,160,78.75,
 concepts.hpp,branches,4,4,100.0,
-consistency.hpp,branches,185,358,51.68,
+consistency.hpp,branches,191,390,48.97,
 fold.hpp,branches,191,398,47.99,
-forest.hpp,branches,461,602,76.58,
-frontier.hpp,branches,457,756,60.45,
-hash_tree.hpp,branches,735,1270,57.87,
+forest.hpp,branches,559,826,67.68,
+frontier.hpp,branches,540,908,59.47,
+hash_tree.hpp,branches,946,1622,58.32,
 policies.hpp,branches,51,84,60.71,
-proof.hpp,branches,678,1340,50.6,
-sparse.hpp,branches,342,492,69.51,
+proof.hpp,branches,925,1706,54.22,
+sparse.hpp,branches,343,494,69.43,
 topology.hpp,branches,69,96,71.88,
-ALL,branches,3299,5560,59.33,
+ALL,branches,3945,6688,58.99,

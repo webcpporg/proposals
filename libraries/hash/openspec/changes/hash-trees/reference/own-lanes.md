@@ -403,3 +403,40 @@ Each active test had one build and run. The four sodium_writes_nothing
 runs returned the expected failure. All other runs returned zero.
 The Debian 13 result above remains a separate reproducible failure.
 This local run used the CI image and does not establish a hosted CI verdict.
+
+## Aggregate guide with the project generator
+
+A fresh documentation job used the Emscripten-specific generator built
+by tools/ci/mrdocs-emscripten/build.sh. That build passed its own tests
+and reported LLVM 23.1.8. The hash input was dc8b301. The hash page
+completed before the next source edits. The remaining libraries then
+finished. From the configured superproject, with CMake on PATH and
+GENERATOR pointing at the separate installation directory, run
+
+```sh
+bash tools/ci/mrdocs-emscripten/build.sh "$GENERATOR"
+b2 -a -j2 --user-config=.local/user-config.jam \
+  --build-dir=bin/hash-doc-dc8b301 \
+  -sMRDOCS_EMSCRIPTEN="$GENERATOR/bin/mrdocs" toolset=gcc doc
+```
+
+The aggregate build exited successfully with 533 updated targets and
+no warning or error diagnostics. SHA-256 of the local aggregate log
+was 0fc421787a102375b24f3879c868cdec96ba6ce11085c34dfcfbca2e53aa448c.
+At 5ef052b a separate hash-only guide and API reference build passed
+the rendered check and updated 166 targets. These results distinguish
+the earlier generator failure from the new, independently configured job.
+
+At 0205413 the hash-only build again updated 166 targets. An incremental
+run of the aggregate command above without `-a` updated 107 targets.
+B2 exited zero and the log contains no warning or error diagnostics.
+Its SHA-256 was
+ed8676c29627ccccaa4e97d82a851d65ec63607d44498ab8c85b609f32ceb3c1.
+The resulting hash page matched the standalone guide byte for byte.
+To check the generated links, tree sections and API anchors, set
+REFERENCE to this directory and run from the superproject root
+
+```sh
+python3 "$REFERENCE/verify.py" libs/hash --strict \
+  --rendered libs/hash/doc/html/index.html
+```

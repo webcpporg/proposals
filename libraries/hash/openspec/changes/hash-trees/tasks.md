@@ -10,5 +10,5 @@
 - [x] 2.4 Integrate examples, documentation, benchmarks and lane reports.
 
 ## 3. Review
-- [ ] 3.1 Complete coverage, portability and documentation review.
+- [x] 3.1 Complete coverage, portability and documentation review.
 - [ ] 3.2 Obtain a maintainer decision before integration.

@@ -159,3 +159,38 @@ The combined profile still produced 158 warnings. To check the totals,
 each program ran again with its own profile and object. The isolated
 exports produced no warnings. All counts agreed across 681 function
 keys, 7,760 region keys and 3,188 branch direction keys before grouping.
+
+## Bounded traversals at 5ef052b
+
+The same fourteen programs and external inputs gave 1,981/2,073 lines
+(95.56%), 198/199 functions (99.50%), 728/751 instantiations (96.94%),
+1,256/1,321 regions (95.08%) and 753/829 branch directions (90.83%).
+LLVM reported 155 functions with mismatched data in the combined
+profile. Repeating the isolated export check found no missing keys
+or count differences over 751 function keys, 8,821 region keys and
+3,606 branch direction keys before grouping.
+
+## Read-only operands and private cursor copies
+
+Native Clang 24 on Linux x86-64 passed eleven programs in each
+exception mode. The separate source-coverage run used all fourteen
+executables and the complete external profiles described above.
+
+| llvm-cov category | Covered | Total | Percent |
+| --- | ---: | ---: | ---: |
+| Functions | 202 | 203 | 99.51 |
+| Instantiations | 803 | 835 | 96.17 |
+| Lines | 2007 | 2096 | 95.75 |
+| Regions | 1262 | 1325 | 95.25 |
+| Branches | 755 | 829 | 91.07 |
+
+The only function without a Clang counter hit was the constexpr
+basic_proof<unsigned int, 3>::capacity at proof.hpp line 94. The
+test checks its value in a static assertion and in BOOST_TEST.
+GCC recorded execution for that declaration. No call was added to
+force a profiling counter. The combined LLVM export warned about
+155 mismatched functions. All fourteen individual exports completed
+without warnings. The per-function count comparison found no missing
+or different counts among 835 function keys, 9,737 region keys or
+3,984 branch direction keys before grouping. The independent GCC
+arc measurement in [headers.md](headers.md) remains below 90%.

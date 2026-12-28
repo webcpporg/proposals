@@ -14,6 +14,7 @@ import argparse
 from collections import Counter
 import csv
 from hashlib import sha256
+from html.parser import HTMLParser
 from pathlib import Path
 import re
 
@@ -21,6 +22,7 @@ here = Path(__file__).resolve().parent
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('hash', type=Path)
 parser.add_argument('--reports', type=Path, nargs='+')
+parser.add_argument('--rendered', type=Path, help='Generated hash guide index.html')
 parser.add_argument('--strict', action='store_true')
 args = parser.parse_args()
 root = args.hash
@@ -135,22 +137,117 @@ for symbol in symbols:
         tests = symbol['measured_test_targets'].split()
         require(tests and all(targets.get(name) == 'run' for name in tests),
                 f'unaccounted symbol {symbol}')
-for inventory in here.glob('*-sources.csv'):
-    for row in read(inventory.name):
-        count = row['applicable_cases']
-        if count.isdigit() and int(count):
-            require(row['execution_status'].lower() in ('pass', 'passed'),
-                    f'unprocessed vector group {row["suite_id"]}')
+
+
+class GuideIndex(HTMLParser):
+    """Collect only real attributes, ignoring source examples and comments."""
+
+    def __init__(self):
+        super().__init__()
+        self.ids = set()
+        self.links = []
+
+    def handle_starttag(self, tag, attrs):
+        for name, value in attrs:
+            if name == 'id' and value:
+                require(value not in self.ids, f'duplicate rendered anchor {value}')
+                self.ids.add(value)
+            if name == 'href' and value and value.startswith('#') and len(value) > 1:
+                self.links.append(value[1:])
+
+
+def anchor_name(qualified):
+    parts = qualified.split('::')
+    if len(parts) == 2 and parts[0] == parts[1]:
+        parts[1] = '2constructor'
+    operators = {'operator=': 'operator_assign', 'operator==': 'operator_eq',
+                 'operator<=>': 'operator_3way'}
+    parts[-1] = operators.get(parts[-1], parts[-1])
+    return '-'.join(parts)
+
+
+def check_rendered(path):
+    index = GuideIndex()
+    index.feed(path.read_text(encoding='utf-8'))
+    index.close()
+    unresolved = set(index.links) - index.ids
+    require(not unresolved, f'unresolved local link {sorted(unresolved)}')
+    sections = set(re.findall(r'^\[#(hash-trees[\w-]*)\]$', guide, re.MULTILINE))
+    require(sections and sections <= index.ids,
+            f'missing rendered section {sorted(sections - index.ids)}')
+    expected_counts = Counter(anchor_name(row['qualified_name']) for row in symbols)
+    for key, count in expected_counts.items():
+        if count > 1:
+            expected_counts[key] += 1  # MrDocs also emits the overload group.
+    prefix = 'webcpp-hash-trees-'
+    found = Counter(re.sub(r'-0[0-9a-z]+$', '', name[len(prefix):])
+                    for name in index.ids if name.startswith(prefix))
+    require(expected_counts == found,
+            f'rendered declaration mismatch: missing {expected_counts - found}, '
+            f'extra {found - expected_counts}')
+    print(len(index.ids), 'unique anchors,', len(index.links), 'local references,',
+          len(sections), 'tree sections,', len(symbols), 'declarations,',
+          sum(found.values()) - len(symbols), 'overload groups')
+
+
+if args.rendered:
+    check_rendered(args.rendered)
+
+# The counts belong to the source revisions in this draft. A partial
+# export cannot prove that every applicable group was accounted for.
+inventory_sizes = {'mls-sources.csv': 20, 'msm-sources.csv': 19,
+                   'profile-sources.csv': 727, 'utr-sources.csv': 5}
+vector_drivers = {'trees_mls --vectors': 'test/trees_mls_vectors.py',
+                  'trees_forest': 'test/trees_forest_test.cpp',
+                  'mssmt': 'test/interop/mssmt.py',
+                  'profiles': 'test/interop/profiles.cpp',
+                  'utreexo': 'test/interop/utreexo.py'}
+suites = set()
+for name, size in inventory_sizes.items():
+    require((here / name).is_file(), f'missing inventory {name}')
+    entries = read(name)
+    require(len(entries) == size, f'inventory size mismatch for {name}')
+    for row in entries:
+        key = row['suite_id']
+        require(key and key not in suites, f'empty or duplicate suite {key}')
+        suites.add(key)
+        require(re.fullmatch('[0-9a-f]{64}', row['sha256']), f'invalid digest for {key}')
+        counts = [row[field] for field in ('fixture_count', 'applicable_cases', 'excluded_cases')]
+        require(all(re.fullmatch('[0-9]+', count) for count in counts), f'invalid count for {key}')
+        total, applicable, excluded = map(int, counts)
+        require(total == applicable + excluded, f'inconsistent counts for {key}')
+        if applicable:
+            require(row['execution_status'] == 'pass', f'unprocessed vector group {key}')
+            adapter = vector_drivers.get(row['test_target'])
+            require(adapter and adapter == row['local_adapter'] and (root / adapter).is_file(),
+                    f'unknown vector target for {key}')
+        else:
+            require(row['execution_status'] == 'not_run', f'unsupported verdict for {key}')
+        if excluded or not applicable:
+            require(row['exclusion_reason'].strip(), f'unexplained exclusion for {key}')
+exact((path.name for path in here.glob('*-sources.csv')), inventory_sizes.keys(), 'inventories')
+print(len(suites), 'source rows accounted for')
+
+drivers = {'headers': 'test/interop/headers.py', 'verify': 'verify.py',
+           'verify_lane': 'verify_lane_test.py'}
+for name in ('profiles', 'mssmt', 'utreexo'):
+    drivers[name] = f'test/interop/{name}.cpp'
+for name, kind in targets.items():
+    if kind == 'run' and not name.endswith('_no_exceptions'):
+        drivers[name] = f'test/{name}_test.cpp'
 trace = read('traceability.csv')
 exact((row['scenario_id'] for row in trace), expected, 'traceability')
 for row in trace:
     key = row['scenario_id']
+    require(row['requirement_id'] == key, f'requirement mismatch for {key}')
+    require(drivers.get(row['test_target']) == row['test_file'], f'unknown test target for {key}')
     require(row['expected_result'] == dict(scenarios)[key], f'stale scenario {key}')
     local = row['test_file'] in ('verify.py', 'verify_lane_test.py')
     path = (here if local else root) / row['test_file']
     if local:
         require((here / row['fixture']).is_file(), f'missing test {key} fixture')
-    require(path.is_file() and row['test_name'] in path.read_text(), f'missing test {key}')
+    require(row['test_name'].strip() and path.is_file() and row['test_name'] in path.read_text(),
+            f'missing test {key}')
     require(row['header'] in headers, f'unknown header {key}')
     require(row['status'] in ('pass', 'fail', 'blocked', 'not_run'), f'bad status {key}')
     require((here / row['evidence']).is_file(), f'missing evidence for {key}')

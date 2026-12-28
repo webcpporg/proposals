@@ -422,3 +422,163 @@ every platform. Lint and aggregate documentation still need work.
 A separate maximum-depth probe with a 512-byte synthetic commitment
 also exposed excessive stack use in make_multiproof on WASIp2. It lies
 outside these 212 targets and needs its own regression.
+
+## Bounded walks at 5ef052b
+
+The hash-trees branches contain hash 5ef052bf3788aaf60bedf67975255aa5ba1ae665
+and proposals 0475fda177f9ea6614a0c7470d006133496b8d3a. No pin moved.
+The new GEN-022 probe at dc8b301 used the largest power of two that
+fits in size_t, one changed final leaf and a synthetic 512-byte value.
+The WASIp2 debug build trapped while make_multiproof recursively read
+the virtual snapshot. A 256-byte control had passed. The permanent
+trees_test.cpp case deep_tree::maximum_depth now exercises a bounded
+walk and a reduction with one optional value per bit. It passes on all
+four configurations below, with the default stack sizes.
+
+Each planned lane had twelve isolated header compiles, eleven tests
+in each exception mode and nineteen example output comparisons. The
+official report and independent plan audit agreed on all 212 passes.
+There were no absent or duplicate targets. These are focused counts.
+The last complete library and C dependency runs are recorded separately
+in [own-lanes.md](own-lanes.md).
+
+| Local artifact | SHA-256 |
+| --- | --- |
+| Native XML | dcb028bd86080615daffa9eaf2575c1301c6571980931ea2a2b88e455eb8f7f2 |
+| WASIp2 XML | a06fea6635e461e2efdd2fd4a6ed91183dfbd20530af7c34386efb091b7c79fe |
+| WASIp3 XML | 698410198624fb4492d132d393c6d87a10271dcbf9a78cdc61832c1550e21925 |
+| Emscripten XML | 4385564c4c948c37b7090dc570294be66af11f8a4dca79e8c91575af741ea42c |
+| Combined hash.html | b449623b7491c3d4a2afc4e049e24cf788f4e9ec2ff1499c659fa794abbe68c4 |
+| Chromium linked.json | 1b25df0f39fb36eb26b6534162d1d68b44cd895304cc3b1e5f39c4ff2c9bb455 |
+| Chromium chromium.json | 0c7c930f0dad95d64f00c5bf9ffae4c103d0c741d5347f9f364de0d21ca690cd |
+
+Chromium 156.0.8078.79 passed 22 test variants and 19 examples.
+All 22 sanitizer executions passed, 20 with address and leak checks
+in addition to UBSan. The allocation counter requires its own allocator.
+The separate header programs linked and ran in both modes. All four
+mutation controls failed where expected. The hash guide, API reference
+and rendered check passed, with 166 targets updated. Direct clang-tidy
+reported one call in the incremental example and two in the benchmark.
+
+Both native GCC and Clang ran the external profiles. This included 10
+testnet blocks, two witness commitments, the 9,001-leaf benchmark, nine
+FileHasher sizes, eleven metadata cases and 196 log cases. The MLS
+drivers checked 2,036 positions, 3,178 hashes and resolutions in 98
+trees, 219 blank SHA-256 leaves, five operations and the independent
+implementation cases. The forest driver checked 47 Rust and 29 Python
+cases with overlap and 512 independent rebuilds. The sum tree run
+included 1,001 inclusions and ten exclusions across eight cases.
+The declaration audit found 206 declarations, including all 121
+callable overloads with execution evidence. GCC recorded 1,375/1,392
+lines and 3,630/6,066 arcs. See [clang.md](clang.md) for source coverage.
+
+## Dispatch and input regressions
+
+The next tests use the same GCC 14.2 C++23 flags listed under First
+tests, first with -fsyntax-only. Reproduce the compiler regressions by
+compiling the new tests against 5ef052b's public headers. The sparse
+ordinal case also fails independently with the pair correction alone.
+
+| Requirement | Test or input | Initial result |
+| --- | --- | --- |
+| GEN-004, GEN-026, GEN-036, GEN-038 | trees_test.cpp borrowed_children | Deleted overload selected for mutable children or a temporary position. An lvalue-only unpaired operation could not bind. |
+| GEN-004, UTR-003 | trees_forest_test.cpp construction | Forest addition selected a deleted writable pair overload. |
+| GEN-004, GEN-041, MSM-003 | trees_sparse_test.cpp policy | Three calls passed the integer literal zero to a policy expecting a size_t lvalue. |
+| GEN-007, GEN-020 | trees_test.cpp external_workspace | Characterization. Range and iterator input already supported caller-owned scratch and recovered after a capacity error. |
+| GEN-043, GEN-048 | test/interop/profiles.cpp unknown_tag | An unrecognized tag consumed a negative inclusion case, so a malformed corpus could pass. The unit control reported four errors. |
+| GEN-050 | verify_test.py with a missing utr-sources.csv | Audit returned zero. It previously scanned only the inventories that remained. |
+| GEN-038 | Benchmark verify_multi workspace | After moving the reduction to a bounded array the old buffer accounting still returned zero. The check expected 1,056 bytes on wasm32. |
+
+The policy tests deliberately allow unpaired to write its temporary
+position. In the sparse tests the bit selector and empty lookup consume
+their own ordinals. Neither can move the algorithm's cursor. The same
+contracts apply to verified witnesses and stored children. The external
+workspace holds two values in a caller's span. A third leaf reports
+invalid_output_size without calling root. Both overloads then succeed
+using the same storage. The input driver now rejects unknown tags before
+consuming the record. Its entire original corpus still passes.
+
+The audit checks inventory sizes for these revisions, unique suite IDs,
+counts, exclusions, adapter names, digests, test names, test targets and
+the one-to-one mapping from requirement to scenario. Its controls operate
+on copies. A recorded digest alone is insufficient to demonstrate a run.
+Use the accompanying plans, target reports, and native corpus commands.
+The 11 offline sources contain 812 BOOST_TEST or BOOST_TEST_EQ sites,
+60 static assertions and one BOOST_ERROR site. The three native C++
+drivers add 66 test sites and one BOOST_ERROR. The counts exclude comments,
+dependencies and support headers. Repeated loop iterations do not add sites.
+
+## Policy dispatch at 0205413
+
+Hash 020541374a5d4e434c80e26a64277cc207949837 passed the regressions
+above. The official per-lane report and the dry-plan audit each counted
+53 planned results for every configuration. These were 12 header
+compiles, 22 runs and 19 checked examples on native GCC 14.2, Clang
+23 WASIp2, Clang 23 WASIp3 and Emscripten 6.0.11 on Node. All 212
+passed. The combined HTML is byte-identical to the earlier pass with
+the same target set. The separate XML digests identify the actual runs.
+The Chromium 156.0.8078.79 check passed all 22 programs and 19 examples
+built from the latest Emscripten objects. Native Clang 24 passed the
+eleven test programs with and without exception handling.
+
+| Local artifact | SHA-256 |
+| --- | --- |
+| Native XML | 48033e23a0bb9c7ebc6558a97747eb1eec2b6607838782a44334ac8c7184ed58 |
+| WASIp2 XML | dfbfd22b397288a4d197d67050ef5780061f5c48b56583f8e347f79bbb5918e7 |
+| WASIp3 XML | a273a02650ae592023678d3af5cfccd94927da9b25e4a3dea9538d73860e909b |
+| Emscripten XML | 8aaf9df53b7e81863d7155e4730157b73f5e54ec3ece911a85d6b286958ce2f8 |
+| family-report/hash.html | b449623b7491c3d4a2afc4e049e24cf788f4e9ec2ff1499c659fa794abbe68c4 |
+| browser/linked.json | 8088ec847f88299440f99e6ae1c6256d14749db77d38bd9acf14ed1303b15d9c |
+| browser/chromium.json | 0182b7884ceef73a8a60480affc213c1d52b8ddea32c636d3e357a8a456cb25e |
+| guide.html | 38fd5de72053e2c07e89b76989077b7bac1b13820edaccdbc4563a00bf234da4 |
+
+The latest fourteen-program GCC and LLVM measurements reran all
+external drivers and confirmed the counts under Bounded walks. The
+coverage and declaration tables reflect this revision. The native
+sanitizer run again passed 22/22, with 20 ASan and leak checks. Both
+modes passed the header isolation and two-unit link checks. All four
+mutation controls were rejected. See [headers.md](headers.md) for
+limits on GCC arc coverage and [clang.md](clang.md) for the independent
+LLVM comparison. The same eleven tests supply the native GCC surface
+audit, which found all 121 public callables exercised.
+
+The repository source checks and Clang 23 formatting passed. The
+aggregate tree include passed native-target clang-tidy with and
+without exceptions. Direct analysis with the checked-in configurations
+passed all 34 C++ translation units, comprising eleven tests, nineteen
+examples, three external drivers and the benchmark. The benchmark
+also passed analysis without exceptions. These are focused lint runs.
+The hash guide and API reference build updated 166 targets and passed
+the rendered checks. The supplemental guide check found 2,510 unique
+anchors and resolved all 6,517 local fragment references. It matched 20
+tree sections and 206 declarations plus 14 overload groups. Removing
+one compute_root anchor from a temporary copy, including all references
+to it, made the check fail with exactly one missing declaration.
+
+## Local review at 0205413
+
+The [aggregate guide](own-lanes.md#aggregate-guide-with-the-project-generator)
+processed the hash page and updated 107 targets in an incremental build.
+The output matches the standalone page. The strict audit matched all 150
+scenarios to the four focused reports and the recorded external evidence.
+The 771 source records have 230 passes and 541 justified exclusions.
+The [design](../design.md) lists the scope of each family. Counts describe
+the current inventory, which includes overlapping cases.
+
+The [release measurements](benchmark.md) replace the earlier timing data.
+Four sequential runs produced 524 rows and 8,764 raw timing samples.
+The checks covered output correctness, counts, dimensions, all medians,
+reported percentiles and the iterative multiproof workspace. At one
+million input commitments the native frontier took 484.08 ms at the
+median and reserved 704 bytes. The reference took 488.36 ms and reserved
+32,000,000 bytes. The three wasm32 frontiers reserved 700 bytes each.
+Allocation counters read zero in all 262 native and Emscripten rows.
+The two WASI builds exercise allocation checks in separate tests.
+
+This closes the local coverage, portability and documentation review.
+LLVM source coverage exceeded 95% of lines and 90% of branch directions.
+GCC raw arc coverage was 58.99%. Windows, macOS and native ARM64 were
+unavailable. The 1,516-target full regression and 422 C suite results
+retain their original revisions and toolchains. The Debian 13 native
+C test discrepancy described in own-lanes.md remains reproducible.
+None of these checks substitutes for maintainer review or hosted CI.
