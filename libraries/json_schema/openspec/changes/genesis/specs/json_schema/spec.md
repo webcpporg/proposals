@@ -107,9 +107,15 @@ A regex policy `R` SHALL provide `R::compile(text, schema_allocator, step_budget
 
 A policy MAY provide `R::search(re, text, validation_allocator, taken)`, the same search, which leaves in the `std::uint64_t` `taken` the steps it took, for "The work of a validation is bounded". A search of a policy without it SHALL count one of its steps for each byte of the text. The wrappers and `boost_regex` MUST provide it.
 
+A policy MAY provide `R::compile(text, schema_allocator, step_budget, taken)` too, the same compile, which leaves in `taken` the steps it took, in the same unit; `boost_regex` MUST count what its emitter writes and folds, not the pattern's length alone, and `serialised` MUST pass on what its policy says. A compile of a policy without it SHALL count one step of the validation for each byte of the pattern, and 32 more. A search of `pool` or `per_thread_copy` that compiles a copy MUST add the compile's steps to its own.
+
 #### Scenario: The default policy models the concept
 - **WHEN** `regex_policy<boost_regex, alloc, alloc>` is asked with the default allocator, and with a non-polymorphic validation allocator
 - **THEN** both hold, and `boost_regex` states all three limits with exceptions, the time and the stack but no heap ceiling without them, the `shared` strategy and a table of all 48 features
+
+#### Scenario: More patterns than a thread keeps copies
+- **WHEN** a schema of three patterns of 1,000 bytes, under `per_thread_copy<boost_regex, 2>`, checks an array of 100 strings with `work_budget` 200,000
+- **THEN** the instance is invalid at the budget, and it is valid under `per_thread_copy<boost_regex, 3>` and under `boost_regex`
 
 #### Scenario: A policy that states no stack limit
 - **WHEN** a policy whose `limits` lacks the native stack depth is used to compile a schema with a pattern
@@ -873,7 +879,7 @@ A string of an instance, or a member's name, may be any bytes: a program builds 
 - **THEN** it is valid
 
 ### Requirement: The work of a validation is bounded
-Every run of the plan SHALL count its steps and end at `validate_options::work_budget`, 0 meaning 10,000,000 and 64 more for each value of the instance; there is no value for a run without a budget. A step is an instruction run or a frame popped, and what takes longer or keeps memory MUST count more, in proportion: the bytes of a text compared, measured or checked, those of a member's name looked for, hashed or copied, the values an `enum`, a `const` or a `uniqueItems` hashes or compares, with the names it looks for and the items it keeps before it finds a difference, the marks an `unevaluated*` reads, the resources of a dynamic scope searched, the steps of a pattern's search, and each record with its locations. A search counts when it ends, so a run MAY pass its budget by one search, which has a budget of its own. A format's check SHALL be asked its steps first (`format_entry::work`), and the run end before one it has not the steps for. A user keyword SHALL be asked its steps in the same way when it says them (`basic_user_keyword::work`); without that its function counts one step, whatever it does, which the page MUST say. However many steps such a function answers, the run's count MUST NOT wrap.
+Every run of the plan SHALL count its steps and end at `validate_options::work_budget`, 0 meaning 10,000,000 and 64 more for each value of the instance; there is no value for a run without a budget. A step is an instruction run or a frame popped, and what takes longer or keeps memory MUST count more, in proportion: the bytes of a text compared, measured or checked, those of a member's name looked for, hashed or copied, the values an `enum`, a `const` or a `uniqueItems` hashes or compares, with the names it looks for and the items it keeps before it finds a difference, the marks an `unevaluated*` reads, the resources of a dynamic scope searched, the steps of a pattern's search, and each record with its locations. A search counts when it ends, so a run MAY pass its budget by one search, which has a budget of its own, and by the copy of the pattern compiled for it. A format's check SHALL be asked its steps first (`format_entry::work`), and the run end before one it has not the steps for. A user keyword SHALL be asked its steps in the same way when it says them (`basic_user_keyword::work`); without that its function counts one step, whatever it does, which the page MUST say. However many steps such a function answers, the run's count MUST NOT wrap.
 
 At its budget a run SHALL end wherever it is. The instance is then invalid for `is_valid`. `validate` SHALL take `is_valid`'s verdict and drop what it had recorded: an invalid instance has one error, of kind `work_limit` at the root, whose detail is the budget, with what the instance's values add; a valid one has none, and is `errc::work_limit` when annotations were asked for. `validate` runs at most three times, each with the whole budget.
 

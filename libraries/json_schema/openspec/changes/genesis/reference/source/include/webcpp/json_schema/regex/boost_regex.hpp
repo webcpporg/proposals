@@ -19,6 +19,7 @@
 #include <webcpp/json_schema/detail/memory/resource.hpp>
 #include <webcpp/json_schema/detail/regex/boost_emitter.hpp>
 #include <webcpp/json_schema/detail/regex/boost_regex_table.hpp>
+#include <webcpp/json_schema/detail/regex/walk_work.hpp>
 #include <webcpp/json_schema/regex/ecma262_traits.hpp>
 #include <webcpp/json_schema/regex/regex_policy.hpp>
 
@@ -50,6 +51,23 @@ inline constexpr std::uint64_t steps_per_byte = 64;
 /** The steps a search of `text` may spend: the budget given, or the default for 0. */
 constexpr std::uint64_t steps_for(std::size_t budget, std::size_t text_size) noexcept {
     return budget != 0 ? budget : default_steps + (steps_per_byte * text_size);
+}
+
+/**
+ The steps of a compile of `text`, for which `written` was fed: the walk's, and what the emitter
+ wrote and folded. The text it writes for Boost, not the pattern's length, is what Boost reads.
+
+ Measured natively at -O2 over 20 shapes of pattern up to 16,000 bytes: a step of the validation is
+ 1 to 165 ns.
+*/
+template <class Allocator>
+std::uint64_t compile_steps(std::string_view text,
+                            const boost_emitter<Allocator>& written) noexcept {
+    constexpr std::uint64_t code_points_written = 2;  // in a step of the validation
+    constexpr std::uint64_t code_points_folded = 4;
+    return regex_steps_per_step * (least_compile_work + walk_work(text, text.size()) +
+                                   (written.text().size() / code_points_written) +
+                                   (written.folded() / code_points_folded));
 }
 
 /** What a search has left to spend. */
@@ -312,6 +330,26 @@ struct boost_regex {
     static boost::system::result<compiled<Allocator>> compile(std::string_view text,
                                                               const Allocator& allocator,
                                                               std::size_t step_budget) {
+        std::uint64_t taken = 0;
+        return compile(text, allocator, step_budget, taken);
+    }
+
+    /**
+     Compiles `text` as the compile without `taken` does, and says what it cost, for the budget of a
+     validation whose search needs a copy of the pattern (`pool`, `per_thread_copy`).
+
+     @tparam Allocator The schema's allocator: the emitter's text and its scratch.
+     @param text The pattern.
+     @param allocator The schema's allocator.
+     @param step_budget The step budget of its searches; 0 for the default.
+     @param taken The steps the compile took, in the unit of a search's.
+     @return The pattern, or the reason it is refused.
+    */
+    template <class Allocator>
+    static boost::system::result<compiled<Allocator>> compile(std::string_view text,
+                                                              const Allocator& allocator,
+                                                              std::size_t step_budget,
+                                                              std::uint64_t& taken) {
         using facts_allocator =
             std::allocator_traits<Allocator>::template rebind_alloc<lexical::ecma262::group_facts>;
         std::vector<lexical::ecma262::group_facts, facts_allocator> scratch(
@@ -324,6 +362,7 @@ struct boost_regex {
         };
         const lexical::ecma262::walk_result walked =
             lexical::ecma262::walk(text, written, scratch, widest);
+        taken = detail::regex::compile_steps(text, written);
         if (walked.verdict != lexical::ecma262::verdict::valid) {
             return make_error_code(detail::regex::boost_refusal::boost_refused);
         }

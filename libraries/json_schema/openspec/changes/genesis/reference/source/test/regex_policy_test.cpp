@@ -25,6 +25,7 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <memory_resource>
 #include <optional>
@@ -295,6 +296,33 @@ void a_thread_keeps_its_copies() {
     BOOST_TEST_NE(a->identity(), policy::compile("a", heap(), 0)->identity());
 }
 
+// A copy that a search compiles is work of the validation: the search says it, 16 steps for each
+// byte of the pattern and for 32 more when the policy does not say its own.
+void a_copy_a_search_compiles_counts() {
+    constexpr std::uint64_t compiling = std::uint64_t{16} * (32 + 3);
+    std::uint64_t taken = 0;
+    using per_thread = js::per_thread_copy<substring<>, 1>;
+    const auto one = per_thread::compile("one", heap(), 0);
+    const auto two = per_thread::compile("two", heap(), 0);
+    BOOST_TEST(per_thread::search(*one, "is one", heap(), taken) == js::match_result::found);
+    BOOST_TEST_EQ(taken, compiling + 6);
+    BOOST_TEST(per_thread::search(*one, "is one", heap(), taken) == js::match_result::found);
+    BOOST_TEST_EQ(taken, 6U);  // the thread has the copy
+    BOOST_TEST(per_thread::search(*two, "is", heap(), taken) == js::match_result::not_found);
+    BOOST_TEST_EQ(taken, compiling + 2);
+    BOOST_TEST(per_thread::search(*one, "is", heap(), taken) == js::match_result::not_found);
+    BOOST_TEST_EQ(taken, compiling + 2);  // the one slot was taken
+
+    using pool = js::pool<substring<>, 1>;
+    const auto pooled = pool::compile("one", heap(), 0);
+    BOOST_TEST(pool::search(*pooled, "is one", heap(), taken) == js::match_result::found);
+    BOOST_TEST_EQ(taken, 6U);
+    const auto busy = pooled->take();
+    BOOST_TEST(busy.has_value());
+    BOOST_TEST(pool::search(*pooled, "is one", heap(), taken) == js::match_result::found);
+    BOOST_TEST_EQ(taken, compiling + 6);
+}
+
 /** The test policy with a table where lookbehind_variable is not measured and
     lookbehind_unbounded refused. */
 struct partly_verified : substring<> {
@@ -468,6 +496,7 @@ int main() {
     serialised_searches_as_the_policy_does();
     a_pool_lends_its_copies_and_compiles_past_them();
     a_thread_keeps_its_copies();
+    a_copy_a_search_compiles_counts();
     invalid_comes_before_any_backend();
     a_refused_feature_and_the_limits_are_unsupported();
     each_reason_is_accepted_apart();

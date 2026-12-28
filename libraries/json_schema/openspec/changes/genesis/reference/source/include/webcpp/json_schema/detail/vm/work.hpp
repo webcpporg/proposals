@@ -56,9 +56,6 @@ inline constexpr std::size_t items_a_step = 8;
 /** The steps of an item of `uniqueItems` beside its hash: its part of a sort. */
 inline constexpr std::uint64_t unique_item_work = 3;
 
-/** The steps of a regex backend that count as one of the machine's. */
-inline constexpr std::uint64_t search_steps_per_step = 16;
-
 /**
  The most steps that a function of the program's counts at once, whatever it says: more than any
  budget in use, and so few that the count of a run cannot pass its type's limit and start again.

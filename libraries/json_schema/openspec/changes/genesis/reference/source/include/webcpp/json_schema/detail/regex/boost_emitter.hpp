@@ -173,6 +173,12 @@ public:
     /** Why the pattern is refused; no error when it is not. */
     [[nodiscard]] boost::system::error_code refusal() const noexcept { return refusal_; }
 
+    /**
+     The code points whose foldings were looked up for the ranges under `i`: a range of a few bytes
+     may ask for ten thousand, and write one range.
+    */
+    [[nodiscard]] std::uint64_t folded() const noexcept { return folded_; }
+
     /** Opens the pattern: nothing to write. */
     void on_pattern_begin(const lexical::ecma262::event::pattern_begin& /*e*/) noexcept {}
 
@@ -935,8 +941,8 @@ private:
     }
 
     /** The foldings of the members of `first` to `last`, appended to `folded`. */
-    static void fold_range(char32_t first, char32_t last,
-                           vector_of<std::pair<char32_t, char32_t>>& folded) {
+    void fold_range(char32_t first, char32_t last,
+                    vector_of<std::pair<char32_t, char32_t>>& folded) {
         namespace re = lexical::ecma262;
         // Changes_When_Casefolded leaves out U+1FBE, U+1FD3 and others, whose decomposition
         // folds to itself; a code point that folds to another changes under NFKC_Casefold.
@@ -958,6 +964,7 @@ private:
         }
         // Those that fold to another are among the ones that change when case folded.
         for (const re::code_point_range r : re::ranges(re::char_class::of(changes))) {
+            ++folded_;
             if (r.first > last) {
                 break;
             }
@@ -965,6 +972,7 @@ private:
                 continue;
             }
             for (char32_t cp = std::max(r.first, first); cp <= std::min(r.last, last); ++cp) {
+                ++folded_;
                 if (const char32_t to = re::canonicalize(cp); to != cp) {
                     folded.emplace_back(to, to);
                 }
@@ -1006,6 +1014,7 @@ private:
     /** The scope of the group that closed last at each depth, which a quantifier may repeat. */
     std::array<std::size_t, lexical::ecma262::limits::nesting_ceiling + 2> closed_{};
     boost::system::error_code refusal_;
+    std::uint64_t folded_ = 0;
 };
 
 }  // namespace webcpp::json_schema::detail::regex

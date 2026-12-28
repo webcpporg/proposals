@@ -135,7 +135,8 @@ pattern searches them, each 16 steps of a pattern's search, each value and name
 that `const`, `enum` or `uniqueItems` compares or hashes; and 32 for each error,
 annotation or passing keyword that `validate` keeps, with one more for every 16
 bytes of its locations and of the names it lists. A search counts when it ends, so a
-validation may pass its budget by one, which has a budget of its own.
+validation may pass its budget by one, which has a budget of its own; a copy of a
+pattern that `pool` or `per_thread_copy` compiles for a search counts with it.
 
 The most that five hostile cases take, each a few bytes of schema or 0.8 MB of
 instance: a schema that applies itself twice to every item of a nested array, 60

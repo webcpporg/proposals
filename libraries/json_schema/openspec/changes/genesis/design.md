@@ -658,7 +658,10 @@ with a slice of the suite passing on every target.
     error, `errc::work_limit`, never an outcome without them.
   - A pattern's search counts when it ends, since Boost.Regex cannot be asked to share a counter,
     so a run may pass its budget by one search. A policy that does not say its steps counts one of
-    its steps for each byte. A user keyword says its steps before it runs
+    its steps for each byte. A copy of a pattern that `pool` or `per_thread_copy` compiles for a
+    search counts with it (`R::compile` with `taken`, optional). It was left out (found in review,
+    2026-12-28): 200 strings under nine patterns of 60,000 bytes took `is_valid` 5.2 s. So near
+    the budget the verdict may depend on the copies a thread holds. A user keyword says its steps before it runs
     (`basic_user_keyword::work`, optional; owner, 2026-12-27), and counts one without that,
     whatever it does.
   - A format's check says its steps before it runs (`format_entry::work`, optional), and counts by

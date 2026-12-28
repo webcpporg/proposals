@@ -225,6 +225,9 @@ struct regex_limits {
 
 namespace detail {
 
+/** The steps of a regex policy, of a search or of a compile, that count as one of the machine's. */
+inline constexpr std::uint64_t regex_steps_per_step = 16;
+
 /** Whether `T` is `Expected` once its `const` is taken off. */
 template <class T, class Expected>
 concept stated_as = std::same_as<std::remove_cvref_t<T>, Expected>;
@@ -249,6 +252,11 @@ concept stated_as = std::same_as<std::remove_cvref_t<T>, Expected>;
  `R::search(re, text, validation_allocator, taken)` is optional: the same search, which leaves the
  steps it took in a `std::uint64_t`, for the budget of the whole validation. A search of a policy
  without it counts a step a byte of the text, whatever it costs.
+
+ `R::compile(text, schema_allocator, step_budget, taken)` is optional too, and says in the same
+ steps what the compile took: a wrapper that compiles a copy for a search adds it to the search's.
+ A compile of a policy without it counts 16, one step of the validation, for each byte of the
+ pattern.
 
  @tparam R The policy.
  @tparam SchemaAlloc The schema's allocator.
@@ -309,6 +317,30 @@ match_result counted_search(const Compiled& re, std::string_view text,
     } else {
         taken = text.size();
         return R::search(re, text, allocator);
+    }
+}
+
+/** The steps of any compile, in those of a validation: a pattern of one byte takes some. */
+inline constexpr std::uint64_t least_compile_work = 32;
+
+/**
+ Compiles `text` with `R`, for a search of a wrapper.
+
+ @tparam R The policy.
+ @param text The pattern.
+ @param allocator The allocator of the copy.
+ @param step_budget The step budget of its searches; 0 for `R`'s default.
+ @param taken The steps `R` says the compile took, or, when it does not say, those of its bytes.
+ @return `R`'s answer.
+*/
+template <class R, class Allocator>
+auto counted_compile(std::string_view text, const Allocator& allocator, std::size_t step_budget,
+                     std::uint64_t& taken) {
+    if constexpr (requires { R::compile(text, allocator, step_budget, taken); }) {
+        return R::compile(text, allocator, step_budget, taken);
+    } else {
+        taken = regex_steps_per_step * (least_compile_work + text.size());
+        return R::compile(text, allocator, step_budget);
     }
 }
 

@@ -27,11 +27,13 @@
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <iostream>
 #include <memory_resource>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace js = webcpp::json_schema;
@@ -491,6 +493,66 @@ void a_copy_made_by_a_search_takes_the_pattern() {
     }
 }
 
+/** The steps of a compile of `pattern`. */
+std::uint64_t compile_steps(std::string_view pattern) {
+    std::uint64_t taken = 0;
+    BOOST_TEST(js::boost_regex::compile(pattern, alloc{}, 0, taken).has_value());
+    return taken;
+}
+
+// What a compile takes is said by what it does, not by the pattern's length alone, and a search
+// that compiles a copy adds it.
+void a_compile_says_its_steps() {
+    const std::string plain(1'000, 'a');
+    const std::uint64_t of_plain = compile_steps(plain);
+    BOOST_TEST_GE(of_plain, 16'000U);
+    BOOST_TEST_LE(of_plain, 100'000U);
+    std::string folding = "(?i:";
+    while (folding.size() < plain.size()) {
+        folding += "[!-\u{10FFFF}]";  // every folding there is, for each of them
+    }
+    folding += ")";
+    BOOST_TEST_GE(compile_steps(folding), 50 * of_plain);
+
+    // A lock in between changes nothing.
+    using per_thread = js::per_thread_copy<js::serialised<js::boost_regex>, 1>;
+    const auto re = per_thread::compile(plain, alloc{}, 0);
+    if (BOOST_TEST(re.has_value())) {
+        std::uint64_t first = 0;
+        std::uint64_t second = 0;
+        BOOST_TEST(per_thread::search(*re, "b", alloc{}, first) == js::match_result::not_found);
+        BOOST_TEST(per_thread::search(*re, "b", alloc{}, second) == js::match_result::not_found);
+        BOOST_TEST_EQ(first, second + of_plain);
+    }
+}
+
+/** Whether 100 strings are valid against `patterns` patterns that match each, within a budget. */
+template <class Policy>
+bool within_the_budget(std::size_t patterns) {
+    static const js::basic_validator<traits_of<Policy>, js::draft2020_12> with_policy;
+    boost::json::array all;
+    for (std::size_t i = 0; i < patterns; ++i) {
+        all.push_back({{"pattern", "b|" + std::to_string(i) + std::string(1'000, 'a')}});
+    }
+    js::basic_compile_options<traits_of<Policy>> options;
+    options.accept_dangerous_regex = js::regex_danger::unbounded | js::regex_danger::unsynchronised;
+    const auto schema = with_policy.compile(
+        boost::json::value{{"items", boost::json::object{{"allOf", std::move(all)}}}}, options);
+    if (!BOOST_TEST(schema.has_value())) {
+        return false;
+    }
+    const boost::json::value texts(boost::json::array(100, boost::json::value("b")));
+    return schema->is_valid(texts, {.work_budget = 200'000});
+}
+
+// A thread that keeps fewer copies than a schema has patterns compiles one for each search: the
+// budget of the validation ends it, where the searches alone are far within.
+void copies_count_in_the_budget_of_a_validation() {
+    BOOST_TEST(within_the_budget<js::boost_regex>(3));
+    BOOST_TEST((within_the_budget<js::per_thread_copy<js::boost_regex, 3>>(3)));
+    BOOST_TEST(!(within_the_budget<js::per_thread_copy<js::boost_regex, 2>>(3)));
+}
+
 /** The dangers every pattern has with `Policy`, whatever it holds. */
 template <class Policy>
 constexpr js::regex_danger own_dangers =
@@ -564,6 +626,8 @@ int main() {
     the_limits_are_the_options<js::pool<js::boost_regex, 2>>();
     the_limits_are_the_options<js::per_thread_copy<js::boost_regex>>();
     a_copy_made_by_a_search_takes_the_pattern();
+    a_compile_says_its_steps();
+    copies_count_in_the_budget_of_a_validation();
     the_meta_schemas_take_the_accepted_dangers<js::boost_regex>();
     the_meta_schemas_take_the_accepted_dangers<js::pool<js::boost_regex, 2>>();
     the_meta_schemas_take_the_accepted_dangers<js::per_thread_copy<js::boost_regex>>();

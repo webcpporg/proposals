@@ -16,7 +16,7 @@ points. Another library plugs in through the concept `regex_policy`, its
 correctness and its safety measured by the same test. A policy may say how many
 steps a search took, as a last argument of `search`, a `std::uint64_t&`; without
 it each byte of the text counts as one, in the validation's budget
-(<<json_schema-work>>).
+(<<json_schema-work>>). `compile` may say the same of itself.
 
 [#json_schema-regex-judged]
 === How a pattern is judged
@@ -117,6 +117,12 @@ while the global locale changes, under ThreadSanitizer and under
 AddressSanitizer, in the own lanes `threads-tsan` and `threads-asan`, with no
 report from either. The wrappers `serialised`, `pool` and `per_thread_copy`
 give another backend a strategy, and the same test runs them.
+
+`pool` and `per_thread_copy` compile a pattern again when a search finds no copy
+free, or none of its thread's, and the validation's budget counts it. A thread
+of `per_thread_copy` keeps 8 copies unless the program says another number: a
+schema with more patterns compiles one for nearly every search, so give it as
+many as the schemas have patterns, `per_thread_copy<R, 64>`.
 
 [#json_schema-regex-conformance]
 === The conformance test

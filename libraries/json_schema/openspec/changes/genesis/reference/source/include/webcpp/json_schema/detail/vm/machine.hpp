@@ -1034,7 +1034,7 @@ private:
         std::uint64_t taken = 0;
         const match_result found =
             counted_search<regex_policy>(plan_.regexes[index], text, allocator_, taken);
-        work(taken / search_steps_per_step);
+        work(taken / regex_steps_per_step);
         return found;
     }
 

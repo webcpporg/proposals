@@ -120,8 +120,28 @@ struct serialised {
     static boost::system::result<compiled<Allocator>> compile(std::string_view text,
                                                               const Allocator& allocator,
                                                               std::size_t step_budget) {
+        std::uint64_t taken = 0;
+        return compile(text, allocator, step_budget, taken);
+    }
+
+    /**
+     Compiles `text` with `R`, under the lock, and says what the compile cost.
+
+     @tparam Allocator The schema's allocator.
+     @param text The pattern.
+     @param allocator The schema's allocator.
+     @param step_budget The step budget of its searches; 0 for `R`'s default.
+     @param taken The steps `R` says the compile took, or those of the pattern's bytes when it does
+     not say.
+     @return The pattern, or `R`'s reason to refuse it.
+    */
+    template <class Allocator>
+    static boost::system::result<compiled<Allocator>> compile(std::string_view text,
+                                                              const Allocator& allocator,
+                                                              std::size_t step_budget,
+                                                              std::uint64_t& taken) {
         const std::scoped_lock hold(lock());
-        auto inner = R::compile(text, allocator, step_budget);
+        auto inner = detail::counted_compile<R>(text, allocator, step_budget, taken);
         if (!inner) {
             return inner.error();
         }
@@ -341,7 +361,8 @@ struct pool {
      @param re The pattern.
      @param text The text, well-formed UTF-8.
      @param allocator The validation's allocator.
-     @param taken The steps `R` says the search took, or the text's bytes when it does not say.
+     @param taken The steps `R` says the search took, or the text's bytes when it does not say, and
+     those of the compile when the search needed one.
      @return `R`'s answer, or a limit when `R` refuses the copy compiled for this search.
     */
     template <class Allocator, class ValidationAlloc>
@@ -350,12 +371,13 @@ struct pool {
         if (const loan<Allocator> lent(re); lent.index) {
             return detail::counted_search<R>(re.at(*lent.index), text, allocator, taken);
         }
-        auto own = R::compile(re.text(), allocator, re.step_budget());
-        if (!own) {
-            // The text compiled at schema compile; a refusal now is the allocator's.
-            return match_result::limit;
-        }
-        return detail::counted_search<R>(*own, text, allocator, taken);
+        std::uint64_t compiling = 0;
+        auto own = detail::counted_compile<R>(re.text(), allocator, re.step_budget(), compiling);
+        // The text compiled at schema compile; a refusal now is the allocator's.
+        const match_result found =
+            own ? detail::counted_search<R>(*own, text, allocator, taken) : match_result::limit;
+        taken += compiling;
+        return found;
     }
 
 private:
@@ -388,6 +410,9 @@ private:
  reused, so a copy is never taken for another pattern. Reported "per_thread_copy": proven when
  `R`'s engine has no global state the threads test finds racing, as the program states by
  deriving and naming `threading` again.
+
+ A thread whose validations search more patterns than `Slots`, one after another, compiles a copy
+ for each search: `Slots` is best no fewer than the patterns of the program's schemas.
 
  @tparam R The policy wrapped.
  @tparam Slots The copies a thread keeps.
@@ -502,17 +527,20 @@ struct per_thread_copy {
      @param re The pattern.
      @param text The text, well-formed UTF-8.
      @param allocator The validation's allocator.
-     @param taken The steps `R` says the search took, or the text's bytes when it does not say.
+     @param taken The steps `R` says the search took, or the text's bytes when it does not say, and
+     those of the compile when the search needed one.
      @return `R`'s answer, or a limit when `R` refuses the thread's copy.
     */
     template <class Allocator, class ValidationAlloc>
     static match_result search(const compiled<Allocator>& re, std::string_view text,
                                const ValidationAlloc& allocator, std::uint64_t& taken) {
-        const copy* c = cached(re);
-        if (c == nullptr) {
-            return match_result::limit;
-        }
-        return detail::counted_search<R>(*c, text, allocator, taken);
+        std::uint64_t compiling = 0;
+        const copy* c = cached(re, compiling);
+        const match_result found = c != nullptr
+                                       ? detail::counted_search<R>(*c, text, allocator, taken)
+                                       : match_result::limit;
+        taken += compiling;
+        return found;
     }
 
 private:
@@ -525,9 +553,10 @@ private:
         std::optional<copy> pattern;
     };
 
-    /** The thread's copy of `re`, compiled when the thread has none; null when `R` refuses. */
+    /** The thread's copy of `re`, compiled when the thread has none, in the steps `compiling`; null
+        when `R` refuses. */
     template <class Allocator>
-    static const copy* cached(const compiled<Allocator>& re) {
+    static const copy* cached(const compiled<Allocator>& re, std::uint64_t& compiling) {
         thread_local std::array<slot, Slots> slots{};
         thread_local std::uint64_t clock = 0;
         ++clock;
@@ -541,7 +570,8 @@ private:
                 oldest = &s;
             }
         }
-        auto fresh = R::compile(re.text(), std::allocator<std::byte>(), re.step_budget());
+        auto fresh = detail::counted_compile<R>(re.text(), std::allocator<std::byte>(),
+                                                re.step_budget(), compiling);
         if (!fresh) {
             return nullptr;
         }
