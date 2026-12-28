@@ -29,6 +29,9 @@ of every version are on webcpp's index page.
   that needs its number is `errc::invalid_number`, as for a number that `js::parse` read.
 * Fixed `serialised`, `pool` and `per_thread_copy` of `boost_regex` refusing a pattern past the
   default `regex_limits` where the options raise them.
+* Fixed `accept_dangerous_regex` not reaching the patterns of the meta-schemas, so that no schema
+  compiled under `pool` or `per_thread_copy`, nor in a program without exceptions, while
+  `validate_schema` was on.
 * Fixed the Boost regex backend accepting quantifiers beyond its supported range.
 * Fixed resource lookup for reserved escapes and dot segments in references and retrieval URIs,
   and the missing capacity error for overlong fragment-only references.

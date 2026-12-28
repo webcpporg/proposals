@@ -87,8 +87,10 @@ result<compiled_handle<Traits>> compile_document(ir::basic_document<Traits>&& do
 
  A dialect's own meta-schema is the bundled one, read with the options' defaults, whatever those of
  the compile are, and never from the registry's documents or the resolver: what checks a schema is
- not for the schema's options to change. A custom one is the program's, read with the compile's
- options; and since what it refers to may come from the resolver, no registry keeps it.
+ not for the schema's options to change. The dangers of a pattern that the compile accepts are the
+ one exception, since the same backend searches the meta-schema's patterns. A custom one is the
+ program's, read with the compile's options; and since what it refers to may come from the resolver,
+ no registry keeps it.
 
  A meta-schema is compiled without being checked against its own. So one compile runs inside
  another, never more, however many meta-schemas a resolver answers; and the load still refuses a
@@ -328,13 +330,21 @@ private:
         }
         const std::string_view uri = meta_schema_of(d);
         if (auto kept = registry_access::meta_schema(*registry, uri)) {
-            return kept;
+            // Another compile may have accepted a danger that this one refuses, in its own words.
+            return accepts_dangers_of(*kept) ? kept : compile_own(d, allocator_);
         }
         auto compiled = compile_own(d, registry->get_allocator());
         if (compiled) {
             registry_access::keep_meta_schema(*registry, uri, *compiled);
         }
         return compiled;
+    }
+
+    /** Whether the options accept each reason a pattern of `meta` is dangerous for. */
+    [[nodiscard]] bool accepts_dangers_of(const compiled_schema<Traits>& meta) const noexcept {
+        return std::ranges::all_of(meta.code.accepted_regexes, [&](const accepted_regex& a) {
+            return without(a.reasons, options_.accept_dangerous_regex) == regex_danger::none;
+        });
     }
 
     /**
@@ -346,7 +356,10 @@ private:
      default one's code out of a program whose own options never name it.
     */
     [[nodiscard]] result<compiled_handle<Traits>> compile_own(dialect d, allocator_type allocator) {
-        const basic_compile_options<Traits> options{.formats = {}};
+        const basic_compile_options<Traits> options{
+            .formats = {},
+            .accept_dangerous_regex = options_.accept_dangerous_regex,
+        };
         const std::string_view uri = meta_schema_of(d);
         if (d != dialect::openapi3_0) {
             const auto parsed = parse<Traits>(find_meta_schema(uri)->text, allocator);

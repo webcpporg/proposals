@@ -203,6 +203,10 @@ struct basic_compile_options {
      The reasons a pattern may be dangerous for and still compile, combined with `|`: none by
      default, so that a pattern the backend is not proven safe for is `errc::dangerous_regex`.
 
+     They are accepted for the patterns of the meta-schema that `validate_schema` checks the schema
+     against too. A backend that is not proven safe for any pattern needs them for every schema,
+     also one without a pattern, unless `validate_schema` is off.
+
      `explain` lists each accepted pattern with its reasons.
     */
     regex_danger accept_dangerous_regex = regex_danger::none;

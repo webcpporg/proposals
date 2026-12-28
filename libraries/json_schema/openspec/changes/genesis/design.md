@@ -138,6 +138,10 @@ header-only and unmodified.
     wrong or not measured;
   - `unbounded`, per backend: it does not prove all three limits below;
   - `unsynchronised`, per backend: its thread strategy is not proven.
+
+  What the options accept is accepted for the patterns of the bundled meta-schemas too, or a
+  backend with either of the last two could compile no schema while `validate_schema` is on (found
+  in review, 2026-12-28).
 - **What a backend states and proves:**
   - three limits, each in its engine's own unit, each enforced inside the engine and ending as
     `match_result::limit` without exceptions: time (steps), heap (a ceiling) and native stack

@@ -44,7 +44,11 @@ decides:
   (`unbounded`), or when its thread strategy is not proven
   (`unsynchronised`). A dangerous pattern is `errc::dangerous_regex` unless
   `compile_options::accept_dangerous_regex` accepts each of its reasons;
-  `explain` lists every pattern compiled though dangerous.
+  `explain` lists every pattern compiled though dangerous. The meta-schema that
+  `validate_schema` checks a schema against has patterns too, judged with the
+  reasons the options accept: a program whose backend is `unbounded` or
+  `unsynchronised`, as `boost_regex` is without exceptions, accepts that reason
+  for every schema, or turns the check off.
 
 [#json_schema-regex-boost]
 === The Boost backend

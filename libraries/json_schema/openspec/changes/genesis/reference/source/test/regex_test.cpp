@@ -8,7 +8,8 @@
 // what its emitter writes; its refusals, as values and in order (invalid before unsupported); a
 // runaway search a limit; the traits against lexical's classes; the emitter's text in the
 // schema's allocator and the search in the validation's, a short text inline, and a validation's
-// allocator that is not polymorphic; the limits a caller raises, which hold under a wrapper too.
+// allocator that is not polymorphic; the limits a caller raises, which hold under a wrapper too;
+// and the dangers it accepts, which hold for the meta-schemas too.
 
 #include <webcpp/json_schema/detail/compiler/compile.hpp>
 #include <webcpp/json_schema/regex/boost_regex.hpp>
@@ -28,6 +29,7 @@
 #include <cstddef>
 #include <iostream>
 #include <memory_resource>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -489,6 +491,60 @@ void a_copy_made_by_a_search_takes_the_pattern() {
     }
 }
 
+/** The dangers every pattern has with `Policy`, whatever it holds. */
+template <class Policy>
+constexpr js::regex_danger own_dangers =
+    (Policy::limits.all() ? js::regex_danger::none : js::regex_danger::unbounded) |
+    (Policy::threading.proven ? js::regex_danger::none : js::regex_danger::unsynchronised);
+
+/** What the compile of `schema` says: "compiled", or its code, and where up to the `#`. */
+template <class Policy>
+std::string compile_answer(std::string_view schema, js::regex_danger accepted,
+                           js::basic_registry<traits_of<Policy>>* registry = nullptr,
+                           std::optional<js::dialect> dialect = std::nullopt) {
+    static const js::basic_validator<traits_of<Policy>, js::draft2020_12, js::draft4,
+                                     js::openapi3_0>
+        every;
+    js::basic_compile_options<traits_of<Policy>> options;
+    options.registry = registry;
+    options.default_dialect = dialect;
+    options.accept_dangerous_regex = accepted;
+    const auto compiled = every.compile(boost::json::parse(schema), options);
+    if (compiled) {
+        return "compiled";
+    }
+    const js::diagnostic refused = compiled.error();
+    const std::string_view where = refused.where;
+    return std::to_string(refused.code.value()) + " " +
+           std::string(where.substr(0, where.find('#')));
+}
+
+// The meta-schema a schema is checked against has patterns of its own, which the same backend
+// searches: the dangers a program accepts are accepted there, and no others.
+template <class Policy>
+void the_meta_schemas_take_the_accepted_dangers() {
+    constexpr js::regex_danger own = own_dangers<Policy>;
+    const std::string good = R"({"type": "string"})";
+    BOOST_TEST_EQ(compile_answer<Policy>(good, own), "compiled");
+    BOOST_TEST_EQ(compile_answer<Policy>(R"({"type": 3})", own), "3 /type");  // it was checked
+    for (const js::dialect d : {js::dialect::draft4, js::dialect::openapi3_0}) {
+        BOOST_TEST_EQ(compile_answer<Policy>(good, own, nullptr, d), "compiled");
+    }
+    const std::string refused = own == js::regex_danger::none
+                                    ? "compiled"
+                                    : "22 https://json-schema.org/draft/2020-12/meta/core";
+    BOOST_TEST_EQ(compile_answer<Policy>(good, js::regex_danger::none), refused);
+
+    // A registry keeps the meta-schema, never what another compile accepted.
+    js::basic_registry<traits_of<Policy>> registry;
+    BOOST_TEST_EQ(compile_answer<Policy>(good, js::regex_danger::none, &registry), refused);
+    BOOST_TEST_EQ(compile_answer<Policy>(good, own, &registry), "compiled");
+    BOOST_TEST_EQ(compile_answer<Policy>(good, js::regex_danger::none, &registry), refused);
+    BOOST_TEST_EQ(compile_answer<Policy>(good, js::regex_danger::unverified, &registry), refused);
+    BOOST_TEST_EQ(compile_answer<Policy>(good, own | js::regex_danger::unverified, &registry),
+                  "compiled");
+}
+
 }  // namespace
 
 int main() {
@@ -508,5 +564,8 @@ int main() {
     the_limits_are_the_options<js::pool<js::boost_regex, 2>>();
     the_limits_are_the_options<js::per_thread_copy<js::boost_regex>>();
     a_copy_made_by_a_search_takes_the_pattern();
+    the_meta_schemas_take_the_accepted_dangers<js::boost_regex>();
+    the_meta_schemas_take_the_accepted_dangers<js::pool<js::boost_regex, 2>>();
+    the_meta_schemas_take_the_accepted_dangers<js::per_thread_copy<js::boost_regex>>();
     return boost::report_errors();
 }
