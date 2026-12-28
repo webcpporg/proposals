@@ -1,0 +1,6 @@
+[1, 2, 3, 4, 5, 6, 7, 8] rejected
+  not finished: The validation needs more work than its limit of 5 steps.
+[1, 2, 3, 4, 5, 6, 7, 8] accepted
+[1, "2"] rejected
+  wrong: Expected integer but found string.
+  wrong: Expected every item to match the items schema; failing: 1.

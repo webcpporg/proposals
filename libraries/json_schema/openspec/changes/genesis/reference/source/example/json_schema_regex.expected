@@ -1,0 +1,4 @@
+by default: the regex backend is not proven safe for the pattern
+Berlin: true
+berlin: false
+(a)(?<=\1): the regex backend cannot run the pattern

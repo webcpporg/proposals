@@ -1,0 +1,22 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+# json_schema's harness against Bowtie: `b2 libs/json_schema/bowtie//bowtie`,
+# on demand, on a machine with a container engine and Bowtie at the version
+# README.md pins. It is no lane of the CI, which installs neither: the harness
+# itself is an example that every lane runs (../example/Jamfile).
+
+import notfile ;
+
+path-constant ROOT : ../../.. ;
+
+notfile bowtie : @run-bowtie ;
+explicit bowtie ;
+
+actions run-bowtie
+{
+    "$(ROOT)/libs/json_schema/bowtie/run.sh" "$(ROOT)"
+}

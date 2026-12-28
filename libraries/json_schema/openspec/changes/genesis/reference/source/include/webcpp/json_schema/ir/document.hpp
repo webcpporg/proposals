@@ -20,6 +20,7 @@
 #include <webcpp/json_schema/detail/json/value_arena.hpp>
 #include <webcpp/json_schema/detail/numbers/compare.hpp>
 #include <webcpp/json_schema/detail/numbers/decompose.hpp>
+#include <webcpp/json_schema/detail/uri/rfc3986.hpp>
 #include <webcpp/json_schema/errors.hpp>
 #include <webcpp/json_schema/ir/ids.hpp>
 #include <webcpp/json_schema/ir/keyword.hpp>
@@ -75,6 +76,38 @@ namespace webcpp::json_schema::ir {
 
  The building members record what they are given, as given: a node defined twice, an index past
  its table or a pointer that resolves to nothing is kept, and @ref check reports it.
+
+ The invariants, numbered for good, a number never reused; code, tests and reviews cite them as
+ `[ir-N]`, and @ref check verifies 1 to 11, 13 and 15:
+
+ 1. Closed: every id and range names an entry of this document, the root is set, and every
+    reserved node is defined exactly once.
+ 2. References resolved: every `ref` has a target and every `dynamic_ref` an initial target; no
+    URI is looked up after the load, and the document holds every resource the schema reaches.
+ 3. Dialect-neutral: no consumer reads a resource's dialect or vocabularies for semantics; each
+    difference between dialects is a field of its own.
+ 4. One keyword per kind per node, but `unknown`, `ignored` and `user`, which may repeat with
+    distinct names.
+ 5. Order: a node's keywords, and every list, keep the source order, or the order they were
+    added in.
+ 6. Names: the entries of one `named_subschemas` have distinct names.
+ 7. Numbers: every bound is exact, an integer that fits staying an integer; `multiple_of` is
+    greater than zero; every count is an integer.
+ 8. Text: every string is UTF-8.
+ 9. Resources: resource 0 is the root's; each has an absolute, normalized base URI without a
+    fragment, unique in the document; each node belongs to one resource, whose root's pointer is
+    empty.
+ 10. Anchors: a plain name is unique within its resource, and so is a dynamic one; the target is
+     a node of the anchor's resource.
+ 11. Values: every value lives in the document's storage and never changes once loaded: owned,
+     or named at a pointer inside a value before it, where that pointer resolves.
+ 12. Sharing and cycles: a node referenced from many places exists once, and the graph may hold
+     cycles through references; the compiler refuses a cycle that consumes no instance.
+ 13. Relocatable: indices, never addresses, so a copy with another allocator copies every table.
+ 14. Built-in-code locations: a node built in code gets a pointer through its parent's keyword
+     and index, so every error and annotation has a location.
+ 15. Pointers: a JSON Pointer is held as steps, each extending the empty pointer or a step before
+     it, never as text; @ref write_pointer spells it where it is reported.
 
  @tparam Traits The traits: its `number_type` holds the numbers that no 64-bit integer holds, its
  `allocator_type` allocates every table.
@@ -359,9 +392,9 @@ public:
      `out` grows by. A step the document does not hold, or whose parent does not come before it,
      ends the pointer there.
 
+     @tparam String The string's type: `size`, `resize` and `operator[]`.
      @param id The pointer.
-     @param out The string appended to: `size`, `resize` and `operator[]`, a `basic_string` or a
-     `static_string`.
+     @param out The string appended to: a `basic_string` or a `static_string`.
      @throws std::bad_alloc When `out` cannot grow; without exceptions, the program ends.
     */
     template <class String>
@@ -1341,23 +1374,6 @@ private:
         return {};
     }
 
-    /**
-     Whether `uri` is absolute and has no fragment: a scheme (RFC 3986 section 3.1), a colon, and
-     no `#`.
-    */
-    static bool is_absolute_without_fragment(std::string_view uri) noexcept {
-        const auto alpha = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); };
-        const std::size_t colon = uri.find(':');
-        if (colon == 0 || colon == std::string_view::npos || !alpha(uri.front()) ||
-            uri.find('#') != std::string_view::npos) {
-            return false;
-        }
-        return std::all_of(
-            uri.begin() + 1, uri.begin() + static_cast<std::ptrdiff_t>(colon), [&](char c) {
-                return alpha(c) || (c >= '0' && c <= '9') || c == '+' || c == '-' || c == '.';
-            });
-    }
-
     /** Invariants 1 and 9 for the resource at index `i`. */
     [[nodiscard]] result<void> check_resource(std::size_t i) const {
         const resource& r = resources_[i];
@@ -1365,8 +1381,8 @@ private:
             return fault(1, "resources", "a resource names a part the document does not hold");
         }
         const std::string_view uri = string(r.uri);
-        if (!is_absolute_without_fragment(uri)) {
-            return fault(9, uri, "a resource's URI is not absolute, or has a fragment");
+        if (!detail::is_absolute_uri(uri)) {
+            return fault(9, uri, "a resource's URI is not an RFC 3986 absolute URI");
         }
         const node& root = nodes_[index(r.root)];
         if (index(root.resource) != i) {

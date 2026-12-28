@@ -1,0 +1,2 @@
+{"valid":false}
+{"valid":false,"errors":[{"valid":false,"keywordLocation":"/properties/a/type","absoluteKeywordLocation":"urn:webcpp:root#/properties/a/type","instanceLocation":"/a","error":"Expected string but found integer."},{"valid":false,"keywordLocation":"/properties","absoluteKeywordLocation":"urn:webcpp:root#/properties","instanceLocation":"","error":"Properties \"a\" do not match their schemas."}]}

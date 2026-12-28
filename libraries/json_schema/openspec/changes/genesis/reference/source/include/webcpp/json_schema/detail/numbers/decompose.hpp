@@ -21,6 +21,8 @@
 #include <webcpp/json_schema/ir/number.hpp>
 #include <webcpp/json_schema/numbers/number.hpp>
 
+#include <webcpp/document/number.hpp>
+
 #include <boost/json/value.hpp>
 
 #include <array>
@@ -167,10 +169,76 @@ std::optional<ir::number<Number>> integer_of(const decomposed& value) noexcept {
     return std::nullopt;
 }
 
+/** Whether `a` and `b` are the same decimal: a zero of either sign is zero. */
+inline bool same_decimal(const decomposed& a, const decomposed& b) noexcept {
+    const magnitude x = normalize(a);
+    const magnitude y = normalize(b);
+    if (x.coefficient != y.coefficient || x.exponent != y.exponent) {
+        return false;
+    }
+    return a.negative == b.negative || x.coefficient == u128{0U};
+}
+
+/** The decomposition of `d`, digits read by webcpp::document; nothing past `decomposed`'s exponent.
+ */
+inline std::optional<decomposed> decompose_digits(const document::decimal_digits& d) noexcept {
+    u128 coefficient = 0U;
+    for (std::uint32_t i = 0; i < d.count; ++i) {
+        coefficient = coefficient * 10U + static_cast<unsigned>(d.digits[i] - '0');
+    }
+    const std::int64_t exponent = std::int64_t{d.point} - std::int64_t{d.count};
+    if (exponent < std::numeric_limits<std::int32_t>::min() ||
+        exponent > std::numeric_limits<std::int32_t>::max()) {
+        return std::nullopt;
+    }
+    return decomposed{
+        .negative = d.negative,
+        .coefficient = from_u128(coefficient),
+        .exponent = static_cast<std::int32_t>(exponent),
+    };
+}
+
+/**
+ `text`, a JSON number, as a `Number` that holds it exactly; nothing when `Number` would round it.
+
+ The digits are read by webcpp::document's `scan_number`, never through a double; a decimal type
+ of Boost.Decimal is built from them by `to_decimal`, which refuses what it cannot hold exactly,
+ and any other `Number` is read by its traits and compared with them. A number of more than 34
+ significant digits is refused for every `Number`.
+*/
+template <class Number>
+std::optional<Number> exact_number_of_text(std::string_view text) noexcept {
+    // Each result is checked before it is read: unsafe_value() reads it without value()'s
+    // throw, which a noexcept function must not reach.
+    const auto digits = document::scan_number(text);
+    if (!digits) {
+        return std::nullopt;
+    }
+    if constexpr (document::decimal_type<Number>) {
+        const auto n = document::to_decimal<Number>(digits.unsafe_value());
+        if (!n) {
+            return std::nullopt;
+        }
+        return n.unsafe_value();
+    } else {
+        const auto exact = decompose_digits(digits.unsafe_value());
+        const auto n = number_traits<Number>::from_chars(text);
+        if (!exact || !n ||
+            !same_decimal(number_traits<Number>::decompose(n.unsafe_value()), *exact)) {
+            return std::nullopt;
+        }
+        return n.unsafe_value();
+    }
+}
+
 /**
  What the loader keeps of a schema's double, by invariant 7: the decimal of its shortest text,
  as an integer when it is one that fits `std::int64_t` or `std::uint64_t`, else as a `Number`
- read from that text; nothing for an infinity, a NaN, or a value `Number` cannot hold.
+ read from that text; nothing for an infinity, a NaN, or a value `Number` cannot hold exactly.
+
+ Tip: a shortest text holds up to 17 significant digits, which `decimal64_t`'s 16 may not: such
+ a number is refused, as its text is (`errc::invalid_number`), never rounded, since a rounded bound
+ would move a verdict either way. `decimal128_t` holds every one.
 */
 template <class Number>
 std::optional<ir::number<Number>> schema_number_of_double(double d) noexcept {
@@ -182,25 +250,32 @@ std::optional<ir::number<Number>> schema_number_of_double(double d) noexcept {
         return integer;
     }
     std::array<char, 32> buffer{};
-    const auto n = number_traits<Number>::from_chars(shortest_text(d, buffer));
+    auto n = exact_number_of_text<Number>(shortest_text(d, buffer));
     if (!n) {
         return std::nullopt;
     }
-    return ir::number<Number>{std::in_place_index<2>, n.unsafe_value()};
+    return ir::number<Number>{std::in_place_index<2>, *std::move(n)};
 }
 
 /**
  Whether the instance's `v` is an integer: an `int64_t` or a `uint64_t`, or, when
  `integer_by_value`, a double without a fraction (every dialect but draft 4).
+
+ Tip: draft 4 asks how the number is written, which a double does not say: `1.0` is none. An
+ integer that neither 64-bit type holds is a double too, so one that such an integer may round to
+ is taken for one, `1e60` with it.
 */
 inline bool is_integer_value(const boost::json::value& v, bool integer_by_value) noexcept {
     if (v.is_int64() || v.is_uint64()) {
         return true;
     }
-    if (const auto* d = v.if_double()) {
-        return integer_by_value && std::isfinite(*d) && std::trunc(*d) == *d;
+    const auto* d = v.if_double();
+    if (d == nullptr || !std::isfinite(*d) || std::trunc(*d) != *d) {
+        return false;
     }
-    return false;
+    constexpr double low = -9223372036854775808.0;   // -2^63, which -2^63 - 1 rounds to
+    constexpr double high = 18446744073709551616.0;  // 2^64, past every uint64_t
+    return integer_by_value || *d <= low || *d >= high;
 }
 
 }  // namespace webcpp::json_schema::detail

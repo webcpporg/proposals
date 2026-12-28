@@ -1,0 +1,33 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-performance]
+== Performance
+
+Compile a schema once and keep it: a validation reads the compiled plan and
+never the schema. `is_valid` is the fast call. It runs a plan of its own, which
+drops everything but the verdict (<<json_schema-plan>>), stops at the first
+failure, and allocates nothing on the common path. `validate` records every
+error, and costs more.
+
+json_schema is measured against two other validators,
+https://github.com/sourcemeta/blaze[Blaze], in {cpp}, and
+https://ajv.js.org[ajv], which writes JavaScript for each schema, over the
+schemas of
+https://github.com/sourcemeta-research/jsonschema-benchmark[jsonschema-benchmark],
+taken from real programs, each with many instances. A program compiles the
+schema and parses the instances, then validates them all, for the verdict
+alone: once, the first pass, and again after up to 100 more passes, the warm
+one. Only the three programs in containers compare like with like. The other
+two are json_schema as the machine's own compiler and as WebAssembly make it.
+
+The benchmark says nothing of two things: every instance in it is valid, so no
+time is one of a failure, and it asks for no error, so none is of `validate`.
+
+include::benchmark.adoc[]
+
+`b2 libs/json_schema/benchmark//benchmark` measures again, on a machine with
+nothing else to do, and writes the numbers above; its `README.md` says how.

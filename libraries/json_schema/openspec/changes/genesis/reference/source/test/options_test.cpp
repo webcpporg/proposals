@@ -60,9 +60,17 @@ static_assert(
         boost::compat::function_ref<void(const js::error&, js::basic_string<recording_traits>&)>>);
 static_assert(
     std::is_nothrow_invocable_r_v<bool, decltype(js::format_entry::check), std::string_view>);
-static_assert(js::default_max_schema_depth == 1024 && js::default_max_depth == 1024);
+static_assert(js::default_max_schema_depth == 2048 && js::default_max_depth == 512);
 static_assert(std::is_same_v<std::underlying_type_t<js::unknown_keywords>, std::uint8_t>);
 static_assert(std::is_same_v<std::underlying_type_t<js::activation>, std::uint8_t>);
+
+// A depth of content is a type of its own, no number turns into one, and one above what the default
+// stacks hold is asked for by name (content_depth_test.cpp has the refusal).
+static_assert(js::content_depth().levels() == 256 && js::content_depth{256}.levels() == 256);
+static_assert(js::content_depth{0}.levels() == 0);
+static_assert(js::content_depth::unchecked(1'024).levels() == 1'024);
+static_assert(!std::is_convertible_v<std::size_t, js::content_depth>);
+static_assert(js::validate_options().max_content_depth.levels() == 256);
 
 // A registry made from an allocator that has no default has no default constructor.
 static_assert(std::default_initializable<js::registry>);
@@ -101,7 +109,7 @@ void the_defaults_are_the_specifications() {
     BOOST_TEST(!compile.resolver);
     BOOST_TEST(compile.base_uri.empty());
     BOOST_TEST(!compile.format_assertion);
-    BOOST_TEST(compile.formats.empty());
+    BOOST_TEST_EQ(compile.formats.size(), js::default_formats().size());
     BOOST_TEST_EQ(compile.regex_step_budget, 0U);
     BOOST_TEST(compile.unknown == js::unknown_keywords::dialect_default);
     BOOST_TEST(compile.compatibility_keywords);
@@ -110,6 +118,8 @@ void the_defaults_are_the_specifications() {
     const js::validate_options validate{.what = js::collect::everything};
     BOOST_TEST(!validate.messages);
     BOOST_TEST_EQ(validate.max_depth, js::default_max_depth);
+    BOOST_TEST_EQ(validate.work_budget, 0U);
+    BOOST_TEST_EQ(compile.work_budget, 0U);
     static_assert(
         std::is_same_v<js::basic_message_hook<js::default_traits>,
                        boost::compat::function_ref<void(const js::error&, std::pmr::string&)>>);
@@ -250,6 +260,9 @@ void the_resolver_builds_in_the_storage_given() {
     }
     BOOST_TEST(!(*options.resolver)("https://example.com/unknown.json", storage));
 }
+
+// Options that name their set may be constants.
+static_assert(js::compile_options{.formats = {}, .max_schema_depth = 3}.max_schema_depth == 3);
 
 // A format set is the user's array; each check is noexcept.
 void a_format_set_is_the_users_array() {

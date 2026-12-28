@@ -65,20 +65,24 @@ None.
   (System, Decimal, StaticString, Container, Compat, Core); Boost.Locale only for the optional
   locale header. Test data: the JSON-Schema-Test-Suite submodule at `5b0ee16` (MIT).
 - **Implementation:** a local repository, unpublished (below); `reference/source/` is its tree.
-- **Status:** draft: the specification is being completed, and 9 of its 70 tasks are built.
-- **Where the implementation stands:** tasks E1.1 to E1.9 are done (18 commits): the skeleton,
-  exact numbers, JSON equality and copies, the regex policy (to redo), the error and event
-  types with the two sinks, traits and dialects, exact JSON text, the IR, the options, and the
-  2020-12 loader. E1.10, the compiler, is written and passes its test natively and on wasip2,
-  uncommitted. Everything from E1.11 (the VM) on is not started.
-- **The implementation repository is not published.** `reference/source/` is the library's
-  tree at the last commit of its branch `e1` (`80c3b69`), as files; `reference/source-wip/` is
-  the uncommitted E1.10; `reference/STATUS.md` says how to recreate the repository from them,
-  build it and resume. `reference/plan.md` is the implementation plan with each task's code,
-  `reference/spec.md` and `reference/design-source.md` the full specification and design.
-- **Other webcpp libraries:** task 1.4b depends on the change `strategies` of lexical
-  (`libraries/lexical`), its groups 2 (the walk and the feature report) and 3 (the class
-  queries), and on the organization's change `boost-regex-target` (`/webcpp//boost_regex` and the
-  sanitizer runtimes of the threads lanes); the superproject gains the suite's submodule
-  (already present) and, later, the libraries' index entry.
+- **Status:** draft: the specification is being completed, and 25 of its 70 tasks are built.
+- **Where the implementation stands:** E1, the 2020-12 core, is written: the skeleton, exact
+  numbers, JSON equality and copies, the pluggable regex policy with its Boost.Regex backend and
+  conformance tests, the IR, the loader, the compiler, the machine, `validate` and its outcome,
+  the four output formats, the suite runner, the measured limits, the examples and the page.
+  Its contract is frozen at the tag `contract-1`. Some points of group 0 remain open. E2 on is
+  not started.
+- **The implementation repository is not published.** `reference/source/` is the library's tree
+  one commit after the tag `contract-1` (2026-12-14), as files, without the generated fuzz data;
+  `reference/STATUS.md` says how to recreate the repository from it, build it and resume, and
+  where the code and the specification differ. `reference/plan.md` is the implementation plan
+  with each task's code, `reference/spec.md` and `reference/design-source.md` the full
+  specification and design.
+- **Other webcpp libraries:** the code needs lexical with its change `strategies`
+  (`libraries/lexical`), groups 2 (the walk and the feature report) and 3 (the class queries),
+  and the superproject's parts of the organization's change `boost-regex-target`
+  (`/webcpp//boost_regex`, the sanitizer runtimes of the threads lanes, the regex test data,
+  in its `reference/superproject.diff`); the
+  superproject gains the suite's submodule (already present) and, later, the libraries' index
+  entry.
 - **Breaking changes:** none; nothing depends on json_schema yet.

@@ -1,0 +1,11 @@
+{
+  "name": "webcpp-json-schema-differential",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Asks two other implementations of JSON Schema, in JavaScript, their verdicts on the differential test's cases.",
+  "dependencies": {
+    "@corvus-dotnet/json-schema": "0.1.2",
+    "@hyperjump/json-schema": "1.18.2"
+  }
+}

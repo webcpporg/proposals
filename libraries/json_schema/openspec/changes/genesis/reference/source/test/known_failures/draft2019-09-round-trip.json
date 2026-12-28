@@ -1,0 +1,50 @@
+[
+    {
+        "file": "optional/bignum.json",
+        "case": "minimum integer comparison",
+        "test": "comparison works for very negative numbers",
+        "reason": "permanent: decimal64_t cannot hold the bound; decimal128_t traits can",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 16,
+            "where": "/minimum",
+            "what": "minimum"
+        }
+    },
+    {
+        "file": "vocabulary.json",
+        "case": "schema that uses custom metaschema with with no validation vocabulary",
+        "test": "applicator vocabulary still works",
+        "reason": "permanent until the IR names a resource's meta-schema: the emitted $schema cannot switch the vocabulary off again",
+        "failure": {
+            "kind": "emit_refusal",
+            "code": 18,
+            "where": "/properties/numberProperty",
+            "what": "minimum"
+        }
+    },
+    {
+        "file": "vocabulary.json",
+        "case": "schema that uses custom metaschema with with no validation vocabulary",
+        "test": "no validation: valid number",
+        "reason": "permanent until the IR names a resource's meta-schema: the emitted $schema cannot switch the vocabulary off again",
+        "failure": {
+            "kind": "emit_refusal",
+            "code": 18,
+            "where": "/properties/numberProperty",
+            "what": "minimum"
+        }
+    },
+    {
+        "file": "vocabulary.json",
+        "case": "schema that uses custom metaschema with with no validation vocabulary",
+        "test": "no validation: invalid number, but it still validates",
+        "reason": "permanent until the IR names a resource's meta-schema: the emitted $schema cannot switch the vocabulary off again",
+        "failure": {
+            "kind": "emit_refusal",
+            "code": 18,
+            "where": "/properties/numberProperty",
+            "what": "minimum"
+        }
+    }
+]

@@ -13,6 +13,7 @@
 
 #include <webcpp/json_schema/config.hpp>
 
+#include <webcpp/json_schema/detail/json/reads.hpp>
 #include <webcpp/json_schema/detail/memory/inline_stack.hpp>
 #include <webcpp/json_schema/detail/numbers/compare.hpp>
 #include <webcpp/json_schema/detail/numbers/decompose.hpp>
@@ -22,6 +23,7 @@
 #include <cmath>
 #include <cstddef>
 #include <memory_resource>
+#include <optional>
 
 namespace webcpp::json_schema::detail {
 
@@ -38,11 +40,13 @@ struct value_pair {
 using pair_stack = inline_stack<value_pair, 32>;
 
 /** Whether two arrays may be equal, pushing the pairs of their elements when they may. */
-inline bool equal_arrays(const boost::json::array& l, const boost::json::array& r,
-                         pair_stack& work) {
+template <class Reads>
+bool equal_arrays(const boost::json::array& l, const boost::json::array& r, pair_stack& work,
+                  Reads& reads) {
     if (l.size() != r.size()) {
         return false;
     }
+    reads.items(l.size());
     for (std::size_t i = 0; i < l.size(); ++i) {
         work.push_back({.left = &l[i], .right = &r[i]});
     }
@@ -55,12 +59,14 @@ inline bool equal_arrays(const boost::json::array& l, const boost::json::array& 
  Tip: a Boost.JSON object's keys are unique, so objects of one size whose every key of one is a
  key of the other have the same keys.
 */
-inline bool equal_objects(const boost::json::object& l, const boost::json::object& r,
-                          pair_stack& work) {
+template <class Reads>
+bool equal_objects(const boost::json::object& l, const boost::json::object& r, pair_stack& work,
+                   Reads& reads) {
     if (l.size() != r.size()) {
         return false;
     }
     for (const auto& member : l) {
+        reads.name(member.key());
         const auto* other = r.if_contains(member.key());
         if (other == nullptr) {
             return false;
@@ -81,18 +87,23 @@ inline bool same_non_finite(double a, double b) noexcept {
     return a == b || (std::isnan(a) && std::isnan(b));
 }
 
-/**
- One pair: true when it is equal so far, having pushed the pairs of its children.
-
- Numbers compare by their exact decimals (`decompose_value`, `compare`): an int64, a uint64 and a
- finite double are equal when their values are, so `1` equals `1.0`, `-0.0` equals `0`, and a
- double is the decimal its shortest text denotes.
-*/
-inline bool equal_step(const value_pair& p, pair_stack& work) {
-    const auto left = decompose_value(*p.left);
-    const auto right = decompose_value(*p.right);
+/** Compares numeric values by the decimals their Boost.JSON representations denote. */
+inline std::optional<bool> equal_numbers(const boost::json::value& a, const boost::json::value& b) {
+    const auto left = decompose_value(a);
+    const auto right = decompose_value(b);
     if (left || right) {
         return left && right && compare(*left, *right) == 0;
+    }
+    return std::nullopt;
+}
+
+/** One pair: true when it is equal so far, having pushed the pairs of its children. */
+template <class EqualNumbers, class Reads>
+bool equal_step(const value_pair& p, pair_stack& work, EqualNumbers& compare_numbers,
+                Reads& reads) {
+    reads.value(*p.left);
+    if (const auto equal = compare_numbers(*p.left, *p.right)) {
+        return *equal;
     }
     if (p.left->kind() != p.right->kind()) {
         return false;
@@ -103,9 +114,9 @@ inline bool equal_step(const value_pair& p, pair_stack& work) {
             return same_non_finite(p.left->get_double(), p.right->get_double());
         case boost::json::kind::string: return p.left->get_string() == p.right->get_string();
         case boost::json::kind::array:
-            return equal_arrays(p.left->get_array(), p.right->get_array(), work);
+            return equal_arrays(p.left->get_array(), p.right->get_array(), work, reads);
         case boost::json::kind::object:
-            return equal_objects(p.left->get_object(), p.right->get_object(), work);
+            return equal_objects(p.left->get_object(), p.right->get_object(), work, reads);
         default: return true;  // null; every int64 and uint64 was decomposed above
     }
 }
@@ -120,19 +131,28 @@ inline bool equal_step(const value_pair& p, pair_stack& work) {
  An allocation `scratch` cannot make raises what `scratch` raises, `std::bad_alloc` for a
  `std::pmr` resource, as in `deep_copy`: it is not a verdict, and json_schema reports no
  allocation failure as a value; built without exceptions, it ends the program.
+
+ `reads` is told what the walk reads of `a`, with which it reads as much of `b` (reads.hpp).
 */
-inline bool equal(const boost::json::value& a, const boost::json::value& b,
-                  std::pmr::memory_resource& scratch) {
+template <class EqualNumbers, class Reads = uncounted_reads>
+bool equal(const boost::json::value& a, const boost::json::value& b,
+           std::pmr::memory_resource& scratch, EqualNumbers compare_numbers, Reads reads = {}) {
     pair_stack work{std::pmr::polymorphic_allocator<value_pair>(&scratch)};
     work.push_back({.left = &a, .right = &b});
     while (!work.empty()) {
         const value_pair p = work.back();
         work.pop_back();
-        if (!equal_step(p, work)) {
+        if (!equal_step(p, work, compare_numbers, reads)) {
             return false;
         }
     }
     return true;
+}
+
+/** Compares ordinary JSON values using the numbers they hold. */
+inline bool equal(const boost::json::value& a, const boost::json::value& b,
+                  std::pmr::memory_resource& scratch) {
+    return equal(a, b, scratch, equal_numbers);
 }
 
 }  // namespace webcpp::json_schema::detail

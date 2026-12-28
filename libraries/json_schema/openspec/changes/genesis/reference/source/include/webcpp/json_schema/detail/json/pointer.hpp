@@ -32,7 +32,8 @@ namespace webcpp::json_schema::detail {
  Appends to `out` the token of the member `name`: a slash, then `name` with each `~` written
  `~0` and each `/` written `~1`. Every other byte is kept, a NUL byte included.
 */
-inline void append_token(std::pmr::string& out, std::string_view name) {
+template <class String>
+void append_token(String& out, std::string_view name) {
     out.push_back('/');
     for (const char c : name) {
         if (c == '~') {
@@ -63,7 +64,8 @@ inline void append_index(std::pmr::string& out, std::uint64_t index) {
 
  Tip: the ASCII tests are explicit, never `std::isalnum`, which reads the locale.
 */
-inline void append_fragment(std::pmr::string& out, std::string_view pointer) {
+template <class String>
+void append_fragment(String& out, std::string_view pointer) {
     constexpr std::string_view hex = "0123456789ABCDEF";
     constexpr std::string_view kept = "-._~!$&'()*+,;=:@/?";
     for (const char c : pointer) {
@@ -78,6 +80,22 @@ inline void append_fragment(std::pmr::string& out, std::string_view pointer) {
             out.push_back(hex[byte & 0xFU]);
         }
     }
+}
+
+/**
+ Writes in `where`, the JSON Pointer of a place from the root of the resource `uri`, the absolute
+ location of that place: `uri`, `#`, and the pointer as a URI fragment.
+
+ A refusal's `where` in a resource other than the root's goes through it, in the loader and in the
+ compiler, so that the two agree.
+*/
+template <class String>
+void make_absolute(String& where, std::string_view uri) {
+    String absolute(where.get_allocator());
+    absolute.append(uri);
+    absolute.push_back('#');
+    append_fragment(absolute, where);
+    where.swap(absolute);
 }
 
 /**
@@ -161,6 +179,39 @@ const boost::json::value* member_of(const boost::json::object& object, std::stri
 }
 
 /**
+ Takes the first token off `pointer`, which starts with a slash.
+
+ @return The token, escaped, without its slash; `pointer` starts at the next one's, or is empty.
+*/
+inline std::string_view take_token(std::string_view& pointer) noexcept {
+    pointer.remove_prefix(1);
+    const std::size_t end = std::min(pointer.find('/'), pointer.size());
+    std::string_view token = pointer;
+    token.remove_suffix(pointer.size() - end);
+    pointer.remove_prefix(end);
+    return token;
+}
+
+/**
+ The value the escaped `token` names in `v`, or nullptr: a member that is absent, an index that is
+ not one or is past the end, or a step into a scalar.
+
+ @param scratch A string that holds an unescaped key while it is looked up (@ref member_of).
+*/
+template <class String>
+const boost::json::value* child_at(const boost::json::value& v, std::string_view token,
+                                   String& scratch) {
+    if (const auto* object = v.if_object()) {
+        return member_of(*object, token, scratch);
+    }
+    if (const auto* array = v.if_array()) {
+        const auto index = index_of(token);
+        return index && *index < array->size() ? &(*array)[*index] : nullptr;
+    }
+    return nullptr;
+}
+
+/**
  The value `pointer` names in `root`, or nullptr when it is not a JSON Pointer or names nothing:
  a member that is absent, an index that is not one or is past the end, `-`, or a step into a
  string, a number, a boolean or null.
@@ -179,19 +230,7 @@ const boost::json::value* resolve_pointer(const boost::json::value& root, std::s
     }
     const boost::json::value* at = &root;
     while (!pointer.empty() && at != nullptr) {
-        pointer.remove_prefix(1);
-        const std::size_t end = std::min(pointer.find('/'), pointer.size());
-        std::string_view token = pointer;
-        token.remove_suffix(pointer.size() - end);
-        pointer.remove_prefix(end);
-        if (const auto* object = at->if_object()) {
-            at = member_of(*object, token, scratch);
-        } else if (const auto* array = at->if_array()) {
-            const auto index = index_of(token);
-            at = index && *index < array->size() ? &(*array)[*index] : nullptr;
-        } else {
-            at = nullptr;
-        }
+        at = child_at(*at, take_token(pointer), scratch);
     }
     return at;
 }

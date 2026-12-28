@@ -11,7 +11,19 @@
 #include <webcpp/json_schema/dialects/dialect.hpp>
 
 static_assert(webcpp::json_schema::dialect_policy<webcpp::json_schema::draft2020_12>);
-static_assert(!webcpp::json_schema::dialect_policy<webcpp::json_schema::draft7>);
+static_assert(webcpp::json_schema::dialect_policy<webcpp::json_schema::draft7>);
+static_assert(webcpp::json_schema::dialect_policy<webcpp::json_schema::openapi3_0>);
+
+namespace {
+
+// A tag of a dialect without the machinery that reads it.
+struct unread {
+    static constexpr webcpp::json_schema::dialect id = webcpp::json_schema::dialect::draft4;
+};
+
+}  // namespace
+
+static_assert(!webcpp::json_schema::dialect_policy<unread>);
 
 // Included after the question on purpose: the answer above must not change below.
 #include <webcpp/json_schema/validator/validator.hpp>  // NOLINT(llvm-include-order)
@@ -21,7 +33,7 @@ static_assert(!webcpp::json_schema::dialect_policy<webcpp::json_schema::draft7>)
 
 namespace js = webcpp::json_schema;
 
-static_assert(js::dialect_policy<js::draft2020_12>);
+static_assert(js::dialect_policy<js::draft2020_12> && !js::dialect_policy<unread>);
 
 int main() {
     const js::validator validator;

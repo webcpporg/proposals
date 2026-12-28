@@ -1,0 +1,7 @@
+{
+  "name": "webcpp-json-schema-regex-oracle",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Asks V8, through Node, the answers to the regex conformance test's fuzz and the spike's cases, as JSON Schema asks them."
+}

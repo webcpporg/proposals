@@ -77,10 +77,14 @@ void parse_keeps_what_a_double_loses() {
     if (BOOST_TEST(exact != nullptr)) {
         BOOST_TEST(exact->representable);
         BOOST_TEST(exact->value == dec("9007199254740993"));
+        BOOST_TEST(!exact->integer_literal);
     }
     BOOST_TEST(parsed->exact_numbers.find("/b") == nullptr);
     const auto* huge = parsed->exact_numbers.find("/c");  // the double is infinite
-    BOOST_TEST(huge != nullptr && !huge->representable);
+    BOOST_TEST(huge != nullptr && !huge->representable && !huge->integer_literal);
+    const auto past_64_bits = js::parse("18446744073709551616");
+    const auto* whole = past_64_bits->exact_numbers.find("");
+    BOOST_TEST(whole != nullptr && !whole->representable && whole->integer_literal);
     auto wide_parsed = js::parse<wide_traits>("[12345678901234567890123.5]");
     const auto* big = wide_parsed->exact_numbers.find("/0");
     BOOST_TEST(big != nullptr &&
@@ -103,8 +107,12 @@ void the_double_is_its_shortest_text() {
         BOOST_TEST_EQ(exact->read_as, 1152921504606846976.0);
     }
     BOOST_TEST(in_wide->exact_numbers.find("/1") == nullptr);
+    // decimal64_t would round the text: recorded as one no number holds, for the loader to refuse.
     const auto in_d64 = js::parse("[1152921504606846976.0]");
-    BOOST_TEST(in_d64->exact_numbers.empty());
+    const auto* rounded = in_d64->exact_numbers.find("/0");
+    if (BOOST_TEST(rounded != nullptr)) {
+        BOOST_TEST(!rounded->representable);
+    }
 }
 
 void the_last_duplicate_wins_in_the_table_too() {
@@ -165,12 +173,18 @@ void pointers_are_rfc_6901() {
 
 void most_documents_record_nothing() {
     const auto parsed =
-        js::parse(R"({"a": [0.1, 0.2, 0.30000000000000004, 1e300, -0.0, 5e-324, 12, -3]})");
+        js::parse(R"({"a": [0.1, 0.2, 0.3000000000000001, 1e300, -0.0, 5e-324, 12, -3]})");
     if (!BOOST_TEST(parsed.has_value())) {
         return;
     }
     BOOST_TEST(parsed->exact_numbers.empty());
     BOOST_TEST(parsed->exact_numbers.find("/a/0") == nullptr);
+    // 17 significant digits, one more than decimal64_t holds: recorded, not representable.
+    const auto seventeen = js::parse("[0.30000000000000004]");
+    const auto* entry = seventeen->exact_numbers.find("/0");
+    if (BOOST_TEST(entry != nullptr)) {
+        BOOST_TEST(!entry->representable);
+    }
 }
 
 void the_options_given_are_kept_but_the_numbers() {

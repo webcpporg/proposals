@@ -7,7 +7,7 @@
 /**
  The resolver: the user's synchronous lookup of a URI that nothing else a compile reads knows.
 
- @see "References", in the guide.
+ @see "Options", in the guide.
 */
 #ifndef WEBCPP_JSON_SCHEMA_REGISTRY_RESOLVER_HPP
 #define WEBCPP_JSON_SCHEMA_REGISTRY_RESOLVER_HPP
@@ -32,7 +32,7 @@ namespace webcpp::json_schema {
  `errc::resolver_failed` naming the URI. What it returns is copied into the schema, so it need not
  outlive the compile; the callable it refers to must outlive the options that hold it.
 
- @see "References", in the guide.
+ @see "Options", in the guide.
 */
 using resolver_ref = boost::compat::function_ref<boost::system::result<boost::json::value>(
     std::string_view uri, const boost::json::storage_ptr& storage)>;

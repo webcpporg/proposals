@@ -113,16 +113,74 @@ ir::document example(std::pmr::memory_resource* resource = std::pmr::get_default
     return doc;
 }
 
+// Every kind with its value, so that no two kinds that hold one payload can swap unseen.
 void kinds_are_fixed() {
-    BOOST_TEST_EQ(static_cast<int>(k::ref), 1);
-    BOOST_TEST_EQ(static_cast<int>(k::all_of), 10);
-    BOOST_TEST_EQ(static_cast<int>(k::unevaluated_items), 30);
-    BOOST_TEST_EQ(static_cast<int>(k::type), 40);
-    BOOST_TEST_EQ(static_cast<int>(k::min_properties), 57);
-    BOOST_TEST_EQ(static_cast<int>(k::content_schema), 63);
-    BOOST_TEST_EQ(static_cast<int>(k::examples), 76);
-    BOOST_TEST_EQ(static_cast<int>(k::external_docs), 83);
-    BOOST_TEST_EQ(static_cast<int>(k::user), 92);
+    using row = std::pair<int, k>;
+    const std::array kinds{
+        row{1, k::ref},
+        row{2, k::dynamic_ref},
+        row{3, k::defs},
+        row{4, k::comment},
+        row{10, k::all_of},
+        row{11, k::any_of},
+        row{12, k::one_of},
+        row{13, k::not_},
+        row{14, k::if_},
+        row{15, k::then_},
+        row{16, k::else_},
+        row{17, k::dependent_schemas},
+        row{18, k::prefix_items},
+        row{19, k::items},
+        row{20, k::contains},
+        row{21, k::properties},
+        row{22, k::pattern_properties},
+        row{23, k::additional_properties},
+        row{24, k::property_names},
+        row{30, k::unevaluated_items},
+        row{31, k::unevaluated_properties},
+        row{40, k::type},
+        row{41, k::enum_},
+        row{42, k::const_},
+        row{43, k::multiple_of},
+        row{44, k::maximum},
+        row{45, k::exclusive_maximum},
+        row{46, k::minimum},
+        row{47, k::exclusive_minimum},
+        row{48, k::max_length},
+        row{49, k::min_length},
+        row{50, k::pattern},
+        row{51, k::max_items},
+        row{52, k::min_items},
+        row{53, k::unique_items},
+        row{54, k::max_contains},
+        row{55, k::min_contains},
+        row{56, k::max_properties},
+        row{57, k::min_properties},
+        row{58, k::required},
+        row{59, k::dependent_required},
+        row{60, k::format},
+        row{61, k::content_encoding},
+        row{62, k::content_media_type},
+        row{63, k::content_schema},
+        row{70, k::title},
+        row{71, k::description},
+        row{72, k::default_},
+        row{73, k::deprecated},
+        row{74, k::read_only},
+        row{75, k::write_only},
+        row{76, k::examples},
+        row{80, k::discriminator},
+        row{81, k::example},
+        row{82, k::xml},
+        row{83, k::external_docs},
+        row{90, k::unknown},
+        row{91, k::ignored},
+        row{92, k::user},
+    };
+    BOOST_TEST_EQ(kinds.size(), 59U);
+    for (const auto& [value, kind] : kinds) {
+        BOOST_TEST_EQ(static_cast<int>(kind), value);
+    }
     BOOST_TEST_EQ(ir::payload_index(k::properties), 3U);
     BOOST_TEST_EQ(ir::payload_index(k::max_contains), 10U);
     BOOST_TEST_EQ(ir::payload_index(k::user), 16U);
@@ -573,6 +631,17 @@ void check_refuses_each_invariant_by_its_number() {
     refused(9, [](ir::document& d) {
         (void)d.add_resource({
             .uri = d.intern("relative/path"),
+            .source_dialect = js::dialect::draft7,
+            .root = d.reserve(ir::resource_id{1}, ir::empty_pointer),
+            .parent = ir::resource_id{0},
+            .vocabularies = 0,
+            .recursive_anchor = false,
+        });
+        d.define(ir::node_id{2}, ir::node_kind::always_valid, std::span<const ir::keyword>{});
+    });
+    refused(9, [](ir::document& d) {
+        (void)d.add_resource({
+            .uri = d.intern("https://example.test/a b"),
             .source_dialect = js::dialect::draft7,
             .root = d.reserve(ir::resource_id{1}, ir::empty_pointer),
             .parent = ir::resource_id{0},

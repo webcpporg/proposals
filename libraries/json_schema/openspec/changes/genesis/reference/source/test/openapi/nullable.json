@@ -1,0 +1,36 @@
+[
+    {
+        "description": "nullable beside type admits null",
+        "schema": {"type": "string", "nullable": true},
+        "tests": [
+            {"description": "a string", "data": "a", "valid": true},
+            {"description": "null", "data": null, "valid": true},
+            {"description": "a number", "data": 1, "valid": false}
+        ]
+    },
+    {
+        "description": "nullable without type changes nothing",
+        "schema": {"nullable": true, "minimum": 1},
+        "tests": [
+            {"description": "null", "data": null, "valid": true},
+            {"description": "zero", "data": 0, "valid": false}
+        ]
+    },
+    {
+        "description": "nullable false keeps null out",
+        "schema": {"type": "integer", "nullable": false},
+        "tests": [
+            {"description": "null", "data": null, "valid": false},
+            {"description": "an integer", "data": 1, "valid": true},
+            {"description": "an integer with a fraction of zero", "data": 1.0, "valid": true}
+        ]
+    },
+    {
+        "description": "nullable does not add null to an enum",
+        "schema": {"type": "string", "nullable": true, "enum": ["a"]},
+        "tests": [
+            {"description": "null", "data": null, "valid": false},
+            {"description": "the value", "data": "a", "valid": true}
+        ]
+    }
+]

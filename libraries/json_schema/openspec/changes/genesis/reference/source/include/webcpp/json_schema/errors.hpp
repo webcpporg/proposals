@@ -33,7 +33,7 @@
 namespace webcpp::json_schema {
 
 /**
- Why a load, a compile, an emit or a rendering failed.
+ Why a load, a compile, a validation, an emit or a rendering failed.
 
  The values start at 1, so an `error_code` of value 0 is no error. An `errc`
  converts to an `error_code` and compares with one:
@@ -47,7 +47,7 @@ namespace webcpp::json_schema {
 enum class errc : int {
     /**
      A value where a schema must be is neither an object nor a boolean, or is a boolean in draft 4
-     or OpenAPI 3.0.
+     or OpenAPI 3.0; or a reference names a whole OpenAPI document, which holds schemas and is none.
     */
     not_a_schema = 1,
 
@@ -60,7 +60,7 @@ enum class errc : int {
     /** `$schema` names a dialect outside the validator's set. */
     unknown_dialect = 4,
 
-    /** A required vocabulary is one the validator does not know. */
+    /** A required vocabulary, or a loaded user keyword's, is one the options do not have. */
     unknown_vocabulary = 5,
 
     /** A keyword is refused: by the option that rejects unknown keywords, or by OpenAPI 3.0. */
@@ -87,7 +87,7 @@ enum class errc : int {
     /** A cycle of references consumes no part of the instance. */
     reference_cycle = 13,
 
-    /** A pattern is one the regex policy refuses. */
+    /** A pattern is no ECMA-262 pattern in `u` mode, as lexical's walk judges it on any backend. */
     invalid_regex = 14,
 
     /** The schema nests past the compile's depth limit. */
@@ -107,6 +107,55 @@ enum class errc : int {
 
     /** A user keyword's name is taken in a resource. */
     vocabulary_conflict = 20,
+
+    /**
+     A valid pattern the regex backend cannot run as ECMA-262 does, or past
+     `compile_options::regex_limits`; `what` says which, after the pattern.
+    */
+    unsupported_regex = 21,
+
+    /**
+     A pattern the regex backend runs but is not proven safe for, whose reason the compile options
+     do not accept: unverified, unbounded or unsynchronised, as `what` says after the pattern.
+    */
+    dangerous_regex = 22,
+
+    /**
+     A schema has a keyword under its name in an older draft and under its new one, `definitions`
+     and `$defs`, or `dependencies` and the `dependentRequired` or `dependentSchemas` its members
+     are; `what` names both.
+    */
+    duplicate_keyword = 23,
+
+    /** A compile exhausted its budget for checking reachable dynamic scopes. */
+    schema_analysis_limit = 24,
+
+    /**
+     `compile_options::content_assertion` asks to check a content whose `contentEncoding` nothing
+     here reads; `what` is its name.
+    */
+    unsupported_encoding = 25,
+
+    /**
+     Memory ran out during a validation: something threw `std::bad_alloc`.
+
+     It is not known whose memory: the allocator given to the validation throws it, and so may a
+     format's check or a user keyword for memory of its own. Only a build with exceptions has it;
+     without them the program ends.
+    */
+    not_enough_memory = 26,
+
+    /**
+     A compile needs more steps than `compile_options::work_budget`, or a validation more than
+     `validate_options::work_budget`.
+
+     A compile gives it for the check of the schema against its meta-schema, `where` the schema's
+     place and `what` the meta-schema's URI, or for reading a pattern, `where` its place and `what`
+     the pattern. A validation gives it, naming nothing, only for an instance found valid whose
+     annotations it could not collect: one it cannot find valid is invalid, for an error of kind
+     `error_kind::work_limit`.
+    */
+    work_limit = 27,
 };
 
 namespace detail {
@@ -130,12 +179,19 @@ inline const char* message_of(int value) noexcept {
         case errc::duplicate_anchor: return "two anchors have one name";
         case errc::reference_cycle: return "a cycle of references consumes no instance";
         case errc::invalid_regex: return "the pattern is not a valid regular expression";
+        case errc::unsupported_regex: return "the regex backend cannot run the pattern";
+        case errc::dangerous_regex: return "the regex backend is not proven safe for the pattern";
         case errc::schema_too_deep: return "the schema nests too deeply";
         case errc::invalid_number: return "the number cannot be represented";
         case errc::invalid_ir: return "the IR breaks an invariant";
         case errc::unrepresentable: return "the target dialect cannot express the schema";
         case errc::output_not_collected: return "the output format needs more than was collected";
         case errc::vocabulary_conflict: return "a user keyword's name is taken";
+        case errc::duplicate_keyword: return "a keyword is under its old name and its new one";
+        case errc::schema_analysis_limit: return "the schema scope analysis exhausted its budget";
+        case errc::unsupported_encoding: return "the content's encoding is not one that is read";
+        case errc::not_enough_memory: return "memory ran out during a validation";
+        case errc::work_limit: return "the budget of work was exhausted";
     }
     return "unknown webcpp.json_schema error";
 }
@@ -309,7 +365,6 @@ inline diagnostic make_diagnostic(boost::system::error_code code, std::string_vi
 
  @param d The diagnostic raised.
  @param loc Where `value()` was called.
- @throws boost::system::system_error Always.
  @see "Errors and exceptions", in the guide.
 */
 [[noreturn]] inline void throw_exception_from_error(const diagnostic& d,

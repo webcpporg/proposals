@@ -1,0 +1,13 @@
+[
+    {"description": "const", "schema": {"const": 1}, "refused": "/const"},
+    {"description": "patternProperties", "schema": {"patternProperties": {"^a": {}}}, "refused": "/patternProperties"},
+    {"description": "definitions", "schema": {"definitions": {}}, "refused": "/definitions"},
+    {"description": "$defs", "schema": {"$defs": {}}, "refused": "/$defs"},
+    {"description": "if", "schema": {"if": {}}, "refused": "/if"},
+    {"description": "a null type", "schema": {"type": "null"}, "refused": "/type"},
+    {"description": "two types", "schema": {"type": ["string", "null"]}, "refused": "/type"},
+    {"description": "a numeric exclusiveMaximum", "schema": {"exclusiveMaximum": 3}, "refused": "/exclusiveMaximum"},
+    {"description": "an empty required", "schema": {"required": []}, "refused": "/required"},
+    {"description": "a boolean schema", "schema": true, "refused": ""},
+    {"description": "a discriminator without its property", "schema": {"discriminator": {}}, "refused": "/discriminator"}
+]

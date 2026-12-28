@@ -1,0 +1,110 @@
+[
+    {
+        "file": "optional/bignum.json",
+        "case": "minimum integer comparison",
+        "test": "comparison works for very negative numbers",
+        "reason": "permanent: decimal64_t cannot hold the bound; decimal128_t traits can",
+        "failure": {
+            "kind": "compile_refusal",
+            "code": 16,
+            "where": "/minimum",
+            "what": "minimum"
+        }
+    },
+    {
+        "file": "optional/cross-draft.json",
+        "case": "refs to historic drafts are processed as historic drafts",
+        "test": "first item not a string is valid",
+        "reason": "permanent while the emitter writes one dialect: 2020-12 would read the prefixItems that the document's own, 2019-09, leaves unknown",
+        "failure": {
+            "kind": "emit_refusal",
+            "code": 18,
+            "where": "/$defs/__resource0",
+            "what": "prefixItems"
+        }
+    },
+    {
+        "file": "optional/format-assertion.json",
+        "case": "schema that uses custom metaschema with format-assertion: false",
+        "test": "format-assertion: false: valid string",
+        "reason": "permanent until the IR names a resource's meta-schema: the emitted $schema cannot make format assert again",
+        "failure": {
+            "kind": "emit_refusal",
+            "code": 18,
+            "where": "",
+            "what": "format"
+        }
+    },
+    {
+        "file": "optional/format-assertion.json",
+        "case": "schema that uses custom metaschema with format-assertion: false",
+        "test": "format-assertion: false: invalid string",
+        "reason": "permanent until the IR names a resource's meta-schema: the emitted $schema cannot make format assert again",
+        "failure": {
+            "kind": "emit_refusal",
+            "code": 18,
+            "where": "",
+            "what": "format"
+        }
+    },
+    {
+        "file": "optional/format-assertion.json",
+        "case": "schema that uses custom metaschema with format-assertion: true",
+        "test": "format-assertion: true: valid string",
+        "reason": "permanent until the IR names a resource's meta-schema: the emitted $schema cannot make format assert again",
+        "failure": {
+            "kind": "emit_refusal",
+            "code": 18,
+            "where": "",
+            "what": "format"
+        }
+    },
+    {
+        "file": "optional/format-assertion.json",
+        "case": "schema that uses custom metaschema with format-assertion: true",
+        "test": "format-assertion: true: invalid string",
+        "reason": "permanent until the IR names a resource's meta-schema: the emitted $schema cannot make format assert again",
+        "failure": {
+            "kind": "emit_refusal",
+            "code": 18,
+            "where": "",
+            "what": "format"
+        }
+    },
+    {
+        "file": "vocabulary.json",
+        "case": "schema that uses custom metaschema with with no validation vocabulary",
+        "test": "applicator vocabulary still works",
+        "reason": "permanent until the IR names a resource's meta-schema: the emitted $schema cannot switch the vocabulary off again",
+        "failure": {
+            "kind": "emit_refusal",
+            "code": 18,
+            "where": "/properties/numberProperty",
+            "what": "minimum"
+        }
+    },
+    {
+        "file": "vocabulary.json",
+        "case": "schema that uses custom metaschema with with no validation vocabulary",
+        "test": "no validation: valid number",
+        "reason": "permanent until the IR names a resource's meta-schema: the emitted $schema cannot switch the vocabulary off again",
+        "failure": {
+            "kind": "emit_refusal",
+            "code": 18,
+            "where": "/properties/numberProperty",
+            "what": "minimum"
+        }
+    },
+    {
+        "file": "vocabulary.json",
+        "case": "schema that uses custom metaschema with with no validation vocabulary",
+        "test": "no validation: invalid number, but it still validates",
+        "reason": "permanent until the IR names a resource's meta-schema: the emitted $schema cannot switch the vocabulary off again",
+        "failure": {
+            "kind": "emit_refusal",
+            "code": 18,
+            "where": "/properties/numberProperty",
+            "what": "minimum"
+        }
+    }
+]

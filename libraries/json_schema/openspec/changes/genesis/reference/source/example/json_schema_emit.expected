@@ -1,0 +1,2 @@
+{"prefixItems":[{"type":"string"}],"items":{"type":"integer"},"unevaluatedItems":false}
+{"items":[{"type":"string"}],"additionalItems":{"type":"integer"},"x-webcpp-dropped":["unevaluatedItems"]}

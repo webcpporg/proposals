@@ -5,8 +5,8 @@
 // https://www.boost.org/LICENSE_1_0.txt)
 
 /**
- The traits of a validator: the number type of its schemas, its allocator and its regex policy,
- the defaults, and the concept a traits type models.
+ The traits of a validator: the number type of its schemas, its allocator, its regex policy and
+ its URL policy, the defaults, and the concept a traits type models.
 
  @see "Customization", in the guide.
 */
@@ -17,8 +17,10 @@
 
 #include <webcpp/json_schema/numbers/decimal.hpp>
 #include <webcpp/json_schema/numbers/number.hpp>
+#include <webcpp/json_schema/regex/boost_regex.hpp>
 #include <webcpp/json_schema/regex/regex_policy.hpp>
-#include <webcpp/json_schema/regex/webcpp_regex.hpp>
+#include <webcpp/json_schema/url/boost_url.hpp>
+#include <webcpp/json_schema/url/url_policy.hpp>
 
 #include <boost/decimal/decimal64_t.hpp>
 
@@ -31,8 +33,8 @@
 namespace webcpp::json_schema {
 
 /**
- The default traits: `decimal64_t` numbers, the polymorphic allocator of `std::byte`, and
- webcpp::regex.
+ The default traits: `decimal64_t` numbers, the polymorphic allocator of `std::byte`,
+ Boost.Regex over lexical's walk, and Boost.URL.
 
  A program changes one of them by deriving from it and naming the member again, as in
  `struct wide : js::default_traits { using number_type = boost::decimal::decimal128_t; };`.
@@ -45,12 +47,14 @@ struct default_traits {
     /** The allocator of everything a schema and a validation allocate. */
     using allocator_type = std::pmr::polymorphic_allocator<std::byte>;
     /** The regex policy of `pattern` and `patternProperties`. */
-    using regex_policy = webcpp_regex;
+    using regex_policy = boost_regex;
+    /** The URL policy of `$id`, `$ref` and every other URI of a schema. */
+    using url_policy = boost_url<>;
 };
 
 /**
- A traits type: a `number_type` that models @ref number, an `allocator_type` of `std::byte`, and a
- `regex_policy` that compiles and searches in that allocator.
+ A traits type: a `number_type` that models @ref number, an `allocator_type` of `std::byte`, a
+ `regex_policy` that compiles and searches in that allocator, and a `url_policy`.
 
  The allocator is checked first, so that a type which is no allocator of `std::byte` is refused
  before the regex policy rebinds it.
@@ -59,10 +63,11 @@ struct default_traits {
  @see "Customization", in the guide.
 */
 template <class T>
-concept traits =
-    std::same_as<typename T::allocator_type::value_type, std::byte> &&
-    number<typename T::number_type> &&
-    regex_policy<typename T::regex_policy, typename T::allocator_type, typename T::allocator_type>;
+concept traits = std::same_as<typename T::allocator_type::value_type, std::byte> &&
+                 number<typename T::number_type> &&
+                 regex_policy<typename T::regex_policy, typename T::allocator_type,
+                              typename T::allocator_type> &&
+                 url_policy<typename T::url_policy>;
 
 /**
  The string of the traits' allocator: `std::pmr::string` with the default traits.

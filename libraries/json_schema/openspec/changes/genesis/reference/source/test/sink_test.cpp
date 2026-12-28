@@ -85,6 +85,8 @@ void error_kinds_are_fixed() {
     BOOST_TEST_EQ(static_cast<int>(js::error_kind::unevaluated_properties), 33);
     BOOST_TEST_EQ(static_cast<int>(js::error_kind::reference), 39);
     BOOST_TEST_EQ(static_cast<int>(js::error_kind::depth_limit), 43);
+    BOOST_TEST_EQ(static_cast<int>(js::error_kind::work_limit), 44);
+    BOOST_TEST_EQ(static_cast<int>(js::error_kind::invalid_utf8), 45);
 }
 
 // Every kind, in the order of its value, so that no two kinds can swap unseen.
@@ -134,8 +136,10 @@ void every_error_kind_has_its_value() {
         k::schema,
         k::user,
         k::depth_limit,
+        k::work_limit,
+        k::invalid_utf8,
     };
-    BOOST_TEST_EQ(kinds.size(), 43U);
+    BOOST_TEST_EQ(kinds.size(), 45U);
     for (std::size_t i = 0; i < kinds.size(); ++i) {
         BOOST_TEST_EQ(static_cast<std::size_t>(kinds[i]), i + 1);
     }

@@ -1,0 +1,163 @@
+// Copyright (c) 2026 WebCpp.org
+//
+// Distributed under the Boost Software License, Version 1.0. (See
+// accompanying file LICENSE_1_0.txt or copy at
+// https://www.boost.org/LICENSE_1_0.txt)
+
+[#json_schema-loading]
+== Loading a schema
+
+A schema reaches json_schema as a `boost::json::value`, or as the document
+`js::parse` reads from text, which keeps each number's text as well
+(<<json_schema-numbers>>). `validator.load` reads it into a document of the
+intermediate representation, the IR, and `validator.compile` loads it, checks
+the document and lowers it into a plan, the compiled schema. A document built
+in code compiles the same way: `compile` takes a `document_type` too, and
+checks it first, so that a hand-built IR's fault is `errc::invalid_ir`, a
+value.
+
+A load reads the schema iteratively, over one copy of it that the document
+holds, so a schema nested however deep is read without recursion, up to
+`max_schema_depth` levels (<<json_schema-limits>>), and refused past it as
+`errc::schema_too_deep`. Every keyword's value is checked for the shape its
+dialect gives it: a refusal names the keyword's JSON Pointer in `where`.
+
+A compile does more: before it reads the schema, it validates it against its
+dialect's meta-schema, and does the same for each document the schema reaches
+through the registry or the resolver. A schema the meta-schema refuses is
+`errc::meta_schema_violation`, `where` the place in the schema of the error
+that explains it and `what` the keyword of the meta-schema that refused it, empty
+when what refused it is a `false` there, as for a name the dialect does not have.
+That is the first error, but where a meta-schema has alternatives, as draft 7 has
+for `items`, a schema or an array of them: then it is the first one of the
+alternative that went deepest into the schema, the one most likely meant. Both
+the verdict and its diagnostic use the exact numbers preserved by `js::parse`,
+in the schema being checked and in the meta-schema's operands. If an assertion
+needs a number the selected type cannot represent, compilation returns
+`errc::invalid_number` at the number's source. The meta-schema is compiled
+once for each compile, which is most of the time a small schema takes; a
+`registry` in the options keeps the official one, so a program that compiles
+many schemas gives them all one, from one thread at a time. `validate_schema`
+turns the check off: the shape of each keyword's value is still checked, as a
+load alone checks it.
+
+`compile_or_throw`, in a build with exceptions, compiles and raises the
+diagnostic as a `boost::system::system_error`.
+
+[#json_schema-options]
+=== Options
+
+`js::compile_options` says how a schema is compiled. A program names the
+members it sets, `js::compile_options{.max_schema_depth = 4096}`. Today a
+compile honours:
+
+* `default_dialect`, the dialect of a schema without `$schema`;
+* `max_schema_depth`, the deepest nesting it reads, and the longest chain of
+  schemas applied to one value;
+* `max_schema_analysis_steps`, the budget for rechecking possible reference
+  cycles and overlong chains in the scopes reachable from the root;
+* `registry`, `resolver` and `base_uri`, which say what a reference reaches
+  (<<json_schema-references>>);
+* `regex_step_budget`, `regex_limits` and `accept_dangerous_regex`, which
+  bound and judge every pattern (<<json_schema-regex>>);
+* `validate_schema`, whether a schema is checked against its meta-schema;
+* `work_budget`, the steps that check may take, and as many for reading the
+  patterns (<<json_schema-work>>);
+* `format_assertion` and `formats`, whether `format` asserts and by which
+  checks (<<json_schema-formats>>);
+* `content_assertion`, whether the content keywords assert
+  (<<json_schema-content>>);
+* `vocabularies`, the program's own keywords (<<json_schema-vocabularies>>);
+* `unknown`, what a keyword nothing knows becomes: what its dialect has it be
+  (`dialect_default`), an annotation (`annotate`), nothing (`ignore`), or
+  `errc::unknown_keyword` (`reject`, but for a name that starts with `x-`);
+* `compatibility_keywords`, whether 2019-09 and 2020-12 also read the two
+  keywords they renamed under their old names (<<json_schema-compatibility>>).
+
+[#json_schema-compatibility]
+=== Keywords of older drafts
+
+2019-09 and 2020-12 write `$defs` for draft 7's `definitions`, and
+`dependentRequired` and `dependentSchemas` for its `dependencies`. Many
+schemas still have the old names, and the meta-schemas of both still list
+them, so they are read:
+`definitions` as `$defs` is, and each member of `dependencies` as an entry of
+`dependentRequired` when it is an array and of `dependentSchemas` when it is a
+schema. Errors name the keyword as the schema has it.
+
+A schema with both names of one keyword is refused, as
+`errc::duplicate_keyword` at the old one: `definitions` beside `$defs`, or
+`dependencies` beside the keyword its members are entries of. Merge the two,
+or set `compatibility_keywords` to `false`: the old names are then unknown
+keywords, so `dependencies` checks nothing, and an `$id` or an anchor inside
+`definitions` names nothing.
+
+[#json_schema-ir]
+=== The IR
+
+The IR is the compiler's input and what a compiled schema keeps:
+`schema.ir()` returns its document. It holds the schema's nodes, each with
+its keywords in source order, normalized whatever their dialect spells them,
+every value and string once, and every JSON Pointer as steps. A document
+holds indices only, never an address, so it can be copied, or moved to
+another allocator, whole. `document.check()` verifies every invariant the
+compiler relies on, each named `[ir-N]` in the reference; `compile` runs it
+first.
+
+[#json_schema-plan]
+=== The plan
+
+What runs is a plan: a block of instructions for each schema the root reaches.
+It has two lists of blocks. The one `validate` runs follows the schema as it is
+written, since an error names each keyword and the path to it. The one
+`is_valid` runs records nothing, so it holds less, in another order:
+
+* the cheapest checks of a schema come first: `type`, `const` and `enum`, the
+  bounds of a number, the lengths and counts with `required`, and then what
+  applies other schemas, runs a pattern or calls a user keyword;
+* annotations, and what every instance passes, such as `true` in an `allOf` or
+  an `anyOf` with an alternative that is `true`, are not there at all;
+* an `allOf` of small schemas, and a `$ref` to a small one, give place to the
+  instructions of those schemas;
+* the `properties` of a schema and of the ones it extends that way are one table,
+  so that each member is looked up once, except where an instance may fail and
+  still be valid; a name in two of them has the checks of both;
+* the names of `required` that `properties` lists too are counted while the
+  members are read, except in a schema that an instance may fail and still be
+  valid, such as an alternative of `oneOf`, which asks for them first;
+* an `unevaluatedProperties` with one `properties` to look at, and nothing
+  else, becomes the `additionalProperties` beside it, and an
+  `unevaluatedItems` the `items`, so nothing is noted down for them to read.
+
+In both, an `enum` of nine values or more is a hash table, so that its size
+does not matter to an instance.
+
+No verdict depends on it: the tests compile every case of the suites with and
+without. `explain` writes the list of `is_valid` as text, each instruction with
+the location of its keyword:
+
+[source]
+----
+include::{examples}/json_schema_explain.cpp[tag=explain,indent=0]
+----
+
+[listing]
+----
+include::{examples}/json_schema_explain.expected[]
+----
+
+Here the first block asks for an object with one of the two names, and the
+last one holds the two instructions of the schema that `$ref` names. The text
+is for a person who asks where the time goes: the instructions, and what a
+schema becomes, change between versions.
+
+[#json_schema-customization]
+=== Customization
+
+A validator, its documents and its schemas take a traits type, which names
+three things: the number type of a schema's numbers, `decimal64_t` by
+default, `decimal128_t` for numbers of up to 34 digits; the allocator, the
+polymorphic allocator of `std::byte` by default; and the regex policy,
+Boost.Regex over lexical's walk by default (<<json_schema-regex>>). A program
+changes one by deriving from `js::default_traits` and naming it again, and
+uses `js::basic_validator<its_traits, js::draft2020_12>`.

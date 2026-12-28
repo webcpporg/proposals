@@ -116,7 +116,11 @@ struct basic_parsed_json final {
           value(storage->storage()),
           exact_numbers(allocator) {}
 
-    /** Takes the storage, the value and the table of `other`, which holds none after. */
+    /**
+     Takes the storage, the value and the table of `other`, which holds none after.
+
+     @param other The document taken.
+    */
     basic_parsed_json(basic_parsed_json&& other) noexcept = default;
 
     /**

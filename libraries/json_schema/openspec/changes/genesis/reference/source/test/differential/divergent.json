@@ -1,0 +1,12 @@
+[
+  {"dialect": "draft2019-09", "id": 243, "instance": 1, "right": "corvus", "reason": "Core 2019-09, 9.3.1.3: `contains` evaluates no item for `unevaluatedItems`. It does from 2020-12 on (Core 2020-12, 11.2)."},
+  {"dialect": "draft2019-09", "id": 243, "instance": 2, "right": "corvus", "reason": "Core 2019-09, 9.3.1.3: `contains` evaluates no item for `unevaluatedItems`. It does from 2020-12 on (Core 2020-12, 11.2)."},
+  {"dialect": "draft2019-09", "id": 330, "instance": 1, "right": "corvus", "reason": "Core 2019-09, 9.3.1.3: `contains` evaluates no item for `unevaluatedItems`. It does from 2020-12 on (Core 2020-12, 11.2)."},
+  {"dialect": "draft2019-09", "id": 330, "instance": 3, "right": "corvus", "reason": "Core 2019-09, 9.3.1.3: `contains` evaluates no item for `unevaluatedItems`. It does from 2020-12 on (Core 2020-12, 11.2)."},
+  {"dialect": "draft2019-09", "id": 330, "instance": 4, "right": "corvus", "reason": "Core 2019-09, 9.3.1.3: `contains` evaluates no item for `unevaluatedItems`. It does from 2020-12 on (Core 2020-12, 11.2)."},
+  {"dialect": "draft2019-09", "id": 387, "instance": 4, "right": "corvus", "reason": "Core 2019-09, 9.3.1.3: `contains` evaluates no item for `unevaluatedItems`. It does from 2020-12 on (Core 2020-12, 11.2)."},
+  {"dialect": "draft2019-09", "id": 559, "instance": 1, "right": "corvus", "reason": "Core 2019-09, 9.3.1.3: `contains` evaluates no item for `unevaluatedItems`. It does from 2020-12 on (Core 2020-12, 11.2)."},
+  {"dialect": "draft2019-09", "id": 559, "instance": 3, "right": "corvus", "reason": "Core 2019-09, 9.3.1.3: `contains` evaluates no item for `unevaluatedItems`. It does from 2020-12 on (Core 2020-12, 11.2)."},
+  {"dialect": "draft2019-09", "id": 607, "instance": 0, "right": "corvus", "reason": "Core 2019-09, 9.3.1.3: `contains` evaluates no item for `unevaluatedItems`. It does from 2020-12 on (Core 2020-12, 11.2)."},
+  {"dialect": "draft2019-09", "id": 820, "instance": 3, "right": "corvus", "reason": "Core 2019-09, 9.3.1.3: `contains` evaluates no item for `unevaluatedItems`. It does from 2020-12 on (Core 2020-12, 11.2)."}
+]

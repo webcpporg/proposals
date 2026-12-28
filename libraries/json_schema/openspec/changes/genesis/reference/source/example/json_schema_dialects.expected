@@ -1,0 +1,3 @@
+draft 4: false
+draft 7: true
+the dialect is outside the validator's set: http://json-schema.org/draft-07/schema#

@@ -1,0 +1,52 @@
+# Copyright (c) 2026 WebCpp.org
+#
+# Distributed under the Boost Software License, Version 1.0. (See
+# accompanying file LICENSE_1_0.txt or copy at
+# https://www.boost.org/LICENSE_1_0.txt)
+
+# Fuzzing: the own lane fuzz, a libFuzzer target for the loader with the
+# compiler and one for the validation, whose promises are bodies.hpp's. The
+# corpus is the official suite, read where the superproject has it and never
+# copied here, and regressions/, whose files the ordinary test
+# fuzz_regressions (../Jamfile) replays on every lane.
+project : requirements <library>/webcpp/json_schema//json_schema ;
+
+import webcpp ;
+
+webcpp.targets native ;
+
+# The driver needs no package: the regex oracle's pinned package.json serves.
+webcpp.original node : ../regex_conformance/oracle ;
+
+# libFuzzer is Clang's, and the lane runs it on Linux: Apple's Clang has no
+# libFuzzer, and elsewhere, or with GCC, the targets are not built.
+rule clang-on-linux ( properties * )
+{
+    if ! <target-os>linux in $(properties) || ! <toolset>clang in $(properties)
+    {
+        return <build>no ;
+    }
+}
+
+# With AddressSanitizer and UndefinedBehaviorSanitizer, which stops at its
+# first report: it would otherwise print it, go on, and libFuzzer exit 0.
+# 240 s for the driver: 40 of fuzzing, the corpus's reading, under the
+# sanitizers, and a crash's report.
+FUZZ_FLAGS = -fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all ;
+FUZZ = <cxxflags>$(FUZZ_FLAGS) <linkflags>$(FUZZ_FLAGS) <variant>release
+    <debug-symbols>on <conditional>@clang-on-linux <webcpp-drive-timeout>240 ;
+
+path-constant SUITE : ../../../../third_party/libs/JSON-Schema-Test-Suite ;
+path-constant REGRESSIONS : regressions ;
+
+rule json-schema-fuzz ( name : form )
+{
+    webcpp.drive $(name)_fuzz : $(name)_fuzz.cpp : $(FUZZ) : fuzz.mjs
+      : --suite $(SUITE) --regressions $(REGRESSIONS) --form $(form) --seconds 40
+      : native ;
+}
+
+json-schema-fuzz loader : schema ;
+json-schema-fuzz validator : instance ;
+
+webcpp.lane fuzz : loader_fuzz validator_fuzz : native ;
