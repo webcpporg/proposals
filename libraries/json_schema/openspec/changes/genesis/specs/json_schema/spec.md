@@ -1017,7 +1017,7 @@ The page MUST say what each way to read an instance gives: that `boost::json::pa
 - **THEN** both are invalid
 
 #### Scenario: A number between two doubles
-- **WHEN** `{"maximum": 9007199254740992}` checks `9007199254740992.5`, read by `parse`, and then the `value` of what `parse` returned
+- **WHEN** `{"maximum": 9007199254740992}` checks `9007199254740993.0`, read by `parse`, and then the `value` of what `parse` returned
 - **THEN** the first is invalid, and the second, whose double is 9007199254740992, is valid
 
 #### Scenario: A number that the traits cannot hold
