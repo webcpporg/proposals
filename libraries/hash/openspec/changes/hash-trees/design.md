@@ -171,3 +171,37 @@ missing execution for a run or checked example. It SHALL check the failed
 step of a negative test. A target declared but inactive in this toolset
 has no verdict and is excluded. The check supplements the official
 report, which remains mandatory. It reads only local evidence.
+
+## Bounded snapshot reads and input limits
+
+GEN-035 and GEN-048. Given two disjoint compatible snapshots with stable
+accessors, when copying a delta, the algorithm SHALL read each visited
+source position at most once. A changed leaf's value used for comparison
+is also the value written to the candidate. For two different two-leaf
+snapshots with both leaves changed this means three source reads, two
+replacements and one parent combination. Equal roots require just one
+source lookup. The first read or replacement error stops the traversal.
+Earlier writes may leave the candidate dirty. Discard it and retry from
+the original snapshot. A failed candidate must never be published.
+
+GEN-013, GEN-017, GEN-020 and GEN-022. An invalid envelope has no rows
+or traversable positions. Out-of-range positions yield no children,
+descendants or path steps. A nonminimal envelope, an excessive logical
+count or an undersized slot span makes a view invalid. Algorithms must
+not index such storage. In a partial tree, invalidate and prune leave
+virtual positions alone.
+
+GEN-030 and GEN-031. Erasing or invalidating a missing context and
+position pair leaves occupancy unchanged. Invalidating twice reserves
+one slot. Refreshing the same pair restores a hit even at capacity.
+
+GEN-022, GEN-039 and BT2-018. Reject empty or unrepresentable multiproof
+extents and out-of-bounds targets before hashing. The range sender and
+verifier SHALL reject a base above the root, a shift at the width of
+size_t and an aligned interval extending past its row. These checks do
+not require storage proportional to the claimed extent.
+
+UTR-018 and UTR-019. A transition used to refresh a cached proof must
+start at the trusted historical count and never decrement it. Reject a
+candidate with a peak at an unset bit. An out-of-domain historical count
+cannot participate in an update, even with an empty batch.

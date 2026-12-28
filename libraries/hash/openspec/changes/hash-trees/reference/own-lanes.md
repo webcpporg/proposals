@@ -372,3 +372,34 @@ in OUTPUT. Their paths and times are specific to the local run.
 | verify_chromium.py | 2fcf913b29e71ca8a526304773bcfbe93f058e87ebc6c2aa4426060b10938e68 |
 | linked.json | c6ad0e45248f5b7f579127a5b38d913afdbb59a34307266dd87d890b42e927f0 |
 | chromium.json | b1bb0e508c5941dd574c2b2fe4dd75dc5ce1c54d2720c5f06d9eef91d32528ff |
+
+## Native Ubuntu recheck
+
+The native.hash.c-suites release rerun used the WebCPP CI environment
+ghcr.io/webcpporg/ci-environment@sha256:3a02e2fd0e6413ca1803cea4a8ac17b57a3aa70f864e54ef478fe5683983a59a
+on x86-64 with Ubuntu 24.04, glibc 2.39 and Clang 18.1.3. The container
+had read-only sources, no network and separate writable evidence storage.
+Neither the dependency pins nor upstream code changed. Use the native
+hash C entry from matrix.py own-lanes as LANE, a user-config.jam naming
+the checkout's Boost distribution as CONFIG, and a fresh directory OUT.
+
+```bash
+export CC=clang-18 CXX=clang++-18
+python3 tools/ci/matrix.py own-lane "$LANE" --user-config "$CONFIG" \
+    --out-dir "$OUT" -- --build-dir="$OUT/build" -j2 variant=release
+python3 tools/report/report.py \
+    --lane native.hash.c-suites="$OUT/native.hash.c-suites.xml" \
+    --out "$OUT/report"
+```
+
+Both commands exited zero. The 106 native cases passed, including
+sodium_misuse. The native XML SHA-256 was
+676b07546ae6e8d1ccced7362d402b6b5ee32450e9d137b0774d9880ad1c175e.
+Combining this XML with the prior release XMLs for WASIp2 (105),
+WASIp3 (105) and Emscripten (106) produced 422 passes in report.py.
+The combined hash.html SHA-256 was
+96509784d4273fe3d6ba92ae2ec654e515a6910e6d42c3f1e06afc888cc533ee.
+Each active test had one build and run. The four sodium_writes_nothing
+runs returned the expected failure. All other runs returned zero.
+The Debian 13 result above remains a separate reproducible failure.
+This local run used the CI image and does not establish a hosted CI verdict.

@@ -147,21 +147,21 @@ mkdir "$COV"
 cp "$out"/trees*.gcov.json.gz "$COV/"
 ```
 
-The measured totals were 1,343 of 1,358 lines, 644 of 661 generated
-functions and 3,166 of 5,412 GCC branch arcs. The 98.90% line result
-exceeds 95%. The 58.50% raw branch result leaves the 90% reachable
-branch goal unproven. All arcs remain in the denominator. The script
+The measured totals were 1,354 of 1,365 lines, 667 of 681 generated
+functions and 3,299 of 5,560 GCC branch arcs. The 99.19% line result
+exceeds 95%. The 59.33% raw branch result is below 90%. The LLVM
+source branch measurement is [reported separately](clang.md). All arcs remain in the denominator. The script
 groups arcs by header, line, specialization and branch index. Of the
-2,246 missed groups, 1,055 always have the GCC throw flag, 1,190
-never have it and one has differing flags across builds. Three more
+2,261 missed groups, 1,121 always have the GCC throw flag, 1,139
+never have it and one has differing flags across builds. Five more
 groups with differing flags have a hit. The mixed groups occur at
 hash_tree.hpp line 301 and proof.hpp line 192. Each specialization can
 add its own arcs even when the public declaration has already run.
 
-The uncovered lines include an incompatible forest update, a failed
-recompute coordinate, read and write errors during snapshot copying,
-and checks for inconsistent peak occupancy or a missing sparse slot
-value. The latter two protect internal invariants. The ordinary public
+The snapshot read and write failures, rejected recompute coordinates
+and incompatible forest transitions now have direct tests. Uncovered
+checks for inconsistent peak occupancy and a missing sparse slot value
+protect internal invariants. The ordinary public
 operations do not expose setters for corrupting those invariants.
 GCC also attributed misses to closing braces in consistency.hpp and
 proof.hpp and to range constructors in topology.hpp. These are retained in the report.

@@ -343,3 +343,29 @@ The [supplemental Chromium check](own-lanes.md#chromium-at-1593487)
 passed all 41 programs. The WebCPP hash lint rules and formatting
 checks passed. The clang-tidy diagnostics described in headers.md
 and the independent native C failure remain open.
+
+## Snapshot reads at 42532bf
+
+Hash 42532bfc7fff5c2214059cb1240d3135670170bb is a recovery checkpoint.
+For GEN-035 and GEN-048 the new snapshot_reads test first reported five
+failed assertions with GCC 14.2. Copying two changed leaves from a tree
+of two required five source reads instead of three. The old walk read a
+leaf twice and failed at a different point during error injection. The
+test passed after passing the compared value directly to the writer.
+The original stays intact when a replacement or lookup fails. See
+[coverage](headers.md) and the [Clang measurement](clang.md).
+The hash guide and rendered checks passed. The header isolation and
+link checks passed in both exception modes. All four deliberately
+altered test builds were detected.
+
+The [C runs](own-lanes.md#native-ubuntu-recheck) now have a passing
+Ubuntu native result. The focused WASIp2 and Emscripten runs each
+passed 51 of 53 targets. Both trees_forest programs trapped on an
+out-of-bounds memory access in each runtime. The paired runner stopped
+before native and WASIp3. The preceding runs.csv describes 1593487.
+GEN-049 remains open until this regression is resolved.
+
+| Configuration | SHA-256 of the local B2 XML |
+| --- | --- |
+| WASIp2 | 07005bb6e64c1b62a989f08323d565491d840d165641a8bf25686b4d0c0a833d |
+| Emscripten on Node | d64fadb48b50ab3eb130be580aaca478c7a68e92a448385af52905afdb57e25e |

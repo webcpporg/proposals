@@ -145,3 +145,17 @@ done
 llvm-cov report "${objects[@]:1}" -instr-profile="$RAW/trees.profdata" \
     -show-instantiation-summary -sources "$PWD"/include/webcpp/hash/trees/*.hpp
 ```
+
+## Snapshot reads at 42532bf
+
+Repeating the fourteen-program measurement after adding boundary and
+failure tests gave 2,037 of 2,116 lines (96.27%), 193 of 194 functions
+(99.48%), 666 of 681 instantiations (97.80%), 1,230 of 1,290 regions
+(95.35%) and 744 of 813 source branch directions (91.51%). The earlier
+87.98% branch measurement used the preceding source. The independent
+GCC branch arc measurement in headers.md counts different events.
+
+The combined profile still produced 158 warnings. To check the totals,
+each program ran again with its own profile and object. The isolated
+exports produced no warnings. All counts agreed across 681 function
+keys, 7,760 region keys and 3,188 branch direction keys before grouping.

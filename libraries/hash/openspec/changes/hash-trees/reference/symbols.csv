@@ -66,13 +66,13 @@ trees/proof.hpp,call,basic_proof::push,102,trees trees_allocation trees_profiles
 trees/proof.hpp,call,make_inclusion_proof,220,trees
 trees/proof.hpp,call,make_inclusion_proof,247,trees trees_allocation trees_profiles
 trees/proof.hpp,call,verify_inclusion,267,trees trees_allocation trees_profiles
-trees/proof.hpp,call,make_multiproof,320,trees
-trees/proof.hpp,call,verify_multiproof,369,trees
-trees/proof.hpp,call,normalize_proof,442,trees
-trees/proof.hpp,call,merge_proofs,465,trees
-trees/proof.hpp,call,extract_proof,489,trees
-trees/proof.hpp,call,make_range_proof,538,trees trees_profiles
-trees/proof.hpp,call,verify_range_proof,571,trees trees_profiles
+trees/proof.hpp,call,make_multiproof,318,trees
+trees/proof.hpp,call,verify_multiproof,366,trees
+trees/proof.hpp,call,normalize_proof,438,trees
+trees/proof.hpp,call,merge_proofs,461,trees
+trees/proof.hpp,call,extract_proof,485,trees
+trees/proof.hpp,call,make_range_proof,534,trees trees_profiles
+trees/proof.hpp,call,verify_range_proof,567,trees trees_profiles
 trees/consistency.hpp,call,make_consistency_proof,36,trees
 trees/consistency.hpp,call,verify_consistency,138,trees
 trees/fold.hpp,concept,tree_child_lookup,42,
@@ -173,11 +173,11 @@ trees/hash_tree.hpp,call,update_leaf,330,trees trees_allocation trees_profiles
 trees/hash_tree.hpp,call,recompute_dirty,350,trees trees_allocation trees_profiles
 trees/hash_tree.hpp,call,recompute_path,362,trees
 trees/hash_tree.hpp,call,validate_hashes,381,trees
-trees/hash_tree.hpp,call,equal_subtrees,436,trees
-trees/hash_tree.hpp,call,compare_roots,459,trees
-trees/hash_tree.hpp,call,diff,472,trees
-trees/hash_tree.hpp,call,find_first_difference,505,trees
-trees/hash_tree.hpp,call,copy_changed_nodes,528,trees
+trees/hash_tree.hpp,call,equal_subtrees,459,trees
+trees/hash_tree.hpp,call,compare_roots,473,trees
+trees/hash_tree.hpp,call,diff,516,trees
+trees/hash_tree.hpp,call,find_first_difference,531,trees
+trees/hash_tree.hpp,call,copy_changed_nodes,557,trees
 trees/policies.hpp,call,hash_pieces,36,trees_allocation trees_backends trees_forest trees_frontier trees_mls trees_mssmt trees_profiles
 trees/sparse.hpp,concept,sparse_policy,41,
 trees/sparse.hpp,type,sparse_node,61,
