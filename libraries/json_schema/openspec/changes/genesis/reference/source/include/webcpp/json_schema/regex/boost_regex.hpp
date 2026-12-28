@@ -53,21 +53,12 @@ constexpr std::uint64_t steps_for(std::size_t budget, std::size_t text_size) noe
     return budget != 0 ? budget : default_steps + (steps_per_byte * text_size);
 }
 
-/**
- The steps of a compile of `text`, for which `written` was fed: the walk's, and what the emitter
- wrote and folded. The text it writes for Boost, not the pattern's length, is what Boost reads.
-
- Measured natively at -O2 over 20 shapes of pattern up to 16,000 bytes: a step of the validation is
- 1 to 165 ns.
-*/
+/** The steps of a compile of `text`, for which `written` was fed: the walk's and the emitter's. */
 template <class Allocator>
 std::uint64_t compile_steps(std::string_view text,
                             const boost_emitter<Allocator>& written) noexcept {
-    constexpr std::uint64_t code_points_written = 2;  // in a step of the validation
-    constexpr std::uint64_t code_points_folded = 4;
-    return regex_steps_per_step * (least_compile_work + walk_work(text, text.size()) +
-                                   (written.text().size() / code_points_written) +
-                                   (written.folded() / code_points_folded));
+    return regex_steps_per_step *
+           (least_compile_work + walk_work(text, text.size()) + written.work());
 }
 
 /** What a search has left to spend. */

@@ -22,6 +22,7 @@
 #include <cstdint>
 #include <iostream>
 #include <limits>
+#include <memory>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -400,6 +401,79 @@ void a_pattern_counts_its_names() {
     }
 }
 
+template <class Policy>
+struct traits_of : js::default_traits {
+    using regex_policy = Policy;
+};
+
+/** What a compile of `pattern` within 100,000 steps says: "compiled", or its code and its place. */
+template <class Policy>
+std::string compile_within(std::string_view pattern) {
+    static const js::basic_validator<traits_of<Policy>, js::draft2020_12> with_policy;
+    js::basic_compile_options<traits_of<Policy>> options;
+    options.work_budget = 100'000;
+    options.accept_dangerous_regex = js::regex_danger::unbounded | js::regex_danger::unsynchronised;
+    const auto compiled =
+        with_policy.compile({{"properties", {{"a/b", {{"pattern", pattern}}}}}}, options);
+    if (compiled) {
+        return "compiled";
+    }
+    const js::diagnostic why = compiled.error();
+    return std::to_string(why.code.value()) + " " + std::string(why.where);
+}
+
+/** A compile counts what its backend does for a pattern: a range under `i` asks for the case
+   foldings of its members, ten thousand for a wide one of a few bytes, once a class, whatever its
+   ranges; and it says so with any policy. */
+template <class Policy>
+void a_pattern_counts_its_compile() {
+    const std::string limited = std::to_string(static_cast<int>(js::errc::work_limit));
+    std::string classes;
+    std::string ranges;
+    for (int i = 0; i < 100; ++i) {
+        classes += "[!-\u{10FFFF}]";
+        ranges += "!-\u{10FFFF}";
+    }
+    BOOST_TEST_EQ(compile_within<Policy>("(?i:[!-\u{10FFFF}])"), "compiled");
+    BOOST_TEST_EQ(compile_within<Policy>(classes), "compiled");  // no i: nothing to fold
+    BOOST_TEST_EQ(compile_within<Policy>("(?i:[" + ranges + "])"), "compiled");
+    BOOST_TEST_EQ(compile_within<Policy>("(?i:" + classes + ")"),
+                  limited + " /properties/a~1b/pattern");
+    // Boost makes a table for each alternative and each repeat.
+    const auto times = [](int n, std::string_view unit) {
+        std::string text = "(?i:";
+        for (int i = 0; i < n; ++i) {
+            text += unit;
+        }
+        return text + ")";
+    };
+    for (const std::string_view unit : {"a|", "a*", "a{2,3}"}) {
+        BOOST_TEST_EQ(compile_within<Policy>(times(500, unit)), "compiled");
+        BOOST_TEST_EQ(compile_within<Policy>(times(5'000, unit)),
+                      limited + " /properties/a~1b/pattern");
+    }
+    // A pattern that is none is that, whatever it would have taken.
+    const std::string invalid = std::to_string(static_cast<int>(js::errc::invalid_regex));
+    BOOST_TEST_EQ(compile_within<Policy>("(?i:" + classes), invalid + " /properties/a~1b/pattern");
+}
+
+/** What the emitter does for a pattern ends with its steps, not with the pattern. */
+void the_emitter_stops_at_its_steps() {
+    namespace e = webcpp::lexical::ecma262;
+    std::string pattern = "(?i:";
+    for (int i = 0; i < 1'000; ++i) {
+        pattern += "[!-\u{10FFFF}]";
+    }
+    pattern += ")";
+    using allocator = std::allocator<std::byte>;
+    js::boost_regex::emitter<allocator> written(pattern, allocator());
+    written.end_after(10'000);
+    std::array<e::group_facts, 1> scratch{};
+    BOOST_TEST(e::walk(pattern, written, scratch).verdict == e::verdict::valid);
+    BOOST_TEST_GT(written.work(), 10'000U);
+    BOOST_TEST_LT(written.work(), 40'000U);  // all of it is above two millions
+}
+
 /** Whether `validate` gave an outcome, checked against the verdict; `all` annotations are whole. */
 bool outcome_agrees(const js::schema& schema, const boost::json::value& instance,
                     const js::validate_options& options, bool valid, std::size_t all) {
@@ -497,6 +571,11 @@ int main() {
     a_user_keyword_counts_what_it_says();
     the_most_steps_do_not_wrap();
     a_pattern_counts_its_names();
+    a_pattern_counts_its_compile<js::boost_regex>();
+    a_pattern_counts_its_compile<js::serialised<js::boost_regex>>();
+    a_pattern_counts_its_compile<js::pool<js::boost_regex, 2>>();
+    a_pattern_counts_its_compile<js::per_thread_copy<js::boost_regex>>();
+    the_emitter_stops_at_its_steps();
     both_modes_agree_at_every_budget();
     every_format_writes_the_limit();
     the_default_grows_with_the_instance();

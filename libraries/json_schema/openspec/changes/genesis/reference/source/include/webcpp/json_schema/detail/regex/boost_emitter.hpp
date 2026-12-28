@@ -174,10 +174,27 @@ public:
     [[nodiscard]] boost::system::error_code refusal() const noexcept { return refusal_; }
 
     /**
-     The code points whose foldings were looked up for the ranges under `i`: a range of a few bytes
-     may ask for ten thousand, and write one range.
+     The steps, in those of a validation, of what was written, which Boost reads; of the code points
+     whose foldings were looked up for the ranges under `i`, since a range of a few bytes may ask
+     for ten thousand and write one range; and, once the pattern is closed, of the alternatives and
+     the repeats, for each of which Boost makes a table of the 256 characters that may start it.
+
+     Measured natively at -O2 over 30 shapes of pattern up to 64,000 bytes, with the walk's steps: a
+     step is 1 to 200 ns.
     */
-    [[nodiscard]] std::uint64_t folded() const noexcept { return folded_; }
+    [[nodiscard]] std::uint64_t work() const noexcept {
+        constexpr std::uint64_t written_a_step = 2;
+        constexpr std::uint64_t folded_a_step = 4;
+        constexpr std::uint64_t steps_a_table = 32;
+        return (out_.size() / written_a_step) + (folded_ / folded_a_step) +
+               (tables_ * steps_a_table);
+    }
+
+    /**
+     Folds nothing more once @ref work is past `steps`: what is written then is not the pattern, and
+     who asked for the end refuses it.
+    */
+    void end_after(std::uint64_t steps) noexcept { last_step_ = steps; }
 
     /** Opens the pattern: nothing to write. */
     void on_pattern_begin(const lexical::ecma262::event::pattern_begin& /*e*/) noexcept {}
@@ -193,6 +210,7 @@ public:
                 refuse(boost_refusal::backreference_into_quantified);
             }
         }
+        tables_ = tables_of(out_);
     }
 
     /** Writes a `|`, and notes the alternative in the scope it opens. */
@@ -923,21 +941,51 @@ private:
      member folds as the character does. A range becomes the span of the code points in it that
      fold to themselves, and the folding of each one that does not; a code point that folds to
      another is never compared, so a span may hold some.
+
+     Merged before too, so that a class looks up each folding once, however often it names a member.
     */
     void fold_ranges() {
+        if (work() > last_step_) {
+            return;
+        }
+        merge(ranges_);
         vector_of<std::pair<char32_t, char32_t>> folded(ranges_.get_allocator());
         for (const auto& [first, last] : ranges_) {
             fold_range(first, last, folded);
         }
-        std::ranges::sort(folded);
-        ranges_.clear();
-        for (const auto& [first, last] : folded) {
-            if (!ranges_.empty() && first <= ranges_.back().second + 1) {
-                ranges_.back().second = std::max(ranges_.back().second, last);
+        merge(folded);
+        ranges_ = std::move(folded);
+    }
+
+    /**
+     The alternatives and the repeats of `text`, which the emitter wrote: a literal is always
+     written `\x{...}`, so that each of `|*+?{` is an operator but the `?` of `(?` and the `{` of a
+     code point.
+    */
+    static std::uint64_t tables_of(const text_type& text) noexcept {
+        std::uint64_t tables = 0;
+        char32_t before = 0;
+        for (const char32_t c : text) {
+            const bool counts = c == U'|' || c == U'*' || c == U'+' ||
+                                (c == U'?' && before != U'(') || (c == U'{' && before != U'x');
+            tables += counts ? 1 : 0;
+            before = c;
+        }
+        return tables;
+    }
+
+    /** Sorts `ranges`, and makes one of those that meet. */
+    static void merge(vector_of<std::pair<char32_t, char32_t>>& ranges) {
+        std::ranges::sort(ranges);
+        std::size_t kept = 0;
+        for (const auto& [first, last] : ranges) {
+            if (kept != 0 && first <= ranges[kept - 1].second + 1) {
+                ranges[kept - 1].second = std::max(ranges[kept - 1].second, last);
             } else {
-                ranges_.emplace_back(first, last);
+                ranges[kept++] = {first, last};
             }
         }
+        ranges.erase(ranges.begin() + static_cast<std::ptrdiff_t>(kept), ranges.end());
     }
 
     /** The foldings of the members of `first` to `last`, appended to `folded`. */
@@ -1015,6 +1063,8 @@ private:
     std::array<std::size_t, lexical::ecma262::limits::nesting_ceiling + 2> closed_{};
     boost::system::error_code refusal_;
     std::uint64_t folded_ = 0;
+    std::uint64_t tables_ = 0;
+    std::uint64_t last_step_ = std::numeric_limits<std::uint64_t>::max();
 };
 
 }  // namespace webcpp::json_schema::detail::regex

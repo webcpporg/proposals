@@ -669,6 +669,11 @@ with a slice of the suite passing on every target.
     program's says is cut to 2^62 steps, so that no answer wraps the count and lifts the budget.
   - A compile has two budgets of the same size: its check against a meta-schema, and the reading of
     its patterns, where names in a pattern are looked for in quadratic time.
+  - The compiles of the patterns count with their reading. They were left out (found in review,
+    2026-12-28): a wide range under `i` looks up ten thousand case foldings, and a schema of 240 KB
+    took 6.9 s to compile. A class now folds the union of its ranges, once, and what the emitter
+    folds and writes counts, with a table that Boost makes for each alternative and each repeat,
+    up to 3.6 us under `i`.
   - The names of members count as texts do, wherever they are looked for, hashed or copied, and a
     comparison or a hash counts what it reads as it reads it, so one that ends at its first
     difference has counted all it did before. Names were left out (found in review, 2026-12-27):

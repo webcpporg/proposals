@@ -34,6 +34,8 @@ of every version are on webcpp's index page.
   `validate_schema` was on.
 * Fixed the budget of work leaving out the copies of a pattern that `pool` and `per_thread_copy`
   compile for a search.
+* Fixed the budget of a compile leaving out what the regex backend does for each pattern, the case
+  foldings of its ranges above all, so that a small schema could take seconds.
 * Fixed the Boost regex backend accepting quantifiers beyond its supported range.
 * Fixed resource lookup for reserved escapes and dot segments in references and retrieval URIs,
   and the missing capacity error for overlong fragment-only references.

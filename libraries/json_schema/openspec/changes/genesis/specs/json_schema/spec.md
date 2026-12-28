@@ -107,7 +107,7 @@ A regex policy `R` SHALL provide `R::compile(text, schema_allocator, step_budget
 
 A policy MAY provide `R::search(re, text, validation_allocator, taken)`, the same search, which leaves in the `std::uint64_t` `taken` the steps it took, for "The work of a validation is bounded". A search of a policy without it SHALL count one of its steps for each byte of the text. The wrappers and `boost_regex` MUST provide it.
 
-A policy MAY provide `R::compile(text, schema_allocator, step_budget, taken)` too, the same compile, which leaves in `taken` the steps it took, in the same unit; `boost_regex` MUST count what its emitter writes and folds, not the pattern's length alone, and `serialised` MUST pass on what its policy says. A compile of a policy without it SHALL count one step of the validation for each byte of the pattern, and 32 more. A search of `pool` or `per_thread_copy` that compiles a copy MUST add the compile's steps to its own.
+A policy MAY provide `R::compile(text, schema_allocator, step_budget, taken)` too, the same compile, which leaves in `taken` the steps it took, in the same unit; `boost_regex` MUST count what its emitter writes and folds, and the alternatives and repeats Boost makes a table for, not the pattern's length alone, and `serialised` MUST pass on what its policy says. A compile of a policy without it SHALL count one step of the validation for each byte of the pattern, and 32 more. A search of `pool` or `per_thread_copy` that compiles a copy MUST add the compile's steps to its own.
 
 #### Scenario: The default policy models the concept
 - **WHEN** `regex_policy<boost_regex, alloc, alloc>` is asked with the default allocator, and with a non-polymorphic validation allocator
@@ -883,7 +883,7 @@ Every run of the plan SHALL count its steps and end at `validate_options::work_b
 
 At its budget a run SHALL end wherever it is. The instance is then invalid for `is_valid`. `validate` SHALL take `is_valid`'s verdict and drop what it had recorded: an invalid instance has one error, of kind `work_limit` at the root, whose detail is the budget, with what the instance's values add; a valid one has none, and is `errc::work_limit` when annotations were asked for. `validate` runs at most three times, each with the whole budget.
 
-`compile_options::work_budget`, 0 meaning 10,000,000, SHALL bound in the same way the check of each document against its meta-schema, and, by a count of its own, the reading of the schema's patterns. Past either the compile MUST be `errc::work_limit`, with the schema's place and the meta-schema's URI, or the pattern's place and the pattern.
+`compile_options::work_budget`, 0 meaning 10,000,000, SHALL bound in the same way the check of each document against its meta-schema, and, by a count of its own, the reading of the schema's patterns and their compiles, each with the steps its policy says. `boost_regex` MUST stop folding ranges when the steps left are spent, and a compile under a wrapper, or of a policy without an emitter, counts when it ends, so it MAY pass the budget by one pattern. A pattern ECMA-262 refuses is `errc::invalid_regex` though its steps are spent. Past either the compile MUST be `errc::work_limit`, with the schema's place and the meta-schema's URI, or the pattern's place and the pattern.
 
 The page MUST give the time and the memory measured at the default budget on native, wasip2 and Emscripten, say how to choose another, and warn that on Emscripten a memory of a fixed size is too small for the default.
 
@@ -906,6 +906,10 @@ The page MUST give the time and the memory measured at the default budget on nat
 #### Scenario: Annotations lost at the budget
 - **WHEN** an instance is valid within the budget for `is_valid`, and `validate` with `collect::errors_and_annotations` needs more
 - **THEN** `validate` fails with `errc::work_limit`, and never answers a valid outcome without its annotations
+
+#### Scenario: A pattern that asks for every case folding
+- **WHEN** a schema's pattern is a hundred times `[!-\u{10FFFF}]` inside `(?i:)`, compiled with `work_budget` 100,000, with `boost_regex` or under a wrapper
+- **THEN** the compile fails with `errc::work_limit` at the pattern's place, and compiles when the hundred ranges are of one class, or without `i`
 
 #### Scenario: A hostile meta-schema
 - **WHEN** a schema names a custom meta-schema of 61 definitions, the first of which asks for an object and each other of which applies the one before it twice

@@ -43,7 +43,7 @@ fixed: a value is never reused, and a new error takes the next one.
 | `invalid_ir` | the IR breaks an invariant
 | `output_not_collected` | the output format needs more than was collected
 | `not_enough_memory` | memory ran out during a validation, in a build with exceptions
-| `work_limit` | the check of the schema, the reading of its patterns, or the annotations of a valid instance took more than `work_budget`
+| `work_limit` | the check of the schema, the reading or the compiling of its patterns, or the annotations of a valid instance took more than `work_budget`
 |===
 
 `validate` answers an error in four cases: a user keyword's own

@@ -254,9 +254,9 @@ concept stated_as = std::same_as<std::remove_cvref_t<T>, Expected>;
  without it counts a step a byte of the text, whatever it costs.
 
  `R::compile(text, schema_allocator, step_budget, taken)` is optional too, and says in the same
- steps what the compile took: a wrapper that compiles a copy for a search adds it to the search's.
- A compile of a policy without it counts 16, one step of the validation, for each byte of the
- pattern.
+ steps what the compile took: a schema's compile counts it in the `work_budget` of its options, and
+ a wrapper that compiles a copy for a search adds it to the search's. A compile of a policy without
+ it counts 16, one step of the validation, for each byte of the pattern.
 
  @tparam R The policy.
  @tparam SchemaAlloc The schema's allocator.

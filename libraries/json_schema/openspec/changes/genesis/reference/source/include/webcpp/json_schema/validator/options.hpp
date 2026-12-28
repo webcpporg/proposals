@@ -184,9 +184,9 @@ struct basic_compile_options {
      The most steps the check of a schema against its meta-schema takes, as
      `validate_options::work_budget` counts them; 0 for its default.
 
-     Reading the patterns has as many of its own, 10,000,000 by default. Past either the compile is
-     refused, @ref errc::work_limit. It is about the compile: a validation with the schema has the
-     budget of its own options.
+     Reading and compiling the patterns has as many of its own, 10,000,000 by default. Past either
+     the compile is refused, @ref errc::work_limit. It is about the compile: a validation with the
+     schema has the budget of its own options.
     */
     std::uint64_t work_budget = 0;
 

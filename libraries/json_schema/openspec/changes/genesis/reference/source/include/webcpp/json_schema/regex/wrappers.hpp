@@ -324,9 +324,32 @@ struct pool {
     static boost::system::result<compiled<Allocator>> compile(std::string_view text,
                                                               const Allocator& allocator,
                                                               std::size_t step_budget) {
+        std::uint64_t taken = 0;
+        return compile(text, allocator, step_budget, taken);
+    }
+
+    /**
+     Compiles `text` as the compile without `taken` does, and says what it cost.
+
+     @tparam Allocator The schema's allocator.
+     @param text The pattern.
+     @param allocator The schema's allocator.
+     @param step_budget The step budget of its searches; 0 for `R`'s default.
+     @param taken The steps `R` says the compiles took, or those of the pattern's bytes when it does
+     not say.
+     @return The pattern, or `R`'s reason to refuse it.
+    */
+    template <class Allocator>
+    static boost::system::result<compiled<Allocator>> compile(std::string_view text,
+                                                              const Allocator& allocator,
+                                                              std::size_t step_budget,
+                                                              std::uint64_t& taken) {
+        taken = 0;
         compiled<Allocator> re(text, allocator, step_budget);
         for (std::size_t i = 0; i < Size; ++i) {
-            auto c = R::compile(text, allocator, step_budget);
+            std::uint64_t compiling = 0;
+            auto c = detail::counted_compile<R>(text, allocator, step_budget, compiling);
+            taken += compiling;
             if (!c) {
                 return c.error();
             }
@@ -496,7 +519,28 @@ struct per_thread_copy {
     static boost::system::result<compiled<Allocator>> compile(std::string_view text,
                                                               const Allocator& allocator,
                                                               std::size_t step_budget) {
-        if (const auto checked = R::compile(text, allocator, step_budget); !checked) {
+        std::uint64_t taken = 0;
+        return compile(text, allocator, step_budget, taken);
+    }
+
+    /**
+     Checks that `R` compiles `text`, keeps the text, and says what the compile cost.
+
+     @tparam Allocator The schema's allocator.
+     @param text The pattern.
+     @param allocator The schema's allocator.
+     @param step_budget The step budget of its searches; 0 for `R`'s default.
+     @param taken The steps `R` says the compile took, or those of the pattern's bytes when it does
+     not say.
+     @return The pattern, or `R`'s reason to refuse it.
+    */
+    template <class Allocator>
+    static boost::system::result<compiled<Allocator>> compile(std::string_view text,
+                                                              const Allocator& allocator,
+                                                              std::size_t step_budget,
+                                                              std::uint64_t& taken) {
+        if (const auto checked = detail::counted_compile<R>(text, allocator, step_budget, taken);
+            !checked) {
             return checked.error();
         }
         return compiled<Allocator>(text, allocator, step_budget);

@@ -228,7 +228,10 @@ raises the budget. Collecting everything, the largest document passed it too.
 A compile has a budget too, `compile_options::work_budget`. The check of a schema
 against its meta-schema is a validation, and a meta-schema of the user's own may
 be hostile: past the budget, the compile is `errc::work_limit`, after 0.12 s at
-most in the case measured. Reading the patterns has as many steps of its own.
+most in the case measured. Reading and compiling the patterns has as many steps
+of its own: of eleven costly shapes, in patterns of 60,000 bytes, the worst
+spends them in 1.9 s natively, and most in less than 1 s. A wrapper compiles a
+pattern before it counts it, so one pattern may pass the budget there.
 
 [#json_schema-limit-reached]
 === When a validation reaches a limit
