@@ -205,3 +205,36 @@ UTR-018 and UTR-019. A transition used to refresh a cached proof must
 start at the trusted historical count and never decrement it. Reject a
 candidate with a peak at an unset bit. An out-of-domain historical count
 cannot participate in an update, even with an empty batch.
+
+## Maximum-depth proof and stack budget
+
+GEN-022, GEN-035 and GEN-038. Given a perfect binary envelope at the
+largest representable power of two, one changed final leaf and a
+512-byte commitment, an ordered walk SHALL inspect just the affected
+path and its siblings. A canonical proof for this leaf contains one
+witness per level. It must verify in the default WASIp2 debug build
+with the supplied array, without reserving call frames for every node
+on the path. A synthetic view supplies the other commitments on demand.
+
+Use the existing depth-first cursor for dense recomputation, comparison
+and witness generation. A pruned position advances past its descendants.
+Visit only logical children and read clean values before propagating
+errors. Comparison retains the one-read contract. The proof reducer
+descends to a leaf or supplied witness. On ascent it retains a completed
+left child only while reducing its right sibling. Store at most one
+optional commitment per bit of size_t. The extra space is fixed by the
+architecture and value type, even when the path is short. A very large
+value type can still exceed a caller's stack budget. A consumer can use
+small handles with an external store instead.
+
+The same reduction order applies to an aligned range whose terminals
+are at a higher base level, and to consistency subtrees whose rightmost
+branch can be incomplete. Append-only policies promote that branch.
+Ordinary policies must preserve the position of every unpaired parent.
+Errors from a lookup or policy stop traversal before the next witness.
+No proof format or hash preimage changes.
+
+GEN-007 through GEN-009. Both streaming entry points consume one cursor
+through a shared loop. The iterator overload advances its local copy
+and borrows the sentinel by const reference for the duration of the
+call. A projection is applied before increment, including on proxies.
