@@ -1513,13 +1513,13 @@ private:
                 return finish(top, next::stop);
             }
             if constexpr (Sink::records) {
-                names_.push_back(member_at(members, f.cursor).key());
-                name_kinds_.push_back(static_cast<std::uint8_t>(f.second));
+                keep_member(top, member_at(members, f.cursor).key(),
+                            static_cast<std::uint8_t>(f.second));
             }
         }
         if (child && *child && annotates(top)) {
-            keep_evaluated(top, member_at(members, f.cursor).key(),
-                           static_cast<std::uint8_t>(f.second | evaluated_bit));
+            keep_member(top, member_at(members, f.cursor).key(),
+                        static_cast<std::uint8_t>(f.second | evaluated_bit));
         }
         while (f.cursor < members.size()) {
             const auto& member = member_at(members, f.cursor);
@@ -1668,13 +1668,16 @@ private:
     }
 
     /**
-     Keeps a member's name for the annotation of the keyword `kind` names, once: the patterns a
-     member matches follow each other, and no other member of the object has its name.
+     Keeps a member's name for the error or the annotation of the keyword `kind` names, once: what
+     is kept of a member follows each other, and no other member of the object has its name.
     */
-    void keep_evaluated(std::size_t top, std::string_view name, std::uint8_t kind) {
-        if (name_kinds_.size() != frames_[top].kinds && name_kinds_.back() == kind &&
-            names_.back() == name) {
-            return;
+    void keep_member(std::size_t top, std::string_view name, std::uint8_t kind) {
+        const frame& f = frames_[top];
+        for (std::size_t kept = name_kinds_.size() - f.kinds;
+             kept != 0 && names_[f.names + kept - 1].data() == name.data(); --kept) {
+            if (name_kinds_[f.kinds + kept - 1] == kind) {
+                return;
+            }
         }
         names_.push_back(name);
         name_kinds_.push_back(kind);

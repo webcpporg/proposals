@@ -440,6 +440,30 @@ void every_text_that_is_not_utf8_is_refused() {
     BOOST_TEST(schema->is_valid(boost::json::value("\xF0\x9F\x90\xB2")));
 }
 
+// The error of a keyword names a member once, however many of its schemas the member fails.
+void a_member_is_named_once() {
+    const auto schema = validator.compile(boost::json::parse(R"({
+        "properties": {"ab": false},
+        "patternProperties": {"a": false, "b": true, "^a": false, "b$": false}
+    })"));
+    for (const js::collect what : {js::collect::errors, js::collect::everything}) {
+        const auto outcome =
+            schema->validate(boost::json::parse(R"({"ab": 1, "b": 2, "ac": 3})"), {.what = what});
+        std::string named;
+        for (const js::error& e : outcome->errors()) {
+            if (const auto* const names =
+                    std::get_if<std::span<const std::string_view>>(&e.details().value)) {
+                named += e.kind() == js::error_kind::properties ? "properties:" : "patterns:";
+                for (const std::string_view name : *names) {
+                    named += " " + std::string(name);
+                }
+                named += ";";
+            }
+        }
+        BOOST_TEST_EQ(named, "properties: ab;patterns: ab b ac;");
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -453,5 +477,6 @@ int main() {
     a_text_that_is_not_utf8_rejects_the_document();
     every_text_that_is_not_utf8_is_refused();
     reordered_members_keep_their_error_places();
+    a_member_is_named_once();
     return boost::report_errors();
 }
